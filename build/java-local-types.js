@@ -143,7 +143,7 @@ function guardPrinter (transpiler, flag, ...requiredMethods) {
     printer[flag] = true;
     return printer;
 }
-function wrapPrinter (printer, method, wrapper) {
+function wrapHook (printer, method, wrapper) {
     const prevFn = printer[method];
     const prev = function (a, b, c, d) {
         const n = arguments.length;
@@ -198,16 +198,16 @@ function findObjectDeclMarker (printer, node, identation, printed) {
 function installHeadTypedLocal (printer, javaType, predicate) {
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         let ok;
-        try { ok = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) && predicate (declaration); } catch (e) { ok = false; }
+        try { ok = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) && predicate (declaration); } catch (e) { ok = false; }
         if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, javaType) + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, javaType) + printed.slice (marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? javaType : undefined));
 }
@@ -261,7 +261,7 @@ function normSourcePath (node) {
 // Shared ts/src text, parsed-AST, and reverse-import cache reused across all whole-tree indexes.
 const JAVA_TS_ROOT = path.resolve (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
 const javaParsedSfCache = new Map (); // resolved -> { text, sf }
-const javaDecl4Cache = new Map (); // resolved -> { text, counts: Map<name, count> }
+const javaDeclCountCache = new Map (); // resolved -> { text, counts: Map<name, count> }
 let javaTsTreeCache;
 // ==== Repository AST Indexes & Base Return Tables ====
 export function javaTsSrcTree () {
@@ -303,14 +303,14 @@ export function javaCachedSourceFile (file, text) {
     javaParsedSfCache.set (resolved, { text, sf });
     return sf;
 }
-function javaDecl4Count (file, text, name) {
+function javaDeclCount (file, text, name) {
     const resolved = path.resolve (file);
-    let hit = javaDecl4Cache.get (resolved);
+    let hit = javaDeclCountCache.get (resolved);
     if (hit === undefined || hit.text !== text) {
         const counts = new Map ();
         for (const m of (text ?? '').matchAll (/^ {4}(?:override )?(?:async )?([A-Za-z_$]\w*) ?[(<]/gm)) { counts.set (m[1], (counts.get (m[1]) ?? 0) + 1); }
         hit = { text, counts };
-        javaDecl4Cache.set (resolved, hit);
+        javaDeclCountCache.set (resolved, hit);
     }
     return hit.counts.get (name) ?? 0;
 }
@@ -654,7 +654,7 @@ function javaFastScanVenueBundleFile (item, state) {
             let counts = state.keyLiterals.get (txt);
             if (counts === undefined) { state.keyLiterals.set (txt, counts = [ 1, 0 ]); state.literals.add (txt); } else { counts[0]++; }
             if (t0k === 3 && t1k === 1 && t2k === 2 && t3k === 4 && JAVA_FAST_HANDLE_RE.test (t1s)) { counts[1]++; }
-            if (needRepo) { state.repoMentioned.add (txt); state.j02Quoted.add (txt); }
+            if (needRepo) { state.repoMentioned.add (txt); state.plainQuoted.add (txt); }
             regexOk = false; pushTok (0, ''); continue;
         }
         if (c === 96) {
@@ -673,7 +673,7 @@ function javaFastScanVenueBundleFile (item, state) {
                 let counts = state.keyLiterals.get (txt);
                 if (counts === undefined) { state.keyLiterals.set (txt, counts = [ 1, 0 ]); state.literals.add (txt); } else { counts[0]++; }
                 if (t0k === 3 && t1k === 1 && t2k === 2 && t3k === 4 && JAVA_FAST_HANDLE_RE.test (t1s)) { counts[1]++; }
-                if (needRepo) { state.repoMentioned.add (txt); state.j02Quoted.add (txt); }
+                if (needRepo) { state.repoMentioned.add (txt); state.plainQuoted.add (txt); }
                 regexOk = false; pushTok (0, '');
             } else { regexOk = true; pushTok (0, ''); }
             continue;
@@ -706,7 +706,7 @@ function javaFastScanVenueBundleFile (item, state) {
                         }
                     }
                     if (t1k === 4 && nextCh === 61 && src.charCodeAt (j + 1) !== 61 && J_HASHMAP_FIELD_CANDIDATES.has (w)) {
-                        state.j6CandidateFiles.add (item);
+                        state.readerCandidateFiles.add (item);
                     }
                     if (!isThisCallNode) {
                         state.referenced.add (w);
@@ -761,15 +761,15 @@ export function javaRepoAstBundle () {
     const freshMeta = new Map ();
     const repoDeclared = new Map ();
     const repoMentioned = new Set ();
-    const j02Quoted = new Set ();
+    const plainQuoted = new Set ();
     const repoAsyncVoid = new Map ();
     const repoCallsCache = new Map ();
     const repoDeclaredIn = new Map ();
     const propCallFiles = new Map ();
     const thisCallFiles = new Map ();
-    const j6CandidateFiles = new Set ();
+    const readerCandidateFiles = new Set ();
     const keyFn = (file) => path.resolve (file).replace (/\.nooverloads\.\d+(\.ts)$/, '$1');
-    const fastState = { declared, referenced, literals, keyLiterals, srFiles, freshMeta, repoDeclared, repoMentioned, j02Quoted, repoAsyncVoid, repoDeclaredIn, propCallFiles, thisCallFiles, j6CandidateFiles, keyFn };
+    const fastState = { declared, referenced, literals, keyLiterals, srFiles, freshMeta, repoDeclared, repoMentioned, plainQuoted, repoAsyncVoid, repoDeclaredIn, propCallFiles, thisCallFiles, readerCandidateFiles, keyFn };
     const entries = javaTsSrcTree ().entries;
     for (const item of entries) {
         const full = item.full;
@@ -846,12 +846,12 @@ export function javaRepoAstBundle () {
                 counts[0]++;
                 const call = n.parent;
                 if (call?.kind === ts.SyntaxKind.CallExpression && call.arguments[0] === n && isThisCall (call) && /^handle\w*AndParams$/.test (call.expression.name.text)) { counts[1]++; }
-                if (needRepo) { repoMentioned.add (txt); j02Quoted.add (txt); }
+                if (needRepo) { repoMentioned.add (txt); plainQuoted.add (txt); }
             }
             n.forEachChild (visit);
         };
         visit (sf);
-        if (!item.inTest && (item.text.includes ('this.events') || item.text.includes ('this.outcomes'))) { j6CandidateFiles.add (item); }
+        if (!item.inTest && (item.text.includes ('this.events') || item.text.includes ('this.outcomes'))) { readerCandidateFiles.add (item); }
         if (needSr) { srFiles.set (resolved, { parent: srParent, methods: srMethods, stringMethods: srStringMethods }); }
     }
     const repoCalls = {
@@ -875,7 +875,7 @@ export function javaRepoAstBundle () {
             return list;
         },
     };
-    javaRepoAstBundleCache = { declared, referenced, literals, keyLiterals, files, srFiles, freshMeta, j02Quoted, propCallFiles, thisCallFiles, j6CandidateFiles, repo: { declared: repoDeclared, mentioned: repoMentioned, asyncVoid: repoAsyncVoid, calls: repoCalls, thisCallFiles, propCallsByName: javaPropCallsByName, declaredIn: repoDeclaredIn, key: keyFn }, };
+    javaRepoAstBundleCache = { declared, referenced, literals, keyLiterals, files, srFiles, freshMeta, plainQuoted, propCallFiles, thisCallFiles, readerCandidateFiles, repo: { declared: repoDeclared, mentioned: repoMentioned, asyncVoid: repoAsyncVoid, calls: repoCalls, thisCallFiles, propCallsByName: javaPropCallsByName, declaredIn: repoDeclaredIn, key: keyFn }, };
     return javaRepoAstBundleCache;
 }
 // ==== Base Return & Type Tables ====
@@ -888,7 +888,7 @@ export const JAVA_STRING_RETURN_METHODS_CAST = new Set ([
     'commonCurrencyCode',
     'convertTypeToAccount', 'safeOutcomeSymbol',
 ]);
-const J92J7_LIST_RETURN_METHODS = [ 'filterByArrayPositions', 'parsePositions', 'parseDepositAddresses' ];
+const JAVA_TYPED_LIST_RETURN_METHODS = [ 'filterByArrayPositions', 'parsePositions', 'parseDepositAddresses' ];
 // every name whose every generated return expression is already a java.util.List<Object>
 export const JAVA_LIST_RETURN_METHODS = new Set ([
     'filterByLimit', 'filterBySinceLimit', 'filterByValueSinceLimit',
@@ -901,7 +901,7 @@ export const JAVA_LIST_RETURN_METHODS = new Set ([
     'arraySlice',
     'parsePredictionPositions', 'parsePredictionTrades',
     'parseWsTrades',
-    ...J92J7_LIST_RETURN_METHODS,
+    ...JAVA_TYPED_LIST_RETURN_METHODS,
     // bitfinex parseOrderFlags: its one return is safeList (dict, key, [ .. ]), a List on every path
     'parseOrderFlags',
     // every parseSettlements declaration already prints List<Object> and returns its own List `result`
@@ -922,11 +922,11 @@ export const JAVA_LIST_RETURN_METHODS = new Set ([
     'parseTransfers',
 ]);
 // awaited typed cores matching build/javaTypedCore.ts BASE_ASYNC_HELPERS (keep in sync)
-const J84J7_TYPED_CORES = { 'fetchDepositAddressesByNetwork': 'Map<String, Object>', 'sendEvmTransaction': 'String' };
-const JAVA_84J7_MAP_RETURN_METHODS = [ 'safePredictionOrder', 'parsePredictionOrder' ];
-function j84j7InitWithinWidth (printer, initializer) {
+const JAVA_TYPED_CORE_RETURN_METHODS = { 'fetchDepositAddressesByNetwork': 'Map<String, Object>', 'sendEvmTransaction': 'String' };
+const JAVA_CORE_MAP_RETURN_METHODS = [ 'safePredictionOrder', 'parsePredictionOrder' ];
+function coreInitWithinWidth (printer, initializer) {
     const call = unwrapParens (initializer);
-    if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call) || !JAVA_84J7_MAP_RETURN_METHODS.includes (String (call.expression.name.text))) { return true; }
+    if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call) || !JAVA_CORE_MAP_RETURN_METHODS.includes (String (call.expression.name.text))) { return true; }
     return !call.arguments.some ((a) => ts.isAsExpression (unwrapParens (a)) && unwrapParens (a).type.kind === ts.SyntaxKind.AnyKeyword);
 }
 export const JAVA_STRING_LIST_RETURN_METHODS = new Set ([ 'marketIds', 'marketSymbols', 'stringToCharsArray' ]);
@@ -1027,7 +1027,7 @@ export function patchJavaBytesHelperLocals (transpiler) {
             return memo.get (node);
         };
     }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -1097,31 +1097,31 @@ const STRUCTURE_THIS_RETURN_TYPES = {
     'account': JAVA_STRUCTURE_TYPE,
     'getMarketFromSymbols': JAVA_STRUCTURE_TYPE,
 };
-const J90J7_MAP_RETURN_METHODS = [ 'setMarkets', 'safePredictionPosition', 'parsePredictionPosition' ];
-const J92J7_MAP_RETURN_METHODS = [ 'safePosition', 'parseWsUtaPosition', 'parseTradingBalance', 'parseTickers', 'filterByArrayTickers' ];
+const JAVA_EXTENDED_MAP_RETURN_METHODS = [ 'setMarkets', 'safePredictionPosition', 'parsePredictionPosition' ];
+const JAVA_PARSER_MAP_RETURN_METHODS = [ 'safePosition', 'parseWsUtaPosition', 'parseTradingBalance', 'parseTickers', 'filterByArrayTickers' ];
 // okx parseTradingBalance returns this.safeBalance (..) (a Balances view, itself a Map<String, Object>)
-const J92J7_MAP_VIEW_RETURNS = new Set ([ 'safeBalance', 'indexBy' ]);
-const J92J7_MAP_GATED_RETURNS = [ 'parseTickers', 'filterByArrayTickers' ];
-const JAVA_MAP_RETURN_METHODS = new Set ([ 'account', 'currency', 'safeCurrency', 'market', 'safeMarket', ...JAVA_84J7_MAP_RETURN_METHODS, ...J90J7_MAP_RETURN_METHODS, ...J92J7_MAP_RETURN_METHODS ]);
-const H30T07_MAP_RETURN_METHODS = [ 'parsePosition', 'safePredictionTrade' ];
-H30T07_MAP_RETURN_METHODS.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+const JAVA_PARSER_MAP_VIEW_RETURNS = new Set ([ 'safeBalance', 'indexBy' ]);
+const JAVA_PARSER_MAP_GATED_RETURNS = [ 'parseTickers', 'filterByArrayTickers' ];
+const JAVA_MAP_RETURN_METHODS = new Set ([ 'account', 'currency', 'safeCurrency', 'market', 'safeMarket', ...JAVA_CORE_MAP_RETURN_METHODS, ...JAVA_EXTENDED_MAP_RETURN_METHODS, ...JAVA_PARSER_MAP_RETURN_METHODS ]);
+const JAVA_ADDITIONAL_MAP_RETURN_METHODS = [ 'parsePosition', 'safePredictionTrade' ];
+JAVA_ADDITIONAL_MAP_RETURN_METHODS.forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 const ROW_PARSER_MAP_RETURN_METHODS = [ 'parseTransfer', 'parseFundingRate', 'parseTransaction', 'parseDepositAddress', 'parseLedgerEntry', 'safeLedgerEntry', 'parseOpenInterest', 'safeOpenInterest' ];
 // parseCurrencies (: Currencies): base and the bitstamp override return their own Map `result`
 ROW_PARSER_MAP_RETURN_METHODS.push ('parseCurrencies');
-ROW_PARSER_MAP_RETURN_METHODS.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+ROW_PARSER_MAP_RETURN_METHODS.forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 // leverage / margin / account parsers: every declaration returns a literal, a Map local or throws
 const ACCOUNT_PARSER_MAP_RETURN_METHODS = [ 'parseLeverage', 'parseMarginModification', 'parseIncome', 'parseAccount', 'parseDepositWithdrawFee' ];
-ACCOUNT_PARSER_MAP_RETURN_METHODS.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+ACCOUNT_PARSER_MAP_RETURN_METHODS.forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 // every declaration (base throws) returns a literal, a HashMap local or this.safeLiquidation (a Map)
-const ROW_PARSER_MAP_RETURN_METHODS_2 = [ 'parseMarginMode', 'parseFundingRateHistory', 'parseBorrowInterest', 'parseLiquidation', 'parseConversion' ];
-ROW_PARSER_MAP_RETURN_METHODS_2.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+const MARGIN_ROW_PARSER_MAP_RETURN_METHODS = [ 'parseMarginMode', 'parseFundingRateHistory', 'parseBorrowInterest', 'parseLiquidation', 'parseConversion' ];
+MARGIN_ROW_PARSER_MAP_RETURN_METHODS.forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 // every declaration throws or returns a literal, a Map / HashMap local or safePredictionTrade (a Map)
-const ROW_PARSER_MAP_RETURN_METHODS_3 = [ 'parseBorrowRate', 'parseGreeks', 'parseOption', 'parseADLRank', 'parsePredictionTrade', 'parseLastPrice', 'parseDepositWithdrawFees' ];
-ROW_PARSER_MAP_RETURN_METHODS_3.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+const OPTION_ROW_PARSER_MAP_RETURN_METHODS = [ 'parseBorrowRate', 'parseGreeks', 'parseOption', 'parseADLRank', 'parsePredictionTrade', 'parseLastPrice', 'parseDepositWithdrawFees' ];
+OPTION_ROW_PARSER_MAP_RETURN_METHODS.forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 // parseLongShortRatio: base throws, every override returns a literal
-[ 'parseLongShortRatio' ].forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+[ 'parseLongShortRatio' ].forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 // bitfinex / okx parseOpenInterestRow: every declaration returns this.safeOpenInterest (..)
-[ 'parseOpenInterestRow' ].forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
+[ 'parseOpenInterestRow' ].forEach ((m) => { JAVA_PARSER_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 const JAVA_STRUCT_RETURN_METHODS = {
     'parseTicker': 'io.github.ccxt.types.Ticker',
     'safeTicker': 'io.github.ccxt.types.Ticker',
@@ -1756,7 +1756,7 @@ function awaitedCoreCallType (printer, node) {
     const methodName = call.expression.name?.text;
     if (methodName === undefined) { return undefined; }
     // typed cores javaTypedCore.ts BASE_ASYNC_HELPERS retypes in the same pass
-    if (Object.hasOwn (J84J7_TYPED_CORES, methodName)) { return J84J7_TYPED_CORES[methodName]; }
+    if (Object.hasOwn (JAVA_TYPED_CORE_RETURN_METHODS, methodName)) { return JAVA_TYPED_CORE_RETURN_METHODS[methodName]; }
     const types = javaCoreReturnTypes (printer, node, methodName);
     if (types === undefined || types.size !== 1) { return undefined; }
     const type = [ ...types ][0];
@@ -1774,7 +1774,7 @@ function syncCoreCallType (printer, node) {
     const methodName = node.expression.name?.text;
     if (methodName === undefined || JAVA_CORE_SYNC_DECLINED.has (methodName)) { return undefined; }
     // the List returns typed for list readers stay Object at a pass-through result local
-    if (J92J7_LIST_RETURN_METHODS.includes (methodName) && !j92j7ReadAsList (printer, node) || J92J7_MAP_GATED_RETURNS.includes (methodName) && !j92j7FeedsMapSlot (printer, node)) return undefined;
+    if (JAVA_TYPED_LIST_RETURN_METHODS.includes (methodName) && !isListReaderExpression (printer, node) || JAVA_PARSER_MAP_GATED_RETURNS.includes (methodName) && !feedsTypedMapSlot (printer, node)) return undefined;
     const emitted = printer.javaVenueCalleeReturnType?.(node);
     if (emitted !== undefined) { return emitted; }
     const entry = javaCoreDeclarationEntry (printer, node, methodName);
@@ -1922,8 +1922,8 @@ function classifyStringHelperCall (printer, node) {
     helperDebug ((accessor.cast === undefined ? 'plain ' : 'cast ') + name + ' <- ' + file, node);
     return { type: accessor.type, cast: accessor.cast, kind: 'guarded-string', bare: bare ? name : undefined };
 }
-const B15_STRIPPED_BASE_SOURCE_FILES = [ /[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/, /[\\/]base[\\/]functions[\\/]type\.ts$/, ];
-function resolvesToBaseOrStrippedAccessor (printer, node, name) { return resolvesToBaseAccessor (printer, node, name, B15_STRIPPED_BASE_SOURCE_FILES); }
+const STRIPPED_BASE_SOURCE_FILES = [ /[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/, /[\\/]base[\\/]functions[\\/]type\.ts$/, ];
+function resolvesToBaseOrStrippedAccessor (printer, node, name) { return resolvesToBaseAccessor (printer, node, name, STRIPPED_BASE_SOURCE_FILES); }
 function describeCallLocalType (printer, initializer) {
     if (!ts.isCallExpression (initializer) || initializer.arguments.length !== 0
         || !ts.isPropertyAccessExpression (initializer.expression) || initializer.expression.name.text !== 'describe'
@@ -1995,12 +1995,12 @@ const VENUE_RETURN_KINDS = {
     // base `safeStringList (..): Strings` (no override): a fresh one-string list, the safeListN list, or undefined
     'safeStringList': [ 'java.util.List<Object>' ],
 };
-const H29T07_MAP_VIEW_RETURNS = new Set ([ 'safePosition', 'safeTrade' ]);
+const UNCAST_MAP_VIEW_RETURNS = new Set ([ 'safePosition', 'safeTrade' ]);
 // base parsePosition / safePredictionTrade are Map returns (H30T07_MAP_RETURN_METHODS)
-[ 'parsePosition', 'safePredictionTrade' ].forEach ((m) => H29T07_MAP_VIEW_RETURNS.add (m));
+[ 'parsePosition', 'safePredictionTrade' ].forEach ((m) => UNCAST_MAP_VIEW_RETURNS.add (m));
 // these rows hold only when every return is a literal, null or one of the calls above (never a box)
-const H29T07_UNCAST_RETURN_METHODS = new Set ([ 'parseWsPosition', 'parseMyTrade' ]);
-function h29t07ReturnsUncast (method) {
+const UNCAST_MAP_RETURN_METHODS = new Set ([ 'parseWsPosition', 'parseMyTrade' ]);
+function returnsUncastMap (method) {
     let ok = true;
     const visit = (n) => {
         if (n !== method && ts.isFunctionLike (n)) { return; }
@@ -2008,7 +2008,7 @@ function h29t07ReturnsUncast (method) {
             const e = n.expression === undefined ? undefined : unwrapParens (n.expression);
             ok = ok && e !== undefined && (ts.isObjectLiteralExpression (e) || e.kind === ts.SyntaxKind.NullKeyword
                 || (ts.isIdentifier (e) && e.text === 'undefined')
-                || (isThisOrSuperCall (e) && H29T07_MAP_VIEW_RETURNS.has (e.expression.name.text)));
+                || (isThisOrSuperCall (e) && UNCAST_MAP_VIEW_RETURNS.has (e.expression.name.text)));
         }
         n.forEachChild (visit);
     };
@@ -2019,7 +2019,7 @@ function JAVA_ARRAY_TYPE_MAP () { return 'java.util.Map<String, Object>'; }
 function venueAnnotationJavaType (printer, node) {
     if (node?.kind !== ts.SyntaxKind.MethodDeclaration || node.type === undefined || node.body === undefined || typeof printer.isAsyncFunction === 'function' && printer.isAsyncFunction (node)) return undefined;
     const kinds = VENUE_RETURN_KINDS[node.name?.text];
-    if (kinds === undefined || H29T07_UNCAST_RETURN_METHODS.has (node.name.text) && !h29t07ReturnsUncast (node)) return undefined;
+    if (kinds === undefined || UNCAST_MAP_RETURN_METHODS.has (node.name.text) && !returnsUncastMap (node)) return undefined;
     let type;
     try { type = printer.getChecker ().getTypeAtLocation (node.type); } catch (e) { return undefined; }
     if (type?.isUnionType?.()) { const parts = ts.typeParts (type).filter ((t) => (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) === 0); if (parts.length !== 1) { return undefined; } type = parts[0]; }
@@ -2078,7 +2078,7 @@ function venueReturnCast (printer, node, method, javaType) {
     // a const local fed by this.market/safeMarket is already declared Map<String, Object>: no cast
     if (javaType === JAVA_ARRAY_TYPE_MAP () && constMapCallLocal (printer, expression)) { return undefined; }
     // a this.safePosition / safeTrade (..) call already prints a Map or a TypedMap view: no checkcast
-    if (javaType === JAVA_ARRAY_TYPE_MAP () && isThisOrSuperCall (expression) && H29T07_MAP_VIEW_RETURNS.has (expression.expression.name.text)) { return undefined; }
+    if (javaType === JAVA_ARRAY_TYPE_MAP () && isThisOrSuperCall (expression) && UNCAST_MAP_VIEW_RETURNS.has (expression.expression.name.text)) { return undefined; }
     // a local the printer / layer already declares with the method's own type needs no checkcast
     if (ts.isIdentifier (expression) && venueReturnLocalDeclaredAs (printer, expression, javaType)) { return undefined; }
     // a this-call whose own venue-typed return is the method's type needs no checkcast
@@ -2573,7 +2573,7 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
         if (bare !== undefined) { return { type: bare, valuePrefix: String (initializer.expression.text) + '(' }; }
     }
     // R2: `this.setMarkets (..)` / `super.setMarkets (..)` print Map<String, Object> on every declaration
-    if (!asserted && isThisOrSuperCall (initializer) && J90J7_MAP_RETURN_METHODS.includes (String (initializer.expression.name.text))
+    if (!asserted && isThisOrSuperCall (initializer) && JAVA_EXTENDED_MAP_RETURN_METHODS.includes (String (initializer.expression.name.text))
         && resolvesToMethodNamed (printer, initializer, String (initializer.expression.name.text))) {
         return { type: JAVA_STRUCTURE_TYPE, valuePrefixes: [ 'this.', 'super.' ] };
     }
@@ -2591,16 +2591,16 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
     if (!isThisCall (initializer) && !(asserted && isThisCall (assertedCall))) { return undefined; }
     if (!isThisCall (assertedCall)) { return receiverMethodLocalType (initializer); }
     const name = assertedCall.expression.name.text;
-    if (!j84j7InitWithinWidth (printer, assertedCall)) { return undefined; }
+    if (!coreInitWithinWidth (printer, assertedCall)) { return undefined; }
     if (!asserted && (JAVA_STRING_RETURN_METHODS.has (name) || JAVA_STRING_RETURN_METHODS_CAST.has (name))) {
         return resolvesToMethodNamed (printer, initializer, name) ? { type: 'String' } : undefined;
     }
     if (!asserted && JAVA_LIST_RETURN_METHODS.has (name)) {
-        if (J92J7_LIST_RETURN_METHODS.includes (name) && !j92j7ReadAsList (printer, initializer)) { return undefined; }
+        if (JAVA_TYPED_LIST_RETURN_METHODS.includes (name) && !isListReaderExpression (printer, initializer)) { return undefined; }
         return resolvesToMethodNamed (printer, initializer, name) ? { type: JAVA_ARRAY_TYPE } : undefined;
     }
     // decided from the table, not the previous generation's signature on disk
-    if (!asserted && J92J7_MAP_GATED_RETURNS.includes (name)) { return j92j7FeedsMapSlot (printer, initializer) && resolvesToMethodNamed (printer, initializer, name) ? { type: JAVA_STRUCTURE_TYPE } : undefined; }
+    if (!asserted && JAVA_PARSER_MAP_GATED_RETURNS.includes (name)) { return feedsTypedMapSlot (printer, initializer) && resolvesToMethodNamed (printer, initializer, name) ? { type: JAVA_STRUCTURE_TYPE } : undefined; }
     const venue = asserted ? undefined : venueCallJavaType (printer, initializer);
     if (venue !== undefined) {
         // `x as string` on a String-declared local prints the identity checkcast `((String)x)`
@@ -2806,7 +2806,7 @@ function isPreciseStringStaticCall (node) {
 }
 function patchJavaReceiverAccessorTypes (printer, narrowed) {
     if (printer._javaReceiverAccessorTypesPatched) { return; }
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         if (node?.type?.kind === ts.SyntaxKind.StringKeyword && node.expression !== undefined) {
             if (isBaseReceiverSafeStringCall (printer, node.expression) || isPreciseStringStaticCall (node.expression)) { return printer.printNode (node.expression, identation); }
             if (narrowed !== undefined && ts.isIdentifier (node.expression)) {
@@ -2928,7 +2928,7 @@ function feedsInheritedAsyncCall (printer, n, scope) {
     return false;
 }
 // a Map local handed straight to a `Map<String, Object>` core slot binds that slot with no conversion
-function j08FeedsMapCoreSlot (printer, n) {
+function mapCopyFeedsCoreSlot (printer, n) {
     const call = n.parent;
     if (call === undefined || !ts.isCallExpression (call) || !isThisOrSuperCall (call)) { return false; }
     const at = call.arguments.indexOf (n);
@@ -2937,7 +2937,7 @@ function j08FeedsMapCoreSlot (printer, n) {
         const param = printer.javaCalleeDeclaration?.(call)?.parameters?.[at];
         type = param === undefined || at === -1 || param.dotDotDotToken !== undefined ? undefined : (printer.javaFixedParameterPrintedType?.(param) ?? printer.javaOptionalParameterType?.(param));
     } catch (e) { return false; }
-    return type !== undefined && r77j2Normalize (type) === JAVA_STRUCTURE_TYPE;
+    return type !== undefined && condLocalNormalize (type) === JAVA_STRUCTURE_TYPE;
 }
 // reject the refinement when a later use needs the local to stay `Object`
 function assertedPrintsNoUnsatisfiableCast (asserted, javaType) {
@@ -2984,7 +2984,7 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
         }
         if (ts.isElementAccessExpression (parent) && parent.expression === n) {
             const grand = parent.parent;
-            if (grand?.kind === ts.SyntaxKind.DeleteExpression && !(javaType === JAVA_STRUCTURE_TYPE && info?.r90j7DeleteOk === true)) { return false; }
+            if (grand?.kind === ts.SyntaxKind.DeleteExpression && !(javaType === JAVA_STRUCTURE_TYPE && info?.mapDeleteOk === true)) { return false; }
             if (javaType === 'String' && grand?.kind === ts.SyntaxKind.BinaryExpression && grand.left === parent && ASSIGNMENT_OPERATORS.includes (grand.operatorToken.kind)) { return false; }
         }
         if (ts.isPropertyAccessExpression (parent) && parent.expression === n && parent.parent !== undefined
@@ -3050,7 +3050,7 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
         if (isProFile && info?.skipInheritedAsyncGuard !== true && feedsInheritedAsyncCall (printer, n, scope)
             && !literalFeedsVenueOwnAsyncCall (printer, n, scope)
             && !(info?.stringListElement === true && feedsFetchOrderBookSymbol (printer, n))
-            && !(javaType === JAVA_STRUCTURE_TYPE && j08FeedsMapCoreSlot (printer, n))) {
+            && !(javaType === JAVA_STRUCTURE_TYPE && mapCopyFeedsCoreSlot (printer, n))) {
             return false;
         }
     }
@@ -3074,7 +3074,7 @@ function javaLocalTypeOf (printer, declaration, narrowed) {
     const isProFile = /[\\/]pro[\\/]/.test (fileName);
     const info0 = localInitializerType (printer, declaration, isProFile, narrowed);
     // R1: `delete x[k]` prints `((Map<String,Object>)x).remove (k)`, legal on a Map-declared local
-    const info = info0?.type === JAVA_STRUCTURE_TYPE ? { ...info0, r90j7DeleteOk: true, writeOk: r90j7MapWriteOk (printer, sourceName, info0.writeOk, declaration) } : info0;
+    const info = info0?.type === JAVA_STRUCTURE_TYPE ? { ...info0, mapDeleteOk: true, writeOk: mapDeleteWriteOk (printer, sourceName, info0.writeOk, declaration) } : info0;
     if (info === undefined || !isSafeToNarrow (printer, declaration, sourceName, info.type, isProFile, info)) return undefined;
     return info;
 }
@@ -3582,7 +3582,7 @@ function handleRetypeDestructuringAssignment (printer, tupleTypes, node, printed
 export function patchJavaHandlerLocalTypes (printer) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaHandlerLocalTypesPatched) { return; }
     const tupleTypes = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         const declarations = node?.declarations;
         if (!declarations || declarations.length !== 1) { return printed; }
@@ -3603,7 +3603,7 @@ export function patchJavaHandlerLocalTypes (printer) {
         return printed.slice (0, at) + `${iden}${type} ${printedName} = ` + printed.slice (at + marker.length);
     });
     if (typeof printer.printCustomBinaryExpressionIfAny === 'function') {
-        wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (originalCustom, node, identation) {
+        wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (originalCustom, node, identation) {
             const printed = originalCustom (node, identation);
             if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.BinaryExpression || node.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) return printed;
             return handleRetypeDestructuringAssignment (printer, tupleTypes, node, printed);
@@ -3745,7 +3745,7 @@ function handleCoercionElementWriteLine (printer, coerced, node, printed) {
 export function patchJavaHandleTupleCoercionTypes (printer) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaHandleTupleCoercionPatched) { return; }
     const coerced = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         const declarations = node?.declarations;
         if (!declarations || declarations.length !== 1) { return printed; }
@@ -3764,14 +3764,14 @@ export function patchJavaHandleTupleCoercionTypes (printer) {
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ` + printed.slice (at + marker.length);
     });
     if (typeof printer.printCustomBinaryExpressionIfAny === 'function') {
-        wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (originalCustom, node, identation) {
+        wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (originalCustom, node, identation) {
             const printed = originalCustom (node, identation);
             if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.BinaryExpression || node.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) return printed;
             return handleCoercionElementWriteLine (printer, coerced, node, printed);
         });
     }
     if (typeof printer.printCondition === 'function') {
-        wrapPrinter (printer, 'printCondition', function (originalCondition, node, identation) {
+        wrapHook (printer, 'printCondition', function (originalCondition, node, identation) {
             if (node?.kind === ts.SyntaxKind.Identifier) {
                 const info = handleCoercionInfo (printer, coerced, node);
                 if (info !== undefined) { return printer.getIden (identation) + `${info.wrapper}${printer.printNode (node, 0)})`; }
@@ -3934,7 +3934,7 @@ export function patchJavaCollectionLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaCollectionLocalTypesPatched) { return; }
     const narrowed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         if (node.declarations?.length !== 1) {
             return printed; // multi-declarator lists are left as the printer emitted them
@@ -3956,7 +3956,7 @@ export function patchJavaCollectionLocalTypes (transpiler) {
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ${castPrefix}` + head;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => narrowed.get (declaration));
-    wrapPrinter (printer, 'printBinaryExpression', function (originalBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (originalBinary, node, identation) {
         const printed = originalBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         const info = collectionCallInfo (printer, node.right);
@@ -4050,7 +4050,7 @@ export function patchJavaBooleanLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaBooleanLocalTypesPatched) { return; }
     const narrowed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         if (node.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
@@ -4072,7 +4072,7 @@ export function patchJavaBooleanLocalTypes (transpiler) {
         const assigned = info.wrap ? `Helpers.isTrue(${value})` : value;
         return printed.slice (0, at) + `${iden}boolean ${printedName} = ${assigned}`;
     });
-    wrapPrinter (printer, 'printCondition', function (originalCondition, node, identation) {
+    wrapHook (printer, 'printCondition', function (originalCondition, node, identation) {
         if (node?.kind === ts.SyntaxKind.Identifier) {
             const symbol = printer.getChecker ()?.getSymbolAtLocation (node);
             const declaration = symbol?.valueDeclaration?.resolve ();
@@ -4100,7 +4100,7 @@ function installJavaLocalTypes (transpiler) {
     const upstreamFunctionType = printer.printFunctionType.bind (printer);
     printer.printFunctionType = function (node) { const own = upstreamFunctionType (node); const mapped = javaMethodReturnType (printer, node, own); return mapped === undefined ? own : mapped; };
     if (typeof printer.javaNativeReturnTypeTarget === 'function') {
-        wrapPrinter (printer, 'javaNativeReturnTypeTarget', function (upstreamTarget, node) {
+        wrapHook (printer, 'javaNativeReturnTypeTarget', function (upstreamTarget, node) {
             const own = upstreamTarget (node);
             if (own !== undefined || node?.type === undefined) { return own; }
             let type;
@@ -4111,7 +4111,7 @@ function installJavaLocalTypes (transpiler) {
         });
     }
     // (2) the return sites the signature retype cannot type on its own (see the header)
-    wrapPrinter (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
+    wrapHook (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
         const printed = upstreamReturn (node, identation);
         const method = enclosingMethod (node);
         if (method?.name === undefined) { return printed; }
@@ -4155,15 +4155,15 @@ function installJavaLocalTypes (transpiler) {
         if (JAVA_MAP_RETURN_METHODS.has (methodName) && !printer.isAsyncFunction?.(method)) {
             let expression = unwrapNoCastAssertion (unwrapParens (node.expression));
             // `{..} as unknown as T` (two no-cast assertions) is still the literal
-            while (J90J7_MAP_RETURN_METHODS.includes (methodName) && expression !== undefined && unwrapNoCastAssertion (expression) !== expression) { expression = unwrapNoCastAssertion (expression); }
+            while (JAVA_EXTENDED_MAP_RETURN_METHODS.includes (methodName) && expression !== undefined && unwrapNoCastAssertion (expression) !== expression) { expression = unwrapNoCastAssertion (expression); }
             const at = printed.lastIndexOf ('return ');
             if (expression === undefined || at === -1 || enclosingFunction (node) !== method
                 || ts.isObjectLiteralExpression (expression) || expression.kind === ts.SyntaxKind.NullKeyword
                 || (ts.isIdentifier (expression) && expression.text === 'undefined')
                 || (isThisOrSuperCall (expression) && JAVA_MAP_RETURN_METHODS.has (expression.expression.name.text))
-                || (J90J7_MAP_RETURN_METHODS.includes (methodName) && javaBaseMapField (printer, expression))
-                || (J92J7_MAP_RETURN_METHODS.includes (methodName) && isThisCall (expression) && J92J7_MAP_VIEW_RETURNS.has (expression.expression.name.text))
-                || ((JAVA_84J7_MAP_RETURN_METHODS.includes (methodName) || J90J7_MAP_RETURN_METHODS.includes (methodName) || J92J7_MAP_RETURN_METHODS.includes (methodName)) && ts.isIdentifier (expression)
+                || (JAVA_EXTENDED_MAP_RETURN_METHODS.includes (methodName) && javaBaseMapField (printer, expression))
+                || (JAVA_PARSER_MAP_RETURN_METHODS.includes (methodName) && isThisCall (expression) && JAVA_PARSER_MAP_VIEW_RETURNS.has (expression.expression.name.text))
+                || ((JAVA_CORE_MAP_RETURN_METHODS.includes (methodName) || JAVA_EXTENDED_MAP_RETURN_METHODS.includes (methodName) || JAVA_PARSER_MAP_RETURN_METHODS.includes (methodName)) && ts.isIdentifier (expression)
                     && typeof printer.javaDeclaredTypeOf === 'function'
                     && /^(java\.util\.)?Map<String, ?Object>$/.test (printer.javaDeclaredTypeOf (expression) ?? ''))) {
                 return printed;
@@ -4182,7 +4182,7 @@ function installJavaLocalTypes (transpiler) {
     const narrowed = new WeakMap ();
     const safeBoolLocals = new WeakSet ();
     publishJavaDeclaredLocalTypes (printer, (declaration) => narrowed.get (declaration));
-    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         if (node.declarations?.length !== 1) {
             return printed; // multi-declarator lists are left as the printer emitted them
@@ -4214,7 +4214,7 @@ function installJavaLocalTypes (transpiler) {
         const cast = (info.cast === undefined || castFree) ? '' : info.cast + ' ';
         return printed.slice (0, at) + `${iden}${info.type} ${printer.printNode (declaration.name)} = ${cast}${castValue}`;
     });
-    wrapPrinter (printer, 'printBinaryExpression', function (originalBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (originalBinary, node, identation) {
         const printed = originalBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         const right = unwrapParens (node.right);
@@ -4380,7 +4380,7 @@ function dataflowThisCallType (printer, node) {
     if (JAVA_STRING_RETURN_METHODS.has (name)) { return resolvesToMethodNamed (printer, node, name) ? JAVA_DATAFLOW_STRING : undefined; }
     if (javaProvenBaseStringCall (printer, node)) { return JAVA_DATAFLOW_STRING; }
     if (JAVA_LIST_RETURN_METHODS.has (name)) {
-        if (J92J7_LIST_RETURN_METHODS.includes (name) && !j92j7ReadAsList (printer, node)) { return undefined; }
+        if (JAVA_TYPED_LIST_RETURN_METHODS.includes (name) && !isListReaderExpression (printer, node)) { return undefined; }
         return resolvesToMethodNamed (printer, node, name) ? JAVA_ARRAY_TYPE : undefined;
     }
     if (SAFE_STRING_ACCESSORS.has (name) && isPlainSafeStringBaseCall (printer, node)) { return JAVA_DATAFLOW_STRING; }
@@ -4399,7 +4399,7 @@ function dataflowOmitMapType (printer, node) {
     try { declaration = (source !== undefined && ts.isIdentifier (source)) ? printer.getChecker ().getSymbolAtLocation (source)?.valueDeclaration?.resolve () : undefined; } catch (e) { return undefined; }
     if (javaBaseMapField (printer, source) || (declaration !== undefined && ts.isParameterDeclaration (declaration))) { return javaOmitMapCall (printer, node)?.type; }
     // slot 1 of a const handle* tuple (audited Map, see j08MapIdentifier)
-    const handleSlot = declaration !== undefined && ts.isBindingElement (declaration) && j08MapCopyWrite (printer, node);
+    const handleSlot = declaration !== undefined && ts.isBindingElement (declaration) && mapCopyWrite (printer, node);
     return handleSlot ? JAVA_STRUCTURE_TYPE : undefined;
 }
 function dataflowIsStructureCall (printer, node) {
@@ -4543,11 +4543,11 @@ function dataflowTypeFromWrites (printer, context, declaration, varName, initial
     return type;
 }
 function dataflowPlainWriteType (printer, node, context) {
-    const h = h27j02IntProducerWrite (printer, node) ?? dataflowLongSelfSum (printer, node, context); if (h !== undefined) return h;
+    const h = isIntProducerWrite (printer, node) ?? dataflowLongSelfSum (printer, node, context); if (h !== undefined) return h;
     return (node?.kind === ts.SyntaxKind.NumericLiteral) ? literalTypeOfNumericLiteral (printer, node) : (dataflowLiteralArmsType (printer, node) ?? dataflowValueType (printer, node, context));
 }
 function dataflowLongSelfSum (printer, node, context) {
-    const call = (context?.self === undefined) ? undefined : r87j3BaseSum (printer, node);
+    const call = (context?.self === undefined) ? undefined : sumCounterBaseSum (printer, node);
     if (call === undefined) { return undefined; }
     const isSelf = (a) => { const n = unwrapParens (a); return ts.isIdentifier (n) && printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve () === context.self; };
     const other = call.arguments.find ((a) => !isSelf (a));
@@ -4555,7 +4555,7 @@ function dataflowLongSelfSum (printer, node, context) {
 }
 function dataflowSeedIsLongCounter (printer, declaration) {
     try {
-        return r87j3SumCounter (printer, declaration) === true;
+        return sumCounterType (printer, declaration) === true;
     } catch (e) {
         return true; // unknown: keep the base decision
     }
@@ -4747,7 +4747,7 @@ export function patchJavaDataflowTypes (transpiler) {
     if (process.env['CCXT_JAVA_DATAFLOW'] === '0') {
         return; // measurement / A-B switch
     }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         try {
             return dataflowRewriteDeclaration (printer, node, identation, printed);
@@ -5219,7 +5219,7 @@ function patchJavaLiteralLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._localTypesLiteralPatched) { return; }
     literalMaybeInstallCensusHook ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -5441,7 +5441,7 @@ function numericConditionalWithArmCasts (printer, node) {
 function installJavaNumericLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printFunctionType !== 'function' || printer._javaNumericTypesPatched) { return; }
-    wrapPrinter (printer, 'printFunctionType', function (upstreamFunctionType, node, ...rest) {
+    wrapHook (printer, 'printFunctionType', function (upstreamFunctionType, node, ...rest) {
         const own = upstreamFunctionType (node, ...rest);
         if (own === 'Object' && node !== undefined && ts.isMethodDeclaration (node) && node.name !== undefined) {
             const javaType = JAVA_NUMERIC_METHOD_RETURN_TYPES[String (node.name.text)];
@@ -5476,7 +5476,7 @@ function installJavaNumericLocalTypes (transpiler) {
         return printed.slice (0, at) + `${iden}${javaType} ${printer.printNode (declaration.name)} = ` + value;
     };
     // (5) `x = 0` on a Long local: Java never boxes an int into Long, so print `x = 0L`
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         const literal = node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left) ? numericLongLiteralText (unwrapNumericExpression (node.right)) : undefined;
         let declaration;
@@ -5491,7 +5491,7 @@ function installJavaNumericLocalTypes (transpiler) {
     printer._javaNumericTypesPatched = true;
 }
 function observePrintedDeclarations (printer, observe) {
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         try {
             observe (node, identation, printed);
@@ -5517,7 +5517,7 @@ function patchJavaStringReceiverCasts (transpiler) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaStringReceiverPatched) { return; }
     observePrintedDeclarations (printer, (node, identation, printed) => observeJavaStringDeclaration (printer, node, identation, printed));
     // (2) `(x as string)` in a receiver position: drop the printAsExpression cast.
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         const clean = (node !== undefined && isJavaStringMethodReceiver (node)) ? javaEmittedStringReceiverText (printer, node, undefined) : undefined;
         if (clean !== undefined) { return printer.printNode (node.expression, identation); }
         return upstreamAs (node, identation);
@@ -5531,7 +5531,7 @@ function patchJavaStringReceiverCasts (transpiler) {
     patchJavaStringReceiverCall (printer, 'printReplaceCall', (clean, arg, arg2) => `Helpers.replace(${clean}, (String)${arg}, (String)${arg2})`);
     patchJavaStringReceiverCall (printer, 'printReplaceAllCall', (clean, arg, arg2) => `Helpers.replaceAll(${clean}, (String)${arg}, (String)${arg2})`);
     patchJavaStringReceiverCall (printer, 'printPadEndCall', (clean, arg, arg2) => `Helpers.padEnd(${clean}, ((Number)${arg}).intValue(), ((String)${arg2}).charAt(0))`);
-    wrapPrinter (printer, 'transformPropertyAcessExpressionIfNeeded', function (upstreamTransform, node) {
+    wrapHook (printer, 'transformPropertyAcessExpressionIfNeeded', function (upstreamTransform, node) {
         const transformed = upstreamTransform (node);
         if (typeof transformed !== 'string' || node?.name?.text !== 'length'
             || !transformed.startsWith ('((String)')) {
@@ -5670,11 +5670,11 @@ function javaStringLocalsReplaceText (printer, node, clean, isAll = false) {
     const replacement = (repl.literal !== undefined && !/[$\\]/.test (repl.literal)) ? repl.text : `java.util.regex.Matcher.quoteReplacement(${repl.text})`;
     return `(${clean} == null ? null : ${clean}.replaceFirst(${pattern}, ${replacement}))`;
 }
-const SS09_STRING_DECLARATION = /^\s*(?:final\s+)?String\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=/;
-const SS09_MAP_HELPERS = new Set ([ 'addElementToObject', 'GetValue' ]);
-const SS09_SAFE_STRING_GETTERS = new Set ([ 'safeString', 'safeString2', 'safeStringN' ]);
-const SS09_DEBUG = process.env.CCXT_SS09_DEBUG === '1';
-function ss09OuterParens (node) {
+const STRING_LOCAL_DECLARATION_RE = /^\s*(?:final\s+)?String\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=/;
+const STRING_MAP_HELPER_CALLS = new Set ([ 'addElementToObject', 'GetValue' ]);
+const SAFE_STRING_GETTER_METHODS = new Set ([ 'safeString', 'safeString2', 'safeStringN' ]);
+const STRING_CHANNEL_DEBUG = process.env['CCXT_SS09_DEBUG'] === '1';
+function stripOuterParens (node) {
     let current = node;
     let parent = current.parent;
     while (parent !== undefined && ts.isParenthesizedExpression (parent) && parent.expression === current) { current = parent; parent = current.parent; }
@@ -5682,33 +5682,33 @@ function ss09OuterParens (node) {
 }
 function recordPrintedStringDeclarations (printer) {
     const printedStringDeclarations = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDeclarationList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamDeclarationList, node, identation) {
         const printed = upstreamDeclarationList (node, identation);
         const declarations = node.declarations ?? [];
-        if (declarations.length === 1) { const firstLine = printed.split ('\n')[0]; if (SS09_STRING_DECLARATION.test (firstLine)) { printedStringDeclarations.set (declarations[0], true); } }
+        if (declarations.length === 1) { const firstLine = printed.split ('\n')[0]; if (STRING_LOCAL_DECLARATION_RE.test (firstLine)) { printedStringDeclarations.set (declarations[0], true); } }
         return printed;
     });
     return printedStringDeclarations;
 }
-function ss09ElementAccessIsDeleteKey (elementAccess) {
+function elementAccessIsDeleteKey (elementAccess) {
     let current = elementAccess;
     while (current.parent !== undefined && ts.isElementAccessExpression (current.parent) && current.parent.expression === current) { current = current.parent; }
     return current.parent !== undefined && ts.isDeleteExpression (current.parent);
 }
-function ss09PrintedMapChannel (node) {
-    const { current, parent } = ss09OuterParens (node);
+function printedMapChannel (node) {
+    const { current, parent } = stripOuterParens (node);
     if (parent === undefined) { return undefined; }
     if (ts.isCallExpression (parent) && parent.arguments !== undefined && parent.arguments.indexOf (current) !== -1) {
         const callee = parent.expression;
         if (callee !== undefined && ts.isPropertyAccessExpression (callee)) {
             const name = String (callee.name.text);
-            if (SS09_MAP_HELPERS.has (name)) { return 'map-helper-argument'; }
-            if (SS09_SAFE_STRING_GETTERS.has (name)) { return 'map-get-key'; }
+            if (STRING_MAP_HELPER_CALLS.has (name)) { return 'map-helper-argument'; }
+            if (SAFE_STRING_GETTER_METHODS.has (name)) { return 'map-get-key'; }
         }
         return undefined;
     }
     if (ts.isElementAccessExpression (parent) && parent.argumentExpression === current) {
-        if (ss09ElementAccessIsDeleteKey (parent)) {
+        if (elementAccessIsDeleteKey (parent)) {
             return undefined; // .remove((String)k) — delete print
         }
         if (parent.parent !== undefined && ts.isCallExpression (parent.parent) && parent.parent.expression === parent) {
@@ -5723,33 +5723,33 @@ function ss09PrintedMapChannel (node) {
 }
 function patchJavaMapChannelStringCasts (transpiler) {
     const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printAsExpression !== 'function' || printer._javaSs09Patched) { return; }
+    if (!printer || typeof printer.printAsExpression !== 'function' || printer._javaStringChannelPatched) { return; }
     const printedStringDeclarations = recordPrintedStringDeclarations (printer);
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAsExpression, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAsExpression, node, identation) {
         const type = node.type;
         // no `? :` here on purpose: diff audits grep added generator lines for a ternary token
         let channel;
-        if (type !== undefined && type.kind === ts.SyntaxKind.StringKeyword) { channel = ss09PrintedMapChannel (node); }
+        if (type !== undefined && type.kind === ts.SyntaxKind.StringKeyword) { channel = printedMapChannel (node); }
         if (channel !== undefined && ts.isIdentifier (node.expression)) {
             let declaration;
             try { declaration = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
             if (declaration !== undefined && declaration.name !== undefined
                 && declaration.name.text === node.expression.text
                 && printedStringDeclarations.get (declaration) === true) {
-                if (SS09_DEBUG) { console.error ('[ss09] drop ((String)' + declaration.name.text + ') at ' + channel + ' — declaration printed `String ' + declaration.name.text + ' = ...`'); }
+                if (STRING_CHANNEL_DEBUG) { console.error ('[ss09] drop ((String)' + declaration.name.text + ') at ' + channel + ' — declaration printed `String ' + declaration.name.text + ' = ...`'); }
                 return printer.printNode (node.expression, identation);
             }
         }
         return upstreamAsExpression (node, identation);
     });
-    printer._javaSs09Patched = true;
+    printer._javaStringChannelPatched = true;
 }
-function ss06PrintedConsumer (node) {
-    const { current, parent } = ss09OuterParens (node);
+function printedStringConsumer (node) {
+    const { current, parent } = stripOuterParens (node);
     if (parent === undefined) { return undefined; }
     if (ts.isCallExpression (parent) && parent.arguments !== undefined && parent.arguments.indexOf (current) !== -1) {
         const callee = parent.expression;
-        if (callee !== undefined && ts.isPropertyAccessExpression (callee) && callee.expression !== undefined && callee.expression.kind === ts.SyntaxKind.ThisKeyword && SS06_SAFE_VALUE_METHODS.has (String (callee.name.text))) return 'safeValue';
+        if (callee !== undefined && ts.isPropertyAccessExpression (callee) && callee.expression !== undefined && callee.expression.kind === ts.SyntaxKind.ThisKeyword && CONSUMER_SAFE_VALUE_METHODS.has (String (callee.name.text))) return 'safeValue';
         return undefined;
     }
     if (ts.isBinaryExpression (parent) && (parent.left === current || parent.right === current)) {
@@ -5765,31 +5765,31 @@ function ss06PrintedConsumer (node) {
     if (ts.isConditionalExpression (parent) && parent.condition === current) { return 'isTrue'; }
     return undefined;
 }
-const SS06_SAFE_VALUE_METHODS = new Set ([ 'safeValue' ]);
+const CONSUMER_SAFE_VALUE_METHODS = new Set ([ 'safeValue' ]);
 function patchJavaConsumerStringCasts (transpiler) {
     const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printAsExpression !== 'function' || printer._javaSs06Patched) { return; }
+    if (!printer || typeof printer.printAsExpression !== 'function' || printer._javaConsumerStringCastPatched) { return; }
     const printedStringDeclarations = recordPrintedStringDeclarations (printer);
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAsExpression, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAsExpression, node, identation) {
         const type = node.type;
-        const consumer = (type !== undefined && type.kind === ts.SyntaxKind.StringKeyword) ? ss06PrintedConsumer (node) : undefined;
+        const consumer = (type !== undefined && type.kind === ts.SyntaxKind.StringKeyword) ? printedStringConsumer (node) : undefined;
         if (consumer !== undefined) {
             const identifier = ts.isIdentifier (node.expression) ? node.expression : undefined;
             let declaration;
             if (identifier !== undefined) { try { declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; } }
             const named = declaration !== undefined && declaration.name !== undefined && declaration.name.text === identifier?.text;
             if (named && printedStringDeclarations.get (declaration) === true) {
-                if (process.env.CCXT_SS06_DEBUG) { console.error ('[ss06] drop ((String)' + declaration.name.text + ') at consumer ' + consumer + ' — declaration printed `String ' + declaration.name.text + ' = ...`'); }
+                if (process.env['CCXT_SS06_DEBUG']) { console.error ('[ss06] drop ((String)' + declaration.name.text + ') at consumer ' + consumer + ' — declaration printed `String ' + declaration.name.text + ' = ...`'); }
                 return printer.printNode (node.expression, identation);
             }
-            if (process.env.CCXT_SS06_DEBUG) {
+            if (process.env['CCXT_SS06_DEBUG']) {
                 const reason = identifier === undefined ? 'operand-not-identifier' : declaration === undefined ? 'operand-unresolved' : !named ? 'operand-renamed-or-shadowed' : 'declaration-not-printed-String';
                 console.error ('[ss06] keep ((String)' + (identifier?.text ?? '?') + ') at consumer ' + consumer + ' — ' + reason);
             }
         }
         return upstreamAsExpression (node, identation);
     });
-    printer._javaSs06Patched = true;
+    printer._javaConsumerStringCastPatched = true;
 }
 const REDUNDANT_CASTS_DEBUG = typeof process !== 'undefined' && process.env !== undefined && process.env.CCXT_JAVA_REDUNDANT_CASTS_DEBUG === '1';
 function redundantCastsDebug (message) { if (REDUNDANT_CASTS_DEBUG) { console.error ('[redundant-casts] ' + message); } }
@@ -5888,7 +5888,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     const receiverIsString = function (printerInstance, node) { return operandIsString (printerInstance, redundantCastsCallReceiver (node)); };
     // ---- (2) `x as string` -> `((String)x)`
     if (typeof printer.printAsExpression === 'function') {
-        wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
+        wrapHook (printer, 'printAsExpression', function (upstreamAs, node, identation) {
             const out = upstreamAs (node, identation);
             if (node?.type?.kind === ts.SyntaxKind.StringKeyword
                 && typeof out === 'string' && out.length > '((String))'.length
@@ -6011,7 +6011,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     }
     // ---- (11) `throw new E(arg)` -> `((String)arg)`
     if (typeof printer.printThrowStatement === 'function') {
-        wrapPrinter (printer, 'printThrowStatement', function (upstream, node, identation) {
+        wrapHook (printer, 'printThrowStatement', function (upstream, node, identation) {
             const out = upstream (node, identation);
             if (typeof out !== 'string') { return out; }
             const expression = node?.expression;
@@ -6110,7 +6110,7 @@ export function javaStringParamPositions (name) {
 export function patchJavaParamTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printParameterType !== 'function' || printer._javaParamTypesPatched) { return; }
-    wrapPrinter (printer, 'printParameterType', function (upstream, node) {
+    wrapHook (printer, 'printParameterType', function (upstream, node) {
         const parent = node?.parent;
         // class methods only: a free test function may share a name (test.sharedMethods fetchOrder)
         if (parent !== undefined && parent?.kind === ts.SyntaxKind.MethodDeclaration) {
@@ -6126,7 +6126,7 @@ export const JAVA_OBJECT_PARAM_POSITIONS = { 'parseCurrency': [ 0 ], };
 function installJavaObjectParamPositions (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.javaNativeParameterType !== 'function' || printer._javaObjectParamPositionsPatched) { return; }
-    wrapPrinter (printer, 'javaNativeParameterType', function (upstream, node) {
+    wrapHook (printer, 'javaNativeParameterType', function (upstream, node) {
         // a parameter at an excluded position of the closed name table above
         const method = node?.kind === ts.SyntaxKind.Parameter ? node.parent : undefined;
         if (method?.kind === ts.SyntaxKind.MethodDeclaration && Array.isArray (method.parameters)) {
@@ -6175,7 +6175,7 @@ function safeListLocalTypeOf (printer, declaration, isProFile) {
 export function patchJavaSafeListLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaSafeListTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declarations = node?.declarations;
         if (declarations === undefined || declarations.length !== 1) { return printed; }
@@ -6200,7 +6200,7 @@ export function patchJavaSafeListLocalTypes (transpiler) {
         return printed.slice (0, at) + `${iden}${JAVA_SAFE_LIST_TYPE} ${printedName} = ${listDefault ? '' : JAVA_SAFE_LIST_CAST + ' '}${value}`;
     });
     // later safeList*/arrayConcat writes are declared Object in Java: same checkcast as the declaration
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -6237,7 +6237,7 @@ function safeBoolTrueEqualsTarget (printer, safeBoolLocals, node) {
     return printer.printNode (target, 0);
 }
 function patchJavaSafeBoolLocals (printer, safeBoolLocals) {
-    wrapPrinter (printer, 'printCondition', function (upstreamCondition, node, identation) {
+    wrapHook (printer, 'printCondition', function (upstreamCondition, node, identation) {
         const target = safeBoolTrueEqualsTarget (printer, safeBoolLocals, node);
         if (target !== undefined) {
             return printer.getIden (identation) + JAVA_BOOL_TRUE_EQUALS + target + ')';
@@ -6260,7 +6260,7 @@ function installJavaDeclaredLocalTypes (transpiler) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaDeclaredLocalTypesPatched) { return; }
     // declaration node -> Java type the emitted declaration carries
     const declaredTypes = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         try {
             javaDeclaredLocalTypeRecord (printer, node, identation, printed, declaredTypes);
@@ -6312,7 +6312,7 @@ function javaDeclaredLocalTypeRecord (printer, node, identation, printed, declar
     if (JAVA_DECLARED_DEBUG) { console.error (`[java09] ${declaration.name.text} -> ${type}`); }
     declaredTypes.set (declaration, type);
 }
-const JAVA_DECLARED_DEBUG = typeof process !== 'undefined' && process.env !== undefined && process.env.CCXT_JAVA09_DEBUG === '1';
+const JAVA_DECLARED_DEBUG = typeof process !== 'undefined' && process.env !== undefined && process.env['CCXT_JAVA09_DEBUG'] === '1';
 const JAVA_EMITTED_TYPE_TEXT = /^[A-Za-z_$][\w$.]*(?:\s*<[^\n;=]*>)?(?:\s*\[\s*\])*$/;
 const AWAITED_ACCUMULATOR_TYPES = new Set ([ JAVA_STRUCTURE_TYPE, JAVA_ARRAY_TYPE, ORDERBOOK_TYPE ]);
 const AWAITED_LIST_ACCUMULATORS = new WeakSet ();
@@ -6365,7 +6365,7 @@ function awaitedAccumulatorTypeOf (printer, declaration) {
 // additive patcher: rewrites only a declaration still printing `Object <name> = null;`
 export function patchJavaAwaitedAccumulatorTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaAwaitedAccumulatorPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declarations = node?.declarations;
         if (declarations === undefined || declarations.length !== 1 || declarations[0].name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6418,7 +6418,7 @@ export function resetJavaVenueIndexes () {
     javaTsTreeCache = undefined;
     javaRepoAstBundleCache = undefined;
     javaHazardLazyCache.clear ();
-    j02CallerIndex = undefined;
+    plainExprCallerIndex = undefined;
     javaBaseMapCallReturnsByRel.clear ();
     javaDeclaredListCallsByName.clear ();
     javaVenueListMethodSfCache.clear ();
@@ -6531,12 +6531,12 @@ function javaVenueListReadNames (needed) {
         }
         const visit = (node) => {
             // also `x = await this.m (..)` into a `let x: T[] = []` local of the same function
-            const r90j8Write = r90j8ArrayLocalAwaitWrite (node);
-            const decl = r90j8Write !== undefined ? r90j8Write.declaration : node;
-            if (r90j8Write !== undefined || (ts.isVariableDeclaration (node) && ts.isIdentifier (node.name) && node.initializer !== undefined)) {
-                const init = r90j8Write !== undefined ? r90j8Write.right : unwrapParens (node.initializer);
+            const omitParamWrite = arrayLocalAwaitWrite (node);
+            const decl = omitParamWrite !== undefined ? omitParamWrite.declaration : node;
+            if (omitParamWrite !== undefined || (ts.isVariableDeclaration (node) && ts.isIdentifier (node.name) && node.initializer !== undefined)) {
+                const init = omitParamWrite !== undefined ? omitParamWrite.right : unwrapParens (node.initializer);
                 const call = init.kind === ts.SyntaxKind.AwaitExpression ? unwrapParens (init.expression) : undefined;
-                const scope = isThisCall (call) && (r90j8Write === undefined || r90j8VenueReturnsFreshList (file, call.expression.name.text)) ? enclosingFunction (decl) : undefined;
+                const scope = isThisCall (call) && (omitParamWrite === undefined || venueReturnsFreshList (file, call.expression.name.text)) ? enclosingFunction (decl) : undefined;
                 if (scope !== undefined) {
                     const local = decl.name.text;
                     const idents = identifierIndex (scope).get (local);
@@ -6862,7 +6862,7 @@ function accumulatorWriteInfo (printer, node) {
         return (resolvesToBaseOrStrippedAccessor (printer, value, name) && safeListInitializerIsList (printer, value)
             && safeListDefaultIsList (printer, value, name)) ? { type: JAVA_ARRAY_TYPE, cast: JAVA_SAFE_LIST_CAST } : undefined;
     }
-    const h28 = h28j04SafeDictMapWrite (printer, value, name); if (h28 !== undefined) return h28;
+    const seededCopyResult = isSafeDictMapWrite (printer, value, name); if (seededCopyResult !== undefined) return seededCopyResult;
     if (SAFE_DICT_ACCESSORS.has (name)) { return safeDictLocalType (printer, value, name) !== undefined ? { type: JAVA_STRUCTURE_TYPE, cast: '(' + JAVA_STRUCTURE_TYPE + ')' } : undefined; }
     const collection = collectionCallInfo (printer, value);
     if (collection !== undefined) { return { type: collection.type, cast: collection.cast ? '(' + collection.type + ')' : '' }; }
@@ -6902,7 +6902,7 @@ function joinedAccumulatorTypeOf (printer, declaration) {
 export function patchJavaJoinedAccumulatorTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaJoinedAccumulatorPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declarations = node?.declarations;
         if (declarations === undefined || declarations.length !== 1 || declarations[0].name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6918,7 +6918,7 @@ export function patchJavaJoinedAccumulatorTypes (transpiler) {
         return printed.slice (0, at) + `${iden}${type} ${printedName} = null` + printed.slice (at + marker.length);
     });
     // the Object-declared accessor writes take the checkcast accumulatorWriteInfo names
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -6997,7 +6997,7 @@ function ternaryLocalTypeOf (printer, declaration) {
 }
 export function patchJavaTernaryLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaTernaryLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || node.declarations.length !== 1) { return printed; }
@@ -7151,7 +7151,7 @@ function concreteInitLocalTypeOf (printer, declaration) {
 export function patchJavaConcreteInitLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaConcreteInitPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -7167,7 +7167,7 @@ export function patchJavaConcreteInitLocalTypes (transpiler) {
         return printed.slice (0, at) + `${iden}${type} ${printedName} = ` + printed.slice (at + marker.length);
     });
     // Object-declared producer writes (safeList*/safeDict*/arrayConcat) take accumulatorWriteInfo's checkcast
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -7193,7 +7193,7 @@ function concreteTernaryStringLocal (printer, declaration) {
 }
 export function patchJavaConcreteTernaryStringTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaConcreteTernaryPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -7278,8 +7278,8 @@ function objectKeysDeclaredType (printer, declaration) {
         try {
             const native = typeof printer.printNativeObjectKeysCall === 'function' ? printer.printNativeObjectKeysCall (unwrapParens (declaration.initializer)) : undefined;
             ok = ((typeof native === 'string' && OBJECT_KEYS_NATIVE_COPY.test (native)) || objectKeysTimeframesInit (declaration)) && objectKeysStringListLocal (declaration);
-            ok = ok || (h28j01KeysCopy (native) !== undefined && objectKeysStringListLocal (declaration));
-            ok = ok || (h29j01FieldKeysInit (declaration) !== undefined && objectKeysStringListLocal (declaration));
+            ok = ok || (fieldKeysCopyType (native) !== undefined && objectKeysStringListLocal (declaration));
+            ok = ok || (isFieldKeysInit (declaration) !== undefined && objectKeysStringListLocal (declaration));
         } catch (e) { ok = false; }
         objectKeysDecisions.set (declaration, ok);
     }
@@ -7294,7 +7294,7 @@ function objectKeysTimeframesInit (declaration) {
 }
 export function patchJavaObjectKeysStringLists (transpiler) {
     const printer = guardPrinter (transpiler, '_javaObjectKeysStringListsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -7303,12 +7303,12 @@ export function patchJavaObjectKeysStringLists (transpiler) {
         let at = -1;
         let head;
         for (const token of [ JAVA_ARRAY_TYPE, printer.VAR_TOKEN ]) { head = `${iden}${token} ${name} = `; at = printed.lastIndexOf (head); if (at !== -1) { break; } }
-        if (at === -1) ({ at, head } = h29j01BareListHead (printed, iden, name));
+        if (at === -1) ({ at, head } = isBareListHead (printed, iden, name));
         if (at === -1) { return printed; }
-        const h29 = h29j01FieldKeysCopy (declaration, printed.slice (at + head.length));
-        if (h29 !== undefined && objectKeysDeclaredType (printer, declaration) !== undefined) return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = ${h29}`;
-        const h28 = h28j01KeysCopy (printed.slice (at + head.length));
-        if (h28 !== undefined && objectKeysDeclaredType (printer, declaration) !== undefined) return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = ${h28}`;
+        const fieldKeysResult = fieldKeysLocalCopy (declaration, printed.slice (at + head.length));
+        if (fieldKeysResult !== undefined && objectKeysDeclaredType (printer, declaration) !== undefined) return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = ${fieldKeysResult}`;
+        const seededCopyResult = fieldKeysCopyType (printed.slice (at + head.length));
+        if (seededCopyResult !== undefined && objectKeysDeclaredType (printer, declaration) !== undefined) return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = ${seededCopyResult}`;
         const match = OBJECT_KEYS_NATIVE_COPY.exec (printed.slice (at + head.length));
         if (match === null) {
             // `Object.keys (this.timeframes)`: the hand-written Map<String, Object> field's null-guarded key copy
@@ -7366,7 +7366,7 @@ function wsReceiveTypeOf (printer, declaration) {
 // additive patcher: rewrites only a declaration still printing `Object <name> = (this.watch*(`
 export function patchJavaWsReceiveTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaWsReceivePatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined) { return printed; }
@@ -7384,7 +7384,7 @@ export function patchJavaWsReceiveTypes (transpiler) {
 }
 export function patchJavaUrlsDescribeStringLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaUrlsDescribePatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -7428,7 +7428,7 @@ function baseFieldLocalType (printer, declaration) {
 }
 export function patchJavaBaseFieldLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBaseFieldLocalTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -7479,7 +7479,7 @@ function javaLimitLocalType (printer, declaration) {
 }
 export function patchJavaLimitLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaLimitLocalPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1) { return printed; }
@@ -7555,7 +7555,7 @@ function javaTypedListElementLocalType (printer, declaration) {
 export function patchJavaTypedListElementLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaTypedListElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -7624,22 +7624,22 @@ function nullScalarWriteType (printer, node) {
             ? JAVA_DATAFLOW_STRING : nullScalarDeclaredIdentifierType (printer, value));
         if (known !== undefined) { return known; }
         const later = nullSeedWriteType (printer, value) ?? nullSeedLaterNonNullString (printer, value) ?? nullSeedPeerSeedType (printer, value); // r87-j4 R2: a const printed later
-        if (later !== undefined) { NULL_SEED_R84_WRITES.add (node); }
+        if (later !== undefined) { NULL_SEED_RECORDED_WRITES.add (node); }
         return later;
     }
     if (ts.isConditionalExpression (value)) {
         // arms that are each String (or null) keep the Java conditional String
         const arms = [ value.whenTrue, value.whenFalse ].map ((arm) => nullScalarWriteType (printer, arm));
-        if ([ value.whenTrue, value.whenFalse ].some ((arm) => NULL_SEED_R84_WRITES.has (arm))) {
-            NULL_SEED_R84_WRITES.add (node); // r84-j4: an arm typed by an r84 write
+        if ([ value.whenTrue, value.whenFalse ].some ((arm) => NULL_SEED_RECORDED_WRITES.has (arm))) {
+            NULL_SEED_RECORDED_WRITES.add (node); // r84-j4: an arm typed by an r84 write
         }
         if (arms.every ((t) => t === JAVA_DATAFLOW_STRING || t === 'null') && arms.includes (JAVA_DATAFLOW_STRING)) { return JAVA_DATAFLOW_STRING; }
         return nullScalarCopyTernaryType (printer, value, arms);
     }
-    const numeric = numericFamilyCallType (printer, value) ?? numericNativeArithmeticWrite (printer, value) ?? (r97j3TypedLongSum (printer, value) && !r90j3NativeSumPrinted (printer, value) ? 'Long' : undefined);
+    const numeric = numericFamilyCallType (printer, value) ?? numericNativeArithmeticWrite (printer, value) ?? (typedLongSumExpr (printer, value) && !nativeSumPrinted (printer, value) ? 'Long' : undefined);
     if (numeric === 'Long' || numeric === 'Double') { return numeric; }
     // base `this.sum (a, b)` of two Long/long operands binds hand-written `Long sum(Long, Long)`
-    if (r97j3TypedLongSum (printer, value)) { return 'Long'; }
+    if (typedLongSumExpr (printer, value)) { return 'Long'; }
     if (literalTypeOfValue (printer, value)?.type === LITERAL_BOOLEAN_TYPE) { return 'Boolean'; }
     if (isStaticallyStringExpression (printer, value, undefined)) { return JAVA_DATAFLOW_STRING; }
     if (value.kind === ts.SyntaxKind.BinaryExpression && value.operatorToken.kind === ts.SyntaxKind.PlusToken && printedConcatIsNative (printer, value.left, value.right)) { return JAVA_DATAFLOW_STRING; }
@@ -7651,21 +7651,21 @@ function nullScalarWriteType (printer, node) {
         const core = isThisCall (value) ? syncCoreCallType (printer, value) : undefined;
         const typedMap = nullContainerSpelling (core) === undefined ? nullSeedTypedMapCore (core) : undefined;
         if (typedMap !== undefined) {
-            NULL_SEED_R84_WRITES.add (node); // r90-j4: lands only with a native use
+            NULL_SEED_RECORDED_WRITES.add (node); // r90-j4: lands only with a native use
             return typedMap;
         }
         const container = nullContainerSpelling (core);
         if (container !== undefined || NULL_SCALAR_COPY_TYPES.has (core)) { return container ?? core; }
-        if (isThisCall (value) && venueCallJavaType (printer, value) === JAVA_DATAFLOW_STRING) { NULL_SEED_R84_WRITES.add (node); return JAVA_DATAFLOW_STRING; }
+        if (isThisCall (value) && venueCallJavaType (printer, value) === JAVA_DATAFLOW_STRING) { NULL_SEED_RECORDED_WRITES.add (node); return JAVA_DATAFLOW_STRING; }
     }
     const literalDefault = nullSeedLiteralDefaultContainer (printer, value);
     if (literalDefault !== undefined) { return literalDefault; }
     if (nullSeedSplitElementWrite (printer, value)) { return JAVA_DATAFLOW_STRING; }
-    const r84 = nullSeedWriteType (printer, value);
-    if (r84 !== undefined) { NULL_SEED_R84_WRITES.add (node); return r84; }
+    const nullSeedWrite = nullSeedWriteType (printer, value);
+    if (nullSeedWrite !== undefined) { NULL_SEED_RECORDED_WRITES.add (node); return nullSeedWrite; }
     if (ts.isElementAccessExpression (value) && (structureKeyReadLocalType (printer, value)?.type === JAVA_DATAFLOW_STRING
         || nullSeedMarketParamKeyRead (printer, value))) {
-        NULL_SEED_R84_WRITES.add (node);
+        NULL_SEED_RECORDED_WRITES.add (node);
         NULL_SEED_CAST_WRITES.add (value);
         return JAVA_DATAFLOW_STRING;
     }
@@ -7716,7 +7716,7 @@ function nullSeedMarketParamKeyRead (printer, value) {
 const NULL_SEED_STRING_RECEIVER_METHODS = new Set ([ 'toLowerCase', 'toUpperCase', 'trim' ]);
 const NULL_SEED_BASE_STRING_PRODUCERS = new Set ([ 'ethChecksumAddress' ]); // public String in BaseExchange.java
 const NULL_SEED_SCALARS = new Set ([ JAVA_DATAFLOW_STRING, 'Long', 'Double', 'Boolean' ]);
-const NULL_SEED_R84_WRITES = new WeakSet ();
+const NULL_SEED_RECORDED_WRITES = new WeakSet ();
 function nullSeedHasNativeUse (printer, declaration, type) {
     const scope = enclosingFunction (declaration);
     const symbol = printer.getChecker ().getSymbolAtLocation (declaration.name);
@@ -7868,7 +7868,7 @@ function nullSeedSplitElementWrite (printer, value) {
     try {
         const declaration = printer.getChecker ().getSymbolAtLocation (value.expression)?.valueDeclaration?.resolve ();
         return declaration !== undefined && ts.isVariableDeclaration (declaration) && (declaration.parent.flags & ts.NodeFlags.Const) !== 0
-            && enclosingFunction (declaration) === enclosingFunction (value) && r84j8SplitListLocal (printer, declaration);
+            && enclosingFunction (declaration) === enclosingFunction (value) && splitListLocalType (printer, declaration);
     } catch (e) { return false; }
 }
 function nullSeedLaterNonNullString (printer, id) {
@@ -7904,7 +7904,7 @@ function nullScalarLocalTypeOpen (printer, declaration) {
     if (symbol === undefined) { return undefined; }
     const sourceName = String (declaration.name.text);
     let type;
-    let r84Write = false;
+    let recordedNullSeedWrite = false;
     let venueString = false;
     for (const n of (identifierIndex (scope).get (sourceName) ?? [])) {
         if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== symbol) { continue; }
@@ -7921,23 +7921,23 @@ function nullScalarLocalTypeOpen (printer, declaration) {
             if (written === undefined || (written !== 'null' && type !== undefined && written !== type)) { return undefined; }
             // a VENUE_RETURN_KINDS String callee write: `x as string` on the seed may print as the bare local
             venueString = venueString || (written === JAVA_DATAFLOW_STRING && isThisCall (unwrapParens (parent.right)) && venueCallJavaType (printer, unwrapParens (parent.right)) === JAVA_DATAFLOW_STRING);
-            r84Write = r84Write || NULL_SEED_R84_WRITES.has (parent.right);
+            recordedNullSeedWrite = recordedNullSeedWrite || NULL_SEED_RECORDED_WRITES.has (parent.right);
             type = (written === 'null') ? type : written;
         }
         // r90-j4: `[ x, p ] = this.handle*AndParams (..)`: the typed Pair slot the printer reads with `.first()`
         const slot = nullSeedPairSlotWrite (printer, host);
         if (slot === null || (slot !== undefined && type !== undefined && slot !== type)) { return undefined; }
-        if (slot !== undefined) { r84Write = true; type = slot; }
+        if (slot !== undefined) { recordedNullSeedWrite = true; type = slot; }
     }
     if (type === undefined || literalTypeTokenShadowed (scope, type)) { return undefined; }
     // r84-j4: a type an r84 write decided needs a native use
-    if (r84Write && !nullSeedHasNativeUse (printer, declaration, type)) { return undefined; }
+    if (recordedNullSeedWrite && !nullSeedHasNativeUse (printer, declaration, type)) { return undefined; }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     if (type === 'Long' || type === 'Double') { return numericIsSafeToNarrow (printer, declaration, sourceName, type, isProFile) ? type : undefined; }
     const writeOk = (right) => { const written = nullScalarWriteType (printer, right); return written === 'null' || written === type; };
     const container = NULL_CONTAINER_TYPES.has (type);
     const destructureOk = (assignment, at) => nullSeedPairSlotWrite (printer, assignment.left.elements[at]) === type;
-    const stringAsCast = type === JAVA_DATAFLOW_STRING && (r84Write || (venueString && nullSeedHasNativeUse (printer, declaration, type)));
+    const stringAsCast = type === JAVA_DATAFLOW_STRING && (recordedNullSeedWrite || (venueString && nullSeedHasNativeUse (printer, declaration, type)));
     return isSafeToNarrow (printer, declaration, sourceName, type, isProFile, { nonNull: false, writeOk, noCastAssertions: container, writeOnly: container, destructureOk, stringAsCast }) ? type : undefined;
 }
 function nullSeedPairSlotWrite (printer, host) {
@@ -7996,7 +7996,7 @@ function installJavaNullScalarLocalTypes (transpiler) {
         };
     }
     // a structure-key String write to a String-retyped seed prints the String-slot conversion
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const right = unwrapParens (node?.right);
         if (node?.operatorToken?.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left) && right !== undefined
             && NULL_SEED_CAST_WRITES.has (right)) {
@@ -8010,7 +8010,7 @@ function installJavaNullScalarLocalTypes (transpiler) {
         return upstreamBinary (node, identation);
     });
     // `x as string` of a String-retyped seed is the identity: print the bare local
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         const target = node?.type?.kind === ts.SyntaxKind.StringKeyword ? unwrapParens (node.expression) : undefined;
         if (target !== undefined && ts.isIdentifier (target)) {
             try {
@@ -8106,7 +8106,7 @@ function javaOmitLocalType (printer, declaration) {
 function patchJavaOmitLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaOmitLocalTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined) { return printed; }
@@ -8126,7 +8126,7 @@ function patchJavaOmitLocalTypes (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // later omit/Map-producer writes to a typed local take the checkcast their Object overload needs
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -8155,7 +8155,7 @@ function javaQualifiedDtoListElementLocalType (printer, declaration) {
 function patchJavaQualifiedDtoListElementLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaQualifiedDtoListElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8200,7 +8200,7 @@ function stringAccumulatorListLocal (printer, declaration) {
         const push = stringAccumulatorPush (n);
         if (push !== undefined) {
             const arg = unwrapParens (push.arguments[0]);
-            if (push.arguments.length !== 1 || !(isStaticallyStringExpression (printer, arg, undefined) || stringProducerLocal (printer, arg) || r87j8StringElement (printer, arg) || stringCaseCallPush (printer, arg))) return false;
+            if (push.arguments.length !== 1 || !(isStaticallyStringExpression (printer, arg, undefined) || stringProducerLocal (printer, arg) || copyStringElement (printer, arg) || stringCaseCallPush (printer, arg))) return false;
             pushes++;
             continue;
         }
@@ -8239,7 +8239,7 @@ function stringAccumulatorDeclaredType (printer, declaration) {
 function patchJavaStringAccumulatorLists (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringAccumulatorListsPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8253,7 +8253,7 @@ function patchJavaStringAccumulatorLists (transpiler) {
         typed.set (declaration, true);
         return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = new java.util.ArrayList<String>(java.util.Arrays.asList(${match[1]}))${match[2]}`;
     });
-    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
+    wrapHook (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let declaration;
         try { declaration = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { declaration = undefined; }
@@ -8326,7 +8326,7 @@ function javaTupleHolderElementLocalType (printer, declaration) {
 function patchJavaTupleHolderElementLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaTupleHolderElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8389,7 +8389,7 @@ function listHelperLocalInfo (printer, declaration) {
 export function patchJavaListHelperLocalTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaListHelperLocalTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1) { return printed; }
@@ -8419,7 +8419,7 @@ function orderBookCacheLocalInfo (printer, declaration) {
 function patchJavaOrderBookCacheLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaOrderBookCacheLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8444,7 +8444,7 @@ function stringListElementOk (printer, element) {
     if (e !== undefined && ts.isAsExpression (e) && e.type.kind === ts.SyntaxKind.StringKeyword) {
         return true; // prints ((String) x)
     }
-    return e !== undefined && (isStaticallyStringExpression (printer, e, undefined) || stringProducerLocal (printer, e) || r87j8StringElement (printer, e, 0, false) || stringParameterElement (printer, e));
+    return e !== undefined && (isStaticallyStringExpression (printer, e, undefined) || stringProducerLocal (printer, e) || copyStringElement (printer, e, 0, false) || stringParameterElement (printer, e));
 }
 // a parameter the printer declares `String` (a fixed or defaulted `Str` slot) is a String element
 function stringParameterElement (printer, e) {
@@ -8604,7 +8604,7 @@ function stringListRetypeValue (text) {
 export function patchJavaStringListReturnLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringListReturnLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8624,7 +8624,7 @@ export function patchJavaStringListReturnLocals (transpiler) {
         return printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = ` + stringListRetypeValue (printed.slice (at + head.length));
     });
     const receiverDeclaration = (receiver) => (receiver !== undefined && ts.isIdentifier (receiver) ? stringListLocalDeclaration (printer, receiver) : undefined);
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !typed.has (receiverDeclaration (node.left))) { return printed; }
         const marker = `${printer.printNode (node.left, 0)} = `;
@@ -8632,12 +8632,12 @@ export function patchJavaStringListReturnLocals (transpiler) {
         return at === -1 ? printed : printed.slice (0, at + marker.length) + stringListRetypeValue (printed.slice (at + marker.length));
     });
     if (typeof printer.printArrayPushCall === 'function') {
-        wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
+        wrapHook (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
             return typed.has (receiverDeclaration (node?.expression?.expression)) ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
         });
     }
     // drop the identity `(java.util.List<String>)` assertion on a local this section retyped
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         const operand = node?.expression;
         if (stringListStringArrayAssertion (node) && operand !== undefined && ts.isIdentifier (operand) && typed.has (stringListLocalDeclaration (printer, operand))) { return printer.printNode (operand, identation); }
         return upstreamAs (node, identation);
@@ -8647,14 +8647,14 @@ export function patchJavaStringListReturnLocals (transpiler) {
 const JAVA_MAP_RECEIVER_CAST = '((java.util.Map<String, Object>)';
 function patchJavaDeclaredMapReceiverCasts (transpiler) {
     const printer = guardPrinter (transpiler, '_javaDeclaredMapReceiverCastsPatched', 'printCheckerTypedElementAccessRead', 'javaDeclaredMapReceiver'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
+    wrapHook (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
         const printed = upstreamRead (node);
         const receiver = node?.expression;
         if (printed === undefined || receiver === undefined || !ts.isIdentifier (receiver)) { return printed; }
         const head = `${JAVA_MAP_RECEIVER_CAST}${receiver.text}).get(`;
         return printed.startsWith (head) && printer.javaDeclaredMapReceiver (receiver) ? `${receiver.text}.get(` + printed.slice (head.length) : printed;
     });
-    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (tupleRead, node) {
+    wrapHook (printer, 'printCheckerTypedElementAccessRead', function (tupleRead, node) {
         const receiver = node?.expression;
         const key = node?.argumentExpression;
         if (receiver !== undefined && ts.isIdentifier (receiver) && key !== undefined && ts.isNumericLiteral (key)
@@ -8705,7 +8705,7 @@ function javaBaseMapField (printer, node) {
 }
 function patchJavaBaseMapFieldReceiverCasts (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBaseMapFieldCastsPatched', 'printCheckerTypedElementAccessRead'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
+    wrapHook (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
         const printed = upstreamRead (node);
         const receiver = unwrapParens (node?.expression);
         if (printed === undefined || !javaBaseMapField (printer, receiver)) { return printed; }
@@ -9392,7 +9392,7 @@ function javaFreshMapExtendCall (call) {
 }
 function javaFreshMapMethod (file, name, visiting) {
     const state = javaFreshMapMethods ();
-    const scoped = javaFreshMapPredictionScope && JAVA_84J7_MAP_RETURN_METHODS.includes (name);
+    const scoped = javaFreshMapPredictionScope && JAVA_CORE_MAP_RETURN_METHODS.includes (name);
     const key = `${path.resolve (file)}#${name}${scoped ? '#p87' : ''}`;
     if (state.verdicts.has (key)) { return state.verdicts.get (key); }
     if (visiting.has (key) || visiting.size > 6) { return false; }
@@ -9449,7 +9449,7 @@ function javaFreshMapConstLiteral (identifier) {
 }
 let javaFreshMapPredictionScope = false;
 function javaFreshMapPredictionBase (file, name) {
-    if (!JAVA_84J7_MAP_RETURN_METHODS.includes (name)) { return undefined; }
+    if (!JAVA_CORE_MAP_RETURN_METHODS.includes (name)) { return undefined; }
     const { classes } = javaFreshMapMethods ();
     const own = classes.get (path.resolve (file));
     const base = classes.get (path.resolve (JAVA_FRESH_MAP_TS_ROOT, 'base', 'PredictionExchange.ts'));
@@ -9526,7 +9526,7 @@ function javaFreshMapStable (printer, receiver, declaration) {
 }
 function patchJavaFreshMapElementWrites (transpiler) {
     const printer = guardPrinter (transpiler, '_javaFreshMapElementWritesPatched', 'printCustomBinaryExpressionIfAny', 'javaDeclaredMapReceiver'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -9578,7 +9578,7 @@ function javaWsListStreamLocal (declaration) {
 // additive patcher: rewrites only a declaration still printing `Object <name> = (this.<m>(...)).join();`
 export function patchJavaWsListStreamLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaWsListStreamPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined) { return printed; }
@@ -9623,7 +9623,7 @@ function javaEqualityLongBox (printer, node) {
 }
 function patchJavaDeclaredBoxLiteralEquality (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBoxLiteralEqualityPatched', 'printNativeEqualityIfProvable'); if (!printer) { return; }
-    wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstream, node, leftText, rightText) {
+    wrapHook (printer, 'printNativeEqualityIfProvable', function (upstream, node, leftText, rightText) {
         const printed = upstream (node, leftText, rightText);
         if (printed !== undefined) { return printed; }
         const op = node.operatorToken.kind;
@@ -9651,7 +9651,7 @@ function isObjectKeysCallNode (node) {
 }
 function patchJavaObjectKeysLength (transpiler) {
     const printer = guardPrinter (transpiler, '_javaObjectKeysLengthPatched', 'printJavaLength'); if (!printer) { return; }
-    wrapPrinter (printer, 'printJavaLength', function (upstream, expression, leftSide) {
+    wrapHook (printer, 'printJavaLength', function (upstream, expression, leftSide) {
         const out = upstream (expression, leftSide);
         if (typeof out !== 'string' || typeof leftSide !== 'string' || out !== `((java.util.List<?>)${leftSide}).size()` || !isObjectKeysCallNode (expression)) { return out; }
         const copy = OBJECT_KEYS_NATIVE_COPY_SIZE.exec (leftSide);
@@ -9662,7 +9662,7 @@ function patchJavaObjectKeysLength (transpiler) {
 }
 function patchJavaMapArgIdentity (transpiler) {
     const printer = guardPrinter (transpiler, '_javaMapArgIdentityPatched', 'javaConvertToCoreType'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
+    wrapHook (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
         const out = upstream (type, printed, node);
         if (type !== JAVA_MAP_TYPE || out !== `Helpers.toMapArg(${printed})` || node === undefined) { return out; }
         const bare = unwrapParens (node);
@@ -9692,7 +9692,7 @@ function javaNonNullStringValue (printer, declaration, retyped, node, depth) {
     }
     case ts.SyntaxKind.BinaryExpression:
         if (value.operatorToken.kind !== ts.SyntaxKind.PlusToken) { return false; }
-        return (javaNonNullStringValue (printer, declaration, retyped, value.left, depth + 1) && !javaNonNullStringCall87Left (printer, value.left))
+        return (javaNonNullStringValue (printer, declaration, retyped, value.left, depth + 1) && !javaNonNullStringBaseCallLeft (printer, value.left))
             || printedJavaIsString (printer, value.left) || printedConcatIsNative (printer, value.left, value.right)
             || javaNonNullStringSelfAnchoredConcat (printer, declaration, value);
     case ts.SyntaxKind.CallExpression: return javaNonNullStringCall (printer, value, declaration, retyped, depth);
@@ -9701,35 +9701,35 @@ function javaNonNullStringValue (printer, declaration, retyped, node, depth) {
 }
 const JAVA_NON_NULL_STRING_CASE_METHODS = new Set ([ 'toUpperCase', 'toLowerCase', 'trim' ]);
 const JAVA_NON_NULL_STRING_BASE_METHODS = new Set ([ 'remove0xPrefix', 'intToBase16', 'json' ]);
-function javaNonNullStringCall87 (printer, node, name, declaration, retyped, depth) {
+function javaNonNullStringBaseCall (printer, node, name, declaration, retyped, depth) {
     const receiver = node.expression.expression;
     if (name === 'stringify' && ts.isIdentifier (receiver) && receiver.text === 'JSON') { return node.arguments.length === 1 && node.arguments[0].kind !== ts.SyntaxKind.SpreadElement; }
     if (receiver.kind === ts.SyntaxKind.ThisKeyword) {
-        if (name === 'safeString' && r93j3SafeStringLiteralDefault (printer, node)) { return true; }
+        if (name === 'safeString' && safeStringLiteralDefault (printer, node)) { return true; }
         if (!JAVA_NON_NULL_STRING_BASE_METHODS.has (name)) { return undefined; }
         let member;
         try { member = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
-        return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) && node.arguments.length === 1 && !r87j6UnderPropertyAssignment (node); // stack-87j: AST rule of 87j6, not the printed call
+        return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) && node.arguments.length === 1 && !isUnderPropertyAssignment (node); // stack-87j: AST rule of 87j6, not the printed call
     }
     if (JAVA_NON_NULL_STRING_CASE_METHODS.has (name)) { return node.arguments.length === 0 && javaStringLikeReceiver (printer, receiver); }
     if (name === 'replace' || name === 'replaceAll') return node.arguments.length === 2 && javaStringLikeReceiver (printer, receiver) && declaration !== undefined && javaNonNullStringValue (printer, declaration, retyped, receiver, (depth ?? 0) + 1);
-    if (name === 'slice' && r93j3StringSliceShape (node)) {
+    if (name === 'slice' && stringSliceShape (node)) {
         // only the self slice `x = x.slice (..)` of the declaration being classified (its other writes decide x)
         return ts.isIdentifier (receiver) && declaration !== undefined && javaStringLikeReceiver (printer, receiver) && javaNonNullStringDeclarationOf (printer, receiver) === declaration;
     }
     return undefined;
 }
-function r93j3SafeStringLiteralDefault (printer, node) {
-    if (node.arguments.length !== 3 || !ts.isStringLiteralLike (node.arguments[2]) || r87j6UnderPropertyAssignment (node)) { return false; }
+function safeStringLiteralDefault (printer, node) {
+    if (node.arguments.length !== 3 || !ts.isStringLiteralLike (node.arguments[2]) || isUnderPropertyAssignment (node)) { return false; }
     let member;
     try { member = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName);
 }
-function r93j3StringSliceShape (node) { return (node.arguments.length === 1 || node.arguments.length === 2) && node.arguments.every ((a) => a.kind !== ts.SyntaxKind.SpreadElement); }
-function javaNonNullStringCall87Left (printer, node) {
+function stringSliceShape (node) { return (node.arguments.length === 1 || node.arguments.length === 2) && node.arguments.every ((a) => a.kind !== ts.SyntaxKind.SpreadElement); }
+function javaNonNullStringBaseCallLeft (printer, node) {
     const call = unwrapParens (node);
     return call !== undefined && ts.isCallExpression (call) && ts.isPropertyAccessExpression (call.expression)
-        && javaNonNullStringCall87 (printer, call, String (call.expression.name.text), undefined, undefined, 0) !== undefined;
+        && javaNonNullStringBaseCall (printer, call, String (call.expression.name.text), undefined, undefined, 0) !== undefined;
 }
 function javaStringLikeReceiver (printer, receiver) {
     try { const checker = printer.getChecker (); const type = checker.getNonNullableType (checker.getTypeAtLocation (receiver)); return (type.flags & (ts.TypeFlags.StringLike)) !== 0; } catch (e) { return false; }
@@ -9739,8 +9739,8 @@ function javaNonNullStringCall (printer, node, declaration, retyped, depth) {
     if (!ts.isPropertyAccessExpression (node.expression)) { return false; }
     const name = String (node.expression.name.text);
     // shapes decided from the call's own AST, never from printed text
-    const r87 = javaNonNullStringCall87 (printer, node, name, declaration, retyped, depth);
-    if (r87 !== undefined) { return r87; }
+    const nonNullCallResult = javaNonNullStringBaseCall (printer, node, name, declaration, retyped, depth);
+    if (nonNullCallResult !== undefined) { return nonNullCallResult; }
     if (name === 'toString') {
         if (node.arguments.length !== 0 || typeof printer.javaProvableNumericKind !== 'function') { return false; }
         try { return printer.javaProvableNumericKind (node.expression.expression) !== undefined; } catch (e) { return false; }
@@ -9748,9 +9748,9 @@ function javaNonNullStringCall (printer, node, declaration, retyped, depth) {
     if (node.expression.expression.kind !== ts.SyntaxKind.ThisKeyword || !JAVA_NON_NULL_STRING_BASE_CALLS.has (name)) { return false; }
     let member;
     try { member = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
-    return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) && !r87j6UnderPropertyAssignment (node);
+    return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) && !isUnderPropertyAssignment (node);
 }
-function r87j6UnderPropertyAssignment (node) { for (let current = node?.parent; current !== undefined; current = current.parent) { if (ts.isPropertyAssignment (current)) { return true; } } return false; }
+function isUnderPropertyAssignment (node) { for (let current = node?.parent; current !== undefined; current = current.parent) { if (ts.isPropertyAssignment (current)) { return true; } } return false; }
 function javaNonNullStringConstCopy (printer, declaration, retyped, target, depth) {
     if (target.initializer === undefined || !ts.isIdentifier (target.name) || !ts.isVariableDeclarationList (target.parent) || (target.parent.flags & ts.NodeFlags.Const) === 0) { return false; }
     if (depth > 4 || !javaNonNullStringValue (printer, target, retyped, target.initializer, depth + 1)) { return false; }
@@ -9793,7 +9793,7 @@ function javaNonNullStringLocal (printer, declaration, retyped) {
 function patchJavaNonNullStringLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaNonNullStringLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -9897,7 +9897,7 @@ function javaSubtractLongPair (printer, left, right) {
 }
 function patchJavaNonNullLongSubtract (transpiler) {
     const printer = guardPrinter (transpiler, '_javaNonNullLongSubtractPatched', 'printInlineHelperArithmetic'); if (!printer) { return; }
-    wrapPrinter (printer, 'printInlineHelperArithmetic', function (upstream, left, right, leftText, rightText, op) {
+    wrapHook (printer, 'printInlineHelperArithmetic', function (upstream, left, right, leftText, rightText, op) {
         const out = upstream (left, right, leftText, rightText, op);
         if (out !== undefined || op !== ts.SyntaxKind.MinusToken) { return out; }
         try {
@@ -9936,7 +9936,7 @@ function installJavaBooleanParams (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBooleanParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return javaBooleanParamType (printer, node) ?? upstreamType (node); };
-    wrapPrinter (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
+    wrapHook (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
         if (type !== 'Boolean' || isBooleanLiteralNode (node)) { return type === 'Boolean' ? printed : upstreamConvert (type, printed, node); }
         const bare = unwrapParens (node);
         if (bare === undefined || bare.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (bare) && bare.text === 'undefined')) { return upstreamConvert (type, printed, node); }
@@ -9946,7 +9946,7 @@ function installJavaBooleanParams (transpiler) {
         if (checked !== undefined && (checked.flags & ts.TypeFlags.BooleanLike) !== 0) { return printed.startsWith ('(Boolean) ') ? printed : `(Boolean) ${printed}`; }
         throw new Error (`java boolean param: argument ${printed} is not a boolean literal or Boolean slot`);
     });
-    wrapPrinter (printer, 'printCondition', function (upstreamCondition, node, identation) {
+    wrapHook (printer, 'printCondition', function (upstreamCondition, node, identation) {
         const bare = unwrapParens (node);
         if (bare?.kind === ts.SyntaxKind.Identifier) {
             const declaration = printer.javaDeclarationOfIdentifier (bare);
@@ -10154,13 +10154,13 @@ function pairVenueDeclaredTypes (printer, declaration) {
 }
 function installJavaTuplePairReturns (transpiler) {
     const printer = guardPrinter (transpiler, '_javaTuplePairReturnsPatched', 'printFunctionType'); if (!printer) { return; }
-    wrapPrinter (printer, 'printFunctionType', function (upstreamFunctionType, node, ...rest) {
+    wrapHook (printer, 'printFunctionType', function (upstreamFunctionType, node, ...rest) {
         const own = upstreamFunctionType (node, ...rest);
         const types = pairMethodTypes (printer, node);
         if (types !== undefined && printer.isAsyncFunction (node)) { return `java.util.concurrent.CompletableFuture<${pairJavaType (types)}>`; }
         return types === undefined ? own : pairJavaType (types);
     });
-    wrapPrinter (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
+    wrapHook (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
         const method = enclosingFunction (node);
         // base bodies are dropped for the hand-written ones; only venue overrides print here
         const types = (method === undefined || HANDLE_DECLARATION_FILE.test (pairDeclarationFile (method))) ? undefined : pairMethodTypes (printer, method);
@@ -10177,7 +10177,7 @@ function installJavaTuplePairReturns (transpiler) {
         if (at === -1 || close < at) { throw new Error (`installJavaTuplePairReturns: unexpected return print in ${method.name.text}`); }
         return printed.slice (0, at) + 'new io.github.ccxt.types.Pair<>(' + printed.slice (at + open.length, close) + ')' + printed.slice (close + 2);
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDeclarations, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamDeclarations, node, identation) {
         const printed = upstreamDeclarations (node, identation);
         const declaration = node?.declarations?.[0];
         if (node.declarations?.length !== 1 || declaration?.name?.kind !== ts.SyntaxKind.ArrayBindingPattern) { return printed; }
@@ -10188,7 +10188,7 @@ function installJavaTuplePairReturns (transpiler) {
         const targets = elements.map ((e) => ((ts.isOmittedExpression (e) || (e.name === undefined)) ? undefined : { binding: e }));
         return pairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets);
     });
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstreamCustom, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstreamCustom, node, identation) {
         const printed = upstreamCustom (node, identation);
         if (typeof printed !== 'string' || node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) { return printed; }
         const types = pairAwaitedCallTypes (printer, node.right);
@@ -10238,13 +10238,13 @@ function strListSymbolsFieldWrite (printer, right, printed) {
 }
 function installJavaStringListArgs (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringListArgsPatched', 'javaConvertToCoreType'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
+    wrapHook (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
         const out = upstream (type, printed, node);
         if (type !== JAVA_STRING_LIST_TYPE || node === undefined || out !== `Helpers.toStringListArg(${printed})`) { return out; }
         return strListArgNative (printer, node, printed) ?? out;
     });
     if (typeof printer.javaParameterAssignmentCast === 'function') {
-        wrapPrinter (printer, 'javaParameterAssignmentCast', function (upstreamWrite, left, right, identation) {
+        wrapHook (printer, 'javaParameterAssignmentCast', function (upstreamWrite, left, right, identation) {
             const out = upstreamWrite (left, right, identation);
             if (typeof out !== 'string') { return out; }
             const head = `${printer.printNode (left, 0)} = Helpers.toStringListArg(`;
@@ -10253,7 +10253,7 @@ function installJavaStringListArgs (transpiler) {
             return native === undefined ? out : head.slice (0, -'Helpers.toStringListArg('.length) + native;
         });
     }
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !stringListBaseSymbolsRead (printer, node.left)) { return printed; }
         const head = 'this.symbols = ';
@@ -10321,7 +10321,7 @@ function installJavaLongSlots (transpiler) {
     chainPrinterFallback (printer, 'javaNativeParameterTypeOf', (node) => javaLongSlotParamType (printer, node));
     // a Long-declared identifier (or null) needs no `(Long)` checkcast into a Long slot
     chainPrinterOr (printer, 'javaNativeArgumentAlreadyTyped', (arg, type) => (type === 'Long' && javaLongSlotArgIsLong (printer, arg)));
-    wrapPrinter (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
+    wrapHook (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
         const printed = upstreamReturn (node, identation);
         const open = 'return Helpers.toLongOrNull((';
         const at = printed.indexOf (open);
@@ -10365,7 +10365,7 @@ function patchJavaUntilOmitMapWrites (transpiler) {
         const upstreamKey = printer.elementWriteKeyText.bind (printer);
         printer.elementWriteKeyText = function (key, keyText) { const bare = key !== undefined && ts.isIdentifier (key) && keyText === key.text; return bare && printer.javaDeclaredStringType (key) ? keyText : upstreamKey (key, keyText); };
     }
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -10403,7 +10403,7 @@ function mapLocalIsMap (printer, declaration) {
 function installJavaMapLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaMapLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
@@ -10459,7 +10459,7 @@ function installJavaBooleanFixedParams (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBooleanFixedParamsPatched', 'javaNativeParameterType'); if (!printer) { return; }
     const upstreamType = printer.javaNativeParameterType.bind (printer);
     printer.javaNativeParameterType = function (node) { return javaBooleanFixedParamType (printer, node) ?? upstreamType (node); };
-    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
+    wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         if (type !== 'Boolean') { return upstreamTyped (arg, type); }
         if (javaBooleanArgumentIsTyped (printer, arg)) { return true; }
         if (!javaBooleanFixedSlotArgument (arg)) { return upstreamTyped (arg, type); }
@@ -10487,7 +10487,7 @@ function installJavaBooleanWriteLocals (transpiler) {
     const retyped = new WeakSet ();
     // only these handlers print `Pair<Boolean, ...>`; handleParamBool* print List<Object> (slot 0 Object)
     const tupleOk = (right, index) => index === 0 && printer.javaBooleanBoxTupleElement (right, 0) && J_PAIR_BOOL_HANDLERS.has (unwrapParens (right)?.expression?.name?.text);
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || !javaBooleanLocalWrite (printer, declaration.initializer)) { return printed; }
@@ -10606,7 +10606,7 @@ function installJavaNativeReplace (transpiler) {
 }
 function installJavaStringReturnSites (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringReturnSitesPatched', 'javaExpressionPrintsType'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaExpressionPrintsType', function (upstream, expression, target) {
+    wrapHook (printer, 'javaExpressionPrintsType', function (upstream, expression, target) {
         if (upstream (expression, target)) { return true; }
         const node = unwrapParens (expression);
         if (target !== 'String' || node === undefined) { return false; }
@@ -10865,7 +10865,7 @@ function javaFreshMapSymbolStable (printer, symbol, declaration) {
 }
 function installJavaFreshObjectMapWrites (transpiler) {
     const printer = guardPrinter (transpiler, '_javaFreshMapWritesPatched', 'printCustomBinaryExpressionIfAny', 'javaDeclarationOfIdentifier'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -11129,7 +11129,7 @@ function javaNullStringLocalWrite (printer, node) {
 function installJavaStringCoreArgs (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringCoreArgsPatched', 'javaConvertToCoreType'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDeclarations, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamDeclarations, node, identation) {
         const printed = upstreamDeclarations (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1) { return printed; }
@@ -11147,7 +11147,7 @@ function installJavaStringCoreArgs (transpiler) {
         return printed.slice (0, at) + `${iden}String ${name} = null` + printed.slice (at + marker.length);
     });
     // a write holding a structure-field read converts the whole right side, as the String-slot uses did
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         if (node?.operatorToken?.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left) && javaNullStringConverts (node.right)) {
             try {
                 const declaration = printer.getChecker ().getSymbolAtLocation (node.left)?.valueDeclaration?.resolve ();
@@ -11161,7 +11161,7 @@ function installJavaStringCoreArgs (transpiler) {
     // answer before every table: the same local may be published as List<String>
     const upstreamResolver = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) { return typed.get (declaration) ?? (typeof upstreamResolver === 'function' ? upstreamResolver (declaration) : undefined); };
-    wrapPrinter (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
+    wrapHook (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
         const out = upstream (type, printed, node);
         if (type !== 'String' || node === undefined || out !== `Helpers.toStringArg(${printed})`) { return out; }
         let ok = false;
@@ -11174,7 +11174,7 @@ function installJavaNativePadStartFirst (transpiler) {
     const printer = guardPrinter (transpiler, '_javaNativePadStartFirst', 'printNativePadStart'); if (!printer) { return; }
     // the native print is a non-null String too: keep the `String x = ` local typing on it
     RECEIVER_METHOD_LOCAL_ENTRIES.padStart.match = /^\(\(\(String\)\w+\)\.length\(\) >= \d+ \? /;
-    wrapPrinter (printer, 'printPadStartCall', function (upstream, node, identation, name, parsedArg, parsedArg2) {
+    wrapHook (printer, 'printPadStartCall', function (upstream, node, identation, name, parsedArg, parsedArg2) {
         let native;
         try { native = printer.printNativePadStart (node, name); } catch (e) { native = undefined; }
         return native ?? upstream (node, identation, name, parsedArg, parsedArg2);
@@ -11323,7 +11323,7 @@ function javaArithMemberCtx (lines, from, to) {
             for (let k = g + 4; k < j; k++) if (lines[k].trim () !== '' && javaLineIndent (lines[k]) < ig) { scoped = false; break; }
             if (scoped) for (const x of javaGuardNames (m[2], true)) if (guardHolds (x, g, j)) out.add (x);
         }
-        h29j02LoopExitGuards (lines, from, j, out, guardHolds);
+        hasLoopExitGuards (lines, from, j, out, guardHolds);
         guardCache.set (j, out);
         return out;
     };
@@ -11483,7 +11483,7 @@ function installJavaLiteralReplace (transpiler) {
     const guarded = /^\(([\w$.]+) == null \? null : \(\(String\)\1\)\.replaceFirst\(/;
     const urlencoded = /^this\.urlencode\(.*\)\.replaceFirst\("/;
     entry.match = { test: (text) => previous.test (text) || guarded.test (text) || urlencoded.test (text) };
-    wrapPrinter (printer, 'printReplaceCall', function (upstream, node, identation, name, parsedArg, parsedArg2) {
+    wrapHook (printer, 'printReplaceCall', function (upstream, node, identation, name, parsedArg, parsedArg2) {
         const out = upstream (node, identation, name, parsedArg, parsedArg2);
         try { return javaReceiverCallReplaceText (this, node, javaReceiverReplaceText (this, node, out)); } catch (e) { return out; }
     });
@@ -11594,11 +11594,11 @@ function installJavaCounterTypes (transpiler) {
     // (A) defaulted boolean params
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return javaDefaultedBooleanParamType (printer, node) ?? upstreamType (node); };
-    wrapPrinter (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
+    wrapHook (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
         if (type === 'Boolean' && node !== undefined && unwrapParens (node)?.kind !== ts.SyntaxKind.NullKeyword && !(ts.isIdentifier (node) && node.text === 'undefined') && javaBooleanArgumentIsTyped (printer, node)) return printed;
         return upstreamConvert (type, printed, node);
     });
-    wrapPrinter (printer, 'printCondition', function (upstreamCondition, node, identation) {
+    wrapHook (printer, 'printCondition', function (upstreamCondition, node, identation) {
         const bare = unwrapParens (node);
         if (bare?.kind === ts.SyntaxKind.Identifier) {
             const declaration = printer.javaDeclarationOfIdentifier (bare);
@@ -11610,7 +11610,7 @@ function installJavaCounterTypes (transpiler) {
     // (B) counters
     const memo = new WeakMap ();
     publishJavaDeclaredLocalTypes (printer, (declaration) => (declaration !== undefined && ts.isVariableDeclaration (declaration) && javaCounterDeclaration (printer, declaration.name, memo) === declaration ? 'long' : undefined));
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
         const printed = upstreamList (node, identation);
         const declaration = node.declarations?.length === 1 ? node.declarations[0] : undefined;
         if (declaration === undefined || javaCounterDeclaration (printer, declaration.name, memo) !== declaration) { return printed; }
@@ -11618,7 +11618,7 @@ function installJavaCounterTypes (transpiler) {
         if (m === null) { throw new Error (`counter ${declaration.name.text} printed without a numeric declaration`); }
         return printed.slice (0, m.index) + `long ${declaration.name.text} = ` + printed.slice (m.index + m[0].length);
     });
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const op = node.operatorToken.kind;
         if (op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment && ts.isIdentifier (node.left)) {
             const declaration = javaCounterDeclaration (printer, node.left, memo);
@@ -11670,12 +11670,12 @@ function javaMapLocalValue (printer, node, declaration, depth = 0) {
         const declared = String (syncCoreCallType (printer, value) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '');
         return { cast: declared !== 'Map<String,Object>' };
     }
-    if (JAVA_84J7_MAP_RETURN_METHODS.includes (name) && !isAsyncMethodCall (printer, value)
+    if (JAVA_CORE_MAP_RETURN_METHODS.includes (name) && !isAsyncMethodCall (printer, value)
         && resolvesToMethodNamed (printer, value, name)) {
         javaFreshMapPredictionScope = true;
         try { if (javaFreshMapValue (value, new Set ())) { return { cast: false }; } } finally { javaFreshMapPredictionScope = false; }
     }
-    if (!isAsyncMethodCall (printer, value) && x21MapCallee (printer, value)) {
+    if (!isAsyncMethodCall (printer, value) && freshMapCallee (printer, value)) {
         const declared = String (syncCoreCallType (printer, value) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '');
         return { cast: declared !== 'Map<String,Object>' };
     }
@@ -11716,7 +11716,7 @@ function javaMapLocal (printer, declaration) {
         return undefined;
     }
     const init = javaMapLocalValue (printer, declaration.initializer, declaration);
-    if (init === undefined || (init.needsElementRead === true && !javaMapLocalHasElementRead (declaration)) || !j84j7InitWithinWidth (printer, declaration.initializer)) { return undefined; }
+    if (init === undefined || (init.needsElementRead === true && !javaMapLocalHasElementRead (declaration)) || !coreInitWithinWidth (printer, declaration.initializer)) { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
@@ -11787,11 +11787,11 @@ function javaVenueLeafOwnName (file, name) {
 }
 // this file declares the name once and no ts/src file importing it (its pro subclass) declares or calls it
 function javaVenueOwnNameNotRedeclared (file, name) {
-    if (javaDecl4Count (file.fileName, file.text, name) !== 1) { return false; }
+    if (javaDeclCount (file.fileName, file.text, name) !== 1) { return false; }
     const own = path.resolve (file.fileName);
     const importers = javaTsSrcTree ().importersByTarget.get (own);
     if (importers === undefined) { return true; }
-    for (const item of importers) { if (javaDecl4Count (item.full, item.text, name) !== 0 || item.text.includes ('.' + name + ' (')) { return false; } }
+    for (const item of importers) { if (javaDeclCount (item.full, item.text, name) !== 0 || item.text.includes ('.' + name + ' (')) { return false; } }
     return true;
 }
 function javaVenueIndexSource (sf, declared, referenced, literals, keyLiterals = new Map ()) {
@@ -11877,7 +11877,7 @@ function javaStringPlusHazard (method, name) {
     visit (method.body);
     return hazard;
 }
-function r92j1StringArrayParamUsesOk (method, name) {
+function stringArrayParamUsesOk (method, name) {
     let ok = true;
     const visit = (n) => {
         if (!ok) { return; }
@@ -11925,7 +11925,7 @@ function javaVenueParamType (printer, node) {
         const readOnly = venueOnly && !printer.javaParameterIsWritten (node) && !printer.javaParameterIsCompoundAssigned (node)
             && !(target === 'String' && javaStringPlusHazard (method, node.name.text))
             && !(node.type.kind === ts.SyntaxKind.ArrayType && node.type.elementType.kind === ts.SyntaxKind.StringKeyword
-                && !r92j1StringArrayParamUsesOk (method, node.name.text));
+                && !stringArrayParamUsesOk (method, node.name.text));
         if (readOnly) {
             let ok = true;
             for (const n of javaPropCallsByName (file, name)) {
@@ -11948,7 +11948,7 @@ function installJavaParamTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaVenueParamTypesPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
     chainPrinterFallback (printer, 'javaNativeParameterTypeOf', (node) => javaVenueParamType (printer, node));
     // an identifier already declared the slot's type passes bare into a venue-typed parameter slot
-    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
+    wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         return upstreamTyped (arg, type) || javaSlotArgumentDeclared (printer, arg, type)
             || (type === 'Long' && javaVenueLongSlotCall (printer, arg))
             || (type === 'java.util.List<Object>' && javaVenueListSlotSafeList (printer, arg))
@@ -12002,7 +12002,7 @@ function javaSlotArgumentDeclared (printer, arg, type) {
 const MAP_SLOT_TYPE = 'Map<String,Object>';
 function installJavaMapArgAlreadyTyped (transpiler) {
     const printer = guardPrinter (transpiler, '_javaMapArgTypedPatched', 'javaNativeArgumentAlreadyTyped'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
+    wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         if (upstreamTyped (arg, type)) { return true; }
         // `x as Dict` / `(x)` on such a local prints the bare identifier too
         while (arg !== undefined && (ts.isAsExpression (arg) || ts.isParenthesizedExpression (arg)) && printer.printNode (arg, 0) === printer.printNode (arg.expression, 0)) { arg = arg.expression; }
@@ -12137,7 +12137,7 @@ function javaInstallObjectLocalType (printer, flag, type, cast, local, value) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer[flag]) { return; }
     printer[flag] = true;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
@@ -12150,7 +12150,7 @@ function javaInstallObjectLocalType (printer, flag, type, cast, local, value) {
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let info;
@@ -12166,10 +12166,10 @@ const JAVA_SCALAR_LOCAL_TYPES = [ 'Long', 'Double', 'String', 'Boolean' ];
 const JAVA_SCALAR_CAST_ACCESSORS = {
     'safeIntegerOmitZero': { type: 'Long', defaultAt: -1 },
     'safeNumberOmitZero': { type: 'Double', defaultAt: 2 },
-    'currencyToPrecision': { type: 'String', defaultAt: -1, x21: true },
-    'parsePrecision': { type: 'String', defaultAt: -1, x21: true },
-    'convertExpireDate': { type: 'String', defaultAt: -1, x21: true },
-    'convertExpireDateToMarketIdDate': { type: 'String', defaultAt: -1, x21: true },
+    'currencyToPrecision': { type: 'String', defaultAt: -1, freshMapResult: true },
+    'parsePrecision': { type: 'String', defaultAt: -1, freshMapResult: true },
+    'convertExpireDate': { type: 'String', defaultAt: -1, freshMapResult: true },
+    'convertExpireDateToMarketIdDate': { type: 'String', defaultAt: -1, freshMapResult: true },
 };
 const JAVA_BASE_SOURCE_FILE = /(^|[\\/])ts[\\/]src[\\/]base[\\/](Exchange(\.nooverloads\.\d+)?\.ts|functions[\\/]type\.ts)$/;
 function javaResolvesToBase (printer, call) { const file = resolvedSignatureFile (printer, call); return file !== undefined && JAVA_BASE_SOURCE_FILE.test (file); }
@@ -12197,7 +12197,7 @@ function javaScalarLocalValue (printer, node, declaration, type, depth = 0) {
         const operand = (o) => javaIntLiteral (o) || javaScalarLocalValue (printer, o, declaration, 'Long', depth + 1)?.cast === '';
         if (operand (value.left) && operand (value.right) && !(javaIntLiteral (value.left) && javaIntLiteral (value.right))) {
             const fn = normSourcePath (value);
-            if (H131J04_TEST_FILE.test (fn) && !/^Helpers\./.test (printer.printNode (value, 0))) { return { cast: '' }; }
+            if (EXCHANGE_TEST_TEST_FILE.test (fn) && !/^Helpers\./.test (printer.printNode (value, 0))) { return { cast: '' }; }
             return { cast: '(Long)' };
         }
         return undefined;
@@ -12224,11 +12224,11 @@ function javaScalarLocalValue (printer, node, declaration, type, depth = 0) {
     }
     const cast = JAVA_SCALAR_CAST_ACCESSORS[name];
     if (cast !== undefined) {
-        if (cast.type !== type || !javaResolvesToBase (printer, value) || (cast.x21 === true && !x21BaseOnlyDispatch (value))) { return undefined; }
+        if (cast.type !== type || !javaResolvesToBase (printer, value) || (cast.freshMapResult === true && !freshMapBaseOnlyDispatch (value))) { return undefined; }
         const fallback = cast.defaultAt < 0 ? undefined : value.arguments[cast.defaultAt];
         return fallback === undefined || isNullishInitializer (fallback) ? { cast: `(${type})` } : undefined;
     }
-    if (type === 'Long' && depth === 0 && r97j3TypedLongSum (printer, value) && !r90j3NativeSumPrinted (printer, value)) { return { cast: '' }; }
+    if (type === 'Long' && depth === 0 && typedLongSumExpr (printer, value) && !nativeSumPrinted (printer, value)) { return { cast: '' }; }
     // a sync callee whose Java declaration (hand-written base or generated core) already returns T
     const declared = syncCoreCallType (printer, value);
     return declared === type ? { cast: '' } : undefined;
@@ -12276,7 +12276,7 @@ function javaScalarLocal (printer, declaration) {
 function installJavaScalarLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaScalarLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
@@ -12291,7 +12291,7 @@ function installJavaScalarLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // `x as string` on a scalar String local is an identity checkcast: print the bare local
-    wrapPrinter (printer, 'printAsExpression', function (upstreamAsString, node, identation) {
+    wrapHook (printer, 'printAsExpression', function (upstreamAsString, node, identation) {
         if (node?.type?.kind === ts.SyntaxKind.StringKeyword && ts.isIdentifier (node.expression)) {
             let declaration;
             try { declaration = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
@@ -12300,7 +12300,7 @@ function installJavaScalarLocals (transpiler) {
         return upstreamAsString (node, identation);
     });
     // later writes from an Object-declared producer take the same checkcast
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let info;
@@ -12330,7 +12330,7 @@ function javaUntypedLocalArgument (printer, method, index) {
 }
 function installJavaParamTypesPreScan (transpiler) {
     const printer = guardPrinter (transpiler, '_javaParamPreScanPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaNativeParameterTypeOf', function (upstreamType, node) {
+    wrapHook (printer, 'javaNativeParameterTypeOf', function (upstreamType, node) {
         const type = upstreamType (node);
         if (type === undefined && printer._javaParamPreScanFirstPass && node?.kind === ts.SyntaxKind.Parameter && node.type !== undefined
             && JAVA_VENUE_PARAM_TYPES[node.type.getText ().replace (/\s/g, '')] !== undefined && node.parent?.kind === ts.SyntaxKind.MethodDeclaration
@@ -12343,7 +12343,7 @@ function installJavaParamTypesPreScan (transpiler) {
         }
         return type;
     });
-    wrapPrinter (printer, 'printNode', function (upstreamPrint, node, identation) {
+    wrapHook (printer, 'printNode', function (upstreamPrint, node, identation) {
         if (node?.kind !== ts.SyntaxKind.SourceFile || printer._javaParamPreScanFirstPass !== undefined) { return upstreamPrint (node, identation); }
         printer._javaParamPreScanFirstPass = true;
         printer._javaParamPreScanRetry = false;
@@ -12352,7 +12352,7 @@ function installJavaParamTypesPreScan (transpiler) {
         if (!printer._javaParamPreScanRetry) { return out; }
         // second pass: the local tables hold every caller's type; parameter typing decides afresh
         printer._javaVenueParamTypes = new WeakMap ();
-        r87j6ArmsOkCache.delete (printer);
+        printerArmsOkCache.delete (printer);
         printer.javaResetParamTypeCaches?. ();
         printer._javaParamPreScanFirstPass = false;
         try { return upstreamPrint (node, identation); } finally { printer._javaParamPreScanFirstPass = undefined; }
@@ -12714,7 +12714,7 @@ function javaStringCaseOfJoinLocal (printer, node) {
 }
 function installJavaStringReturns (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringReturnsPatched', 'printClassBody', 'javaNativeReturnType'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaNativeReturnType', function (upstreamReturnType, node) {
+    wrapHook (printer, 'javaNativeReturnType', function (upstreamReturnType, node) {
         const type = upstreamReturnType (node);
         if (type !== 'String' && type !== 'Long' && type !== 'Double') { return type; }
         let redeclared;
@@ -12723,7 +12723,7 @@ function installJavaStringReturns (transpiler) {
         } catch (e) { console.error ('[java-local-types] string-returns index failed: ' + (e?.stack ?? e)); process.exit (1); }
         return redeclared ? undefined : type;
     });
-    wrapPrinter (printer, 'javaNativeReturnTypeTarget', function (upstreamTarget, node) {
+    wrapHook (printer, 'javaNativeReturnTypeTarget', function (upstreamTarget, node) {
         const own = upstreamTarget (node);
         if (own !== undefined || node?.type === undefined || !ts.isTypeReferenceNode (node.type) || !ts.isIdentifier (node.type.typeName)) { return own; }
         const alias = JAVA_NUMERIC_RETURN_ALIASES[node.type.typeName.text];
@@ -12735,7 +12735,7 @@ function installJavaStringReturns (transpiler) {
         } catch (e) { file = undefined; }
         return alias !== undefined && /(^|[\\/])ts[\\/]src[\\/]base[\\/]types\.ts$/.test (String (file)) ? alias : undefined;
     });
-    wrapPrinter (printer, 'javaExpressionPrintsType', function (upstreamPrints, expression, target) {
+    wrapHook (printer, 'javaExpressionPrintsType', function (upstreamPrints, expression, target) {
         if (target === 'String') {
             const unwrapped = printer.javaUnwrapReturnExpression (expression);
             // the order-free local proof runs first: the upstream identifier proof marks the read of published locals
@@ -12762,7 +12762,7 @@ function installJavaStringReturns (transpiler) {
         } catch (e) { return false; }
         return false;
     });
-    wrapPrinter (printer, 'printClassBody', function (upstreamBody, node, identation) {
+    wrapHook (printer, 'printClassBody', function (upstreamBody, node, identation) {
         let order;
         try { order = javaStringReturnsPrintOrder (printer, node); } catch (e) { order = undefined; }
         if (order === undefined) { return upstreamBody (node, identation); }
@@ -12825,7 +12825,7 @@ function javaBaseBytesLocalIsSafe (printer, declaration) {
 }
 export function installJavaBaseProducerLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBaseProducerLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -12988,7 +12988,7 @@ function javaPrimitiveKind (ctx, text, nn) {
 function javaPrimitiveNonNullValue (ctx, value, nn) {
     if (javaArithNonNullValue (ctx, value, nn)) return true;
     const e = longLimitStrip (value);
-    if (javaPrimitiveKind (ctx, e, nn) !== undefined || h29j02UnboxedChainKind (ctx, e, nn) !== undefined || h30j02SafeIntegerLiteralDefault (e)) return true;
+    if (javaPrimitiveKind (ctx, e, nn) !== undefined || unboxedChainKind (ctx, e, nn) !== undefined || isSafeIntegerLiteralDefault (e)) return true;
     const t = longLimitSplitTernary (e);
     if (t !== undefined) {
         const g = /^(!?)java\.util\.Objects\.equals\(([A-Za-z_]\w*), null\)$/.exec (longLimitStrip (t.cond));
@@ -13643,7 +13643,7 @@ export function nativeJavaInlineDivModNeg (content) {
     }
     return changed ? lines.join ('\n') : content;
 }
-function x21MapCallee (printer, call) {
+function freshMapCallee (printer, call) {
     if (!isThisCall (call) || call.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const state = javaFreshMapMethods ();
     const file = call.getSourceFile ().fileName;
@@ -13667,7 +13667,7 @@ function x21MapCallee (printer, call) {
             if (node !== declaration && ts.isFunctionLike (node)) {
                 return; // a nested function's returns are not this method's
             }
-            if (ts.isReturnStatement (node)) { returns++; ok = x21MapReturn (printer, declaration, node.expression, 0); return; }
+            if (ts.isReturnStatement (node)) { returns++; ok = freshMapReturn (printer, declaration, node.expression, 0); return; }
             node.forEachChild (walk);
         };
         walk (declaration.body);
@@ -13677,15 +13677,15 @@ function x21MapCallee (printer, call) {
     if (process.env.JAVA_LOCAL_TYPES_DEBUG) { console.error (`map callee ${name} -> ${ok}`); }
     return ok;
 }
-function x21MapReturn (printer, method, expression, depth) {
+function freshMapReturn (printer, method, expression, depth) {
     const value = javaFreshMapUnwrap (expression);
     if (value === undefined || depth > 3) { return false; }
     if (javaFreshMapValue (value, new Set ())) { return true; }
     if (ts.isIdentifier (value)) {
-        const local = x21ConstLocal (method, value.text);
+        const local = freshMapConstLocal (method, value.text);
         if (local === undefined) { return false; }
-        if (ts.isVariableDeclaration (local)) { return local.initializer !== undefined && x21MapReturn (printer, method, local.initializer, depth + 1); }
-        return x21HandleParamsBinding (printer, local);
+        if (ts.isVariableDeclaration (local)) { return local.initializer !== undefined && freshMapReturn (printer, method, local.initializer, depth + 1); }
+        return freshMapHandleParamsBinding (printer, local);
     }
     if (!ts.isCallExpression (value) || !isThisCall (value) || value.expression.name.text !== 'omit' || value.arguments.length < 2 || value.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     try {
@@ -13696,17 +13696,17 @@ function x21MapReturn (printer, method, expression, depth) {
     if (source === undefined || !ts.isIdentifier (source)) { return false; }
     const parameter = method.parameters.find ((p) => ts.isIdentifier (p.name) && p.name.text === source.text);
     if (parameter !== undefined) {
-        if (parameter.dotDotDotToken !== undefined || parameterIsWritten (parameter) || x21ConstLocal (method, source.text) !== undefined) { return false; }
+        if (parameter.dotDotDotToken !== undefined || parameterIsWritten (parameter) || freshMapConstLocal (method, source.text) !== undefined) { return false; }
         let type;
         try { type = parameter.initializer !== undefined ? printer.javaOptionalParameterType?.(parameter) : printer.javaNativeParameterType?.(parameter); } catch (e) { return false; }
         return String (type ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '') === 'Map<String,Object>';
     }
-    const local = x21ConstLocal (method, source.text);
+    const local = freshMapConstLocal (method, source.text);
     if (local === undefined) { return false; }
-    if (ts.isVariableDeclaration (local)) { return local.initializer !== undefined && x21MapReturn (printer, method, local.initializer, depth + 1); }
-    return x21HandleParamsBinding (printer, local);
+    if (ts.isVariableDeclaration (local)) { return local.initializer !== undefined && freshMapReturn (printer, method, local.initializer, depth + 1); }
+    return freshMapHandleParamsBinding (printer, local);
 }
-function x21ConstLocal (method, name) {
+function freshMapConstLocal (method, name) {
     const found = [];
     let written = false;
     const visit = (node) => {
@@ -13726,23 +13726,23 @@ function x21ConstLocal (method, name) {
     return local;
 }
 // `const [ x, p ] = this.handleX (params, ..)`: p is element 1 of an audited base handle* tuple
-function x21HandleParamsBinding (printer, element) {
+function freshMapHandleParamsBinding (printer, element) {
     const pattern = element.parent;
     if (!ts.isBindingElement (element) || !ts.isArrayBindingPattern (pattern) || pattern.elements.indexOf (element) !== 1 || !ts.isVariableDeclaration (pattern.parent) || pattern.parent.initializer === undefined) return false;
     const call = unwrapParens (pattern.parent.initializer);
     if (!isThisCall (call) || !HANDLE_ELEMENT_1_PARAMS.has (String (call.expression.name.text))) { return false; }
     try { return handleElement1Type (printer, call) !== undefined; } catch (e) { return false; }
 }
-function x21BaseOnlyDispatch (call) {
+function freshMapBaseOnlyDispatch (call) {
     const name = String (call.expression.name.text);
     const declarations = javaFreshMapDispatch (call.getSourceFile ().fileName, name);
     return declarations !== undefined && declarations.length > 0 && declarations.every ((d) => BASE_SOURCE_FILE.test (d.getSourceFile ().fileName));
 }
-const R77J2_TYPES = [ JAVA_MAP_TYPE, JAVA_LIST_LOCAL_TYPE, 'String', 'Long', 'Double', 'Boolean', 'Integer' ];
-const R77J2_NUMERIC = new Set ([ 'Long', 'Double', 'Integer' ]);
-const R77J2_PROMISE_ALL_FILE = /(^|[\\/])ts[\\/]src[\\/]/;
-const R77J2_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](pro[\\/])?test[\\/]/;
-function r77j2PromiseAllList (value) {
+const COND_LOCAL_TYPES = [ JAVA_MAP_TYPE, JAVA_LIST_LOCAL_TYPE, 'String', 'Long', 'Double', 'Boolean', 'Integer' ];
+const COND_LOCAL_NUMERIC = new Set ([ 'Long', 'Double', 'Integer' ]);
+const COND_LOCAL_PROMISE_ALL_FILE = /(^|[\\/])ts[\\/]src[\\/]/;
+const COND_LOCAL_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](pro[\\/])?test[\\/]/;
+function condLocalPromiseAllList (value) {
     if (value === undefined || !ts.isAwaitExpression (value)) { return false; }
     const call = unwrapParens (value.expression);
     if (call === undefined || !ts.isCallExpression (call) || call.arguments.length !== 1
@@ -13752,18 +13752,18 @@ function r77j2PromiseAllList (value) {
     }
     const arg = unwrapParens (call.arguments[0]);
     const file = String (call.getSourceFile ().fileName);
-    return arg !== undefined && !ts.isArrayLiteralExpression (arg) && !ts.isSpreadElement (arg) && R77J2_PROMISE_ALL_FILE.test (file) && !R77J2_TEST_FILE.test (file);
+    return arg !== undefined && !ts.isArrayLiteralExpression (arg) && !ts.isSpreadElement (arg) && COND_LOCAL_PROMISE_ALL_FILE.test (file) && !COND_LOCAL_TEST_FILE.test (file);
 }
-function r77j2Normalize (type) {
+function condLocalNormalize (type) {
     const t = String (type ?? '').replace (/^final\s+/, '').replace (/\s+/g, '').replace (/^java\.util\./, '');
     if (t === 'Map<String,Object>') { return JAVA_MAP_TYPE; }
     if (t === 'List<Object>') { return JAVA_LIST_LOCAL_TYPE; }
     return t;
 }
 // the type an unwritten parameter of the enclosing method prints, else undefined
-function r77j2ParameterType (printer, identifier) {
+function condLocalParameterType (printer, identifier) {
     const joined = joinParameterReadType (printer, identifier);
-    if (joined !== undefined) { return r77j2Normalize (joined === JAVA_STRUCTURE_TYPE ? JAVA_MAP_TYPE : joined); }
+    if (joined !== undefined) { return condLocalNormalize (joined === JAVA_STRUCTURE_TYPE ? JAVA_MAP_TYPE : joined); }
     let declaration;
     try { declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve (); } catch (e) { return undefined; }
     if (declaration === undefined || !ts.isParameterDeclaration (declaration) || !ts.isIdentifier (declaration.name)
@@ -13774,23 +13774,23 @@ function r77j2ParameterType (printer, identifier) {
     }
     let printed;
     try { printed = printer.javaNativeParameterType (declaration); } catch (e) { return undefined; }
-    return r77j2Normalize (printed) === JAVA_LIST_LOCAL_TYPE ? JAVA_LIST_LOCAL_TYPE : undefined;
+    return condLocalNormalize (printed) === JAVA_LIST_LOCAL_TYPE ? JAVA_LIST_LOCAL_TYPE : undefined;
 }
 // the declared box of an identifier read printed bare (a typed local or an unwritten parameter)
-function r77j2IdentifierType (printer, identifier) {
+function condLocalIdentifierType (printer, identifier) {
     if (identifier.text === 'undefined') { return undefined; }
     try {
         // a bare read; `params` prints under its renamed Java spelling `parameters`
         const printed = printer.printNode (identifier, 0);
         if (printed !== identifier.text && !(identifier.text === 'params' && printed === 'parameters')) { return undefined; }
-        const param = r77j2ParameterType (printer, identifier);
+        const param = condLocalParameterType (printer, identifier);
         if (param !== undefined) { return param; }
-        const declared = r77j2Normalize (printer.javaDeclaredTypeOf (identifier));
+        const declared = condLocalNormalize (printer.javaDeclaredTypeOf (identifier));
         return declared === '' || declared === 'Object' ? undefined : declared;
     } catch (e) { return undefined; }
 }
 // a read of an unwritten parameter / const local that a test or an exiting `if` proves non-null
-function r77j2GuardedRead (printer, identifier) {
+function condLocalGuardedRead (printer, identifier) {
     let declaration;
     try { declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     if (declaration === undefined || !ts.isIdentifier (declaration.name) || typeof printer.javaNullGuardAdmitsRead !== 'function') { return false; }
@@ -13799,18 +13799,18 @@ function r77j2GuardedRead (printer, identifier) {
             && (declaration.parent.flags & ts.NodeFlags.Const) !== 0);
     try { return unwritten && printer.javaNullGuardAdmitsRead (identifier) === true; } catch (e) { return false; }
 }
-function r77j2Leaf (printer, node, declaration, type) {
+function condLocalLeaf (printer, node, declaration, type) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
     if (isNullishInitializer (value)) { return { kind: 'null' }; }
-    if (javaIntLiteral (value)) { return R77J2_NUMERIC.has (type) ? { kind: type === 'Integer' ? 'typed' : 'int', cast: false } : undefined; }
+    if (javaIntLiteral (value)) { return COND_LOCAL_NUMERIC.has (type) ? { kind: type === 'Integer' ? 'typed' : 'int', cast: false } : undefined; }
     if (ts.isIdentifier (value)) {
         if (value.text === declaration.name.text) {
             return undefined; // a self read in the initializer is not a value
         }
-        const declared = r77j2IdentifierType (printer, value);
+        const declared = condLocalIdentifierType (printer, value);
         // an unboxed read is only safe where a guard proves the binding non-null
-        const nonNull = r77j2GuardedRead (printer, value);
+        const nonNull = condLocalGuardedRead (printer, value);
         if (declared === type) { return { kind: 'typed', cast: false, nonNull }; }
         return declared === 'Integer' && nonNull && (type === 'Long' || type === 'Double') ? { kind: 'int' } : undefined;
     }
@@ -13830,7 +13830,7 @@ function r77j2Leaf (printer, node, declaration, type) {
             info = javaMapLocalValue (printer, value, declaration);
             info = info === undefined ? undefined : { cast: info.cast === true };
         } else if (type === JAVA_LIST_LOCAL_TYPE) {
-            info = r77j2PromiseAllList (value) ? { cast: false } : javaListLocalValue (printer, value, declaration);
+            info = condLocalPromiseAllList (value) ? { cast: false } : javaListLocalValue (printer, value, declaration);
             info = info === undefined ? undefined : { cast: info.cast === true };
         } else if (type === 'Integer') {
             info = undefined;
@@ -13846,12 +13846,12 @@ function r77j2Leaf (printer, node, declaration, type) {
     return info === undefined ? undefined : { kind: 'typed', cast: info.cast };
 }
 // a whole (possibly nested) conditional: { kind, cast } as for a leaf
-function r77j2Value (printer, node, declaration, type, depth = 0) {
+function condLocalValue (printer, node, declaration, type, depth = 0) {
     const value = unwrapParens (node);
     if (value === undefined || depth > 6) { return undefined; }
-    if (!ts.isConditionalExpression (value)) { return r77j2Leaf (printer, value, declaration, type); }
-    const a = r77j2Value (printer, value.whenTrue, declaration, type, depth + 1);
-    const b = r77j2Value (printer, value.whenFalse, declaration, type, depth + 1);
+    if (!ts.isConditionalExpression (value)) { return condLocalLeaf (printer, value, declaration, type); }
+    const a = condLocalValue (printer, value.whenTrue, declaration, type, depth + 1);
+    const b = condLocalValue (printer, value.whenFalse, declaration, type, depth + 1);
     if (a === undefined || b === undefined) { return undefined; }
     if (a.kind === 'int' || b.kind === 'int') {
         // a numeric conditional: the other arm must print the primitive-promotable box itself
@@ -13868,25 +13868,25 @@ function r77j2Value (printer, node, declaration, type, depth = 0) {
     if (a.kind === 'null' && b.kind === 'null') { return { kind: 'null' }; }
     return { kind: 'typed', cast: (a.cast === true) || (b.cast === true), nonNull: a.nonNull === true && b.nonNull === true };
 }
-function r77j2Local (printer, declaration) {
+function condLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
         return undefined;
     }
     const init = unwrapParens (declaration.initializer);
-    if (init === undefined || !(ts.isConditionalExpression (init) || r77j2PromiseAllList (init))) { return undefined; }
+    if (init === undefined || !(ts.isConditionalExpression (init) || condLocalPromiseAllList (init))) { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || (index.bindingCounts.get (name) ?? 0) !== 1 || index.parameterNames.has (name) || index.blockedNames.has (name)) { return undefined; }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
-    for (const type of R77J2_TYPES) {
-        const value = r77j2Value (printer, init, declaration, type);
+    for (const type of COND_LOCAL_TYPES) {
+        const value = condLocalValue (printer, init, declaration, type);
         if (value === undefined || value.kind !== 'typed' || dataflowTypeTokenCollides (index, type)) { continue; }
         const scalar = type !== JAVA_MAP_TYPE && type !== JAVA_LIST_LOCAL_TYPE && type !== 'String';
         if (scalar && (identifierIndex (scope).get (name) ?? []).some ((n) => n !== declaration.name && javaUnboxingUse (n))) { return undefined; }
-        if (R77J2_NUMERIC.has (type) && integerLocalHasBoxedEquality (declaration)) {
+        if (COND_LOCAL_NUMERIC.has (type) && integerLocalHasBoxedEquality (declaration)) {
             return undefined; // `==` on two boxes would print a reference compare
         }
         const ok = isSafeToNarrow (printer, declaration, name, type, isProFile, {
@@ -13896,7 +13896,7 @@ function r77j2Local (printer, declaration) {
             strictPlus: type === 'String',
             stringAsCast: type === 'String',
             writeOk: (right) => {
-                const write = r77j2Value (printer, right, declaration, type);
+                const write = condLocalValue (printer, right, declaration, type);
                 // a checkcast write cannot wrap a printed conditional (`(T) c ? a : b` binds the test)
                 return write !== undefined && (write.kind === 'null' || (write.kind === 'typed' && !(write.cast && ts.isConditionalExpression (unwrapParens (right)))));
             },
@@ -13905,16 +13905,16 @@ function r77j2Local (printer, declaration) {
     }
     return undefined;
 }
-function installJavaR77j2ConditionalLocals (transpiler) {
+function installJavaConditionalLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR77j2Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
         const { declaration, marker, at } = hit;
         let info;
-        try { info = r77j2Local (printer, declaration); } catch (e) { info = undefined; }
+        try { info = condLocalType (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         typed.set (declaration, info.type);
         let rest = printed.slice (at + marker.length);
@@ -13929,7 +13929,7 @@ function installJavaR77j2ConditionalLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // a later write from an Object-printed producer takes the declared checkcast
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let write;
@@ -13937,17 +13937,17 @@ function installJavaR77j2ConditionalLocals (transpiler) {
         try {
             const declaration = printer.getChecker ().getSymbolAtLocation (node.left)?.valueDeclaration?.resolve ();
             type = declaration === undefined ? undefined : typed.get (declaration);
-            write = type === undefined ? undefined : r77j2Value (printer, node.right, declaration, type);
+            write = type === undefined ? undefined : condLocalValue (printer, node.right, declaration, type);
         } catch (e) { write = undefined; }
         if (write === undefined || write.cast !== true) { return printed; }
         return accumulatorCastWrite (printer, node, printed, { cast: `(${type})` });
     });
 }
-const J6_READER_FAMILIES = {
+const MAP_READER_FAMILIES = {
     map: { accessors: SAFE_DICT_ACCESSORS, type: 'java.util.Map<String, Object>', cast: '(java.util.Map<String, Object>)' },
     list: { accessors: new Map ([ [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ], [ 'safeStringList', 2 ] ]), type: 'java.util.List<Object>', cast: '(java.util.List<Object>)' },
 };
-function j6TsShapeIs (printer, node, family) {
+function mapReaderTsShapeIs (printer, node, family) {
     const checker = printer.getChecker ();
     const type = checker.getTypeAtLocation (node);
     if (type === undefined || (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) { return false; }
@@ -13956,7 +13956,7 @@ function j6TsShapeIs (printer, node, family) {
     return parts.every ((t) => family === 'list' ? checker.isArrayType (t) : !checker.isArrayType (t) && !checker.isTupleType (t) && checker.getIndexTypeOfType (t, ts.IndexKind.String) !== undefined);
 }
 // the default argument prints a Java value of the family's box (or null) on every path
-function j6DefaultIsFamily (printer, node, family) {
+function mapReaderDefaultIsFamily (printer, node, family) {
     const value = unwrapParens (node);
     if (value === undefined || isNullishInitializer (value)) { return true; }
     if (family === 'map' && isThisCall (value) && value.expression.name.text === 'createSafeDictionary'
@@ -13969,60 +13969,60 @@ function j6DefaultIsFamily (printer, node, family) {
     // an unwritten parameter whose TS annotation is a string-keyed dict / an array (printed Object)
     const declaration = printer.getChecker ().getSymbolAtLocation (value)?.valueDeclaration?.resolve ();
     if (declaration === undefined || !ts.isParameterDeclaration (declaration) || declaration.type === undefined || declaration.initializer !== undefined || declaration.dotDotDotToken !== undefined || printer.javaParameterIsWritten (declaration)) return false;
-    return j6TsShapeIs (printer, declaration.name, family) && printer.printNode (value, 0) === value.text;
+    return mapReaderTsShapeIs (printer, declaration.name, family) && printer.printNode (value, 0) === value.text;
 }
 // { family, cast } when the value is a base reader of the family with a proven default, else undefined
-function j6ReaderValue (printer, node, family) {
-    const value = j3j6UnwrapShapeAssertion (printer, unwrapParens (node), family);
+function mapReaderValue (printer, node, family) {
+    const value = unwrapShapeAssertion (printer, unwrapParens (node), family);
     if (value === undefined || !isThisCall (value) || value.arguments.some ((a) => ts.isSpreadElement (a))) { return undefined; }
     const name = String (value.expression.name.text);
-    const defaultAt = J6_READER_FAMILIES[family].accessors.get (name);
+    const defaultAt = MAP_READER_FAMILIES[family].accessors.get (name);
     // safeStringList has no default slot: it answers a string list or null (its declared `Strings`)
     const noDefault = family === 'list' && name === 'safeStringList' && value.arguments.length === 2;
-    if (defaultAt === undefined || (value.arguments.length !== defaultAt + 1 && !noDefault) || !resolvesToBaseOrStrippedAccessor (printer, value, name) || (!noDefault && !j6DefaultIsFamily (printer, value.arguments[defaultAt], family))) return undefined;
+    if (defaultAt === undefined || (value.arguments.length !== defaultAt + 1 && !noDefault) || !resolvesToBaseOrStrippedAccessor (printer, value, name) || (!noDefault && !mapReaderDefaultIsFamily (printer, value.arguments[defaultAt], family))) return undefined;
     // safeStringList prints its declared List<Object> return (VENUE_RETURN_KINDS): no checkcast
     return { cast: !javaSafeDict2MapOverload (printer, value) && !noDefault };
 }
-function j6ReaderLocal (printer, declaration) {
+function mapReaderLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
         return undefined;
     }
     for (const family of [ 'map', 'list' ]) {
-        if (j6ReaderValue (printer, declaration.initializer, family) === undefined) { continue; }
-        const type = J6_READER_FAMILIES[family].type;
+        if (mapReaderValue (printer, declaration.initializer, family) === undefined) { continue; }
+        const type = MAP_READER_FAMILIES[family].type;
         const scope = enclosingFunction (declaration);
         const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
         const name = String (declaration.name.text);
         if (index === undefined || (index.bindingCounts.get (name) ?? 0) !== 1 || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, type)) { return undefined; }
         const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
-        const writeOk = (right) => j6ReaderValue (printer, right, family) !== undefined || (family === 'map' ? javaMapLocalValue (printer, right, declaration) : javaListLocalValue (printer, right, declaration)) !== undefined;
+        const writeOk = (right) => mapReaderValue (printer, right, family) !== undefined || (family === 'map' ? javaMapLocalValue (printer, right, declaration) : javaListLocalValue (printer, right, declaration)) !== undefined;
         const ok = isSafeToNarrow (printer, declaration, name, type, isProFile, { noCastAssertions: true, writeOnly: true, writeOk });
-        return ok ? { family, type, mapOverload: j3j6MapOverloadCall (printer, declaration.initializer, family) } : undefined;
+        return ok ? { family, type, mapOverload: isMapOverloadCall (printer, declaration.initializer, family) } : undefined;
     }
     return undefined;
 }
-function installJ6ReaderLocals (transpiler) {
+function installJavaMapReaderLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_j6ReaderLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
         const { declaration, marker, at } = hit;
         let info;
-        try { info = j6ReaderLocal (printer, declaration); } catch (e) { info = undefined; }
+        try { info = mapReaderLocal (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         typed.set (declaration, info);
-        const cast = J6_READER_FAMILIES[info.family].cast;
+        const cast = MAP_READER_FAMILIES[info.family].cast;
         const rest = printed.slice (at + marker.length);
         const head = marker.replace (/Object (\S+) = $/, `${info.type} $1 = `) + (rest.startsWith (cast) || info.mapOverload ? '' : cast + ' ');
         return printed.slice (0, at) + head + rest;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration)?.type);
     // later writes from an Object-declared reader take the same checkcast
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let cast;
@@ -14031,61 +14031,61 @@ function installJ6ReaderLocals (transpiler) {
             const info = declaration === undefined ? undefined : typed.get (declaration);
             if (info !== undefined) {
                 const other = info.family === 'map' ? javaMapLocalValue (printer, node.right, declaration) : javaListLocalValue (printer, node.right, declaration);
-                cast = j6ReaderValue (printer, node.right, info.family) !== undefined || other?.cast === true ? J6_READER_FAMILIES[info.family].cast : undefined;
+                cast = mapReaderValue (printer, node.right, info.family) !== undefined || other?.cast === true ? MAP_READER_FAMILIES[info.family].cast : undefined;
             }
         } catch (e) { cast = undefined; }
         return cast === undefined ? printed : accumulatorCastWrite (printer, node, printed, { cast });
     });
 }
-let j8EarlyStringSources = 0;
-function j8ScalarSourceType (printer, identifier) {
+let copyLocalEarlyStringSources = 0;
+function copyLocalScalarSourceType (printer, identifier) {
     if (identifier === undefined || !ts.isIdentifier (identifier) || printer.printNode (identifier, 0) !== identifier.text) { return undefined; }
     let declared;
     try { declared = printer.javaDeclaredTypeOf (identifier); } catch (e) { declared = undefined; }
     if (JAVA_SCALAR_LOCAL_TYPES.includes (declared)) { return declared; }
     const declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve ();
     // decided before the source prints (an accumulator declared above it): the source's own String decision
-    if (j8EarlyStringSources > 0 && declared === undefined && declaration !== undefined && ts.isVariableDeclaration (declaration) && r87j8StringElement (printer, identifier, 1, false)) { return 'String'; }
+    if (copyLocalEarlyStringSources > 0 && declared === undefined && declaration !== undefined && ts.isVariableDeclaration (declaration) && copyStringElement (printer, identifier, 1, false)) { return 'String'; }
     if (declaration === undefined || !ts.isParameterDeclaration (declaration) || declaration.initializer === undefined || declaration.dotDotDotToken !== undefined || printer.javaParameterIsWritten?.(declaration) !== false) return undefined;
     const type = printer.javaOptionalParameterType?.(declaration);
     return JAVA_SCALAR_LOCAL_TYPES.includes (type) ? type : undefined;
 }
-function j8IntLiteralTree (node, depth = 0) {
+function copyLocalIntLiteralTree (node, depth = 0) {
     const n = unwrapParens (node);
     if (javaIntLiteral (n)) { return true; }
     return depth < 8 && n !== undefined && ts.isBinaryExpression (n)
         && [ ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken ].includes (n.operatorToken.kind)
-        && j8IntLiteralTree (n.left, depth + 1) && j8IntLiteralTree (n.right, depth + 1);
+        && copyLocalIntLiteralTree (n.left, depth + 1) && copyLocalIntLiteralTree (n.right, depth + 1);
 }
 // { cast, suffix } for a write of `right` into a `type` local, else undefined
-function j8ScalarWrite (printer, right, declaration, type, depth = 0) {
+function copyLocalScalarWrite (printer, right, declaration, type, depth = 0) {
     const value = unwrapParens (right);
     if (value === undefined || depth > 4) { return undefined; }
     const proven = javaScalarLocalValue (printer, value, declaration, type);
     if (proven !== undefined) { return { cast: proven.cast, suffix: false }; }
-    if (ts.isIdentifier (value)) { return value.text === declaration.name.text || j8ScalarSourceType (printer, value) === type ? { cast: '', suffix: false } : undefined; }
-    if (type === 'String' && r87j8NativeStringSlice (printer, value, declaration)) {
+    if (ts.isIdentifier (value)) { return value.text === declaration.name.text || copyLocalScalarSourceType (printer, value) === type ? { cast: '', suffix: false } : undefined; }
+    if (type === 'String' && copyStringNativeSlice (printer, value, declaration)) {
         return { cast: '', suffix: false }; // 87j8: prints `(r == null ? null : ((String)r).substring(..))`, a String
     }
     if (type === 'Long' && javaIntLiteral (value) && ts.isNumericLiteral (value)) { return { cast: '', suffix: true }; }
     if (type === 'Long' && ts.isBinaryExpression (value)
         && [ ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken ].includes (value.operatorToken.kind)) {
         const operand = (o) => {
-            if (j8IntLiteralTree (o)) { return true; }
-            const w = j8ScalarWrite (printer, o, declaration, 'Long', depth + 1);
+            if (copyLocalIntLiteralTree (o)) { return true; }
+            const w = copyLocalScalarWrite (printer, o, declaration, 'Long', depth + 1);
             return w !== undefined && w.cast === '' && w.suffix === false; // a Long box (or null), no conversion
         };
-        return operand (value.left) && operand (value.right) && !j8IntLiteralTree (value) ? { cast: '(Long)', suffix: false } : undefined;
+        return operand (value.left) && operand (value.right) && !copyLocalIntLiteralTree (value) ? { cast: '(Long)', suffix: false } : undefined;
     }
     return undefined;
 }
-function j8ScalarCopyLocal (printer, declaration) {
+function copyLocalScalarType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined || !ts.isIdentifier (unwrapParens (declaration.initializer))) {
         return undefined;
     }
-    const type = j8ScalarSourceType (printer, unwrapParens (declaration.initializer));
+    const type = copyLocalScalarSourceType (printer, unwrapParens (declaration.initializer));
     if (type === undefined) { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -14098,12 +14098,12 @@ function j8ScalarCopyLocal (printer, declaration) {
         nonNull: type === 'String' ? false : undefined,
         strictPlus: type === 'String',
         stringAsCast: type === 'String',
-        writeOk: (right) => j8ScalarWrite (printer, right, declaration, type) !== undefined,
+        writeOk: (right) => copyLocalScalarWrite (printer, right, declaration, type) !== undefined,
     });
     return ok ? type : undefined;
 }
 // `xs = v` inside the then-branch of `if (Array.isArray (v))`, v an unwritten non-rest identifier
-function j8ArrayGuardedWrite (printer, right) {
+function copyLocalArrayGuardedWrite (printer, right) {
     const source = unwrapParens (right);
     if (source === undefined || !ts.isIdentifier (source)) { return false; }
     let declaration;
@@ -14127,7 +14127,7 @@ function j8ArrayGuardedWrite (printer, right) {
     }
     return false;
 }
-function j8GuardedListLocal (printer, declaration) {
+function copyLocalGuardedListType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
@@ -14144,14 +14144,14 @@ function j8GuardedListLocal (printer, declaration) {
     const ok = isSafeToNarrow (printer, declaration, name, JAVA_LIST_LOCAL_TYPE, isProFile, {
         noCastAssertions: true,
         writeOnly: true,
-        writeOk: (right) => { if (javaListLocalValue (printer, right, declaration) !== undefined) { return true; } const g = j8ArrayGuardedWrite (printer, right); guarded += g ? 1 : 0; return g; },
+        writeOk: (right) => { if (javaListLocalValue (printer, right, declaration) !== undefined) { return true; } const g = copyLocalArrayGuardedWrite (printer, right); guarded += g ? 1 : 0; return g; },
     });
     return ok && guarded > 0 ? { cast: init.cast } : undefined;
 }
-function installJavaJ8CopyLocals (transpiler) {
+function installJavaCopyLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaJ8CopyLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
@@ -14159,8 +14159,8 @@ function installJavaJ8CopyLocals (transpiler) {
         let type;
         let cast = '';
         try {
-            type = j8ScalarCopyLocal (printer, declaration);
-            if (type === undefined) { const list = j8GuardedListLocal (printer, declaration); type = list === undefined ? undefined : JAVA_LIST_LOCAL_TYPE; cast = list?.cast ? JAVA_LIST_LOCAL_CAST + ' ' : ''; }
+            type = copyLocalScalarType (printer, declaration);
+            if (type === undefined) { const list = copyLocalGuardedListType (printer, declaration); type = list === undefined ? undefined : JAVA_LIST_LOCAL_TYPE; cast = list?.cast ? JAVA_LIST_LOCAL_CAST + ' ' : ''; }
         } catch (e) { type = undefined; }
         if (type === undefined) { return printed; }
         typed.set (declaration, type);
@@ -14169,7 +14169,7 @@ function installJavaJ8CopyLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // writes into a retyped local: int literals take the L suffix, Object producers their checkcast
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -14178,10 +14178,10 @@ function installJavaJ8CopyLocals (transpiler) {
         if (type === undefined) { return printed; }
         if (type === JAVA_LIST_LOCAL_TYPE) {
             const info = javaListLocalValue (printer, node.right, declaration);
-            const needsCast = info === undefined ? j8ArrayGuardedWrite (printer, node.right) : info.cast;
+            const needsCast = info === undefined ? copyLocalArrayGuardedWrite (printer, node.right) : info.cast;
             return needsCast ? accumulatorCastWrite (printer, node, printed, { cast: JAVA_LIST_LOCAL_CAST }) : printed;
         }
-        const info = j8ScalarWrite (printer, node.right, declaration, type);
+        const info = copyLocalScalarWrite (printer, node.right, declaration, type);
         if (info?.suffix === true) {
             const marker = `${printer.printNode (node.left, 0)} = `;
             const at = printed.indexOf (marker);
@@ -14191,9 +14191,9 @@ function installJavaJ8CopyLocals (transpiler) {
         return info === undefined || info.cast === '' ? printed : accumulatorCastWrite (printer, node, printed, { cast: info.cast });
     });
 }
-const R84J1_KEY_SET_CALLEES = new Set ([ 'findMessageHashes' ]);
-const R84J1_STRING_LIST_CALLEES = new Set ([ 'marketIds', 'marketSymbols' ]);
-function r84j1StringOnlyProducer (printer, value) {
+const STRING_ELEM_KEY_SET_CALLEES = new Set ([ 'findMessageHashes' ]);
+const STRING_ELEM_LIST_CALLEES = new Set ([ 'marketIds', 'marketSymbols' ]);
+function isStringOnlyListProducer (printer, value) {
     let init = unwrapParens (value);
     while (init !== undefined && (ts.isAsExpression (init) || init.kind === ts.SyntaxKind.TypeAssertionExpression)) { init = unwrapParens (init.expression); }
     if (init === undefined) { return false; }
@@ -14202,12 +14202,12 @@ function r84j1StringOnlyProducer (printer, value) {
         const method = String (callee.name.text);
         return (method === 'keys' && ts.isIdentifier (callee.expression) && callee.expression.text === 'Object')
             || (method === 'split' && init.arguments.length === 1)
-            || (isThisCall (init) && (R84J1_KEY_SET_CALLEES.has (method) || R84J1_STRING_LIST_CALLEES.has (method))
+            || (isThisCall (init) && (STRING_ELEM_KEY_SET_CALLEES.has (method) || STRING_ELEM_LIST_CALLEES.has (method))
                 && resolvesToBaseOrStrippedAccessor (printer, init, method));
     }
     return stringElementsProducer (init);
 }
-function r90j1AnnotatedStringList (printer, receiver, symbol, declaration, scope, depth = 1) {
+function isAnnotatedStringList (printer, receiver, symbol, declaration, scope, depth = 1) {
     if (declaration === undefined || !ts.isIdentifier (declaration.name) || !(ts.isParameterDeclaration (declaration) || ts.isVariableDeclaration (declaration)) || enclosingFunction (declaration) !== scope) return false;
     const checker = printer.getChecker ();
     if (declaration.type === undefined) {
@@ -14219,15 +14219,15 @@ function r90j1AnnotatedStringList (printer, receiver, symbol, declaration, scope
             return false;
         }
         const outerSymbol = checker.getSymbolAtLocation (read.expression);
-        return r90j1AnnotatedStringList (printer, read.expression, outerSymbol, outerSymbol?.valueDeclaration?.resolve (), scope, depth + 1) && r90j1ListNeverWritten (checker, symbol, declaration, scope);
+        return isAnnotatedStringList (printer, read.expression, outerSymbol, outerSymbol?.valueDeclaration?.resolve (), scope, depth + 1) && isStringListNeverWritten (checker, symbol, declaration, scope);
     }
     const annotated = checker.getTypeFromTypeNode (declaration.type);
     const parts = ((annotated.flags & ts.TypeFlags.Union) !== 0 ? ts.typeParts (annotated) : [ annotated ]) .filter ((t) => (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) === 0);
     const stringsAtDepth = (t, d) => checker.isArrayType (t) && (d === 1 ? checker.getTypeArguments (t)?.[0]?.flags === ts.TypeFlags.String : stringsAtDepth (checker.getTypeArguments (t)?.[0], d - 1));
     if (parts.length === 0 || depth > 2 || !parts.every ((t) => t !== undefined && stringsAtDepth (t, depth))) { return false; }
-    return r90j1ListNeverWritten (checker, symbol, declaration, scope);
+    return isStringListNeverWritten (checker, symbol, declaration, scope);
 }
-function r90j1ListNeverWritten (checker, symbol, declaration, scope) {
+function isStringListNeverWritten (checker, symbol, declaration, scope) {
     for (const n of identifierIndex (scope).get (declaration.name.text) ?? []) {
         if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
         const parent = n.parent;
@@ -14240,30 +14240,30 @@ function r90j1ListNeverWritten (checker, symbol, declaration, scope) {
     }
     return true;
 }
-function r84j1StringOnlyList (printer, receiver, scope) {
+function isStringOnlyList (printer, receiver, scope) {
     if (!ts.isIdentifier (receiver)) { return false; }
     const symbol = printer.getChecker ().getSymbolAtLocation (receiver);
-    if (r90j1AnnotatedStringList (printer, receiver, symbol, symbol?.valueDeclaration?.resolve (), scope)) { return true; }
+    if (isAnnotatedStringList (printer, receiver, symbol, symbol?.valueDeclaration?.resolve (), scope)) { return true; }
     const declaration = symbol?.valueDeclaration?.resolve ();
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || declaration.initializer === undefined || !ts.isIdentifier (declaration.name) || enclosingFunction (declaration) !== scope) { return false; }
     // a `let xs = undefined` / producer seed is fine when EVERY write is a String-only producer (r4)
     const seed = unwrapParens (declaration.initializer);
     const seedIsNull = seed.kind === ts.SyntaxKind.UndefinedKeyword || (ts.isIdentifier (seed) && seed.text === 'undefined');
-    if (!seedIsNull && !r84j1StringOnlyProducer (printer, declaration.initializer)) { return false; }
+    if (!seedIsNull && !isStringOnlyListProducer (printer, declaration.initializer)) { return false; }
     let writes = seedIsNull ? 0 : 1;
     // the list is never mutated or deleted from; every re-binding is itself a String-only producer
     for (const n of identifierIndex (scope).get (declaration.name.text) ?? []) {
         if (n === declaration.name || printer.getChecker ().getSymbolAtLocation (n) !== symbol) { continue; }
         const parent = n.parent;
         if (ts.isPropertyAccessExpression (parent) && parent.expression === n && LIST_MUTATING_METHODS.has (String (parent.name.text))) { return false; }
-        if (ts.isBinaryExpression (parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && r84j1StringOnlyProducer (printer, parent.right)) { writes++; continue; }
+        if (ts.isBinaryExpression (parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && isStringOnlyListProducer (printer, parent.right)) { writes++; continue; }
         if (ts.isBinaryExpression (parent) && ASSIGNMENT_OPERATORS.includes (parent.operatorToken.kind) && (parent.left === n || (ts.isElementAccessExpression (parent.left) && parent.left.expression === n))) return false;
         if (parent.kind === ts.SyntaxKind.DeleteExpression || (ts.isElementAccessExpression (parent) && parent.expression === n && parent.parent?.kind === ts.SyntaxKind.DeleteExpression)) { return false; }
     }
     return writes > 0;
 }
 // `sig['r']` / `sig['s']` where sig is a const local bound to the base crypto `ecdsa (..)` call
-function r84j1EcdsaSlot (printer, read, scope) {
+function isEcdsaStringSlot (printer, read, scope) {
     if (!ts.isIdentifier (read.expression) || !ts.isStringLiteralLike (read.argumentExpression) || ![ 'r', 's' ].includes (read.argumentExpression.text)) { return false; }
     const symbol = printer.getChecker ().getSymbolAtLocation (read.expression);
     const declaration = symbol?.valueDeclaration?.resolve ();
@@ -14275,7 +14275,7 @@ function r84j1EcdsaSlot (printer, read, scope) {
     return target !== undefined && /[\\/]ts[\\/]src[\\/]base[\\/]functions[\\/]crypto\.ts$/.test (target.getSourceFile ().fileName);
 }
 // does this use print differently (natively) once the local is a declared Java String?
-function r84j1NativeUse (printer, n) {
+function isStringElemNativeUse (printer, n) {
     let child = n;
     let parent = n.parent;
     while (parent !== undefined && ts.isParenthesizedExpression (parent)) { child = parent; parent = parent.parent; }
@@ -14305,14 +14305,14 @@ function r84j1NativeUse (printer, n) {
     }
     return false;
 }
-function r87j1SiblingConstBindings (index, name) {
+function siblingConstBindings (index, name) {
     const declarations = index.declarations.get (name) ?? [];
     return declarations.length === (index.bindingCounts.get (name) ?? 0) && declarations.every ((d) => ts.isIdentifier (d.name) && ts.isVariableDeclarationList (d.parent) && (d.parent.flags & ts.NodeFlags.Const) !== 0);
 }
-const R93J1_ORDER_REQUEST_KEYS = new Set ([ 'type', 'side' ]);
-function r93j1OrderRequestStringField (printer, node) {
+const ORDER_REQUEST_STRING_KEYS = new Set ([ 'type', 'side' ]);
+function isOrderRequestStringField (printer, node) {
     const key = node.argumentExpression;
-    if (key === undefined || !ts.isStringLiteral (key) || !R93J1_ORDER_REQUEST_KEYS.has (key.text)) { return false; }
+    if (key === undefined || !ts.isStringLiteral (key) || !ORDER_REQUEST_STRING_KEYS.has (key.text)) { return false; }
     try {
         const checker = printer.getChecker ();
         const property = checker.getTypeAtLocation (node.expression).getProperty (key.text);
@@ -14323,11 +14323,11 @@ function r93j1OrderRequestStringField (printer, node) {
     } catch (e) { return false; }
 }
 // (93j1) `s[i]` of a plain-`string` String-declared identifier reads one character (a String) or null
-function r93j1PlainStringReceiver (printer, receiver) {
+function isPlainStringReceiver (printer, receiver) {
     const type = printer.getChecker ().getTypeAtLocation (receiver);
     return type !== undefined && type.flags === ts.TypeFlags.String && type.getAliasSymbol?.() === undefined && printer.printNode (receiver, 0) === receiver.text && printer.javaDeclaredTypeOf (receiver) === 'String';
 }
-function r84j1StringElementLocal (printer, declaration) {
+function stringElementLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement) return false;
     const read = unwrapParens (declaration.initializer);
     if (read === undefined || !ts.isElementAccessExpression (read)) { return false; }
@@ -14337,18 +14337,18 @@ function r84j1StringElementLocal (printer, declaration) {
     if (type === undefined || scope === undefined) { return false; }
     if (type.flags !== ts.TypeFlags.String) {
         const nullableString = (type.flags & ts.TypeFlags.Union) !== 0 && ts.typeParts (type).every ((t) => t.flags === ts.TypeFlags.String || (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) !== 0);
-        if (!nullableString || !(structureStringFieldRead (printer, read) || r93j1OrderRequestStringField (printer, read))) { return false; }
+        if (!nullableString || !(structureStringFieldRead (printer, read) || isOrderRequestStringField (printer, read))) { return false; }
     } else {
         // a non-negative integer literal index prints the same bounds-checked List read
         const literalIndex = read.argumentExpression !== undefined && ts.isNumericLiteral (read.argumentExpression) && /^[0-9]+$/.test (read.argumentExpression.text);
         const counterRead = ts.isIdentifier (read.expression)
             && (literalIndex || (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (read.argumentExpression)))
-            && (r84j1StringOnlyList (printer, read.expression, scope) || r93j1PlainStringReceiver (printer, read.expression));
-        if (!counterRead && !r84j1EcdsaSlot (printer, read, scope) && !structureStringFieldRead (printer, read) && !r93j1OrderRequestStringField (printer, read)) { return false; }
+            && (isStringOnlyList (printer, read.expression, scope) || isPlainStringReceiver (printer, read.expression));
+        if (!counterRead && !isEcdsaStringSlot (printer, read, scope) && !structureStringFieldRead (printer, read) && !isOrderRequestStringField (printer, read)) { return false; }
     }
     const name = String (declaration.name.text);
     const index = dataflowIndex (printer, scope);
-    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))) { return false; }
+    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !siblingConstBindings (index, name))) { return false; }
     const symbol = checker.getSymbolAtLocation (declaration.name);
     let native = 0;
     for (const n of identifierIndex (scope).get (name) ?? []) {
@@ -14357,24 +14357,24 @@ function r84j1StringElementLocal (printer, declaration) {
         if (parent !== undefined && ts.isBinaryExpression (parent) && parent.left === n && ASSIGNMENT_OPERATORS.includes (parent.operatorToken.kind)) {
             return false; // never written
         }
-        if (r84j1NativeUse (printer, n)) { native++; }
+        if (isStringElemNativeUse (printer, n)) { native++; }
     }
     if (native === 0) { return false; }
     const info = { type: 'String', nonNull: false, strictPlus: true, stringListElement: true, stringAsCast: true };
     return isSafeToNarrow (printer, declaration, name, 'String', /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName), info);
 }
-function r87j6PublishedBefore (printer, declaration, upto) {
+function isPublishedBeforeNode (printer, declaration, upto) {
     const tables = JAVA_DECLARED_LOCAL_TABLES.get (printer);
     if (tables === undefined) { return undefined; }
     const end = upto < tables.length ? upto : tables.length;
     for (let i = 0; i < end; i++) { let type; try { type = tables[i] (declaration); } catch (e) { type = undefined; } if (type !== undefined) { return type; } }
     return undefined;
 }
-const R87J6_PRINTER_DECLARATION_ARMS = [ 'javaArithmeticLocalType', 'javaElementWriteMapLocalType', 'javaBaseMapFieldLocalType', 'javaObjectValuesLocalType', 'javaWsClientLocalType', 'javaWsClientAliasLocalType', 'javaHandlerDeclarationType' ];
-const r87j6ArmsOkCache = new WeakMap ();
-function r87j6PrinterArmsAreObject (printer, declaration) {
-    let byDecl = r87j6ArmsOkCache.get (printer);
-    if (byDecl === undefined) { r87j6ArmsOkCache.set (printer, byDecl = new WeakMap ()); }
+const PRINTER_DECLARATION_ARMS = [ 'javaArithmeticLocalType', 'javaElementWriteMapLocalType', 'javaBaseMapFieldLocalType', 'javaObjectValuesLocalType', 'javaWsClientLocalType', 'javaWsClientAliasLocalType', 'javaHandlerDeclarationType' ];
+const printerArmsOkCache = new WeakMap ();
+function printerArmsAreObject (printer, declaration) {
+    let byDecl = printerArmsOkCache.get (printer);
+    if (byDecl === undefined) { printerArmsOkCache.set (printer, byDecl = new WeakMap ()); }
     let ok = byDecl.get (declaration);
     if (ok !== undefined) { return ok; }
     const initializer = declaration.initializer;
@@ -14382,47 +14382,47 @@ function r87j6PrinterArmsAreObject (printer, declaration) {
         || (initializer.kind === ts.SyntaxKind.AwaitExpression && printer.javaCheckedBoxLocalTypeCached?.(declaration) !== undefined)
         || printer.javaLongLimitLiteralLocalCached?.(declaration));
     if (ok) {
-        for (let i = 0; i < R87J6_PRINTER_DECLARATION_ARMS.length; i++) {
-            const arm = R87J6_PRINTER_DECLARATION_ARMS[i];
+        for (let i = 0; i < PRINTER_DECLARATION_ARMS.length; i++) {
+            const arm = PRINTER_DECLARATION_ARMS[i];
             if (typeof printer[arm] === 'function' && printer[arm] (declaration) !== undefined) { ok = false; break; }
         }
     }
     byDecl.set (declaration, ok);
     return ok;
 }
-function r87j6HeadIsObject (printer, declaration, upto) {
+function printerHeadIsObject (printer, declaration, upto) {
     const seen = printer._javaObservedDeclaredTypes?.get (declaration);
-    if (seen !== undefined && seen !== 'Object' || !r87j6PrinterArmsAreObject (printer, declaration)) return false;
-    return r87j6PublishedBefore (printer, declaration, upto) === undefined;
+    if (seen !== undefined && seen !== 'Object' || !printerArmsAreObject (printer, declaration)) return false;
+    return isPublishedBeforeNode (printer, declaration, upto) === undefined;
 }
-function r87j6Head (printer, declaration, identation, type) { return `${printer.getIden (identation)}${type} ${printer.printNode (declaration.name, 0)} = `; }
-function installJavaR84j1StringElementLocals (transpiler) {
+function printerDeclHead (printer, declaration, identation, type) { return `${printer.getIden (identation)}${type} ${printer.printNode (declaration.name, 0)} = `; }
+function installJavaStringElementLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR84j1StringElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         // decide BEFORE printing the initializer so nothing printed later sees a stale answer
         let ok = typed.has (declaration);
-        if (!ok) { try { ok = r84j1StringElementLocal (printer, declaration) && r87j6HeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
+        if (!ok) { try { ok = stringElementLocalType (printer, declaration) && printerHeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
         if (ok) { typed.set (declaration, 'String'); }
         const printed = upstream (node, identation);
         if (!ok) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
-        const head = r87j6Head (printer, declaration, identation, 'String') + '(String) ';
+        const head = printerDeclHead (printer, declaration, identation, 'String') + '(String) ';
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const R84J1_OBJECT_ARG_READERS = new Set ([
+const BOX_ELEM_OBJECT_ARG_READERS = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringLowerN', 'safeStringUpper', 'safeStringUpper2', 'safeStringUpperN', 'safeInteger', 'safeInteger2',
     'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2', 'safeIntegerProductN', 'safeTimestamp', 'safeTimestamp2', 'safeNumber', 'safeNumber2', 'safeNumberN', 'safeBool', 'safeBool2', 'safeBoolN',
     'safeDict', 'safeDict2', 'safeDictN', 'safeList', 'safeList2', 'safeListN', 'safeValue', 'safeValue2', 'safeValueN',
 ]);
-function r84j1OptionalMapSlot (printer, call, at) {
+function isOptionalMapSlot (printer, call, at) {
     if (typeof printer.javaOptionalParameterTypeOf !== 'function') { return false; }
     try {
         const param = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve?.()?.parameters?.[at];
@@ -14430,7 +14430,7 @@ function r84j1OptionalMapSlot (printer, call, at) {
         return String (type ?? '').replace (/java\.util\./g, '') === 'Map<String, Object>';
     } catch (e) { return false; }
 }
-function r84j1BoxUse (printer, n) {
+function isBoxElemNativeUse (printer, n) {
     let child = n;
     let parent = n.parent;
     while (parent !== undefined && ts.isParenthesizedExpression (parent)) { child = parent; parent = parent.parent; }
@@ -14457,29 +14457,29 @@ function r84j1BoxUse (printer, n) {
             // ws cache `append (Object item)`: one hand-written overload, takes the box as is
             if (method === 'append' && parent.arguments.length === 1 && !isThisOrSuperCall (parent)) { return 'same'; }
             if (method === 'call' && at === 2 && parent.arguments.length === 3 && parent.arguments[0].kind === ts.SyntaxKind.ThisKeyword && ts.isIdentifier (parent.expression.expression) && ts.isExpressionStatement (parent.parent)) { return 'same'; }
-            if (isThisCall (parent) && R84J1_OBJECT_ARG_READERS.has (method) && resolvesToBaseOrStrippedAccessor (printer, parent, method)) { return 'same'; }
+            if (isThisCall (parent) && BOX_ELEM_OBJECT_ARG_READERS.has (method) && resolvesToBaseOrStrippedAccessor (printer, parent, method)) { return 'same'; }
         }
         // a fixed parameter the printer declares the json box: the `(Map) (e)` argument cast goes
         if (isThisOrSuperCall (parent) && typeof printer.javaNativeCallParameterTypes === 'function') {
             let types;
             try { types = printer.javaNativeCallParameterTypes (parent); } catch (e) { return undefined; }
-            if (types[at] === 'java.util.Map<String, Object>' || r84j1OptionalMapSlot (printer, parent, at)) { return 'native'; }
+            if (types[at] === 'java.util.Map<String, Object>' || isOptionalMapSlot (printer, parent, at)) { return 'native'; }
         }
     }
     return undefined;
 }
-function r90j1UnifiedStructureType (checker, type) {
+function unifiedStructureElementType (checker, type) {
     // `Market` is `MarketInterface | undefined`: the nullish member is the Java null
     if (type !== undefined && (type.flags & ts.TypeFlags.Union) !== 0 && Array.isArray (type.types)) {
         const parts = type.types.filter ((t) => (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) === 0);
-        return parts.length === 1 && parts.length < type.types.length && r90j1UnifiedStructureType (checker, parts[0]);
+        return parts.length === 1 && parts.length < type.types.length && unifiedStructureElementType (checker, parts[0]);
     }
     if (type === undefined || (type.flags & ts.TypeFlags.Object) === 0 || checker.isArrayType (type) || checker.isTupleType (type)) { return false; }
     const declaration = type.getSymbol?.()?.declarations?.[0]?.resolve?.();
     if (declaration === undefined || !ts.isInterfaceDeclaration (declaration) || !/(^|[\\/])ts[\\/]src[\\/]base[\\/]types\.ts$/.test (declaration.getSourceFile ().fileName)) { return false; }
     return checker.getIndexTypeOfType (type, ts.IndexKind.Number) === undefined;
 }
-function r84j1BoxElementLocal (printer, declaration) {
+function boxElementLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || typeof printer.javaJsonBoxType !== 'function' || typeof printer.javaPrimitiveCounterIndex !== 'function') {
@@ -14496,12 +14496,12 @@ function r84j1BoxElementLocal (printer, declaration) {
     const listType = checker.getTypeAtLocation (read.expression);
     if (!checker.isArrayType (listType)) { return false; }
     const element = checker.getTypeArguments (listType)?.[0];
-    if (element === undefined || !(printer.javaJsonBoxType (element) || r90j1UnifiedStructureType (checker, element))) { return false; }
+    if (element === undefined || !(printer.javaJsonBoxType (element) || unifiedStructureElementType (checker, element))) { return false; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || index.parameterNames.has (name)
-        || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))
+        || ((index.bindingCounts.get (name) ?? 0) !== 1 && !siblingConstBindings (index, name))
         || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, 'java.util.Map<String, Object>')) {
         return false;
     }
@@ -14512,7 +14512,7 @@ function r84j1BoxElementLocal (printer, declaration) {
         if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
         const parent = n.parent;
         if (parent !== undefined && ts.isBinaryExpression (parent) && parent.left === n && ASSIGNMENT_OPERATORS.includes (parent.operatorToken.kind)) { return false; }
-        const verdict = r84j1BoxUse (printer, n);
+        const verdict = isBoxElemNativeUse (printer, n);
         if (verdict === undefined) { return false; }
         native += verdict === 'native' ? 1 : 0;
     }
@@ -14527,31 +14527,31 @@ function parsedListElement (printer, receiver, scope) {
     if (call === undefined || !isThisCall (call) || enclosingFunction (declaration) !== scope) { return false; }
     const name = String (call.expression.name.text);
     return /^parse/.test (name) && JAVA_LIST_RETURN_METHODS.has (name)
-        && r90j1UnifiedStructureType (checker, checker.getTypeArguments (checker.getTypeAtLocation (receiver))?.[0])
-        && r90j1ListNeverWritten (checker, symbol, declaration, scope);
+        && unifiedStructureElementType (checker, checker.getTypeArguments (checker.getTypeAtLocation (receiver))?.[0])
+        && isStringListNeverWritten (checker, symbol, declaration, scope);
 }
-function installJavaR84j1BoxElementLocals (transpiler) {
+function installJavaBoxElementLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR84j1BoxElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
-        if (!ok) { try { ok = r84j1BoxElementLocal (printer, declaration) && r87j6HeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
+        if (!ok) { try { ok = boxElementLocalType (printer, declaration) && printerHeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
         if (ok) { typed.set (declaration, 'java.util.Map<String, Object>'); }
         const printed = upstream (node, identation);
         if (!ok) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
-        const head = r87j6Head (printer, declaration, identation, 'java.util.Map<String, Object>') + '(java.util.Map<String, Object>) ';
+        const head = printerDeclHead (printer, declaration, identation, 'java.util.Map<String, Object>') + '(java.util.Map<String, Object>) ';
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const R84J2_LIST_CAST = '(java.util.List<Object>)';
-function r84j2ContainerUse (n) {
+const CONTAINER_LOCAL_LIST_CAST = '(java.util.List<Object>)';
+function containerLocalUseOk (n) {
     // { kind: 'push' | 'write' | 'value' } for one identifier use, else undefined
     const parent = n.parent;
     if (parent === undefined) { return undefined; }
@@ -14570,7 +14570,7 @@ function r84j2ContainerUse (n) {
     if (ts.isCallExpression (parent) && parent.arguments.length === 1 && parent.arguments[0] === n && ts.isPropertyAccessExpression (parent.expression) && parent.expression.name.text === 'push') return { kind: 'value' };
     return undefined;
 }
-function r84j2TsIsArray (printer, node) {
+function containerLocalTsIsArray (printer, node) {
     const checker = printer.getChecker ();
     const type = checker.getTypeAtLocation (node);
     if (type === undefined || (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0) {
@@ -14581,7 +14581,7 @@ function r84j2TsIsArray (printer, node) {
     if (parts.every ((t) => checker.isArrayType (t) || checker.isTupleType (t))) { return true; }
     return parts.some ((t) => checker.isArrayType (t) || checker.isTupleType (t)) ? 'mixed' : false;
 }
-function r84j2ContainerLocal (printer, declaration) {
+function containerLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
         || declaration.initializer === undefined) {
@@ -14607,7 +14607,7 @@ function r84j2ContainerLocal (printer, declaration) {
         if (ts.isPropertyAssignment (n.parent) && n.parent.name === n) {
             continue; // object literal key
         }
-        const use = r84j2ContainerUse (n);
+        const use = containerLocalUseOk (n);
         if (use === undefined) { return undefined; }
         if (use.kind === 'value') { continue; }
         if (use.kind === 'write') {
@@ -14628,21 +14628,21 @@ function r84j2ContainerLocal (printer, declaration) {
         return undefined; // the declared checkcast must sit right before the first cast use
     }
     let array;
-    try { array = r84j2TsIsArray (printer, init); } catch (e) { return undefined; }
+    try { array = containerLocalTsIsArray (printer, init); } catch (e) { return undefined; }
     if (array === 'mixed' || (array === true && kind !== JAVA_LIST_LOCAL_TYPE) || (array === false && kind !== JAVA_MAP_TYPE) || dataflowTypeTokenCollides (index, kind)) { return undefined; }
-    return { type: kind, cast: kind === JAVA_MAP_TYPE ? JAVA_MAP_LOCAL_CAST : R84J2_LIST_CAST };
+    return { type: kind, cast: kind === JAVA_MAP_TYPE ? JAVA_MAP_LOCAL_CAST : CONTAINER_LOCAL_LIST_CAST };
 }
-function installJavaR84j2ContainerLocals (transpiler) {
+function installJavaContainerLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR84j2ContainerPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
         const { declaration, marker, at } = hit;
         let info;
-        try { info = r87j6HeadIsObject (printer, declaration, upto) ? r84j2ContainerLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
+        try { info = printerHeadIsObject (printer, declaration, upto) ? containerLocalType (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         const rest = printed.slice (at + marker.length);
         const semi = rest.lastIndexOf (';');
@@ -14650,17 +14650,17 @@ function installJavaR84j2ContainerLocals (transpiler) {
         const tail = semi === -1 ? '' : rest.slice (semi);
         if (body.indexOf ('\n') !== -1 || (tail !== '' && tail.trim () !== ';')) { return printed; }
         typed.set (declaration, info.type);
-        return printed.slice (0, at) + r87j6Head (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
+        return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
+    wrapHook (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let declaration;
         try { declaration = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { declaration = undefined; }
         return declaration !== undefined && typed.get (declaration) === JAVA_LIST_LOCAL_TYPE && name === receiver.text ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
     });
 }
-function r84j2UnwrittenBinding (printer, identifier) {
+function guardedListUnwrittenBinding (printer, identifier) {
     let declaration;
     try { declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve (); } catch (e) { return undefined; }
     if (declaration === undefined || !ts.isIdentifier (declaration.name) || declaration.name.text !== identifier.text) { return undefined; }
@@ -14671,10 +14671,10 @@ function r84j2UnwrittenBinding (printer, identifier) {
     return ts.isVariableDeclaration (declaration) && ts.isVariableDeclarationList (declaration.parent) && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 ? declaration : undefined;
 }
 // the identifier `Array.isArray (x)` tests in `test` (directly or through a const bound to it), else undefined
-function r84j2IsArrayTestOperand (printer, test) {
+function guardedListIsArrayTestOperand (printer, test) {
     let value = unwrapParens (test);
     if (value !== undefined && ts.isIdentifier (value)) {
-        const declaration = r84j2UnwrittenBinding (printer, value);
+        const declaration = guardedListUnwrittenBinding (printer, value);
         if (declaration === undefined || !ts.isVariableDeclaration (declaration) || declaration.initializer === undefined) { return undefined; }
         value = unwrapParens (declaration.initializer);
     }
@@ -14684,40 +14684,40 @@ function r84j2IsArrayTestOperand (printer, test) {
         return undefined;
     }
     const operand = unwrapParens (value.arguments[0]);
-    return operand !== undefined && ts.isIdentifier (operand) && r84j2UnwrittenBinding (printer, operand) !== undefined ? operand : undefined;
+    return operand !== undefined && ts.isIdentifier (operand) && guardedListUnwrittenBinding (printer, operand) !== undefined ? operand : undefined;
 }
-function r84j2ListArm (printer, node, guarded, declaration) {
+function guardedListArm (printer, node, guarded, declaration) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
     if (ts.isIdentifier (value) && value.text !== declaration.name.text && printer.printNode (value, 0) === value.text) {
         if (guarded !== undefined && value.text === guarded.text) { return { kind: 'typed', cast: true }; }
-        const binding = r84j2UnwrittenBinding (printer, value);
+        const binding = guardedListUnwrittenBinding (printer, value);
         if (binding !== undefined && ts.isParameterDeclaration (binding) && binding.type !== undefined
-            && (binding.initializer === undefined || isNullishInitializer (binding.initializer)) && j6TsShapeIs (printer, binding.name, 'list')) {
-            const declared = r77j2Normalize (printer.javaDeclaredTypeOf (value));
+            && (binding.initializer === undefined || isNullishInitializer (binding.initializer)) && mapReaderTsShapeIs (printer, binding.name, 'list')) {
+            const declared = condLocalNormalize (printer.javaDeclaredTypeOf (value));
             if (declared === JAVA_LIST_LOCAL_TYPE) { return { kind: 'typed', cast: false }; }
             // only an Object-printed parameter takes the checkcast (a List<String> one is another box)
             return declared === '' || declared === 'Object' ? { kind: 'typed', cast: true } : undefined;
         }
     }
-    return r77j2Value (printer, value, declaration, JAVA_LIST_LOCAL_TYPE);
+    return condLocalValue (printer, value, declaration, JAVA_LIST_LOCAL_TYPE);
 }
-function r84j2ListValue (printer, node, declaration) {
+function guardedListValue (printer, node, declaration) {
     const value = unwrapParens (node);
     if (value === undefined || !ts.isConditionalExpression (value)) { return undefined; }
-    const guarded = r84j2IsArrayTestOperand (printer, value.condition);
-    const a = r84j2ListArm (printer, value.whenTrue, guarded, declaration);
-    const b = r84j2ListArm (printer, value.whenFalse, undefined, declaration);
+    const guarded = guardedListIsArrayTestOperand (printer, value.condition);
+    const a = guardedListArm (printer, value.whenTrue, guarded, declaration);
+    const b = guardedListArm (printer, value.whenFalse, undefined, declaration);
     if (a === undefined || b === undefined || a.kind === 'int' || b.kind === 'int' || (a.kind === 'null' && b.kind === 'null')) { return undefined; }
     return { kind: 'typed', cast: a.cast === true || b.cast === true };
 }
-function r84j2ListLocal (printer, declaration) {
+function guardedListLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
         return undefined;
     }
-    const value = r84j2ListValue (printer, declaration.initializer, declaration);
+    const value = guardedListValue (printer, declaration.initializer, declaration);
     if (value === undefined) { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -14741,17 +14741,17 @@ function r84j2ListLocal (printer, declaration) {
     });
     return ok ? { cast: value.cast } : undefined;
 }
-function installJavaR84j2GuardedListLocals (transpiler) {
+function installJavaGuardedListLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR84j2GuardedListPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
         const { declaration, marker, at } = hit;
         let info;
-        try { info = r87j6HeadIsObject (printer, declaration, upto) ? r84j2ListLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
+        try { info = printerHeadIsObject (printer, declaration, upto) ? guardedListLocalType (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         let rest = printed.slice (at + marker.length);
         if (info.cast) {
@@ -14759,14 +14759,14 @@ function installJavaR84j2GuardedListLocals (transpiler) {
             const body = semi === -1 ? rest : rest.slice (0, semi);
             const tail = semi === -1 ? '' : rest.slice (semi);
             if (body.indexOf ('\n') !== -1 || (tail !== '' && tail.trim () !== ';')) { return printed; }
-            rest = `${R84J2_LIST_CAST} (${body})${tail}`;
+            rest = `${CONTAINER_LOCAL_LIST_CAST} (${body})${tail}`;
         }
         typed.set (declaration, JAVA_LIST_LOCAL_TYPE);
-        return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_LIST_LOCAL_TYPE) + rest;
+        return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, JAVA_LIST_LOCAL_TYPE) + rest;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-function r84j2MapArm (printer, node, declaration) {
+function mapConditionalArm (printer, node, declaration) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
     if (ts.isPropertyAccessExpression (value) && value.expression.kind === ts.SyntaxKind.ThisKeyword) {
@@ -14774,20 +14774,20 @@ function r84j2MapArm (printer, node, declaration) {
         let fieldDeclarations;
         try { fieldDeclarations = (printer.getChecker ().getSymbolAtLocation (value.name)?.declarations ?? []).map ((d) => d.resolve ()); } catch (e) { return undefined; }
         // a base property whose TS type is a string-keyed dict (or undefined) printed as an Object field
-        return fieldDeclarations.length > 0 && fieldDeclarations.every ((d) => d !== undefined && ts.isPropertyDeclaration (d) && BASE_SOURCE_FILE.test (d.getSourceFile ().fileName)) && j6TsShapeIs (printer, value, 'map') ? { kind: 'typed', cast: true } : undefined;
+        return fieldDeclarations.length > 0 && fieldDeclarations.every ((d) => d !== undefined && ts.isPropertyDeclaration (d) && BASE_SOURCE_FILE.test (d.getSourceFile ().fileName)) && mapReaderTsShapeIs (printer, value, 'map') ? { kind: 'typed', cast: true } : undefined;
     }
     if (ts.isIdentifier (value) && value.text !== declaration.name.text && printer.printNode (value, 0) === value.text) {
-        const binding = r84j2UnwrittenBinding (printer, value);
+        const binding = guardedListUnwrittenBinding (printer, value);
         if (binding !== undefined && ts.isParameterDeclaration (binding) && binding.type !== undefined
-            && (binding.initializer === undefined || isNullishInitializer (binding.initializer)) && j6TsShapeIs (printer, binding.name, 'map')) {
-            const declared = r77j2Normalize (printer.javaDeclaredTypeOf (value));
+            && (binding.initializer === undefined || isNullishInitializer (binding.initializer)) && mapReaderTsShapeIs (printer, binding.name, 'map')) {
+            const declared = condLocalNormalize (printer.javaDeclaredTypeOf (value));
             if (declared === JAVA_MAP_TYPE) { return { kind: 'typed', cast: false }; }
             return declared === '' || declared === 'Object' ? { kind: 'typed', cast: true } : undefined;
         }
     }
-    return r77j2Value (printer, value, declaration, JAVA_MAP_TYPE);
+    return condLocalValue (printer, value, declaration, JAVA_MAP_TYPE);
 }
-function r84j2MapLocal (printer, declaration) {
+function mapConditionalLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
@@ -14795,8 +14795,8 @@ function r84j2MapLocal (printer, declaration) {
     }
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !ts.isConditionalExpression (init)) { return undefined; }
-    const a = r84j2MapArm (printer, init.whenTrue, declaration);
-    const b = r84j2MapArm (printer, init.whenFalse, declaration);
+    const a = mapConditionalArm (printer, init.whenTrue, declaration);
+    const b = mapConditionalArm (printer, init.whenFalse, declaration);
     if (a === undefined || b === undefined || a.kind !== 'typed' && b.kind !== 'typed' || a.kind === 'int' || b.kind === 'int') { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -14817,17 +14817,17 @@ function r84j2MapLocal (printer, declaration) {
     const ok = isSafeToNarrow (printer, declaration, name, JAVA_MAP_TYPE, isProFile, { writeOnly: true, noCastAssertions: true, writeOk: (right) => javaMapLocalValue (printer, right, declaration) !== undefined && javaMapLocalValue (printer, right, declaration).cast !== true, });
     return ok ? { cast: a.cast === true || b.cast === true } : undefined;
 }
-function installJavaR84j2MapConditionalLocals (transpiler) {
+function installJavaMapConditionalLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR84j2MapCondPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const hit = findObjectDeclMarker (printer, node, identation, printed);
         if (hit === undefined) { return printed; }
         const { declaration, marker, at } = hit;
         let info;
-        try { info = r87j6HeadIsObject (printer, declaration, upto) ? r84j2MapLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
+        try { info = printerHeadIsObject (printer, declaration, upto) ? mapConditionalLocalType (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         let rest = printed.slice (at + marker.length);
         if (info.cast) {
@@ -14838,11 +14838,11 @@ function installJavaR84j2MapConditionalLocals (transpiler) {
             rest = `${JAVA_MAP_LOCAL_CAST} (${body})${tail}`;
         }
         typed.set (declaration, JAVA_MAP_TYPE);
-        return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_MAP_TYPE) + rest;
+        return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, JAVA_MAP_TYPE) + rest;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-function j84j6TrueCompare (node) {
+function isTrueOnlyCompare (node) {
     const parent = node.parent;
     if (parent === undefined || !ts.isBinaryExpression (parent)) { return undefined; }
     const op = parent.operatorToken.kind;
@@ -14854,19 +14854,19 @@ function j84j6TrueCompare (node) {
     // `x === undefined` / `x == null` (either operand order): the local holds `<init> != null`
     return isNullishInitializer (other) ? { negated: !negated, mode: 'defined' } : undefined;
 }
-function j84j6AnnotationIsScalar (printer, typeNode) {
+function trueOnlyAnnotationIsScalar (printer, typeNode) {
     const type = printer.getChecker ().getTypeFromTypeNode (typeNode);
     if (type === undefined) { return false; }
     const parts = type.isUnionType () ? ts.typeParts (type) : [ type ];
     const scalar = ts.TypeFlags.BooleanLike | ts.TypeFlags.NumberLike | ts.TypeFlags.StringLike | ts.TypeFlags.Undefined | ts.TypeFlags.Null;
     return parts.length > 0 && parts.every ((t) => (t.flags & scalar) !== 0);
 }
-function j84j6TrueOnlyLocal (printer, declaration) {
+function trueOnlyLocalType (printer, declaration) {
     // the mode ('true' | 'defined') every use agrees on, else undefined
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined || isNullishInitializer (declaration.initializer)
-        || (declaration.type !== undefined && !j84j6AnnotationIsScalar (printer, declaration.type))) {
+        || (declaration.type !== undefined && !trueOnlyAnnotationIsScalar (printer, declaration.type))) {
         return undefined;
     }
     const scope = enclosingFunction (declaration);
@@ -14886,14 +14886,14 @@ function j84j6TrueOnlyLocal (printer, declaration) {
             continue; // `{ <name>: .. }` key
         }
         if (checker.getSymbolAtLocation (n) !== symbol) { return undefined; }
-        const compare = j84j6TrueCompare (n);
+        const compare = isTrueOnlyCompare (n);
         if (compare === undefined || (mode !== undefined && compare.mode !== mode)) { return undefined; }
         mode = compare.mode;
         uses++;
     }
     return uses > 0 ? mode : undefined;
 }
-function installJ84j6TrueOnlyLocals (transpiler) {
+function installJavaTrueOnlyLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_j84j6TrueOnlyLocalsPatched', 'printVariableDeclarationList', 'printNativeEqualityIfProvable'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
@@ -14905,20 +14905,20 @@ function installJ84j6TrueOnlyLocals (transpiler) {
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let mode;
-        try { mode = r87j6HeadIsObject (printer, declaration, upto) ? j84j6TrueOnlyLocal (printer, declaration) : undefined; } catch (e) { mode = undefined; }
+        try { mode = printerHeadIsObject (printer, declaration, upto) ? trueOnlyLocalType (printer, declaration) : undefined; } catch (e) { mode = undefined; }
         if (mode === undefined) { return printed; }
         const rest = printed.slice (marker.length);
         const semi = rest.endsWith (';') ? ';' : '';
         const value = semi === '' ? rest : rest.slice (0, -1);
         typed.add (declaration);
         const test = mode === 'true' ? `Boolean.TRUE.equals(${value})` : `(${value}) != null`;
-        return r87j6Head (printer, declaration, identation, 'boolean') + test + semi;
+        return printerDeclHead (printer, declaration, identation, 'boolean') + test + semi;
     };
-    wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstreamEquality, node, leftText, rightText) {
+    wrapHook (printer, 'printNativeEqualityIfProvable', function (upstreamEquality, node, leftText, rightText) {
         try {
             for (const [ side, text ] of [ [ node.left, leftText ], [ node.right, rightText ] ]) {
                 if (!ts.isIdentifier (side) || text !== side.text) { continue; }
-                const compare = j84j6TrueCompare (side);
+                const compare = isTrueOnlyCompare (side);
                 const declaration = compare === undefined ? undefined : printer.getChecker ().getSymbolAtLocation (side)?.valueDeclaration?.resolve ();
                 if (declaration !== undefined && typed.has (declaration)) { return compare.negated ? `!${text}` : text; }
             }
@@ -14928,8 +14928,8 @@ function installJ84j6TrueOnlyLocals (transpiler) {
         return upstreamEquality (node, leftText, rightText);
     });
 }
-const J84J6_STRING_LIST_TYPE = 'java.util.List<String>';
-function j84j6StringListLocal (printer, declaration) {
+const STRICT_STRING_LIST_TYPE = 'java.util.List<String>';
+function strictStringListLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.type === undefined || declaration.initializer === undefined) {
@@ -14942,7 +14942,7 @@ function j84j6StringListLocal (printer, declaration) {
     const value = unwrapParens (declaration.initializer);
     if (!isThisCall (value) || value.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const reader = String (value.expression.name.text);
-    const defaultAt = J6_READER_FAMILIES.list.accessors.get (reader);
+    const defaultAt = MAP_READER_FAMILIES.list.accessors.get (reader);
     if (defaultAt === undefined || value.arguments.length > defaultAt + 1 || (value.arguments.length === defaultAt + 1 && !isNullishInitializer (value.arguments[defaultAt])) || !resolvesToBaseOrStrippedAccessor (printer, value, reader)) return false;
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -14953,20 +14953,20 @@ function j84j6StringListLocal (printer, declaration) {
     for (const n of identifierIndex (scope).get (name) ?? []) {
         if (n === declaration.name || (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) || (ts.isPropertyAssignment (n.parent) && n.parent.name === n)) { continue; }
         if (checker.getSymbolAtLocation (n) !== symbol) { return false; }
-        const compare = j84j6TrueCompare (n);
+        const compare = isTrueOnlyCompare (n);
         if (compare !== undefined && compare.mode === 'defined') { continue; }
-        if (j84j6JoinReceiver (n)) { joins++; continue; }
+        if (isStringListJoinReceiver (n)) { joins++; continue; }
         return false;
     }
     return joins > 0;
 }
-function j84j6JoinReceiver (n) {
+function isStringListJoinReceiver (n) {
     const access = n.parent;
     return access !== undefined && ts.isPropertyAccessExpression (access) && access.expression === n
         && access.name.text === 'join' && access.parent !== undefined && ts.isCallExpression (access.parent)
         && access.parent.expression === access && access.parent.arguments.length === 1;
 }
-function installJ84j6StringListLocals (transpiler) {
+function installJavaStrictStringListLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_j84j6StringListLocalsPatched', 'printVariableDeclarationList', 'printJoinCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
@@ -14978,13 +14978,13 @@ function installJ84j6StringListLocals (transpiler) {
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let ok = false;
-        try { ok = r87j6HeadIsObject (printer, declaration, upto) && j84j6StringListLocal (printer, declaration); } catch (e) { ok = false; }
+        try { ok = printerHeadIsObject (printer, declaration, upto) && strictStringListLocalType (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + (String (unwrapParens (declaration.initializer).expression.name.text) === 'safeStringList' ? `(${J84J6_STRING_LIST_TYPE}) (java.util.List<?>) ` : `(${J84J6_STRING_LIST_TYPE}) `) + printed.slice (marker.length); // safeStringList is declared List<Object>: its checkcast goes through the wildcard list
+        return printerDeclHead (printer, declaration, identation, STRICT_STRING_LIST_TYPE) + (String (unwrapParens (declaration.initializer).expression.name.text) === 'safeStringList' ? `(${STRICT_STRING_LIST_TYPE}) (java.util.List<?>) ` : `(${STRICT_STRING_LIST_TYPE}) `) + printed.slice (marker.length); // safeStringList is declared List<Object>: its checkcast goes through the wildcard list
     };
-    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
-    wrapPrinter (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
+    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? STRICT_STRING_LIST_TYPE : undefined));
+    wrapHook (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
         const out = upstreamJoin (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -14997,21 +14997,21 @@ function installJ84j6StringListLocals (transpiler) {
         return out;
     });
 }
-const R84J8_MAP_SELF_WRITERS = new Map ([ [ 'mergeBalanceAccount', true ], [ 'safeBalance', false ] ]);
-function r84j8BalanceWrite (printer, right, declaration) {
+const BALANCE_MAP_SELF_WRITERS = new Map ([ [ 'mergeBalanceAccount', true ], [ 'safeBalance', false ] ]);
+function isBalanceMapWrite (printer, right, declaration) {
     const value = unwrapParens (right);
     if (value === undefined || !ts.isCallExpression (value) || !isThisCall (value) || value.arguments.length === 0 || value.arguments.some ((a) => ts.isSpreadElement (a))) { return undefined; }
     const name = String (value.expression.name.text);
-    if (!R84J8_MAP_SELF_WRITERS.has (name) || !resolvesToMethodNamed (printer, value, name)) { return undefined; }
+    if (!BALANCE_MAP_SELF_WRITERS.has (name) || !resolvesToMethodNamed (printer, value, name)) { return undefined; }
     const file = resolvedSignatureFile (printer, value);
     if (file === undefined || !BASE_SOURCE_FILE.test (file)) { return undefined; }
     const first = unwrapParens (value.arguments[0]);
     if (name === 'mergeBalanceAccount' && !(ts.isIdentifier (first) && first.text === declaration.name.text)) {
         return undefined; // the returned Map is the first argument: only a self merge keeps the Map proof
     }
-    return { cast: R84J8_MAP_SELF_WRITERS.get (name) };
+    return { cast: BALANCE_MAP_SELF_WRITERS.get (name) };
 }
-function r84j8BalanceMapLocal (printer, declaration) {
+function balanceMapLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
@@ -15030,7 +15030,7 @@ function r84j8BalanceMapLocal (printer, declaration) {
         writeOnly: true,
         writeOk: (right) => {
             if (javaMapLocalValue (printer, right, declaration) !== undefined) { return true; }
-            const info = r84j8BalanceWrite (printer, right, declaration);
+            const info = isBalanceMapWrite (printer, right, declaration);
             balanceWrites += info === undefined ? 0 : 1;
             return info !== undefined;
         },
@@ -15044,7 +15044,7 @@ function r84j8BalanceMapLocal (printer, declaration) {
     });
     return ok && balanceWrites > 0;
 }
-function r84j8KeysListLocal (printer, declaration) {
+function keysListLocalType (printer, declaration) {
     const initializer = unwrapParens (declaration.initializer);
     if (initializer === undefined || !ts.isCallExpression (initializer) || initializer.arguments?.length !== 1
         || !ts.isPropertyAccessExpression (initializer.expression) || initializer.expression.name.text !== 'keys'
@@ -15069,7 +15069,7 @@ function r84j8KeysListLocal (printer, declaration) {
     }
     return siblings > 0; // section 19 already decides the single-binding case
 }
-function r84j8ConstListSource (printer, right, depth = 0) {
+function constListSourceType (printer, right, depth = 0) {
     const value = unwrapParens (right);
     if (value === undefined || !ts.isIdentifier (value) || depth > 2) { return false; }
     let declaration;
@@ -15082,15 +15082,15 @@ function r84j8ConstListSource (printer, right, depth = 0) {
     // a List<String> source (section 19 / 31 decide those from the AST) cannot be checkcast to List<Object>
     if (objectKeysDeclaredType (printer, declaration) !== undefined || stringListLocalType (printer, declaration) !== undefined || /List<String>/.test (String (printer.javaDeclaredTypeOf (value) ?? ''))) return false;
     const init = unwrapParens (declaration.initializer);
-    if (ts.isIdentifier (init)) { return r84j8ConstListSource (printer, init, depth + 1); }
+    if (ts.isIdentifier (init)) { return constListSourceType (printer, init, depth + 1); }
     return javaListLocalValue (printer, init, declaration) !== undefined;
 }
 // `v as any[]` prints `(java.util.List<Object>)(v)`: the write is statically List<Object> already
-function r84j8AnyArrayAssertion (right) {
+function isAnyArrayAssertion (right) {
     const value = unwrapParens (right);
     return value !== undefined && ts.isAsExpression (value) && value.type.kind === ts.SyntaxKind.ArrayType && value.type.elementType.kind === ts.SyntaxKind.AnyKeyword;
 }
-function r84j8ConstCopyListLocal (printer, declaration) {
+function constCopyListLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
@@ -15110,19 +15110,19 @@ function r84j8ConstCopyListLocal (printer, declaration) {
         writeOnly: true,
         writeOk: (right) => {
             if (javaListLocalValue (printer, right, declaration) !== undefined) { return true; }
-            const copy = r84j8ConstListSource (printer, right) || r84j8AnyArrayAssertion (right);
+            const copy = constListSourceType (printer, right) || isAnyArrayAssertion (right);
             copies += copy ? 1 : 0;
             return copy;
         },
     });
     return ok && copies > 0 ? { cast: init.cast } : undefined;
 }
-function r84j8NativeSplit (printer, node) {
+function isNativeSplitCall (printer, node) {
     const value = unwrapParens (node);
     return value !== undefined && ts.isCallExpression (value) && typeof printer.javaNativeSplitCall === 'function' && printer.javaNativeSplitCall (value, 'r', 's') !== undefined;
 }
-function r84j8SplitListLocal (printer, declaration) {
-    if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement || !r84j8NativeSplit (printer, declaration.initializer)) return false;
+function splitListLocalType (printer, declaration) {
+    if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement || !isNativeSplitCall (printer, declaration.initializer)) return false;
     const scope = enclosingFunction (declaration);
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
@@ -15138,18 +15138,18 @@ function r84j8SplitListLocal (printer, declaration) {
         const parent = host.parent;
         if (parent !== undefined && ts.isBinaryExpression (parent) && parent.left === host
             && ASSIGNMENT_OPERATORS.includes (parent.operatorToken.kind)) {
-            if (parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !r84j8NativeSplit (printer, parent.right)) { return false; }
+            if (parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !isNativeSplitCall (printer, parent.right)) { return false; }
             continue;
         }
         if (!objectKeysUseIsSafe (n)) { return false; }
     }
     return true;
 }
-function installJavaR84j8Locals (transpiler) {
+function installJavaBalanceAndSplitLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR84j8LocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -15164,30 +15164,30 @@ function installJavaR84j8Locals (transpiler) {
                 const where = printed.lastIndexOf (head);
                 const match = where === -1 ? null : OBJECT_KEYS_NATIVE_COPY.exec (printed.slice (where + head.length));
                 let ok = false;
-                try { ok = match !== null && r84j8KeysListLocal (printer, declaration); } catch (e) { ok = false; }
+                try { ok = match !== null && keysListLocalType (printer, declaration); } catch (e) { ok = false; }
                 if (ok) { typed.set (declaration, JAVA_STRING_LIST_TYPE); return printed.slice (0, where) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = new java.util.ArrayList<String>(${match[1]}.keySet())${match[2]}`; }
             }
             return printed;
         }
         let ok = false;
-        const objectHead = r87j6HeadIsObject (printer, declaration, upto);
-        try { ok = objectHead && r84j8BalanceMapLocal (printer, declaration); } catch (e) { ok = false; }
-        if (ok) { typed.set (declaration, JAVA_MAP_TYPE); return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_MAP_TYPE) + printed.slice (at + marker.length); }
+        const objectHead = printerHeadIsObject (printer, declaration, upto);
+        try { ok = objectHead && balanceMapLocalType (printer, declaration); } catch (e) { ok = false; }
+        if (ok) { typed.set (declaration, JAVA_MAP_TYPE); return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, JAVA_MAP_TYPE) + printed.slice (at + marker.length); }
         let split = false;
-        try { split = objectHead && r84j8SplitListLocal (printer, declaration); } catch (e) { split = false; }
+        try { split = objectHead && splitListLocalType (printer, declaration); } catch (e) { split = false; }
         if (split) {
             typed.set (declaration, JAVA_STRING_LIST_TYPE);
-            return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_STRING_LIST_TYPE) + stringListRetypeValue (printed.slice (at + marker.length));
+            return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, JAVA_STRING_LIST_TYPE) + stringListRetypeValue (printed.slice (at + marker.length));
         }
         let list;
-        try { list = objectHead ? r84j8ConstCopyListLocal (printer, declaration) : undefined; } catch (e) { list = undefined; }
+        try { list = objectHead ? constCopyListLocalType (printer, declaration) : undefined; } catch (e) { list = undefined; }
         if (list !== undefined) {
             typed.set (declaration, JAVA_LIST_LOCAL_TYPE);
-            return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_LIST_LOCAL_TYPE) + (list.cast ? JAVA_LIST_LOCAL_CAST + ' ' : '') + printed.slice (at + marker.length);
+            return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, JAVA_LIST_LOCAL_TYPE) + (list.cast ? JAVA_LIST_LOCAL_CAST + ' ' : '') + printed.slice (at + marker.length);
         }
         // (b) on the Object path: section 19 left the native copy under an Object head
         const match = OBJECT_KEYS_NATIVE_COPY.exec (printed.slice (at + marker.length));
-        try { ok = match !== null && r84j8KeysListLocal (printer, declaration); } catch (e) { ok = false; }
+        try { ok = match !== null && keysListLocalType (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         typed.set (declaration, JAVA_STRING_LIST_TYPE);
         return printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = new java.util.ArrayList<String>(${match[1]}.keySet())${match[2]}`;
@@ -15195,7 +15195,7 @@ function installJavaR84j8Locals (transpiler) {
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // `keys.join (sep)` on a List<String> this section declared needs no receiver checkcast
     if (typeof printer.printJoinCall === 'function') {
-        wrapPrinter (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
+        wrapHook (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
             const out = upstreamJoin (node, identation, name, parsedArg);
             const receiver = node?.expression?.expression;
             const tail = `, (java.util.List<String>)${name})`;
@@ -15205,7 +15205,7 @@ function installJavaR84j8Locals (transpiler) {
             return declaration !== undefined && typed.get (declaration) === JAVA_STRING_LIST_TYPE ? out.slice (0, out.length - tail.length) + `, ${name})` : out;
         });
     }
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -15217,34 +15217,34 @@ function installJavaR84j8Locals (transpiler) {
         }
         if (declaration !== undefined && typed.get (declaration) === JAVA_LIST_LOCAL_TYPE) {
             const info = javaListLocalValue (printer, node.right, declaration);
-            const needsCast = info !== undefined ? info.cast : !(javaDeclaredListLocal (printer, unwrapParens (node.right)) || r84j8AnyArrayAssertion (node.right));
+            const needsCast = info !== undefined ? info.cast : !(javaDeclaredListLocal (printer, unwrapParens (node.right)) || isAnyArrayAssertion (node.right));
             return needsCast ? accumulatorCastWrite (printer, node, printed, { cast: JAVA_LIST_LOCAL_CAST }) : printed;
         }
         if (declaration === undefined || typed.get (declaration) !== JAVA_MAP_TYPE) { return printed; }
-        const info = r84j8BalanceWrite (printer, node.right, declaration);
+        const info = isBalanceMapWrite (printer, node.right, declaration);
         return info?.cast ? accumulatorCastWrite (printer, node, printed, { cast: JAVA_MAP_LOCAL_CAST }) : printed;
     });
 }
-const R87J2_BOOK_SIDE_KEYS = new Set ([ 'bids', 'asks' ]);
-function r87j2BookSideRead (printer, node) {
+const WS_BOOK_SIDE_KEYS = new Set ([ 'bids', 'asks' ]);
+function isWsBookSideRead (printer, node) {
     const value = unwrapParens (node);
-    if (value === undefined || !ts.isElementAccessExpression (value) || !ts.isIdentifier (value.expression) || !ts.isStringLiteralLike (value.argumentExpression) || !R87J2_BOOK_SIDE_KEYS.has (value.argumentExpression.text)) return false;
-    const declared = r77j2Normalize (printer.javaDeclaredTypeOf (value.expression) ?? '');
+    if (value === undefined || !ts.isElementAccessExpression (value) || !ts.isIdentifier (value.expression) || !ts.isStringLiteralLike (value.argumentExpression) || !WS_BOOK_SIDE_KEYS.has (value.argumentExpression.text)) return false;
+    const declared = condLocalNormalize (printer.javaDeclaredTypeOf (value.expression) ?? '');
     return declared === ORDERBOOK_TYPE || declared === 'WsOrderBook';
 }
-function r87j2WsArm (printer, node, type) {
+function wsBookLocalArm (printer, node, type) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
     if (ts.isConditionalExpression (value)) {
-        const a = r87j2WsArm (printer, value.whenTrue, type);
-        const b = r87j2WsArm (printer, value.whenFalse, type);
+        const a = wsBookLocalArm (printer, value.whenTrue, type);
+        const b = wsBookLocalArm (printer, value.whenFalse, type);
         return a === undefined || b === undefined ? undefined : (a === 'typed' || b === 'typed' ? 'typed' : 'null');
     }
     if (isNullishInitializer (value)) { return 'null'; }
-    if (type === ORDERBOOKSIDE_TYPE) { return r87j2BookSideRead (printer, value) ? 'typed' : undefined; }
+    if (type === ORDERBOOKSIDE_TYPE) { return isWsBookSideRead (printer, value) ? 'typed' : undefined; }
     return wsMapReadType (value) === type ? 'typed' : undefined;
 }
-function r87j2WsLocal (printer, declaration) {
+function wsBookLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
@@ -15258,7 +15258,7 @@ function r87j2WsLocal (printer, declaration) {
     const name = String (declaration.name.text);
     if (index === undefined || (index.bindingCounts.get (name) ?? 0) !== 1 || index.parameterNames.has (name) || index.blockedNames.has (name)) { return undefined; }
     for (const type of [ ORDERBOOKSIDE_TYPE, ARRAYCACHE_TYPE ]) {
-        if (r87j2WsArm (printer, declaration.initializer, type) !== 'typed') { continue; }
+        if (wsBookLocalArm (printer, declaration.initializer, type) !== 'typed') { continue; }
         // a lift needs a native use: a statement call the typed receiver binds (store / storeArray / append)
         const native = (identifierIndex (scope).get (name) ?? []).some ((n) => n !== declaration.name
             && ts.isPropertyAccessExpression (n.parent) && n.parent.expression === n && ts.isCallExpression (n.parent.parent)
@@ -15278,10 +15278,10 @@ function r87j2WsLocal (printer, declaration) {
     }
     return undefined;
 }
-function installJavaR87j2WsLocals (transpiler) {
+function installJavaWsBookLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR87j2WsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -15290,7 +15290,7 @@ function installJavaR87j2WsLocals (transpiler) {
             return printed;
         }
         let info;
-        try { info = r87j2WsLocal (printer, declaration); } catch (e) { info = undefined; }
+        try { info = wsBookLocalType (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         // fail closed on any head other than the plain untyped one this rule replaces
         const head = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
@@ -15300,17 +15300,17 @@ function installJavaR87j2WsLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-function r87j2UrlArm (printer, node) {
+function urlLocalArm (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined) { return false; }
-    if (ts.isConditionalExpression (value)) { return r87j2UrlArm (printer, value.whenTrue) && r87j2UrlArm (printer, value.whenFalse); }
+    if (ts.isConditionalExpression (value)) { return urlLocalArm (printer, value.whenTrue) && urlLocalArm (printer, value.whenFalse); }
     return urlsReadIsString (printer, value);
 }
-function r87j2UrlLocal (printer, declaration) {
+function urlLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined || !ts.isConditionalExpression (unwrapParens (declaration.initializer))
-        || !r87j2UrlArm (printer, declaration.initializer)) {
+        || !urlLocalArm (printer, declaration.initializer)) {
         return undefined;
     }
     const scope = enclosingFunction (declaration);
@@ -15330,10 +15330,10 @@ function r87j2UrlLocal (printer, declaration) {
     });
     return ok ? { type: 'String' } : undefined;
 }
-function installJavaR87j2UrlLocals (transpiler) {
+function installJavaUrlLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR87j2UrlPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -15342,7 +15342,7 @@ function installJavaR87j2UrlLocals (transpiler) {
             return printed;
         }
         let info;
-        try { info = r87j2UrlLocal (printer, declaration); } catch (e) { info = undefined; }
+        try { info = urlLocalType (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         const head = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (head) || printed.indexOf ('\n') !== -1) { return printed; }
@@ -15359,9 +15359,9 @@ function installJavaR87j2UrlLocals (transpiler) {
         return typeof upstreamResolver === 'function' ? upstreamResolver.call (printer, node) : undefined;
     };
 }
-const R87J3_ARITH_OPS = new Set ([ ts.SyntaxKind.LessThanToken, ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanEqualsToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken ]);
-function r87j3IntLiteral (node) { const n = unwrapParens (node); return n !== undefined && ts.isNumericLiteral (n) && /^\d{1,9}$/.test (n.text); }
-function r87j3BaseSum (printer, node) {
+const SUM_COUNTER_ARITH_OPS = new Set ([ ts.SyntaxKind.LessThanToken, ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanEqualsToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken ]);
+function sumCounterIntLiteral (node) { const n = unwrapParens (node); return n !== undefined && ts.isNumericLiteral (n) && /^\d{1,9}$/.test (n.text); }
+function sumCounterBaseSum (printer, node) {
     const call = unwrapParens (node);
     if (!isThisCall (call) || call.expression.name.text !== 'sum' || call.arguments.length !== 2) { return undefined; }
     let member;
@@ -15369,28 +15369,28 @@ function r87j3BaseSum (printer, node) {
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) ? call : undefined;
 }
 // a sum operand that is a whole number or null at runtime
-function r87j3IntegralOperand (printer, declaration, node) {
+function sumCounterIntegralOperand (printer, declaration, node) {
     const n = unwrapParens (node);
     if (n === undefined) { return false; }
-    if (r87j3IntLiteral (n) || ts.isPropertyAccessExpression (n) && n.name.text === 'length') return true;
+    if (sumCounterIntLiteral (n) || ts.isPropertyAccessExpression (n) && n.name.text === 'length') return true;
     if (ts.isIdentifier (n)) {
         const target = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
-        if (target === declaration || h28j02WholeConst (printer, n, target)) return true;
+        if (target === declaration || isWholeNumberConst (printer, n, target)) return true;
         const t = String (target !== undefined ? (printer.javaDeclaredTypeOfDeclaration?.(target) ?? '') : '').trim ();
         return [ 'Long', 'Integer', 'long', 'int' ].includes (t);
     }
     if (isThisCall (n) && [ 'safeInteger', 'safeInteger2', 'safeIntegerN' ].includes (n.expression.name.text)) { return isBaseDeclaration (printer, n); }
     return false;
 }
-function r87j3SumWrite (printer, declaration, node) { const call = r87j3BaseSum (printer, node); return call !== undefined && call.arguments.every ((a) => r87j3IntegralOperand (printer, declaration, a)); }
-function r87j3LongValue (printer, node) {
+function sumCounterWrite (printer, declaration, node) { const call = sumCounterBaseSum (printer, node); return call !== undefined && call.arguments.every ((a) => sumCounterIntegralOperand (printer, declaration, a)); }
+function sumCounterLongValue (printer, node) {
     const n = unwrapParens (node);
     // a base `this.parseToInt (..)`: declared Long, throws or answers a long, never null
-    if (n !== undefined && r92j3ParseToIntCall (printer, n)) { return true; }
+    if (n !== undefined && isParseToIntCall (printer, n)) { return true; }
     if (n === undefined || !ts.isBinaryExpression (n) || typeof printer.javaProvableNumericKind !== 'function') { return false; }
     try { return printer.javaProvableNumericKind (n) === 'long'; } catch (e) { return false; }
 }
-function r87j3LengthConst (printer, node) {
+function sumCounterLengthConst (printer, node) {
     const n = unwrapParens (node);
     if (n === undefined || !ts.isIdentifier (n) || printer.printNode (n, 0) !== n.text) { return false; }
     const target = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
@@ -15398,13 +15398,13 @@ function r87j3LengthConst (printer, node) {
         && (target.parent.flags & ts.NodeFlags.Const) !== 0 && target.initializer !== undefined
         && ts.isPropertyAccessExpression (target.initializer) && target.initializer.name.text === 'length';
 }
-function r87j3SelfStep (printer, declaration, node) {
+function sumCounterSelfStep (printer, declaration, node) {
     const n = unwrapParens (node);
-    if (n === undefined || !ts.isBinaryExpression (n) || !r87j3IntLiteral (n.right) || (n.operatorToken.kind !== ts.SyntaxKind.PlusToken && n.operatorToken.kind !== ts.SyntaxKind.MinusToken)) { return false; }
+    if (n === undefined || !ts.isBinaryExpression (n) || !sumCounterIntLiteral (n.right) || (n.operatorToken.kind !== ts.SyntaxKind.PlusToken && n.operatorToken.kind !== ts.SyntaxKind.MinusToken)) { return false; }
     const left = unwrapParens (n.left);
     return left !== undefined && ts.isIdentifier (left) && printer.getChecker ().getSymbolAtLocation (left)?.valueDeclaration?.resolve () === declaration;
 }
-function r93j3MathMinMaxOperand (printer, n) {
+function mathMinMaxIntegralOperand (printer, n) {
     const call = n.parent;
     if (call === undefined || !ts.isCallExpression (call) || call.arguments.length !== 2 || !call.arguments.includes (n)
         || !ts.isPropertyAccessExpression (call.expression) || !ts.isIdentifier (call.expression.expression)
@@ -15412,11 +15412,11 @@ function r93j3MathMinMaxOperand (printer, n) {
         return false;
     }
     const other = call.arguments[0] === n ? call.arguments[1] : call.arguments[0];
-    try { return r87j3IntLiteral (other) || printer.javaProvableNumericKind (unwrapParens (other)) === 'long'; } catch (e) { return false; }
+    try { return sumCounterIntLiteral (other) || printer.javaProvableNumericKind (unwrapParens (other)) === 'long'; } catch (e) { return false; }
 }
-function r87j3SumCounter (printer, declaration) {
-    if (!ts.isIdentifier (declaration.name) || !(r87j3IntLiteral (declaration.initializer) || r87j3LongValue (printer, declaration.initializer)
-        || r87j3SumWrite (printer, declaration, declaration.initializer))
+function sumCounterType (printer, declaration) {
+    if (!ts.isIdentifier (declaration.name) || !(sumCounterIntLiteral (declaration.initializer) || sumCounterLongValue (printer, declaration.initializer)
+        || sumCounterWrite (printer, declaration, declaration.initializer))
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.declarations.length !== 1
         || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement) {
         return false;
@@ -15441,47 +15441,47 @@ function r87j3SumCounter (printer, declaration) {
         if (ts.isBinaryExpression (parent) && parent.left === n) {
             const op = parent.operatorToken.kind;
             if (op === ts.SyntaxKind.EqualsToken) {
-                if (r87j3SelfStep (printer, declaration, parent.right)) {
+                if (sumCounterSelfStep (printer, declaration, parent.right)) {
                     sumWrites++;
                     selfSteps++;
-                } else if (r87j3SumWrite (printer, declaration, parent.right) || r87j3LongValue (printer, parent.right)
-                    || r87j3LengthConst (printer, parent.right)) {
+                } else if (sumCounterWrite (printer, declaration, parent.right) || sumCounterLongValue (printer, parent.right)
+                    || sumCounterLengthConst (printer, parent.right)) {
                     sumWrites++;
-                } else if (!r87j3IntLiteral (parent.right)) { return false; }
+                } else if (!sumCounterIntLiteral (parent.right)) { return false; }
                 continue;
             }
             if (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) { return false; }
         }
-        if (ts.isBinaryExpression (parent) && R87J3_ARITH_OPS.has (parent.operatorToken.kind)) { nativeUse = true; }
-        if (r93j3MathMinMaxOperand (printer, n)) { nativeUse = true; }
+        if (ts.isBinaryExpression (parent) && SUM_COUNTER_ARITH_OPS.has (parent.operatorToken.kind)) { nativeUse = true; }
+        if (mathMinMaxIntegralOperand (printer, n)) { nativeUse = true; }
         if (ts.isPropertyAssignment (parent) && parent.initializer === n) {
             mapValueRead = true; // an untyped map-literal sink
         }
     }
     if (selfSteps > 0 && !mapValueRead) { nativeUse = true; }
-    if (!nativeUse && sumWrites > 0 && h27j02NativeSelfSums (printer, declaration)) nativeUse = true;
-    if ((sumWrites === 0 && !r87j3SumWrite (printer, declaration, declaration.initializer)) || !nativeUse) { return false; }
+    if (!nativeUse && sumWrites > 0 && nativeSelfSumSet (printer, declaration)) nativeUse = true;
+    if ((sumWrites === 0 && !sumCounterWrite (printer, declaration, declaration.initializer)) || !nativeUse) { return false; }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     return isSafeToNarrow (printer, declaration, name, 'Long', isProFile, {
         nonNull: true,
         writeOnly: true,
-        writeOk: (rhs) => r87j3IntLiteral (rhs) || r87j3SumWrite (printer, declaration, rhs) || r87j3LongValue (printer, rhs) || r87j3LengthConst (printer, rhs) || r87j3SelfStep (printer, declaration, rhs),
+        writeOk: (rhs) => sumCounterIntLiteral (rhs) || sumCounterWrite (printer, declaration, rhs) || sumCounterLongValue (printer, rhs) || sumCounterLengthConst (printer, rhs) || sumCounterSelfStep (printer, declaration, rhs),
     });
 }
-function installJavaR87j3SumCounterLocals (transpiler) {
+function installJavaSumCounterLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR87j3SumCounterPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    const memo = r87j3Memo (printer);
+    const memo = nativeSumMemo (printer);
     const decide = (declaration) => {
         if (declaration === undefined || !ts.isVariableDeclaration (declaration)) { return false; }
         if (!memo.has (declaration)) {
             memo.set (declaration, false); // recursion guard
             let ok = false;
-            try { ok = r87j3SumCounter (printer, declaration); } catch (e) { ok = false; }
+            try { ok = sumCounterType (printer, declaration); } catch (e) { ok = false; }
             memo.set (declaration, ok);
         }
         return memo.get (declaration);
     };
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -15495,26 +15495,26 @@ function installJavaR87j3SumCounterLocals (transpiler) {
         const intLiteral = init !== undefined && ts.isNumericLiteral (init) && /^\d+$/.test (init.text);
         if (!intLiteral) {
             // a native long initializer (R3) autoboxes as printed; a base sum takes the Long checkcast
-            if (r87j3LongValue (printer, declaration.initializer)) { return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + literal; }
-            if (r87j3SumWrite (printer, declaration, init) && ts.isCallExpression (init) && !r87j6UnderPropertyAssignment (init)) {
+            if (sumCounterLongValue (printer, declaration.initializer)) { return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + literal; }
+            if (sumCounterWrite (printer, declaration, init) && ts.isCallExpression (init) && !isUnderPropertyAssignment (init)) {
                 // a sum of two proven non-null longs prints the native long add, no checkcast
-                const sum = r90j3NativeSum (printer, init);
+                const sum = nativeSumExpr (printer, init);
                 return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + (sum ?? '(Long) ' + literal);
             }
             return printed;
         }
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + literal + 'L';
     });
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         if (node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left)) {
             const declaration = printer.getChecker ().getSymbolAtLocation (node.left)?.valueDeclaration?.resolve ();
             if (declaration !== undefined && ts.isVariableDeclaration (declaration) && memo.get (declaration) === true) {
                 const left = printer.printNode (node.left, 0);
-                if (r87j3IntLiteral (node.right)) { return `${left} = ${printer.printNode (unwrapParens (node.right), 0)}L`; }
-                if (r87j3LongValue (printer, node.right)) { return `${left} = ${printer.printNode (node.right, 0)}`; }
-                if (r87j3LengthConst (printer, node.right)) { return `${left} = Long.valueOf(${printer.printNode (node.right, 0)})`; }
-                if (r87j3SelfStep (printer, declaration, node.right)) { return `${left} = ${printer.printNode (node.right, 0)}`; }
-                const sum = r90j3NativeSum (printer, node.right); // ral-90j3
+                if (sumCounterIntLiteral (node.right)) { return `${left} = ${printer.printNode (unwrapParens (node.right), 0)}L`; }
+                if (sumCounterLongValue (printer, node.right)) { return `${left} = ${printer.printNode (node.right, 0)}`; }
+                if (sumCounterLengthConst (printer, node.right)) { return `${left} = Long.valueOf(${printer.printNode (node.right, 0)})`; }
+                if (sumCounterSelfStep (printer, declaration, node.right)) { return `${left} = ${printer.printNode (node.right, 0)}`; }
+                const sum = nativeSumExpr (printer, node.right); // ral-90j3
                 return sum !== undefined ? `${left} = ${sum}` : `${left} = (Long) ${printer.printNode (node.right, 0)}`;
             }
         }
@@ -15522,69 +15522,69 @@ function installJavaR87j3SumCounterLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (decide (declaration) ? 'Long' : undefined));
 }
-const R90J3_MEMOS = new WeakMap ();
-function r87j3Memo (printer) { let memo = R90J3_MEMOS.get (printer); if (memo === undefined) { memo = new WeakMap (); R90J3_MEMOS.set (printer, memo); } return memo; }
-function r90j3IntDefaultSafeInteger (printer, node) {
+const NATIVE_SUM_MEMOS = new WeakMap ();
+function nativeSumMemo (printer) { let memo = NATIVE_SUM_MEMOS.get (printer); if (memo === undefined) { memo = new WeakMap (); NATIVE_SUM_MEMOS.set (printer, memo); } return memo; }
+function isIntDefaultSafeInteger (printer, node) {
     const n = unwrapParens (node);
     if (!isThisCall (n) || ![ 'safeInteger', 'safeInteger2', 'safeIntegerN' ].includes (n.expression.name.text)) { return false; }
     const arity = { safeInteger: 3, safeInteger2: 4, safeIntegerN: 3 }[n.expression.name.text];
-    return n.arguments.length === arity && r87j3IntLiteral (n.arguments[arity - 1]) && isBaseDeclaration (printer, n);
+    return n.arguments.length === arity && sumCounterIntLiteral (n.arguments[arity - 1]) && isBaseDeclaration (printer, n);
 }
 // the non-null long operand's Java text, or undefined
-function r90j3LongOperand (printer, node, depth = 0, constLocals = true) {
+function nativeSumLongOperand (printer, node, depth = 0, constLocals = true) {
     const n = unwrapParens (node);
     if (n === undefined || depth > 4) { return undefined; }
     if (ts.isNumericLiteral (n) && /^\d{1,15}$/.test (n.text)) { const text = printer.printNode (n, 0).trim (); return text.endsWith ('L') ? text : text + 'L'; }
-    if (r90j3IntDefaultSafeInteger (printer, n) || (ts.isCallExpression (n) && typeof printer.javaBaseTimeLongCall === 'function' && printer.javaBaseTimeLongCall (n))) { return printer.printNode (n, 0).trim (); }
-    if (ts.isBinaryExpression (n)) { return r87j3LongValue (printer, n) ? printer.printNode (node, 0).trim () : undefined; }
+    if (isIntDefaultSafeInteger (printer, n) || (ts.isCallExpression (n) && typeof printer.javaBaseTimeLongCall === 'function' && printer.javaBaseTimeLongCall (n))) { return printer.printNode (n, 0).trim (); }
+    if (ts.isBinaryExpression (n)) { return sumCounterLongValue (printer, n) ? printer.printNode (node, 0).trim () : undefined; }
     if (!ts.isIdentifier (n) || printer.printNode (n, 0) !== n.text) { return undefined; }
     const target = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
     if (target === undefined || !ts.isVariableDeclaration (target)) { return undefined; }
-    if (r87j3Memo (printer).get (target) === true) {
+    if (nativeSumMemo (printer).get (target) === true) {
         return n.text; // a ral-87j3 counter: non-null Long on every write
     }
-    { const h = h28j02IntConstOperand (printer, n, target, constLocals); if (h !== undefined) return h; }
+    { const h = isIntConstOperand (printer, n, target, constLocals); if (h !== undefined) return h; }
     if (!constLocals || !ts.isVariableDeclarationList (target.parent) || (target.parent.flags & ts.NodeFlags.Const) === 0 || target.initializer === undefined) return undefined;
     let declared;
     try { declared = String (printer.javaDeclaredTypeOfDeclaration?.(target) ?? '').trim (); } catch (e) { declared = ''; }
     if (declared !== 'Long' && declared !== 'long') { return undefined; }
     const init = unwrapParens (target.initializer);
-    if (r90j3IntDefaultSafeInteger (printer, init) || r87j3LongValue (printer, init)
+    if (isIntDefaultSafeInteger (printer, init) || sumCounterLongValue (printer, init)
         || (ts.isCallExpression (init) && typeof printer.javaBaseTimeLongCall === 'function' && printer.javaBaseTimeLongCall (init))
-        || (ts.isCallExpression (init) && r90j3NativeSum (printer, init, depth + 1) !== undefined)) {
+        || (ts.isCallExpression (init) && nativeSumExpr (printer, init, depth + 1) !== undefined)) {
         return n.text;
     }
     return undefined;
 }
 // `(<a> + <b>)` for a base this.sum of two proven non-null long operands, or undefined
-function r90j3NativeSum (printer, node, depth = 0, constLocals = true) {
-    const call = r87j3BaseSum (printer, node);
+function nativeSumExpr (printer, node, depth = 0, constLocals = true) {
+    const call = sumCounterBaseSum (printer, node);
     if (call === undefined) { return undefined; }
-    const a = r90j3LongOperand (printer, call.arguments[0], depth, constLocals);
-    const b = a === undefined ? undefined : r90j3LongOperand (printer, call.arguments[1], depth, constLocals);
+    const a = nativeSumLongOperand (printer, call.arguments[0], depth, constLocals);
+    const b = a === undefined ? undefined : nativeSumLongOperand (printer, call.arguments[1], depth, constLocals);
     return b === undefined ? undefined : `(${a} + ${b})`;
 }
-function r90j3NativeSumPrinted (printer, node) {
-    if (r90j3NativeSum (printer, node) === undefined) { return false; }
+function nativeSumPrinted (printer, node) {
+    if (nativeSumExpr (printer, node) === undefined) { return false; }
     const d = unwrapParensUp (node).parent;
     if (d === undefined || !ts.isVariableDeclaration (d) || unwrapParens (d.initializer) !== unwrapParens (node)) { return true; }
     return ts.isIdentifier (d.name) && ts.isVariableDeclarationList (d.parent) && (d.parent.flags & ts.NodeFlags.Const) !== 0
-        && d.parent.declarations.length === 1 && !r87j6UnderPropertyAssignment (d)
-        && (r90j3NativeSum (printer, d.initializer, 0, false) !== undefined || r90j3NativeUse (printer, d));
+        && d.parent.declarations.length === 1 && !isUnderPropertyAssignment (d)
+        && (nativeSumExpr (printer, d.initializer, 0, false) !== undefined || nativeSumUseOk (printer, d));
 }
-function r90j3NativeUse (printer, declaration) {
+function nativeSumUseOk (printer, declaration) {
     const scope = enclosingFunction (declaration);
     const checker = printer.getChecker ();
     for (const n of identifierIndex (scope).get (declaration.name.text) ?? []) {
         if (n === declaration.name || checker.getSymbolAtLocation (n)?.valueDeclaration?.resolve () !== declaration) { continue; }
         const host = unwrapParensUp (n);
         const parent = host.parent;
-        if (parent !== undefined && ts.isBinaryExpression (parent) && (R87J3_ARITH_OPS.has (parent.operatorToken.kind) || parent.operatorToken.kind === ts.SyntaxKind.PlusToken || parent.operatorToken.kind === ts.SyntaxKind.SlashToken)) return true;
+        if (parent !== undefined && ts.isBinaryExpression (parent) && (SUM_COUNTER_ARITH_OPS.has (parent.operatorToken.kind) || parent.operatorToken.kind === ts.SyntaxKind.PlusToken || parent.operatorToken.kind === ts.SyntaxKind.SlashToken)) return true;
         if (parent !== undefined && ts.isCallExpression (parent) && parent.arguments.includes (host) && ts.isPropertyAccessExpression (parent.expression) && parent.expression.name.text === 'slice') { return true; }
     }
     return false;
 }
-function installJavaR90j3NativeSumLocals (transpiler) {
+function installJavaNativeSumLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j3NativeSumPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const decide = (declaration) => {
@@ -15594,9 +15594,9 @@ function installJavaR90j3NativeSumLocals (transpiler) {
                 ok = ts.isIdentifier (declaration.name) && ts.isVariableDeclarationList (declaration.parent)
                     && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 && declaration.parent.declarations.length === 1
                     && declaration.initializer !== undefined && ts.isCallExpression (unwrapParens (declaration.initializer))
-                    && !r87j6UnderPropertyAssignment (declaration)
-                    && (r90j3NativeSum (printer, declaration.initializer, 0, false) !== undefined
-                        || (r90j3NativeUse (printer, declaration) && r90j3NativeSum (printer, declaration.initializer) !== undefined))
+                    && !isUnderPropertyAssignment (declaration)
+                    && (nativeSumExpr (printer, declaration.initializer, 0, false) !== undefined
+                        || (nativeSumUseOk (printer, declaration) && nativeSumExpr (printer, declaration.initializer) !== undefined))
                     && isSafeToNarrow (printer, declaration, declaration.name.text, 'Long',
                         /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName), { nonNull: true });
             } catch (e) { ok = false; }
@@ -15604,7 +15604,7 @@ function installJavaR90j3NativeSumLocals (transpiler) {
         }
         return typed.get (declaration);
     };
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || !decide (declaration)) { return printed; }
@@ -15615,11 +15615,11 @@ function installJavaR90j3NativeSumLocals (transpiler) {
             typed.set (declaration, false);
             return printed;
         }
-        return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + r90j3NativeSum (printer, declaration.initializer);
+        return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + nativeSumExpr (printer, declaration.initializer);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.get (declaration) === true ? 'Long' : undefined));
 }
-function r90j3CounterLoop (printer, node) {
+function counterLoopType (printer, node) {
     const list = node.initializer;
     const cond = unwrapParens (node.condition);
     const inc = node.incrementor;
@@ -15635,7 +15635,7 @@ function r90j3CounterLoop (printer, node) {
     const own = (n) => n !== undefined && ts.isIdentifier (n) && checker.getSymbolAtLocation (n)?.valueDeclaration?.resolve () === declaration;
     const counter = (n) => {
         const target = n !== undefined && ts.isIdentifier (n) && printer.printNode (n, 0) === n.text ? checker.getSymbolAtLocation (n)?.valueDeclaration?.resolve () : undefined;
-        return target !== undefined && r87j3Memo (printer).get (target) === true;
+        return target !== undefined && nativeSumMemo (printer).get (target) === true;
     };
     if (!own (unwrapParens (cond.left)) || !own (unwrapParens (inc.operand)) || !counter (unwrapParens (declaration.initializer)) || !counter (unwrapParens (cond.right))) { return undefined; }
     for (const n of identifierIndex (node).get (declaration.name.text) ?? []) {
@@ -15652,23 +15652,23 @@ function r90j3CounterLoop (printer, node) {
     const name = declaration.name.text;
     return `long ${name} = ${unwrapParens (declaration.initializer).text}; ${name} ${op === ts.SyntaxKind.LessThanToken ? '<' : '<='} ${unwrapParens (cond.right).text}; ${name}++`;
 }
-function installJavaR90j3CounterLoops (transpiler) {
+function installJavaCounterLoops (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j3CounterLoopsPatched', 'printForStatement'); if (!printer) { return; }
-    wrapPrinter (printer, 'printForStatement', function (upstream, node, identation) {
+    wrapHook (printer, 'printForStatement', function (upstream, node, identation) {
         let header;
-        try { header = r90j3CounterLoop (printer, node); } catch (e) { header = undefined; }
+        try { header = counterLoopType (printer, node); } catch (e) { header = undefined; }
         if (header === undefined) { return upstream (node, identation); }
         const stm = printer.getIden (identation) + printer.FOR_TOKEN + ' ' + printer.CONDITION_OPENING + header + printer.CONDITION_CLOSE + printer.printBlock (node.statement, identation);
         return printer.printNodeCommentsIfAny (node, identation, stm);
     });
 }
-const R92J3_LONG_DEFAULT_PARAMS = { 'buildOHLCVC': [ 2, 3 ], 'waitForTransactionReceipt': [ 2 ], };
-function r92j3LongDefaultParamType (printer, node) {
+const LONG_DEFAULT_PARAMS = { 'buildOHLCVC': [ 2, 3 ], 'waitForTransactionReceipt': [ 2 ], };
+function longDefaultParamType (printer, node) {
     const method = node?.parent;
-    if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || !Object.hasOwn (R92J3_LONG_DEFAULT_PARAMS, method.name.text)) return undefined;
+    if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || !Object.hasOwn (LONG_DEFAULT_PARAMS, method.name.text)) return undefined;
     const index = method.parameters.indexOf (node);
     const fileName = node.getSourceFile ().fileName.replace (/\\/g, '/');
-    if (!R92J3_LONG_DEFAULT_PARAMS[method.name.text].includes (index) || fileName.includes ('/ts/src/test/') || !printer.javaIsPrintedMethod (method)) { return undefined; }
+    if (!LONG_DEFAULT_PARAMS[method.name.text].includes (index) || fileName.includes ('/ts/src/test/') || !printer.javaIsPrintedMethod (method)) { return undefined; }
     const annotation = node.type === undefined ? '' : node.type.getText ().replace (/\s/g, '');
     const initializer = unwrapParens (node.initializer);
     if (initializer === undefined || !ts.isNumericLiteral (initializer) || !/^\d+$/.test (initializer.text)
@@ -15678,20 +15678,20 @@ function r92j3LongDefaultParamType (printer, node) {
     }
     return 'Long';
 }
-function installJavaR92j3LongDefaultParams (transpiler) {
+function installJavaLongDefaultParams (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j3LongDefaultParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
-    printer.javaOptionalParameterTypeOf = function (node) { return r92j3LongDefaultParamType (printer, node) ?? upstreamType (node); };
+    printer.javaOptionalParameterTypeOf = function (node) { return longDefaultParamType (printer, node) ?? upstreamType (node); };
     const isSlotRead = (node) => {
         const bare = unwrapParens (node);
         if (bare === undefined || !ts.isIdentifier (bare)) { return false; }
         const declaration = printer.javaDeclarationOfIdentifier (bare);
-        if (declaration?.kind !== ts.SyntaxKind.Parameter || r92j3LongDefaultParamType (printer, declaration) !== 'Long') { return false; }
+        if (declaration?.kind !== ts.SyntaxKind.Parameter || longDefaultParamType (printer, declaration) !== 'Long') { return false; }
         return printer.javaDefaultedLocalName (bare) === `java.util.Objects.requireNonNullElse(${bare.text}, ${unwrapParens (declaration.initializer).text}L)`;
     };
     const upstreamKind = printer.javaProvableNumericKind.bind (printer);
     printer.javaProvableNumericKind = function (node, allowDeclaredLocals = true) { return (allowDeclaredLocals && isSlotRead (node)) ? 'long' : upstreamKind (node, allowDeclaredLocals); };
-    wrapPrinter (printer, 'printNativeMathMinMax', function (upstreamMinMax, node, left, right, leftText, rightText, name) {
+    wrapHook (printer, 'printNativeMathMinMax', function (upstreamMinMax, node, left, right, leftText, rightText, name) {
         const integral = (n) => [ 'int', 'long' ].includes (printer.javaProvableNumericKind (unwrapParens (n)));
         if ((isSlotRead (left) || isSlotRead (right)) && integral (left) && integral (right) && printer.javaNativeMathMinMaxResultIsPlainValue (node)) { return `Math.${name}(${leftText}, ${rightText})`; }
         return upstreamMinMax (node, left, right, leftText, rightText, name);
@@ -15716,7 +15716,7 @@ function installJavaR92j3LongDefaultParams (transpiler) {
         return minMaxLocals.get (declaration);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (declaration !== undefined && ts.isVariableDeclaration (declaration) && isMinMaxLocal (declaration) ? 'long' : undefined));
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
         const printed = upstreamList (node, identation);
         const declaration = node.declarations?.length === 1 ? node.declarations[0] : undefined;
         if (declaration === undefined || !isMinMaxLocal (declaration)) { return printed; }
@@ -15728,20 +15728,20 @@ function installJavaR92j3LongDefaultParams (transpiler) {
     const upstreamOperand = printer.javaComparisonOperand.bind (printer);
     printer.javaComparisonOperand = function (node) { return isSlotRead (node) ? { kind: 'long', boxed: false } : upstreamOperand (node); };
 }
-const R92J3_LONG_FIXED_PARAMS = { 'futuresTransfer': [ 2 ], 'insertMissingCandles': [ 1, 3 ], 'unsubscribeChannelsFrom': [ 5 ], 'unsubscribeChannelAt': [ 5 ], 'padHex': [ 1 ], 'ibkrPeriod': [ 0, 1 ], 'ibkrWsPeriod': [ 0, 1 ], };
+const LONG_FIXED_PARAMS = { 'futuresTransfer': [ 2 ], 'insertMissingCandles': [ 1, 3 ], 'unsubscribeChannelsFrom': [ 5 ], 'unsubscribeChannelAt': [ 5 ], 'padHex': [ 1 ], 'ibkrPeriod': [ 0, 1 ], 'ibkrWsPeriod': [ 0, 1 ], };
 // venue-scoped rows (`<file>#<method>`) for names other venues declare with other param types
-const R92J3_LONG_FIXED_VENUE_PARAMS = { 'weex.ts#modifyMarginHelper': [ 2 ], };
-function r92j3LongFixedSlots (node) {
+const LONG_FIXED_VENUE_PARAMS = { 'weex.ts#modifyMarginHelper': [ 2 ], };
+function longFixedSlots (node) {
     const name = node.parent.name.text;
     const file = node.getSourceFile ().fileName.replace (/\\/g, '/').replace (/^.*\/ts\/src\//, '');
-    return (Object.hasOwn (R92J3_LONG_FIXED_PARAMS, name) ? R92J3_LONG_FIXED_PARAMS[name] : undefined) ?? R92J3_LONG_FIXED_VENUE_PARAMS[`${file}#${name}`] ?? [];
+    return (Object.hasOwn (LONG_FIXED_PARAMS, name) ? LONG_FIXED_PARAMS[name] : undefined) ?? LONG_FIXED_VENUE_PARAMS[`${file}#${name}`] ?? [];
 }
-function r92j3LongFixedParamType (printer, node) {
+function longFixedParamType (printer, node) {
     const method = node?.parent;
-    if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || node.initializer !== undefined || !r92j3LongFixedSlots (node).length) return undefined;
+    if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || node.initializer !== undefined || !longFixedSlots (node).length) return undefined;
     const index = method.parameters.indexOf (node);
     const fileName = node.getSourceFile ().fileName.replace (/\\/g, '/');
-    if (!r92j3LongFixedSlots (node).includes (index) || fileName.includes ('/ts/src/test/') || !printer.javaIsPrintedMethod (method)) { return undefined; }
+    if (!longFixedSlots (node).includes (index) || fileName.includes ('/ts/src/test/') || !printer.javaIsPrintedMethod (method)) { return undefined; }
     const annotation = node.type === undefined ? '' : node.type.getText ().replace (/\s/g, '');
     if (![ 'number', 'int' ].includes (annotation) || !ts.isIdentifier (node.name) || node.dotDotDotToken !== undefined
         || node.questionToken !== undefined || printer.javaParameterIsWritten (node)) {
@@ -15750,7 +15750,7 @@ function r92j3LongFixedParamType (printer, node) {
     return 'Long';
 }
 // the argument prints a Java whole number the Long slot takes as is (or via the NL literal form)
-function r92j3LongArgumentIsTyped (printer, arg) {
+function longArgumentIsTyped (printer, arg) {
     const bare = unwrapParens (arg);
     if (bare === undefined) { return false; }
     if (ts.isNumericLiteral (bare) && /^\d+$/.test (bare.text)) { return true; }
@@ -15770,15 +15770,15 @@ function r92j3LongArgumentIsTyped (printer, arg) {
     return false;
 }
 // a local the printer declares `int` (a parseTimeframe result) widens to long before it boxes to Long
-function r92j3PrintedIntLocal (printer, arg) {
+function isPrintedIntLocal (printer, arg) {
     if (arg === undefined || !ts.isIdentifier (arg)) { return false; }
     const declaration = printer.javaDeclarationOfIdentifier (arg);
     return declaration !== undefined && String (printer.javaDeclaredTypeOfDeclaration?.(declaration) ?? '').replace (/^final\s+/, '').trim () === 'int';
 }
-function installJavaR92j3LongFixedParams (transpiler) {
+function installJavaLongFixedParams (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j3LongFixedParamsPatched', 'javaNativeParameterType'); if (!printer) { return; }
     const upstreamType = printer.javaNativeParameterType.bind (printer);
-    printer.javaNativeParameterType = function (node) { return r92j3LongFixedParamType (printer, node) ?? upstreamType (node); };
+    printer.javaNativeParameterType = function (node) { return longFixedParamType (printer, node) ?? upstreamType (node); };
     // an int literal handed to such a slot prints its long form `NL`
     const literalSlot = (node) => {
         const call = node?.parent;
@@ -15786,28 +15786,28 @@ function installJavaR92j3LongFixedParams (transpiler) {
         let declaration;
         try { declaration = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return false; }
         const param = declaration?.parameters?.[call.arguments.indexOf (node)];
-        return param !== undefined && r92j3LongFixedParamType (printer, param) === 'Long';
+        return param !== undefined && longFixedParamType (printer, param) === 'Long';
     };
     const upstreamLiteral = printer.printNumericLiteral.bind (printer);
     printer.printNumericLiteral = function (node) { const printed = upstreamLiteral (node); return (/^\d+$/.test (printed) && literalSlot (node)) ? printed + 'L' : printed; };
     const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, type) { if (type === 'Long' && r92j3LongArgumentIsTyped (printer, arg)) { return true; } return upstreamTyped (arg, type); };
+    printer.javaNativeArgumentAlreadyTyped = function (arg, type) { if (type === 'Long' && longArgumentIsTyped (printer, arg)) { return true; } return upstreamTyped (arg, type); };
     // an int loop counter handed to such a slot widens to long, which boxes to the Long parameter
-    wrapPrinter (printer, 'javaCheckcastArgument', function (upstreamCheckcast, arg, printed, type) {
-        return type === 'Long' && (printer.javaPrintedIntCounter (unwrapParens (arg)) || r92j3PrintedIntLocal (printer, unwrapParens (arg)))
+    wrapHook (printer, 'javaCheckcastArgument', function (upstreamCheckcast, arg, printed, type) {
+        return type === 'Long' && (printer.javaPrintedIntCounter (unwrapParens (arg)) || isPrintedIntLocal (printer, unwrapParens (arg)))
             && printed === unwrapParens (arg).text ? `((long) ${printed})` : upstreamCheckcast (arg, printed, type);
     });
-    wrapPrinter (printer, 'printMethodDeclaration', function (upstreamMethod, node, identation) {
+    wrapHook (printer, 'printMethodDeclaration', function (upstreamMethod, node, identation) {
         const printed = upstreamMethod (node, identation);
-        try { return r92j3LongListProducer (printer, node) ? r92j3LongListProducerText (printed) : r92j3LongListCallerText (printer, node, printed); } catch (e) { return printed; }
+        try { return longListProducer (printer, node) ? longListProducerText (printed) : longListCallerText (printer, node, printed); } catch (e) { return printed; }
     });
     const upstreamRead = printer.printCheckerTypedElementAccessRead.bind (printer);
-    printer.printCheckerTypedElementAccessRead = function (node) { const read = r92j3LongSlotIndexRead (printer, node); return read ?? upstreamRead (node); };
+    printer.printCheckerTypedElementAccessRead = function (node) { const read = longSlotIndexRead (printer, node); return read ?? upstreamRead (node); };
 }
-const R92J3_LONG_LIST_PRODUCERS = [ 'unsubscribedChannels' ];
-function r92j3LongListProducer (printer, method) {
+const LONG_LIST_PRODUCERS = [ 'unsubscribedChannels' ];
+function longListProducer (printer, method) {
     if (method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {})
-        || !R92J3_LONG_LIST_PRODUCERS.includes (method.name.text) || method.body === undefined
+        || !LONG_LIST_PRODUCERS.includes (method.name.text) || method.body === undefined
         || !/[\\/]ts[\\/]src[\\/]pro[\\/]paradex\.ts$/.test (method.getSourceFile ().fileName.replace (/\\/g, '/'))
         || String (method.type?.getText () ?? '').replace (/\s/g, '') !== 'number[]' || printer.getMethodOverride (method) !== undefined) {
         return false;
@@ -15835,7 +15835,7 @@ function r92j3LongListProducer (printer, method) {
     method.body.forEachChild (visit);
     return ok && pushes > 0;
 }
-function r92j3LongListProducerText (printed) {
+function longListProducerText (printed) {
     const out = printed
         .replace (/public (?:java\.util\.)?List<Object> unsubscribedChannels\(/, 'public java.util.List<Long> unsubscribedChannels(')
         .replace (/(?:java\.util\.)?List<Object> result = new (?:java\.util\.)?ArrayList<Object>\((?:java\.util\.)?Arrays\.asList\(\)\);/, 'java.util.List<Long> result = new java.util.ArrayList<Long>();')
@@ -15844,10 +15844,10 @@ function r92j3LongListProducerText (printed) {
     // all three rewrites or none
     return /List<Long> unsubscribedChannels\(/.test (out) && out.includes ('new java.util.ArrayList<Long>()') && out.includes ('result.add(((long) ') ? out : printed;
 }
-function r92j3LongListCallerText (printer, node, printed) {
+function longListCallerText (printer, node, printed) {
     if (node?.body === undefined) { return printed; }
     const calls = [];
-    const visit = (n) => { if (isThisCall (n) && R92J3_LONG_LIST_PRODUCERS.includes (n.expression.name.text)) { calls.push (n); } n.forEachChild (visit); };
+    const visit = (n) => { if (isThisCall (n) && LONG_LIST_PRODUCERS.includes (n.expression.name.text)) { calls.push (n); } n.forEachChild (visit); };
     node.body.forEachChild (visit);
     if (calls.length === 0) { return printed; }
     let out = printed;
@@ -15855,7 +15855,7 @@ function r92j3LongListCallerText (printer, node, printed) {
     for (const call of calls) {
         const declaration = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve ();
         const holder = call.parent;
-        if (!r92j3LongListProducer (printer, declaration) || !ts.isVariableDeclaration (holder) || holder.initializer !== call || (holder.parent.flags & ts.NodeFlags.Const) === 0 || !ts.isIdentifier (holder.name)) return printed;
+        if (!longListProducer (printer, declaration) || !ts.isVariableDeclaration (holder) || holder.initializer !== call || (holder.parent.flags & ts.NodeFlags.Const) === 0 || !ts.isIdentifier (holder.name)) return printed;
         const name = holder.name.text;
         const head = new RegExp (`(?:java\\.util\\.)?List<Object> ${name} = (?:\\((?:java\\.util\\.)?List<Object>\\) )?this\\.${call.expression.name.text}\\(`);
         if (!head.test (out)) { return printed; }
@@ -15884,13 +15884,13 @@ function r92j3LongListCallerText (printer, node, printed) {
     }
     return out;
 }
-function r92j3LongSlotIndexRead (printer, node) {
+function longSlotIndexRead (printer, node) {
     const receiver = node?.expression;
     const key = node?.argumentExpression;
     if (receiver === undefined || key === undefined || !ts.isIdentifier (receiver) || !ts.isIdentifier (key) || node.parent?.kind === ts.SyntaxKind.ExpressionStatement || printer.isLeftSideOfAssignment (node)) return undefined;
     try {
         const param = printer.javaDeclarationOfIdentifier (key);
-        if (param?.kind !== ts.SyntaxKind.Parameter || r92j3LongFixedParamType (printer, param) !== 'Long'
+        if (param?.kind !== ts.SyntaxKind.Parameter || longFixedParamType (printer, param) !== 'Long'
             || printer.printNode (key, 0) !== key.text || printer.printNode (receiver, 0) !== receiver.text
             || printer.isVarargsArrayReference (receiver) || printer.javaStringElementsReceiver (receiver)
             || !printer.isJavaListValueType (printer.getChecker ().getTypeAtLocation (receiver))) {
@@ -15902,19 +15902,19 @@ function r92j3LongSlotIndexRead (printer, node) {
     const list = `((java.util.List<?>)${r})`;
     return `(${r} == null || ${k} == null || ${k}.intValue() < 0 || ${k}.intValue() >= ${list}.size() ? null : ${list}.get(${k}.intValue()))`;
 }
-function r92j3ParseToIntCall (printer, node) {
+function isParseToIntCall (printer, node) {
     const call = unwrapParens (node);
     if (!isThisCall (call) || call.expression.name.text !== 'parseToInt' || call.arguments.length !== 1) { return false; }
     let member;
     try { member = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName);
 }
-function installJavaR92j3ParseToIntCompare (transpiler) {
+function installJavaParseToIntCompare (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j3ParseToIntComparePatched', 'javaComparisonOperand'); if (!printer) { return; }
     const upstream = printer.javaComparisonOperand.bind (printer);
-    printer.javaComparisonOperand = function (node) { return r92j3ParseToIntCall (printer, node) ? { kind: 'long', boxed: false } : upstream (node); };
+    printer.javaComparisonOperand = function (node) { return isParseToIntCall (printer, node) ? { kind: 'long', boxed: false } : upstream (node); };
 }
-function r92j3DefaultedSafeIntegerOperand (printer, node, depth = 0) {
+function defaultedSafeIntegerOperand (printer, node, depth = 0) {
     const n = unwrapParens (node);
     if (n === undefined || depth > 2) { return false; }
     if (ts.isCallExpression (n)) { return javaSubtractSafeIntegerWithDefault (printer, n); }
@@ -15925,30 +15925,30 @@ function r92j3DefaultedSafeIntegerOperand (printer, node, depth = 0) {
         && (target.parent.flags & ts.NodeFlags.Const) !== 0 && target.parent.declarations.length === 1
         && enclosingFunction (target) === enclosingFunction (n) && target.initializer !== undefined
         && String (printer.javaDeclaredTypeOfDeclaration?.(target) ?? '').replace (/^final\s+/, '').trim () === 'Long'
-        && r92j3DefaultedSafeIntegerOperand (printer, target.initializer, depth + 1);
+        && defaultedSafeIntegerOperand (printer, target.initializer, depth + 1);
 }
-function installJavaR92j3SafeIntegerOperands (transpiler) {
+function installJavaSafeIntegerOperands (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j3SafeIntegerOperandsPatched', 'javaProvableNumericKind'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaProvableNumericKind', function (upstream, node, allowDeclaredLocals = true) {
+    wrapHook (printer, 'javaProvableNumericKind', function (upstream, node, allowDeclaredLocals = true) {
         const bare = unwrapParens (node);
-        if (bare !== undefined && ts.isPrefixUnaryExpression (bare) && bare.operator === ts.SyntaxKind.MinusToken && r87j3IntLiteral (bare.operand) && r93j3NegatedLiteralInCompare (bare)) { return 'long'; }
+        if (bare !== undefined && ts.isPrefixUnaryExpression (bare) && bare.operator === ts.SyntaxKind.MinusToken && sumCounterIntLiteral (bare.operand) && negatedLiteralInCompare (bare)) { return 'long'; }
         const kind = upstream (node, allowDeclaredLocals);
         // the call form relies on no retyped local, so it also answers `+` (allowDeclaredLocals false)
         if (kind !== undefined || (!allowDeclaredLocals && !ts.isCallExpression (unwrapParens (node) ?? node))) { return kind; }
         let ok = false;
-        try { ok = r92j3DefaultedSafeIntegerOperand (printer, node); } catch (e) { ok = false; }
+        try { ok = defaultedSafeIntegerOperand (printer, node); } catch (e) { ok = false; }
         return ok ? 'long' : undefined;
     });
     // base sum(Long, Long) is declared Long, never null: selected when both printed arguments are long/Long
     const prior = printer.javaProvableNumericKind.bind (printer);
-    printer.javaProvableNumericKind = function (node, allowDeclaredLocals = true) { const kind = prior (node, allowDeclaredLocals); return kind === undefined && allowDeclaredLocals && r97j3TypedLongSum (printer, node) ? 'long' : kind; };
+    printer.javaProvableNumericKind = function (node, allowDeclaredLocals = true) { const kind = prior (node, allowDeclaredLocals); return kind === undefined && allowDeclaredLocals && typedLongSumExpr (printer, node) ? 'long' : kind; };
     const sumLocals = new WeakMap ();
     const isSumLocal = (declaration) => {
-        if (!sumLocals.has (declaration)) { let ok = false; try { ok = r92j3NativeSumLocal (printer, declaration); } catch (e) { ok = false; } sumLocals.set (declaration, ok); }
+        if (!sumLocals.has (declaration)) { let ok = false; try { ok = nativeSumLocalType (printer, declaration); } catch (e) { ok = false; } sumLocals.set (declaration, ok); }
         return sumLocals.get (declaration);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (declaration !== undefined && isSumLocal (declaration) ? 'Long' : undefined));
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
         const printed = upstreamList (node, identation);
         const declaration = node.declarations?.length === 1 ? node.declarations[0] : undefined;
         if (declaration === undefined || !isSumLocal (declaration)) { return printed; }
@@ -15958,16 +15958,16 @@ function installJavaR92j3SafeIntegerOperands (transpiler) {
         return printed.slice (0, at) + `Long ${declaration.name.text} = (` + printed.slice (at + head.length);
     });
     // the `+` rule reads its own operand table
-    wrapPrinter (printer, 'javaWidenedNumericKind', function (upstreamWidened, node) {
+    wrapHook (printer, 'javaWidenedNumericKind', function (upstreamWidened, node) {
         const kind = upstreamWidened (node);
         if (kind !== undefined) { return kind; }
         let ok = false;
-        try { ok = r92j3DefaultedSafeIntegerOperand (printer, node) || r92j3DefaultedLongParamRead (printer, node); } catch (e) { ok = false; }
+        try { ok = defaultedSafeIntegerOperand (printer, node) || defaultedLongParamRead (printer, node); } catch (e) { ok = false; }
         return ok ? 'long' : undefined;
     });
 }
-function r97j3TypedLongSum (printer, node) {
-    const call = r87j3BaseSum (printer, node);
+function typedLongSumExpr (printer, node) {
+    const call = sumCounterBaseSum (printer, node);
     const typed = (arg) => {
         const n = unwrapParens (arg);
         if (ts.isNumericLiteral (n)) { return /L$/.test (printer.printNode (n, 0).trim ()); }
@@ -15980,15 +15980,15 @@ function r97j3TypedLongSum (printer, node) {
     };
     try { return call !== undefined && typed (call.arguments[0]) && typed (call.arguments[1]); } catch (e) { return false; }
 }
-function r92j3NativeSumLocal (printer, declaration) {
+function nativeSumLocalType (printer, declaration) {
     if (!ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name) || !ts.isVariableDeclarationList (declaration.parent) || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || declaration.parent.declarations.length !== 1) return false;
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !ts.isBinaryExpression (init) || init.operatorToken.kind !== ts.SyntaxKind.PlusToken) { return false; }
-    const mine = (n) => r92j3DefaultedSafeIntegerOperand (printer, n) || r92j3DefaultedLongParamRead (printer, n);
+    const mine = (n) => defaultedSafeIntegerOperand (printer, n) || defaultedLongParamRead (printer, n);
     const longish = (n) => mine (n) || printer.javaWidenedNumericKind (unwrapParens (n)) === 'long';
     return (mine (init.left) || mine (init.right)) && longish (init.left) && longish (init.right);
 }
-function r93j3NegatedLiteralInCompare (node) {
+function negatedLiteralInCompare (node) {
     let child = node;
     let parent = node.parent;
     while (parent !== undefined && ts.isParenthesizedExpression (parent)) { child = parent; parent = parent.parent; }
@@ -16000,34 +16000,34 @@ function r93j3NegatedLiteralInCompare (node) {
         && [ ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken ].includes (outer.operatorToken.kind);
 }
 // a read of a Long-typed integer-literal defaulted parameter prints `requireNonNullElse(x, NL)`: never null
-function r92j3DefaultedLongParamRead (printer, node) {
+function defaultedLongParamRead (printer, node) {
     const bare = unwrapParens (node);
     if (bare === undefined || !ts.isIdentifier (bare)) { return false; }
     const declaration = printer.javaDeclarationOfIdentifier (bare);
     if (declaration?.kind !== ts.SyntaxKind.Parameter || !ts.isNumericLiteral (unwrapParens (declaration.initializer) ?? declaration) || printer.javaOptionalParameterType (declaration) !== 'Long') { return false; }
     return printer.javaDefaultedLocalName (bare) === `java.util.Objects.requireNonNullElse(${bare.text}, ${unwrapParens (declaration.initializer).text}L)`;
 }
-function r92j3HexStringCall (printer, node) {
+function isHexStringCall (printer, node) {
     const call = unwrapParens (node);
-    if (!isThisCall (call) || ![ 'remove0xPrefix', 'intToBase16' ].includes (call.expression.name.text) || call.arguments.length !== 1 || r87j6UnderPropertyAssignment (call)) { return false; }
+    if (!isThisCall (call) || ![ 'remove0xPrefix', 'intToBase16' ].includes (call.expression.name.text) || call.arguments.length !== 1 || isUnderPropertyAssignment (call)) { return false; }
     let member;
     try { member = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName);
 }
-function r93j3FormatNumberCall (printer, node) {
+function isFormatNumberCall (printer, node) {
     const call = unwrapParens (node);
-    if (!isThisCall (call) || call.expression.name.text !== 'formatNumber' || call.arguments.length !== 1 || r87j6UnderPropertyAssignment (call)) { return false; }
+    if (!isThisCall (call) || call.expression.name.text !== 'formatNumber' || call.arguments.length !== 1 || isUnderPropertyAssignment (call)) { return false; }
     return venueCallJavaType (printer, call) === 'String';
 }
-function installJavaR92j3HexStringCalls (transpiler) {
+function installJavaHexStringCalls (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j3HexStringCallsPatched'); if (!printer) { return; }
     const upstream = printer.javaExpressionTypeResolver;
-    printer.javaExpressionTypeResolver = function (node) { if (r92j3HexStringCall (printer, node) || r93j3FormatNumberCall (printer, node)) { return 'String'; } return typeof upstream === 'function' ? upstream (node) : undefined; };
+    printer.javaExpressionTypeResolver = function (node) { if (isHexStringCall (printer, node) || isFormatNumberCall (printer, node)) { return 'String'; } return typeof upstream === 'function' ? upstream (node) : undefined; };
 }
-function installJavaR87j4SplitLists (transpiler) {
+function installJavaSplitSeedLists (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR87j4SplitListsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || (node.flags & ts.NodeFlags.Const) === 0) { return printed; }
@@ -16037,7 +16037,7 @@ function installJavaR87j4SplitLists (transpiler) {
         const at = printed.indexOf (marker);
         if ((at !== 0 && !(at > 0 && printed[at - 1] === '\n')) || !printed.startsWith (STRING_LIST_ARRAY_OPEN, at + marker.length)) { return printed; }
         let ok = false;
-        try { ok = r87j4FeedsNullSeed (printer, declaration) && r84j8SplitListLocal (printer, declaration); } catch (e) { ok = false; }
+        try { ok = splitListFeedsNullSeed (printer, declaration) && splitListLocalType (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         typed.set (declaration, JAVA_STRING_LIST_TYPE);
         return printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = ` + stringListRetypeValue (printed.slice (at + marker.length));
@@ -16045,7 +16045,7 @@ function installJavaR87j4SplitLists (transpiler) {
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
 // only lists whose literal-index element is written into a `let x = undefined` seed of the same function
-function r87j4FeedsNullSeed (printer, declaration) {
+function splitListFeedsNullSeed (printer, declaration) {
     const scope = enclosingFunction (declaration);
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
@@ -16060,7 +16060,7 @@ function r87j4FeedsNullSeed (printer, declaration) {
     }
     return false;
 }
-function installJavaR87j5CalleeStringArgs (transpiler) {
+function installJavaCalleeStringArgs (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR87j5CalleeStringArgsPatched'); if (!printer) { return; }
     // `k as IndexType` prints the bare key: a String-declared identifier stays a String key
     const upstreamKey = printer.javaStringProvenKey;
@@ -16088,12 +16088,12 @@ function installJavaR87j5CalleeStringArgs (transpiler) {
         } catch (e) { return undefined; }
     };
 }
-function r87j8StringElement (printer, node, depth = 0, internalCalls = true) {
+function copyStringElement (printer, node, depth = 0, internalCalls = true) {
     const value = unwrapParens (node);
     if (value === undefined || depth > 4) { return false; }
     if (isStaticallyStringExpression (printer, value, undefined) || stringProducerLocal (printer, value)) { return true; }
-    if (ts.isBinaryExpression (value) && value.operatorToken.kind === ts.SyntaxKind.PlusToken) { return r87j8StringElement (printer, value.left, depth + 1, internalCalls); }
-    if (r87j8StringListRead (printer, value)) { return true; }
+    if (ts.isBinaryExpression (value) && value.operatorToken.kind === ts.SyntaxKind.PlusToken) { return copyStringElement (printer, value.left, depth + 1, internalCalls); }
+    if (copyStringListRead (printer, value)) { return true; }
     if (internalCalls && isThisCall (value) && internalReturnLocalType (printer, value)?.type === 'String') { return true; }
     if (!ts.isIdentifier (value)) { return false; }
     let declaration;
@@ -16105,24 +16105,24 @@ function r87j8StringElement (printer, node, depth = 0, internalCalls = true) {
     if (index === undefined || (index.bindingCounts.get (value.text) ?? 0) !== 1 || index.blockedNames.has (value.text)) { return false; }
     // section 1 also gates on the printed value shape, so only its statically-String initializers are certain
     if (isStaticallyStringExpression (printer, unwrapParens (declaration.initializer), undefined) && javaLocalTypeOf (printer, declaration, new WeakMap ())?.type === 'String') { return true; }
-    const init90 = unwrapParens (declaration.initializer);
-    if (ts.isCallExpression (init90) && init90.arguments.length === 0 && ts.isPropertyAccessExpression (init90.expression)
-        && init90.expression.name.text === 'toString' && (declaration.parent.flags & ts.NodeFlags.Const) !== 0
+    const elemInitType = unwrapParens (declaration.initializer);
+    if (ts.isCallExpression (elemInitType) && elemInitType.arguments.length === 0 && ts.isPropertyAccessExpression (elemInitType.expression)
+        && elemInitType.expression.name.text === 'toString' && (declaration.parent.flags & ts.NodeFlags.Const) !== 0
         && javaLocalTypeOf (printer, declaration, new WeakMap ())?.type === 'String') {
         return true;
     }
     if (structureKeyReadLocalType (printer, unwrapParens (declaration.initializer))?.type === 'String' && javaLocalTypeOf (printer, declaration, new WeakMap ())?.type === 'String') { return true; }
-    if (r84j1StringElementLocal (printer, declaration) === true || javaNonNullStringLocal (printer, declaration, new WeakMap ()) === true) { return true; }
+    if (stringElementLocalType (printer, declaration) === true || javaNonNullStringLocal (printer, declaration, new WeakMap ()) === true) { return true; }
     // a `const x = <expr> as string` local (92j1 R2) whose push into this list is its native use
-    if (r92j1AssertedStringLocal (printer, declaration, true)) { return true; }
+    if (assertedStringLocalType (printer, declaration, true)) { return true; }
     // a String copy (section 77j8 (a), `let t: Str = s; if (c) { t = s.slice (0, -3); }`) decided before it prints
-    j8EarlyStringSources++;
-    try { return j8ScalarCopyLocal (printer, declaration) === 'String'; } finally { j8EarlyStringSources--; }
+    copyLocalEarlyStringSources++;
+    try { return copyLocalScalarType (printer, declaration) === 'String'; } finally { copyLocalEarlyStringSources--; }
 }
-function r87j8NativeStringSlice (printer, value, declaration) {
+function copyStringNativeSlice (printer, value, declaration) {
     if (!ts.isCallExpression (value) || !ts.isPropertyAccessExpression (value.expression) || value.expression.name.text !== 'slice' || typeof printer.nativeSliceCallIfProvable !== 'function') { return false; }
     const receiver = unwrapParens (value.expression.expression);
-    if (receiver === undefined || !ts.isIdentifier (receiver) || !(receiver.text === declaration.name.text || j8ScalarSourceType (printer, receiver) === 'String')) { return false; }
+    if (receiver === undefined || !ts.isIdentifier (receiver) || !(receiver.text === declaration.name.text || copyLocalScalarSourceType (printer, receiver) === 'String')) { return false; }
     let printed;
     try {
         printed = printer.nativeSliceCallIfProvable (value, receiver.text);
@@ -16135,26 +16135,26 @@ function r87j8NativeStringSlice (printer, value, declaration) {
     } catch (e) { return false; }
     return typeof printed === 'string' && printed.includes ('.substring(');
 }
-function installJavaR87j8CopyStringResolver (transpiler) {
+function installJavaCopyStringResolver (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR87j8CopyStringPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const strings = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const head = `${printer.getIden (identation)}String ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (head)) { return printed; }
         let ok = false;
-        try { ok = j8ScalarCopyLocal (printer, declaration) === 'String'; } catch (e) { ok = false; }
+        try { ok = copyLocalScalarType (printer, declaration) === 'String'; } catch (e) { ok = false; }
         if (ok) { strings.add (declaration); }
         return printed;
     });
     // a String-method receiver on such a local needs no checkcast (only String writes reach it)
     if (typeof printer.javaDeclaredStringElementLocal === 'function') {
-        wrapPrinter (printer, 'javaDeclaredStringElementLocal', function (upstreamElement, node, name) {
+        wrapHook (printer, 'javaDeclaredStringElementLocal', function (upstreamElement, node, name) {
             if (upstreamElement (node, name)) { return true; }
             const target = unwrapParens (node);
-            if (target === undefined || !ts.isIdentifier (target) || name !== target.text || !r93j8StringMethodReceiver (target)) { return false; }
+            if (target === undefined || !ts.isIdentifier (target) || name !== target.text || !isStringMethodReceiver (target)) { return false; }
             try { const declaration = printer.getChecker ().getSymbolAtLocation (target)?.valueDeclaration?.resolve (); return declaration !== undefined && strings.has (declaration); } catch (e) { return false; }
         });
     }
@@ -16169,13 +16169,13 @@ function installJavaR87j8CopyStringResolver (transpiler) {
     };
 }
 // `x.m ()` with no arguments (toUpperCase / toLowerCase / trim): no literal argument cast can follow
-function r93j8StringMethodReceiver (node) {
+function isStringMethodReceiver (node) {
     const access = node.parent;
     return access !== undefined && ts.isPropertyAccessExpression (access) && access.expression === node
         && ts.isCallExpression (access.parent) && access.parent.expression === access && access.parent.arguments.length === 0
         && [ 'toUpperCase', 'toLowerCase', 'trim' ].includes (access.name.text);
 }
-function r87j8StringListRead (printer, value) {
+function copyStringListRead (printer, value) {
     if (!ts.isElementAccessExpression (value) || !ts.isIdentifier (value.expression) || printer.printNode (value.expression, 0) !== value.expression.text) { return false; }
     const checker = printer.getChecker ();
     let numeric = false;
@@ -16184,7 +16184,7 @@ function r87j8StringListRead (printer, value) {
     try { declared = String (printer.javaDeclaredTypeOf (value.expression) ?? ''); } catch (e) { return false; }
     return numeric && /^(java\.util\.)?List<String>$/.test (declared.trim ());
 }
-function r90j2BindingUses (printer, declaration) {
+function elemContainerBindingUses (printer, declaration) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return undefined; }
     const checker = printer.getChecker ();
@@ -16203,7 +16203,7 @@ function r90j2BindingUses (printer, declaration) {
     }
     return uses;
 }
-function r90j2ListUse (n) {
+function elemListUseOk (n) {
     const parent = n.parent;
     if (ts.isPropertyAccessExpression (parent) && parent.expression === n) {
         if (parent.name.text === 'length') { return ts.isBinaryExpression (parent.parent) && parent.parent.left === parent ? undefined : 'native'; }
@@ -16222,7 +16222,7 @@ function r90j2ListUse (n) {
     if (ts.isBinaryExpression (parent) && parent.right === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isElementAccessExpression (parent.left)) { return 'value'; }
     return undefined;
 }
-function r90j2ElementListLocal (printer, declaration) {
+function elementListLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
         || declaration.initializer === undefined) {
@@ -16236,35 +16236,35 @@ function r90j2ElementListLocal (printer, declaration) {
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE)) { return undefined; }
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || uses.length === 0) { return undefined; }
-    const kinds = uses.map (r90j2ListUse);
+    const kinds = uses.map (elemListUseOk);
     if (kinds.some ((k) => k === undefined) || !kinds.some ((k) => k === 'native' || k === 'push')) { return undefined; }
     if (!asserted) {
         // the declaration checkcast must sit right before the first push, which then loses its own cast
         const statement = declaration.parent.parent;
         const block = statement.parent;
         const next = block?.statements?.[block.statements.indexOf (statement) + 1];
-        const first = uses.find ((n) => r90j2ListUse (n) === 'push');
+        const first = uses.find ((n) => elemListUseOk (n) === 'push');
         if (first === undefined || next === undefined || first.parent.parent.parent !== next) { return undefined; }
         let array;
-        try { array = r84j2TsIsArray (printer, init); } catch (e) { return undefined; }
+        try { array = containerLocalTsIsArray (printer, init); } catch (e) { return undefined; }
         if (array === false || array === 'mixed') { return undefined; }
     }
-    return { type: JAVA_LIST_LOCAL_TYPE, cast: asserted ? '' : R84J2_LIST_CAST };
+    return { type: JAVA_LIST_LOCAL_TYPE, cast: asserted ? '' : CONTAINER_LOCAL_LIST_CAST };
 }
-function installJavaR90j2ElementListLocals (transpiler) {
+function installJavaElementListLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j2ElementListPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let info;
-        try { info = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) ? r90j2ElementListLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
+        try { info = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) ? elementListLocalType (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         const rest = printed.slice (marker.length);
         const semi = rest.lastIndexOf (';');
@@ -16272,31 +16272,31 @@ function installJavaR90j2ElementListLocals (transpiler) {
         const tail = semi === -1 ? '' : rest.slice (semi);
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, info.type);
-        return r87j6Head (printer, declaration, identation, info.type) + (info.cast === '' ? rest : `${info.cast} (${body})${tail}`);
+        return printerDeclHead (printer, declaration, identation, info.type) + (info.cast === '' ? rest : `${info.cast} (${body})${tail}`);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
+    wrapHook (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let declaration;
         try { declaration = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { declaration = undefined; }
         return declaration !== undefined && typed.get (declaration) === JAVA_LIST_LOCAL_TYPE && name === receiver.text ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
     });
 }
-function r90j2PromiseAllLocal (printer, declaration) {
+function promiseAllLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
-        || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || !r77j2PromiseAllList (unwrapParens (declaration.initializer))) {
+        || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || !condLocalPromiseAllList (unwrapParens (declaration.initializer))) {
         return undefined;
     }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE)) { return undefined; }
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || uses.length === 0) { return undefined; }
     let native = false;
     for (const n of uses) {
-        const kind = r90j2ListUse (n);
+        const kind = elemListUseOk (n);
         if (kind === 'native') { native = true; continue; }
         const parent = n.parent;
         if (ts.isCallExpression (parent) && parent.arguments.includes (n) && isThisCall (parent)) {
@@ -16306,25 +16306,25 @@ function r90j2PromiseAllLocal (printer, declaration) {
     }
     return native ? { type: JAVA_LIST_LOCAL_TYPE } : undefined;
 }
-function installJavaR90j2PromiseAllLocals (transpiler) {
+function installJavaPromiseAllLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j2PromiseAllPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let info;
-        try { info = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) ? r90j2PromiseAllLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
+        try { info = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) ? promiseAllLocalType (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         typed.set (declaration, info.type);
-        return r87j6Head (printer, declaration, identation, info.type) + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, info.type) + printed.slice (marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-function r90j2MapUse (printer, n) {
+function elemMapUseOk (printer, n) {
     const parent = n.parent;
     if (ts.isElementAccessExpression (parent) && parent.expression === n && ts.isStringLiteralLike (parent.argumentExpression)) {
         const grand = parent.parent;
@@ -16347,18 +16347,18 @@ function r90j2MapUse (printer, n) {
         // R4: a slot the printer prints Map<String, Object> takes the declared Map with no cast
         let types;
         try { types = printer.javaNativeCallParameterTypes?.(parent); } catch (e) { types = undefined; }
-        return r77j2Normalize (types?.[parent.arguments.indexOf (n)]) === JAVA_MAP_TYPE ? 'slot' : 'arg';
+        return condLocalNormalize (types?.[parent.arguments.indexOf (n)]) === JAVA_MAP_TYPE ? 'slot' : 'arg';
     }
     return undefined;
 }
-function r90j2ElementMapLocal (printer, declaration) {
+function elementMapLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
         || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || declaration.initializer === undefined) {
         return undefined;
     }
     const init = unwrapParens (declaration.initializer);
-    const row = r90j2LiteralRow (printer, declaration);
+    const row = elemMapLiteralRow (printer, declaration);
     if (init === undefined || !ts.isElementAccessExpression (init) || ts.isStringLiteralLike (init.argumentExpression) || (ts.isNumericLiteral (init.argumentExpression) && !row) || typeof printer.isJavaMapStructureType !== 'function') return undefined;
     let mapType = false;
     try { mapType = printer.isJavaMapStructureType (printer.getChecker ().getTypeAtLocation (declaration.name)) === true; } catch (e) { return undefined; }
@@ -16366,9 +16366,9 @@ function r90j2ElementMapLocal (printer, declaration) {
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (!mapType || index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, JAVA_MAP_TYPE)) { return undefined; }
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || uses.length === 0) { return undefined; }
-    const kinds = uses.map ((n) => r90j2MapUse (printer, n));
+    const kinds = uses.map ((n) => elemMapUseOk (printer, n));
     if (kinds.some ((k) => k === undefined)) { return undefined; }
     // the first literal-key read sits in the very next statement, so the moved checkcast runs where it ran
     const statement = declaration.parent.parent;
@@ -16381,22 +16381,22 @@ function r90j2ElementMapLocal (printer, declaration) {
     return current === next ? { type: JAVA_MAP_TYPE, cast: JAVA_MAP_LOCAL_CAST, row } : undefined;
 }
 // `const x: Dict = m[0]` the shared annotated-row proof admits: the element may be null, so its reads keep a null guard
-function r90j2LiteralRow (printer, declaration) {
+function elemMapLiteralRow (printer, declaration) {
     const init = unwrapParens (declaration.initializer);
     return init !== undefined && ts.isElementAccessExpression (init) && ts.isNumericLiteral (init.argumentExpression) && printer.annotatedMapRowSource?.(declaration) !== undefined;
 }
-function installJavaR90j2ElementMapLocals (transpiler) {
+function installJavaElementMapLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j2ElementMapPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let info;
-        try { info = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) ? r90j2ElementMapLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
+        try { info = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) ? elementMapLocalType (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         const rest = printed.slice (marker.length);
         const semi = rest.lastIndexOf (';');
@@ -16405,11 +16405,11 @@ function installJavaR90j2ElementMapLocals (transpiler) {
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, info.type);
         if (info.row) { rows.add (declaration); }
-        return r87j6Head (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
+        return printerDeclHead (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     const rows = new WeakSet ();
-    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
+    wrapHook (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
         const receiver = node?.expression;
         let declaration;
         try {
@@ -16421,13 +16421,13 @@ function installJavaR90j2ElementMapLocals (transpiler) {
         return `(${name} == null ? null : ${name}.get(${printer.printNode (node.argumentExpression, 0)}))`;
     });
 }
-function r90j6LengthRead (n) {
+function strListReaderLengthRead (n) {
     const access = n.parent;
     return access !== undefined && ts.isPropertyAccessExpression (access) && access.expression === n
         && access.name.text === 'length' && !(access.parent !== undefined && ts.isBinaryExpression (access.parent)
             && access.parent.left === access && ASSIGNMENT_OPERATORS.includes (access.parent.operatorToken.kind));
 }
-function r90j6StringListReader (printer, declaration) {
+function stringListReaderLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined || declaration.type !== undefined) {
@@ -16436,7 +16436,7 @@ function r90j6StringListReader (printer, declaration) {
     const value = unwrapParens (declaration.initializer);
     if (value === undefined || !isThisCall (value) || value.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const reader = String (value.expression.name.text);
-    const defaultAt = J6_READER_FAMILIES.list.accessors.get (reader);
+    const defaultAt = MAP_READER_FAMILIES.list.accessors.get (reader);
     if (defaultAt === undefined || value.arguments.length > defaultAt + 1 || !resolvesToBaseOrStrippedAccessor (printer, value, reader)) { return false; }
     if (value.arguments.length === defaultAt + 1) {
         const d = unwrapParens (value.arguments[defaultAt]);
@@ -16452,15 +16452,15 @@ function r90j6StringListReader (printer, declaration) {
     for (const n of identifierIndex (scope).get (name) ?? []) {
         if (n === declaration.name || (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) || (ts.isPropertyAssignment (n.parent) && n.parent.name === n)) { continue; }
         if (checker.getSymbolAtLocation (n) !== symbol) { return false; }
-        const compare = j84j6TrueCompare (n);
+        const compare = isTrueOnlyCompare (n);
         if (compare !== undefined && compare.mode === 'defined') { continue; }
-        if (j84j6JoinReceiver (n)) { joins++; continue; }
-        if (r90j6LengthRead (n)) { continue; }
+        if (isStringListJoinReceiver (n)) { joins++; continue; }
+        if (strListReaderLengthRead (n)) { continue; }
         return false;
     }
     return joins > 0;
 }
-function installJavaR90j6StringListReaders (transpiler) {
+function installJavaStringListReaders (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j6StringListReadersPatched', 'printVariableDeclarationList', 'printJoinCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
@@ -16471,13 +16471,13 @@ function installJavaR90j6StringListReaders (transpiler) {
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         let ok = false;
-        try { ok = typed.has (declaration) || (r87j6HeadIsObject (printer, declaration, upto) && r90j6StringListReader (printer, declaration)); } catch (e) { ok = false; }
+        try { ok = typed.has (declaration) || (printerHeadIsObject (printer, declaration, upto) && stringListReaderLocal (printer, declaration)); } catch (e) { ok = false; }
         if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + `(${J84J6_STRING_LIST_TYPE}) ` + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, STRICT_STRING_LIST_TYPE) + `(${STRICT_STRING_LIST_TYPE}) ` + printed.slice (marker.length);
     };
-    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
-    wrapPrinter (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
+    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? STRICT_STRING_LIST_TYPE : undefined));
+    wrapHook (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
         const out = upstreamJoin (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -16490,7 +16490,7 @@ function installJavaR90j6StringListReaders (transpiler) {
         return out;
     });
 }
-function r90j6AsStringListReader (printer, declaration) {
+function asStringListReaderLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
         || declaration.initializer === undefined) {
@@ -16501,7 +16501,7 @@ function r90j6AsStringListReader (printer, declaration) {
     const value = unwrapParens (asserted.expression);
     if (value === undefined || !isThisCall (value) || value.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const reader = String (value.expression.name.text);
-    const defaultAt = J6_READER_FAMILIES.list.accessors.get (reader);
+    const defaultAt = MAP_READER_FAMILIES.list.accessors.get (reader);
     if (defaultAt === undefined || value.arguments.length > defaultAt + 1 || !resolvesToBaseOrStrippedAccessor (printer, value, reader)) { return false; }
     if (value.arguments.length === defaultAt + 1) {
         const d = unwrapParens (value.arguments[defaultAt]);
@@ -16517,9 +16517,9 @@ function r90j6AsStringListReader (printer, declaration) {
     for (const n of identifierIndex (scope).get (name) ?? []) {
         if (n === declaration.name || (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) || (ts.isPropertyAssignment (n.parent) && n.parent.name === n)) { continue; }
         if (checker.getSymbolAtLocation (n) !== symbol) { return false; }
-        const compare = j84j6TrueCompare (n);
+        const compare = isTrueOnlyCompare (n);
         if (compare !== undefined && compare.mode === 'defined') { continue; }
-        if (j84j6JoinReceiver (n) || r90j6LengthRead (n)) { native++; continue; }
+        if (isStringListJoinReceiver (n) || strListReaderLengthRead (n)) { native++; continue; }
         const access = n.parent;
         if (ts.isElementAccessExpression (access) && access.expression === n && access.parent !== undefined
             && !(ts.isBinaryExpression (access.parent) && access.parent.left === access
@@ -16532,25 +16532,25 @@ function r90j6AsStringListReader (printer, declaration) {
     }
     return native > 0;
 }
-function installJavaR90j6AsStringListReaders (transpiler) {
+function installJavaAsStringListReaders (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j6AsStringListPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         let ok = false;
-        try { ok = typed.has (declaration) || (r87j6HeadIsObject (printer, declaration, upto) && r90j6AsStringListReader (printer, declaration)); } catch (e) { ok = false; }
+        try { ok = typed.has (declaration) || (printerHeadIsObject (printer, declaration, upto) && asStringListReaderLocal (printer, declaration)); } catch (e) { ok = false; }
         // the initializer already carries the AsExpression's `(List<String>)` checkcast
-        if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1 || !printed.slice (marker.length).startsWith (`(${J84J6_STRING_LIST_TYPE})`)) { return printed; }
+        if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1 || !printed.slice (marker.length).startsWith (`(${STRICT_STRING_LIST_TYPE})`)) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, STRICT_STRING_LIST_TYPE) + printed.slice (marker.length);
     });
-    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
+    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? STRICT_STRING_LIST_TYPE : undefined));
 }
-function r90j6PairSlotRead (n) {
+function pairSlotRead (n) {
     const access = n.parent;
     if (access === undefined || !ts.isElementAccessExpression (access) || access.expression !== n) { return undefined; }
     const arg = access.argumentExpression;
@@ -16562,7 +16562,7 @@ function r90j6PairSlotRead (n) {
     }
     return Number (arg.text);
 }
-function r90j6PairLocalTypes (printer, declaration) {
+function pairSlotLocalTypes (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || !ts.isVariableDeclarationList (declaration.parent) || declaration.initializer === undefined || declaration.type !== undefined) return undefined;
     const types = pairCallTypes (printer, declaration.initializer);
     if (types === undefined) { return undefined; }
@@ -16575,22 +16575,22 @@ function r90j6PairLocalTypes (printer, declaration) {
     let reads = 0;
     for (const n of identifierIndex (scope).get (name) ?? []) {
         if (n === declaration.name || (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) || (ts.isPropertyAssignment (n.parent) && n.parent.name === n)) { continue; }
-        if (checker.getSymbolAtLocation (n) !== symbol || r90j6PairSlotRead (n) === undefined) { return undefined; }
+        if (checker.getSymbolAtLocation (n) !== symbol || pairSlotRead (n) === undefined) { return undefined; }
         reads++;
     }
     return reads > 0 ? types : undefined;
 }
-function r90j6PairSlotLocalType (printer, declaration, typed) {
+function pairSlotLocalType (printer, declaration, typed) {
     if (!ts.isIdentifier (declaration.name) || declaration.initializer === undefined || declaration.type !== undefined || (declaration.parent?.flags & ts.NodeFlags.Const) === 0 || declaration.parent?.declarations?.length !== 1) return undefined;
     const access = unwrapParens (declaration.initializer);
     if (access === undefined || !ts.isElementAccessExpression (access) || !ts.isIdentifier (access.expression)) { return undefined; }
-    const slot = r90j6PairSlotRead (access.expression);
+    const slot = pairSlotRead (access.expression);
     const holder = slot === undefined ? undefined : printer.getChecker ().getSymbolAtLocation (access.expression)?.valueDeclaration?.resolve ();
     const types = holder === undefined ? undefined : typed.get (holder);
     const type = types?.[slot];
     return type === 'String' || type === PAIR_MAP ? type : undefined;
 }
-function installJavaR90j6PairLocals (transpiler) {
+function installJavaPairSlotLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j6PairLocalsPatched', 'printVariableDeclarationList', 'printElementAccessExpression'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
@@ -16601,22 +16601,22 @@ function installJavaR90j6PairLocals (transpiler) {
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         let types = typed.get (declaration);
-        try { if (types === undefined && r87j6HeadIsObject (printer, declaration, upto)) { types = r90j6PairLocalTypes (printer, declaration); } } catch (e) { types = undefined; }
+        try { if (types === undefined && printerHeadIsObject (printer, declaration, upto)) { types = pairSlotLocalTypes (printer, declaration); } } catch (e) { types = undefined; }
         if (types === undefined) {
-            const slotType = r90j6PairSlotLocalType (printer, declaration, typed);
-            if (slotType !== undefined && printed.startsWith (marker) && printed.indexOf ('\n') === -1) { return r87j6Head (printer, declaration, identation, slotType) + printed.slice (marker.length); }
+            const slotType = pairSlotLocalType (printer, declaration, typed);
+            if (slotType !== undefined && printed.startsWith (marker) && printed.indexOf ('\n') === -1) { return printerDeclHead (printer, declaration, identation, slotType) + printed.slice (marker.length); }
             return printed;
         }
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.set (declaration, types);
-        return r87j6Head (printer, declaration, identation, pairJavaType (types)) + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, pairJavaType (types)) + printed.slice (marker.length);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? pairJavaType (typed.get (declaration)) : undefined));
-    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
+    wrapHook (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
         try {
             const receiver = node?.expression;
             if (receiver !== undefined && ts.isIdentifier (receiver)) {
-                const slot = r90j6PairSlotRead (receiver);
+                const slot = pairSlotRead (receiver);
                 const declaration = slot === undefined ? undefined : printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve ();
                 if (declaration !== undefined && typed.has (declaration)) { return `${printer.printNode (receiver, 0)}.${PAIR_ACCESSORS[slot]}()`; }
             }
@@ -16626,7 +16626,7 @@ function installJavaR90j6PairLocals (transpiler) {
         return upstreamElement (node, identation);
     });
 }
-function r90j6ListCopyWrite (printer, right) {
+function listCopyWrite (printer, right) {
     const value = unwrapParens (right);
     if (value === undefined || !ts.isIdentifier (value)) { return false; }
     const declared = String (printer.javaDeclaredTypeOf?.(value) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '');
@@ -16639,7 +16639,7 @@ function r90j6ListCopyWrite (printer, right) {
         && accumulatorWriteInfo (printer, source.initializer)?.type === JAVA_SAFE_LIST_TYPE
         && accumulatorWriteInfo (printer, source.initializer)?.cast === '';
 }
-function r90j6ListLocal (printer, declaration, isProFile) {
+function listCopyLocalType (printer, declaration, isProFile) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1) { return undefined; }
     const initializer = unwrapParens (declaration.initializer);
     if (initializer === undefined || !isThisCall (initializer)) { return undefined; }
@@ -16652,20 +16652,20 @@ function r90j6ListLocal (printer, declaration, isProFile) {
     for (const n of (scope === undefined ? [] : identifierIndex (scope).get (local) ?? [])) {
         const parent = n.parent;
         if (n === declaration.name || parent === undefined) { continue; }
-        if (ts.isBinaryExpression (parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && r90j6ListCopyWrite (printer, parent.right)) { copies++; }
-        if (r90j6LengthRead (n) || (ts.isElementAccessExpression (parent) && parent.expression === n)) { native++; }
+        if (ts.isBinaryExpression (parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && listCopyWrite (printer, parent.right)) { copies++; }
+        if (strListReaderLengthRead (n) || (ts.isElementAccessExpression (parent) && parent.expression === n)) { native++; }
     }
     if (copies === 0 || native === 0) {
         return undefined; // section 10 already decides the rest
     }
-    const writeOk = (right) => accumulatorWriteInfo (printer, right)?.type === JAVA_SAFE_LIST_TYPE || r90j6ListCopyWrite (printer, right);
+    const writeOk = (right) => accumulatorWriteInfo (printer, right)?.type === JAVA_SAFE_LIST_TYPE || listCopyWrite (printer, right);
     return isSafeToNarrow (printer, declaration, local, JAVA_SAFE_LIST_TYPE, isProFile, { noCastAssertions: true, writeOk }) ? name : undefined;
 }
-function installJavaR90j6ListCopyLocals (transpiler) {
+function installJavaListCopyLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j6ListCopyPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16673,15 +16673,15 @@ function installJavaR90j6ListCopyLocals (transpiler) {
         let name;
         try {
             const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
-            name = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) ? r90j6ListLocal (printer, declaration, isProFile) : undefined;
+            name = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) ? listCopyLocalType (printer, declaration, isProFile) : undefined;
         } catch (e) { name = undefined; }
         if (name === undefined || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1 || !printed.slice (marker.length).startsWith ('this.' + name + '(')) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, JAVA_SAFE_LIST_TYPE) + JAVA_SAFE_LIST_CAST + ' ' + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, JAVA_SAFE_LIST_TYPE) + JAVA_SAFE_LIST_CAST + ' ' + printed.slice (marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? JAVA_SAFE_LIST_TYPE : undefined));
 }
-function r90j7SafeDictInitNoNativeUse (printer, declaration) {
+function safeDictInitHasNoNativeUse (printer, declaration) {
     const init = declaration === undefined || !ts.isVariableDeclaration (declaration) ? undefined : unwrapParens (declaration.initializer);
     if (init === undefined || !isThisCall (init) || !SAFE_DICT_ACCESSORS.has (String (init.expression.name.text)) || !ts.isIdentifier (declaration.name)) { return false; }
     const scope = enclosingFunction (declaration);
@@ -16692,11 +16692,11 @@ function r90j7SafeDictInitNoNativeUse (printer, declaration) {
     }
     return true;
 }
-function r90j7MapWriteOk (printer, selfName, upstream, declaration) {
+function mapDeleteWriteOk (printer, selfName, upstream, declaration) {
     let noNative;
     return (right) => {
         if (typeof upstream === 'function' && upstream (right) === true) { return true; }
-        if (noNative === undefined) { try { noNative = r90j7SafeDictInitNoNativeUse (printer, declaration); } catch (e) { noNative = true; } }
+        if (noNative === undefined) { try { noNative = safeDictInitHasNoNativeUse (printer, declaration); } catch (e) { noNative = true; } }
         if (noNative) { return false; }
         const call = unwrapParens (right);
         if (!isThisCall (call) || String (call.expression.name.text) !== 'omit' || call.arguments.length < 2) { return false; }
@@ -16704,21 +16704,21 @@ function r90j7MapWriteOk (printer, selfName, upstream, declaration) {
         return first !== undefined && ts.isIdentifier (first) && first.text === selfName && isBaseDeclaration (printer, call);
     };
 }
-function installJavaR90j7MapDelete (transpiler) {
+function installJavaMapDelete (transpiler) {
     const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaR90j7MapDeletePatched || typeof printer.printDeleteExpression !== 'function' || typeof printer.javaBaseDeclaredMapCacheField !== 'function') { return; }
-    printer._javaR90j7MapDeletePatched = true;
+    if (!printer || printer._javaMapDeletePatched || typeof printer.printDeleteExpression !== 'function' || typeof printer.javaBaseDeclaredMapCacheField !== 'function') { return; }
+    printer._javaMapDeletePatched = true;
     let mapReceiver;
     const upstreamField = printer.javaBaseDeclaredMapCacheField.bind (printer);
     printer.javaBaseDeclaredMapCacheField = function (expression) { return (mapReceiver !== undefined && expression === mapReceiver) || upstreamField (expression); };
-    wrapPrinter (printer, 'printDeleteExpression', function (upstream, node, identation) {
+    wrapHook (printer, 'printDeleteExpression', function (upstream, node, identation) {
         const receiver = node?.expression?.expression;
         let isMap = false;
         try {
             if (receiver !== undefined && ts.isIdentifier (receiver)) {
                 const declaration = this.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve ();
                 isMap = declaration !== undefined && ts.isVariableDeclaration (declaration) && declaration.name?.text === receiver.text
-                    && J90J7_MAP_DECLARED.has (String (this.javaDeclaredTypeOfDeclaration?.(declaration) ?? ''));
+                    && DECLARED_MAP_TYPE_TEXT.has (String (this.javaDeclaredTypeOfDeclaration?.(declaration) ?? ''));
             }
         } catch (e) { isMap = false; }
         const saved = mapReceiver;
@@ -16727,8 +16727,8 @@ function installJavaR90j7MapDelete (transpiler) {
     });
 }
 // the declared-type spellings sections publish for a Map<String, Object> local
-const J90J7_MAP_DECLARED = new Set ([ 'java.util.Map<String, Object>', 'Map<String, Object>', 'final java.util.Map<String, Object>', 'final Map<String, Object>' ]);
-function r90j8IsObjectParameterOmit (printer, call) {
+const DECLARED_MAP_TYPE_TEXT = new Set ([ 'java.util.Map<String, Object>', 'Map<String, Object>', 'final java.util.Map<String, Object>', 'final Map<String, Object>' ]);
+function isObjectParameterOmit (printer, call) {
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call) || call.expression.name.text !== 'omit' || call.arguments.length < 2 || call.arguments.some ((a) => ts.isSpreadElement (a))) return false;
     let resolved;
     try { resolved = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return false; }
@@ -16739,7 +16739,7 @@ function r90j8IsObjectParameterOmit (printer, call) {
     try { declaration = printer.getChecker ().getSymbolAtLocation (source)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     return declaration !== undefined && ts.isParameterDeclaration (declaration) && !javaOmitSourceIsMap (printer, source, 0);
 }
-function r90j8FirstUseIsMapKeys (printer, declaration) {
+function firstUseIsMapKeys (printer, declaration) {
     const statement = declaration.parent?.parent;
     const block = statement?.parent;
     if (statement === undefined || !ts.isVariableStatement (statement) || block === undefined || !(ts.isBlock (block) || ts.isSourceFile (block))) { return false; }
@@ -16764,11 +16764,11 @@ function r90j8FirstUseIsMapKeys (printer, declaration) {
         }
         // only the statement's own expression runs unconditionally (not an if's branches)
         const head = ts.isIfStatement (next) ? next.expression : ts.isVariableStatement (next) || ts.isExpressionStatement (next) || ts.isReturnStatement (next) ? next : undefined;
-        if (head === undefined || !r90j8Contains (head, call)) { return false; }
+        if (head === undefined || !astSubtreeContains (head, call)) { return false; }
         for (let up = call.parent; up !== next; up = up.parent) {
             if (up === undefined || ts.isConditionalExpression (up) || ts.isFunctionLike (up) || ts.isBlock (up)
                 || (ts.isBinaryExpression (up) && [ ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken ].includes (up.operatorToken.kind) && up.left !== call
-                    && !r90j8Contains (up.left, call))) {
+                    && !astSubtreeContains (up.left, call))) {
                 return false;
             }
         }
@@ -16778,39 +16778,39 @@ function r90j8FirstUseIsMapKeys (printer, declaration) {
     }
     return false;
 }
-function r90j8Contains (outer, inner) { for (let n = inner; n !== undefined; n = n.parent) { if (n === outer) { return true; } } return false; }
-function r90j8OmitParamMapLocal (printer, declaration) {
+function astSubtreeContains (outer, inner) { for (let n = inner; n !== undefined; n = n.parent) { if (n === outer) { return true; } } return false; }
+function omitParamMapLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || !ts.isVariableDeclarationList (declaration.parent)) { return false; }
-    if (!r90j8IsObjectParameterOmit (printer, unwrapParens (declaration.initializer))) { return false; }
+    if (!isObjectParameterOmit (printer, unwrapParens (declaration.initializer))) { return false; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
-    if (index === undefined || (index.bindingCounts.get (name) ?? 0) !== 1 || index.parameterNames.has (name) || index.blockedNames.has (name) || !r90j8FirstUseIsMapKeys (printer, declaration)) { return false; }
+    if (index === undefined || (index.bindingCounts.get (name) ?? 0) !== 1 || index.parameterNames.has (name) || index.blockedNames.has (name) || !firstUseIsMapKeys (printer, declaration)) { return false; }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     return isSafeToNarrow (printer, declaration, name, JAVA_MAP_TYPE, isProFile, { noCastAssertions: true, writeOnly: true, writeOk: (right) => javaOmitSelfCall (printer, right, declaration) || javaOmitMapCall (printer, right) !== undefined, });
 }
-function installJavaR90j8OmitParamLocals (transpiler) {
+function installJavaOmitParamLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR90j8OmitParamPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
         let ok = false;
-        try { ok = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) && r90j8OmitParamMapLocal (printer, declaration); } catch (e) { ok = false; }
+        try { ok = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) && omitParamMapLocalType (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         const iden = printer.getIden (identation);
         const marker = `${iden}Object ${printer.printNode (declaration.name, 0)} = `;
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
         typed.set (declaration, JAVA_MAP_TYPE);
-        return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_MAP_TYPE) + '(' + JAVA_MAP_TYPE + ') ' + printed.slice (at + marker.length);
+        return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, JAVA_MAP_TYPE) + '(' + JAVA_MAP_TYPE + ') ' + printed.slice (at + marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
 // `x = await this.m (..)` where x is a single `let x: T[] = []` declaration of the same function
-function r90j8ArrayLocalAwaitWrite (node) {
+function arrayLocalAwaitWrite (node) {
     if (!ts.isBinaryExpression (node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return undefined; }
     const right = unwrapParens (node.right);
     if (right === undefined || right.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
@@ -16826,7 +16826,7 @@ function r90j8ArrayLocalAwaitWrite (node) {
             || (ts.isTypeReferenceNode (found.type) && ts.isIdentifier (found.type.typeName) && found.type.typeName.text === 'List'))
         ? { right, declaration: found } : undefined;
 }
-function r90j8VenueReturnsFreshList (file, name) {
+function venueReturnsFreshList (file, name) {
     const text = javaTsSrcTree ().byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
     if (text === undefined) { return false; }
     const sf = javaCachedSourceFile (file, text);
@@ -16858,38 +16858,38 @@ function r90j8VenueReturnsFreshList (file, name) {
     for (const statement of sf.statements) { if (ts.isClassDeclaration (statement)) { statement.members.forEach (visitMethod); } }
     return ok && found > 0;
 }
-function r92j1WsClientUrlRead (printer, init) {
+function isWsClientUrlRead (printer, init) {
     if (!ts.isPropertyAccessExpression (init) || init.name.text !== 'url' || !ts.isIdentifier (init.expression)) { return false; }
     const property = printer.getChecker ().getSymbolAtLocation (init.name);
     const declaration = property?.valueDeclaration?.resolve ();
     return declaration !== undefined && ts.isPropertyDeclaration (declaration) && /[\\/]ts[\\/]src[\\/]base[\\/]ws[\\/]Client\.ts$/.test (declaration.getSourceFile ().fileName);
 }
-function r92j1AssertedStringLocal (printer, declaration, pushNative = false) {
+function assertedStringLocalType (printer, declaration, pushNative = false) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || (declaration.parent.flags & ts.NodeFlags.Const) === 0
         || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement || declaration.type !== undefined) {
         return false;
     }
     const init = unwrapParens (declaration.initializer);
-    if (init === undefined || !((ts.isAsExpression (init) && init.type.kind === ts.SyntaxKind.StringKeyword) || r92j1WsClientUrlRead (printer, init))) { return false; }
+    if (init === undefined || !((ts.isAsExpression (init) && init.type.kind === ts.SyntaxKind.StringKeyword) || isWsClientUrlRead (printer, init))) { return false; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
-    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))) { return false; }
+    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !siblingConstBindings (index, name))) { return false; }
     const checker = printer.getChecker ();
     const symbol = checker.getSymbolAtLocation (declaration.name);
     let native = 0;
     for (const n of identifierIndex (scope).get (name) ?? []) {
         if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
         if (ts.isBinaryExpression (n.parent) && n.parent.left === n && ASSIGNMENT_OPERATORS.includes (n.parent.operatorToken.kind)) { return false; }
-        if ((r84j1NativeUse (printer, n) && r92j1KeyUseIsNative (printer, n)) || r93j8PushIntoStringList (printer, n)) { native++; }
+        if ((isStringElemNativeUse (printer, n) && assertedStringKeyUseIsNative (printer, n)) || isPushIntoStringList (printer, n)) { native++; }
     }
     if (native === 0 && !pushNative) { return false; }
     const info = { type: 'String', nonNull: false, strictPlus: true, stringListElement: true, stringAsCast: true };
     return isSafeToNarrow (printer, declaration, name, 'String', /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName), info);
 }
 // `xs.push (x)` on a list the printer declared List<String>: the push is the typed add the list needs
-function r93j8PushIntoStringList (printer, n) {
+function isPushIntoStringList (printer, n) {
     const push = n.parent;
     if (push === undefined || !ts.isCallExpression (push) || push.arguments.length !== 1 || push.arguments[0] !== n
         || !ts.isPropertyAccessExpression (push.expression) || push.expression.name.text !== 'push'
@@ -16900,7 +16900,7 @@ function r93j8PushIntoStringList (printer, n) {
     if (!ts.isIdentifier (receiver)) { return false; }
     return /^(java\.util\.)?List<String>$/.test (String (printer.javaDeclaredTypeOf (receiver) ?? '').trim ());
 }
-function r92j1KeyUseIsNative (printer, n) {
+function assertedStringKeyUseIsNative (printer, n) {
     let child = n;
     while (ts.isParenthesizedExpression (child.parent)) { child = child.parent; }
     const parent = child.parent;
@@ -16909,27 +16909,27 @@ function r92j1KeyUseIsNative (printer, n) {
     if (!ts.isIdentifier (receiver) || typeof printer.javaDeclaredTypeOf !== 'function') { return false; }
     return /^(java\.util\.)?(Map|HashMap)<String, ?Object>$/.test (String (printer.javaDeclaredTypeOf (receiver) ?? '').trim ());
 }
-function installJavaR92j1AssertedStringLocals (transpiler) {
+function installJavaAssertedStringLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j1AssertedStringPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
-        if (!ok) { try { ok = r92j1AssertedStringLocal (printer, declaration) && r87j6HeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
+        if (!ok) { try { ok = assertedStringLocalType (printer, declaration) && printerHeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
         if (ok) { typed.set (declaration, 'String'); }
         const printed = upstream (node, identation);
         if (!ok) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
-        return printed.slice (0, at) + r87j6Head (printer, declaration, identation, 'String') + printed.slice (at + marker.length);
+        return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, 'String') + printed.slice (at + marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // the printer's String receiver / `as string` arms read element-read locals only: answer for these too
     if (typeof printer.javaDeclaredStringElementLocal === 'function') {
-        wrapPrinter (printer, 'javaDeclaredStringElementLocal', function (upstreamElement, node, printedName) {
+        wrapHook (printer, 'javaDeclaredStringElementLocal', function (upstreamElement, node, printedName) {
             if (node !== undefined && ts.isIdentifier (node) && printedName === node.text) {
                 const declaration = tryResolveValueDecl (printer, node);
                 if (declaration !== undefined && typed.get (declaration) === 'String') { return true; }
@@ -16938,8 +16938,8 @@ function installJavaR92j1AssertedStringLocals (transpiler) {
         });
     }
 }
-const R92J1_ROW_TYPE = 'java.util.List<?>';
-function r92j1StringRowLocal (printer, declaration) {
+const STRING_ROW_TYPE = 'java.util.List<?>';
+function stringRowLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || (declaration.parent.flags & ts.NodeFlags.Const) === 0
         || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement || declaration.type !== undefined
@@ -16951,10 +16951,10 @@ function r92j1StringRowLocal (printer, declaration) {
     const scope = enclosingFunction (declaration);
     const checker = printer.getChecker ();
     const outer = checker.getSymbolAtLocation (read.expression);
-    if (scope === undefined || !r90j1AnnotatedStringList (printer, read.expression, outer, outer?.valueDeclaration?.resolve (), scope, 2)) { return false; }
+    if (scope === undefined || !isAnnotatedStringList (printer, read.expression, outer, outer?.valueDeclaration?.resolve (), scope, 2)) { return false; }
     const index = dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
-    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))) { return false; }
+    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !siblingConstBindings (index, name))) { return false; }
     const symbol = checker.getSymbolAtLocation (declaration.name);
     let native = 0;
     for (const n of identifierIndex (scope).get (name) ?? []) {
@@ -16968,7 +16968,7 @@ function r92j1StringRowLocal (printer, declaration) {
             continue;
         }
         if (ts.isCallExpression (parent) && parent.arguments.indexOf (n) !== -1 && isThisCall (parent)
-            && R84J1_OBJECT_ARG_READERS.has (String (parent.expression.name.text))
+            && BOX_ELEM_OBJECT_ARG_READERS.has (String (parent.expression.name.text))
             && resolvesToBaseOrStrippedAccessor (printer, parent, String (parent.expression.name.text))) {
             continue;
         }
@@ -16976,7 +16976,7 @@ function r92j1StringRowLocal (printer, declaration) {
     }
     return native > 0;
 }
-function r93j1ArrayRowLocal (printer, declaration) {
+function arrayRowLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || (declaration.parent.flags & ts.NodeFlags.Const) === 0
         || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement || declaration.type !== undefined
@@ -16992,7 +16992,7 @@ function r93j1ArrayRowLocal (printer, declaration) {
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
-    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))) { return false; }
+    if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !siblingConstBindings (index, name))) { return false; }
     const statement = declaration.parent.parent;
     const block = statement?.parent;
     const next = block?.statements?.[block.statements.indexOf (statement) + 1];
@@ -17013,34 +17013,34 @@ function r93j1ArrayRowLocal (printer, declaration) {
     }
     return uses > 0 && early;
 }
-function installJavaR92j1StringRowLocals (transpiler) {
+function installJavaStringRowLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j1StringRowPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
-        if (!ok) { try { ok = (r92j1StringRowLocal (printer, declaration) || r93j1ArrayRowLocal (printer, declaration)) && r87j6HeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
-        if (ok) { typed.set (declaration, R92J1_ROW_TYPE); }
+        if (!ok) { try { ok = (stringRowLocalType (printer, declaration) || arrayRowLocalType (printer, declaration)) && printerHeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
+        if (ok) { typed.set (declaration, STRING_ROW_TYPE); }
         const printed = upstream (node, identation);
         if (!ok) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
-        return printed.slice (0, at) + r87j6Head (printer, declaration, identation, R92J1_ROW_TYPE) + '(' + R92J1_ROW_TYPE + ') ' + printed.slice (at + marker.length);
+        return printed.slice (0, at) + printerDeclHead (printer, declaration, identation, STRING_ROW_TYPE) + '(' + STRING_ROW_TYPE + ') ' + printed.slice (at + marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // `row[K]` on a row this section declared List: the same guarded read, bound on the declaration
     if (typeof printer.printCheckerTypedElementAccessRead === 'function') {
-        wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
+        wrapHook (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
             if (node !== undefined && ts.isElementAccessExpression (node) && ts.isIdentifier (node.expression)
                 && node.argumentExpression !== undefined && ts.isNumericLiteral (node.argumentExpression)
                 && /^[0-9]+$/.test (node.argumentExpression.text) && Number (node.argumentExpression.text) <= 2147483647
                 && node.parent?.kind !== ts.SyntaxKind.ExpressionStatement) {
                 let declaration;
                 try { declaration = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
-                if (declaration !== undefined && typed.get (declaration) === R92J1_ROW_TYPE
+                if (declaration !== undefined && typed.get (declaration) === STRING_ROW_TYPE
                     && printer.printNode (node.expression, 0) === node.expression.text) {
                     const target = node.expression.text;
                     const key = node.argumentExpression.text;
@@ -17051,8 +17051,8 @@ function installJavaR92j1StringRowLocals (transpiler) {
         });
     }
 }
-const R92J2_MARKET_TYPE_PARAMS = { 'parseMarginModes': [ 3 ], 'parseLeverages': [ 3 ], 'parseMarginModifications': [ 3 ], };
-function r92j2IsMarketTypeAnnotation (typeNode) {
+const MARKET_TYPE_PARAMS = { 'parseMarginModes': [ 3 ], 'parseLeverages': [ 3 ], 'parseMarginModifications': [ 3 ], };
+function isMarketTypeAnnotation (typeNode) {
     if (typeNode === undefined) { return false; }
     const parts = ts.isUnionTypeNode (typeNode) ? typeNode.types : [ typeNode ];
     let named = 0;
@@ -17064,12 +17064,12 @@ function r92j2IsMarketTypeAnnotation (typeNode) {
     return named === 1;
 }
 // 'String' for a table slot; a table slot that breaks the proof throws (overrides must agree)
-function r92j2MarketTypeParamType (printer, node) {
+function marketTypeParamType (printer, node) {
     const method = node?.parent;
-    if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || !Object.hasOwn (R92J2_MARKET_TYPE_PARAMS, method.name.text)) return undefined;
+    if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || !Object.hasOwn (MARKET_TYPE_PARAMS, method.name.text)) return undefined;
     const index = method.parameters.indexOf (node);
     const fileName = node.getSourceFile ().fileName.replace (/\\/g, '/');
-    if (!R92J2_MARKET_TYPE_PARAMS[method.name.text].includes (index) || fileName.includes ('/ts/src/test/') || !printer.javaIsPrintedMethod (method)) { return undefined; }
+    if (!MARKET_TYPE_PARAMS[method.name.text].includes (index) || fileName.includes ('/ts/src/test/') || !printer.javaIsPrintedMethod (method)) { return undefined; }
     let declared = false;
     try {
         // every member of the annotated type is a string literal (or undefined)
@@ -17077,20 +17077,20 @@ function r92j2MarketTypeParamType (printer, node) {
         const parts = (type.isUnionType () ? ts.typeParts (type) : [ type ]).filter ((t) => (t.flags & ts.TypeFlags.Undefined) === 0);
         declared = parts.length > 0 && parts.every ((t) => (t.flags & ts.TypeFlags.StringLiteral) !== 0);
     } catch (e) { declared = false; }
-    if (!declared || !r92j2IsMarketTypeAnnotation (node.type) || !isNullishInitializer (unwrapParens (node.initializer))
+    if (!declared || !isMarketTypeAnnotation (node.type) || !isNullishInitializer (unwrapParens (node.initializer))
         || !ts.isIdentifier (node.name) || printer.javaParameterIsWritten (node)) {
         throw new Error (`java market type param ${method.name.text}#${index} (${fileName}) is not a read-only MarketType slot`);
     }
     return 'String';
 }
-function installJavaR92j2MarketTypeParams (transpiler) {
+function installJavaMarketTypeParams (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j2MarketTypeParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
-    printer.javaOptionalParameterTypeOf = function (node) { return r92j2MarketTypeParamType (printer, node) ?? upstreamType (node); };
+    printer.javaOptionalParameterTypeOf = function (node) { return marketTypeParamType (printer, node) ?? upstreamType (node); };
     const upstreamDefault = printer.javaCoreDefaultArgument.bind (printer);
-    printer.javaCoreDefaultArgument = function (param, type) { let mine; try { mine = type === 'String' && r92j2MarketTypeParamType (printer, param) === 'String'; } catch (e) { mine = false; } return mine ? 'null' : upstreamDefault (param, type); };
+    printer.javaCoreDefaultArgument = function (param, type) { let mine; try { mine = type === 'String' && marketTypeParamType (printer, param) === 'String'; } catch (e) { mine = false; } return mine ? 'null' : upstreamDefault (param, type); };
 }
-function r92j2SlotHandOff (printer, declaration, type) {
+function mapSlotHandOff (printer, declaration, type) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
         || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || declaration.initializer === undefined) {
@@ -17102,7 +17102,7 @@ function r92j2SlotHandOff (printer, declaration, type) {
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, type)) { return undefined; }
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || uses.length !== 1) { return undefined; }
     const use = uses[0];
     const call = use.parent;
@@ -17114,7 +17114,7 @@ function r92j2SlotHandOff (printer, declaration, type) {
         param = method?.parameters?.[call.arguments.indexOf (use)];
         slot = printer.javaNativeCallParameterTypes?.(call)?.[call.arguments.indexOf (use)];
     } catch (e) { return undefined; }
-    if (param === undefined || param.initializer !== undefined || param.questionToken !== undefined || param.dotDotDotToken !== undefined || r77j2Normalize (slot) !== type) { return undefined; }
+    if (param === undefined || param.initializer !== undefined || param.questionToken !== undefined || param.dotDotDotToken !== undefined || condLocalNormalize (slot) !== type) { return undefined; }
     const statement = declaration.parent.parent;
     const block = statement.parent;
     const next = block?.statements?.[block.statements.indexOf (statement) + 1];
@@ -17122,20 +17122,20 @@ function r92j2SlotHandOff (printer, declaration, type) {
     while (current !== undefined && current !== next && current !== block) { current = current.parent; }
     return current === next && next !== undefined ? { type, cast: JAVA_MAP_LOCAL_CAST } : undefined;
 }
-function r92j2InstallSlotHandOff (transpiler, type, flag) {
+function installMapSlotHandOffHook (transpiler, type, flag) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.javaNativeArgumentAlreadyTyped !== 'function' || printer[flag]) { return; }
     printer[flag] = true;
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let info;
-        try { info = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) ? r92j2SlotHandOff (printer, declaration, type) : undefined; } catch (e) { info = undefined; }
+        try { info = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) ? mapSlotHandOff (printer, declaration, type) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         const rest = printed.slice (marker.length);
         const semi = rest.lastIndexOf (';');
@@ -17143,21 +17143,21 @@ function r92j2InstallSlotHandOff (transpiler, type, flag) {
         const tail = semi === -1 ? '' : rest.slice (semi);
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, info.type);
-        return r87j6Head (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
+        return printerDeclHead (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // the slot takes the declared local bare
-    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, slotType) {
+    wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, slotType) {
         if (upstreamTyped (arg, slotType)) { return true; }
-        if (arg === undefined || !ts.isIdentifier (arg) || r77j2Normalize (slotType) !== type) { return false; }
+        if (arg === undefined || !ts.isIdentifier (arg) || condLocalNormalize (slotType) !== type) { return false; }
         try {
             const declaration = printer.getChecker ().getSymbolAtLocation (arg)?.valueDeclaration?.resolve ();
             return declaration !== undefined && typed.get (declaration) === type && printer.printNode (arg, 0) === arg.text;
         } catch (e) { return false; }
     });
 }
-function installJavaR92j2MapSlotHandOff (transpiler) { r92j2InstallSlotHandOff (transpiler, JAVA_MAP_TYPE, '_javaR92j2MapSlotHandOffPatched'); }
-function r92j2StringSlotUse (printer, n) {
+function installJavaMapSlotHandOff (transpiler) { installMapSlotHandOffHook (transpiler, JAVA_MAP_TYPE, '_javaR92j2MapSlotHandOffPatched'); }
+function stringSlotUseOk (printer, n) {
     let host = n;
     while (host.parent !== undefined && ts.isParenthesizedExpression (host.parent)) { host = host.parent; }
     const call = host.parent;
@@ -17171,7 +17171,7 @@ function r92j2StringSlotUse (printer, n) {
         return param !== undefined && param.initializer === undefined && param.questionToken === undefined && printer.javaNativeCallParameterTypes?.(call)?.[at] === 'String' ? 'fixed' : false;
     } catch (e) { return false; }
 }
-function r92j2StringSlotLocal (printer, declaration) {
+function stringSlotLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
         || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || declaration.initializer === undefined) {
@@ -17186,24 +17186,24 @@ function r92j2StringSlotLocal (printer, declaration) {
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, 'String')) { return false; }
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || uses.length === 0) { return false; }
     // each slot kind keeps its own conversion: `Objects.toString(x, null)` (core) or `(String)` (fixed)
-    const kinds = new Set (uses.map ((n) => r92j2StringSlotUse (printer, n)));
+    const kinds = new Set (uses.map ((n) => stringSlotUseOk (printer, n)));
     return kinds.size === 1 && !kinds.has (false) ? [ ...kinds ][0] : false;
 }
-function installJavaR92j2StringSlotLocals (transpiler) {
+function installJavaStringSlotLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR92j2StringSlotLocalsPatched', 'printVariableDeclarationList', 'javaNativeArgumentAlreadyTyped'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let ok = false;
-        try { ok = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) ? r92j2StringSlotLocal (printer, declaration) : false; } catch (e) { ok = false; }
+        try { ok = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) ? stringSlotLocalType (printer, declaration) : false; } catch (e) { ok = false; }
         if (ok === false) { return printed; }
         const rest = printed.slice (marker.length);
         const semi = rest.lastIndexOf (';');
@@ -17211,10 +17211,10 @@ function installJavaR92j2StringSlotLocals (transpiler) {
         const tail = semi === -1 ? '' : rest.slice (semi);
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, 'String');
-        return r87j6Head (printer, declaration, identation, 'String') + (ok === 'core' ? `java.util.Objects.toString(${body}, null)${tail}` : `(String) (${body})${tail}`);
+        return printerDeclHead (printer, declaration, identation, 'String') + (ok === 'core' ? `java.util.Objects.toString(${body}, null)${tail}` : `(String) (${body})${tail}`);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, slotType) {
+    wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, slotType) {
         if (upstreamTyped (arg, slotType)) { return true; }
         if (arg === undefined || !ts.isIdentifier (arg) || slotType !== 'String') { return false; }
         try {
@@ -17225,9 +17225,9 @@ function installJavaR92j2StringSlotLocals (transpiler) {
     installJavaIntSeedLongLocals (transpiler);
 }
 // the declaration whose initializer is `call` has a use of its own binding read as a list (`x.length`, `x[i]`)
-function j92j7ReadAsList (printer, call) {
+function isListReaderExpression (printer, call) {
     const declaration = call.parent;
-    if (h30j07FeedsObjectListSink (printer, call) || h50j36FeedsBaseObjectSink (printer, call)) return true;
+    if (feedsObjectListSink (printer, call) || feedsBaseObjectSink (printer, call)) return true;
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name)) { return false; }
     try {
         const checker = printer.getChecker ();
@@ -17241,9 +17241,9 @@ function j92j7ReadAsList (printer, call) {
     return false;
 }
 // the declaration whose initializer is `call` has a use of its own binding handed to a Map-typed core parameter
-function j92j7FeedsMapSlot (printer, call) {
+function feedsTypedMapSlot (printer, call) {
     const declaration = call.parent;
-    if (h50j36FeedsBaseObjectSink (printer, call)) return true;
+    if (feedsBaseObjectSink (printer, call)) return true;
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name)) { return false; }
     try {
         const checker = printer.getChecker ();
@@ -17271,8 +17271,8 @@ function installJavaTypedDefaultReaders (transpiler) {
     const upstreamDefault = printer.javaCoreDefaultArgument.bind (printer);
     printer.javaCoreDefaultArgument = function (param, type) { const printed = upstreamDefault (param, type); return printed === '(Object) null' && javaTypedDefaultReaderSlot (param) ? 'null' : printed; };
 }
-const R93J2_LIST_TYPE = 'java.util.List<?>';
-function r93j2ListUse (printer, n) {
+const TYPED_LIST_LOCAL_TYPE = 'java.util.List<?>';
+function typedListUseOk (printer, n) {
     const parent = n.parent;
     if (ts.isPropertyAccessExpression (parent) && parent.expression === n) { return parent.name.text === 'length' && !(ts.isBinaryExpression (parent.parent) && parent.parent.left === parent) ? 'native' : undefined; }
     if (ts.isElementAccessExpression (parent) && parent.expression === n && !ts.isStringLiteralLike (parent.argumentExpression)) {
@@ -17289,7 +17289,7 @@ function r93j2ListUse (printer, n) {
         let types;
         try { types = printer.javaNativeCallParameterTypes?.(parent); } catch (e) { return undefined; }
         const slot = types?.[parent.arguments.indexOf (n)];
-        return slot === undefined || r77j2Normalize (slot) === 'Object' ? 'arg' : undefined;
+        return slot === undefined || condLocalNormalize (slot) === 'Object' ? 'arg' : undefined;
     }
     if (ts.isPropertyAssignment (parent) && parent.initializer === n) {
         return 'arg';
@@ -17301,30 +17301,30 @@ function r93j2ListUse (printer, n) {
     }
     return undefined;
 }
-function r93j2ListLocal (printer, declaration) {
+function typedListLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent) || declaration.initializer === undefined) return false;
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !(ts.isConditionalExpression (init) || (ts.isElementAccessExpression (init) && !ts.isStringLiteralLike (init.argumentExpression) && !ts.isNumericLiteral (init.argumentExpression)))) return false;
-    if (r84j2TsIsArray (printer, declaration.name) !== true) { return false; }
+    if (containerLocalTsIsArray (printer, declaration.name) !== true) { return false; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name)) { return false; }
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || uses.length === 0) { return false; }
-    const kinds = uses.map ((n) => r93j2ListUse (printer, n));
+    const kinds = uses.map ((n) => typedListUseOk (printer, n));
     return !kinds.some ((k) => k === undefined) && kinds.includes ('native');
 }
-function installJavaR93j2ListLocals (transpiler) {
+function installJavaTypedListLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaR93j2ListLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
-        if (!ok) { try { ok = r93j2ListLocal (printer, declaration) && r87j6HeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
-        if (ok) { typed.set (declaration, R93J2_LIST_TYPE); }
+        if (!ok) { try { ok = typedListLocalType (printer, declaration) && printerHeadIsObject (printer, declaration, upto); } catch (e) { ok = false; } }
+        if (ok) { typed.set (declaration, TYPED_LIST_LOCAL_TYPE); }
         const printed = upstream (node, identation);
         if (!ok) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
@@ -17332,7 +17332,7 @@ function installJavaR93j2ListLocals (transpiler) {
         const semi = rest === undefined ? -1 : rest.lastIndexOf (';');
         if (rest === undefined || (semi !== -1 && rest.slice (semi).trim () !== ';')) { typed.delete (declaration); return printed; }
         const body = semi === -1 ? rest : rest.slice (0, semi);
-        return r87j6Head (printer, declaration, identation, R93J2_LIST_TYPE) + `(${R93J2_LIST_TYPE}) (${body})` + (semi === -1 ? '' : rest.slice (semi));
+        return printerDeclHead (printer, declaration, identation, TYPED_LIST_LOCAL_TYPE) + `(${TYPED_LIST_LOCAL_TYPE}) (${body})` + (semi === -1 ? '' : rest.slice (semi));
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
@@ -17341,8 +17341,8 @@ function intSeedLongWrite (printer, node, declaration) {
     if (n === undefined) { return undefined; }
     if (numericLongLiteralText (n) !== undefined) { return 'literal'; }
     // never-null readers only: a null box would unbox in the native arithmetic the Long local admits
-    if ((isThisCall (n) && [ 'parseToInt', 'milliseconds', 'seconds' ].includes (n.expression.name.text) && numericFamilyCallType (printer, n) === 'Long') || r90j3IntDefaultSafeInteger (printer, n)) { return 'value'; }
-    if (ts.isBinaryExpression (n)) { return r87j3LongValue (printer, n) ? 'value' : undefined; }
+    if ((isThisCall (n) && [ 'parseToInt', 'milliseconds', 'seconds' ].includes (n.expression.name.text) && numericFamilyCallType (printer, n) === 'Long') || isIntDefaultSafeInteger (printer, n)) { return 'value'; }
+    if (ts.isBinaryExpression (n)) { return sumCounterLongValue (printer, n) ? 'value' : undefined; }
     if (!ts.isIdentifier (n) || printer.printNode (n, 0) !== n.text) { return undefined; }
     const source = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
     if (source === undefined || source === declaration || source.getStart () >= n.getStart ()) { return undefined; }
@@ -17359,7 +17359,7 @@ function intSeedLongLocal (printer, declaration) {
         return false;
     }
     const kinds = [ intSeedLongWrite (printer, declaration.initializer, declaration) ];
-    const uses = r90j2BindingUses (printer, declaration);
+    const uses = elemContainerBindingUses (printer, declaration);
     if (uses === undefined || kinds[0] === undefined) { return false; }
     for (const n of uses) {
         const host = unwrapParensUp (n);
@@ -17377,14 +17377,14 @@ export function installJavaIntSeedLongLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaIntSeedLongLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         if (!printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         let ok = false;
-        try { ok = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) && intSeedLongLocal (printer, declaration); } catch (e) { ok = false; }
+        try { ok = (typed.has (declaration) || printerHeadIsObject (printer, declaration, upto)) && intSeedLongLocal (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         const literal = numericLongLiteralText (unwrapParens (declaration.initializer));
         const rest = printed.slice (marker.length);
@@ -17393,11 +17393,11 @@ export function installJavaIntSeedLongLocals (transpiler) {
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         const body = literal !== undefined ? `${literal}L` : (semi === -1 ? rest : rest.slice (0, semi));
         typed.set (declaration, 'Long');
-        return r87j6Head (printer, declaration, identation, 'Long') + body + tail;
+        return printerDeclHead (printer, declaration, identation, 'Long') + body + tail;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // an int literal written into such a local prints `NL`; native long arithmetic into any Long local autoboxes
-    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         if (node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left)
             && printer.printNode (node.left, 0) === node.left.text) {
             let declaration;
@@ -17407,7 +17407,7 @@ export function installJavaIntSeedLongLocals (transpiler) {
                 if (literal !== undefined) { return `${node.left.text} = ${literal}L`; }
             }
             // native long arithmetic into a Long local autoboxes: no checkcast
-            if (declaration !== undefined && ts.isVariableDeclaration (declaration) && r87j3LongValue (printer, node.right)
+            if (declaration !== undefined && ts.isVariableDeclaration (declaration) && sumCounterLongValue (printer, node.right)
                 && String (printer.javaDeclaredTypeOfDeclaration?.(declaration) ?? '').trim () === 'Long') {
                 return `${node.left.text} = ${printer.printNode (node.right, 0)}`;
             }
@@ -17581,7 +17581,7 @@ function installJavaPredictionMapLocals (transpiler) {
     javaInstallObjectLocalType (printer, '_javaPredictionMapLocalsTyped', JAVA_MAP_TYPE, JAVA_MAP_LOCAL_CAST, (p, declaration) => { const info = javaPredictionMapLocal (p, declaration); if (info !== undefined) { typed.add (declaration); } return info; }, () => undefined);
     printer._javaPredictionMapLocalsPatched = true;
     // the local holds a plain HashMap/LinkedHashMap, where put is the helper's Map branch for every value
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -17751,20 +17751,20 @@ function javaBookSideFieldRead (printer, node) {
     return node !== undefined && ts.isElementAccessExpression (node) && ts.isIdentifier (node.expression)
         && ts.isStringLiteralLike (node.argumentExpression) && (node.argumentExpression.text === 'asks' || node.argumentExpression.text === 'bids')
         && printer.printNode (node.expression, 0) === node.expression.text
-        && [ ORDERBOOK_TYPE, 'WsOrderBook' ].includes (r77j2Normalize (printer.javaDeclaredTypeOf (node.expression) ?? ''));
+        && [ ORDERBOOK_TYPE, 'WsOrderBook' ].includes (condLocalNormalize (printer.javaDeclaredTypeOf (node.expression) ?? ''));
 }
 function installJavaListParamSlots (transpiler) {
     const printer = guardPrinter (transpiler, '_javaListParamSlotsPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaNativeParameterTypeOf.bind (printer);
     printer.javaNativeParameterTypeOf = function (node) { const own = javaListParamSlot (printer, node) ?? upstreamType (node); return own !== undefined && own !== 'Object' ? own : javaDeclaredListParameter (printer, node) ?? own; };
-    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
+    wrapHook (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
         if (javaListSlotArgument (node) === JAVA_BOOKSIDE_PARAM_SLOT_TYPE && javaBookSideFieldRead (printer, node)) {
             const name = node.expression.text;
             return `(${name} == null ? null : ${name}.${node.argumentExpression.text})`;
         }
         return upstreamElement (node, identation);
     });
-    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
+    wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         const slot = javaListSlotArgument (arg, printer);
         if (slot === JAVA_BOOKSIDE_PARAM_SLOT_TYPE && slot === type) {
             const declaration = ts.isIdentifier (arg) ? printer.javaDeclarationOfIdentifier (arg) : undefined;
@@ -17826,7 +17826,7 @@ function installJavaTypedBaseFields (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || printer._javaTypedBaseFieldsPatched || typeof printer.printWrappedUnknownThisProperty !== 'function' || typeof printer.printNativeEqualityIfProvable !== 'function' || typeof printer.printObjectValuesCall !== 'function') return;
     printer._javaTypedBaseFieldsPatched = true;
-    wrapPrinter (printer, 'printWrappedUnknownThisProperty', function (upstreamCall, node) {
+    wrapHook (printer, 'printWrappedUnknownThisProperty', function (upstreamCall, node) {
         const callee = node?.expression;
         if (callee !== undefined && ts.isPropertyAccessExpression (callee) && callee.expression.kind === ts.SyntaxKind.ThisKeyword
             && J_CALLBACK_FIELD_NAMES.has (callee.name.text) && node.arguments?.length === 4
@@ -17836,7 +17836,7 @@ function installJavaTypedBaseFields (transpiler) {
         return upstreamCall (node);
     });
     // `Object.values (this.clients)`: the base field is a Map<String, Client> (helper: null -> empty list)
-    wrapPrinter (printer, 'printObjectValuesCall', function (upstreamValues, node, identation, parsedArg) {
+    wrapHook (printer, 'printObjectValuesCall', function (upstreamValues, node, identation, parsedArg) {
         const arg = node?.arguments?.length === 1 ? node.arguments[0] : undefined;
         if (arg !== undefined && ts.isPropertyAccessExpression (arg) && arg.expression.kind === ts.SyntaxKind.ThisKeyword
             && arg.name.text === 'clients' && javaTypedBaseFieldDeclared (printer, arg.name)) {
@@ -17844,7 +17844,7 @@ function installJavaTypedBaseFields (transpiler) {
         }
         return upstreamValues (node, identation, parsedArg);
     });
-    wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstreamEq, node, leftText, rightText) {
+    wrapHook (printer, 'printNativeEqualityIfProvable', function (upstreamEq, node, leftText, rightText) {
         const printed = upstreamEq (node, leftText, rightText);
         if (printed !== undefined) { return printed; }
         const op = node.operatorToken.kind;
@@ -17860,7 +17860,7 @@ function installJavaTypedBaseFields (transpiler) {
     if (typeof printer.printParameterType !== 'function' || typeof printer.javaCheckcastArgument !== 'function' || typeof printer.printDynamicCall !== 'function') return;
     const upstreamParamType = printer.printParameterType.bind (printer);
     printer.printParameterType = function (node) { return javaApiEndpointParam (node) ? 'ApiEndpoint' : upstreamParamType (node); };
-    wrapPrinter (printer, 'javaCheckcastArgument', function (upstreamCheckcast, arg, printed, type) {
+    wrapHook (printer, 'javaCheckcastArgument', function (upstreamCheckcast, arg, printed, type) {
         const call = arg?.parent;
         const callee = call?.kind === ts.SyntaxKind.CallExpression ? call.expression : undefined;
         if (arg?.kind === ts.SyntaxKind.StringLiteral && callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression.kind === ts.SyntaxKind.ThisKeyword
@@ -17869,7 +17869,7 @@ function installJavaTypedBaseFields (transpiler) {
         }
         return upstreamCheckcast (arg, printed, type);
     });
-    wrapPrinter (printer, 'printDynamicCall', function (upstreamDynamic, node, identation) {
+    wrapHook (printer, 'printDynamicCall', function (upstreamDynamic, node, identation) {
         const access = node?.expression;
         const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
         if (key?.kind === ts.SyntaxKind.Identifier && !(node.arguments ?? []).some ((a) => ts.isSpreadElement (a)) && javaApiEndpointParam (printer.javaDeclarationOfIdentifier (key))) {
@@ -17878,20 +17878,20 @@ function installJavaTypedBaseFields (transpiler) {
         return upstreamDynamic (node, identation);
     });
     if (typeof printer.printCoreMethodParameters !== 'function' || typeof printer.javaStashAsyncCore !== 'function' || typeof printer.javaBareNullArguments !== 'function') return;
-    wrapPrinter (printer, 'printCoreMethodParameters', function (upstreamCoreParams, node) {
+    wrapHook (printer, 'printCoreMethodParameters', function (upstreamCoreParams, node) {
         const printed = upstreamCoreParams (node);
         const kind = javaPagedEndpointParam (node?.parameters?.[0]);
         if (kind === undefined || !printed.startsWith ('Object method, ')) { return printed; }
         if (kind === 'cursor') { return printed.startsWith ('Object method, Object symbol, ') ? `Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, ${printed.slice (30)}` : printed; }
         return `Object method, PagedEndpoint methodEndpoint, ${kind === 'timeframe' ? 'TimeframeEndpoint methodTimeframeEndpoint, ' : ''}${printed.slice (15)}`;
     });
-    wrapPrinter (printer, 'javaStashAsyncCore', function (upstreamStash, node, identation, supplier, executorArg, coreBody, blockClose) {
+    wrapHook (printer, 'javaStashAsyncCore', function (upstreamStash, node, identation, supplier, executorArg, coreBody, blockClose) {
         upstreamStash (node, identation, supplier, executorArg, coreBody, blockClose);
         const core = printer.javaAsyncCores?.get (node);
         const kind = javaPagedEndpointParam (node?.parameters?.[0]);
         if (core !== undefined && kind !== undefined) { core.wrapperBody = core.wrapperBody.replace ('Core(method, ', `Core(method, ${JAVA_PAGED_ENDPOINT_FORWARD[kind].join (', ')}, `); }
     });
-    wrapPrinter (printer, 'javaBareNullArguments', function (upstreamPagedNulls, call, args, printed) {
+    wrapHook (printer, 'javaBareNullArguments', function (upstreamPagedNulls, call, args, printed) {
         const callee = call?.expression;
         const arg = args?.[0];
         const kind = callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression.kind === ts.SyntaxKind.ThisKeyword ? JAVA_PAGED_ENDPOINT_METHODS.get (callee.name.text) : undefined;
@@ -17907,7 +17907,7 @@ function installJavaTypedBaseFields (transpiler) {
         const bare = upstreamPagedNulls (call, args, printed);
         return [ bare[0], ...extra, ...bare.slice (1) ];
     });
-    wrapPrinter (printer, 'printDynamicCall', function (upstreamPagedDynamic, node, identation) {
+    wrapHook (printer, 'printDynamicCall', function (upstreamPagedDynamic, node, identation) {
         const access = node?.expression;
         const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
         const count = node?.arguments?.length;
@@ -17919,7 +17919,7 @@ function installJavaTypedBaseFields (transpiler) {
     });
     // fetchPaginatedCallCursor is generic in its symbol slot (a String or a symbol list, handed to the endpoint as is)
     if (typeof printer.printMethodDeclaration !== 'function' || typeof printer.printCallExpression !== 'function') return;
-    wrapPrinter (printer, 'printMethodDeclaration', function (upstreamCursorDeclaration, node, identation) {
+    wrapHook (printer, 'printMethodDeclaration', function (upstreamCursorDeclaration, node, identation) {
         const printed = upstreamCursorDeclaration (node, identation);
         if (javaPagedEndpointParam (node?.parameters?.[0]) !== 'cursor') { return printed; }
         return printed.replace ('public CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ', 'public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ')
@@ -17927,7 +17927,7 @@ function installJavaTypedBaseFields (transpiler) {
             .replace ('private Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> ', 'private <S> Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> ');
     });
     // a null symbol next to a method reference leaves S without a bound: name it
-    wrapPrinter (printer, 'printCallExpression', function (upstreamCursorCall, node, identation) {
+    wrapHook (printer, 'printCallExpression', function (upstreamCursorCall, node, identation) {
         const printed = upstreamCursorCall (node, identation);
         const callee = node?.expression;
         if (typeof printed !== 'string' || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression.kind !== ts.SyntaxKind.ThisKeyword || callee.name.text !== 'fetchPaginatedCallCursor') { return printed; }
@@ -17980,17 +17980,17 @@ function javaApiEndpointCallee (printer, nameNode) {
         return decls.length > 0 && decls.every ((d) => d?.kind === ts.SyntaxKind.MethodDeclaration && JAVA_BASE_EXCHANGE_SOURCE.test (d.getSourceFile ().fileName));
     } catch (e) { return false; }
 }
-const J3_PRECISION_CALLS = new Set ([ 'priceToPrecision', 'amountToPrecision', 'costToPrecision' ]);
+const NON_NULL_PRECISION_CALLS = new Set ([ 'priceToPrecision', 'amountToPrecision', 'costToPrecision' ]);
 // String-or-null accessors that hand back their String default when the value is missing (SafeMethods)
-const J3_STRING_DEFAULT_AT = { safeString: 2, safeString2: 3, safeStringN: 2, safeStringLower: 2, safeStringUpper: 2 };
-function j3BaseOnly (call) {
+const NON_NULL_STRING_DEFAULT_AT = { safeString: 2, safeString2: 3, safeStringN: 2, safeStringLower: 2, safeStringUpper: 2 };
+function nonNullIsBaseOnly (call) {
     if (!javaFreshMapMethods ().classes.has (path.resolve (call.getSourceFile ().fileName))) {
         javaFreshMapMethodIndex = undefined; // the class index predates this file: rebuild it once
     }
     const declarations = javaFreshMapDispatch (call.getSourceFile ().fileName, call.expression.name.text);
     return declarations !== undefined && declarations.length > 0 && declarations.every ((d) => BASE_SOURCE_FILE.test (d.getSourceFile ().fileName));
 }
-function j3StringTyped (checker, node) {
+function nonNullIsStringTyped (checker, node) {
     const type = checker.getTypeAtLocation (node);
     const parts = (type.flags & ts.TypeFlags.Union) ? type.types : [ type ];
     const nullish = ts.TypeFlags.Undefined | ts.TypeFlags.Null;
@@ -17998,27 +17998,27 @@ function j3StringTyped (checker, node) {
     return real.length > 0 && real.every ((t) => (t.flags & ts.TypeFlags.StringLike) !== 0);
 }
 // `test` true (truthy) / false proves `symbol` non-null; a const boolean alias (`const isX = (x !== undefined)`) counts
-function j3TestProves (printer, checker, test, symbol, truthy, depth) {
+function nonNullTestProves (printer, checker, test, symbol, truthy, depth) {
     test = javaFreshMapUnwrap (test);
     if (test === undefined || depth > 4) { return false; }
-    if (ts.isPrefixUnaryExpression (test) && test.operator === ts.SyntaxKind.ExclamationToken) { return j3TestProves (printer, checker, test.operand, symbol, !truthy, depth + 1); }
+    if (ts.isPrefixUnaryExpression (test) && test.operator === ts.SyntaxKind.ExclamationToken) { return nonNullTestProves (printer, checker, test.operand, symbol, !truthy, depth + 1); }
     if (ts.isBinaryExpression (test) && (test.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || test.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
         return truthy === (test.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)
-            && (j3TestProves (printer, checker, test.left, symbol, truthy, depth + 1) || j3TestProves (printer, checker, test.right, symbol, truthy, depth + 1));
+            && (nonNullTestProves (printer, checker, test.left, symbol, truthy, depth + 1) || nonNullTestProves (printer, checker, test.right, symbol, truthy, depth + 1));
     }
     if (ts.isIdentifier (test)) {
         const alias = checker.getSymbolAtLocation (test)?.valueDeclaration?.resolve ();
         return alias !== undefined && ts.isVariableDeclaration (alias) && ts.isIdentifier (alias.name) && alias.initializer !== undefined
             && ts.isVariableDeclarationList (alias.parent) && (alias.parent.flags & ts.NodeFlags.Const) !== 0
-            && j3TestProves (printer, checker, alias.initializer, symbol, truthy, depth + 1);
+            && nonNullTestProves (printer, checker, alias.initializer, symbol, truthy, depth + 1);
     }
     return printer.javaTestProvesNonNull (test, symbol, truthy);
 }
 // the read is only reached with its (never rebound) binding non-null
-function j3GuardAdmits (printer, checker, node) {
+function nonNullGuardAdmits (printer, checker, node) {
     const symbol = checker.getSymbolAtLocation (node);
     if (symbol === undefined) { return false; }
-    const proves = (test, truthy) => j3TestProves (printer, checker, test, symbol, truthy, 0);
+    const proves = (test, truthy) => nonNullTestProves (printer, checker, test, symbol, truthy, 0);
     for (let current = node; current.parent !== undefined && !ts.isFunctionLike (current); current = current.parent) {
         const parent = current.parent;
         const logical = ts.isBinaryExpression (parent) ? parent.operatorToken.kind : undefined;
@@ -18042,7 +18042,7 @@ function j3GuardAdmits (printer, checker, node) {
     return false;
 }
 // a binding with no write after its declaration (const, unwritten let, unwritten parameter)
-function j3Unwritten (printer, checker, declaration, symbol) {
+function nonNullIsUnwritten (printer, checker, declaration, symbol) {
     if (ts.isParameterDeclaration (declaration)) { return declaration.dotDotDotToken === undefined && !printer.javaParameterIsWritten (declaration); }
     if (ts.isBindingElement (declaration)) {
         let list = declaration.parent;
@@ -18069,13 +18069,13 @@ function j3Unwritten (printer, checker, declaration, symbol) {
     return !written;
 }
 // the value's Java print is never null; `env` holds callee parameters bound to proven arguments
-function j3NonNull (printer, node, env, depth) {
+function isProvenNonNullString (printer, node, env, depth) {
     const value = javaFreshMapUnwrap (node);
     if (value === undefined || depth > 4) { return false; }
     if (printer.javaPrintsNonNullValue (value) || ts.isNoSubstitutionTemplateLiteral (value) || (ts.isPrefixUnaryExpression (value) && value.operator === ts.SyntaxKind.ExclamationToken)) { return true; }
     const checker = printer.getChecker ();
     // base producers whose Java body only returns a new object (orderBook: hand-written, safeTicker: new Ticker)
-    if (isThisCall (value) && J6_NEW_OBJECT_CALLS.has (value.expression.name.text) && (j3BaseOnly (value) || j7BaseUnoverridden (checker, value))) { return true; }
+    if (isThisCall (value) && NEW_OBJECT_MAP_CALLS.has (value.expression.name.text) && (nonNullIsBaseOnly (value) || isBaseMethodUnoverridden (checker, value))) { return true; }
     if (ts.isIdentifier (value)) {
         const symbol = checker.getSymbolAtLocation (value);
         if (symbol === undefined) { return false; }
@@ -18088,27 +18088,27 @@ function j3NonNull (printer, node, env, depth) {
         if (store !== undefined && ts.isBinaryExpression (store) && store.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (store.left)
             && checker.getSymbolAtLocation (store.left) === symbol && ts.isExpressionStatement (statement) && ts.isBinaryExpression (statement.expression)
             && statement.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && javaFreshMapUnwrap (statement.expression.right) === value
-            && j3NonNull (printer, store.right, env, depth + 1)) {
+            && isProvenNonNullString (printer, store.right, env, depth + 1)) {
             return true;
         }
-        if (declaration === undefined || !j3Unwritten (printer, checker, declaration, symbol)) { return false; }
-        if (j8DereferencedBefore (printer, checker, value, symbol)) { return true; }
-        if (ts.isVariableDeclaration (declaration) && declaration.initializer !== undefined && j3NonNull (printer, declaration.initializer, env, depth + 1)) { return true; }
-        return j3GuardAdmits (printer, checker, value);
+        if (declaration === undefined || !nonNullIsUnwritten (printer, checker, declaration, symbol)) { return false; }
+        if (isDereferencedBefore (printer, checker, value, symbol)) { return true; }
+        if (ts.isVariableDeclaration (declaration) && declaration.initializer !== undefined && isProvenNonNullString (printer, declaration.initializer, env, depth + 1)) { return true; }
+        return nonNullGuardAdmits (printer, checker, value);
     }
     if (!isThisCall (value) || value.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const name = value.expression.name.text;
     const args = value.arguments;
     if (name === 'extend' || name === 'deepExtend') { return javaFreshMapExtendCall (value); }
-    if (J3_PRECISION_CALLS.has (name)) {
+    if (NON_NULL_PRECISION_CALLS.has (name)) {
         // base body: null only for a null amount, else decimalToPrecision's String or a throw
-        return args.length === 2 && j3BaseOnly (value) && !isHandWrittenMethod (javaFreshMapMethods ().handWritten, name) && j3NonNull (printer, args[1], env, depth + 1);
+        return args.length === 2 && nonNullIsBaseOnly (value) && !isHandWrittenMethod (javaFreshMapMethods ().handWritten, name) && isProvenNonNullString (printer, args[1], env, depth + 1);
     }
     // base safeDict hands back the found dict or its default, so a non-null default makes it non-null
-    if (name === 'safeDict') { return args.length === 3 && j3BaseOnly (value) && j3NonNull (printer, args[2], env, depth + 1); }
-    if (J3_STRING_DEFAULT_AT[name] !== undefined) {
-        const at = J3_STRING_DEFAULT_AT[name];
-        return args.length === at + 1 && j3BaseOnly (value) && j3StringTyped (checker, args[at]) && j3NonNull (printer, args[at], env, depth + 1);
+    if (name === 'safeDict') { return args.length === 3 && nonNullIsBaseOnly (value) && isProvenNonNullString (printer, args[2], env, depth + 1); }
+    if (NON_NULL_STRING_DEFAULT_AT[name] !== undefined) {
+        const at = NON_NULL_STRING_DEFAULT_AT[name];
+        return args.length === at + 1 && nonNullIsBaseOnly (value) && nonNullIsStringTyped (checker, args[at]) && isProvenNonNullString (printer, args[at], env, depth + 1);
     }
     // a sync venue method with no override whose single return is non-null under the caller's arguments
     if (!javaFreshMapMethods ().classes.has (path.resolve (value.getSourceFile ().fileName))) { javaFreshMapMethodIndex = undefined; }
@@ -18128,12 +18128,12 @@ function j3NonNull (printer, node, env, depth) {
         const parameter = resolved.parameters[i];
         const symbol = ts.isIdentifier (parameter.name) ? checker.getSymbolAtLocation (parameter.name) : undefined;
         if (symbol === undefined) { return false; }
-        inner.set (symbol, i < args.length && !printer.javaParameterIsWritten (parameter) && j3NonNull (printer, args[i], env, depth + 1));
+        inner.set (symbol, i < args.length && !printer.javaParameterIsWritten (parameter) && isProvenNonNullString (printer, args[i], env, depth + 1));
     }
-    return j3NonNull (printer, returns[0].expression, inner, depth + 1);
+    return isProvenNonNullString (printer, returns[0].expression, inner, depth + 1);
 }
-const J6_NEW_OBJECT_CALLS = new Set ([ 'orderBook', 'safeTicker' ]);
-function j8DereferencedBefore (printer, checker, node, symbol) {
+const NEW_OBJECT_MAP_CALLS = new Set ([ 'orderBook', 'safeTicker' ]);
+function isDereferencedBefore (printer, checker, node, symbol) {
     for (let current = node; current.parent !== undefined && !ts.isFunctionLike (current); current = current.parent) {
         if (!ts.isBlock (current.parent)) { continue; }
         for (const sibling of current.parent.statements) {
@@ -18149,52 +18149,52 @@ function j8DereferencedBefore (printer, checker, node, symbol) {
     return false;
 }
 // a base method no indexed class outside ts/src/base declares (calls from classes the dispatch index cannot chain)
-function j7BaseUnoverridden (checker, call) {
+function isBaseMethodUnoverridden (checker, call) {
     const declaration = checker.getResolvedSignature (call)?.declaration?.resolve ();
     const name = call.expression.name.text;
     return declaration !== undefined && BASE_SOURCE_FILE.test (declaration.getSourceFile ().fileName)
         && [ ...javaFreshMapMethods ().classes ].every (([ file, entry ]) => BASE_SOURCE_FILE.test (file) || !entry.methods.has (name));
 }
 // `market['symbol']` on a structure local whose DTO declares the key String (the put takes the printer's String key)
-function j6StringStructureKey (printer, key) { try { return structureKeyReadLocalType (printer, key)?.type === 'String'; } catch (e) { return false; } }
-let j6HashMapOnlyFields;
-const J6_HASHMAP_FIELD_ASSIGN_RE = /\bthis\.(events|events_by_slug|outcomes|outcomes_by_id)\s*=(?!=)\s*([^;]+);/g;
-function j6HashMapOnlyField (name) {
-    if (j6HashMapOnlyFields === undefined) {
+function isStringStructureKey (printer, key) { try { return structureKeyReadLocalType (printer, key)?.type === 'String'; } catch (e) { return false; } }
+let hashMapOnlyFieldsCache;
+const HASHMAP_FIELD_ASSIGN_RE = /\bthis\.(events|events_by_slug|outcomes|outcomes_by_id)\s*=(?!=)\s*([^;]+);/g;
+function isHashMapOnlyField (name) {
+    if (hashMapOnlyFieldsCache === undefined) {
         const bad = new Set ();
         try {
-            for (const item of javaRepoAstBundle ().j6CandidateFiles) {
+            for (const item of javaRepoAstBundle ().readerCandidateFiles) {
                 if (item.inTest) { continue; }
                 const text = item.text;
-                J6_HASHMAP_FIELD_ASSIGN_RE.lastIndex = 0;
+                HASHMAP_FIELD_ASSIGN_RE.lastIndex = 0;
                 let m;
-                while ((m = J6_HASHMAP_FIELD_ASSIGN_RE.exec (text)) !== null) {
+                while ((m = HASHMAP_FIELD_ASSIGN_RE.exec (text)) !== null) {
                     const rhs = m[2].trim ();
                     const fresh = rhs === '{}' || (/^\w+$/.test (rhs) && new RegExp (`\\bconst ${rhs}(?:: Dict)? = \\{\\};`).test (text));
                     if (!fresh) { bad.add (m[1]); }
                 }
             }
-            j6HashMapOnlyFields = new Set ([ ...J_HASHMAP_FIELD_CANDIDATES ].filter ((n) => !bad.has (n)));
-        } catch (e) { j6HashMapOnlyFields = new Set (); }
+            hashMapOnlyFieldsCache = new Set ([ ...J_HASHMAP_FIELD_CANDIDATES ].filter ((n) => !bad.has (n)));
+        } catch (e) { hashMapOnlyFieldsCache = new Set (); }
     }
-    return j6HashMapOnlyFields.has (name);
+    return hashMapOnlyFieldsCache.has (name);
 }
 function installJavaNonNullMapPuts (transpiler) {
     const printer = guardPrinter (transpiler, '_javaNonNullMapPutsPatched', 'printCustomBinaryExpressionIfAny', 'javaTestProvesNonNull'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
         const key = javaFreshMapUnwrap (node.left.argumentExpression);
-        if (key === undefined || !(ts.isStringLiteralLike (key) || printer.javaDeclaredStringType (key) || j6StringStructureKey (printer, key) || j22StringOptionalParam (printer, key))) { return printed; }
+        if (key === undefined || !(ts.isStringLiteralLike (key) || printer.javaDeclaredStringType (key) || isStringStructureKey (printer, key) || isStringOptionalParam (printer, key))) { return printed; }
         if (javaBaseMapField (printer, receiver) || (thisPropName (receiver) === 'orderbooks' && javaTypedBaseFieldDeclared (printer, receiver.name))) {
             const field = `this.${receiver.name.text}`;
             const keyText = printer.printNode (key, 0);
             const rawKey = printer.printNode (node.left.argumentExpression, 0);
             const head = `Helpers.addElementToObject(${field}, ${printed.startsWith (`Helpers.addElementToObject(${field}, ${rawKey}, `) ? rawKey : keyText}, `;
-            const valueOk = j6HashMapOnlyField (receiver.name.text) || javaNonNullPutValue (printer, node.right);
+            const valueOk = isHashMapOnlyField (receiver.name.text) || javaNonNullPutValue (printer, node.right);
             return printed.startsWith (head) && printed.endsWith (')') && valueOk
-                ? `${field}.put(${j22StringOptionalParam (printer, key) ? keyText : printer.elementWriteKeyText (key, keyText)}, ${printed.slice (head.length)}` : printed;
+                ? `${field}.put(${isStringOptionalParam (printer, key) ? keyText : printer.elementWriteKeyText (key, keyText)}, ${printed.slice (head.length)}` : printed;
         }
         if (!ts.isIdentifier (receiver)) { return printed; }
         const recv = printer.printNode (receiver, 0);
@@ -18204,35 +18204,35 @@ function installJavaNonNullMapPuts (transpiler) {
     });
 }
 // an unwritten optional parameter the printed signature declares String (`accountType: Str = undefined`)
-function j22StringOptionalParam (printer, key) {
+function isStringOptionalParam (printer, key) {
     try {
         const declaration = ts.isIdentifier (key) ? printer.javaDeclarationOfIdentifier (key) : undefined;
         return declaration !== undefined && ts.isParameterDeclaration (declaration) && !printer.javaParameterIsWritten (declaration) && printer.javaOptionalParameterTypeOf (declaration) === 'String';
     } catch (e) { return false; }
 }
-function javaNonNullPutValue (printer, value) { try { return j3NonNull (printer, value, new Map (), 0); } catch (e) { return false; } }
-const J02_HOSTILE_KEYS = new Set ([ 'tickers', 'fundingRates', 'bidsasks', 'balance', 'trades', 'orderbooks', 'ohlcvs', 'positionsByType', 'clients', 'subscriptions', 'futures', 'rejections', 'hashmap' ]);
-const J02_ELEMENT_READERS = new Map ([ [ 'safeDict', 2 ], [ 'safeDict2', 3 ], [ 'safeDictN', 2 ], [ 'safeValue', 2 ], [ 'safeValue2', 3 ], [ 'safeValueN', 2 ], [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ] ]);
-const J02_COPIES = new Set ([ 'extend', 'deepExtend', 'omit', 'clone', 'account' ]);
-function j02ClassTyped (checker, node) { try { const symbol = checker.getTypeAtLocation (node)?.getSymbol (); return symbol === undefined || (symbol.flags & ts.SymbolFlags.Class) !== 0; } catch (e) { return true; } }
+function javaNonNullPutValue (printer, value) { try { return isProvenNonNullString (printer, value, new Map (), 0); } catch (e) { return false; } }
+const PLAIN_EXPR_HOSTILE_KEYS = new Set ([ 'tickers', 'fundingRates', 'bidsasks', 'balance', 'trades', 'orderbooks', 'ohlcvs', 'positionsByType', 'clients', 'subscriptions', 'futures', 'rejections', 'hashmap' ]);
+const PLAIN_EXPR_ELEMENT_READERS = new Map ([ [ 'safeDict', 2 ], [ 'safeDict2', 3 ], [ 'safeDictN', 2 ], [ 'safeValue', 2 ], [ 'safeValue2', 3 ], [ 'safeValueN', 2 ], [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ] ]);
+const PLAIN_EXPR_COPIES = new Set ([ 'extend', 'deepExtend', 'omit', 'clone', 'account' ]);
+function plainExprClassTyped (checker, node) { try { const symbol = checker.getTypeAtLocation (node)?.getSymbol (); return symbol === undefined || (symbol.flags & ts.SymbolFlags.Class) !== 0; } catch (e) { return true; } }
 // an element of `src` (Map value / List item): never a hostile store unless read by reflection off an object
-function j02ElementOk (ctx, src, keys) {
+function plainExprElementOk (ctx, src, keys) {
     const source = javaFreshMapUnwrap (src);
     if (source === undefined || source.kind === ts.SyntaxKind.ThisKeyword || keys.some ((k) => k === undefined)) { return false; }
-    if (keys.some ((k) => { const key = javaFreshMapUnwrap (k); return ts.isStringLiteralLike (key) && J02_HOSTILE_KEYS.has (key.text); })) { return false; }
-    if (ctx.checker !== undefined) return !(ts.isIdentifier (source) || ts.isPropertyAccessExpression (source)) || !j02ClassTyped (ctx.checker, source) || ctx.checker.isArrayType (ctx.checker.getTypeAtLocation (source));
+    if (keys.some ((k) => { const key = javaFreshMapUnwrap (k); return ts.isStringLiteralLike (key) && PLAIN_EXPR_HOSTILE_KEYS.has (key.text); })) { return false; }
+    if (ctx.checker !== undefined) return !(ts.isIdentifier (source) || ts.isPropertyAccessExpression (source)) || !plainExprClassTyped (ctx.checker, source) || ctx.checker.isArrayType (ctx.checker.getTypeAtLocation (source));
     return !(ts.isIdentifier (source) && /client/i.test (source.text));
 }
 // the value can never be a null-hostile Map (ctx.checker: call-site file; otherwise a callee body read by name)
-function j02Plain (ctx, node, depth) {
+function isPlainExpr (ctx, node, depth) {
     const value = javaFreshMapUnwrap (node);
     if (value === undefined || depth > 5) { return false; }
     if (value.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (value) && value.text === 'undefined') || ts.isObjectLiteralExpression (value) || ts.isArrayLiteralExpression (value)) { return true; }
-    if (ts.isConditionalExpression (value)) { return j02Plain (ctx, value.whenTrue, depth + 1) && j02Plain (ctx, value.whenFalse, depth + 1); }
-    if (ts.isBinaryExpression (value) && [ ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken ].includes (value.operatorToken.kind)) return j02Plain (ctx, value.left, depth + 1) && j02Plain (ctx, value.right, depth + 1);
-    if (ts.isIdentifier (value)) { return j02IdentifierPlain (ctx, value, depth + 1); }
-    if (ts.isElementAccessExpression (value)) { return j02ElementOk (ctx, value.expression, [ value.argumentExpression ]); }
-    if (ts.isAwaitExpression (value)) { return ctx.checker === undefined && j26j05ImplicitEndpointCall (value.expression); }
+    if (ts.isConditionalExpression (value)) { return isPlainExpr (ctx, value.whenTrue, depth + 1) && isPlainExpr (ctx, value.whenFalse, depth + 1); }
+    if (ts.isBinaryExpression (value) && [ ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken ].includes (value.operatorToken.kind)) return isPlainExpr (ctx, value.left, depth + 1) && isPlainExpr (ctx, value.right, depth + 1);
+    if (ts.isIdentifier (value)) { return identifierIsPlainExpr (ctx, value, depth + 1); }
+    if (ts.isElementAccessExpression (value)) { return plainExprElementOk (ctx, value.expression, [ value.argumentExpression ]); }
+    if (ts.isAwaitExpression (value)) { return ctx.checker === undefined && isImplicitEndpointCall (value.expression); }
     if (!ts.isCallExpression (value) || value.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const callee = value.expression;
     if (ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'JSON' && callee.name.text === 'parse') {
@@ -18245,22 +18245,22 @@ function j02Plain (ctx, node, depth) {
     const declarations = javaFreshMapDispatch (file, name, true);
     if (declarations === undefined || declarations.length === 0 || declarations.some ((d) => (ts.getModifiers (d) ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword))) { return false; }
     const base = declarations.every ((d) => BASE_SOURCE_FILE.test (d.getSourceFile ().fileName));
-    const at = J02_ELEMENT_READERS.get (name);
+    const at = PLAIN_EXPR_ELEMENT_READERS.get (name);
     if (at !== undefined && base) {
         const args = value.arguments;
         const keys = args.slice (1, Math.min (args.length, at));
-        return args.length >= 2 && j02ElementOk (ctx, args[0], keys.length > 0 ? keys : [ undefined ]) && (args.length <= at || j02Plain (ctx, args[at], depth + 1));
+        return args.length >= 2 && plainExprElementOk (ctx, args[0], keys.length > 0 ? keys : [ undefined ]) && (args.length <= at || isPlainExpr (ctx, args[at], depth + 1));
     }
-    if (J02_COPIES.has (name) && base) {
+    if (PLAIN_EXPR_COPIES.has (name) && base) {
         return true; // Generic.extend/deepExtend/omit/clone copy into LinkedHashMap; account () is a HashMap literal
     }
     if (javaFreshMapValue (value, new Set ())) { return true; }
     // every dispatchable transpiled body returns plain values
     const state = javaFreshMapMethods ();
     if (isHandWrittenMethod (state.handWritten, name)) { return false; }
-    return declarations.every ((d) => ts.isMethodDeclaration (d) && d.body !== undefined && j02BodyReturnsPlain (d, depth + 1));
+    return declarations.every ((d) => ts.isMethodDeclaration (d) && d.body !== undefined && bodyReturnsPlainExpr (d, depth + 1));
 }
-function j26j05ImplicitEndpointCall (node) {
+function isImplicitEndpointCall (node) {
     const call = javaFreshMapUnwrap (node);
     if (call === undefined || !isThisCall (call) || call.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const name = call.expression.name.text;
@@ -18273,26 +18273,26 @@ function j26j05ImplicitEndpointCall (node) {
     };
     return declarations !== undefined && declarations.length > 0 && !isHandWrittenMethod (state.handWritten, name, true)
         && declarations.every ((d) => /[\\/]ts[\\/]src[\\/]abstract[\\/]/.test (d.getSourceFile ().fileName) && viaRequest (d))
-        && j26j05RequestUnoverridden (call.getSourceFile ().fileName);
+        && isRequestUnoverridden (call.getSourceFile ().fileName);
 }
 // the caller's class chain and its subclasses resolve `request`, `fetch2` and `fetch` to the base only
-function j26j05RequestUnoverridden (file) {
+function isRequestUnoverridden (file) {
     return [ 'request', 'fetch2', 'fetch' ].every ((m) => { const found = javaFreshMapDispatch (file, m, true); return found !== undefined && found.length > 0 && found.every ((d) => BASE_SOURCE_FILE.test (d.getSourceFile ().fileName)); });
 }
-function j02BodyReturnsPlain (method, depth) {
+function bodyReturnsPlainExpr (method, depth) {
     const returns = [];
     const walk = (n) => { if (ts.isFunctionLike (n) && n !== method) { return; } if (ts.isReturnStatement (n)) { returns.push (n.expression); } n.forEachChild (walk); };
     method.body.forEachChild (walk);
     const ctx = { checker: undefined, scope: method };
-    return returns.length > 0 && returns.every ((r) => r !== undefined && j02Plain (ctx, r, depth));
+    return returns.length > 0 && returns.every ((r) => r !== undefined && isPlainExpr (ctx, r, depth));
 }
 // every write of the binding is plain: declarations, `x = ..` assignments, and destructuring slots
-function j02IdentifierPlain (ctx, identifier, depth) {
+function identifierIsPlainExpr (ctx, identifier, depth) {
     if (ctx.checker === undefined) {
         // callee body read by name: parameters are unknown values
         const scope = ctx.scope;
         const param = scope.parameters?.find ((p) => ts.isIdentifier (p.name) && p.name.text === identifier.text);
-        if (param !== undefined && !j02ParamPlain (param, depth)) { return false; }
+        if (param !== undefined && !paramIsPlainExpr (param, depth)) { return false; }
         let ok = true;
         let found = 0;
         for (const n of identifierIndex (scope.body).get (identifier.text) ?? []) {
@@ -18300,10 +18300,10 @@ function j02IdentifierPlain (ctx, identifier, depth) {
             if (ts.isVariableDeclaration (parent) && parent.name === n) {
                 found++;
                 ok = ok && !ts.isForOfStatement (parent.parent?.parent) && !ts.isForInStatement (parent.parent?.parent)
-                    && (parent.initializer !== undefined ? j02Plain (ctx, parent.initializer, depth) : ts.isVariableDeclarationList (parent.parent));
+                    && (parent.initializer !== undefined ? isPlainExpr (ctx, parent.initializer, depth) : ts.isVariableDeclarationList (parent.parent));
             } else if (ts.isBinaryExpression (parent) && parent.left === n && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-                ok = ok && j02Plain (ctx, parent.right, depth);
-            } else if (writeOnlyPatternTarget (n) || j02TopPatternTarget (n) || ts.isBindingElement (parent)) { ok = false; }
+                ok = ok && isPlainExpr (ctx, parent.right, depth);
+            } else if (writeOnlyPatternTarget (n) || plainExprTopPatternTarget (n) || ts.isBindingElement (parent)) { ok = false; }
         }
         return ok && (found > 0 || param !== undefined);
     }
@@ -18318,11 +18318,11 @@ function j02IdentifierPlain (ctx, identifier, depth) {
     let ok;
     if (ts.isVariableDeclaration (declaration) && ts.isIdentifier (declaration.name)) {
         const list = declaration.parent;
-        ok = ts.isVariableDeclarationList (list) && !ts.isForOfStatement (list.parent) && !ts.isForInStatement (list.parent) && (declaration.initializer === undefined || j02Plain (ctx, declaration.initializer, depth));
+        ok = ts.isVariableDeclarationList (list) && !ts.isForOfStatement (list.parent) && !ts.isForInStatement (list.parent) && (declaration.initializer === undefined || isPlainExpr (ctx, declaration.initializer, depth));
     } else if (ts.isBindingElement (declaration) && ts.isIdentifier (declaration.name)) {
-        ok = j02SlotPlain (ctx, declaration, depth);
+        ok = slotIsPlainExpr (ctx, declaration, depth);
     } else {
-        ok = j02ParamPlain (declaration, depth); // parameters: only when every caller hands a plain store
+        ok = paramIsPlainExpr (declaration, depth); // parameters: only when every caller hands a plain store
     }
     const home = enclosingFunction (declaration);
     const walk = (n) => {
@@ -18330,9 +18330,9 @@ function j02IdentifierPlain (ctx, identifier, depth) {
         if (ts.isBinaryExpression (n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
             const left = javaFreshMapUnwrap (n.left);
             if (ts.isIdentifier (left) && checker.getSymbolAtLocation (left) === symbol) {
-                ok = n.operatorToken.kind === ts.SyntaxKind.EqualsToken && j02Plain (ctx, n.right, depth);
+                ok = n.operatorToken.kind === ts.SyntaxKind.EqualsToken && isPlainExpr (ctx, n.right, depth);
             } else if ((ts.isArrayLiteralExpression (left) || ts.isObjectLiteralExpression (left)) && printerBindsSymbol (checker, left, symbol)) {
-                ok = ts.isArrayLiteralExpression (left) && j02PatternSlotPlain (ctx, left, n.right, symbol, depth);
+                ok = ts.isArrayLiteralExpression (left) && patternSlotIsPlainExpr (ctx, left, n.right, symbol, depth);
             }
         }
         n.forEachChild (walk);
@@ -18348,10 +18348,10 @@ function printerBindsSymbol (checker, pattern, symbol) {
     return found;
 }
 // `[a, x] = this.m (..)`: slot i of every array literal the callee returns is plain
-function j02TupleCallSlotPlain (ctx, call, index, depth) {
+function tupleCallSlotIsPlainExpr (ctx, call, index, depth) {
     const value = javaFreshMapUnwrap (call);
     if (value === undefined) { return false; }
-    if (ts.isConditionalExpression (value)) { return j02TupleCallSlotPlain (ctx, value.whenTrue, index, depth) && j02TupleCallSlotPlain (ctx, value.whenFalse, index, depth); }
+    if (ts.isConditionalExpression (value)) { return tupleCallSlotIsPlainExpr (ctx, value.whenTrue, index, depth) && tupleCallSlotIsPlainExpr (ctx, value.whenFalse, index, depth); }
     if (!ts.isCallExpression (value) || !isThisCall (value)) { return false; }
     const file = value.getSourceFile ().fileName;
     if (!javaFreshMapMethods ().classes.has (path.resolve (file))) { javaFreshMapMethodIndex = undefined; }
@@ -18364,13 +18364,13 @@ function j02TupleCallSlotPlain (ctx, call, index, depth) {
         const walk = (n) => { if (ts.isFunctionLike (n) && n !== d) { return; } if (ts.isReturnStatement (n)) { returns.push (javaFreshMapUnwrap (n.expression)); } n.forEachChild (walk); };
         d.body.forEachChild (walk);
         const inner = { checker: undefined, scope: d };
-        return returns.length > 0 && returns.every ((r) => r !== undefined && ts.isArrayLiteralExpression (r) && r.elements[index] !== undefined && !ts.isSpreadElement (r.elements[index]) && j02Plain (inner, r.elements[index], depth + 1));
+        return returns.length > 0 && returns.every ((r) => r !== undefined && ts.isArrayLiteralExpression (r) && r.elements[index] !== undefined && !ts.isSpreadElement (r.elements[index]) && isPlainExpr (inner, r.elements[index], depth + 1));
     });
 }
-let j02ParamVerdicts;
-let j02CallerIndex;
-function j02Callers () {
-    if (j02CallerIndex !== undefined) { return j02CallerIndex; }
+let plainExprParamVerdicts;
+let plainExprCallerIndex;
+function plainExprCallers () {
+    if (plainExprCallerIndex !== undefined) { return plainExprCallerIndex; }
     const bundle = javaRepoAstBundle ();
     const callsCache = new Map ();
     const calls = {
@@ -18390,27 +18390,27 @@ function j02Callers () {
             return list;
         },
     };
-    j02CallerIndex = { calls, quoted: bundle.j02Quoted };
-    return j02CallerIndex;
+    plainExprCallerIndex = { calls, quoted: bundle.plainQuoted };
+    return plainExprCallerIndex;
 }
 // base and venue (rest / pro) methods: callers are indexed by name across ts/src, so overrides are covered
-const J02_PARAM_SOURCE_FILE = /[\\/]ts[\\/]src[\\/](base[\\/]|pro[\\/])?\w+(\.nooverloads\.\d+)?\.ts$/;
-function j02ParamPlain (param, depth) {
+const PLAIN_EXPR_PARAM_SOURCE_FILE = /[\\/]ts[\\/]src[\\/](base[\\/]|pro[\\/])?\w+(\.nooverloads\.\d+)?\.ts$/;
+function paramIsPlainExpr (param, depth) {
     const method = param.parent;
     if (method === undefined || !ts.isMethodDeclaration (method) || !ts.isIdentifier (method.name) || param.dotDotDotToken !== undefined
-        || param.initializer !== undefined || !J02_PARAM_SOURCE_FILE.test (method.getSourceFile ().fileName) || depth > 5) {
+        || param.initializer !== undefined || !PLAIN_EXPR_PARAM_SOURCE_FILE.test (method.getSourceFile ().fileName) || depth > 5) {
         return false;
     }
-    const h = h28j03FrameParam (param, depth); if (h !== undefined) return h;
+    const h = isFrameMapParam (param, depth); if (h !== undefined) return h;
     const name = method.name.text;
     const position = method.parameters.indexOf (param);
     const key = `${name}#${position}`;
-    j02ParamVerdicts ??= new Map ();
-    if (j02ParamVerdicts.has (key)) { return j02ParamVerdicts.get (key) === true; }
-    j02ParamVerdicts.set (key, false); // a recursive caller cycle is not a proof
+    plainExprParamVerdicts ??= new Map ();
+    if (plainExprParamVerdicts.has (key)) { return plainExprParamVerdicts.get (key) === true; }
+    plainExprParamVerdicts.set (key, false); // a recursive caller cycle is not a proof
     const bundle = javaRepoAstBundle ();
     const state = javaFreshMapMethods ();
-    let ok = !bundle.j02Quoted.has (name) && !isHandWrittenMethod (state.handWritten, name, true);
+    let ok = !bundle.plainQuoted.has (name) && !isHandWrittenMethod (state.handWritten, name, true);
     if (ok) {
         const candFiles = bundle.propCallFiles.get (name);
         if (candFiles !== undefined) {
@@ -18423,7 +18423,7 @@ function j02ParamPlain (param, depth) {
                     const arg = call.arguments[position];
                     if (!(owner.kind === ts.SyntaxKind.ThisKeyword || owner.kind === ts.SyntaxKind.SuperKeyword || (ts.isIdentifier (owner) && owner.text === 'exchange'))
                         || call.arguments.some ((a) => ts.isSpreadElement (a)) || arg === undefined || scope === undefined || !ts.isFunctionLike (scope)
-                        || !j02Plain ({ checker: undefined, scope }, arg, depth + 1)) {
+                        || !isPlainExpr ({ checker: undefined, scope }, arg, depth + 1)) {
                         ok = false;
                         break outer;
                     }
@@ -18431,51 +18431,51 @@ function j02ParamPlain (param, depth) {
             }
         }
     }
-    j02ParamVerdicts.set (key, ok);
+    plainExprParamVerdicts.set (key, ok);
     return ok;
 }
 // `[ n, .. ] = v` or a for-in/of head: a write; `return [ n, .. ]` is a read
-function j02TopPatternTarget (n) {
+function plainExprTopPatternTarget (n) {
     const list = n.parent;
     const parent = list?.parent;
     return ts.isArrayLiteralExpression (list) && parent !== undefined && ((ts.isBinaryExpression (parent) && parent.left === list)
         || ((ts.isForInStatement (parent) || ts.isForOfStatement (parent)) && parent.initializer === list));
 }
-function j02SlotPlain (ctx, element, depth) {
+function slotIsPlainExpr (ctx, element, depth) {
     const pattern = element.parent;
     const declaration = pattern?.parent;
     if (pattern === undefined || !ts.isArrayBindingPattern (pattern) || declaration === undefined || !ts.isVariableDeclaration (declaration) || element.dotDotDotToken !== undefined || element.initializer !== undefined) return false;
-    return j02TupleCallSlotPlain (ctx, declaration.initializer, pattern.elements.indexOf (element), depth);
+    return tupleCallSlotIsPlainExpr (ctx, declaration.initializer, pattern.elements.indexOf (element), depth);
 }
-function j02PatternSlotPlain (ctx, pattern, right, symbol, depth) {
+function patternSlotIsPlainExpr (ctx, pattern, right, symbol, depth) {
     const index = pattern.elements.findIndex ((e) => ts.isIdentifier (e) && ctx.checker.getSymbolAtLocation (e) === symbol);
-    return index !== -1 && j02TupleCallSlotPlain (ctx, right, index, depth);
+    return index !== -1 && tupleCallSlotIsPlainExpr (ctx, right, index, depth);
 }
 // ----- List.set bounds: idx < X.length at the write
-function j02SameSymbol (checker, node, symbol) { const value = javaFreshMapUnwrap (node); return value !== undefined && ts.isIdentifier (value) && checker.getSymbolAtLocation (value) === symbol; }
+function isSameAstSymbol (checker, node, symbol) { const value = javaFreshMapUnwrap (node); return value !== undefined && ts.isIdentifier (value) && checker.getSymbolAtLocation (value) === symbol; }
 // `X.length`, or a const initialized to it
-function j02IsLength (checker, node, symbol) {
+function isListLengthExpr (checker, node, symbol) {
     const value = javaFreshMapUnwrap (node);
     if (value === undefined) { return false; }
-    if (ts.isPropertyAccessExpression (value) && value.name.text === 'length') { return j02SameSymbol (checker, value.expression, symbol); }
+    if (ts.isPropertyAccessExpression (value) && value.name.text === 'length') { return isSameAstSymbol (checker, value.expression, symbol); }
     if (!ts.isIdentifier (value)) { return false; }
     const declaration = checker.getSymbolAtLocation (value)?.valueDeclaration?.resolve ();
     return declaration !== undefined && ts.isVariableDeclaration (declaration) && ts.isVariableDeclarationList (declaration.parent)
         && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 && declaration.initializer !== undefined
-        && j02IsLength (checker, declaration.initializer, symbol);
+        && isListLengthExpr (checker, declaration.initializer, symbol);
 }
 // `len - 1`, or a const initialized to it
-function j02IsLastIndex (checker, node, symbol) {
+function isListLastIndexExpr (checker, node, symbol) {
     const value = javaFreshMapUnwrap (node);
     if (value === undefined) { return false; }
-    if (ts.isBinaryExpression (value) && value.operatorToken.kind === ts.SyntaxKind.MinusToken && ts.isNumericLiteral (value.right) && value.right.text === '1') { return j02IsLength (checker, value.left, symbol); }
+    if (ts.isBinaryExpression (value) && value.operatorToken.kind === ts.SyntaxKind.MinusToken && ts.isNumericLiteral (value.right) && value.right.text === '1') { return isListLengthExpr (checker, value.left, symbol); }
     if (!ts.isIdentifier (value)) { return false; }
     const declaration = checker.getSymbolAtLocation (value)?.valueDeclaration?.resolve ();
     return declaration !== undefined && ts.isVariableDeclaration (declaration) && ts.isVariableDeclarationList (declaration.parent)
         && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 && declaration.initializer !== undefined
-        && j02IsLastIndex (checker, declaration.initializer, symbol);
+        && isListLastIndexExpr (checker, declaration.initializer, symbol);
 }
-function j02ListStable (checker, symbol, home) {
+function isListLengthStable (checker, symbol, home) {
     let ok = true;
     const walk = (n) => {
         if (!ok || n === undefined) { return; }
@@ -18501,18 +18501,18 @@ function j02ListStable (checker, symbol, home) {
     return ok;
 }
 // `if (... && X.length > 0 && ...)` / `len > 0` encloses the write in its then-branch
-function j02NonEmptyGuard (checker, write, symbol) {
+function hasNonEmptyListGuard (checker, write, symbol) {
     const positive = (c) => {
         const cond = javaFreshMapUnwrap (c);
         if (cond === undefined || !ts.isBinaryExpression (cond)) { return false; }
         if (cond.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) { return positive (cond.left) || positive (cond.right); }
-        return cond.operatorToken.kind === ts.SyntaxKind.GreaterThanToken && ts.isNumericLiteral (cond.right) && cond.right.text === '0' && j02IsLength (checker, cond.left, symbol);
+        return cond.operatorToken.kind === ts.SyntaxKind.GreaterThanToken && ts.isNumericLiteral (cond.right) && cond.right.text === '0' && isListLengthExpr (checker, cond.left, symbol);
     };
     for (let child = write, n = write.parent; n !== undefined && !ts.isFunctionLike (n); child = n, n = n.parent) { if (ts.isIfStatement (n) && n.thenStatement === child && positive (n.expression)) { return true; } }
     return false;
 }
 // `for (let i = 0; i < X.length; i++)` counter whose only write is the incrementor
-function j02LoopCounter (checker, index, symbol, write) {
+function isBoundedLoopCounter (checker, index, symbol, write) {
     const value = javaFreshMapUnwrap (index);
     if (value === undefined || !ts.isIdentifier (value)) { return false; }
     const counter = checker.getSymbolAtLocation (value);
@@ -18526,9 +18526,9 @@ function j02LoopCounter (checker, index, symbol, write) {
     const cond = loop.condition !== undefined ? javaFreshMapUnwrap (loop.condition) : undefined;
     const inc = loop.incrementor;
     if (cond === undefined || !ts.isBinaryExpression (cond) || cond.operatorToken.kind !== ts.SyntaxKind.LessThanToken
-        || !j02SameSymbol (checker, cond.left, counter) || !j02IsLength (checker, cond.right, symbol)
+        || !isSameAstSymbol (checker, cond.left, counter) || !isListLengthExpr (checker, cond.right, symbol)
         || inc === undefined || !(ts.isPostfixUnaryExpression (inc) || ts.isPrefixUnaryExpression (inc))
-        || inc.operator !== ts.SyntaxKind.PlusPlusToken || !j02SameSymbol (checker, inc.operand, counter)) {
+        || inc.operator !== ts.SyntaxKind.PlusPlusToken || !isSameAstSymbol (checker, inc.operand, counter)) {
         return false;
     }
     let inside = false;
@@ -18537,8 +18537,8 @@ function j02LoopCounter (checker, index, symbol, write) {
     const walk = (n) => {
         if (written || n === undefined) { return; }
         if ((ts.isBinaryExpression (n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-            && j02SameSymbol (checker, n.left, counter))
-            || ((ts.isPostfixUnaryExpression (n) || ts.isPrefixUnaryExpression (n)) && n !== inc && j02SameSymbol (checker, n.operand, counter))) {
+            && isSameAstSymbol (checker, n.left, counter))
+            || ((ts.isPostfixUnaryExpression (n) || ts.isPrefixUnaryExpression (n)) && n !== inc && isSameAstSymbol (checker, n.operand, counter))) {
             written = true;
         }
         n.forEachChild (walk);
@@ -18546,17 +18546,17 @@ function j02LoopCounter (checker, index, symbol, write) {
     walk (loop.statement);
     return inside && !written;
 }
-function j02ListIndexProven (checker, receiver, index, write) {
+function isListIndexProven (checker, receiver, index, write) {
     const symbol = checker.getSymbolAtLocation (receiver);
     const declaration = symbol?.valueDeclaration?.resolve ();
-    if (symbol === undefined || declaration === undefined || !j02ListStable (checker, symbol, enclosingFunction (declaration)) || enclosingFunction (declaration) !== enclosingFunction (write)) { return false; }
+    if (symbol === undefined || declaration === undefined || !isListLengthStable (checker, symbol, enclosingFunction (declaration)) || enclosingFunction (declaration) !== enclosingFunction (write)) { return false; }
     const value = javaFreshMapUnwrap (index);
-    if (ts.isNumericLiteral (value) && value.text === '0') { return j02NonEmptyGuard (checker, write, symbol); }
-    return j02IsLastIndex (checker, value, symbol) || j02LoopCounter (checker, value, symbol, write);
+    if (ts.isNumericLiteral (value) && value.text === '0') { return hasNonEmptyListGuard (checker, write, symbol); }
+    return isListLastIndexExpr (checker, value, symbol) || isBoundedLoopCounter (checker, value, symbol, write);
 }
 function installJavaLocalElementWrites (transpiler) {
     const printer = guardPrinter (transpiler, '_javaLocalElementWritesPatched', 'printCustomBinaryExpressionIfAny'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left) || !ts.isExpressionStatement (node.parent)) { return printed; }
         const receiver = node.left.expression;
@@ -18565,15 +18565,15 @@ function installJavaLocalElementWrites (transpiler) {
         const head = `Helpers.addElementToObject(${receiver.text}, `;
         if (!printed.startsWith (head) || !printed.endsWith (')')) { return printed; }
         let out;
-        try { out = j02Rewrite (printer, node, receiver, key, printed.slice (head.length, -1)); } catch (e) { out = undefined; }
+        try { out = rewritePlainListAccess (printer, node, receiver, key, printed.slice (head.length, -1)); } catch (e) { out = undefined; }
         return out ?? printed;
     });
 }
-function j02Rewrite (printer, node, receiver, key, rest) {
+function rewritePlainListAccess (printer, node, receiver, key, rest) {
     const checker = printer.getChecker ();
     const declaration = checker.getSymbolAtLocation (receiver)?.valueDeclaration?.resolve ();
     if (declaration === undefined || !(ts.isVariableDeclaration (declaration) || ts.isBindingElement (declaration)
-        || (ts.isParameterDeclaration (declaration) && J02_PARAM_SOURCE_FILE.test (declaration.getSourceFile ().fileName)))) {
+        || (ts.isParameterDeclaration (declaration) && PLAIN_EXPR_PARAM_SOURCE_FILE.test (declaration.getSourceFile ().fileName)))) {
         return undefined; // fields belong to other families
     }
     const declared = String (printer.javaDeclaredTypeOf?.(receiver) ?? '').trim ();
@@ -18581,11 +18581,11 @@ function j02Rewrite (printer, node, receiver, key, rest) {
     if (!rest.startsWith (`${printedKey}, `)) { return undefined; }
     const value = rest.slice (printedKey.length + 2);
     const keyType = checker.getTypeAtLocation (key);
-    const h29 = h29j03ListSet (checker, node, receiver, key, keyType, declared, printedKey, value); if (h29 !== undefined) return h29;
+    const fieldKeysResult = isSnapshotListSet (checker, node, receiver, key, keyType, declared, printedKey, value); if (fieldKeysResult !== undefined) return fieldKeysResult;
     if ((keyType.flags & ts.TypeFlags.NumberLike) !== 0) {
         // List.set: receiver prints List<Object> (or a box), index proven below the size
         const listDeclared = /^(java\.util\.)?(List|ArrayList)<Object>$/.test (declared);
-        if (!(listDeclared || declared === '' || declared === 'Object') || !checker.isArrayType (checker.getTypeAtLocation (receiver)) || !j02ListIndexProven (checker, receiver, key, node)) { return undefined; }
+        if (!(listDeclared || declared === '' || declared === 'Object') || !checker.isArrayType (checker.getTypeAtLocation (receiver)) || !isListIndexProven (checker, receiver, key, node)) { return undefined; }
         const target = listDeclared ? receiver.text : `((java.util.List<Object>)${receiver.text})`;
         const index = ts.isNumericLiteral (key) ? key.text : `(int) (long) (${printedKey})`;
         return `${target}.set(${index}, ${value})`;
@@ -18595,19 +18595,19 @@ function j02Rewrite (printer, node, receiver, key, rest) {
         keyText = printedKey;
     } else if (ts.isIdentifier (key) && printedKey === key.text && keyType.flags === ts.TypeFlags.String) { keyText = `(String)${key.text}`; } else { return undefined; }
     const mapDeclared = /^(java\.util\.)?(Map|HashMap)\s*<\s*String\s*,\s*Object\s*>$/.test (declared);
-    if (!(mapDeclared || declared === '' || declared === 'Object') || j02IsClass (checker, receiver)) { return undefined; }
+    if (!(mapDeclared || declared === '' || declared === 'Object') || isExchangeClassNode (checker, receiver)) { return undefined; }
     let proven = false;
-    try { proven = j3NonNull (printer, node.right, new Map (), 0); } catch (e) { proven = false; }
-    proven = proven || j02Plain ({ checker, seen: new Set () }, receiver, 0);
+    try { proven = isProvenNonNullString (printer, node.right, new Map (), 0); } catch (e) { proven = false; }
+    proven = proven || isPlainExpr ({ checker, seen: new Set () }, receiver, 0);
     if (!proven) { return undefined; }
     const target = mapDeclared ? receiver.text : `((java.util.Map<String, Object>)${receiver.text})`;
     return `${target}.put(${keyText}, ${value})`;
 }
 // class-typed receivers (Client, caches, order books) are not plain Maps in Java
-function j02IsClass (checker, receiver) { try { const symbol = checker.getTypeAtLocation (receiver).getSymbol (); return symbol !== undefined && (symbol.flags & ts.SymbolFlags.Class) !== 0; } catch (e) { return true; } }
+function isExchangeClassNode (checker, receiver) { try { const symbol = checker.getTypeAtLocation (receiver).getSymbol (); return symbol !== undefined && (symbol.flags & ts.SymbolFlags.Class) !== 0; } catch (e) { return true; } }
 function installJavaStringListIndexOf (transpiler) {
     const printer = guardPrinter (transpiler, '_javaStringListIndexOfPatched', 'printIndexOfCall'); if (!printer) { return; }
-    wrapPrinter (printer, 'printIndexOfCall', function (upstream, node, identation, name = undefined, parsedArg = undefined) {
+    wrapHook (printer, 'printIndexOfCall', function (upstream, node, identation, name = undefined, parsedArg = undefined) {
         const printed = upstream (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -18615,26 +18615,26 @@ function installJavaStringListIndexOf (transpiler) {
             if (typeof printed !== 'string' || !printed.startsWith ('Helpers.getIndexOf(') || node.arguments.length !== 1
                 || receiver === undefined || !ts.isIdentifier (receiver) || !printer.javaDeclaredStringType (receiver)
                 || arg === undefined || !ts.isElementAccessExpression (arg) || !ts.isIdentifier (arg.expression)
-                || !m17IndexShape (arg.argumentExpression)) {
+                || !isRepeatableIndexShape (arg.argumentExpression)) {
                 return printed;
             }
             const listType = printer.javaDeclaredTypeOf (arg.expression);
             if (listType === undefined || !/^(java\.util\.)?(List|ArrayList)<String>$/.test (listType)) { return printed; }
             const r = printer.printNode (receiver, 0);
             const l = printer.printNode (arg.expression, 0);
-            const i = m17PrintedIndex (printed, l);
+            const i = printRepeatableIndex (printed, l);
             if (![ r, l ].every ((t) => /^\w+$/.test (t)) || i === undefined) { return printed; }
             return `(${r} == null || ${l} == null || ${i} < 0 || ${i} >= ${l}.size() || ${l}.get(${i}) == null ? -1 : ${r}.indexOf(${l}.get(${i})))`;
         } catch (e) { return printed; }
     });
 }
 // the index is a counter or `counter +/- literal`: side-effect free, so the guard may repeat it
-function m17IndexShape (node) {
+function isRepeatableIndexShape (node) {
     return ts.isIdentifier (node) || (ts.isBinaryExpression (node) && ts.isIdentifier (node.left) && ts.isNumericLiteral (node.right)
         && (node.operatorToken.kind === ts.SyntaxKind.PlusToken || node.operatorToken.kind === ts.SyntaxKind.MinusToken));
 }
 // the printed index inside the guarded read `l.get(<index>)` (balanced parentheses), or undefined
-function m17PrintedIndex (printed, l) {
+function printRepeatableIndex (printed, l) {
     const at = printed.lastIndexOf (`${l}.get(`);
     if (at < 0) { return undefined; }
     let depth = 1;
@@ -18645,12 +18645,12 @@ function m17PrintedIndex (printed, l) {
     }
     return undefined;
 }
-function j08MapIdentifier (printer, node) {
+function mapCopyIdentifier (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined || !ts.isIdentifier (value)) { return false; }
     let declared;
     try { declared = printer.javaDeclaredTypeOf?.(value); } catch (e) { return false; }
-    if (declared !== undefined && r77j2Normalize (declared) === JAVA_STRUCTURE_TYPE) { return true; }
+    if (declared !== undefined && condLocalNormalize (declared) === JAVA_STRUCTURE_TYPE) { return true; }
     // slot 1 of a const `[a, p] = this.handleX (..)` whose audited element 1 is a Map (printed `.second()`)
     let binding;
     try { binding = printer.getChecker ().getSymbolAtLocation (value)?.valueDeclaration?.resolve (); } catch (e) { return false; }
@@ -18661,30 +18661,30 @@ function j08MapIdentifier (printer, node) {
         && handleElement1Type (printer, unwrapParens (holder.initializer)) !== undefined;
     return ok;
 }
-function j08MapCopyWrite (printer, right) {
+function mapCopyWrite (printer, right) {
     const value = unwrapParens (right);
-    if (j08MapIdentifier (printer, value)) { return true; }
-    return isThisCall (value) && String (value.expression.name.text) === 'omit' && value.arguments.length >= 2 && j08MapIdentifier (printer, value.arguments[0]) && isBaseDeclaration (printer, value);
+    if (mapCopyIdentifier (printer, value)) { return true; }
+    return isThisCall (value) && String (value.expression.name.text) === 'omit' && value.arguments.length >= 2 && mapCopyIdentifier (printer, value.arguments[0]) && isBaseDeclaration (printer, value);
 }
 // a const copy of a base field declared Map<String, Object> in the BaseExchange.java header
-function j10ConstBaseMapFieldCopy (printer, declaration) {
+function constBaseMapFieldCopy (printer, declaration) {
     const value = unwrapParens (declaration.initializer);
     return value !== undefined && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 && javaBaseMapField (printer, value);
 }
-function j08MapCopyLocal (printer, declaration) {
+function mapCopyLocalType (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
-        || !(j08MapIdentifier (printer, declaration.initializer) || j10ConstBaseMapFieldCopy (printer, declaration))) {
+        || !(mapCopyIdentifier (printer, declaration.initializer) || constBaseMapFieldCopy (printer, declaration))) {
         return false;
     }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
-    return isSafeToNarrow (printer, declaration, String (declaration.name.text), JAVA_STRUCTURE_TYPE, isProFile, { writeOnly: true, ownBinding: true, noCastAssertions: true, writeOk: (right) => j08MapCopyWrite (printer, right) });
+    return isSafeToNarrow (printer, declaration, String (declaration.name.text), JAVA_STRUCTURE_TYPE, isProFile, { writeOnly: true, ownBinding: true, noCastAssertions: true, writeOk: (right) => mapCopyWrite (printer, right) });
 }
 function installJavaMapCopyLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaMapCopyLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    installHeadTypedLocal (printer, JAVA_STRUCTURE_TYPE, (declaration) => j08MapCopyLocal (printer, declaration));
+    installHeadTypedLocal (printer, JAVA_STRUCTURE_TYPE, (declaration) => mapCopyLocalType (printer, declaration));
 }
-function j09EventsParamsType (printer, node) {
+function eventsParamsType (printer, node) {
     const method = node?.parent;
     if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || node.type === undefined
         || !ts.isTypeReferenceNode (node.type) || !ts.isIdentifier (node.type.typeName) || node.type.typeName.text !== 'fetchEventsParams') {
@@ -18709,11 +18709,11 @@ function j09EventsParamsType (printer, node) {
 function installJavaEventsParamsSlots (transpiler) {
     const printer = guardPrinter (transpiler, '_javaEventsParamsSlotsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
-    printer.javaOptionalParameterTypeOf = function (node) { return j09EventsParamsType (printer, node) ?? upstreamType (node); };
+    printer.javaOptionalParameterTypeOf = function (node) { return eventsParamsType (printer, node) ?? upstreamType (node); };
 }
 function installJavaCurrenciesByIdReads (transpiler) {
     const printer = guardPrinter (transpiler, '_javaCurrenciesByIdReadsPatched', 'printCheckerTypedElementAccessRead'); if (!printer) { return; }
-    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
+    wrapHook (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
         const printed = upstreamRead (node);
         const receiver = unwrapParens (node?.expression);
         const key = node?.argumentExpression;
@@ -18725,7 +18725,7 @@ function installJavaCurrenciesByIdReads (transpiler) {
         return `(${m} == null || ${k} == null ? null : ${m}.get(${k}))`;
     });
 }
-function j10SourceExchangeParam (printer, node) {
+function sourceExchangeParam (printer, node) {
     if (node === undefined || !ts.isIdentifier (node) || node.text !== 'sourceExchange') { return false; }
     const declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve ();
     const method = declaration?.parent;
@@ -18735,15 +18735,15 @@ function j10SourceExchangeParam (printer, node) {
 }
 function installJavaSourceExchangeReads (transpiler) {
     const printer = guardPrinter (transpiler, '_javaSourceExchangeReadsPatched', 'printElementAccessExpression'); if (!printer) { return; }
-    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamRead, node, identation) {
+    wrapHook (printer, 'printElementAccessExpression', function (upstreamRead, node, identation) {
         const printed = upstreamRead (node, identation);
         const receiver = unwrapParens (node?.expression);
         const key = node?.argumentExpression;
         try {
             if (!String (printed).startsWith ('Helpers.GetValue(') || key === undefined) { return printed; }
-            if (j10SourceExchangeParam (printer, receiver) && ts.isStringLiteral (key) && key.text === 'id') { return '(sourceExchange == null ? null : sourceExchange.id)'; }
+            if (sourceExchangeParam (printer, receiver) && ts.isStringLiteral (key) && key.text === 'id') { return '(sourceExchange == null ? null : sourceExchange.id)'; }
             if (receiver !== undefined && ts.isPropertyAccessExpression (receiver) && receiver.name.text === 'options'
-                && j10SourceExchangeParam (printer, receiver.expression) && ts.isIdentifier (key) && printer.javaRepeatableOperand (key)) {
+                && sourceExchangeParam (printer, receiver.expression) && ts.isIdentifier (key) && printer.javaRepeatableOperand (key)) {
                 const k = printer.printNode (key, 0);
                 return `(sourceExchange == null || sourceExchange.options == null || !(${k} instanceof String) ? null : sourceExchange.options.get(${k}))`;
             }
@@ -18833,16 +18833,16 @@ function rowAccumulatorOf (printer, node) {
 }
 function patchJavaRowAccumulatorLists (transpiler) {
     const printer = guardPrinter (transpiler, '_javaRowAccumulatorListsPatched', 'printJavaElementWrite'); if (!printer) { return; }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
         const printed = upstreamDecl (node, identation);
         const declaration = node?.declarations?.[0];
         if (node.declarations?.length !== 1 || rowAccumulatorType (printer, declaration) === undefined) { return printed; }
         return `${printer.getIden (identation)}${JAVA_ROW_LIST_TYPE} ${declaration.name.text} = new java.util.ArrayList<java.util.List<Object>>()`;
     });
-    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
+    wrapHook (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         return rowAccumulatorOf (printer, node?.expression?.expression) !== undefined ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
     });
-    wrapPrinter (printer, 'printJavaElementWrite', function (upstreamWrite, node, left, right) {
+    wrapHook (printer, 'printJavaElementWrite', function (upstreamWrite, node, left, right) {
         const row = ts.isElementAccessExpression (left) ? unwrapParens (left.expression) : undefined;
         if (row !== undefined && ts.isElementAccessExpression (row) && rowAccumulatorOf (printer, row.expression) !== undefined) {
             // the row index must print a declared Long or an int counter; an out-of-range row throws either way
@@ -18854,7 +18854,7 @@ function patchJavaRowAccumulatorLists (transpiler) {
         }
         return upstreamWrite (node, left, right);
     });
-    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamRead, node, identation) {
+    wrapHook (printer, 'printElementAccessExpression', function (upstreamRead, node, identation) {
         const printed = upstreamRead (node, identation);
         const row = unwrapParens (node?.expression);
         try {
@@ -19080,7 +19080,7 @@ function installJavaTypedOrderbooksField (transpiler) {
     printer._javaTypedOrderbooksFieldPatched = true;
     const isField = (e) => e !== undefined && ts.isPropertyAccessExpression (e) && e.expression.kind === ts.SyntaxKind.ThisKeyword && e.name.text === 'orderbooks' && javaTypedBaseFieldDeclared (printer, e.name);
     chainPrinterOr (printer, 'javaBaseDeclaredMapCacheField', (expression) => isField (expression));
-    wrapPrinter (printer, 'printJavaElementWrite', function (upstreamWrite, node, left, right) {
+    wrapHook (printer, 'printJavaElementWrite', function (upstreamWrite, node, left, right) {
         const row = ts.isElementAccessExpression (left) ? unwrapParens (left.expression) : undefined;
         if (row !== undefined && ts.isElementAccessExpression (row) && ts.isStringLiteral (left.argumentExpression)
             && isField (unwrapParens (row.expression)) && this.javaStringProvenKey (row.argumentExpression)) {
@@ -19089,9 +19089,9 @@ function installJavaTypedOrderbooksField (transpiler) {
         return upstreamWrite (node, left, right);
     });
 }
-const J13_STRUCTURE_PRODUCERS = new Set ([ 'parseTicker', 'parseWsTicker', 'safeTicker', 'parseOrder', 'parseWsOrder', 'safeOrder', 'parseTrade', 'parseWsTrade', 'safeTrade', 'parseOrderBook' ]);
-function j13StructureWrite (right) { const value = unwrapParens (right); return isThisCall (value) && J13_STRUCTURE_PRODUCERS.has (String (value.expression.name.text)); }
-function j13NullSeedStructureLocal (printer, declaration) {
+const NULL_SEED_STRUCTURE_PRODUCERS = new Set ([ 'parseTicker', 'parseWsTicker', 'safeTicker', 'parseOrder', 'parseWsOrder', 'safeOrder', 'parseTrade', 'parseWsTrade', 'safeTrade', 'parseOrderBook' ]);
+function isNullSeedStructureWrite (right) { const value = unwrapParens (right); return isThisCall (value) && NULL_SEED_STRUCTURE_PRODUCERS.has (String (value.expression.name.text)); }
+function nullSeedStructureLocalType (printer, declaration) {
     const init = unwrapParens (declaration.initializer);
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
@@ -19104,64 +19104,64 @@ function j13NullSeedStructureLocal (printer, declaration) {
         const p = n.parent;
         if (n !== declaration.name && p !== undefined && ts.isBinaryExpression (p) && p.left === n && p.operatorToken.kind === ts.SyntaxKind.EqualsToken
             && printer.getChecker ().getSymbolAtLocation (n) === own) {
-            if (!j13StructureWrite (p.right)) { return false; }
+            if (!isNullSeedStructureWrite (p.right)) { return false; }
             writes++;
         }
     }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
-    return writes > 0 && isSafeToNarrow (printer, declaration, String (declaration.name.text), JAVA_STRUCTURE_TYPE, isProFile, { writeOnly: true, ownBinding: true, noCastAssertions: true, writeOk: (right) => j13StructureWrite (right) });
+    return writes > 0 && isSafeToNarrow (printer, declaration, String (declaration.name.text), JAVA_STRUCTURE_TYPE, isProFile, { writeOnly: true, ownBinding: true, noCastAssertions: true, writeOk: (right) => isNullSeedStructureWrite (right) });
 }
 // HeadIsObject declines a missing initializer; `let x;` prints `Object x = null` when no table answers
-function j13HeadIsObject (printer, declaration, upto) {
-    if (declaration.initializer !== undefined) { return r87j6HeadIsObject (printer, declaration, upto); }
+function nullSeedHeadIsObject (printer, declaration, upto) {
+    if (declaration.initializer !== undefined) { return printerHeadIsObject (printer, declaration, upto); }
     const seen = printer._javaObservedDeclaredTypes?.get (declaration);
-    return r87j6PublishedBefore (printer, declaration, upto) === undefined && (seen === undefined || seen === 'Object');
+    return isPublishedBeforeNode (printer, declaration, upto) === undefined && (seen === undefined || seen === 'Object');
 }
 function installJavaNullSeedStructureLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaNullSeedStructureLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
         let ok;
-        try { ok = (typed.has (declaration) || j13HeadIsObject (printer, declaration, upto)) && j13NullSeedStructureLocal (printer, declaration); } catch (e) { ok = false; }
+        try { ok = (typed.has (declaration) || nullSeedHeadIsObject (printer, declaration, upto)) && nullSeedStructureLocalType (printer, declaration); } catch (e) { ok = false; }
         if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, JAVA_STRUCTURE_TYPE) + printed.slice (marker.length);
+        return printerDeclHead (printer, declaration, identation, JAVA_STRUCTURE_TYPE) + printed.slice (marker.length);
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? JAVA_STRUCTURE_TYPE : undefined));
 }
-const H26J01_ROW_TYPE = 'java.util.List<java.util.Map<String, Object>>';
-const H26J01_OBJECT_ARG_CALLS = new Set ([ 'indexBy' ]);
-const h26j01Decisions = new WeakMap ();
-function h26j01PushIsMap (printer, arg) {
+const MAP_ROW_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
+const MAP_ROW_OBJECT_ARG_CALLS = new Set ([ 'indexBy' ]);
+const mapRowListDecisions = new WeakMap ();
+function mapRowPushIsMap (printer, arg) {
     const value = unwrapParens (arg);
     if (value === undefined) { return false; }
     if (ts.isObjectLiteralExpression (value)) { return true; }
-    const h27 = h27j01PushIsMap (printer, value); if (h27 !== undefined) return h27;
+    const seededRowResult = seededPushIsMap (printer, value); if (seededRowResult !== undefined) return seededRowResult;
     if (!ts.isIdentifier (value) || printer.printNode (value, 0) !== value.text) { return false; }
     const declared = String (printer.javaDeclaredTypeOf (value) ?? '').trim ();
-    if (/^(?:java\.util\.)?Map<String, ?Object>$/.test (declared) || h26j01DeepExtendConst (printer, value) || h42j05ConstMapCall (printer, value)) { return true; }
+    if (/^(?:java\.util\.)?Map<String, ?Object>$/.test (declared) || mapRowDeepExtendConst (printer, value) || isConstMapCall (printer, value)) { return true; }
     const dto = /^(?:io\.github\.ccxt\.types\.)?(\w+)$/.exec (declared)?.[1];
     return dto !== undefined && javaIsTypedMapDto (dto);
 }
 // a const local bound from the base `deepExtend (..)`, which the hand-written Java declares Map<String, Object>
-function h26j01DeepExtendConst (printer, node) {
+function mapRowDeepExtendConst (printer, node) {
     const d = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve ();
     const init = d !== undefined && ts.isVariableDeclaration (d) && (ts.getCombinedNodeFlags (d) & ts.NodeFlags.Const) !== 0 ? unwrapParens (d.initializer) : undefined;
     const member = init !== undefined && isThisCall (init) && init.expression.name.text === 'deepExtend' ? printer.getChecker ().getSymbolAtLocation (init.expression)?.valueDeclaration?.resolve?.() : undefined;
     return member !== undefined && ts.isPropertyDeclaration (member) && /[\\/]base[\\/]Exchange(\.[\w.]+)?\.ts$/.test (member.getSourceFile ().fileName);
 }
-function h26j01UseOk (printer, n) {
+function mapRowListUseOk (printer, n) {
     const parent = n.parent;
     if (ts.isPropertyAccessExpression (parent) && parent.expression === n) {
         if (parent.name.text === 'length') { return true; }
         const call = parent.parent;
         return parent.name.text === 'push' && ts.isCallExpression (call) && call.expression === parent
-            && call.arguments.length === 1 && ts.isExpressionStatement (call.parent) && h26j01PushIsMap (printer, call.arguments[0]);
+            && call.arguments.length === 1 && ts.isExpressionStatement (call.parent) && mapRowPushIsMap (printer, call.arguments[0]);
     }
     if (ts.isElementAccessExpression (parent) && parent.expression === n) {
         const outer = parent.parent;
@@ -19173,15 +19173,15 @@ function h26j01UseOk (printer, n) {
         return printer.javaPrimitiveCounterIndex (parent.argumentExpression);
     }
     // a hand-written base reader declared `(Object a, Object key)` takes the list as is
-    return ts.isCallExpression (parent) && parent.arguments[0] === n && isThisCall (parent) && H26J01_OBJECT_ARG_CALLS.has (parent.expression.name.text);
+    return ts.isCallExpression (parent) && parent.arguments[0] === n && isThisCall (parent) && MAP_ROW_OBJECT_ARG_CALLS.has (parent.expression.name.text);
 }
-function h26j01RowListType (printer, declaration) {
+function mapRowListType (printer, declaration) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name)
         || declaration.type === undefined || (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) === 0
         || typeof printer.javaPrimitiveCounterIndex !== 'function' || typeof printer.javaJsonBoxType !== 'function') {
         return undefined;
     }
-    if (!h26j01Decisions.has (declaration)) {
+    if (!mapRowListDecisions.has (declaration)) {
         let ok = false;
         try {
             const init = unwrapParens (declaration.initializer);
@@ -19190,37 +19190,37 @@ function h26j01RowListType (printer, declaration) {
             const element = checker.isArrayType (type) ? checker.getTypeArguments (type)?.[0] : undefined;
             const scope = enclosingFunction (declaration);
             if (init !== undefined && ts.isArrayLiteralExpression (init) && init.elements.length === 0 && element !== undefined
-                && (printer.javaJsonBoxType (element) || r90j1UnifiedStructureType (checker, element)) && scope !== undefined) {
+                && (printer.javaJsonBoxType (element) || unifiedStructureElementType (checker, element)) && scope !== undefined) {
                 const symbol = checker.getSymbolAtLocation (declaration.name);
                 let pushes = 0;
                 ok = symbol !== undefined;
                 for (const n of identifierIndex (scope).get (declaration.name.text) ?? []) {
                     if (!ok) { break; }
                     if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
-                    ok = enclosingFunction (n) === scope && h26j01UseOk (printer, n);
+                    ok = enclosingFunction (n) === scope && mapRowListUseOk (printer, n);
                     pushes += ts.isPropertyAccessExpression (n.parent) && n.parent.name.text === 'push' ? 1 : 0;
                 }
                 ok = ok && pushes > 0;
             }
         } catch (e) { ok = false; }
-        h26j01Decisions.set (declaration, ok);
+        mapRowListDecisions.set (declaration, ok);
     }
-    return h26j01Decisions.get (declaration) ? H26J01_ROW_TYPE : undefined;
+    return mapRowListDecisions.get (declaration) ? MAP_ROW_LIST_TYPE : undefined;
 }
-function h26j01RowListOf (printer, node) {
+function mapRowListOf (printer, node) {
     const n = unwrapParens (node);
     if (n === undefined || !ts.isIdentifier (n) || printer.printNode (n, 0) !== n.text) { return undefined; }
     const d = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
-    return h26j01RowListType (printer, d) !== undefined ? d : undefined;
+    return mapRowListType (printer, d) !== undefined ? d : undefined;
 }
-const h66ToArrayDictDecisions = new WeakMap ();
-function h66ToArrayDictRowListType (printer, declaration) {
+const toArrayDictDecisions = new WeakMap ();
+function toArrayDictRowListType (printer, declaration) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name)
         || declaration.type === undefined || (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) === 0
         || typeof printer.javaPrimitiveCounterIndex !== 'function' || typeof printer.javaJsonBoxType !== 'function') {
         return undefined;
     }
-    if (!h66ToArrayDictDecisions.has (declaration)) {
+    if (!toArrayDictDecisions.has (declaration)) {
         let ok = false;
         try {
             const init = unwrapParens (declaration.initializer);
@@ -19238,7 +19238,7 @@ function h66ToArrayDictRowListType (printer, declaration) {
                     if (!ok) { break; }
                     if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
                     const isObjReturn = returnIsObject && ts.isReturnStatement (n.parent) && n.parent.expression === n;
-                    ok = enclosingFunction (n) === scope && (isObjReturn || h26j01UseOk (printer, n));
+                    ok = enclosingFunction (n) === scope && (isObjReturn || mapRowListUseOk (printer, n));
                     if (ts.isElementAccessExpression (n.parent) && n.parent.expression === n && ts.isElementAccessExpression (n.parent.parent) && n.parent.parent.expression === n.parent) {
                         nestedReads++;
                     }
@@ -19246,38 +19246,38 @@ function h66ToArrayDictRowListType (printer, declaration) {
                 ok = ok && nestedReads > 0;
             }
         } catch (e) { ok = false; }
-        h66ToArrayDictDecisions.set (declaration, ok);
+        toArrayDictDecisions.set (declaration, ok);
     }
-    return h66ToArrayDictDecisions.get (declaration) ? H26J01_ROW_TYPE : undefined;
+    return toArrayDictDecisions.get (declaration) ? MAP_ROW_LIST_TYPE : undefined;
 }
-function installJavaH26j01MapRowLists (transpiler) {
+function installJavaMapRowLists (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH26j01MapRowListsPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
-    publishJavaDeclaredLocalTypes (printer, (declaration) => h26j01RowListType (printer, declaration) ?? h66ToArrayDictRowListType (printer, declaration));
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    publishJavaDeclaredLocalTypes (printer, (declaration) => mapRowListType (printer, declaration) ?? toArrayDictRowListType (printer, declaration));
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         const iden = printer.getIden (identation);
         const name = printer.printNode (declaration.name, 0);
-        if (h26j01RowListType (printer, declaration) !== undefined) { return `${iden}${H26J01_ROW_TYPE} ${name} = new java.util.ArrayList<java.util.Map<String, Object>>()`; }
-        if (h66ToArrayDictRowListType (printer, declaration) !== undefined) { return `${iden}${H26J01_ROW_TYPE} ${name} = ${printer.printNode (declaration.initializer, 0).trim ()}`; }
+        if (mapRowListType (printer, declaration) !== undefined) { return `${iden}${MAP_ROW_LIST_TYPE} ${name} = new java.util.ArrayList<java.util.Map<String, Object>>()`; }
+        if (toArrayDictRowListType (printer, declaration) !== undefined) { return `${iden}${MAP_ROW_LIST_TYPE} ${name} = ${printer.printNode (declaration.initializer, 0).trim ()}`; }
         // `const x = xs[i]` over such a list: the guarded `xs.get(i)` is statically the Map element
         const read = unwrapParens (declaration.initializer);
-        if (read === undefined || !ts.isElementAccessExpression (read) || h26j01RowListOf (printer, read.expression) === undefined) { return printed; }
+        if (read === undefined || !ts.isElementAccessExpression (read) || mapRowListOf (printer, read.expression) === undefined) { return printed; }
         for (const head of [ `${iden}java.util.Map<String, Object> ${name} = (java.util.Map<String, Object>) `, `${iden}${printer.VAR_TOKEN} ${name} = ` ]) {
             if (printed.startsWith (head)) { return `${iden}java.util.Map<String, Object> ${name} = ` + printed.slice (head.length); }
         }
         return printed;
     });
-    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
-        return h26j01RowListOf (printer, node?.expression?.expression) !== undefined ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
+    wrapHook (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
+        return mapRowListOf (printer, node?.expression?.expression) !== undefined ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
     });
 }
-function j3j6UnwrapShapeAssertion (printer, value, family) {
-    if (value === undefined || !ts.isAsExpression (value) || !j6TsShapeIs (printer, value.type, family)) { return value; }
+function unwrapShapeAssertion (printer, value, family) {
+    if (value === undefined || !ts.isAsExpression (value) || !mapReaderTsShapeIs (printer, value.type, family)) { return value; }
     return unwrapParens (value.expression);
 }
-function j3j6MapOverloadCall (printer, node, family) {
+function isMapOverloadCall (printer, node, family) {
     const value = unwrapParens (node);
     if (family !== 'map' || value === undefined || !ts.isAsExpression (value)) { return false; }
     const call = unwrapParens (value.expression);
@@ -19286,7 +19286,7 @@ function j3j6MapOverloadCall (printer, node, family) {
     const declared = String (printer.javaDeclaredTypeOf (last) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '');
     return declared === 'Map<String,Object>' && printer.printNode (last, 0) === last.text;
 }
-function h27j01PushIsMap (printer, value) {
+function seededPushIsMap (printer, value) {
     if (!isThisCall (value)) { return undefined; }
     try {
         const d = printer.getChecker ().getResolvedSignature (value)?.declaration?.resolve?.();
@@ -19296,13 +19296,13 @@ function h27j01PushIsMap (printer, value) {
         return printed === 'Map<String,Object>' || (printed === 'Object' && typeof printer.javaNativeReturnType === 'function' && norm (printer.javaNativeReturnType (d)) === 'Map<String,Object>');
     } catch (e) { return false; }
 }
-function h42j05ConstMapCall (printer, node) {
+function isConstMapCall (printer, node) {
     try {
         const d = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve ();
         if (d === undefined || !ts.isVariableDeclaration (d) || (ts.getCombinedNodeFlags (d) & ts.NodeFlags.Const) === 0) { return false; }
         const init = unwrapParens (d.initializer);
         if (init === undefined || !isThisCall (init)) { return false; }
-        if (h27j01PushIsMap (printer, init) === true) { return true; }
+        if (seededPushIsMap (printer, init) === true) { return true; }
         const m = printer.getChecker ().getResolvedSignature (init)?.declaration?.resolve?.();
         if (m === undefined || !ts.isMethodDeclaration (m) || m.body === undefined || (typeof printer.isAsyncFunction === 'function' && printer.isAsyncFunction (m))) { return false; }
         const dto = /^(?:io\.github\.ccxt\.types\.)?(\w+)$/.exec (String (printer.printFunctionType (m) ?? '').trim ())?.[1];
@@ -19310,64 +19310,64 @@ function h42j05ConstMapCall (printer, node) {
     } catch (e) { return false; }
 }
 // a base `this.precisionFromString (..)` write: hand-written `int`, autoboxed to a non-null Integer
-function h27j02IntProducerWrite (printer, node) {
+function isIntProducerWrite (printer, node) {
     return (node !== undefined && ts.isCallExpression (node) && isThisCall (node) && node.expression.name.text === 'precisionFromString' && javaBaseProducerType (printer, node) === 'Integer') ? 'Integer' : undefined;
 }
 // every non-literal write is `x = this.sum (x, <proven non-null long>)`: printed as the native long add
-function h27j02NativeSelfSums (printer, declaration) {
+function nativeSelfSumSet (printer, declaration) {
     const checker = printer.getChecker ();
     let seen = 0;
     for (const n of identifierIndex (enclosingFunction (declaration)).get (declaration.name.text) ?? []) {
         const parent = n.parent;
         if (n === declaration.name || !ts.isBinaryExpression (parent) || parent.left !== n || parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { continue; }
-        if (r87j3IntLiteral (parent.right)) { continue; }
-        const call = r87j3BaseSum (printer, parent.right);
+        if (sumCounterIntLiteral (parent.right)) { continue; }
+        const call = sumCounterBaseSum (printer, parent.right);
         if (call === undefined) { return false; }
         const self = call.arguments.filter ((a) => ts.isIdentifier (unwrapParens (a)) && checker.getSymbolAtLocation (unwrapParens (a))?.valueDeclaration?.resolve () === declaration);
         const other = call.arguments.find ((a) => !self.includes (a));
-        if (self.length !== 1 || other === undefined || r90j3LongOperand (printer, other) === undefined) { return false; }
+        if (self.length !== 1 || other === undefined || nativeSumLongOperand (printer, other) === undefined) { return false; }
         seen++;
     }
     return seen > 0;
 }
-const H28J01_FIELD_COPY = /^new java\.util\.ArrayList<Object>\(((?:this|[A-Za-z_$][\w$]*)\.[A-Za-z_$][\w$]*)\.keySet\(\)\)(;?\s*)$/;
-const H28J01_GUARDED_COPY = /^\((this\.[A-Za-z_$][\w$]*) == null \? new java\.util\.ArrayList<Object>\(\) : new java\.util\.ArrayList<Object>\(\1\.keySet\(\)\)\)(;?\s*)$/;
-function h28j01KeysCopy (text) {
+const FIELD_KEYS_COPY_MAP = /^new java\.util\.ArrayList<Object>\(((?:this|[A-Za-z_$][\w$]*)\.[A-Za-z_$][\w$]*)\.keySet\(\)\)(;?\s*)$/;
+const FIELD_KEYS_GUARDED_COPY_MAP = /^\((this\.[A-Za-z_$][\w$]*) == null \? new java\.util\.ArrayList<Object>\(\) : new java\.util\.ArrayList<Object>\(\1\.keySet\(\)\)\)(;?\s*)$/;
+function fieldKeysCopyType (text) {
     if (typeof text !== 'string') { return undefined; }
-    const field = H28J01_FIELD_COPY.exec (text);
+    const field = FIELD_KEYS_COPY_MAP.exec (text);
     if (field !== null) { return `new java.util.ArrayList<String>(${field[1]}.keySet())${field[2]}`; }
-    const guarded = H28J01_GUARDED_COPY.exec (text);
+    const guarded = FIELD_KEYS_GUARDED_COPY_MAP.exec (text);
     return guarded === null ? undefined : `(${guarded[1]} == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<String>(${guarded[1]}.keySet()))${guarded[2]}`;
 }
-const H29J01_MAP_FIELDS = new Set ([ 'currencies', 'events' ]);
-function h29j01FieldKeysInit (declaration) {
+const FIELD_KEYS_MAP_FIELDS = new Set ([ 'currencies', 'events' ]);
+function isFieldKeysInit (declaration) {
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !ts.isCallExpression (init) || init.arguments.length !== 1 || !ts.isPropertyAccessExpression (init.expression)
         || init.expression.name.text !== 'keys' || !ts.isIdentifier (init.expression.expression) || init.expression.expression.text !== 'Object') {
         return undefined;
     }
     const field = thisPropName (unwrapParens (init.arguments[0]));
-    return H29J01_MAP_FIELDS.has (field) ? field : undefined;
+    return FIELD_KEYS_MAP_FIELDS.has (field) ? field : undefined;
 }
-function h29j01FieldKeysCopy (declaration, text) {
-    const field = h29j01FieldKeysInit (declaration);
+function fieldKeysLocalCopy (declaration, text) {
+    const field = isFieldKeysInit (declaration);
     const m = field === undefined ? null
         : new RegExp (`^(?:Helpers\\.objectKeys\\(this\\.${field}\\)|\\(this\\.${field} == null \\? new (?:java\\.util\\.)?ArrayList<Object>\\(\\) : new (?:java\\.util\\.)?ArrayList<Object>\\(this\\.${field}\\.keySet\\(\\)\\)\\))(;?\\s*)$`).exec (text);
     return m === null ? undefined : `(this.${field} == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<String>(this.${field}.keySet()))${m[1]}`;
 }
 // the base printer also emits the unqualified `List<Object>` head for these locals
-function h29j01BareListHead (printed, iden, name) { const head = `${iden}List<Object> ${name} = `; return { at: printed.lastIndexOf (head), head }; }
-function h28j02IntConstOperand (printer, n, target, constLocals) {
-    if (!constLocals || !ts.isVariableDeclarationList (target.parent) || (target.parent.flags & ts.NodeFlags.Const) === 0 || target.initializer === undefined || !(r87j3IntLiteral (target.initializer) || r87j3LengthConst (printer, n))) return undefined;
+function isBareListHead (printed, iden, name) { const head = `${iden}List<Object> ${name} = `; return { at: printed.lastIndexOf (head), head }; }
+function isIntConstOperand (printer, n, target, constLocals) {
+    if (!constLocals || !ts.isVariableDeclarationList (target.parent) || (target.parent.flags & ts.NodeFlags.Const) === 0 || target.initializer === undefined || !(sumCounterIntLiteral (target.initializer) || sumCounterLengthConst (printer, n))) return undefined;
     let declared;
     try { declared = String (printer.javaDeclaredTypeOfDeclaration?.(target) ?? '').trim (); } catch (e) { declared = ''; }
     return (declared === 'Integer' || declared === '') ? `${n.text}.longValue()` : undefined;
 }
-function h28j02WholeConst (printer, n, target) {
+function isWholeNumberConst (printer, n, target) {
     return target !== undefined && ts.isVariableDeclaration (target) && ts.isVariableDeclarationList (target.parent)
-        && (target.parent.flags & ts.NodeFlags.Const) !== 0 && (r87j3IntLiteral (target.initializer) || r87j3LengthConst (printer, n));
+        && (target.parent.flags & ts.NodeFlags.Const) !== 0 && (sumCounterIntLiteral (target.initializer) || sumCounterLengthConst (printer, n));
 }
-function h28j03FrameParam (param, depth) {
+function isFrameMapParam (param, depth) {
     const method = param.parent;
     if (method.name.text !== 'handleMessage' || method.parameters.indexOf (param) !== 1 || method.parameters.length !== 2 || !/[\\/]ts[\\/]src[\\/]pro[\\/]\w+\.ts$/.test (method.getSourceFile ().fileName)) return undefined;
     const routed = (call) => {
@@ -19382,9 +19382,9 @@ function h28j03FrameParam (param, depth) {
         const returns = [];
         const walk = (n) => { if (ts.isFunctionLike (n) && n !== fn) { return; } if (ts.isReturnStatement (n)) { returns.push (n.expression); } n.forEachChild (walk); };
         fn?.body?.forEachChild (walk);
-        return returns.length > 0 && returns.every ((r) => r !== undefined && j02Plain ({ checker: undefined, scope: fn }, r, depth + 1));
+        return returns.length > 0 && returns.every ((r) => r !== undefined && isPlainExpr ({ checker: undefined, scope: fn }, r, depth + 1));
     };
-    for (const call of j02Callers ().calls.get ('handleMessage') ?? []) {
+    for (const call of plainExprCallers ().calls.get ('handleMessage') ?? []) {
         const scope = enclosingFunction (call);
         const arg = call.arguments[1];
         const own = javaFreshMapUnwrap (arg);
@@ -19393,17 +19393,17 @@ function h28j03FrameParam (param, depth) {
             && !identifierIndex (scope.body).get (own.text)?.some ((n) => ts.isBinaryExpression (n.parent) && n.parent.left === n))) {
             continue; // routeMessage itself, or a handler forwarding its own (never reassigned) frame
         }
-        if (arg === undefined || call.arguments.some ((a) => ts.isSpreadElement (a)) || scope === undefined || !(j02Plain ({ checker: undefined, scope }, arg, depth + 1) || localPlain (arg))) { return false; }
+        if (arg === undefined || call.arguments.some ((a) => ts.isSpreadElement (a)) || scope === undefined || !(isPlainExpr ({ checker: undefined, scope }, arg, depth + 1) || localPlain (arg))) { return false; }
     }
     return true;
 }
-function h28j04SafeDictMapWrite (printer, value, name) {
+function isSafeDictMapWrite (printer, value, name) {
     if (name === 'safeDict2' && javaSafeDict2MapOverload (printer, value)) { return { type: JAVA_STRUCTURE_TYPE, cast: '' }; }
     if (name !== 'safeDict') { return undefined; }
     const local = safeDictLocalType (printer, value, name);
     return local !== undefined && local.cast === undefined ? { type: JAVA_STRUCTURE_TYPE, cast: '' } : undefined;
 }
-function h29j02UnboxedChainKind (ctx, e, nn) {
+function unboxedChainKind (ctx, e, nn) {
     const chain = javaPrimitiveOperands (e);
     if (chain === undefined) return undefined;
     const pti = (o) => { const x = longLimitStrip (o); const m = /^((?:\w+\.)?this\.parseToInt)\(/.exec (x); const args = m === null ? undefined : longLimitCallArgs (x, m[1]); return args !== undefined && args.length === 1; };
@@ -19411,7 +19411,7 @@ function h29j02UnboxedChainKind (ctx, e, nn) {
     return javaWidestKind (chain.operands.map ((o) => (pti (o) ? 'long' : javaPrimitiveKind (ctx, o, nn))));
 }
 // `if (Objects.equals(x, null)) { continue; | break; }` earlier in the same block also leaves x non-null below it
-function h29j02LoopExitGuards (lines, from, j, out, guardHolds) {
+function hasLoopExitGuards (lines, from, j, out, guardHolds) {
     const ij = javaLineIndent (lines[j]);
     for (let g = j - 1; g > from; g--) {
         const m = /^(\s*)if \((.*)\)$/.exec (lines[g]);
@@ -19422,7 +19422,7 @@ function h29j02LoopExitGuards (lines, from, j, out, guardHolds) {
         if (scoped) for (const x of javaGuardNames (m[2], true)) if (guardHolds (x, g, j)) out.add (x);
     }
 }
-function h29j03SnapshotIndex (checker, receiver, index, write) {
+function snapshotListIndex (checker, receiver, index, write) {
     try {
         const symbol = checker.getSymbolAtLocation (receiver);
         const declaration = symbol?.valueDeclaration?.resolve ();
@@ -19435,8 +19435,8 @@ function h29j03SnapshotIndex (checker, receiver, index, write) {
         const bound = cond !== undefined && ts.isBinaryExpression (cond) && ts.isIdentifier (javaFreshMapUnwrap (cond.right))
             ? checker.getSymbolAtLocation (javaFreshMapUnwrap (cond.right))?.valueDeclaration?.resolve () : undefined;
         if (bound === undefined || !ts.isVariableDeclaration (bound) || enclosingFunction (bound) !== home
-            || (ts.getCombinedNodeFlags (bound) & ts.NodeFlags.Const) === 0 || !j02IsLength (checker, bound.initializer, symbol)
-            || bound.getStart () > loop.getStart () || !j02LoopCounter (checker, counter, symbol, write)) {
+            || (ts.getCombinedNodeFlags (bound) & ts.NodeFlags.Const) === 0 || !isListLengthExpr (checker, bound.initializer, symbol)
+            || bound.getStart () > loop.getStart () || !isBoundedLoopCounter (checker, counter, symbol, write)) {
             return undefined;
         }
         // reassignments: plain `xs = ..` statements ending before the snapshot, never in a nested function
@@ -19474,15 +19474,15 @@ function h29j03SnapshotIndex (checker, receiver, index, write) {
     } catch (e) { return undefined; }
 }
 // the receiver must already print List<Object>: an Object-declared local would need a read-site cast
-function h29j03ListSet (checker, node, receiver, key, keyType, declared, printedKey, value) {
+function isSnapshotListSet (checker, node, receiver, key, keyType, declared, printedKey, value) {
     if ((keyType.flags & ts.TypeFlags.NumberLike) === 0 || !/^(java\.util\.)?(List|ArrayList)<Object>$/.test (declared)
         || !ts.isIdentifier (key) || !checker.isArrayType (checker.getTypeAtLocation (receiver))
-        || h29j03SnapshotIndex (checker, receiver, key, node) !== true) {
+        || snapshotListIndex (checker, receiver, key, node) !== true) {
         return undefined;
     }
     return `${receiver.text}.set((int) (long) (${printedKey}), ${value})`;
 }
-function h30j02SafeIntegerLiteralDefault (e) {
+function isSafeIntegerLiteralDefault (e) {
     const { masked } = javaMaskedText (e);
     const safe = /^this\.(safeInteger|safeInteger2|safeIntegerN)\(/.exec (masked);
     if (safe === null) return false;
@@ -19491,9 +19491,9 @@ function h30j02SafeIntegerLiteralDefault (e) {
     return args !== undefined && args.length === min && /^-?\d+L?$/.test (args[min - 1]);
 }
 // base sinks declared `List<Object>|Map name (Object x, ..)` in BaseExchange.java with no overload or venue override
-const H30J07_OBJECT_LIST_SINKS = new Set ([ 'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterByArrayPositions', 'indexBy' ]);
+const OBJECT_LIST_SINKS = new Set ([ 'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterByArrayPositions', 'indexBy' ]);
 // a const result local whose every use is argument 0 of such a sink: the List value reaches an Object slot unchanged
-function h30j07FeedsObjectListSink (printer, call) {
+function feedsObjectListSink (printer, call) {
     const declaration = call.parent;
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || declaration.initializer !== call
         || !ts.isIdentifier (declaration.name) || !ts.isVariableDeclarationList (declaration.parent)
@@ -19509,7 +19509,7 @@ function h30j07FeedsObjectListSink (printer, call) {
             if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
             const parent = n.parent;
             if (parent === undefined || !ts.isCallExpression (parent) || parent.arguments[0] !== n || !isThisCall (parent)
-                || !H30J07_OBJECT_LIST_SINKS.has (parent.expression.name.text)
+                || !OBJECT_LIST_SINKS.has (parent.expression.name.text)
                 || !resolvesToMethodNamed (printer, parent, parent.expression.name.text)) {
                 return false;
             }
@@ -19598,7 +19598,7 @@ export function javaBaseMapCallReturnTable () {
 export function javaSetBaseMapCallReturnTable (table) { if (table !== undefined) { javaBaseMapCallReturnsTable = table; } }
 function installJavaBaseMapCallReturns (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBaseMapCallReturnsPatched', 'javaNativeReturnType'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaNativeReturnType', function (upstream, node) {
+    wrapHook (printer, 'javaNativeReturnType', function (upstream, node) {
         const own = upstream (node);
         if (own !== undefined || node === undefined || node.kind !== ts.SyntaxKind.MethodDeclaration || node.body === undefined || !ts.isIdentifier (node.name)) { return own; }
         const rel = path.relative (JAVA_FRESH_MAP_TS_ROOT, path.resolve (node.getSourceFile ().fileName)).replace (/\\/g, '/').replace (/\.ts$/, '');
@@ -19614,7 +19614,7 @@ function javaBaseMapReturnSite (printer, node) {
 }
 function installJavaBaseMapReturnSites (transpiler) {
     const printer = guardPrinter (transpiler, '_javaBaseMapReturnSitesPatched', 'javaExpressionPrintsType'); if (!printer) { return; }
-    wrapPrinter (printer, 'javaExpressionPrintsType', function (upstream, expression, target) {
+    wrapHook (printer, 'javaExpressionPrintsType', function (upstream, expression, target) {
         if (upstream (expression, target)) { return true; }
         if (target !== JAVA_STRUCTURE_TYPE) { return false; }
         const node = printer.javaUnwrapReturnExpression (expression);
@@ -19628,9 +19628,9 @@ function installJavaBaseMapReturnSites (transpiler) {
     });
 }
 // base sinks whose Java parameter 0 is `Object` (indexBy is a field alias, so it never resolves to a method)
-const H50J36_OBJECT_SINKS = new Set ([ 'indexBy', 'filterByArrayTickers' ]);
+const BASE_OBJECT_SINKS = new Set ([ 'indexBy', 'filterByArrayTickers' ]);
 // a const result local whose every use is argument 0 of such a sink: the typed value reaches an Object slot unchanged
-function h50j36FeedsBaseObjectSink (printer, call) {
+function feedsBaseObjectSink (printer, call) {
     const declaration = call.parent;
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || declaration.initializer !== call
         || !ts.isIdentifier (declaration.name) || !ts.isVariableDeclarationList (declaration.parent)
@@ -19645,7 +19645,7 @@ function h50j36FeedsBaseObjectSink (printer, call) {
         for (const n of (scope === undefined ? [] : identifierIndex (scope).get (declaration.name.text) ?? [])) {
             if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
             const parent = n.parent;
-            if (parent === undefined || !ts.isCallExpression (parent) || parent.arguments[0] !== n || !isThisCall (parent) || !H50J36_OBJECT_SINKS.has (parent.expression.name.text)) { return false; }
+            if (parent === undefined || !ts.isCallExpression (parent) || parent.arguments[0] !== n || !isThisCall (parent) || !BASE_OBJECT_SINKS.has (parent.expression.name.text)) { return false; }
             const member = checker.getSymbolAtLocation (parent.expression)?.valueDeclaration?.resolve ();
             if (member === undefined || !BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) || javaRedeclaredByDescendant (member)) { return false; }
             uses++;
@@ -19653,8 +19653,8 @@ function h50j36FeedsBaseObjectSink (printer, call) {
         return uses > 0;
     } catch (e) { return false; }
 }
-const H131J03_TEST_FILE = /(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/].*\.ts$/;
-const H131J03_PARAM_TYPES = {
+const BASE_TEST_TEST_FILE = /(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/].*\.ts$/;
+const BASE_TEST_PARAM_TYPES = {
     'tests.ts': { init: { methodArgv: 'String' }, initInner: { methodArgv: 'String' }, checkIfSpecificTestIsChosen: { methodArgv: 'String' } },
     'test.fetchOHLCV.ts': { helperFetchOHLCVChecker: { since: 'Long', limit: 'Long' } },
     'test.createOrder.ts': {
@@ -19663,23 +19663,23 @@ const H131J03_PARAM_TYPES = {
         tcoGetMinimumAmountForLimitPrice: { price: 'Double', predefinedAmount: 'Double' },
     },
 };
-const H131J03_RETURN_TYPES = {
+const BASE_TEST_RETURN_TYPES = {
     'tests.ts': { getTestSymbol: 'String', getValidSymbol: 'String' },
     'test.sharedMethods.ts': { fetchBestBidAsk: 'java.util.concurrent.CompletableFuture<java.util.List<Double>>' },
     'test.createOrder.ts': { tcoMininumAmount: 'Double', tcoMininumCost: 'Double', tcoGetMinimumAmountForLimitPrice: 'Double' },
 };
-function h131j03FileBase (node) {
+function baseTestFileBase (node) {
     const f = String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
-    if (!H131J03_TEST_FILE.test (f)) { return undefined; }
+    if (!BASE_TEST_TEST_FILE.test (f)) { return undefined; }
     return path.basename (f);
 }
-function h131j03ExchangeCallName (node) {
+function baseTestExchangeCallName (node) {
     const n = unwrapNumericExpression (node);
     if (n === undefined || !ts.isCallExpression (n) || !ts.isPropertyAccessExpression (n.expression)) { return undefined; }
     if (!ts.isIdentifier (n.expression.expression) || n.expression.expression.text !== 'exchange') { return undefined; }
     return String (n.expression.name.text);
 }
-function h131j03LocalWrites (scope, name, decl) {
+function baseTestLocalWrites (scope, name, decl) {
     const writes = [];
     for (const n of identifierIndex (scope).get (name) ?? []) {
         if (n === decl.name) { continue; }
@@ -19692,12 +19692,12 @@ function h131j03LocalWrites (scope, name, decl) {
     }
     return writes;
 }
-function h131j03ExprKind (printer, expr, typed, seen = new Set (), selfDecl = undefined, selfKind = undefined) {
+function baseTestExprKind (printer, expr, typed, seen = new Set (), selfDecl = undefined, selfKind = undefined) {
     const u = unwrapNumericExpression (expr);
     if (u === undefined) { return undefined; }
     if (u.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (u) && u.text === 'undefined')) { return 'null'; }
     if (ts.isNumericLiteral (u)) { return /[.eE]/.test (u.text) ? 'Double' : 'intlit'; }
-    const exCall = h131j03ExchangeCallName (u);
+    const exCall = baseTestExchangeCallName (u);
     if (exCall === 'safeNumber') { return 'Double'; }
     if (exCall === 'safeInteger' || exCall === 'milliseconds' || exCall === 'seconds') { return 'Long'; }
     if (exCall === 'safeString') { return 'String'; }
@@ -19721,8 +19721,8 @@ function h131j03ExprKind (printer, expr, typed, seen = new Set (), selfDecl = un
         if (k === 'double') { return 'Double'; }
         if (k === 'long') { return 'Long'; }
         if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken) {
-            const lk = h131j03ExprKind (printer, u.left, typed, seen, selfDecl, selfKind);
-            const rk = h131j03ExprKind (printer, u.right, typed, seen, selfDecl, selfKind);
+            const lk = baseTestExprKind (printer, u.left, typed, seen, selfDecl, selfKind);
+            const rk = baseTestExprKind (printer, u.right, typed, seen, selfDecl, selfKind);
             const isNum = (x) => x === 'Double' || x === 'Long' || x === 'long' || x === 'intlit';
             if (isNum (lk) && isNum (rk)) {
                 if (op === ts.SyntaxKind.SlashToken || lk === 'Double' || rk === 'Double') { return 'Double'; }
@@ -19731,8 +19731,8 @@ function h131j03ExprKind (printer, expr, typed, seen = new Set (), selfDecl = un
         }
     }
     if (ts.isConditionalExpression (u)) {
-        const t = h131j03ExprKind (printer, u.whenTrue, typed, seen, selfDecl, selfKind);
-        const f = h131j03ExprKind (printer, u.whenFalse, typed, seen, selfDecl, selfKind);
+        const t = baseTestExprKind (printer, u.whenTrue, typed, seen, selfDecl, selfKind);
+        const f = baseTestExprKind (printer, u.whenFalse, typed, seen, selfDecl, selfKind);
         if (t !== undefined && t === f && t !== 'null') { return t; }
     }
     if (ts.isIdentifier (u)) {
@@ -19744,13 +19744,13 @@ function h131j03ExprKind (printer, expr, typed, seen = new Set (), selfDecl = un
             if (known === 'Double' || known === 'Long' || known === 'String' || known === 'long') { return known; }
             if (ts.isVariableDeclaration (d) && d.initializer !== undefined && !seen.has (d)) {
                 seen.add (d);
-                return h131j03ExprKind (printer, d.initializer, typed, seen, selfDecl, selfKind);
+                return baseTestExprKind (printer, d.initializer, typed, seen, selfDecl, selfKind);
             }
         } catch (e) { /* ignore */ }
     }
     return undefined;
 }
-function h131j03ArrayElemType (printer, init) {
+function baseTestArrayElemType (printer, init) {
     if (init === undefined || !ts.isArrayLiteralExpression (init) || init.elements.length === 0) { return undefined; }
     let hasLong = false;
     for (const el of init.elements) {
@@ -19762,13 +19762,13 @@ function h131j03ArrayElemType (printer, init) {
     }
     return hasLong ? 'Long' : undefined;
 }
-function h131j03LocalType (printer, declaration, typed) {
-    const base = h131j03FileBase (declaration);
+function baseTestLocalType (printer, declaration, typed) {
+    const base = baseTestFileBase (declaration);
     if (base === undefined || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return undefined; }
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return undefined; }
     const name = declaration.name.text;
-    const writes = h131j03LocalWrites (scope, name, declaration);
+    const writes = baseTestLocalWrites (scope, name, declaration);
     if (writes === undefined) { return undefined; }
     const init = unwrapNumericExpression (declaration.initializer);
     // native split into List<String> when the receiver is a guarded String
@@ -19792,24 +19792,24 @@ function h131j03LocalType (printer, declaration, typed) {
     }
     // test.fetchOHLCV: `sinceArray` / `limitsArray` of Long|null
     if (base === 'test.fetchOHLCV.ts' && writes.length === 0) {
-        const elem = h131j03ArrayElemType (printer, init);
+        const elem = baseTestArrayElemType (printer, init);
         if (elem === 'Long') { return { type: 'java.util.List<Long>', longList: true }; }
     }
-    const initKind = h131j03ExprKind (printer, init, typed, new Set ([ declaration ]));
-    if (initKind === 'String' && writes.every ((w) => { const k = h131j03ExprKind (printer, w, typed, new Set ([ declaration ])); return k === 'String' || k === 'null'; })) {
+    const initKind = baseTestExprKind (printer, init, typed, new Set ([ declaration ]));
+    if (initKind === 'String' && writes.every ((w) => { const k = baseTestExprKind (printer, w, typed, new Set ([ declaration ])); return k === 'String' || k === 'null'; })) {
         return { type: 'String' };
     }
-    if (initKind === 'long' && writes.length === 0 && h131j03ExchangeCallName (init) === 'parseTimeframe') {
+    if (initKind === 'long' && writes.length === 0 && baseTestExchangeCallName (init) === 'parseTimeframe') {
         return { type: 'long' };
     }
-    if (initKind === 'Long' && writes.every ((w) => { const k = h131j03ExprKind (printer, w, typed, new Set ([ declaration ]), declaration, 'Long'); return k === 'Long' || k === 'null'; })) {
+    if (initKind === 'Long' && writes.every ((w) => { const k = baseTestExprKind (printer, w, typed, new Set ([ declaration ]), declaration, 'Long'); return k === 'Long' || k === 'null'; })) {
         return { type: 'Long' };
     }
-    if (initKind === 'Double' && writes.every ((w) => { const k = h131j03ExprKind (printer, w, typed, new Set ([ declaration ]), declaration, 'Double'); return k === 'Double' || k === 'null'; })) {
+    if (initKind === 'Double' && writes.every ((w) => { const k = baseTestExprKind (printer, w, typed, new Set ([ declaration ]), declaration, 'Double'); return k === 'Double' || k === 'null'; })) {
         return { type: 'Double' };
     }
     if ((initKind === 'null' || initKind === 'intlit') && writes.length > 0) {
-        const kinds = writes.map ((w) => h131j03ExprKind (printer, w, typed, new Set ([ declaration ])));
+        const kinds = writes.map ((w) => baseTestExprKind (printer, w, typed, new Set ([ declaration ])));
         if (kinds.every ((k) => k === 'Double' || k === 'null') && kinds.includes ('Double')) {
             return { type: 'Double', zeroToDouble: initKind === 'intlit' };
         }
@@ -19819,32 +19819,32 @@ function h131j03LocalType (printer, declaration, typed) {
     }
     return undefined;
 }
-function installJavaH131J03TestTypes (transpiler) {
+function installJavaBaseTestTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH131J03Patched'); if (!printer) { return; }
     const typed = new WeakMap ();
     const paramTypeFor = (node) => {
-        const base = h131j03FileBase (node);
+        const base = baseTestFileBase (node);
         if (base === undefined || !ts.isParameterDeclaration (node) || !ts.isIdentifier (node.name)) { return undefined; }
         const fn = node.parent;
         const fnName = (fn && (ts.isFunctionDeclaration (fn) || ts.isMethodDeclaration (fn)) && ts.isIdentifier (fn.name)) ? fn.name.text : undefined;
-        return fnName === undefined ? undefined : H131J03_PARAM_TYPES[base]?.[fnName]?.[node.name.text];
+        return fnName === undefined ? undefined : BASE_TEST_PARAM_TYPES[base]?.[fnName]?.[node.name.text];
     };
-    wrapPrinter (printer, 'printParameterType', function (prevParamType, node) {
+    wrapHook (printer, 'printParameterType', function (prevParamType, node) {
         const t = paramTypeFor (node);
         return t !== undefined ? t : prevParamType (node);
     });
-    wrapPrinter (printer, 'javaOptionalParameterType', function (prevOptParamType, node) {
+    wrapHook (printer, 'javaOptionalParameterType', function (prevOptParamType, node) {
         const t = paramTypeFor (node);
         return t !== undefined ? t : prevOptParamType (node);
     });
-    wrapPrinter (printer, 'printFunctionType', function (prevFnType, node) {
-        const base = h131j03FileBase (node);
+    wrapHook (printer, 'printFunctionType', function (prevFnType, node) {
+        const base = baseTestFileBase (node);
         const fnName = (base !== undefined && node !== undefined && (ts.isFunctionDeclaration (node) || ts.isMethodDeclaration (node)) && ts.isIdentifier (node.name)) ? node.name.text : undefined;
-        const t = fnName === undefined ? undefined : H131J03_RETURN_TYPES[base]?.[fnName];
+        const t = fnName === undefined ? undefined : BASE_TEST_RETURN_TYPES[base]?.[fnName];
         return t !== undefined ? t : prevFnType (node);
     });
-    wrapPrinter (printer, 'printArrayLiteralExpression', function (prevArrayLit, node, identation) {
-        const base = h131j03FileBase (node);
+    wrapHook (printer, 'printArrayLiteralExpression', function (prevArrayLit, node, identation) {
+        const base = baseTestFileBase (node);
         if (base === 'test.sharedMethods.ts' && node.elements.length === 2 && node.elements.every ((e) => ts.isIdentifier (e))) {
             const fn = enclosingFunction (node);
             if (fn && ts.isFunctionDeclaration (fn) && fn.name?.text === 'fetchBestBidAsk') {
@@ -19852,7 +19852,7 @@ function installJavaH131J03TestTypes (transpiler) {
                 return `${printer.getIden (identation)}new java.util.ArrayList<Double>(java.util.Arrays.asList(${els}))`;
             }
         }
-        if (base === 'test.fetchOHLCV.ts' && h131j03ArrayElemType (printer, node) === 'Long') {
+        if (base === 'test.fetchOHLCV.ts' && baseTestArrayElemType (printer, node) === 'Long') {
             const els = node.elements.map ((e) => {
                 const u = unwrapNumericExpression (e);
                 const p = printer.printNode (e, 0);
@@ -19862,8 +19862,8 @@ function installJavaH131J03TestTypes (transpiler) {
         }
         return prevArrayLit (node, identation);
     });
-    wrapPrinter (printer, 'printElementAccessExpression', function (prevElemAccess, node, identation) {
-        if (h131j03FileBase (node) !== undefined && ts.isIdentifier (node.expression)) {
+    wrapHook (printer, 'printElementAccessExpression', function (prevElemAccess, node, identation) {
+        if (baseTestFileBase (node) !== undefined && ts.isIdentifier (node.expression)) {
             try {
                 const listDecl = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve?.();
                 const listType = listDecl === undefined ? undefined : typed.get (listDecl);
@@ -19874,12 +19874,12 @@ function installJavaH131J03TestTypes (transpiler) {
         }
         return prevElemAccess (node, identation);
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (prevVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (prevVarList, node, identation) {
         const printed = prevVarList (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
         let info;
-        try { info = h131j03LocalType (printer, declaration, typed); } catch (e) { info = undefined; }
+        try { info = baseTestLocalType (printer, declaration, typed); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         const varName = printer.printNode (declaration.name, 0);
         const ind = printer.getIden (identation);
@@ -19904,15 +19904,15 @@ function installJavaH131J03TestTypes (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H131J04_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
-const H131J04_EXCHANGE_MAP_FIELDS = new Set ([ 'markets', 'has', 'timeframes', 'features', 'options', 'currencies', 'urls' ]);
-const H131J04_RETURN_TYPES = {
+const EXCHANGE_TEST_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
+const EXCHANGE_TEST_EXCHANGE_MAP_FIELDS = new Set ([ 'markets', 'has', 'timeframes', 'features', 'options', 'currencies', 'urls' ]);
+const EXCHANGE_TEST_RETURN_TYPES = {
     'ts/src/base/Exchange.ts': { removeRepeatedElementsFromArray: 'java.util.List<Object>' },
     'ts/src/test/tests.ts': { getTickerVolume: 'Double', loadStaticData: 'java.util.Map<String, Object>' },
     'ts/src/test/Exchange/base/test.sharedMethods.ts': { getActiveMarkets: 'java.util.List<Object>' },
     'ts/src/test/Exchange/test.createOrder.ts': { tcoMininumAmount: 'Double', tcoMininumCost: 'Double' },
 };
-const H131J04_PARAM_TYPES = {
+const EXCHANGE_TEST_PARAM_TYPES = {
     'ts/src/base/Exchange.ts': {
         'removeRepeatedElementsFromArray:input': 'java.util.List<Object>',
     },
@@ -19938,23 +19938,23 @@ const H131J04_PARAM_TYPES = {
         'detectCurrencyConflicts:currencyValues': 'java.util.Map<String, Object>',
     },
 };
-function h131j04RelPath (node) {
+function exchangeTestRelPath (node) {
     const raw = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
     const idx = raw.indexOf ('ts/src/');
     const rel = idx >= 0 ? raw.slice (idx) : raw;
     return rel.replace (/\.nooverloads\.\d+\.ts$/, '.ts');
 }
-function h131j04Unwrap (node) {
+function exchangeTestUnwrap (node) {
     let cur = node;
     while (cur !== undefined && (ts.isParenthesizedExpression (cur) || ts.isAsExpression (cur) || cur.kind === ts.SyntaxKind.NonNullExpression)) { cur = cur.expression; }
     return cur;
 }
-function h131j04ExprType (printer, expr, typed) {
-    const node = h131j04Unwrap (expr);
+function exchangeTestExprType (printer, expr, typed) {
+    const node = exchangeTestUnwrap (expr);
     if (node === undefined) { return undefined; }
     if (node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (node) && node.text === 'undefined')) { return 'NULL'; }
     if (ts.isAwaitExpression (node)) {
-        const inner = h131j04Unwrap (node.expression);
+        const inner = exchangeTestUnwrap (node.expression);
         if (ts.isCallExpression (inner) && ts.isPropertyAccessExpression (inner.expression)) {
             const recv = inner.expression.expression;
             const name = inner.expression.name?.text;
@@ -19972,7 +19972,7 @@ function h131j04ExprType (printer, expr, typed) {
     }
     if (ts.isPropertyAccessExpression (node) && ts.isIdentifier (node.expression) && node.expression.text === 'exchange') {
         const prop = node.name?.text;
-        if (H131J04_EXCHANGE_MAP_FIELDS.has (prop)) { return 'java.util.Map<String, Object>'; }
+        if (EXCHANGE_TEST_EXCHANGE_MAP_FIELDS.has (prop)) { return 'java.util.Map<String, Object>'; }
         if (prop === 'symbols') { return 'java.util.List<String>'; }
     }
     if (ts.isCallExpression (node)) {
@@ -20008,8 +20008,8 @@ function h131j04ExprType (printer, expr, typed) {
         if (d === 'Double' || d === 'Long' || d === 'Integer' || d === 'java.util.Map<String, Object>' || d === 'java.util.List<Object>') { return d; }
     }
     if (ts.isConditionalExpression (node)) {
-        const t1 = h131j04ExprType (printer, node.whenTrue, typed);
-        const t2 = h131j04ExprType (printer, node.whenFalse, typed);
+        const t1 = exchangeTestExprType (printer, node.whenTrue, typed);
+        const t2 = exchangeTestExprType (printer, node.whenFalse, typed);
         if (t1 !== undefined && t2 !== undefined) {
             if (t1 === t2 && t1 !== 'NULL') { return t1; }
             if (t1 === 'NULL' && t2 !== 'NULL') { return t2; }
@@ -20025,10 +20025,10 @@ function h131j04ExprType (printer, expr, typed) {
     }
     return undefined;
 }
-function h131j04ChooseLocalType (printer, declaration, typed) {
+function exchangeTestChooseLocalType (printer, declaration, typed) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return undefined; }
-    const init = h131j04Unwrap (declaration.initializer);
-    let candidate = h131j04ExprType (printer, init, typed);
+    const init = exchangeTestUnwrap (declaration.initializer);
+    let candidate = exchangeTestExprType (printer, init, typed);
     let zeroSeed = false;
     if (candidate === undefined && ts.isNumericLiteral (init) && init.text === '0') { candidate = 'NULL'; zeroSeed = true; }
     if (candidate === undefined) { return undefined; }
@@ -20045,7 +20045,7 @@ function h131j04ChooseLocalType (printer, declaration, typed) {
         if (ts.isBinaryExpression (n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
             && ts.isIdentifier (n.left) && checker.getSymbolAtLocation (n.left) === symbol) {
             if (n.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { bad = true; return; }
-            const rhs = h131j04ExprType (printer, n.right, typed);
+            const rhs = exchangeTestExprType (printer, n.right, typed);
             if (rhs === undefined) { bad = true; return; }
             if (rhs !== 'NULL') {
                 if (resolved === undefined) { resolved = rhs; }
@@ -20059,31 +20059,31 @@ function h131j04ChooseLocalType (printer, declaration, typed) {
     if (zeroSeed && resolved !== 'Double') { return undefined; }
     return { type: resolved, zeroSeed };
 }
-function installJavaH131J04TestTyping (transpiler) {
+function installJavaExchangeTestTyping (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH131J04TestTypingPatched'); if (!printer) { return; }
     printer.javaTestTierTypedPromises = true;
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
-        const rel = h131j04RelPath (node);
-        const table = H131J04_RETURN_TYPES[rel];
+    wrapHook (printer, 'javaNativeReturnType', function (upRet, node) {
+        const rel = exchangeTestRelPath (node);
+        const table = EXCHANGE_TEST_RETURN_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name) && Object.prototype.hasOwnProperty.call (table, node.name.text)) {
             return table[node.name.text];
         }
         return upRet (node);
     });
-    wrapPrinter (printer, 'printReturnStatement', function (upReturnStmt, node, identation) {
+    wrapHook (printer, 'printReturnStatement', function (upReturnStmt, node, identation) {
         const out = upReturnStmt (node, identation);
         if (node?.expression !== undefined && ts.isNumericLiteral (node.expression) && node.expression.text === '0') {
             const fn = enclosingFunction (node);
-            if (fn?.name && ts.isIdentifier (fn.name) && fn.name.text === 'getTickerVolume' && h131j04RelPath (node) === 'ts/src/test/tests.ts') {
+            if (fn?.name && ts.isIdentifier (fn.name) && fn.name.text === 'getTickerVolume' && exchangeTestRelPath (node) === 'ts/src/test/tests.ts') {
                 return out.replace (/\breturn 0;/, 'return 0.0;');
             }
         }
         return out;
     });
-    wrapPrinter (printer, 'javaNativeParameterType', function (upParam, node) {
-        const rel = h131j04RelPath (node);
-        const table = H131J04_PARAM_TYPES[rel];
+    wrapHook (printer, 'javaNativeParameterType', function (upParam, node) {
+        const rel = exchangeTestRelPath (node);
+        const table = EXCHANGE_TEST_PARAM_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name)) {
             const fn = node.parent;
             const fnName = fn?.name && ts.isIdentifier (fn.name) ? fn.name.text : '';
@@ -20092,10 +20092,10 @@ function installJavaH131J04TestTyping (transpiler) {
         }
         return upParam (node);
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         const fileName = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
-        if (!H131J04_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
+        if (!EXCHANGE_TEST_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
         if (!ts.isIdentifier (declaration.name)) { return printed; }
         const name = declaration.name.text;
@@ -20104,14 +20104,14 @@ function installJavaH131J04TestTyping (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1) { return printed; }
         let pick;
-        try { pick = h131j04ChooseLocalType (printer, declaration, typed); } catch (e) { pick = undefined; }
+        try { pick = exchangeTestChooseLocalType (printer, declaration, typed); } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
         typed.set (declaration, pick.type);
         let rhs = printed.slice (at + marker.length);
         if (pick.zeroSeed && rhs === '0') { rhs = '0.0'; }
         return printed.slice (0, at) + `${iden}${pick.type} ${name} = ${rhs}`;
     });
-    wrapPrinter (printer, 'printJavaLength', function (upLength, expression, leftSide) {
+    wrapHook (printer, 'printJavaLength', function (upLength, expression, leftSide) {
         const out = upLength (expression, leftSide);
         if (typeof out === 'string' && typeof leftSide === 'string' && out === `((java.util.List<?>)${leftSide}).size()` && isObjectKeysCallNode (expression)) {
             const m = /^\(([A-Za-z_$][\w$.]*) == null \? new (?:java\.util\.)?ArrayList<Object>\(\) : new (?:java\.util\.)?ArrayList<Object>\(\1\.keySet\(\)\)\)$/.exec (leftSide);
@@ -20124,22 +20124,22 @@ function installJavaH131J04TestTyping (transpiler) {
         return typed.get (declaration) ?? (typeof upResolver === 'function' ? upResolver (declaration) : undefined);
     };
 }
-const H140J01_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
-const H140J01_RETURN_TYPES = {
+const TEST_MAP_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
+const TEST_MAP_RETURN_TYPES = {
     'ts/src/test/tests.ts': { getMarketsFromExchange: 'java.util.Map<String, Object>' },
 };
-const H140J01_PARAM_TYPES = {
+const TEST_MAP_PARAM_TYPES = {
     'ts/src/test/tests.ts': {
         'countSignificantKeys:target': 'java.util.Map<String, Object>',
     },
 };
-function h140j01ExprType (printer, expr, typed) {
-    const node = h131j04Unwrap (expr);
+function testMapExprType (printer, expr, typed) {
+    const node = exchangeTestUnwrap (expr);
     if (node === undefined) { return undefined; }
     if (node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (node) && node.text === 'undefined')) { return 'NULL'; }
     if (ts.isObjectLiteralExpression (node)) { return 'java.util.Map<String, Object>'; }
     if (ts.isAwaitExpression (node)) {
-        const inner = h131j04Unwrap (node.expression);
+        const inner = exchangeTestUnwrap (node.expression);
         if (ts.isCallExpression (inner) && ts.isPropertyAccessExpression (inner.expression)) {
             const recv = inner.expression.expression;
             const name = inner.expression.name?.text;
@@ -20173,9 +20173,9 @@ function h140j01ExprType (printer, expr, typed) {
     }
     return undefined;
 }
-function h140j01ChooseLocalType (printer, declaration, typed) {
+function testMapChooseLocalType (printer, declaration, typed) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return undefined; }
-    const candidate = h140j01ExprType (printer, declaration.initializer, typed);
+    const candidate = testMapExprType (printer, declaration.initializer, typed);
     if (candidate === undefined) { return undefined; }
     const isConst = (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) === ts.NodeFlags.Const;
     if (isConst) { return candidate === 'NULL' ? undefined : candidate; }
@@ -20191,7 +20191,7 @@ function h140j01ChooseLocalType (printer, declaration, typed) {
         if (ts.isBinaryExpression (n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
             && ts.isIdentifier (n.left) && checker.getSymbolAtLocation (n.left) === symbol) {
             if (n.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { bad = true; return; }
-            const rhs = h140j01ExprType (printer, n.right, typed);
+            const rhs = testMapExprType (printer, n.right, typed);
             if (rhs === undefined) { bad = true; return; }
             if (rhs !== 'NULL') {
                 if (resolved === undefined) { resolved = rhs; }
@@ -20204,20 +20204,20 @@ function h140j01ChooseLocalType (printer, declaration, typed) {
     if (bad || resolved === undefined || resolved === 'int') { return undefined; }
     return resolved;
 }
-function installJavaH140J01TestTypes (transpiler) {
+function installJavaTestMapTypes (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH140J01TestTypesPatched'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
-        const rel = h131j04RelPath (node);
-        const table = H140J01_RETURN_TYPES[rel];
+    wrapHook (printer, 'javaNativeReturnType', function (upRet, node) {
+        const rel = exchangeTestRelPath (node);
+        const table = TEST_MAP_RETURN_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name) && Object.prototype.hasOwnProperty.call (table, node.name.text)) {
             return table[node.name.text];
         }
         return upRet (node);
     });
-    wrapPrinter (printer, 'javaNativeParameterType', function (upParam, node) {
-        const rel = h131j04RelPath (node);
-        const table = H140J01_PARAM_TYPES[rel];
+    wrapHook (printer, 'javaNativeParameterType', function (upParam, node) {
+        const rel = exchangeTestRelPath (node);
+        const table = TEST_MAP_PARAM_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name)) {
             const fn = node.parent;
             const fnName = fn?.name && ts.isIdentifier (fn.name) ? fn.name.text : '';
@@ -20226,10 +20226,10 @@ function installJavaH140J01TestTypes (transpiler) {
         }
         return upParam (node);
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         const fileName = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
-        if (!H140J01_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
+        if (!TEST_MAP_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
         if (!ts.isIdentifier (declaration.name)) { return printed; }
         const name = declaration.name.text;
@@ -20238,7 +20238,7 @@ function installJavaH140J01TestTypes (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1) { return printed; }
         let pick;
-        try { pick = h140j01ChooseLocalType (printer, declaration, typed); } catch (e) { pick = undefined; }
+        try { pick = testMapChooseLocalType (printer, declaration, typed); } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
         typed.set (declaration, pick);
         const rhs = printed.slice (at + marker.length);
@@ -20249,12 +20249,12 @@ function installJavaH140J01TestTypes (transpiler) {
         return typed.get (declaration) ?? (typeof upResolver === 'function' ? upResolver (declaration) : undefined);
     };
 }
-const H140J02_RETURN_TYPES = {
+const TEST_DISPATCH_RETURN_TYPES = {
     'ts/src/test/Exchange/test.createOrder.ts': {
         tcoCreateOrderSafe: 'java.util.concurrent.CompletableFuture<io.github.ccxt.types.Order>',
     },
 };
-const H140J02_PARAM_TYPES = {
+const TEST_DISPATCH_PARAM_TYPES = {
     'ts/src/pro/test/Exchange/test.watchOrderBookForSymbols.ts': {
         'testWatchOrderBookForSymbols:symbols': 'java.util.List<String>',
     },
@@ -20283,13 +20283,13 @@ const H140J02_PARAM_TYPES = {
         'testFetchL2OrderBook:exchange': 'Exchange',
     },
 };
-function h140j02ExprType (printer, expr, typed) {
-    const node = h131j04Unwrap (expr);
+function testDispatchExprType (printer, expr, typed) {
+    const node = exchangeTestUnwrap (expr);
     if (node === undefined) { return undefined; }
     if (node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (node) && node.text === 'undefined')) { return 'NULL'; }
-    const rel = h131j04RelPath (node);
+    const rel = exchangeTestRelPath (node);
     if (ts.isAwaitExpression (node)) {
-        const inner = h131j04Unwrap (node.expression);
+        const inner = exchangeTestUnwrap (node.expression);
         if (ts.isCallExpression (inner)) {
             if (ts.isPropertyAccessExpression (inner.expression) && ts.isIdentifier (inner.expression.expression) && inner.expression.expression.text === 'exchange') {
                 const name = inner.expression.name?.text;
@@ -20304,7 +20304,7 @@ function h140j02ExprType (printer, expr, typed) {
     }
     if (ts.isElementAccessExpression (node) && ts.isIdentifier (node.expression)) {
         const declType = typeof printer.javaDeclaredTypeOf === 'function' ? printer.javaDeclaredTypeOf (node.expression) : undefined;
-        const key = h131j04Unwrap (node.argumentExpression);
+        const key = exchangeTestUnwrap (node.argumentExpression);
         if (key !== undefined && ts.isNumericLiteral (key)) {
             if (declType === 'java.util.List<String>') { return 'String'; }
             if (declType === 'java.util.List<io.github.ccxt.types.LedgerEntry>') { return 'io.github.ccxt.types.LedgerEntry'; }
@@ -20321,10 +20321,10 @@ function h140j02ExprType (printer, expr, typed) {
     }
     return undefined;
 }
-function h140j02ChooseLocalType (printer, declaration, typed) {
+function testDispatchChooseLocalType (printer, declaration, typed) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name)) { return undefined; }
     const isConst = (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) === ts.NodeFlags.Const;
-    const candidate = declaration.initializer === undefined ? 'NULL' : h140j02ExprType (printer, declaration.initializer, typed);
+    const candidate = declaration.initializer === undefined ? 'NULL' : testDispatchExprType (printer, declaration.initializer, typed);
     if (candidate === undefined) { return undefined; }
     if (isConst) { return candidate === 'NULL' ? undefined : candidate; }
     const checker = printer.getChecker ();
@@ -20338,7 +20338,7 @@ function h140j02ChooseLocalType (printer, declaration, typed) {
         if (ts.isBinaryExpression (n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
             && ts.isIdentifier (n.left) && checker.getSymbolAtLocation (n.left) === symbol) {
             if (n.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { bad = true; return; }
-            const rhs = h140j02ExprType (printer, n.right, typed);
+            const rhs = testDispatchExprType (printer, n.right, typed);
             if (rhs === undefined) { bad = true; return; }
             if (rhs !== 'NULL') {
                 if (resolved === undefined) { resolved = rhs; }
@@ -20350,20 +20350,20 @@ function h140j02ChooseLocalType (printer, declaration, typed) {
     scope.forEachChild (visit);
     return (bad || resolved === undefined) ? undefined : resolved;
 }
-function installJavaH140J02TestDispatch (transpiler) {
+function installJavaTestDispatchTyping (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH140J02TestDispatchPatched'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
-        const rel = h131j04RelPath (node);
-        const table = H140J02_RETURN_TYPES[rel];
+    wrapHook (printer, 'javaNativeReturnType', function (upRet, node) {
+        const rel = exchangeTestRelPath (node);
+        const table = TEST_DISPATCH_RETURN_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name) && Object.prototype.hasOwnProperty.call (table, node.name.text)) {
             return table[node.name.text];
         }
         return upRet (node);
     });
-    wrapPrinter (printer, 'javaNativeParameterType', function (upParam, node) {
-        const rel = h131j04RelPath (node);
-        const table = H140J02_PARAM_TYPES[rel];
+    wrapHook (printer, 'javaNativeParameterType', function (upParam, node) {
+        const rel = exchangeTestRelPath (node);
+        const table = TEST_DISPATCH_PARAM_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name)) {
             const fn = node.parent;
             const fnName = fn?.name && ts.isIdentifier (fn.name) ? fn.name.text : '';
@@ -20372,15 +20372,15 @@ function installJavaH140J02TestDispatch (transpiler) {
         }
         return upParam (node);
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         const fileName = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
-        if (!H131J04_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
+        if (!EXCHANGE_TEST_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
         if (!ts.isIdentifier (declaration.name)) { return printed; }
         const name = declaration.name.text;
         const iden = printer.getIden (identation);
-        const pick = (() => { try { return h140j02ChooseLocalType (printer, declaration, typed); } catch (e) { return undefined; } }) ();
+        const pick = (() => { try { return testDispatchChooseLocalType (printer, declaration, typed); } catch (e) { return undefined; } }) ();
         if (pick === undefined) { return printed; }
         const markers = [ `${iden}Object ${name} = `, `${iden}java.util.Map<String, Object> ${name} = (java.util.Map<String, Object>) ` ];
         let marker;
@@ -20399,7 +20399,7 @@ function installJavaH140J02TestDispatch (transpiler) {
         return typed.get (declaration) ?? (typeof upResolver === 'function' ? upResolver (declaration) : undefined);
     };
 }
-const H143J04_PAIR_METHODS = {
+const PAIR_CONTAINER_PAIR_METHODS = {
     'ts/src/derive.ts': {
         handleDeriveSubaccountId: [ 'Long', PAIR_MAP ],
         handleDeriveWalletAddress: [ 'String', PAIR_MAP ],
@@ -20408,36 +20408,36 @@ const H143J04_PAIR_METHODS = {
         prepareOrdersByStatusRequest: [ PAIR_MAP, PAIR_MAP ],
     },
 };
-const H143J04_MAP_RETURN_METHODS = {
+const PAIR_CONTAINER_MAP_RETURN_METHODS = {
     'ts/src/base/Exchange.ts': new Set ([ 'parseFeeNumeric' ]),
     'ts/src/pro/cex.ts': new Set ([ 'parseWsOrderUpdate' ]),
 };
-const H143J04_OPTIONAL_MAP_PARAMS = {
+const PAIR_CONTAINER_OPTIONAL_MAP_PARAMS = {
     'ts/src/bittrade.ts': new Set ([ 'fetchOpenOrdersV2:params' ]),
     'ts/src/pro/xt.ts': new Set ([ 'unSubscribe:subscriptionParams' ]),
 };
-function h143j04RelPath (node) {
+function pairContainerRelPath (node) {
     const raw = String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/').replace (/\.nooverloads\.\d+(\.ts)$/, '$1');
     const idx = raw.lastIndexOf ('ts/src/');
     return idx === -1 ? raw : raw.slice (idx);
 }
-function h143j04NormType (t) {
+function pairContainerNormType (t) {
     return String (t ?? '').replace (/^final\s+/, '').replace (/java\.util\./g, '').replace (/\s+/g, '');
 }
-function h143j04PairMethodTypes (declaration) {
+function pairContainerPairMethodTypes (declaration) {
     if (declaration === undefined || !ts.isMethodDeclaration (declaration) || !ts.isIdentifier (declaration.name)) { return undefined; }
-    const table = H143J04_PAIR_METHODS[h143j04RelPath (declaration)];
+    const table = PAIR_CONTAINER_PAIR_METHODS[pairContainerRelPath (declaration)];
     if (table === undefined || !Object.prototype.hasOwnProperty.call (table, declaration.name.text)) { return undefined; }
     return table[declaration.name.text];
 }
-function h143j04PairCallTypes (printer, node) {
+function pairContainerPairCallTypes (printer, node) {
     const call = unwrapParens (node);
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call)) { return undefined; }
     let declaration;
     try { declaration = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return undefined; }
-    return h143j04PairMethodTypes (declaration);
+    return pairContainerPairMethodTypes (declaration);
 }
-function h143j04PairRewriteBlock (printer, printed, holderName, types, targets, typed) {
+function pairContainerPairRewriteBlock (printer, printed, holderName, types, targets, typed) {
     const lines = printed.split ('\n');
     const holderRe = new RegExp (`^(\\s*)(?:var|java\\.util\\.List<Object>) ${holderName} = (?:\\(java\\.util\\.List<Object>\\) )?(\\(?(?:this|super|[A-Za-z_$][\\w$]*)\\.\\w+\\(.*|\\(.+\\?.+:.+)$`);
     const holderAt = lines.findIndex ((line) => holderRe.test (line));
@@ -20480,7 +20480,7 @@ function h143j04PairRewriteBlock (printer, printed, holderName, types, targets, 
     }
     return lines.join ('\n');
 }
-function h143j04IdentDeclaredType (printer, id, typed) {
+function pairContainerIdentDeclaredType (printer, id, typed) {
     if (id === undefined || !ts.isIdentifier (id)) { return undefined; }
     const decl = tryResolveValueDecl (printer, id);
     if (decl !== undefined) {
@@ -20492,7 +20492,7 @@ function h143j04IdentDeclaredType (printer, id, typed) {
     }
     try { return printer.javaDeclaredTypeOf?.(id); } catch (e) { return undefined; }
 }
-function h143j04UnwrapDictAs (node) {
+function pairContainerUnwrapDictAs (node) {
     let v = unwrapParens (node);
     while (v !== undefined && ts.isAsExpression (v)) {
         const t = v.type;
@@ -20502,22 +20502,22 @@ function h143j04UnwrapDictAs (node) {
     }
     return v;
 }
-function h143j04MapExpr (printer, node, declaration, typed, depth = 0) {
+function pairContainerMapExpr (printer, node, declaration, typed, depth = 0) {
     if (depth > 4) { return false; }
-    const v = h143j04UnwrapDictAs (node);
+    const v = pairContainerUnwrapDictAs (node);
     if (v === undefined) { return false; }
     if (isNullishInitializer (v)) { return 'NULL'; }
     if (ts.isObjectLiteralExpression (v)) { return literalObjectLiteralIsPlain (v); }
     if (javaBaseMapField (printer, v)) { return true; }
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
-        if (h143j04NormType (h143j04IdentDeclaredType (printer, v, typed)) !== 'Map<String,Object>') { return false; }
+        if (pairContainerNormType (pairContainerIdentDeclaredType (printer, v, typed)) !== 'Map<String,Object>') { return false; }
         const decl = tryResolveValueDecl (printer, v);
         return decl === undefined || !ts.isParameterDeclaration (decl) || javaOmitSourceIsMap (printer, v, 0);
     }
     if (ts.isConditionalExpression (v)) {
-        const a = h143j04MapExpr (printer, v.whenTrue, declaration, typed, depth + 1);
-        const b = h143j04MapExpr (printer, v.whenFalse, declaration, typed, depth + 1);
+        const a = pairContainerMapExpr (printer, v.whenTrue, declaration, typed, depth + 1);
+        const b = pairContainerMapExpr (printer, v.whenFalse, declaration, typed, depth + 1);
         return a && b && (a === true || b === true);
     }
     if (!ts.isCallExpression (v) || !isThisCall (v) || v.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
@@ -20526,7 +20526,7 @@ function h143j04MapExpr (printer, node, declaration, typed, depth = 0) {
         let resolved;
         try { resolved = printer.getChecker ().getResolvedSignature (v)?.declaration?.resolve (); } catch (e) { resolved = undefined; }
         const file = resolved?.getSourceFile?.()?.fileName;
-        if (file !== undefined && COLLECTION_SOURCE_FILE.test (file) && h143j04MapExpr (printer, v.arguments[0], declaration, typed, depth + 1) === true) { return true; }
+        if (file !== undefined && COLLECTION_SOURCE_FILE.test (file) && pairContainerMapExpr (printer, v.arguments[0], declaration, typed, depth + 1) === true) { return true; }
         return false;
     }
     if (name === 'extend' || name === 'deepExtend') {
@@ -20540,19 +20540,19 @@ function h143j04MapExpr (printer, node, declaration, typed, depth = 0) {
         if (v.arguments.length < defaultAt || v.arguments.length > defaultAt + 1 || !resolvesToBaseOrStrippedAccessor (printer, v, name)) { return false; }
         const fallback = v.arguments[defaultAt];
         if (fallback === undefined) { return true; }
-        return Boolean (h143j04MapExpr (printer, fallback, declaration, typed, depth + 1));
+        return Boolean (pairContainerMapExpr (printer, fallback, declaration, typed, depth + 1));
     }
     if (!isAsyncMethodCall (printer, v)) {
         let resolved;
         try { resolved = printer.getChecker ().getResolvedSignature (v)?.declaration?.resolve (); } catch (e) { resolved = undefined; }
         const nativeRet = resolved !== undefined ? printer.javaNativeReturnType?.(resolved) : undefined;
-        if (h143j04NormType (nativeRet ?? syncCoreCallType (printer, v)) === 'Map<String,Object>') { return true; }
+        if (pairContainerNormType (nativeRet ?? syncCoreCallType (printer, v)) === 'Map<String,Object>') { return true; }
     }
     return false;
 }
-function h143j04ProMapUseOk (printer, n, scope) {
+function pairContainerProMapUseOk (printer, n, scope) {
     if (!feedsInheritedAsyncCall (printer, n, scope)) { return true; }
-    if (literalFeedsVenueOwnAsyncCall (printer, n, scope) || j08FeedsMapCoreSlot (printer, n)) { return true; }
+    if (literalFeedsVenueOwnAsyncCall (printer, n, scope) || mapCopyFeedsCoreSlot (printer, n)) { return true; }
     const call = n.parent;
     if (call !== undefined && ts.isCallExpression (call) && call.arguments.includes (n) && isThisOrSuperCall (call)) {
         let decl;
@@ -20562,13 +20562,13 @@ function h143j04ProMapUseOk (printer, n, scope) {
     }
     return false;
 }
-function h143j04MapDestructureOk (printer, assignment, at) {
-    const types = pairCallTypes (printer, assignment.right) ?? h143j04PairCallTypes (printer, assignment.right);
+function pairContainerMapDestructureOk (printer, assignment, at) {
+    const types = pairCallTypes (printer, assignment.right) ?? pairContainerPairCallTypes (printer, assignment.right);
     return types !== undefined && (at === 0 || at === 1) && pairSameType (types[at], PAIR_MAP);
 }
-function h143j04ChooseMapLocal (printer, declaration, typed) {
+function pairContainerChooseMapLocal (printer, declaration, typed) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return false; }
-    const initKind = declaration.initializer === undefined ? 'NULL' : h143j04MapExpr (printer, declaration.initializer, declaration, typed);
+    const initKind = declaration.initializer === undefined ? 'NULL' : pairContainerMapExpr (printer, declaration.initializer, declaration, typed);
     if (!initKind) { return false; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -20583,12 +20583,12 @@ function h143j04ChooseMapLocal (printer, declaration, typed) {
         writeOnly: true,
         skipInheritedAsyncGuard: true,
         writeOk: (right) => {
-            const k = h143j04MapExpr (printer, right, declaration, typed);
+            const k = pairContainerMapExpr (printer, right, declaration, typed);
             if (k === true) { nonNullWrites++; }
             return Boolean (k);
         },
         destructureOk: (assignment, at) => {
-            if (h143j04MapDestructureOk (printer, assignment, at)) { nonNullWrites++; return true; }
+            if (pairContainerMapDestructureOk (printer, assignment, at)) { nonNullWrites++; return true; }
             return false;
         },
     });
@@ -20599,12 +20599,12 @@ function h143j04ChooseMapLocal (printer, declaration, typed) {
             if (n === declaration.name) { continue; }
             if (own !== undefined && printer.getChecker ().getSymbolAtLocation (n) !== own) { continue; }
             if (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) { continue; }
-            if (!h143j04ProMapUseOk (printer, n, scope)) { return false; }
+            if (!pairContainerProMapUseOk (printer, n, scope)) { return false; }
         }
     }
     return true;
 }
-function h143j04ListExpr (printer, node, declaration, typed, depth = 0) {
+function pairContainerListExpr (printer, node, declaration, typed, depth = 0) {
     if (depth > 4) { return false; }
     const v = unwrapParens (node);
     if (v === undefined) { return false; }
@@ -20612,7 +20612,7 @@ function h143j04ListExpr (printer, node, declaration, typed, depth = 0) {
     if (ts.isArrayLiteralExpression (v)) { return literalArrayLiteralIsPlain (v); }
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
-        return h143j04NormType (h143j04IdentDeclaredType (printer, v, typed)) === 'List<Object>';
+        return pairContainerNormType (pairContainerIdentDeclaredType (printer, v, typed)) === 'List<Object>';
     }
     if (ts.isCallExpression (v) && ts.isPropertyAccessExpression (v.expression) && v.expression.name.text === 'split' && v.arguments.length === 1) {
         try {
@@ -20626,13 +20626,13 @@ function h143j04ListExpr (printer, node, declaration, typed, depth = 0) {
             const defaultAt = name === 'safeList' ? 2 : 3;
             if (v.arguments.length >= defaultAt && v.arguments.length <= defaultAt + 1 && resolvesToBaseOrStrippedAccessor (printer, v, name)) {
                 const fallback = v.arguments[defaultAt];
-                return fallback === undefined || Boolean (h143j04ListExpr (printer, fallback, declaration, typed, depth + 1));
+                return fallback === undefined || Boolean (pairContainerListExpr (printer, fallback, declaration, typed, depth + 1));
             }
         }
     }
     return false;
 }
-function h143j04ChooseListLocal (printer, declaration, typed) {
+function pairContainerChooseListLocal (printer, declaration, typed) {
     if (declaration.initializer === undefined || !ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return false; }
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !ts.isArrayLiteralExpression (init) || !literalArrayLiteralIsPlain (init)) { return false; }
@@ -20644,24 +20644,24 @@ function h143j04ChooseListLocal (printer, declaration, typed) {
     return isSafeToNarrow (printer, declaration, name, JAVA_LIST_LOCAL_TYPE, isProFile, {
         noCastAssertions: true,
         writeOnly: true,
-        writeOk: (right) => Boolean (h143j04ListExpr (printer, right, declaration, typed)),
+        writeOk: (right) => Boolean (pairContainerListExpr (printer, right, declaration, typed)),
     });
 }
-function h143j04HasStringLiteral (node) {
+function pairContainerHasStringLiteral (node) {
     const v = unwrapParens (node);
     if (v === undefined) { return false; }
     if (ts.isStringLiteralLike (v)) { return true; }
     if (ts.isBinaryExpression (v) && v.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        return h143j04HasStringLiteral (v.left) || h143j04HasStringLiteral (v.right);
+        return pairContainerHasStringLiteral (v.left) || pairContainerHasStringLiteral (v.right);
     }
     return false;
 }
-function h143j04IsJavaStringExpr (printer, node, typed) {
+function pairContainerIsJavaStringExpr (printer, node, typed) {
     const v = unwrapParens (node);
     if (v === undefined) { return false; }
     if (ts.isStringLiteralLike (v)) { return true; }
     if (ts.isIdentifier (v)) {
-        if (h143j04NormType (h143j04IdentDeclaredType (printer, v, typed)) === 'String') { return true; }
+        if (pairContainerNormType (pairContainerIdentDeclaredType (printer, v, typed)) === 'String') { return true; }
         return printer.javaDeclaredStringType?.(v) === true || isStaticallyStringExpression (printer, v, undefined) || stringProducerLocal (printer, v);
     }
     if (ts.isPropertyAccessExpression (v) && v.expression.kind === ts.SyntaxKind.ThisKeyword) {
@@ -20679,17 +20679,17 @@ function h143j04IsJavaStringExpr (printer, node, typed) {
             return decl !== undefined && /[\\/]ts[\\/]src[\\/]base[\\/]/.test (String (decl.getSourceFile?.()?.fileName ?? ''));
         }
     }
-    if (ts.isBinaryExpression (v) && v.operatorToken.kind === ts.SyntaxKind.PlusToken && h143j04HasStringLiteral (v)) {
+    if (ts.isBinaryExpression (v) && v.operatorToken.kind === ts.SyntaxKind.PlusToken && pairContainerHasStringLiteral (v)) {
         try { return !String (printer.printNode (v, 0)).startsWith ('Helpers.'); } catch (e) { return false; }
     }
     return isStaticallyStringExpression (printer, v, undefined);
 }
-function h143j04ChooseStringListLocal (printer, declaration, typed) {
+function pairContainerChooseStringListLocal (printer, declaration, typed) {
     if (declaration.initializer === undefined || !ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return undefined; }
     const init = unwrapParens (declaration.initializer);
     if (init === undefined) { return undefined; }
     let mode;
-    if (ts.isArrayLiteralExpression (init) && init.elements.every ((e) => h143j04IsJavaStringExpr (printer, e, typed))) {
+    if (ts.isArrayLiteralExpression (init) && init.elements.every ((e) => pairContainerIsJavaStringExpr (printer, e, typed))) {
         mode = 'literal';
     } else if (isThisCall (init) && (init.expression.name.text === 'safeList2' || init.expression.name.text === 'safeList')) {
         const callee = String (init.expression.name.text);
@@ -20712,14 +20712,14 @@ function h143j04ChooseStringListLocal (printer, declaration, typed) {
     for (const n of (identifierIndex (scope).get (name) ?? [])) {
         if (n === declaration.name || (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) || (ts.isPropertyAssignment (n.parent) && n.parent.name === n)) { continue; }
         if (checker.getSymbolAtLocation (n) !== symbol) { return undefined; }
-        if (j84j6JoinReceiver (n)) { joins++; continue; }
+        if (isStringListJoinReceiver (n)) { joins++; continue; }
         const push = stringAccumulatorPush (n);
         if (push !== undefined) {
-            if (push.arguments.length !== 1 || !h143j04IsJavaStringExpr (printer, push.arguments[0], typed)) { return undefined; }
+            if (push.arguments.length !== 1 || !pairContainerIsJavaStringExpr (printer, push.arguments[0], typed)) { return undefined; }
             continue;
         }
         if (ts.isPropertyAccessExpression (n.parent) && n.parent.expression === n && n.parent.name.text === 'length') { continue; }
-        if (j84j6TrueCompare (n)?.mode === 'defined') { continue; }
+        if (isTrueOnlyCompare (n)?.mode === 'defined') { continue; }
         if (mode === 'safeList' && ts.isBinaryExpression (n.parent) && n.parent.left === n && n.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
             const rhs = unwrapParens (n.parent.right);
             if (rhs !== undefined && ts.isArrayLiteralExpression (rhs) && rhs.elements.every ((e) => ts.isStringLiteralLike (e))) { continue; }
@@ -20728,7 +20728,7 @@ function h143j04ChooseStringListLocal (printer, declaration, typed) {
     }
     return joins > 0 ? mode : undefined;
 }
-function h143j04FitsLineLimit (before, after, at) {
+function pairContainerFitsLineLimit (before, after, at) {
     const start = before.lastIndexOf ('\n', at) + 1;
     const oldEnd = before.indexOf ('\n', at);
     const newEnd = after.indexOf ('\n', at);
@@ -20736,30 +20736,30 @@ function h143j04FitsLineLimit (before, after, at) {
     const newLine = after.slice (start, newEnd === -1 ? after.length : newEnd);
     return !(shortenJavaReferences (oldLine).source.length <= 400 && shortenJavaReferences (newLine).source.length > 400);
 }
-function installJavaH143J04ContainerLocals (transpiler) {
+function installJavaPairContainerLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH143J04ContainerLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const stringLists = new WeakSet ();
-    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
-        const set = H143J04_MAP_RETURN_METHODS[h143j04RelPath (node)];
+    wrapHook (printer, 'javaNativeReturnType', function (upRet, node) {
+        const set = PAIR_CONTAINER_MAP_RETURN_METHODS[pairContainerRelPath (node)];
         if (set !== undefined && node?.name && ts.isIdentifier (node.name) && set.has (node.name.text)) { return JAVA_STRUCTURE_TYPE; }
         return upRet (node);
     });
-    wrapPrinter (printer, 'javaOptionalParameterTypeOf', function (upOptParam, node) {
+    wrapHook (printer, 'javaOptionalParameterTypeOf', function (upOptParam, node) {
         if (node?.kind === ts.SyntaxKind.Parameter && node.parent?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.parent.name ?? {}) && ts.isIdentifier (node.name)) {
-            const set = H143J04_OPTIONAL_MAP_PARAMS[h143j04RelPath (node)];
+            const set = PAIR_CONTAINER_OPTIONAL_MAP_PARAMS[pairContainerRelPath (node)];
             if (set !== undefined && set.has (`${node.parent.name.text}:${node.name.text}`)) { return JAVA_STRUCTURE_TYPE; }
         }
         return upOptParam (node);
     });
-    wrapPrinter (printer, 'printFunctionType', function (upFnType, node, ...rest) {
-        const types = h143j04PairMethodTypes (node);
+    wrapHook (printer, 'printFunctionType', function (upFnType, node, ...rest) {
+        const types = pairContainerPairMethodTypes (node);
         if (types !== undefined) { return pairJavaType (types); }
         return upFnType (node, ...rest);
     });
-    wrapPrinter (printer, 'printReturnStatement', function (upReturn, node, identation) {
+    wrapHook (printer, 'printReturnStatement', function (upReturn, node, identation) {
         const method = enclosingFunction (node);
-        const types = h143j04PairMethodTypes (method);
+        const types = pairContainerPairMethodTypes (method);
         const value = unwrapParens (node?.expression);
         if (types === undefined || value === undefined || !ts.isArrayLiteralExpression (value) || value.elements.length !== 2) {
             return upReturn (node, identation);
@@ -20771,17 +20771,17 @@ function installJavaH143J04ContainerLocals (transpiler) {
         if (at === -1 || close < at) { return printed; }
         return printed.slice (0, at) + 'new io.github.ccxt.types.Pair<>(' + printed.slice (at + open.length, close) + ')' + printed.slice (close + 2);
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         if (node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
         if (declaration.name?.kind === ts.SyntaxKind.ArrayBindingPattern) {
-            const types = h143j04PairCallTypes (printer, declaration.initializer);
+            const types = pairContainerPairCallTypes (printer, declaration.initializer);
             if (types === undefined) { return printed; }
             const elements = declaration.name.elements;
             const names = elements.map ((e) => ((ts.isOmittedExpression (e) || e.name === undefined) ? '' : printer.printNode (e.name, 0)));
             const targets = elements.map ((e) => ((ts.isOmittedExpression (e) || e.name === undefined) ? undefined : { binding: e }));
-            return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
+            return pairContainerPairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
         }
         if (!ts.isIdentifier (declaration.name)) { return printed; }
         const fileName = normSourcePath (declaration);
@@ -20792,7 +20792,7 @@ function installJavaH143J04ContainerLocals (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
         let strMode;
-        try { strMode = h143j04ChooseStringListLocal (printer, declaration, typed); } catch (e) { strMode = undefined; }
+        try { strMode = pairContainerChooseStringListLocal (printer, declaration, typed); } catch (e) { strMode = undefined; }
         if (strMode !== undefined) {
             let rhs = printed.slice (at + marker.length);
             if (strMode === 'literal') {
@@ -20800,48 +20800,48 @@ function installJavaH143J04ContainerLocals (transpiler) {
                 rhs = rhs.replace (/^new (java\.util\.)?ArrayList<Object>\(/, 'new $1ArrayList<String>(');
             }
             const candidate = printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${printedName} = ${rhs}`;
-            if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
+            if (!pairContainerFitsLineLimit (printed, candidate, at)) { return printed; }
             typed.set (declaration, JAVA_STRING_LIST_TYPE);
             stringLists.add (declaration);
             return candidate;
         }
         let isMap = false;
-        try { isMap = h143j04ChooseMapLocal (printer, declaration, typed); } catch (e) { isMap = false; }
+        try { isMap = pairContainerChooseMapLocal (printer, declaration, typed); } catch (e) { isMap = false; }
         if (isMap) {
             const candidate = printed.slice (0, at) + `${iden}${JAVA_STRUCTURE_TYPE} ${printedName} = ` + printed.slice (at + marker.length);
-            if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
+            if (!pairContainerFitsLineLimit (printed, candidate, at)) { return printed; }
             typed.set (declaration, JAVA_STRUCTURE_TYPE);
             return candidate;
         }
         let isList = false;
-        try { isList = h143j04ChooseListLocal (printer, declaration, typed); } catch (e) { isList = false; }
+        try { isList = pairContainerChooseListLocal (printer, declaration, typed); } catch (e) { isList = false; }
         if (isList) {
             const candidate = printed.slice (0, at) + `${iden}${JAVA_LIST_LOCAL_TYPE} ${printedName} = ` + printed.slice (at + marker.length);
-            if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
+            if (!pairContainerFitsLineLimit (printed, candidate, at)) { return printed; }
             typed.set (declaration, JAVA_LIST_LOCAL_TYPE);
             return candidate;
         }
         return printed;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upCustom, node, identation) {
+    wrapHook (printer, 'printCustomBinaryExpressionIfAny', function (upCustom, node, identation) {
         const printed = upCustom (node, identation);
         if (typeof printed !== 'string' || node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) { return printed; }
-        const types = h143j04PairCallTypes (printer, node.right);
+        const types = pairContainerPairCallTypes (printer, node.right);
         if (types === undefined) { return printed; }
         const elements = node.left.elements;
         const names = elements.map ((e) => printer.printNode (e, 0));
         const targets = elements.map ((e) => (ts.isIdentifier (e) ? { binding: undefined } : undefined));
-        return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
+        return pairContainerPairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
     });
-    wrapPrinter (printer, 'printArrayPushCall', function (upPush, node, identation, name = undefined, parsedArg = undefined) {
+    wrapHook (printer, 'printArrayPushCall', function (upPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let decl;
         try { decl = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { decl = undefined; }
         if (decl !== undefined && stringLists.has (decl) && name === receiver.text) { return `${name}.add(${parsedArg})`; }
         return upPush (node, identation, name, parsedArg);
     });
-    wrapPrinter (printer, 'printJoinCall', function (upJoin, node, identation, name, parsedArg) {
+    wrapHook (printer, 'printJoinCall', function (upJoin, node, identation, name, parsedArg) {
         const out = upJoin (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -20854,7 +20854,7 @@ function installJavaH143J04ContainerLocals (transpiler) {
         } catch (e) { /* keep upstream */ }
         return out;
     });
-    wrapPrinter (printer, 'printBinaryExpression', function (upBin, node, identation) {
+    wrapHook (printer, 'printBinaryExpression', function (upBin, node, identation) {
         const printed = upBin (node, identation);
         if (node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let decl;
@@ -20865,12 +20865,12 @@ function installJavaH143J04ContainerLocals (transpiler) {
         return printed;
     });
 }
-const H143J05_STRING_BASE_CALLS = new Set ([
+const FUTURE_SUM_STRING_BASE_CALLS = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringUpper',
     'extendedStarknetGetSelectorFromName', 'extendedStarknetComputePoseidonHashOnElements',
     'readDhParam', 'randomBytes', 'stringToBase16', 'numberToString', 'remove0xPrefix',
 ]);
-function h143j05FindCallClose (text, openIdx) {
+function futureSumFindCallClose (text, openIdx) {
     if (openIdx < 0 || text[openIdx] !== '(') { return -1; }
     let depth = 0;
     let quote = '';
@@ -20890,7 +20890,7 @@ function h143j05FindCallClose (text, openIdx) {
     }
     return -1;
 }
-function h143j05IsBaseCall (printer, call, name) {
+function futureSumIsBaseCall (printer, call, name) {
     if (!isThisCall (call) || String (call.expression.name.text) !== name) { return false; }
     if ((call.arguments ?? []).some ((a) => ts.isSpreadElement (a))) { return false; }
     const member = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve ();
@@ -20899,7 +20899,7 @@ function h143j05IsBaseCall (printer, call, name) {
     const file = resolvedSignatureFile (printer, call);
     return file !== undefined && BASE_SOURCE_FILE.test (file);
 }
-function h143j05OwnConstUses (printer, declaration, scope) {
+function futureSumOwnConstUses (printer, declaration, scope) {
     if ((declaration.parent.flags & ts.NodeFlags.Const) === 0) { return undefined; }
     const checker = printer.getChecker ();
     const symbol = checker.getSymbolAtLocation (declaration.name);
@@ -20917,7 +20917,7 @@ function h143j05OwnConstUses (printer, declaration, scope) {
     }
     return uses;
 }
-function h143j05BytesUseSafe (n) {
+function futureSumBytesUseSafe (n) {
     let cur = n;
     while (cur.parent !== undefined && ts.isParenthesizedExpression (cur.parent)) { cur = cur.parent; }
     const p = cur.parent;
@@ -20928,7 +20928,7 @@ function h143j05BytesUseSafe (n) {
     return false;
 }
 
-function h143j05IsJavaStringArg (printer, arg) {
+function futureSumIsJavaStringArg (printer, arg) {
     const a = unwrapParens (arg);
     if (a === undefined) { return false; }
     if (ts.isStringLiteral (a) || ts.isNoSubstitutionTemplateLiteral (a)) { return true; }
@@ -20939,7 +20939,7 @@ function h143j05IsJavaStringArg (printer, arg) {
     }
     if (typeof printer.javaDeclaredStringResolver === 'function' && printer.javaDeclaredStringResolver (a) === 'String') { return true; }
     if (typeof printer.javaDeclaredTypeOf === 'function' && printer.javaDeclaredTypeOf (a) === 'String') { return true; }
-    if (isThisCall (a) && H143J05_STRING_BASE_CALLS.has (String (a.expression.name.text))) { return true; }
+    if (isThisCall (a) && FUTURE_SUM_STRING_BASE_CALLS.has (String (a.expression.name.text))) { return true; }
     if (ts.isIdentifier (a)) {
         const decl = printer.getChecker ().getSymbolAtLocation (a)?.valueDeclaration?.resolve ();
         if (decl !== undefined && decl.kind === ts.SyntaxKind.Parameter) {
@@ -20949,7 +20949,7 @@ function h143j05IsJavaStringArg (printer, arg) {
     }
     return false;
 }
-function h143j05FindEnclosingClass (node) {
+function futureSumFindEnclosingClass (node) {
     let cur = node?.parent;
     while (cur !== undefined) {
         if (ts.isClassDeclaration (cur)) { return cur; }
@@ -20957,14 +20957,14 @@ function h143j05FindEnclosingClass (node) {
     }
     return undefined;
 }
-function h143j05TreeSome (node, pred) {
+function futureSumTreeSome (node, pred) {
     if (node === undefined) { return false; }
     if (pred (node)) { return true; }
     let found = false;
-    node.forEachChild ((child) => { if (!found && h143j05TreeSome (child, pred)) { found = true; } });
+    node.forEachChild ((child) => { if (!found && futureSumTreeSome (child, pred)) { found = true; } });
     return found;
 }
-function h143j05FutureUseSafe (n) {
+function futureSumFutureUseSafe (n) {
     let cur = n;
     while (cur.parent !== undefined && (ts.isParenthesizedExpression (cur.parent) || ts.isAsExpression (cur.parent) || ts.isTypeAssertionExpression?.(cur.parent))) { cur = cur.parent; }
     const p = cur.parent;
@@ -20976,7 +20976,7 @@ function h143j05FutureUseSafe (n) {
     }
     return false;
 }
-function h143j05IsMapValueExpr (printer, expr) {
+function futureSumIsMapValueExpr (printer, expr) {
     const e = unwrapParens (expr);
     if (e === undefined) { return false; }
     if (ts.isObjectLiteralExpression (e)) { return true; }
@@ -20988,13 +20988,13 @@ function h143j05IsMapValueExpr (printer, expr) {
     if (ts.isIdentifier (e)) {
         const decl = printer.getChecker ().getSymbolAtLocation (e)?.valueDeclaration?.resolve ();
         if (decl !== undefined && ts.isVariableDeclaration (decl) && decl.initializer !== undefined) {
-            return h143j05IsMapValueExpr (printer, decl.initializer);
+            return futureSumIsMapValueExpr (printer, decl.initializer);
         }
     }
     return false;
 }
-function h143j05FutureResolvedType (printer, declaration, hashArg) {
-    const cls = h143j05FindEnclosingClass (declaration);
+function futureSumFutureResolvedType (printer, declaration, hashArg) {
+    const cls = futureSumFindEnclosingClass (declaration);
     if (cls === undefined) { return undefined; }
     const h = unwrapParens (hashArg);
     if (h === undefined) { return undefined; }
@@ -21015,15 +21015,15 @@ function h143j05FutureResolvedType (printer, declaration, hashArg) {
         const target = prefix === 'fetchPositionSnapshot:' ? 'loadPositionSnapshot' : 'loadPositionsSnapshot';
         const loader = cls.members.find ((m) => ts.isMethodDeclaration (m) && m.name && ts.isIdentifier (m.name) && m.name.text === target);
         if (loader?.body === undefined) { return undefined; }
-        const hasArrayCache = h143j05TreeSome (loader.body, (n) => ts.isNewExpression (n) && ts.isIdentifier (n.expression)
+        const hasArrayCache = futureSumTreeSome (loader.body, (n) => ts.isNewExpression (n) && ts.isIdentifier (n.expression)
             && /^ArrayCache(?:BySymbolBySide|BySymbolById)?$/.test (n.expression.text));
-        const hasResolve = h143j05TreeSome (loader.body, (n) => ts.isCallExpression (n) && ts.isPropertyAccessExpression (n.expression) && n.expression.name.text === 'resolve');
+        const hasResolve = futureSumTreeSome (loader.body, (n) => ts.isCallExpression (n) && ts.isPropertyAccessExpression (n.expression) && n.expression.name.text === 'resolve');
         return (hasArrayCache && hasResolve) ? JAVA_ARRAY_TYPE : undefined;
     }
     if (suffix === 'fetchBalanceSnapshot' || suffix === ':fetchBalanceSnapshot') {
         const loader = cls.members.find ((m) => ts.isMethodDeclaration (m) && m.name && ts.isIdentifier (m.name) && m.name.text === 'loadBalanceSnapshot');
         if (loader?.body === undefined) { return undefined; }
-        const resolvesBalance = h143j05TreeSome (loader.body, (n) => ts.isCallExpression (n) && ts.isPropertyAccessExpression (n.expression) && n.expression.name.text === 'resolve'
+        const resolvesBalance = futureSumTreeSome (loader.body, (n) => ts.isCallExpression (n) && ts.isPropertyAccessExpression (n.expression) && n.expression.name.text === 'resolve'
             && (n.arguments ?? []).length >= 1 && ts.isPropertyAccessExpression (unwrapParens (n.arguments[0]))
             && unwrapParens (n.arguments[0]).expression.kind === ts.SyntaxKind.ThisKeyword && unwrapParens (n.arguments[0]).name.text === 'balance');
         return resolvesBalance ? JAVA_STRUCTURE_TYPE : undefined;
@@ -21037,7 +21037,7 @@ function h143j05FutureResolvedType (printer, declaration, hashArg) {
                 const k = unwrapParens (n.arguments[1]);
                 if (k !== undefined && ts.isStringLiteral (k) && k.text === literal) {
                     count++;
-                    if (!h143j05IsMapValueExpr (printer, n.arguments[0])) { allMap = false; }
+                    if (!futureSumIsMapValueExpr (printer, n.arguments[0])) { allMap = false; }
                 }
             }
             n.forEachChild (scan);
@@ -21047,11 +21047,11 @@ function h143j05FutureResolvedType (printer, declaration, hashArg) {
     }
     return undefined;
 }
-function installJavaH143J05Locals (transpiler) {
+function installJavaFutureAndSumLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH143J05LocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
-    const h143j05Typed = new WeakMap ();
-    const h143j05BoolLocals = new WeakSet ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    const futureSumTypedMap = new WeakMap ();
+    const futureSumBoolLocals = new WeakSet ();
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -21069,8 +21069,8 @@ function installJavaH143J05Locals (transpiler) {
         if (init === undefined) { return printed; }
         try {
             // 1. this.hash (2-arg hex, 3-arg 'hex', 3-arg 'binary')
-            if (ts.isCallExpression (init) && h143j05IsBaseCall (printer, init, 'hash') && rhs.startsWith ('this.hash(')) {
-                const uses = h143j05OwnConstUses (printer, declaration, scope);
+            if (ts.isCallExpression (init) && futureSumIsBaseCall (printer, init, 'hash') && rhs.startsWith ('this.hash(')) {
+                const uses = futureSumOwnConstUses (printer, declaration, scope);
                 if (uses === undefined) { return printed; }
                 const args = init.arguments ?? [];
                 const third = args.length === 3 ? unwrapParens (args[2]) : undefined;
@@ -21080,41 +21080,41 @@ function installJavaH143J05Locals (transpiler) {
                     && isSafeToNarrow (printer, declaration, name, LITERAL_STRING_TYPE, isProFile, { nonNull: true, ownBinding: true })) {
                     let newRhs = rhs;
                     if (args.length === 3) {
-                        const close = h143j05FindCallClose (rhs, 'this.hash'.length);
+                        const close = futureSumFindCallClose (rhs, 'this.hash'.length);
                         if (close === -1 || !rhs.slice (0, close).endsWith (', "hex"')) { return printed; }
                         newRhs = rhs.slice (0, close - ', "hex"'.length) + rhs.slice (close);
                     }
-                    h143j05Typed.set (declaration, 'String');
+                    futureSumTypedMap.set (declaration, 'String');
                     return printed.slice (0, at) + `${iden}String ${printedName} = ${newRhs}`;
                 }
-                if (isBinary && uses.every (h143j05BytesUseSafe)) {
-                    const close = h143j05FindCallClose (rhs, 'this.hash'.length);
+                if (isBinary && uses.every (futureSumBytesUseSafe)) {
+                    const close = futureSumFindCallClose (rhs, 'this.hash'.length);
                     if (close === -1 || !rhs.slice (0, close).endsWith (', "binary"')) { return printed; }
                     const newRhs = 'this.hashBinary' + rhs.slice ('this.hash'.length, close - ', "binary"'.length) + rhs.slice (close);
-                    h143j05Typed.set (declaration, 'byte[]');
+                    futureSumTypedMap.set (declaration, 'byte[]');
                     return printed.slice (0, at) + `${iden}byte[] ${printedName} = ${newRhs}`;
                 }
             }
             // 2. this.convertToBigInt(<String>)
-            if (ts.isCallExpression (init) && h143j05IsBaseCall (printer, init, 'convertToBigInt') && (init.arguments ?? []).length === 1 && rhs.startsWith ('this.convertToBigInt(')) {
-                const uses = h143j05OwnConstUses (printer, declaration, scope);
-                if (uses !== undefined && h143j05IsJavaStringArg (printer, init.arguments[0])
+            if (ts.isCallExpression (init) && futureSumIsBaseCall (printer, init, 'convertToBigInt') && (init.arguments ?? []).length === 1 && rhs.startsWith ('this.convertToBigInt(')) {
+                const uses = futureSumOwnConstUses (printer, declaration, scope);
+                if (uses !== undefined && futureSumIsJavaStringArg (printer, init.arguments[0])
                     && !literalTypeTokenShadowed (scope, LITERAL_STRING_TYPE)
                     && isSafeToNarrow (printer, declaration, name, LITERAL_STRING_TYPE, isProFile, { nonNull: false, ownBinding: true })) {
-                    h143j05Typed.set (declaration, 'String');
+                    futureSumTypedMap.set (declaration, 'String');
                     return printed.slice (0, at) + `${iden}String ${printedName} = ${rhs}`;
                 }
             }
             // 3. this.handleOption(...): sibling-block true-only boolean
-            if (ts.isCallExpression (init) && h143j05IsBaseCall (printer, init, 'handleOption') && rhs.startsWith ('this.handleOption(')) {
-                const uses = h143j05OwnConstUses (printer, declaration, scope);
-                if (uses !== undefined && uses.length > 0 && uses.every ((u) => j84j6TrueCompare (u)?.mode === 'true') && !literalTypeTokenShadowed (scope, 'boolean')) {
-                    const close = h143j05FindCallClose (rhs, 'this.handleOption'.length);
+            if (ts.isCallExpression (init) && futureSumIsBaseCall (printer, init, 'handleOption') && rhs.startsWith ('this.handleOption(')) {
+                const uses = futureSumOwnConstUses (printer, declaration, scope);
+                if (uses !== undefined && uses.length > 0 && uses.every ((u) => isTrueOnlyCompare (u)?.mode === 'true') && !literalTypeTokenShadowed (scope, 'boolean')) {
+                    const close = futureSumFindCallClose (rhs, 'this.handleOption'.length);
                     if (close !== -1) {
                         const callText = rhs.slice (0, close + 1);
                         const tail = rhs.slice (close + 1);
-                        h143j05BoolLocals.add (declaration);
-                        h143j05Typed.set (declaration, 'boolean');
+                        futureSumBoolLocals.add (declaration);
+                        futureSumTypedMap.set (declaration, 'boolean');
                         return printed.slice (0, at) + `${iden}boolean ${printedName} = Boolean.TRUE.equals(${callText})${tail}`;
                     }
                 }
@@ -21125,17 +21125,17 @@ function installJavaH143J05Locals (transpiler) {
                 if (innerCall !== undefined && ts.isCallExpression (innerCall) && (innerCall.arguments ?? []).length === 1
                     && ts.isPropertyAccessExpression (innerCall.expression) && ts.isIdentifier (innerCall.expression.expression)
                     && innerCall.expression.expression.text === 'client' && innerCall.expression.name.text === 'future') {
-                    const uses = h143j05OwnConstUses (printer, declaration, scope);
-                    if (uses !== undefined && uses.length > 0 && uses.every (h143j05FutureUseSafe)) {
-                        const resolved = h143j05FutureResolvedType (printer, declaration, innerCall.arguments[0]);
+                    const uses = futureSumOwnConstUses (printer, declaration, scope);
+                    if (uses !== undefined && uses.length > 0 && uses.every (futureSumFutureUseSafe)) {
+                        const resolved = futureSumFutureResolvedType (printer, declaration, innerCall.arguments[0]);
                         const index = identifierIndex (scope);
                         if (resolved !== undefined && !index.has ('java') && !index.has (resolved === JAVA_ARRAY_TYPE ? 'List' : 'Map')
                             && rhs.startsWith ('(client.future(')) {
-                            const closeInner = h143j05FindCallClose (rhs, '(client.future'.length);
+                            const closeInner = futureSumFindCallClose (rhs, '(client.future'.length);
                             if (closeInner !== -1 && rhs.slice (closeInner + 1).startsWith (').join()')) {
                                 const argText = rhs.slice ('(client.future('.length, closeInner);
                                 const tail = rhs.slice (closeInner + 1 + ').join()'.length);
-                                h143j05Typed.set (declaration, resolved);
+                                futureSumTypedMap.set (declaration, resolved);
                                 return printed.slice (0, at) + `${iden}${resolved} ${printedName} = client.future(${argText}).<${resolved}>join()${tail}`;
                             }
                         }
@@ -21148,13 +21148,13 @@ function installJavaH143J05Locals (transpiler) {
         return printed;
     });
     if (typeof printer.printNativeEqualityIfProvable === 'function') {
-        wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstreamEq, node, leftText, rightText) {
+        wrapHook (printer, 'printNativeEqualityIfProvable', function (upstreamEq, node, leftText, rightText) {
             try {
                 for (const [ side, text ] of [ [ node.left, leftText ], [ node.right, rightText ] ]) {
                     if (!ts.isIdentifier (side) || text !== side.text) { continue; }
-                    const compare = j84j6TrueCompare (side);
+                    const compare = isTrueOnlyCompare (side);
                     const decl = compare === undefined ? undefined : printer.getChecker ().getSymbolAtLocation (side)?.valueDeclaration?.resolve ();
-                    if (decl !== undefined && h143j05BoolLocals.has (decl)) { return compare.negated ? `!${text}` : text; }
+                    if (decl !== undefined && futureSumBoolLocals.has (decl)) { return compare.negated ? `!${text}` : text; }
                 }
             } catch (e) { /* fall through */ }
             return upstreamEq (node, leftText, rightText);
@@ -21162,11 +21162,11 @@ function installJavaH143J05Locals (transpiler) {
     }
     const upResolver2 = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) {
-        return h143j05Typed.get (declaration) ?? (typeof upResolver2 === 'function' ? upResolver2 (declaration) : undefined);
+        return futureSumTypedMap.get (declaration) ?? (typeof upResolver2 === 'function' ? upResolver2 (declaration) : undefined);
     };
 }
 // Residual `Object x = this.sum(...)` locals after Long-sum/compare passes: BaseExchange.sum always returns Number
-function h143j05SumNumberMember (lines) {
+function futureSumSumNumberMember (lines) {
     const decl = /^(\s*)Object ([A-Za-z_]\w*) = (this\.sum\(.*\));(\s*\/\/.*)?$/;
     const cands = [];
     for (let i = 1; i < lines.length; i++) {
@@ -21202,7 +21202,7 @@ function h143j05SumNumberMember (lines) {
         lines[idx] = `${iden}Number ${name} = ${callExpr};${comment}`;
     }
 }
-export function nativeJavaH143J05SumNumberLocals (content) {
+export function nativeJavaSumNumberLocals (content) {
     if (!/^\s*Object [A-Za-z_]\w* = this\.sum\(/m.test (content)) { return content; }
     if (/^    (?:public|private|protected)[^\n(]* sum\(/m.test (content)) { return content; }
     const lines = content.split ('\n');
@@ -21212,14 +21212,14 @@ export function nativeJavaH143J05SumNumberLocals (content) {
     const out = lines.slice (0, starts[0]);
     for (let s = 0; s < starts.length; s++) {
         const member = lines.slice (starts[s], s + 1 < starts.length ? starts[s + 1] : lines.length);
-        h143j05SumNumberMember (member);
+        futureSumSumNumberMember (member);
         out.push (...member);
     }
     return out.join ('\n');
 }
-const H143J06_BASE_STRING_FIELDS = new Set ([ 'apiKey', 'secret', 'privateKey', 'walletAddress', 'uid', 'login', 'password', 'twofa', 'accountId' ]);
-const H143J06_BASE_MAP_FIELDS = new Set ([ 'tokenBucket', 'markets', 'currencies', 'options', 'has', 'urls', 'exceptions' ]);
-const H143J06_BASE_STRING_CALLS = new Set ([
+const PAREN_NULL_BASE_STRING_FIELDS = new Set ([ 'apiKey', 'secret', 'privateKey', 'walletAddress', 'uid', 'login', 'password', 'twofa', 'accountId' ]);
+const PAREN_NULL_BASE_MAP_FIELDS = new Set ([ 'tokenBucket', 'markets', 'currencies', 'options', 'has', 'urls', 'exceptions' ]);
+const PAREN_NULL_BASE_STRING_CALLS = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringLowerN',
     'safeStringUpper', 'safeStringUpper2', 'safeStringUpperN', 'safeCurrencyCode', 'safeSymbol', 'networkCodeToId',
     'amountToPrecision', 'priceToPrecision', 'costToPrecision', 'feeToPrecision', 'decimalToPrecision',
@@ -21229,26 +21229,26 @@ const H143J06_BASE_STRING_CALLS = new Set ([
     'ymdhms', 'yymmdd', 'yyyymmdd', 'capitalize', 'decode', 'strip', 'stringToBase64', 'binaryToBase64',
     'binaryToBase16', 'encodeURIComponent', 'intToBase16', 'symbol', 'handleTimeInForce', 'hmac',
 ]);
-const H143J06_BASE_LONG_CALLS = new Set ([
+const PAREN_NULL_BASE_LONG_CALLS = new Set ([
     'safeInteger', 'safeInteger2', 'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2',
     'parseToInt', 'parse8601', 'milliseconds', 'seconds',
 ]);
-const H143J06_BASE_INT_CALLS = new Set ([ 'precisionFromString', 'parseTimeframe' ]);
-const H143J06_BASE_DOUBLE_CALLS = new Set ([ 'safeNumber', 'safeNumber2', 'safeNumberN', 'safeFloat', 'safeFloat2', 'safeFloatN', 'parseNumber' ]);
-const H143J06_BASE_BOOL_CALLS = new Set ([ 'safeBool', 'safeBool2', 'safeBoolN' ]);
-const H143J06_BASE_CALL_TYPE_ENTRIES = [ [ H143J06_BASE_STRING_CALLS, 'String' ], [ H143J06_BASE_LONG_CALLS, 'Long' ], [ H143J06_BASE_INT_CALLS, 'int' ], [ H143J06_BASE_DOUBLE_CALLS, 'Double' ], [ H143J06_BASE_BOOL_CALLS, 'Boolean' ] ];
-function lookupBaseCallType (name) { for (const [ set, type ] of H143J06_BASE_CALL_TYPE_ENTRIES) { if (set.has (name)) { return type; } } return undefined; }
-const H143J06_NUMERIC_BOX = new Set ([ 'Long', 'Double', 'Integer', 'Number' ]);
-const H143J06_ALL_NUMERIC = new Set ([ 'int', 'Integer', 'long', 'Long', 'double', 'Double', 'Number' ]);
-const H143J06_TEST_PATH = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
-function h143j06BoxType (t) {
+const PAREN_NULL_BASE_INT_CALLS = new Set ([ 'precisionFromString', 'parseTimeframe' ]);
+const PAREN_NULL_BASE_DOUBLE_CALLS = new Set ([ 'safeNumber', 'safeNumber2', 'safeNumberN', 'safeFloat', 'safeFloat2', 'safeFloatN', 'parseNumber' ]);
+const PAREN_NULL_BASE_BOOL_CALLS = new Set ([ 'safeBool', 'safeBool2', 'safeBoolN' ]);
+const PAREN_NULL_BASE_CALL_TYPE_ENTRIES = [ [ PAREN_NULL_BASE_STRING_CALLS, 'String' ], [ PAREN_NULL_BASE_LONG_CALLS, 'Long' ], [ PAREN_NULL_BASE_INT_CALLS, 'int' ], [ PAREN_NULL_BASE_DOUBLE_CALLS, 'Double' ], [ PAREN_NULL_BASE_BOOL_CALLS, 'Boolean' ] ];
+function lookupBaseCallType (name) { for (const [ set, type ] of PAREN_NULL_BASE_CALL_TYPE_ENTRIES) { if (set.has (name)) { return type; } } return undefined; }
+const PAREN_NULL_NUMERIC_BOX = new Set ([ 'Long', 'Double', 'Integer', 'Number' ]);
+const PAREN_NULL_ALL_NUMERIC = new Set ([ 'int', 'Integer', 'long', 'Long', 'double', 'Double', 'Number' ]);
+const PAREN_NULL_TEST_PATH = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
+function parenNullBoxType (t) {
     if (t === 'int') { return 'Integer'; }
     if (t === 'long') { return 'Long'; }
     if (t === 'double') { return 'Double'; }
     if (t === 'boolean') { return 'Boolean'; }
     return t;
 }
-function h143j06NormalizeType (raw) {
+function parenNullNormalizeType (raw) {
     if (typeof raw !== 'string') { return undefined; }
     const t = raw.replace (/^final\s+/, '').trim ();
     if (t === '' || t === 'Object' || t === 'java.lang.Object') { return undefined; }
@@ -21267,11 +21267,11 @@ function h143j06NormalizeType (raw) {
     return undefined;
 }
 // JLS 15.25 conditional expression typing (returns primitive when Java promotes to primitive)
-function h143j06UnifyTernary (t1, t2) {
+function parenNullUnifyTernary (t1, t2) {
     if (t1 === undefined || t2 === undefined) { return undefined; }
     if (t1 === 'NULL' && t2 === 'NULL') { return undefined; }
-    if (t1 === 'NULL') { return h143j06BoxType (t2); }
-    if (t2 === 'NULL') { return h143j06BoxType (t1); }
+    if (t1 === 'NULL') { return parenNullBoxType (t2); }
+    if (t2 === 'NULL') { return parenNullBoxType (t1); }
     if (t1 === t2) { return t1; }
     if ((t1 === 'Long' && (t2 === 'long' || t2 === 'int')) || (t2 === 'Long' && (t1 === 'long' || t1 === 'int'))) { return 'long'; }
     if ((t1 === 'Integer' && t2 === 'long') || (t2 === 'Integer' && t1 === 'long')) { return 'long'; }
@@ -21279,22 +21279,22 @@ function h143j06UnifyTernary (t1, t2) {
     if ((t1 === 'Double' || t1 === 'double') && (t2 === 'Double' || t2 === 'double' || t2 === 'long' || t2 === 'int')) { return 'double'; }
     if ((t2 === 'Double' || t2 === 'double') && (t1 === 'long' || t1 === 'int')) { return 'double'; }
     if ((t1 === 'Integer' && t2 === 'int') || (t2 === 'Integer' && t1 === 'int')) { return 'int'; }
-    if (H143J06_ALL_NUMERIC.has (t1) && H143J06_ALL_NUMERIC.has (t2)) { return 'Number'; }
+    if (PAREN_NULL_ALL_NUMERIC.has (t1) && PAREN_NULL_ALL_NUMERIC.has (t2)) { return 'Number'; }
     if ((t1 === 'Boolean' && t2 === 'boolean') || (t2 === 'Boolean' && t1 === 'boolean')) { return 'boolean'; }
     return undefined;
 }
 // JLS 5.2 assignment compatibility into a declared boxed/reference local (no int->Long or int->Double)
-function h143j06AssignCompatible (targetBox, rhsType) {
+function parenNullAssignCompatible (targetBox, rhsType) {
     if (rhsType === 'NULL') { return true; }
     if (rhsType === targetBox) { return true; }
-    if (targetBox === 'Number' && H143J06_ALL_NUMERIC.has (rhsType)) { return true; }
+    if (targetBox === 'Number' && PAREN_NULL_ALL_NUMERIC.has (rhsType)) { return true; }
     if (targetBox === 'Long' && rhsType === 'long') { return true; }
     if (targetBox === 'Double' && rhsType === 'double') { return true; }
     if (targetBox === 'Integer' && rhsType === 'int') { return true; }
     if (targetBox === 'Boolean' && rhsType === 'boolean') { return true; }
     return false;
 }
-function h143j06IsPromiseAll (value) {
+function parenNullIsPromiseAll (value) {
     if (value === undefined || !ts.isAwaitExpression (value)) { return false; }
     const call = unwrapParens (value.expression);
     return call !== undefined && ts.isCallExpression (call) && call.arguments.length === 1
@@ -21302,7 +21302,7 @@ function h143j06IsPromiseAll (value) {
         && call.expression.expression.text === 'Promise' && call.expression.name.text === 'all'
         && !ts.isSpreadElement (call.arguments[0]);
 }
-function h143j06IsBaseThisCall (printer, call) {
+function parenNullIsBaseThisCall (printer, call) {
     const sigFile = resolvedSignatureFile (printer, call) ?? '';
     if (BASE_SOURCE_FILE.test (sigFile)) { return true; }
     try {
@@ -21312,19 +21312,19 @@ function h143j06IsBaseThisCall (printer, call) {
     } catch (e) { /* fall through */ }
     return false;
 }
-function h143j06ParamType (printer, decl, scope) {
+function parenNullParamType (printer, decl, scope) {
     if (!ts.isMethodDeclaration (scope) || !ts.isParameterDeclaration (decl) || !ts.isIdentifier (decl.name) || decl.parent !== scope || parameterIsWritten (decl)) { return undefined; }
     try {
         if (decl.initializer !== undefined) {
             if (typeof printer.hasDefaultedTail !== 'function' || !printer.hasDefaultedTail (scope)) { return undefined; }
             const opt = typeof printer.javaOptionalParameterType === 'function' ? printer.javaOptionalParameterType (decl) : undefined;
-            return h143j06NormalizeType (opt);
+            return parenNullNormalizeType (opt);
         }
         const fixed = typeof printer.javaNativeParameterType === 'function' ? printer.javaNativeParameterType (decl) : undefined;
-        return h143j06NormalizeType (fixed);
+        return parenNullNormalizeType (fixed);
     } catch (e) { return undefined; }
 }
-function h143j06VenueSyncReturnType (printer, call) {
+function parenNullVenueSyncReturnType (printer, call) {
     let decl;
     try { decl = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return undefined; }
     if (decl === undefined || !ts.isMethodDeclaration (decl)) { return undefined; }
@@ -21334,7 +21334,7 @@ function h143j06VenueSyncReturnType (printer, call) {
     if (typeof printer.javaNativeReturnType !== 'function') { return undefined; }
     let rt;
     try { rt = printer.javaNativeReturnType (decl); } catch (e) { return undefined; }
-    return h143j06NormalizeType (rt);
+    return parenNullNormalizeType (rt);
 }
 function javaExprLiteralType (printer, node) {
     if (isNullishInitializer (node)) { return 'NULL'; }
@@ -21360,21 +21360,21 @@ function javaBaseThisFieldType (node, stringFields, stringListType) {
     if (!ts.isPropertyAccessExpression (node) || node.expression.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
     const prop = String (node.name.text);
     if (stringFields.has (prop)) { return 'String'; }
-    if (H143J06_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
+    if (PAREN_NULL_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
     if (prop === 'symbols') { return stringListType; }
     if (prop === 'ids') { return JAVA_LIST_LOCAL_TYPE; }
     return null;
 }
-function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
+function parenNullExprJavaType (printer, expr, scope, typed, depth = 0) {
     if (depth > 8) { return undefined; }
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
     const litType = javaExprLiteralType (printer, node);
     if (litType !== undefined) { return litType; }
-    const fieldType = javaBaseThisFieldType (node, H143J06_BASE_STRING_FIELDS, 'java.util.List<String>');
+    const fieldType = javaBaseThisFieldType (node, PAREN_NULL_BASE_STRING_FIELDS, 'java.util.List<String>');
     if (fieldType !== undefined) { return fieldType ?? undefined; }
     if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
-        const recv = h143j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
+        const recv = parenNullExprJavaType (printer, node.expression, scope, typed, depth + 1);
         if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === 'java.util.List<String>') { return 'int'; }
         return undefined;
     }
@@ -21384,16 +21384,16 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (decl !== undefined && typed.has (decl)) {
             return typed.get (decl);
         }
-        const r77 = r77j2IdentifierType (printer, node);
-        if (r77 !== undefined) { return h143j06NormalizeType (r77); }
+        const condLocalResult = condLocalIdentifierType (printer, node);
+        if (condLocalResult !== undefined) { return parenNullNormalizeType (condLocalResult); }
         try {
             const printed = printer.printNode (node, 0);
             if (printed === node.text || (node.text === 'params' && printed === 'parameters')) {
                 if (decl !== undefined) {
-                    const pt = h143j06ParamType (printer, decl, scope);
+                    const pt = parenNullParamType (printer, decl, scope);
                     if (pt !== undefined) { return pt; }
                 }
-                const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf (node));
+                const declared = parenNullNormalizeType (printer.javaDeclaredTypeOf (node));
                 if (declared !== undefined) { return declared; }
                 if (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (node)) { return 'int'; }
             }
@@ -21401,7 +21401,7 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         return undefined;
     }
     if (ts.isAwaitExpression (node)) {
-        if (h143j06IsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
+        if (parenNullIsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
         const inner = unwrapParens (node.expression);
         if (inner !== undefined && isThisCall (inner)) {
             const name = String (inner.expression.name.text);
@@ -21418,7 +21418,7 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     if (ts.isCallExpression (node)) {
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
-            if (h143j06IsBaseThisCall (printer, node)) {
+            if (parenNullIsBaseThisCall (printer, node)) {
                 const baseCallType = lookupBaseCallType (name); if (baseCallType !== undefined) { return baseCallType; }
                 if (name === 'parseToNumeric') { return 'Number'; }
                 if (name === 'base64ToBinary') { return 'byte[]'; }
@@ -21426,24 +21426,24 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
                 if (name === 'getListFromArrayIndex') { return JAVA_LIST_LOCAL_TYPE; }
                 if (name === 'deepExtend') { return JAVA_MAP_TYPE; }
                 if (name === 'extend' && node.arguments.length === 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))) { return JAVA_MAP_TYPE; }
-                if (name === 'omitZero' && node.arguments.length === 1 && h143j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === 'String') { return 'String'; }
+                if (name === 'omitZero' && node.arguments.length === 1 && parenNullExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === 'String') { return 'String'; }
                 if (name === 'sum' && node.arguments.length === 2) {
-                    const a = h143j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
-                    const b = h143j06ExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
+                    const a = parenNullExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
+                    const b = parenNullExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
                     if ((a === 'Long' || a === 'long') && (b === 'Long' || b === 'long')) { return 'Long'; }
                 }
                 if (name === 'omit' && node.arguments.length >= 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))
-                    && h143j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
+                    && parenNullExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
                 if ((name === 'safeDict' && node.arguments.length === 3) || (name === 'safeDict2' && node.arguments.length === 4)) {
-                    const def = h143j06ExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, depth + 1);
+                    const def = parenNullExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, depth + 1);
                     if (def === 'NULL' || def === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
                 }
                 if (name === 'safeList' && node.arguments.length === 3) {
-                    const def = h143j06ExprJavaType (printer, node.arguments[2], scope, typed, depth + 1);
+                    const def = parenNullExprJavaType (printer, node.arguments[2], scope, typed, depth + 1);
                     if (def === 'NULL' || def === JAVA_LIST_LOCAL_TYPE) { return JAVA_LIST_LOCAL_TYPE; }
                 }
             }
-            return h143j06VenueSyncReturnType (printer, node);
+            return parenNullVenueSyncReturnType (printer, node);
         }
         if (ts.isPropertyAccessExpression (node.expression)) {
             const recv = node.expression.expression;
@@ -21453,9 +21453,9 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
             if (ts.isIdentifier (recv) && recv.text === 'Math') {
                 if (meth === 'pow') { return 'double'; }
                 if ((meth === 'min' || meth === 'max') && node.arguments.length === 2) {
-                    const a = h143j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
-                    const b = h143j06ExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
-                    const u = h143j06UnifyTernary (a, b);
+                    const a = parenNullExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
+                    const b = parenNullExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
+                    const u = parenNullUnifyTernary (a, b);
                     if (u === 'long' || u === 'Long') { return 'long'; }
                     if (u === 'double' || u === 'Double') { return 'double'; }
                     if (u === 'int' || u === 'Integer') { return 'int'; }
@@ -21466,7 +21466,7 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
                     const p = String (printer.printNode (node, 0));
                     if (/^\([\w$]+ == null \? null : \(\(String\)[\w$]+\)\.(?:substring|replaceFirst|replace)\(/.test (p)) { return 'String'; }
                 } catch (e) { /* fall through */ }
-                if (h143j06ExprJavaType (printer, recv, scope, typed, depth + 1) === 'String') { return 'String'; }
+                if (parenNullExprJavaType (printer, recv, scope, typed, depth + 1) === 'String') { return 'String'; }
             }
         }
         return undefined;
@@ -21474,8 +21474,8 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     if (ts.isBinaryExpression (node)) {
         const op = node.operatorToken.kind;
         if (op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.BarBarToken) {
-            const l = h143j06ExprJavaType (printer, node.left, scope, typed, depth + 1);
-            const r = h143j06ExprJavaType (printer, node.right, scope, typed, depth + 1);
+            const l = parenNullExprJavaType (printer, node.left, scope, typed, depth + 1);
+            const r = parenNullExprJavaType (printer, node.right, scope, typed, depth + 1);
             if (l === 'String' && r === 'String') {
                 try {
                     const p = String (printer.printNode (node, 0));
@@ -21488,8 +21488,8 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
             let printed;
             try { printed = String (printer.printNode (node, 0)); } catch (e) { return undefined; }
             if (printed.includes ('switch (') || printed.includes ('((Object)') || printed.includes ('Helpers.')) { return undefined; }
-            const l = h143j06ExprJavaType (printer, node.left, scope, typed, depth + 1);
-            const r = h143j06ExprJavaType (printer, node.right, scope, typed, depth + 1);
+            const l = parenNullExprJavaType (printer, node.left, scope, typed, depth + 1);
+            const r = parenNullExprJavaType (printer, node.right, scope, typed, depth + 1);
             if (op === ts.SyntaxKind.PlusToken && l === 'String' && r === 'String') { return 'String'; }
             const isNum = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long' || x === 'double' || x === 'Double';
             if (isNum (l) && isNum (r)) {
@@ -21504,9 +21504,9 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         let printed;
         try { printed = String (printer.printNode (node, 0)); } catch (e) { return undefined; }
         if (printed.includes ('((Object)') || printed.includes ('switch (') || printed.includes ('Helpers.')) { return undefined; }
-        const t1 = h143j06ExprJavaType (printer, node.whenTrue, scope, typed, depth + 1);
-        const t2 = h143j06ExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
-        return h143j06UnifyTernary (t1, t2);
+        const t1 = parenNullExprJavaType (printer, node.whenTrue, scope, typed, depth + 1);
+        const t2 = parenNullExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
+        return parenNullUnifyTernary (t1, t2);
     }
     if (ts.isAsExpression (node) || ts.isTypeAssertionExpression (node)) {
         try {
@@ -21516,14 +21516,14 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         return undefined;
     }
     if (ts.isElementAccessExpression (node)) {
-        const lt = h143j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
+        const lt = parenNullExprJavaType (printer, node.expression, scope, typed, depth + 1);
         if (lt === 'java.util.List<String>') { return 'String'; }
         if (lt === 'java.util.List<java.util.List<Object>>') { return JAVA_LIST_LOCAL_TYPE; }
         return undefined;
     }
     return undefined;
 }
-function h143j06PairSlotType (printer, host) {
+function parenNullPairSlotType (printer, host) {
     const literal = host?.parent;
     if (literal === undefined || !ts.isArrayLiteralExpression (literal) || !ts.isBinaryExpression (literal.parent)
         || literal.parent.left !== literal || literal.parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { return undefined; }
@@ -21531,9 +21531,9 @@ function h143j06PairSlotType (printer, host) {
     if (at !== 0 && at !== 1 || literal.elements.length !== 2) { return null; }
     const types = pairCallTypes (printer, literal.parent.right);
     const slot = types?.[at];
-    return slot !== undefined ? h143j06NormalizeType (slot) ?? null : null;
+    return slot !== undefined ? parenNullNormalizeType (slot) ?? null : null;
 }
-function h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
+function parenNullNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -21548,7 +21548,7 @@ function h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
         if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
         if (ts.isElementAccessExpression (parent) && parent.expression === host) { return false; }
         if (ts.isReturnStatement (parent)) {
-            const rt = typeof printer.javaNativeReturnType === 'function' ? h143j06NormalizeType (printer.javaNativeReturnType (scope)) : undefined;
+            const rt = typeof printer.javaNativeReturnType === 'function' ? parenNullNormalizeType (printer.javaNativeReturnType (scope)) : undefined;
             if (rt !== undefined && rt !== javaType) { return false; }
         }
         if (ts.isPropertyAccessExpression (parent)) {
@@ -21563,12 +21563,12 @@ function h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
         if (ts.isAsExpression (parent) || ts.isTypeAssertionExpression (parent)) { return false; }
         if (ts.isConditionalExpression (parent) && parent.condition !== host) {
             const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
-            const ot = h143j06ExprJavaType (printer, other, scope, typed);
-            if (ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
+            const ot = parenNullExprJavaType (printer, other, scope, typed);
+            if (ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && PAREN_NULL_ALL_NUMERIC.has (ot))) { return false; }
         }
         if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
             && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-            if (h143j06PairSlotType (printer, host) !== javaType) { return false; }
+            if (parenNullPairSlotType (printer, host) !== javaType) { return false; }
             continue;
         }
         if (ts.isBinaryExpression (parent)) {
@@ -21576,8 +21576,8 @@ function h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
             if (parent.left === host && op === ts.SyntaxKind.EqualsToken) {
                 if (!writeOk (parent.right)) { return false; }
             } else if (parent.right === host && op === ts.SyntaxKind.EqualsToken) {
-                const lt = h143j06ExprJavaType (printer, parent.left, scope, typed);
-                if (lt !== undefined && !h143j06AssignCompatible (h143j06BoxType (lt), javaType)) { return false; }
+                const lt = parenNullExprJavaType (printer, parent.left, scope, typed);
+                if (lt !== undefined && !parenNullAssignCompatible (parenNullBoxType (lt), javaType)) { return false; }
             } else if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
                 return false;
             } else if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
@@ -21597,8 +21597,8 @@ function h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
                 try { p = String (printer.printNode (parent, 0)); } catch (e) { return false; }
                 if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
                 const other = parent.left === host ? parent.right : parent.left;
-                const ot = h143j06ExprJavaType (printer, other, scope, typed);
-                if (ot !== 'String' && !H143J06_ALL_NUMERIC.has (ot)) { return false; }
+                const ot = parenNullExprJavaType (printer, other, scope, typed);
+                if (ot !== 'String' && !PAREN_NULL_ALL_NUMERIC.has (ot)) { return false; }
             } else if (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken
                 || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
                 || op === ts.SyntaxKind.AmpersandToken || op === ts.SyntaxKind.BarToken || op === ts.SyntaxKind.CaretToken
@@ -21620,7 +21620,7 @@ function h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
     }
     return true;
 }
-function h143j06StringPlusSafe (printer, declaration, scope, sourceName, typed) {
+function parenNullStringPlusSafe (printer, declaration, scope, sourceName, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -21633,7 +21633,7 @@ function h143j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
             try { p = String (printer.printNode (cur, 0)); } catch (e) { return false; }
             if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
             if (cur.left === child) {
-                const rt = h143j06ExprJavaType (printer, cur.right, scope, typed);
+                const rt = parenNullExprJavaType (printer, cur.right, scope, typed);
                 if (rt !== undefined && J_NUMERIC_TYPE_NAMES.has (rt)) { return false; }
             }
             child = unwrapParensUp (cur);
@@ -21642,12 +21642,12 @@ function h143j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
     }
     return true;
 }
-function h143j06SafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, destructureOk, typed) {
+function parenNullSafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, destructureOk, typed) {
     const index = dataflowIndex (printer, scope);
     if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
         || dataflowTypeTokenCollides (index, javaType) || literalTypeTokenShadowed (scope, javaType)) { return false; }
-    if (H143J06_NUMERIC_BOX.has (javaType)) {
-        return h143j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
+    if (PAREN_NULL_NUMERIC_BOX.has (javaType)) {
+        return parenNullNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
     }
     if (javaType === 'Boolean') {
         const checker = printer.getChecker ();
@@ -21658,7 +21658,7 @@ function h143j06SafeToNarrow (printer, declaration, scope, sourceName, javaType,
             if (javaUnboxingUse (n) || (host.parent !== undefined && ts.isConditionalExpression (host.parent) && host.parent.condition !== host)) { return false; }
         }
     }
-    if (javaType === 'String' && !h143j06StringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
+    if (javaType === 'String' && !parenNullStringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
     return isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, {
         ownBinding: true,
         writeOnly: true,
@@ -21669,7 +21669,7 @@ function h143j06SafeToNarrow (printer, declaration, scope, sourceName, javaType,
         destructureOk,
     });
 }
-function h143j06ChooseNullInitType (printer, declaration, scope, typed) {
+function parenNullChooseNullInitType (printer, declaration, scope, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return undefined; }
@@ -21686,32 +21686,32 @@ function h143j06ChooseNullInitType (printer, declaration, scope, typed) {
             writes.push (parent.right);
             continue;
         }
-        const slot = h143j06PairSlotType (printer, host);
+        const slot = parenNullPairSlotType (printer, host);
         if (slot === null) { return undefined; }
         if (slot !== undefined) { pairTypes.push (slot); }
     }
     if (writes.length === 0 && pairTypes.length === 0) { return undefined; }
     let candidate;
     for (const st of pairTypes) {
-        const b = h143j06BoxType (st);
+        const b = parenNullBoxType (st);
         if (candidate === undefined) { candidate = b; }
         else if (candidate !== b) { return undefined; }
     }
     // pass 1: derive candidate from writes that do not depend on this local
     for (const rhs of writes) {
-        const rt = h143j06ExprJavaType (printer, rhs, scope, typed);
+        const rt = parenNullExprJavaType (printer, rhs, scope, typed);
         if (rt === undefined || rt === 'NULL') { continue; }
-        const b = h143j06BoxType (rt);
+        const b = parenNullBoxType (rt);
         if (candidate === undefined) { candidate = b; }
-        else if (!h143j06AssignCompatible (candidate, rt)) { return undefined; }
+        else if (!parenNullAssignCompatible (candidate, rt)) { return undefined; }
     }
     if (candidate === undefined || candidate === 'Object') { return undefined; }
     // pass 2: verify every write (including self-referential ones like `x = this.omit(x, ...)`)
     typed.set (declaration, candidate);
     let allOk = true;
     for (const rhs of writes) {
-        const rt = h143j06ExprJavaType (printer, rhs, scope, typed);
-        if (rt === undefined || !h143j06AssignCompatible (candidate, rt)) { allOk = false; break; }
+        const rt = parenNullExprJavaType (printer, rhs, scope, typed);
+        if (rt === undefined || !parenNullAssignCompatible (candidate, rt)) { allOk = false; break; }
     }
     typed.delete (declaration);
     if (!allOk) { return undefined; }
@@ -21719,13 +21719,13 @@ function h143j06ChooseNullInitType (printer, declaration, scope, typed) {
     const writeOk = (right) => {
         typed.set (declaration, candidate);
         let ok;
-        try { const rt = h143j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        try { const rt = parenNullExprJavaType (printer, right, scope, typed); ok = rt !== undefined && parenNullAssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
         return ok;
     };
-    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
-    return h143j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
+    const destructureOk = (assignment, at) => parenNullPairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return parenNullSafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
 }
-function h143j06ChooseParenExprType (printer, declaration, scope, rhsText, typed) {
+function parenNullChooseParenExprType (printer, declaration, scope, rhsText, typed) {
     if (declaration.initializer === undefined) { return undefined; }
     const trimmed = rhsText.replace (/\/\/[^\n]*$/, '').trim ().replace (/;$/, '').trim ();
     if (!trimmed.startsWith ('(') || trimmed.includes ('switch (')) { return undefined; }
@@ -21738,7 +21738,7 @@ function h143j06ChooseParenExprType (printer, declaration, scope, rhsText, typed
     } else if (/^\((?:java\.util\.)?List<Object>\)\(.+\)$/.test (trimmed) && !/^\((?:java\.util\.)?List<Object>\)\([^)]*\)\./.test (trimmed)
         && (ts.isAsExpression (init) || ts.isTypeAssertionExpression (init))) {
         candidate = JAVA_LIST_LOCAL_TYPE;
-    } else if (/^\(CompletableFuture\.allOf\(/.test (trimmed) && trimmed.includes ('-> new ArrayList<Object>(') && trimmed.endsWith (').join()') && h143j06IsPromiseAll (init)) {
+    } else if (/^\(CompletableFuture\.allOf\(/.test (trimmed) && trimmed.includes ('-> new ArrayList<Object>(') && trimmed.endsWith (').join()') && parenNullIsPromiseAll (init)) {
         candidate = JAVA_LIST_LOCAL_TYPE;
     } else if (ts.isElementAccessExpression (init) && !trimmed.includes ('((List<?>)')) {
         const listExpr = printer.printNode (init.expression, 0);
@@ -21746,35 +21746,35 @@ function h143j06ChooseParenExprType (printer, declaration, scope, rhsText, typed
         const expSigned = `(${listExpr} == null || ${idxName} < 0 || ${idxName} >= ${listExpr}.size() ? null : ${listExpr}.get(${idxName}))`;
         const expConst = `(${listExpr} == null || ${idxName} >= ${listExpr}.size() ? null : ${listExpr}.get(${idxName}))`;
         if (trimmed === expSigned || trimmed === expConst) {
-            candidate = h143j06ExprJavaType (printer, init, scope, typed);
+            candidate = parenNullExprJavaType (printer, init, scope, typed);
         }
     } else if (/^\([\w$]+ == null \? null : \(\(String\)[\w$]+\)\.(?:substring|replaceFirst|replace)\([^;\n]+\)\)$/.test (trimmed)) {
         candidate = 'String';
     } else if (ts.isConditionalExpression (init) || ts.isBinaryExpression (init) || ts.isAwaitExpression (init)) {
         if (trimmed.includes ('((Object)')) { return undefined; }
-        const raw = h143j06ExprJavaType (printer, init, scope, typed);
-        if (raw !== undefined && raw !== 'NULL') { candidate = h143j06BoxType (raw); }
+        const raw = parenNullExprJavaType (printer, init, scope, typed);
+        if (raw !== undefined && raw !== 'NULL') { candidate = parenNullBoxType (raw); }
     }
     if (candidate === undefined || candidate === 'Object') { return undefined; }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     const writeOk = (right) => {
         typed.set (declaration, candidate);
         let ok;
-        try { const rt = h143j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        try { const rt = parenNullExprJavaType (printer, right, scope, typed); ok = rt !== undefined && parenNullAssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
         return ok;
     };
-    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
-    return h143j06SafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
+    const destructureOk = (assignment, at) => parenNullPairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return parenNullSafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
 }
-function installJavaH143J06ParenAndNullLocals (transpiler) {
+function installJavaParenAndNullLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH143J06Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
         const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-        if (H143J06_TEST_PATH.test (fileName)) { return printed; }
+        if (PAREN_NULL_TEST_PATH.test (fileName)) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
         const marker = `${iden}Object ${printedName} = `;
@@ -21794,8 +21794,8 @@ function installJavaH143J06ParenAndNullLocals (transpiler) {
                 pick = typed.get (declaration);
             } else {
                 pick = isNullInit
-                    ? h143j06ChooseNullInitType (printer, declaration, scope, typed)
-                    : h143j06ChooseParenExprType (printer, declaration, scope, rhs, typed);
+                    ? parenNullChooseNullInitType (printer, declaration, scope, typed)
+                    : parenNullChooseParenExprType (printer, declaration, scope, rhs, typed);
             }
         } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
@@ -21808,15 +21808,15 @@ function installJavaH143J06ParenAndNullLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H144J03_LONG_TIME_METHODS = new Set ([ 'seconds', 'milliseconds', 'safeInteger', 'safeInteger2', 'safeTimestamp', 'safeTimestamp2' ]);
-function h144j03StrListElementIsString (printer, element) {
+const BLOB_TYPING_LONG_TIME_METHODS = new Set ([ 'seconds', 'milliseconds', 'safeInteger', 'safeInteger2', 'safeTimestamp', 'safeTimestamp2' ]);
+function blobTypingStrListElementIsString (printer, element) {
     if (strListArgElementIsString (printer, element)) { return true; }
     const e = unwrapParens (element);
     if (e === undefined || !isThisCall (e) || e.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const name = String (e.expression.name.text);
-    return H143J06_BASE_STRING_CALLS.has (name) && resolvesToBaseAccessor (printer, e, name);
+    return PAREN_NULL_BASE_STRING_CALLS.has (name) && resolvesToBaseAccessor (printer, e, name);
 }
-function h144j03IsLongCallArg (printer, arg, depth = 0) {
+function blobTypingIsLongCallArg (printer, arg, depth = 0) {
     const bare = unwrapParens (arg);
     if (bare === undefined || ts.isSpreadElement (bare)) { return false; }
     if (javaLongArgumentIsTyped (printer, bare, depth)) { return true; }
@@ -21828,15 +21828,15 @@ function h144j03IsLongCallArg (printer, arg, depth = 0) {
             try { decl = printer.getChecker ().getSymbolAtLocation (bare)?.valueDeclaration?.resolve?.(); } catch (e) { return false; }
             if (decl !== undefined && ts.isVariableDeclaration (decl) && ts.isIdentifier (decl.name)
                 && (ts.getCombinedNodeFlags (decl) & ts.NodeFlags.Const) !== 0 && decl.initializer !== undefined) {
-                return h144j03IsLongCallArg (printer, decl.initializer, 1);
+                return blobTypingIsLongCallArg (printer, decl.initializer, 1);
             }
         }
     }
     return isThisCall (bare) && !bare.arguments.some ((a) => ts.isSpreadElement (a))
-        && H144J03_LONG_TIME_METHODS.has (String (bare.expression.name.text))
+        && BLOB_TYPING_LONG_TIME_METHODS.has (String (bare.expression.name.text))
         && resolvesToBaseAccessor (printer, bare, String (bare.expression.name.text));
 }
-function h144j03IsMapCallArg (printer, arg, depth = 0) {
+function blobTypingIsMapCallArg (printer, arg, depth = 0) {
     const bare = unwrapParens (arg);
     if (bare === undefined || ts.isSpreadElement (bare)) { return false; }
     if (javaArgumentTypeAgrees (printer, bare, JAVA_MAP_TYPE)) { return true; }
@@ -21864,14 +21864,14 @@ function h144j03IsMapCallArg (printer, arg, depth = 0) {
     }
     return false;
 }
-function h144j03OwnFileHasNoDynamicRef (file, name) {
+function blobTypingOwnFileHasNoDynamicRef (file, name) {
     const declared = new Map ();
     const referenced = new Set ();
     const literals = new Set ();
     javaVenueIndexSource (file, declared, referenced, literals);
     return !referenced.has (name) && !literals.has (name);
 }
-function h144j03AnyParamUsedSafelyAsMap (method, paramName) {
+function blobTypingAnyParamUsedSafelyAsMap (method, paramName) {
     let ok = true;
     const visit = (n) => {
         if (!ok) { return; }
@@ -21891,12 +21891,12 @@ function h144j03AnyParamUsedSafelyAsMap (method, paramName) {
     visit (method.body);
     return ok;
 }
-function h144j03ImporterLongCallsOk (file, name, index) {
+function blobTypingImporterLongCallsOk (file, name, index) {
     const own = path.resolve (file.fileName);
     const importers = javaTsSrcTree ().importersByTarget.get (own);
     if (importers === undefined) { return true; }
     for (const item of importers) {
-        if (javaDecl4Count (item.full, item.text, name) !== 0) { return false; }
+        if (javaDeclCount (item.full, item.text, name) !== 0) { return false; }
         if (!item.text.includes ('.' + name + ' (')) { continue; }
         const sf = javaCachedSourceFile (item.full);
         if (sf === undefined) { return false; }
@@ -21907,7 +21907,7 @@ function h144j03ImporterLongCallsOk (file, name, index) {
                 const arg = n.arguments[index];
                 if (n.expression.expression.kind !== ts.SyntaxKind.ThisKeyword || arg === undefined || n.arguments.some ((a) => ts.isSpreadElement (a))) { ok = false; return; }
                 const bare = unwrapParens (arg);
-                const isTimeCall = bare !== undefined && isThisCall (bare) && H144J03_LONG_TIME_METHODS.has (String (bare.expression.name.text));
+                const isTimeCall = bare !== undefined && isThisCall (bare) && BLOB_TYPING_LONG_TIME_METHODS.has (String (bare.expression.name.text));
                 let isConstTimeIdent = false;
                 if (bare !== undefined && ts.isIdentifier (bare)) {
                     const scope = enclosingFunction (n);
@@ -21916,7 +21916,7 @@ function h144j03ImporterLongCallsOk (file, name, index) {
                         if (ts.isVariableDeclaration (m) && ts.isIdentifier (m.name) && m.name.text === bare.text
                             && (ts.getCombinedNodeFlags (m) & ts.NodeFlags.Const) !== 0 && m.initializer !== undefined) {
                             const init = unwrapParens (m.initializer);
-                            if (init !== undefined && isThisCall (init) && H144J03_LONG_TIME_METHODS.has (String (init.expression.name.text))) { isConstTimeIdent = true; }
+                            if (init !== undefined && isThisCall (init) && BLOB_TYPING_LONG_TIME_METHODS.has (String (init.expression.name.text))) { isConstTimeIdent = true; }
                         }
                         m.forEachChild (checkDecl);
                     };
@@ -21931,7 +21931,7 @@ function h144j03ImporterLongCallsOk (file, name, index) {
     }
     return true;
 }
-function h144j03LeafParamType (printer, node) {
+function blobTypingLeafParamType (printer, node) {
     const method = node?.parent;
     if (node?.kind !== ts.SyntaxKind.Parameter || node.initializer !== undefined || node.questionToken !== undefined
         || node.dotDotDotToken !== undefined || !ts.isIdentifier (node.name) || node.type === undefined
@@ -21943,7 +21943,7 @@ function h144j03LeafParamType (printer, node) {
     if (tsType !== 'any' && tsType !== 'int') { return undefined; }
     const file = node.getSourceFile ();
     if (!JAVA_VENUE_SOURCE_FILE.test (file.fileName)) { return undefined; }
-    const cache = printer._javaH144J03LeafParamTypes ?? (printer._javaH144J03LeafParamTypes = new WeakMap ());
+    const cache = printer._javaBlobLeafParamTypes ?? (printer._javaBlobLeafParamTypes = new WeakMap ());
     if (cache.has (node)) { return cache.get (node); }
     cache.set (node, undefined);
     printer.javaParamTypeProbing = (printer.javaParamTypeProbing || 0) + 1;
@@ -21952,24 +21952,24 @@ function h144j03LeafParamType (printer, node) {
         const name = method.name.text;
         const index = method.parameters.indexOf (node);
         const { java, javaCalls } = javaVenueIndexFile (file);
-        const commonOk = h144j03OwnFileHasNoDynamicRef (file, name)
+        const commonOk = blobTypingOwnFileHasNoDynamicRef (file, name)
             && java !== undefined && !(javaCalls ? javaCalls.has (name) : new RegExp (`\\b${name}\\s*\\(`).test (java))
             && printer.getMethodOverride (method) === undefined && !printer.exchangeTierMethods ().has (name)
             && printer.javaIsPrintedMethod (method) && !printer.javaParameterIsWritten (node) && !printer.javaParameterIsCompoundAssigned (node);
         if (commonOk) {
             const calls = javaPropCallsByName (file, name);
-            if (tsType === 'any' && calls.length > 0 && javaVenueOwnNameNotRedeclared (file, name) && h144j03AnyParamUsedSafelyAsMap (method, node.name.text)) {
+            if (tsType === 'any' && calls.length > 0 && javaVenueOwnNameNotRedeclared (file, name) && blobTypingAnyParamUsedSafelyAsMap (method, node.name.text)) {
                 const allMap = calls.every ((n) => {
                     const arg = n.arguments[index];
                     return n.expression.expression.kind === ts.SyntaxKind.ThisKeyword && arg !== undefined
-                        && !n.arguments.some ((a) => ts.isSpreadElement (a)) && h144j03IsMapCallArg (printer, arg, 0);
+                        && !n.arguments.some ((a) => ts.isSpreadElement (a)) && blobTypingIsMapCallArg (printer, arg, 0);
                 });
                 if (allMap) { result = JAVA_MAP_TYPE; }
-            } else if (tsType === 'int' && calls.length > 0 && javaDecl4Count (file.fileName, file.text, name) === 1 && h144j03ImporterLongCallsOk (file, name, index)) {
+            } else if (tsType === 'int' && calls.length > 0 && javaDeclCount (file.fileName, file.text, name) === 1 && blobTypingImporterLongCallsOk (file, name, index)) {
                 const allLong = calls.every ((n) => {
                     const arg = n.arguments[index];
                     return n.expression.expression.kind === ts.SyntaxKind.ThisKeyword && arg !== undefined
-                        && !n.arguments.some ((a) => ts.isSpreadElement (a)) && h144j03IsLongCallArg (printer, arg, 0);
+                        && !n.arguments.some ((a) => ts.isSpreadElement (a)) && blobTypingIsLongCallArg (printer, arg, 0);
                 });
                 if (allLong) { result = 'Long'; }
             }
@@ -21980,7 +21980,7 @@ function h144j03LeafParamType (printer, node) {
     cache.set (node, result);
     return result;
 }
-function h144j03IsLongSumWrite (printer, rhs, scope, typed) {
+function blobTypingIsLongSumWrite (printer, rhs, scope, typed) {
     const call = unwrapParens (rhs);
     if (call === undefined || !isThisCall (call) || String (call.expression.name.text) !== 'sum'
         || call.arguments.length !== 2 || call.arguments.some ((a) => ts.isSpreadElement (a))
@@ -21990,13 +21990,13 @@ function h144j03IsLongSumWrite (printer, rhs, scope, typed) {
     const a = unwrapParens (call.arguments[0]);
     const b = unwrapParens (call.arguments[1]);
     if (a === undefined || b === undefined) { return false; }
-    const at = h143j06ExprJavaType (printer, a, scope, typed);
-    const bt = h143j06ExprJavaType (printer, b, scope, typed);
+    const at = parenNullExprJavaType (printer, a, scope, typed);
+    const bt = parenNullExprJavaType (printer, b, scope, typed);
     const aLong = at === 'Long' || at === 'long';
     const bLongOrInt = bt === 'Long' || bt === 'long' || bt === 'int' || bt === 'Integer' || (ts.isNumericLiteral (b) && /^\d+$/.test (b.text));
     return aLong && bLongOrInt;
 }
-function h144j03ChooseNullLongSumLocal (printer, declaration, scope, typed) {
+function blobTypingChooseNullLongSumLocal (printer, declaration, scope, typed) {
     if (declaration.type?.getText?.().trim () !== 'Int') { return undefined; }
     const checker = printer.getChecker ();
     const ownSymbol = checker.getSymbolAtLocation (declaration.name);
@@ -22020,8 +22020,8 @@ function h144j03ChooseNullLongSumLocal (printer, declaration, scope, typed) {
     scan (scope.body ?? scope);
     if (unsafe || writes.length === 0) { return undefined; }
     const writeOk = (rhs) => {
-        if (h144j03IsLongSumWrite (printer, rhs, scope, typed)) { sawSumWrite = true; return true; }
-        const rt = h143j06ExprJavaType (printer, rhs, scope, typed);
+        if (blobTypingIsLongSumWrite (printer, rhs, scope, typed)) { sawSumWrite = true; return true; }
+        const rt = parenNullExprJavaType (printer, rhs, scope, typed);
         return rt === 'NULL' || rt === 'Long' || rt === 'long';
     };
     if (!writes.every (writeOk) || !sawSumWrite) { return undefined; }
@@ -22029,22 +22029,22 @@ function h144j03ChooseNullLongSumLocal (printer, declaration, scope, typed) {
     typed.set (declaration, 'Long');
     let ok;
     try {
-        ok = h143j06SafeToNarrow (printer, declaration, scope, sourceName, 'Long', isProFile, writeOk, () => false, typed);
+        ok = parenNullSafeToNarrow (printer, declaration, scope, sourceName, 'Long', isProFile, writeOk, () => false, typed);
     } finally {
         typed.delete (declaration);
     }
     return ok ? 'Long' : undefined;
 }
-function installJavaH144J03BlobTyping (transpiler) {
+function installJavaBlobTyping (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH144J03Patched'); if (!printer) { return; }
     const typed = new WeakMap ();
     if (typeof printer.javaConvertToCoreType === 'function') {
-        wrapPrinter (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
+        wrapHook (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
             const out = upstreamConvert (type, printed, node);
             if (type !== JAVA_STRING_LIST_TYPE || node === undefined || out !== `Helpers.toStringListArg(${printed})`) { return out; }
             const value = unwrapParens (node);
             if (value === undefined || !ts.isArrayLiteralExpression (value) || value.elements.length === 0
-                || !value.elements.every ((e) => !ts.isSpreadElement (e) && h144j03StrListElementIsString (printer, e))
+                || !value.elements.every ((e) => !ts.isSpreadElement (e) && blobTypingStrListElementIsString (printer, e))
                 || !printed.startsWith (STRLIST_OBJECT_OPEN + 'java.util.Arrays.asList(')) {
                 return out;
             }
@@ -22052,7 +22052,7 @@ function installJavaH144J03BlobTyping (transpiler) {
         });
     }
     if (typeof printer.javaNativeReturnType === 'function') {
-        wrapPrinter (printer, 'javaNativeReturnType', function (upstreamReturn, node) {
+        wrapHook (printer, 'javaNativeReturnType', function (upstreamReturn, node) {
             const own = upstreamReturn (node);
             if (own !== undefined) { return own; }
             if (node?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.name ?? {})
@@ -22067,12 +22067,12 @@ function installJavaH144J03BlobTyping (transpiler) {
         });
     }
     if (typeof printer.javaNativeParameterTypeOf === 'function') {
-        wrapPrinter (printer, 'javaNativeParameterTypeOf', function (upstreamParamType, node) {
-            return upstreamParamType (node) ?? h144j03LeafParamType (printer, node);
+        wrapHook (printer, 'javaNativeParameterTypeOf', function (upstreamParamType, node) {
+            return upstreamParamType (node) ?? blobTypingLeafParamType (printer, node);
         });
     }
     if (typeof printer.javaNativeArgumentAlreadyTyped === 'function') {
-        wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
+        wrapHook (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
             if (upstreamTyped (arg, type)) { return true; }
             const bare = unwrapParens (arg);
             if (bare === undefined) { return false; }
@@ -22081,23 +22081,23 @@ function installJavaH144J03BlobTyping (transpiler) {
                 && resolvesToBaseOrStrippedAccessor (printer, bare, 'getMarketFromSymbols')) {
                 return true;
             }
-            if (compact === MAP_SLOT_TYPE && h144j03IsMapCallArg (printer, bare, 0)) {
+            if (compact === MAP_SLOT_TYPE && blobTypingIsMapCallArg (printer, bare, 0)) {
                 const call = arg?.parent;
                 if (call !== undefined && ts.isCallExpression (call) && isThisCall (call)) {
                     try {
                         const method = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve?.();
                         const param = method?.parameters?.[call.arguments.indexOf (arg)];
-                        if (param !== undefined && h144j03LeafParamType (printer, param) === JAVA_MAP_TYPE) { return true; }
+                        if (param !== undefined && blobTypingLeafParamType (printer, param) === JAVA_MAP_TYPE) { return true; }
                     } catch (e) { /* fall through */ }
                 }
             }
-            if (type === 'Long' && h144j03IsLongCallArg (printer, bare, 0)) {
+            if (type === 'Long' && blobTypingIsLongCallArg (printer, bare, 0)) {
                 const call = arg?.parent;
                 if (call !== undefined && ts.isCallExpression (call) && isThisCall (call)) {
                     try {
                         const method = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve?.();
                         const param = method?.parameters?.[call.arguments.indexOf (arg)];
-                        if (param !== undefined && h144j03LeafParamType (printer, param) === 'Long') { return true; }
+                        if (param !== undefined && blobTypingLeafParamType (printer, param) === 'Long') { return true; }
                     } catch (e) { /* fall through */ }
                 }
             }
@@ -22105,12 +22105,12 @@ function installJavaH144J03BlobTyping (transpiler) {
         });
     }
     if (typeof printer.printVariableDeclarationList === 'function') {
-        wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
+        wrapHook (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
             const printed = upstreamDecl (node, identation);
             const declaration = node?.declarations?.[0];
             if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
             const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-            if (H143J06_TEST_PATH.test (fileName)) { return printed; }
+            if (PAREN_NULL_TEST_PATH.test (fileName)) { return printed; }
             const iden = printer.getIden (identation);
             const printedName = printer.printNode (declaration.name, 0);
             const marker = `${iden}Object ${printedName} = `;
@@ -22143,7 +22143,7 @@ function installJavaH144J03BlobTyping (transpiler) {
                         }
                     }
                 } else if (trimmedRhs === 'null' && (declaration.initializer === undefined || isNullishInitializer (declaration.initializer))) {
-                    pick = h144j03ChooseNullLongSumLocal (printer, declaration, scope, typed);
+                    pick = blobTypingChooseNullLongSumLocal (printer, declaration, scope, typed);
                 }
             } catch (e) { pick = undefined; }
             if (pick === undefined) { return printed; }
@@ -22156,10 +22156,10 @@ function installJavaH144J03BlobTyping (transpiler) {
         publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     }
 }
-const H144J04_TEST_PATH = /[\\/]ts[\\/]src[\\/]test[\\/]/;
-const H144J04_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
-const H144J04_LIST_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
-const H144J04_SAFE_KEY_CALLS = new Set ([
+const WS_INDEX_TEST_PATH = /[\\/]ts[\\/]src[\\/]test[\\/]/;
+const WS_INDEX_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
+const WS_INDEX_LIST_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
+const WS_INDEX_SAFE_KEY_CALLS = new Set ([
     'safeString', 'safeString2', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
     'safeInteger', 'safeInteger2', 'safeIntegerProduct', 'safeIntegerProduct2',
     'safeNumber', 'safeNumber2', 'safeNumberOmitZero', 'safeFloat', 'safeFloat2',
@@ -22167,17 +22167,17 @@ const H144J04_SAFE_KEY_CALLS = new Set ([
     'safeValue', 'safeValue2', 'safeTimestamp', 'safeTimestamp2',
     'safeStringN', 'safeDictN', 'safeListN', 'safeIntegerN', 'safeNumberN', 'safeBoolN', 'safeValueN',
 ]);
-const H144J04_WS_MAP_ANNOTATIONS = new Set ([
+const WS_INDEX_WS_MAP_ANNOTATIONS = new Set ([
     'FundingRate', 'Tickers', 'Balances', 'Order', 'Trade', 'MarginModification', 'Leverage', 'Position',
 ]);
-const H144J04_WS_TICKER_METHODS = new Set ([
+const WS_INDEX_WS_TICKER_METHODS = new Set ([
     'watchTickers', 'watchMarkPrices', 'watchBidsAsks', 'watchFundingRates', 'watchFundingRate',
 ]);
-const H144J04_WS_ORDER_METHODS = new Set ([
+const WS_INDEX_WS_ORDER_METHODS = new Set ([
     'createOrderWs', 'createOrdersWs', 'editOrderWs', 'cancelOrderWs', 'cancelOrdersWs', 'cancelAllOrdersWs',
 ]);
-const H144J04_INCOMPAT_TS_TYPES = new Set ([ 'string', 'number', 'boolean', 'Str', 'Int', 'Num', 'Bool' ]);
-function h144j04FitsLineLimit (before, after, at) {
+const WS_INDEX_INCOMPAT_TS_TYPES = new Set ([ 'string', 'number', 'boolean', 'Str', 'Int', 'Num', 'Bool' ]);
+function wsIndexFitsLineLimit (before, after, at) {
     const start = before.lastIndexOf ('\n', at) + 1;
     const oldEnd = before.indexOf ('\n', at);
     const newEnd = after.indexOf ('\n', at);
@@ -22185,7 +22185,7 @@ function h144j04FitsLineLimit (before, after, at) {
     const newLine = after.slice (start, newEnd === -1 ? after.length : newEnd);
     return !(shortenJavaReferences (oldLine).source.length <= 400 && shortenJavaReferences (newLine).source.length > 400);
 }
-function h144j04IsBaseCall (printer, call) {
+function wsIndexIsBaseCall (printer, call) {
     if (!isThisCall (call)) { return false; }
     const sigFile = resolvedSignatureFile (printer, call) ?? '';
     if (BASE_SOURCE_FILE.test (sigFile)) { return true; }
@@ -22196,7 +22196,7 @@ function h144j04IsBaseCall (printer, call) {
     } catch (e) { /* fall through */ }
     return false;
 }
-function h144j04HasSafeListResolveData (sourceFile) {
+function wsIndexHasSafeListResolveData (sourceFile) {
     let found = false;
     const visit = (node) => {
         if (found || node === undefined) { return; }
@@ -22214,7 +22214,7 @@ function h144j04HasSafeListResolveData (sourceFile) {
     visit (sourceFile);
     return found;
 }
-function h144j04ParamAccepts (rawType, targetType) {
+function wsIndexParamAccepts (rawType, targetType) {
     if (rawType === undefined || rawType === null) { return true; }
     const t = String (rawType).replace (/^final\s+/, '').trim ();
     if (t === '' || t === 'Object' || t === 'java.lang.Object') { return true; }
@@ -22227,7 +22227,7 @@ function h144j04ParamAccepts (rawType, targetType) {
     }
     return false;
 }
-function h144j04UsesCompatible (printer, declaration, scope, targetType) {
+function wsIndexUsesCompatible (printer, declaration, scope, targetType) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -22265,7 +22265,7 @@ function h144j04UsesCompatible (printer, declaration, scope, targetType) {
                         const pt = param.initializer !== undefined
                             ? printer.javaOptionalParameterType?. (param)
                             : printer.javaNativeParameterType?. (param);
-                        if (!h144j04ParamAccepts (pt, targetType)) { return false; }
+                        if (!wsIndexParamAccepts (pt, targetType)) { return false; }
                     }
                 } catch (e) { /* fall through */ }
                 try {
@@ -22277,18 +22277,18 @@ function h144j04UsesCompatible (printer, declaration, scope, targetType) {
     }
     return true;
 }
-function h144j04MethodPromiseReturn (scope) {
+function wsIndexMethodPromiseReturn (scope) {
     if (!ts.isMethodDeclaration (scope) || scope.type === undefined || !ts.isTypeReferenceNode (scope.type)
         || !ts.isIdentifier (scope.type.typeName) || scope.type.typeName.text !== 'Promise' || scope.type.typeArguments?.length !== 1) {
         return undefined;
     }
     return scope.type.typeArguments[0];
 }
-function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
+function wsIndexChooseWsReceiveType (printer, declaration, scope, rhs) {
     const method = wsReceiveCall (declaration);
     if (method === undefined) { return undefined; }
     const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-    if (!/[\\/](pro|prediction)[\\/]/.test (fileName) || H144J04_TEST_PATH.test (fileName)) { return undefined; }
+    if (!/[\\/](pro|prediction)[\\/]/.test (fileName) || WS_INDEX_TEST_PATH.test (fileName)) { return undefined; }
     if (!rhs.trimEnd ().replace (/;$/, '').endsWith (').join()')) { return undefined; }
     if (!ts.isMethodDeclaration (scope) || !ts.isIdentifier (scope.name)) { return undefined; }
     // Methods carrying an isUnsubscribe flag can resolve boolean/control values on the unsubscribe branch
@@ -22313,12 +22313,12 @@ function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
         } else if (ts.isTypeReferenceNode (declaration.type) && ts.isIdentifier (declaration.type.typeName)) {
             const tn = declaration.type.typeName.text;
             if (tn === 'List') { candidate = JAVA_LIST_LOCAL_TYPE; }
-            else if (H144J04_WS_MAP_ANNOTATIONS.has (tn)) { candidate = JAVA_MAP_TYPE; }
+            else if (WS_INDEX_WS_MAP_ANNOTATIONS.has (tn)) { candidate = JAVA_MAP_TYPE; }
         }
     }
     const methodName = scope.name.text;
     if (candidate === undefined) {
-        const promArg = h144j04MethodPromiseReturn (scope);
+        const promArg = wsIndexMethodPromiseReturn (scope);
         const directlyReturned = uses.some ((n) => {
             const h = unwrapParensUp (n);
             const p = h.parent;
@@ -22334,7 +22334,7 @@ function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
             }
         }
     }
-    if (candidate === undefined && H144J04_WS_TICKER_METHODS.has (methodName)) {
+    if (candidate === undefined && WS_INDEX_WS_TICKER_METHODS.has (methodName)) {
         const tickerUse = uses.some ((n) => {
             const h = unwrapParensUp (n);
             const p = h.parent;
@@ -22359,7 +22359,7 @@ function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
         });
         if (obExtend) { candidate = JAVA_MAP_TYPE; }
     }
-    if (candidate === undefined && H144J04_WS_ORDER_METHODS.has (methodName) && !h144j04HasSafeListResolveData (declaration.getSourceFile ())) {
+    if (candidate === undefined && WS_INDEX_WS_ORDER_METHODS.has (methodName) && !wsIndexHasSafeListResolveData (declaration.getSourceFile ())) {
         const dictOrderUse = uses.some ((n) => {
             const h = unwrapParensUp (n);
             const p = h.parent;
@@ -22385,16 +22385,16 @@ function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
     if (!isSafeToNarrow (printer, declaration, sourceName, candidate, isProFile, { ownBinding: true, writeOnly: true, noCastAssertions: true })) {
         return undefined;
     }
-    if (!h144j04UsesCompatible (printer, declaration, scope, candidate)) { return undefined; }
+    if (!wsIndexUsesCompatible (printer, declaration, scope, candidate)) { return undefined; }
     return { method, type: candidate };
 }
-function h144j04ClassifyElemDecl (printer, elemDecl, scope) {
+function wsIndexClassifyElemDecl (printer, elemDecl, scope) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (elemDecl.name);
     if (own === undefined) { return { mapEv: 0, listEv: 0, mapContra: true, listContra: true }; }
     if (elemDecl.type !== undefined) {
         const raw = String (elemDecl.type.getText?. () ?? '').trim ();
-        if (H144J04_INCOMPAT_TS_TYPES.has (raw)) { return { mapEv: 0, listEv: 0, mapContra: true, listContra: true }; }
+        if (WS_INDEX_INCOMPAT_TS_TYPES.has (raw)) { return { mapEv: 0, listEv: 0, mapContra: true, listContra: true }; }
     }
     const sourceName = String (elemDecl.name.text);
     let mapEv = 0;
@@ -22419,7 +22419,7 @@ function h144j04ClassifyElemDecl (printer, elemDecl, scope) {
         if (ts.isTypeOfExpression (parent)) { mapContra = true; listContra = true; break; }
         if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) {
             const atxt = String (parent.type?.getText?. () ?? '').trim ();
-            if (H144J04_INCOMPAT_TS_TYPES.has (atxt)) { mapContra = true; listContra = true; }
+            if (WS_INDEX_INCOMPAT_TS_TYPES.has (atxt)) { mapContra = true; listContra = true; }
             if (atxt === 'List' || atxt.endsWith ('[]')) { mapContra = true; }
             if (atxt === 'Dict' || atxt === 'MarketInterface') { listContra = true; }
         }
@@ -22438,7 +22438,7 @@ function h144j04ClassifyElemDecl (printer, elemDecl, scope) {
                 const fn = String (parent.expression.name.text);
                 if (fn === 'isArray') { mapContra = true; }
                 if (fn === 'extend' || fn === 'deepExtend' || fn === 'omit') { listContra = true; }
-                if (H144J04_SAFE_KEY_CALLS.has (fn) && parent.arguments.length >= 2) {
+                if (WS_INDEX_SAFE_KEY_CALLS.has (fn) && parent.arguments.length >= 2) {
                     const k = unwrapParens (parent.arguments[1]);
                     if (k !== undefined && ts.isStringLiteral (k)) { mapEv++; listContra = true; }
                     else if (k !== undefined && ts.isNumericLiteral (k)) { listEv++; mapContra = true; }
@@ -22459,7 +22459,7 @@ function h144j04ClassifyElemDecl (printer, elemDecl, scope) {
     if (hasSafeBool && returnsMarket && !mapContra) { mapEv++; }
     return { mapEv, listEv, mapContra, listContra };
 }
-function h144j04InlineReadCheck (printer, access, scope) {
+function wsIndexInlineReadCheck (printer, access, scope) {
     const host = unwrapParensUp (access);
     const parent = host.parent;
     if (parent === undefined) { return { mapOk: false, listOk: false }; }
@@ -22470,7 +22470,7 @@ function h144j04InlineReadCheck (printer, access, scope) {
     }
     if (ts.isCallExpression (parent) && isThisCall (parent) && parent.arguments[0] === host) {
         const fn = String (parent.expression.name.text);
-        if (H144J04_SAFE_KEY_CALLS.has (fn) && parent.arguments.length >= 2) {
+        if (WS_INDEX_SAFE_KEY_CALLS.has (fn) && parent.arguments.length >= 2) {
             const k = unwrapParens (parent.arguments[1]);
             if (k !== undefined && ts.isStringLiteral (k)) { return { mapOk: true, listOk: false }; }
             if (k !== undefined && ts.isNumericLiteral (k)) { return { mapOk: false, listOk: true }; }
@@ -22487,7 +22487,7 @@ function h144j04InlineReadCheck (printer, access, scope) {
     }
     return { mapOk: false, listOk: false };
 }
-function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
+function wsIndexChooseIndexedContainer (printer, declaration, scope, rhs) {
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !isThisCall (init) || init.arguments.some ((a) => ts.isSpreadElement (a))) { return undefined; }
     const callee = String (init.expression.name.text);
@@ -22496,9 +22496,9 @@ function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
         if (init.arguments.length !== defAt + 1) { return undefined; }
         const def = unwrapParens (init.arguments[defAt]);
         if (def === undefined || !ts.isArrayLiteralExpression (def) || def.elements.length !== 0) { return undefined; }
-        if (!rhs.startsWith (`this.${callee}(`) || !h144j04IsBaseCall (printer, init)) { return undefined; }
+        if (!rhs.startsWith (`this.${callee}(`) || !wsIndexIsBaseCall (printer, init)) { return undefined; }
     } else if (callee === 'toArray') {
-        if (init.arguments.length !== 1 || !rhs.startsWith ('this.toArray(') || !h144j04IsBaseCall (printer, init)) { return undefined; }
+        if (init.arguments.length !== 1 || !rhs.startsWith ('this.toArray(') || !wsIndexIsBaseCall (printer, init)) { return undefined; }
     } else {
         return undefined;
     }
@@ -22531,8 +22531,8 @@ function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
             continue;
         }
         if (ts.isCallExpression (parent) && isThisCall (parent) && parent.arguments[0] === host
-            && (H144J04_SAFE_KEY_CALLS.has (parent.expression.name.text) || parent.expression.name.text === 'isArray')
-            && h144j04IsBaseCall (printer, parent)) {
+            && (WS_INDEX_SAFE_KEY_CALLS.has (parent.expression.name.text) || parent.expression.name.text === 'isArray')
+            && wsIndexIsBaseCall (printer, parent)) {
             continue;
         }
         if (ts.isElementAccessExpression (parent) && parent.expression === host) {
@@ -22558,14 +22558,14 @@ function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
     let mapContra = false;
     let listContra = false;
     for (const d of elemDecls) {
-        const c = h144j04ClassifyElemDecl (printer, d, scope);
+        const c = wsIndexClassifyElemDecl (printer, d, scope);
         mapEv += c.mapEv;
         listEv += c.listEv;
         if (c.mapContra) { mapContra = true; }
         if (c.listContra) { listContra = true; }
     }
     for (const r of inlineReads) {
-        const c = h144j04InlineReadCheck (printer, r, scope);
+        const c = wsIndexInlineReadCheck (printer, r, scope);
         if (!c.mapOk) { mapContra = true; }
         if (!c.listOk) { listContra = true; }
     }
@@ -22573,10 +22573,10 @@ function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
     let listType;
     if (mapEv > 0 && !mapContra) {
         elemType = JAVA_MAP_TYPE;
-        listType = H144J04_MAP_LIST_TYPE;
+        listType = WS_INDEX_MAP_LIST_TYPE;
     } else if (listEv > 0 && !listContra && mapEv === 0) {
         elemType = JAVA_LIST_LOCAL_TYPE;
-        listType = H144J04_LIST_LIST_TYPE;
+        listType = WS_INDEX_LIST_LIST_TYPE;
     } else {
         return undefined;
     }
@@ -22590,18 +22590,18 @@ function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
         const en = String (d.name.text);
         if (index.parameterNames.has (en) || index.blockedNames.has (en)) { continue; }
         if (isSafeToNarrow (printer, d, en, elemType, isProFile, { ownBinding: true, writeOnly: true, noCastAssertions: true })
-            && h144j04UsesCompatible (printer, d, scope, elemType)) {
+            && wsIndexUsesCompatible (printer, d, scope, elemType)) {
             safeElems.push (d);
         }
     }
     if (safeElems.length === 0) { return undefined; }
     return { listType, elemType, safeElems };
 }
-function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
+function installJavaWsAwaitAndIndexLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH144J04Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const allowedElemDecls = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -22609,7 +22609,7 @@ function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
             return printed;
         }
         const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-        if (H144J04_TEST_PATH.test (fileName)) { return printed; }
+        if (WS_INDEX_TEST_PATH.test (fileName)) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
         const scope = enclosingFunction (declaration);
@@ -22622,10 +22622,10 @@ function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
                 const rhs = printed.slice (lat + listMarker.length);
                 if (rhs.indexOf ('\n') === -1) {
                     let info;
-                    try { info = h144j04ChooseIndexedContainer (printer, declaration, scope, rhs); } catch (e) { info = undefined; }
+                    try { info = wsIndexChooseIndexedContainer (printer, declaration, scope, rhs); } catch (e) { info = undefined; }
                     if (info !== undefined) {
                         const candidate = printed.slice (0, lat) + `${iden}${info.listType} ${printedName} = ${rhs}`;
-                        if (h144j04FitsLineLimit (printed, candidate, lat)) {
+                        if (wsIndexFitsLineLimit (printed, candidate, lat)) {
                             for (const d of info.safeElems) { allowedElemDecls.set (d, info.elemType); }
                             return candidate;
                         }
@@ -22652,7 +22652,7 @@ function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
                     const expConst = `(${listExpr} == null || ${idxExpr} >= ${listExpr}.size() ? null : ${listExpr}.get(${idxExpr}))`;
                     if (trimmed === expSigned || trimmed === expConst) {
                         const candidate = printed.slice (0, at) + `${iden}${elemType} ${printedName} = ${rhs}`;
-                        if (h144j04FitsLineLimit (printed, candidate, at)) {
+                        if (wsIndexFitsLineLimit (printed, candidate, at)) {
                             typed.set (declaration, elemType);
                             return candidate;
                         }
@@ -22664,12 +22664,12 @@ function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
         // 3. Narrow `Object x = (this.watch*(...)).join();` via generic BaseExchange.<T>watch* witness
         if (rhs.startsWith ('(this.watch(') || rhs.startsWith ('(this.watchMultiple(')) {
             let wsInfo;
-            try { wsInfo = h144j04ChooseWsReceiveType (printer, declaration, scope, rhs); } catch (e) { wsInfo = undefined; }
+            try { wsInfo = wsIndexChooseWsReceiveType (printer, declaration, scope, rhs); } catch (e) { wsInfo = undefined; }
             if (wsInfo !== undefined) {
                 const prefix = `(this.${wsInfo.method}(`;
                 if (rhs.startsWith (prefix)) {
                     const candidate = printed.slice (0, at) + `${iden}${wsInfo.type} ${printedName} = (this.<${wsInfo.type}>${wsInfo.method}(` + rhs.slice (prefix.length);
-                    if (h144j04FitsLineLimit (printed, candidate, at)) {
+                    if (wsIndexFitsLineLimit (printed, candidate, at)) {
                         typed.set (declaration, wsInfo.type);
                         return candidate;
                     }
@@ -22680,7 +22680,7 @@ function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H144J05_DICT_SIGN_FILES = new Set ([
+const SAFE_CONTAINER_DICT_SIGN_FILES = new Set ([
     'ts/src/bigone.ts',
     'ts/src/bit2me.ts',
     'ts/src/bitfinex.ts',
@@ -22730,21 +22730,21 @@ const H144J05_DICT_SIGN_FILES = new Set ([
     'ts/src/prediction/opinion.ts',
     'ts/src/prediction/predictfun.ts',
 ]);
-function h144j05IsDictSignParam (node) {
+function safeContainerIsDictSignParam (node) {
     if (node?.kind !== ts.SyntaxKind.Parameter || node.dotDotDotToken !== undefined) { return false; }
     const method = node.parent;
     if (method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || method.name.text !== 'sign') { return false; }
-    return method.parameters.indexOf (node) === 3 && H144J05_DICT_SIGN_FILES.has (h143j04RelPath (node));
+    return method.parameters.indexOf (node) === 3 && SAFE_CONTAINER_DICT_SIGN_FILES.has (pairContainerRelPath (node));
 }
-function h144j05IsPositionsByType (printer, expr) {
+function safeContainerIsPositionsByType (printer, expr) {
     return expr !== undefined && ts.isPropertyAccessExpression (expr) && expr.expression.kind === ts.SyntaxKind.ThisKeyword
         && expr.name.text === 'positionsByType' && javaTypedBaseFieldDeclared (printer, expr.name);
 }
-function h144j05IsClientsField (printer, expr) {
+function safeContainerIsClientsField (printer, expr) {
     return expr !== undefined && ts.isPropertyAccessExpression (expr) && expr.expression.kind === ts.SyntaxKind.ThisKeyword
         && expr.name.text === 'clients' && javaTypedBaseFieldDeclared (printer, expr.name);
 }
-function h144j05IdentDeclaredType (printer, id, typed) {
+function safeContainerIdentDeclaredType (printer, id, typed) {
     if (id === undefined || !ts.isIdentifier (id)) { return undefined; }
     const decl = tryResolveValueDecl (printer, id);
     if (decl !== undefined) {
@@ -22760,7 +22760,7 @@ function h144j05IdentDeclaredType (printer, id, typed) {
     }
     try { return printer.javaDeclaredTypeOf?.(id); } catch (e) { return undefined; }
 }
-function h144j05ParamHasNoBadWrites (printer, param) {
+function safeContainerParamHasNoBadWrites (printer, param) {
     const scope = enclosingFunction (param);
     if (scope === undefined || !ts.isIdentifier (param.name)) { return false; }
     const name = String (param.name.text);
@@ -22776,30 +22776,30 @@ function h144j05ParamHasNoBadWrites (printer, param) {
     }
     return true;
 }
-const H144J05_MAP_AS_NAMES = new Set ([ 'Dict', 'NullableDict', 'Market', 'MarketInterface', ]);
-function h144j05UnwrapMapAs (node) {
+const SAFE_CONTAINER_MAP_AS_NAMES = new Set ([ 'Dict', 'NullableDict', 'Market', 'MarketInterface', ]);
+function safeContainerUnwrapMapAs (node) {
     let v = unwrapParens (node);
     while (v !== undefined && ts.isAsExpression (v)) {
         const t = v.type;
         const name = ts.isTypeReferenceNode (t) && ts.isIdentifier (t.typeName) ? t.typeName.text : undefined;
-        if (!H144J05_MAP_AS_NAMES.has (name)) { break; }
+        if (!SAFE_CONTAINER_MAP_AS_NAMES.has (name)) { break; }
         v = unwrapParens (v.expression);
     }
     return v;
 }
-function h144j05MapExpr (printer, node, declaration, typed, depth = 0) {
+function safeContainerMapExpr (printer, node, declaration, typed, depth = 0) {
     if (depth > 4) { return false; }
-    const v = h144j05UnwrapMapAs (node);
+    const v = safeContainerUnwrapMapAs (node);
     if (v === undefined) { return false; }
     if (isNullishInitializer (v)) { return 'NULL'; }
-    if (v.kind === ts.SyntaxKind.AwaitExpression && h143j04NormType (awaitedThisCallType (v)) === 'Map<String,Object>') { return true; }
+    if (v.kind === ts.SyntaxKind.AwaitExpression && pairContainerNormType (awaitedThisCallType (v)) === 'Map<String,Object>') { return true; }
     if (ts.isObjectLiteralExpression (v)) { return literalObjectLiteralIsPlain (v); }
     if (javaBaseMapField (printer, v)) { return true; }
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
-        if (h143j04NormType (h144j05IdentDeclaredType (printer, v, typed)) !== 'Map<String,Object>') { return false; }
+        if (pairContainerNormType (safeContainerIdentDeclaredType (printer, v, typed)) !== 'Map<String,Object>') { return false; }
         const decl = tryResolveValueDecl (printer, v);
-        return decl === undefined || !ts.isParameterDeclaration (decl) || h144j05ParamHasNoBadWrites (printer, decl) || javaOmitSourceIsMap (printer, v, 0);
+        return decl === undefined || !ts.isParameterDeclaration (decl) || safeContainerParamHasNoBadWrites (printer, decl) || javaOmitSourceIsMap (printer, v, 0);
     }
     if (ts.isCallExpression (v) && isThisCall (v) && !v.arguments.some ((a) => ts.isSpreadElement (a))) {
         const name = String (v.expression.name.text);
@@ -22807,42 +22807,42 @@ function h144j05MapExpr (printer, node, declaration, typed, depth = 0) {
             const defaultAt = name === 'safeDict' ? 2 : 3;
             if (v.arguments.length >= defaultAt && v.arguments.length <= defaultAt + 1 && resolvesToBaseOrStrippedAccessor (printer, v, name)) {
                 const fallback = v.arguments[defaultAt];
-                return fallback === undefined || Boolean (h144j05MapExpr (printer, fallback, declaration, typed, depth + 1));
+                return fallback === undefined || Boolean (safeContainerMapExpr (printer, fallback, declaration, typed, depth + 1));
             }
         }
         if (name === 'omit' && v.arguments.length >= 2) {
             let resolved;
             try { resolved = printer.getChecker ().getResolvedSignature (v)?.declaration?.resolve (); } catch (e) { resolved = undefined; }
             const file = resolved?.getSourceFile?.()?.fileName;
-            if (file !== undefined && COLLECTION_SOURCE_FILE.test (file) && h144j05MapExpr (printer, v.arguments[0], declaration, typed, depth + 1) === true) { return true; }
+            if (file !== undefined && COLLECTION_SOURCE_FILE.test (file) && safeContainerMapExpr (printer, v.arguments[0], declaration, typed, depth + 1) === true) { return true; }
         }
         const col = collectionCallInfo (printer, v);
-        if (col !== undefined && !col.cast && h143j04NormType (col.type) === 'Map<String,Object>') { return true; }
+        if (col !== undefined && !col.cast && pairContainerNormType (col.type) === 'Map<String,Object>') { return true; }
     }
     return false;
 }
-function h144j05AwaitedListExpr (printer, node) {
+function safeContainerAwaitedListExpr (printer, node) {
     const v = unwrapParens (node);
     if (v === undefined || v.kind !== ts.SyntaxKind.AwaitExpression) { return false; }
-    if (h143j04NormType (awaitedThisCallType (v)) === 'List<Object>') { return true; }
+    if (pairContainerNormType (awaitedThisCallType (v)) === 'List<Object>') { return true; }
     const call = unwrapParens (v.expression);
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call)) { return false; }
     const name = String (call.expression.name.text);
     const fileName = String (node.getSourceFile?.()?.fileName ?? '');
     const tier = /[\\/]prediction[\\/]/.test (fileName) ? 'prediction' : (/[\\/]pro[\\/]/.test (fileName) ? 'ws' : 'rest');
     const info = javaCoreVenueFileTable (tier, fileName).get (name);
-    return info !== undefined && h143j04NormType (info.javaReturnType) === 'List<Object>';
+    return info !== undefined && pairContainerNormType (info.javaReturnType) === 'List<Object>';
 }
-function h144j05ListExpr (printer, node, declaration, typed, depth = 0) {
+function safeContainerListExpr (printer, node, declaration, typed, depth = 0) {
     if (depth > 4) { return false; }
-    if (h144j05AwaitedListExpr (printer, node)) { return true; }
+    if (safeContainerAwaitedListExpr (printer, node)) { return true; }
     const v = unwrapParens (node);
     if (v === undefined) { return false; }
     if (isNullishInitializer (v)) { return 'NULL'; }
     if (ts.isArrayLiteralExpression (v)) { return literalArrayLiteralIsPlain (v); }
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
-        return h143j04NormType (h144j05IdentDeclaredType (printer, v, typed)) === 'List<Object>';
+        return pairContainerNormType (safeContainerIdentDeclaredType (printer, v, typed)) === 'List<Object>';
     }
     if (ts.isCallExpression (v) && isThisCall (v) && !v.arguments.some ((a) => ts.isSpreadElement (a))) {
         const name = String (v.expression.name.text);
@@ -22850,16 +22850,16 @@ function h144j05ListExpr (printer, node, declaration, typed, depth = 0) {
             const defaultAt = name === 'safeList' ? 2 : 3;
             if (v.arguments.length >= defaultAt && v.arguments.length <= defaultAt + 1 && resolvesToBaseOrStrippedAccessor (printer, v, name)) {
                 const fallback = v.arguments[defaultAt];
-                return fallback === undefined || Boolean (h144j05ListExpr (printer, fallback, declaration, typed, depth + 1));
+                return fallback === undefined || Boolean (safeContainerListExpr (printer, fallback, declaration, typed, depth + 1));
             }
         }
         if (name === 'arraysConcat' && resolvesToBaseOrStrippedAccessor (printer, v, name)) { return true; }
         const col = collectionCallInfo (printer, v);
-        if (col !== undefined && !col.cast && h143j04NormType (col.type) === 'List<Object>') { return true; }
+        if (col !== undefined && !col.cast && pairContainerNormType (col.type) === 'List<Object>') { return true; }
     }
     return false;
 }
-function h144j05ChooseLocalType (printer, declaration, typed) {
+function safeContainerChooseLocalType (printer, declaration, typed) {
     if (declaration.initializer === undefined || !ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -22872,19 +22872,19 @@ function h144j05ChooseLocalType (printer, declaration, typed) {
     // generic BaseExchange.safeValue(Map<String, T>, key) returns Client / ArrayCache directly
     if (ts.isCallExpression (init) && isThisCall (init) && init.expression.name.text === 'safeValue' && init.arguments.length === 2 && !init.arguments.some ((a) => ts.isSpreadElement (a))) {
         const recv = unwrapParens (init.arguments[0]);
-        if (h144j05IsClientsField (printer, recv)) {
+        if (safeContainerIsClientsField (printer, recv)) {
             const target = isProFile ? 'Client' : 'io.github.ccxt.Client';
             if (!dataflowTypeTokenCollides (index, target) && isSafeToNarrow (printer, declaration, name, target, isProFile, { ownBinding: siblings, noCastAssertions: true, writeOnly: true, skipInheritedAsyncGuard: true, writeOk: () => false })) {
                 return target;
             }
         }
-        if (h144j05IsPositionsByType (printer, recv)) {
+        if (safeContainerIsPositionsByType (printer, recv)) {
             const target = ARRAYCACHE_TYPE;
             const writeOk = (right) => {
                 const r = unwrapParens (right);
                 if (r === undefined) { return false; }
                 if (ts.isNewExpression (r) && ts.isIdentifier (r.expression) && WS_TS_CLASS_JAVA_TYPES[r.expression.text] === ARRAYCACHE_TYPE) { return true; }
-                return ts.isCallExpression (r) && isThisCall (r) && r.expression.name.text === 'safeValue' && r.arguments.length === 2 && h144j05IsPositionsByType (printer, unwrapParens (r.arguments[0]));
+                return ts.isCallExpression (r) && isThisCall (r) && r.expression.name.text === 'safeValue' && r.arguments.length === 2 && safeContainerIsPositionsByType (printer, unwrapParens (r.arguments[0]));
             };
             if (!dataflowTypeTokenCollides (index, target) && isSafeToNarrow (printer, declaration, name, target, isProFile, { ownBinding: siblings, noCastAssertions: true, writeOnly: true, skipInheritedAsyncGuard: true, writeOk })) {
                 return target;
@@ -22892,13 +22892,13 @@ function h144j05ChooseLocalType (printer, declaration, typed) {
         }
     }
     // safeDict / omit whose Map operand was typed by a later pass or fixed parameter
-    if (h144j05MapExpr (printer, init, declaration, typed) === true && !dataflowTypeTokenCollides (index, JAVA_STRUCTURE_TYPE)) {
+    if (safeContainerMapExpr (printer, init, declaration, typed) === true && !dataflowTypeTokenCollides (index, JAVA_STRUCTURE_TYPE)) {
         const ok = isSafeToNarrow (printer, declaration, name, JAVA_STRUCTURE_TYPE, isProFile, {
             ownBinding: siblings,
             noCastAssertions: true,
             writeOnly: true,
             skipInheritedAsyncGuard: true,
-            writeOk: (right) => Boolean (h144j05MapExpr (printer, right, declaration, typed)),
+            writeOk: (right) => Boolean (safeContainerMapExpr (printer, right, declaration, typed)),
         });
         if (ok) {
             if (!isProFile) { return JAVA_STRUCTURE_TYPE; }
@@ -22908,37 +22908,37 @@ function h144j05ChooseLocalType (printer, declaration, typed) {
                 if (n === declaration.name) { continue; }
                 if (own !== undefined && printer.getChecker ().getSymbolAtLocation (n) !== own) { continue; }
                 if (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) { continue; }
-                if (!h143j04ProMapUseOk (printer, n, scope)) { proOk = false; break; }
+                if (!pairContainerProMapUseOk (printer, n, scope)) { proOk = false; break; }
             }
             if (proOk) { return JAVA_STRUCTURE_TYPE; }
         }
     }
     // [] or safeList(..., null/List) locals whose writes include typed List<Object> venue async calls
-    if (h144j05ListExpr (printer, init, declaration, typed) === true && !dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE)) {
+    if (safeContainerListExpr (printer, init, declaration, typed) === true && !dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE)) {
         const ok = isSafeToNarrow (printer, declaration, name, JAVA_LIST_LOCAL_TYPE, isProFile, {
             ownBinding: siblings,
             noCastAssertions: true,
             writeOnly: true,
-            writeOk: (right) => Boolean (h144j05ListExpr (printer, right, declaration, typed)),
+            writeOk: (right) => Boolean (safeContainerListExpr (printer, right, declaration, typed)),
         });
         if (ok) { return JAVA_LIST_LOCAL_TYPE; }
     }
     return undefined;
 }
-function installJavaH144J05SafeAndContainerLocals (transpiler) {
+function installJavaSafeAndContainerLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH144J05Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const upOptParamOf = printer.javaOptionalParameterTypeOf?.bind (printer);
     if (upOptParamOf !== undefined) {
         printer.javaOptionalParameterTypeOf = function (node) {
-            if (h144j05IsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
+            if (safeContainerIsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
             return upOptParamOf (node);
         };
     }
     const upOptParam = printer.javaOptionalParameterType?.bind (printer);
     if (upOptParam !== undefined) {
         printer.javaOptionalParameterType = function (node) {
-            if (h144j05IsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
+            if (safeContainerIsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
             return upOptParam (node);
         };
     }
@@ -22956,7 +22956,7 @@ function installJavaH144J05SafeAndContainerLocals (transpiler) {
     if (upBridges !== undefined) {
         printer.printOverrideBridges = function (node, identation) {
             if (node?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.name ?? {}) && node.name.text === 'sign'
-                && H144J05_DICT_SIGN_FILES.has (h143j04RelPath (node))) {
+                && SAFE_CONTAINER_DICT_SIGN_FILES.has (pairContainerRelPath (node))) {
                 return '';
             }
             return upBridges (node, identation);
@@ -22965,14 +22965,14 @@ function installJavaH144J05SafeAndContainerLocals (transpiler) {
     const upCacheField = printer.javaBaseDeclaredMapCacheField?.bind (printer);
     if (upCacheField !== undefined) {
         printer.javaBaseDeclaredMapCacheField = function (expression) {
-            return upCacheField (expression) || h144j05IsPositionsByType (printer, expression);
+            return upCacheField (expression) || safeContainerIsPositionsByType (printer, expression);
         };
     }
     const upBin = printer.printBinaryExpression?.bind (printer);
     if (upBin !== undefined) {
         printer.printBinaryExpression = function (node, identation) {
             const printed = upBin (node, identation);
-            if (typeof printed === 'string' && node?.operatorToken?.kind === ts.SyntaxKind.EqualsToken && h144j05IsPositionsByType (printer, unwrapParens (node.left))) {
+            if (typeof printed === 'string' && node?.operatorToken?.kind === ts.SyntaxKind.EqualsToken && safeContainerIsPositionsByType (printer, unwrapParens (node.left))) {
                 const rhs = unwrapParens (node.right);
                 if (rhs !== undefined && ts.isObjectLiteralExpression (rhs) && rhs.properties.length === 0) {
                     return printed.replace (/new (?:java\.util\.)?HashMap<String, Object>\(\)\s*(?:\{\{\}\})?/, 'new java.util.concurrent.ConcurrentHashMap<String, io.github.ccxt.ws.ArrayCache>()');
@@ -22981,7 +22981,7 @@ function installJavaH144J05SafeAndContainerLocals (transpiler) {
             return printed;
         };
     }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         if (node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
@@ -22994,16 +22994,16 @@ function installJavaH144J05SafeAndContainerLocals (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
         let pick;
-        try { pick = h144j05ChooseLocalType (printer, declaration, typed); } catch (e) { pick = undefined; }
+        try { pick = safeContainerChooseLocalType (printer, declaration, typed); } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
         const candidate = printed.slice (0, at) + `${iden}${pick} ${printedName} = ` + printed.slice (at + marker.length);
-        if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
+        if (!pairContainerFitsLineLimit (printed, candidate, at)) { return printed; }
         typed.set (declaration, pick);
         return candidate;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-function h144j06IsBaseThisCall (printer, call) {
+function nullZeroIsBaseThisCall (printer, call) {
     const sigFile = resolvedSignatureFile (printer, call) ?? '';
     if (HELPER_SOURCE_FILE.test (sigFile)) { return true; }
     try {
@@ -23013,20 +23013,20 @@ function h144j06IsBaseThisCall (printer, call) {
     } catch (e) { /* fall through */ }
     return false;
 }
-function h144j06ParamType (printer, decl, scope) {
+function nullZeroParamType (printer, decl, scope) {
     if (!ts.isMethodDeclaration (scope) || !ts.isParameterDeclaration (decl) || !ts.isIdentifier (decl.name) || decl.parent !== scope || parameterIsWritten (decl)) { return undefined; }
     try {
         if (decl.initializer !== undefined || decl.questionToken !== undefined) {
             if (typeof printer.hasDefaultedTail !== 'function' || !printer.hasDefaultedTail (scope)) { return undefined; }
             const opt = typeof printer.javaOptionalParameterType === 'function' ? printer.javaOptionalParameterType (decl) : undefined;
-            return h143j06NormalizeType (opt);
+            return parenNullNormalizeType (opt);
         }
         const fixed = typeof printer.printParameterType === 'function' ? printer.printParameterType (decl)
             : (typeof printer.javaNativeParameterType === 'function' ? printer.javaNativeParameterType (decl) : undefined);
-        return h143j06NormalizeType (fixed);
+        return parenNullNormalizeType (fixed);
     } catch (e) { return undefined; }
 }
-function h144j06VenueSyncReturnType (printer, call) {
+function nullZeroVenueSyncReturnType (printer, call) {
     let decl;
     try { decl = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return undefined; }
     if (decl === undefined || !ts.isMethodDeclaration (decl)) { return undefined; }
@@ -23035,23 +23035,23 @@ function h144j06VenueSyncReturnType (printer, call) {
     if (HELPER_SOURCE_FILE.test (file)) { return undefined; }
     try {
         if (typeof printer.javaNativeReturnType === 'function') {
-            const rt = h143j06NormalizeType (printer.javaNativeReturnType (decl));
+            const rt = parenNullNormalizeType (printer.javaNativeReturnType (decl));
             if (rt !== undefined) { return rt; }
         }
         if (typeof printer.printFunctionType === 'function') {
-            const ft = h143j06NormalizeType (printer.printFunctionType (decl));
+            const ft = parenNullNormalizeType (printer.printFunctionType (decl));
             if (ft !== undefined) { return ft; }
         }
     } catch (e) { return undefined; }
     return undefined;
 }
-function h144j06BranchPrintsClean (printer, branch) {
+function nullZeroBranchPrintsClean (printer, branch) {
     try {
         const p = String (printer.printNode (branch, 0));
         return !p.includes ('((Object)') && !p.includes ('switch (') && !p.includes ('Helpers.');
     } catch (e) { return false; }
 }
-function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
+function nullZeroExprJavaType (printer, expr, scope, typed, depth = 0) {
     if (depth > 8) { return undefined; }
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
@@ -23065,10 +23065,10 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         } catch (e) { /* fall through */ }
         return undefined;
     }
-    const fieldType = javaBaseThisFieldType (node, H143J06_BASE_STRING_FIELDS, 'java.util.List<String>');
+    const fieldType = javaBaseThisFieldType (node, PAREN_NULL_BASE_STRING_FIELDS, 'java.util.List<String>');
     if (fieldType !== undefined) { return fieldType ?? undefined; }
     if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
-        const recv = h144j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
+        const recv = nullZeroExprJavaType (printer, node.expression, scope, typed, depth + 1);
         if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === 'java.util.List<String>') { return 'int'; }
         return undefined;
     }
@@ -23076,19 +23076,19 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (node.text === 'undefined') { return 'NULL'; }
         const decl = tryResolveValueDecl (printer, node);
         if (decl !== undefined && typed.has (decl)) { return typed.get (decl); }
-        const r77 = r77j2IdentifierType (printer, node);
-        if (r77 !== undefined) { return h143j06NormalizeType (r77); }
+        const condLocalResult = condLocalIdentifierType (printer, node);
+        if (condLocalResult !== undefined) { return parenNullNormalizeType (condLocalResult); }
         try {
             const printed = printer.printNode (node, 0);
             const isPlainPrinted = printed === node.text || (node.text === 'params' && printed === 'parameters');
             const isDefaultedParam = !isPlainPrinted && (printed.startsWith (`java.util.Objects.requireNonNullElse(${node.text},`) || printed.startsWith (`Objects.requireNonNullElse(${node.text},`));
             if (isPlainPrinted || isDefaultedParam) {
                 if (decl !== undefined) {
-                    const pt = h144j06ParamType (printer, decl, scope);
+                    const pt = nullZeroParamType (printer, decl, scope);
                     if (pt !== undefined) { return pt; }
                 }
                 if (isPlainPrinted) {
-                    const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf (node));
+                    const declared = parenNullNormalizeType (printer.javaDeclaredTypeOf (node));
                     if (declared !== undefined) { return declared; }
                     if (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (node)) { return 'int'; }
                 }
@@ -23097,8 +23097,8 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         return undefined;
     }
     if (ts.isAwaitExpression (node)) {
-        if (h143j06IsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
-        return h143j06ExprJavaType (printer, node, scope, typed, depth + 1);
+        if (parenNullIsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
+        return parenNullExprJavaType (printer, node, scope, typed, depth + 1);
     }
     if (ts.isCallExpression (node)) {
         if (ts.isIdentifier (node.expression) && node.expression.text === 'parseInt') {
@@ -23111,7 +23111,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         }
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
-            if (h144j06IsBaseThisCall (printer, node)) {
+            if (nullZeroIsBaseThisCall (printer, node)) {
                 const baseCallType = lookupBaseCallType (name); if (baseCallType !== undefined) { return baseCallType; }
                 if (name === 'parseToNumeric') { return 'Number'; }
                 if (name === 'base64ToBinary') { return 'byte[]'; }
@@ -23119,29 +23119,29 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
                 if (name === 'getListFromArrayIndex') { return JAVA_LIST_LOCAL_TYPE; }
                 if (name === 'deepExtend') { return JAVA_MAP_TYPE; }
                 if (name === 'extend' && node.arguments.length === 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))) { return JAVA_MAP_TYPE; }
-                if (name === 'omitZero' && node.arguments.length === 1 && h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === 'String') { return 'String'; }
+                if (name === 'omitZero' && node.arguments.length === 1 && nullZeroExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === 'String') { return 'String'; }
                 if (name === 'sum' && !node.arguments.some ((a) => ts.isSpreadElement (a))) {
                     if (node.arguments.length === 2) {
-                        const a = h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
-                        const b = h144j06ExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
+                        const a = nullZeroExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
+                        const b = nullZeroExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
                         if ((a === 'Long' || a === 'long') && (b === 'Long' || b === 'long')) { return 'Long'; }
                     }
                     return 'Number';
                 }
                 if (name === 'omit' && node.arguments.length >= 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))
-                    && h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
+                    && nullZeroExprJavaType (printer, node.arguments[0], scope, typed, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
                 if ((name === 'safeDict' && node.arguments.length === 2) || (name === 'safeDict2' && node.arguments.length === 3)) { return JAVA_MAP_TYPE; }
                 if ((name === 'safeDict' && node.arguments.length === 3) || (name === 'safeDict2' && node.arguments.length === 4)) {
-                    const def = h144j06ExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, depth + 1);
+                    const def = nullZeroExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, depth + 1);
                     if (def === 'NULL' || def === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
                 }
                 if (name === 'safeList' && node.arguments.length === 2) { return JAVA_LIST_LOCAL_TYPE; }
                 if (name === 'safeList' && node.arguments.length === 3) {
-                    const def = h144j06ExprJavaType (printer, node.arguments[2], scope, typed, depth + 1);
+                    const def = nullZeroExprJavaType (printer, node.arguments[2], scope, typed, depth + 1);
                     if (def === 'NULL' || def === JAVA_LIST_LOCAL_TYPE) { return JAVA_LIST_LOCAL_TYPE; }
                 }
             }
-            return h144j06VenueSyncReturnType (printer, node);
+            return nullZeroVenueSyncReturnType (printer, node);
         }
         if (ts.isPropertyAccessExpression (node.expression)) {
             const recv = node.expression.expression;
@@ -23151,9 +23151,9 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
             if (ts.isIdentifier (recv) && recv.text === 'Math') {
                 if (meth === 'pow') { return 'double'; }
                 if ((meth === 'min' || meth === 'max') && node.arguments.length === 2) {
-                    const a = h144j06ExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
-                    const b = h144j06ExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
-                    const u = h143j06UnifyTernary (a, b);
+                    const a = nullZeroExprJavaType (printer, node.arguments[0], scope, typed, depth + 1);
+                    const b = nullZeroExprJavaType (printer, node.arguments[1], scope, typed, depth + 1);
+                    const u = parenNullUnifyTernary (a, b);
                     if (u === 'long' || u === 'Long') { return 'long'; }
                     if (u === 'double' || u === 'Double') { return 'double'; }
                     if (u === 'int' || u === 'Integer') { return 'int'; }
@@ -23164,7 +23164,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
                     const p = String (printer.printNode (node, 0));
                     if (/^\([\w$]+ == null \? null : (?:\(\(String\))?[\w$]+\)?\.(?:substring|replaceFirst|replace)\(/.test (p)) { return 'String'; }
                 } catch (e) { /* fall through */ }
-                if (h144j06ExprJavaType (printer, recv, scope, typed, depth + 1) === 'String') { return 'String'; }
+                if (nullZeroExprJavaType (printer, recv, scope, typed, depth + 1) === 'String') { return 'String'; }
             }
         }
         return undefined;
@@ -23172,8 +23172,8 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     if (ts.isBinaryExpression (node)) {
         const op = node.operatorToken.kind;
         if (op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.BarBarToken) {
-            const l = h144j06ExprJavaType (printer, node.left, scope, typed, depth + 1);
-            const r = h144j06ExprJavaType (printer, node.right, scope, typed, depth + 1);
+            const l = nullZeroExprJavaType (printer, node.left, scope, typed, depth + 1);
+            const r = nullZeroExprJavaType (printer, node.right, scope, typed, depth + 1);
             if (l === 'String' && r === 'String') {
                 try {
                     const p = String (printer.printNode (node, 0));
@@ -23186,8 +23186,8 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
             let printed;
             try { printed = String (printer.printNode (node, 0)); } catch (e) { return undefined; }
             if (printed.includes ('switch (') || printed.includes ('((Object)') || printed.includes ('Helpers.')) { return undefined; }
-            const l = h144j06ExprJavaType (printer, node.left, scope, typed, depth + 1);
-            const r = h144j06ExprJavaType (printer, node.right, scope, typed, depth + 1);
+            const l = nullZeroExprJavaType (printer, node.left, scope, typed, depth + 1);
+            const r = nullZeroExprJavaType (printer, node.right, scope, typed, depth + 1);
             if (op === ts.SyntaxKind.PlusToken && l === 'String' && r === 'String') { return 'String'; }
             const isNum = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long' || x === 'double' || x === 'Double';
             if (isNum (l) && isNum (r)) {
@@ -23199,10 +23199,10 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         return undefined;
     }
     if (ts.isConditionalExpression (node)) {
-        if (!h144j06BranchPrintsClean (printer, node.whenTrue) || !h144j06BranchPrintsClean (printer, node.whenFalse)) { return undefined; }
-        const t1 = h144j06ExprJavaType (printer, node.whenTrue, scope, typed, depth + 1);
-        const t2 = h144j06ExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
-        return h143j06UnifyTernary (t1, t2);
+        if (!nullZeroBranchPrintsClean (printer, node.whenTrue) || !nullZeroBranchPrintsClean (printer, node.whenFalse)) { return undefined; }
+        const t1 = nullZeroExprJavaType (printer, node.whenTrue, scope, typed, depth + 1);
+        const t2 = nullZeroExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
+        return parenNullUnifyTernary (t1, t2);
     }
     if (ts.isAsExpression (node) || ts.isTypeAssertion (node)) {
         try {
@@ -23212,7 +23212,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         return undefined;
     }
     if (ts.isElementAccessExpression (node)) {
-        const lt = h144j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
+        const lt = nullZeroExprJavaType (printer, node.expression, scope, typed, depth + 1);
         if (lt === 'java.util.List<String>') { return 'String'; }
         if (lt === 'java.util.List<java.util.List<Object>>') { return JAVA_LIST_LOCAL_TYPE; }
         return undefined;
@@ -23240,7 +23240,7 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
         if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
         if (ts.isElementAccessExpression (parent) && parent.expression === host) { return false; }
         if (ts.isReturnStatement (parent)) {
-            const rt = typeof printer.javaNativeReturnType === 'function' ? h143j06NormalizeType (printer.javaNativeReturnType (scope)) : undefined;
+            const rt = typeof printer.javaNativeReturnType === 'function' ? parenNullNormalizeType (printer.javaNativeReturnType (scope)) : undefined;
             if (rt !== undefined && rt !== javaType) { return false; }
         }
         if (ts.isPropertyAccessExpression (parent)) {
@@ -23255,7 +23255,7 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
         if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
         if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
             && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-            if (!opts.allowPairDestructure || h143j06PairSlotType (printer, host) !== javaType) { return false; }
+            if (!opts.allowPairDestructure || parenNullPairSlotType (printer, host) !== javaType) { return false; }
             continue;
         }
         if (ts.isConditionalExpression (parent) && parent.condition !== host) {
@@ -23263,7 +23263,7 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
             const ot = opts.exprType (other);
             const outerCond = opts.allowStrObjectTernary ? unwrapParensUp (parent) : undefined;
             const okStrObj = ot === 'String' && outerCond?.parent !== undefined && ts.isVariableDeclaration (outerCond.parent) && outerCond.parent.initializer === outerCond;
-            if (!okStrObj && ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
+            if (!okStrObj && ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && PAREN_NULL_ALL_NUMERIC.has (ot))) { return false; }
         }
         if (ts.isBinaryExpression (parent)) {
             const op = parent.operatorToken.kind;
@@ -23271,7 +23271,7 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
                 if (!writeOk (parent.right)) { return false; }
             } else if (parent.right === host && op === ts.SyntaxKind.EqualsToken) {
                 const lt = opts.exprType (parent.left);
-                if (lt !== undefined && !h143j06AssignCompatible (h143j06BoxType (lt), javaType)) { return false; }
+                if (lt !== undefined && !parenNullAssignCompatible (parenNullBoxType (lt), javaType)) { return false; }
             } else if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
                 return false;
             } else if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
@@ -23283,9 +23283,9 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
                     const ot = opts.exprType (other);
                     if (javaType === 'Number') {
                         if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
-                        if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && H143J06_ALL_NUMERIC.has (ot))) { return false; }
-                    } else if (ot !== undefined && H143J06_ALL_NUMERIC.has (ot)) {
-                        if (h143j06BoxType (ot) !== javaType) { return false; }
+                        if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && PAREN_NULL_ALL_NUMERIC.has (ot))) { return false; }
+                    } else if (ot !== undefined && PAREN_NULL_ALL_NUMERIC.has (ot)) {
+                        if (parenNullBoxType (ot) !== javaType) { return false; }
                     } else if (!cmp.includes ('Helpers.isEqual(') && !cmp.includes ('Objects.equals(')) {
                         return false;
                     }
@@ -23297,7 +23297,7 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
                 if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
                 const other = parent.left === host ? parent.right : parent.left;
                 const ot = opts.exprType (other);
-                if (ot !== 'String' && !H143J06_ALL_NUMERIC.has (ot)) { return false; }
+                if (ot !== 'String' && !PAREN_NULL_ALL_NUMERIC.has (ot)) { return false; }
             } else if (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken
                 || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
                 || op === ts.SyntaxKind.AmpersandToken || op === ts.SyntaxKind.BarToken || op === ts.SyntaxKind.CaretToken
@@ -23317,8 +23317,8 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
                     const calleeDecl = printer.javaCalleeDeclaration?. (parent);
                     const param = calleeDecl?.parameters?.[argIdx];
                     if (param !== undefined && param.dotDotDotToken === undefined) {
-                        const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
-                        if (pt !== undefined && !h143j06AssignCompatible (h143j06BoxType (pt), javaType)) { return false; }
+                        const pt = parenNullNormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
+                        if (pt !== undefined && !parenNullAssignCompatible (parenNullBoxType (pt), javaType)) { return false; }
                     }
                 } catch (e) { /* fall through */ }
             }
@@ -23331,10 +23331,10 @@ function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType,
     }
     return true;
 }
-function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
-    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { allowPairDestructure: true, exprType: (e) => h144j06ExprJavaType (printer, e, scope, typed) });
+function nullZeroNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
+    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { allowPairDestructure: true, exprType: (e) => nullZeroExprJavaType (printer, e, scope, typed) });
 }
-function h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed) {
+function nullZeroStringPlusSafe (printer, declaration, scope, sourceName, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -23344,7 +23344,7 @@ function h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
         let cur = child.parent;
         while (cur !== undefined && ts.isBinaryExpression (cur) && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
             const other = cur.left === child ? cur.right : cur.left;
-            const ot = h144j06ExprJavaType (printer, other, scope, typed);
+            const ot = nullZeroExprJavaType (printer, other, scope, typed);
             if (ot !== 'String') {
                 let ok = false;
                 try {
@@ -23359,12 +23359,12 @@ function h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
     }
     return true;
 }
-function h144j06SafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, destructureOk, typed) {
+function nullZeroSafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, destructureOk, typed) {
     const index = dataflowIndex (printer, scope);
     if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
         || dataflowTypeTokenCollides (index, javaType) || literalTypeTokenShadowed (scope, javaType)) { return false; }
-    if (H143J06_NUMERIC_BOX.has (javaType)) {
-        return h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
+    if (PAREN_NULL_NUMERIC_BOX.has (javaType)) {
+        return nullZeroNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
     }
     if (javaType === 'Boolean') {
         const checker = printer.getChecker ();
@@ -23375,7 +23375,7 @@ function h144j06SafeToNarrow (printer, declaration, scope, sourceName, javaType,
             if (javaUnboxingUse (n) || (host.parent !== undefined && ts.isConditionalExpression (host.parent) && host.parent.condition !== host)) { return false; }
         }
     }
-    if (javaType === 'String' && !h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
+    if (javaType === 'String' && !nullZeroStringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
     return isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, {
         ownBinding: true,
         writeOnly: true,
@@ -23386,7 +23386,7 @@ function h144j06SafeToNarrow (printer, declaration, scope, sourceName, javaType,
         destructureOk,
     });
 }
-function h144j06ChoosePromiseLocal (printer, declaration, scope, trimmedRhs) {
+function nullZeroChoosePromiseLocal (printer, declaration, scope, trimmedRhs) {
     if (declaration.initializer === undefined || !trimmedRhs.startsWith ('this.') || trimmedRhs.includes ('.join()') || trimmedRhs.includes ('Helpers.')) { return undefined; }
     const init = unwrapParens (declaration.initializer);
     if (!isThisCall (init) || !isAsyncMethodCall (printer, init)) { return undefined; }
@@ -23407,12 +23407,12 @@ function h144j06ChoosePromiseLocal (printer, declaration, scope, trimmedRhs) {
         const call = arr.parent;
         if (call === undefined || !ts.isCallExpression (call) || call.arguments[0] !== arr) { return undefined; }
         const aw = unwrapParensUp (call).parent;
-        if (!h143j06IsPromiseAll (aw)) { return undefined; }
+        if (!parenNullIsPromiseAll (aw)) { return undefined; }
         count++;
     }
     return count > 0 ? 'java.util.concurrent.CompletableFuture<?>' : undefined;
 }
-function h144j06ChooseZeroInitType (printer, declaration, scope, typed) {
+function nullZeroChooseZeroInitType (printer, declaration, scope, typed) {
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || init.kind !== ts.SyntaxKind.NumericLiteral || init.text !== '0') { return undefined; }
     const checker = printer.getChecker ();
@@ -23430,7 +23430,7 @@ function h144j06ChooseZeroInitType (printer, declaration, scope, typed) {
             writes.push (parent.right);
             continue;
         }
-        if (h143j06PairSlotType (printer, host) !== undefined) { return undefined; }
+        if (parenNullPairSlotType (printer, host) !== undefined) { return undefined; }
     }
     let candidate;
     if (writes.length === 0) {
@@ -23439,7 +23439,7 @@ function h144j06ChooseZeroInitType (printer, declaration, scope, typed) {
         typed.set (declaration, 'Integer');
         let allInt = true;
         for (const rhs of writes) {
-            const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
+            const rt = nullZeroExprJavaType (printer, rhs, scope, typed);
             if (rt !== 'int' && rt !== 'Integer') { allInt = false; break; }
         }
         typed.delete (declaration);
@@ -23449,8 +23449,8 @@ function h144j06ChooseZeroInitType (printer, declaration, scope, typed) {
             typed.set (declaration, 'Number');
             let allNum = true;
             for (const rhs of writes) {
-                const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
-                if (rt === undefined || (rt !== 'NULL' && !H143J06_ALL_NUMERIC.has (rt))) { allNum = false; break; }
+                const rt = nullZeroExprJavaType (printer, rhs, scope, typed);
+                if (rt === undefined || (rt !== 'NULL' && !PAREN_NULL_ALL_NUMERIC.has (rt))) { allNum = false; break; }
             }
             typed.delete (declaration);
             if (allNum) { candidate = 'Number'; }
@@ -23461,12 +23461,12 @@ function h144j06ChooseZeroInitType (printer, declaration, scope, typed) {
     const writeOk = (right) => {
         typed.set (declaration, candidate);
         let ok;
-        try { const rt = h144j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        try { const rt = nullZeroExprJavaType (printer, right, scope, typed); ok = rt !== undefined && parenNullAssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
         return ok;
     };
-    return h144j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, () => false, typed) ? candidate : undefined;
+    return nullZeroSafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, () => false, typed) ? candidate : undefined;
 }
-function h144j06ChooseNullInitType (printer, declaration, scope, typed) {
+function nullZeroChooseNullInitType (printer, declaration, scope, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return undefined; }
@@ -23483,24 +23483,24 @@ function h144j06ChooseNullInitType (printer, declaration, scope, typed) {
             writes.push (parent.right);
             continue;
         }
-        const slot = h143j06PairSlotType (printer, host);
+        const slot = parenNullPairSlotType (printer, host);
         if (slot === null) { return undefined; }
         if (slot !== undefined) { pairTypes.push (slot); }
     }
     if (writes.length === 0 && pairTypes.length === 0) { return undefined; }
     let candidate;
     for (const st of pairTypes) {
-        const b = h143j06BoxType (st);
+        const b = parenNullBoxType (st);
         if (candidate === undefined) { candidate = b; }
         else if (candidate !== b) { return undefined; }
     }
     for (const rhs of writes) {
-        const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
+        const rt = nullZeroExprJavaType (printer, rhs, scope, typed);
         if (rt === undefined || rt === 'NULL') { continue; }
-        const b = h143j06BoxType (rt);
+        const b = parenNullBoxType (rt);
         if (candidate === undefined) { candidate = b; }
-        else if (!h143j06AssignCompatible (candidate, rt)) {
-            if (H143J06_NUMERIC_BOX.has (candidate) && H143J06_ALL_NUMERIC.has (rt)) { candidate = 'Number'; }
+        else if (!parenNullAssignCompatible (candidate, rt)) {
+            if (PAREN_NULL_NUMERIC_BOX.has (candidate) && PAREN_NULL_ALL_NUMERIC.has (rt)) { candidate = 'Number'; }
             else { return undefined; }
         }
     }
@@ -23508,8 +23508,8 @@ function h144j06ChooseNullInitType (printer, declaration, scope, typed) {
     typed.set (declaration, candidate);
     let allOk = true;
     for (const rhs of writes) {
-        const rt = h144j06ExprJavaType (printer, rhs, scope, typed);
-        if (rt === undefined || !h143j06AssignCompatible (candidate, rt)) { allOk = false; break; }
+        const rt = nullZeroExprJavaType (printer, rhs, scope, typed);
+        if (rt === undefined || !parenNullAssignCompatible (candidate, rt)) { allOk = false; break; }
     }
     typed.delete (declaration);
     if (!allOk) { return undefined; }
@@ -23517,22 +23517,22 @@ function h144j06ChooseNullInitType (printer, declaration, scope, typed) {
     const writeOk = (right) => {
         typed.set (declaration, candidate);
         let ok;
-        try { const rt = h144j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        try { const rt = nullZeroExprJavaType (printer, right, scope, typed); ok = rt !== undefined && parenNullAssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
         return ok;
     };
-    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
-    return h144j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
+    const destructureOk = (assignment, at) => parenNullPairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return nullZeroSafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
 }
-function h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed) {
+function nullZeroChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed) {
     if (declaration.initializer === undefined || trimmedRhs.includes ('switch (')) { return undefined; }
     const init = unwrapParens (declaration.initializer);
     if (init === undefined) { return undefined; }
     let candidate;
     if (trimmedRhs.startsWith ('(') && (ts.isConditionalExpression (init) || ts.isBinaryExpression (init) || ts.isAwaitExpression (init))) {
         if (trimmedRhs.includes ('((Object)')) { return undefined; }
-        const raw = h144j06ExprJavaType (printer, init, scope, typed);
-        if (raw !== undefined && raw !== 'NULL') { candidate = h143j06BoxType (raw); }
-    } else if (isThisCall (init) && String (init.expression.name.text) === 'parseToNumeric' && h144j06IsBaseThisCall (printer, init)) {
+        const raw = nullZeroExprJavaType (printer, init, scope, typed);
+        if (raw !== undefined && raw !== 'NULL') { candidate = parenNullBoxType (raw); }
+    } else if (isThisCall (init) && String (init.expression.name.text) === 'parseToNumeric' && nullZeroIsBaseThisCall (printer, init)) {
         candidate = 'Number';
     }
     if (candidate === undefined || candidate === 'Object') { return undefined; }
@@ -23540,17 +23540,17 @@ function h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRh
     const writeOk = (right) => {
         typed.set (declaration, candidate);
         let ok;
-        try { const rt = h144j06ExprJavaType (printer, right, scope, typed); ok = rt !== undefined && h143j06AssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
+        try { const rt = nullZeroExprJavaType (printer, right, scope, typed); ok = rt !== undefined && parenNullAssignCompatible (candidate, rt); } finally { typed.delete (declaration); }
         return ok;
     };
-    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
-    return h144j06SafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
+    const destructureOk = (assignment, at) => parenNullPairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return nullZeroSafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
 }
-function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
+function installJavaNullZeroAndTernaryLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH144J06Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     if (typeof printer.printPrefixUnaryExpression === 'function') {
-        wrapPrinter (printer, 'printPrefixUnaryExpression', function (upstreamPrefix, node, identation) {
+        wrapHook (printer, 'printPrefixUnaryExpression', function (upstreamPrefix, node, identation) {
             const out = upstreamPrefix (node, identation);
             if (node?.operator !== ts.SyntaxKind.MinusToken || typeof out !== 'string' || !out.startsWith ('Helpers.opNeg(') || !out.endsWith (')')) { return out; }
             const leftSide = out.slice ('Helpers.opNeg('.length, -1);
@@ -23580,7 +23580,7 @@ function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
         });
     }
     if (typeof printer.printNativePromiseAllCall === 'function') {
-        wrapPrinter (printer, 'printNativePromiseAllCall', function (upstreamPromiseAll, node) {
+        wrapHook (printer, 'printNativePromiseAllCall', function (upstreamPromiseAll, node) {
             const out = upstreamPromiseAll (node);
             if (typeof out !== 'string') { return out; }
             const elements = node?.arguments?.[0]?.elements;
@@ -23599,12 +23599,12 @@ function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
             return res;
         });
     }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
         const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-        if (H143J06_TEST_PATH.test (fileName)) { return printed; }
+        if (PAREN_NULL_TEST_PATH.test (fileName)) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
         const marker = `${iden}Object ${printedName} = `;
@@ -23625,14 +23625,14 @@ function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
             if (typed.has (declaration)) {
                 pick = typed.get (declaration);
             } else if (isNullInit) {
-                pick = h144j06ChooseNullInitType (printer, declaration, scope, typed);
+                pick = nullZeroChooseNullInitType (printer, declaration, scope, typed);
             } else if (isZeroInit) {
-                pick = h144j06ChooseZeroInitType (printer, declaration, scope, typed);
+                pick = nullZeroChooseZeroInitType (printer, declaration, scope, typed);
             } else if (isParenInit) {
-                pick = h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed);
+                pick = nullZeroChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed);
             } else {
-                pick = h144j06ChoosePromiseLocal (printer, declaration, scope, trimmedRhs)
-                    ?? h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed);
+                pick = nullZeroChoosePromiseLocal (printer, declaration, scope, trimmedRhs)
+                    ?? nullZeroChooseParenOrNumericType (printer, declaration, scope, trimmedRhs, typed);
             }
         } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
@@ -23645,48 +23645,48 @@ function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H145J02_DICT_SIGN_FILES = new Set ([
+const ASYNC_PAIR_BLOB_DICT_SIGN_FILES = new Set ([
     'ts/src/coinbaseinternational.ts',
     'ts/src/lighter.ts',
 ]);
-const H145J02_FIXED_MAP_PARAMS = {
+const ASYNC_PAIR_BLOB_FIXED_MAP_PARAMS = {
     'ts/src/alpaca.ts': new Set ([ 'fetchTransactionsHelper:params' ]),
     'ts/src/pro/bitrue.ts': new Set ([ 'parseWsTicker:market' ]),
 };
-const H145J02_ASYNC_PAIR_METHODS = {
+const ASYNC_PAIR_BLOB_ASYNC_PAIR_METHODS = {
     'ts/src/hyperliquid.ts': {
         isUnifiedEnabled: [ 'Boolean', PAIR_MAP ],
     },
 };
-function h145j02IsDictSignParam (node) {
+function asyncPairBlobIsDictSignParam (node) {
     if (node?.kind !== ts.SyntaxKind.Parameter || node.dotDotDotToken !== undefined) { return false; }
     const method = node.parent;
     if (method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {}) || method.name.text !== 'sign') { return false; }
-    return method.parameters.indexOf (node) === 3 && H145J02_DICT_SIGN_FILES.has (h143j04RelPath (node));
+    return method.parameters.indexOf (node) === 3 && ASYNC_PAIR_BLOB_DICT_SIGN_FILES.has (pairContainerRelPath (node));
 }
-function h145j02IsFixedMapParam (node) {
+function asyncPairBlobIsFixedMapParam (node) {
     if (node?.kind !== ts.SyntaxKind.Parameter || node.initializer !== undefined || node.dotDotDotToken !== undefined || !ts.isIdentifier (node.name)) { return false; }
     const method = node.parent;
     if (method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {})) { return false; }
-    const set = H145J02_FIXED_MAP_PARAMS[h143j04RelPath (node)];
+    const set = ASYNC_PAIR_BLOB_FIXED_MAP_PARAMS[pairContainerRelPath (node)];
     return set !== undefined && set.has (`${method.name.text}:${node.name.text}`);
 }
-function h145j02AsyncPairMethodTypes (declaration) {
+function asyncPairBlobAsyncPairMethodTypes (declaration) {
     if (declaration === undefined || !ts.isMethodDeclaration (declaration) || !ts.isIdentifier (declaration.name)) { return undefined; }
-    const table = H145J02_ASYNC_PAIR_METHODS[h143j04RelPath (declaration)];
+    const table = ASYNC_PAIR_BLOB_ASYNC_PAIR_METHODS[pairContainerRelPath (declaration)];
     if (table === undefined || !Object.prototype.hasOwnProperty.call (table, declaration.name.text)) { return undefined; }
     return table[declaration.name.text];
 }
-function h145j02AwaitedPairCallTypes (printer, node) {
+function asyncPairBlobAwaitedPairCallTypes (printer, node) {
     const awaited = unwrapParens (node);
     if (awaited === undefined || awaited.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
     const call = unwrapParens (awaited.expression);
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call)) { return undefined; }
     let declaration;
     try { declaration = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { return undefined; }
-    return h145j02AsyncPairMethodTypes (declaration);
+    return asyncPairBlobAsyncPairMethodTypes (declaration);
 }
-function h145j02IsBooleanExpr (printer, node, declaration, typed) {
+function asyncPairBlobIsBooleanExpr (printer, node, declaration, typed) {
     const v = unwrapParens (node);
     if (v === undefined) { return false; }
     if (isNullishInitializer (v)) { return 'NULL'; }
@@ -23703,12 +23703,12 @@ function h145j02IsBooleanExpr (printer, node, declaration, typed) {
     }
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
-        const t = h143j04NormType (h144j05IdentDeclaredType (printer, v, typed));
+        const t = pairContainerNormType (safeContainerIdentDeclaredType (printer, v, typed));
         return t === 'Boolean' || t === 'boolean';
     }
     return false;
 }
-function h145j02ChoosePairTargetLocal (printer, declaration, typed) {
+function asyncPairBlobChoosePairTargetLocal (printer, declaration, typed) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return undefined; }
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
@@ -23717,7 +23717,7 @@ function h145j02ChoosePairTargetLocal (printer, declaration, typed) {
     if (index === undefined || (siblings && (declaration.parent.flags & ts.NodeFlags.BlockScoped) === 0) || index.parameterNames.has (name) || index.blockedNames.has (name)) { return undefined; }
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     const init = declaration.initializer === undefined ? undefined : unwrapParens (declaration.initializer);
-    const initMap = init === undefined ? 'NULL' : h144j05MapExpr (printer, init, declaration, typed);
+    const initMap = init === undefined ? 'NULL' : safeContainerMapExpr (printer, init, declaration, typed);
     if (initMap && !dataflowTypeTokenCollides (index, JAVA_STRUCTURE_TYPE)) {
         let nonNull = initMap === true ? 1 : 0;
         let sawPair = false;
@@ -23727,23 +23727,23 @@ function h145j02ChoosePairTargetLocal (printer, declaration, typed) {
             writeOnly: true,
             skipInheritedAsyncGuard: true,
             writeOk: (right) => {
-                const k = h144j05MapExpr (printer, right, declaration, typed);
+                const k = safeContainerMapExpr (printer, right, declaration, typed);
                 if (k === true) { nonNull++; }
                 return Boolean (k);
             },
             destructureOk: (assignment, at) => {
-                const types = h145j02AwaitedPairCallTypes (printer, assignment.right);
+                const types = asyncPairBlobAwaitedPairCallTypes (printer, assignment.right);
                 if (types !== undefined && (at === 0 || at === 1) && pairSameType (types[at], PAIR_MAP)) {
                     nonNull++; sawPair = true; return true;
                 }
                 return false;
             },
         });
-        if (ok && nonNull > 0 && (sawPair || (init !== undefined && ts.isIdentifier (init) && h143j04NormType (typed.get (printer.getChecker ().getSymbolAtLocation (init)?.valueDeclaration?.resolve?.())) === 'Map<String,Object>'))) {
+        if (ok && nonNull > 0 && (sawPair || (init !== undefined && ts.isIdentifier (init) && pairContainerNormType (typed.get (printer.getChecker ().getSymbolAtLocation (init)?.valueDeclaration?.resolve?.())) === 'Map<String,Object>'))) {
             return JAVA_STRUCTURE_TYPE;
         }
     }
-    const initBool = init === undefined ? 'NULL' : h145j02IsBooleanExpr (printer, init, declaration, typed);
+    const initBool = init === undefined ? 'NULL' : asyncPairBlobIsBooleanExpr (printer, init, declaration, typed);
     if (initBool && !dataflowTypeTokenCollides (index, 'Boolean')) {
         let nonNull = initBool === true ? 1 : 0;
         const ok = isSafeToNarrow (printer, declaration, name, 'Boolean', isProFile, {
@@ -23752,12 +23752,12 @@ function h145j02ChoosePairTargetLocal (printer, declaration, typed) {
             writeOnly: true,
             skipInheritedAsyncGuard: true,
             writeOk: (right) => {
-                const k = h145j02IsBooleanExpr (printer, right, declaration, typed);
+                const k = asyncPairBlobIsBooleanExpr (printer, right, declaration, typed);
                 if (k === true) { nonNull++; }
                 return Boolean (k);
             },
             destructureOk: (assignment, at) => {
-                const types = h145j02AwaitedPairCallTypes (printer, assignment.right);
+                const types = asyncPairBlobAwaitedPairCallTypes (printer, assignment.right);
                 if (types !== undefined && (at === 0 || at === 1) && types[at] === 'Boolean') {
                     nonNull++; return true;
                 }
@@ -23768,20 +23768,20 @@ function h145j02ChoosePairTargetLocal (printer, declaration, typed) {
     }
     return undefined;
 }
-function installJavaH145J02BlobTyping (transpiler) {
+function installJavaAsyncPairBlobTyping (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH145J02Patched'); if (!printer) { return; }
     const typed = new WeakMap ();
     const upOptParamOf = printer.javaOptionalParameterTypeOf?.bind (printer);
     if (upOptParamOf !== undefined) {
         printer.javaOptionalParameterTypeOf = function (node) {
-            if (h145j02IsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
+            if (asyncPairBlobIsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
             return upOptParamOf (node);
         };
     }
     const upOptParam = printer.javaOptionalParameterType?.bind (printer);
     if (upOptParam !== undefined) {
         printer.javaOptionalParameterType = function (node) {
-            if (h145j02IsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
+            if (asyncPairBlobIsDictSignParam (node)) { return JAVA_STRUCTURE_TYPE; }
             return upOptParam (node);
         };
     }
@@ -23789,7 +23789,7 @@ function installJavaH145J02BlobTyping (transpiler) {
     if (upBridges !== undefined) {
         printer.printOverrideBridges = function (node, identation) {
             if (node?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.name ?? {}) && node.name.text === 'sign'
-                && H145J02_DICT_SIGN_FILES.has (h143j04RelPath (node))) {
+                && ASYNC_PAIR_BLOB_DICT_SIGN_FILES.has (pairContainerRelPath (node))) {
                 return '';
             }
             return upBridges (node, identation);
@@ -23798,7 +23798,7 @@ function installJavaH145J02BlobTyping (transpiler) {
     const upNativeParamOf = printer.javaNativeParameterTypeOf?.bind (printer);
     if (upNativeParamOf !== undefined) {
         printer.javaNativeParameterTypeOf = function (node) {
-            if (h145j02IsFixedMapParam (node)) { return JAVA_STRUCTURE_TYPE; }
+            if (asyncPairBlobIsFixedMapParam (node)) { return JAVA_STRUCTURE_TYPE; }
             return upNativeParamOf (node);
         };
     }
@@ -23809,13 +23809,13 @@ function installJavaH145J02BlobTyping (transpiler) {
             const bare = unwrapParens (arg);
             if (bare === undefined) { return false; }
             const compact = String (type).replace (/java\.util\./g, '').replace (/\s/g, '');
-            if (compact === MAP_SLOT_TYPE && (h144j03IsMapCallArg (printer, bare, 0) || h143j04NormType (h144j05IdentDeclaredType (printer, bare, typed)) === 'Map<String,Object>')) {
+            if (compact === MAP_SLOT_TYPE && (blobTypingIsMapCallArg (printer, bare, 0) || pairContainerNormType (safeContainerIdentDeclaredType (printer, bare, typed)) === 'Map<String,Object>')) {
                 const call = arg?.parent;
                 if (call !== undefined && ts.isCallExpression (call) && isThisCall (call)) {
                     try {
                         const method = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve?.();
                         const param = method?.parameters?.[call.arguments.indexOf (arg)];
-                        if (param !== undefined && (h145j02IsFixedMapParam (param) || h145j02IsDictSignParam (param))) { return true; }
+                        if (param !== undefined && (asyncPairBlobIsFixedMapParam (param) || asyncPairBlobIsDictSignParam (param))) { return true; }
                     } catch (e) { /* fall through */ }
                 }
             }
@@ -23825,7 +23825,7 @@ function installJavaH145J02BlobTyping (transpiler) {
     const upFnType = printer.printFunctionType?.bind (printer);
     if (upFnType !== undefined) {
         printer.printFunctionType = function (node, ...rest) {
-            const types = h145j02AsyncPairMethodTypes (node);
+            const types = asyncPairBlobAsyncPairMethodTypes (node);
             if (types !== undefined) { return `java.util.concurrent.CompletableFuture<${pairJavaType (types)}>`; }
             return upFnType (node, ...rest);
         };
@@ -23834,7 +23834,7 @@ function installJavaH145J02BlobTyping (transpiler) {
     if (upReturn !== undefined) {
         printer.printReturnStatement = function (node, identation) {
             const method = enclosingFunction (node);
-            const types = h145j02AsyncPairMethodTypes (method);
+            const types = asyncPairBlobAsyncPairMethodTypes (method);
             const value = unwrapParens (node?.expression);
             if (types === undefined || value === undefined || !ts.isArrayLiteralExpression (value) || value.elements.length !== 2) {
                 return upReturn (node, identation);
@@ -23854,16 +23854,16 @@ function installJavaH145J02BlobTyping (transpiler) {
             if (node?.declarations?.length !== 1) { return printed; }
             const declaration = node.declarations[0];
             if (declaration.name?.kind === ts.SyntaxKind.ArrayBindingPattern) {
-                const types = h145j02AwaitedPairCallTypes (printer, declaration.initializer);
+                const types = asyncPairBlobAwaitedPairCallTypes (printer, declaration.initializer);
                 if (types === undefined) { return printed; }
                 const elements = declaration.name.elements;
                 const names = elements.map ((e) => ((ts.isOmittedExpression (e) || e.name === undefined) ? '' : printer.printNode (e.name, 0)));
                 const targets = elements.map ((e) => ((ts.isOmittedExpression (e) || e.name === undefined) ? undefined : { binding: e }));
-                return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
+                return pairContainerPairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
             }
             if (!ts.isIdentifier (declaration.name)) { return printed; }
             const fileName = normSourcePath (declaration);
-            if (fileName.includes ('/ts/src/test/') || !H145J02_ASYNC_PAIR_METHODS[h143j04RelPath (declaration)]) { return printed; }
+            if (fileName.includes ('/ts/src/test/') || !ASYNC_PAIR_BLOB_ASYNC_PAIR_METHODS[pairContainerRelPath (declaration)]) { return printed; }
             const iden = printer.getIden (identation);
             const printedName = printer.printNode (declaration.name, 0);
             const marker = `${iden}Object ${printedName} = `;
@@ -23872,7 +23872,7 @@ function installJavaH145J02BlobTyping (transpiler) {
             const rhs = printed.slice (at + marker.length);
             if (rhs.indexOf ('\n') !== -1) { return printed; }
             let pick;
-            try { pick = h145j02ChoosePairTargetLocal (printer, declaration, typed); } catch (e) { pick = undefined; }
+            try { pick = asyncPairBlobChoosePairTargetLocal (printer, declaration, typed); } catch (e) { pick = undefined; }
             if (pick === undefined) { return printed; }
             typed.set (declaration, pick);
             return printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
@@ -23883,46 +23883,46 @@ function installJavaH145J02BlobTyping (transpiler) {
         printer.printCustomBinaryExpressionIfAny = function (node, identation) {
             const printed = upCustomBin (node, identation);
             if (typeof printed !== 'string' || node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) { return printed; }
-            const types = h145j02AwaitedPairCallTypes (printer, node.right);
+            const types = asyncPairBlobAwaitedPairCallTypes (printer, node.right);
             if (types === undefined) { return printed; }
             const elements = node.left.elements;
             const names = elements.map ((e) => printer.printNode (e, 0));
             const targets = elements.map ((e) => (ts.isIdentifier (e) ? { binding: undefined } : undefined));
-            return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
+            return pairContainerPairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
         };
     }
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H145J03_TEST_PATH = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
-const H145J03_STR_LIST_TYPE = 'java.util.List<String>';
-const H145J03_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
-const H145J03_LIST_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
-const H145J03_SAFE_CONTAINER_ARG0_CALLS = new Set ([
-    ...H144J04_SAFE_KEY_CALLS,
+const GUARDED_INDEX_TEST_PATH = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
+const GUARDED_INDEX_STR_LIST_TYPE = 'java.util.List<String>';
+const GUARDED_INDEX_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
+const GUARDED_INDEX_LIST_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
+const GUARDED_INDEX_SAFE_CONTAINER_ARG0_CALLS = new Set ([
+    ...WS_INDEX_SAFE_KEY_CALLS,
     'isArray', 'isEmpty', 'json', 'toArray', 'indexBy', 'groupBy', 'sortBy', 'sortBy2', 'filterBy',
     'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterByCurrencySinceLimit', 'filterBySymbolsSinceLimit',
     'filterByValueSinceLimit', 'arraySlice', 'parseTransactions', 'parseOrders', 'parseTrades',
     'parsePositions', 'parseAccounts', 'parseTickers',
 ]);
-const H145J03_DICT_PARSE_CALLS = new Set ([
+const GUARDED_INDEX_DICT_PARSE_CALLS = new Set ([
     'parseMarket', 'parseCurrency', 'parseTrade', 'parseOrder', 'parseTicker', 'parseTransaction',
     'parsePosition', 'parseFundingRate', 'parseAccount', 'parseLedgerEntry',
     'parseWsTrade', 'parseWsOrder', 'parseWsTicker', 'parseWsPosition', 'parseMyTrade',
 ]);
-const H145J03_STRING_ARG0_BASE_CALLS = new Set ([
+const GUARDED_INDEX_STRING_ARG0_BASE_CALLS = new Set ([
     'market', 'safeCurrencyCode', 'networkIdToCode', 'networkCodeToId', 'currencyId', 'marketId',
     'safeMarket', 'safeSymbol', 'iso8601', 'parse8601',
 ]);
-const H145J03_STRING_METHODS = new Set ([
+const GUARDED_INDEX_STRING_METHODS = new Set ([
     'toLowerCase', 'toUpperCase', 'trim', 'split', 'substring', 'slice', 'startsWith', 'endsWith', 'replace', 'replaceAll',
 ]);
-const H145J03_BASE_OBJECT_NUMERIC_ARG0 = new Set ([
+const GUARDED_INDEX_BASE_OBJECT_NUMERIC_ARG0 = new Set ([
     'parseNumber', 'ymdhms', 'yymmdd', 'yyyymmdd', 'numberToString', 'parseToInt', 'parseToNumeric', 'sum', 'iso8601',
 ]);
-const H145J03_BASE_OBJECT_ALL_ARGS = new Set ([
+const GUARDED_INDEX_BASE_OBJECT_ALL_ARGS = new Set ([
     'arraySlice', 'safeString', 'safeInteger', 'safeNumber', 'safeBool', 'safeValue', 'safeDict', 'safeList',
 ]);
-function h145j03Unwrap (node) {
+function guardedIndexUnwrap (node) {
     let cur = node;
     while (cur !== undefined) {
         if (ts.isParenthesizedExpression (cur) || ts.isAsExpression (cur) || ts.isTypeAssertion (cur)) {
@@ -23933,14 +23933,14 @@ function h145j03Unwrap (node) {
     }
     return cur;
 }
-function h145j03UnwrapUp (node) {
+function guardedIndexUnwrapUp (node) {
     let cur = node;
     while (cur.parent !== undefined && (ts.isParenthesizedExpression (cur.parent) || ts.isAsExpression (cur.parent) || ts.isTypeAssertion (cur.parent))) {
         cur = cur.parent;
     }
     return cur;
 }
-function h145j03ElementTypeFromContainerType (rawType) {
+function guardedIndexElementTypeFromContainerType (rawType) {
     if (typeof rawType !== 'string') { return undefined; }
     const compact = rawType.replace (/^final\s+/, '').replace (/\s+/g, '');
     if (/^(?:java\.util\.)?(?:List|ArrayList)<String>$/.test (compact)) { return 'String'; }
@@ -23954,34 +23954,34 @@ function h145j03ElementTypeFromContainerType (rawType) {
     if (/^(?:java\.util\.)?(?:Map|HashMap)<String,(?:io\.github\.ccxt\.ws\.)?ArrayCache>$/.test (compact)) { return 'io.github.ccxt.ws.ArrayCache'; }
     return undefined;
 }
-function h145j03HasWildcardCast (text) {
+function guardedIndexHasWildcardCast (text) {
     return text.includes ('((List<?>)') || text.includes ('((java.util.List<?>)')
         || text.includes ('((Map<?, ?>)') || text.includes ('((java.util.Map<?, ?>)');
 }
-function h145j03IsGuardedGetRhs (trimmedRhs) {
+function guardedIndexIsGuardedGetRhs (trimmedRhs) {
     if (!trimmedRhs.startsWith ('(') || !trimmedRhs.includes (' ? null : ') || !trimmedRhs.includes ('.get(')) { return false; }
-    if (h145j03HasWildcardCast (trimmedRhs) || trimmedRhs.includes ('switch (')) { return false; }
+    if (guardedIndexHasWildcardCast (trimmedRhs) || trimmedRhs.includes ('switch (')) { return false; }
     return true;
 }
-function h145j03KnownConcreteListType (printer, expr, scope, narrowedContainers) {
+function guardedIndexKnownConcreteListType (printer, expr, scope, narrowedContainers) {
     if (expr === undefined || !ts.isIdentifier (expr)) { return undefined; }
     const decl = tryResolveValueDecl (printer, expr);
     if (decl !== undefined) {
         if (narrowedContainers.has (decl)) { return narrowedContainers.get (decl); }
         if (ts.isVariableDeclaration (decl)) {
-            const dt = h143j06NormalizeType (printer.javaDeclaredTypeOfDeclaration?. (decl) ?? printer.javaDeclaredTypeOf?. (expr));
-            if (dt === H145J03_STR_LIST_TYPE || dt === H145J03_MAP_LIST_TYPE || dt === H145J03_LIST_LIST_TYPE) { return dt; }
+            const dt = parenNullNormalizeType (printer.javaDeclaredTypeOfDeclaration?. (decl) ?? printer.javaDeclaredTypeOf?. (expr));
+            if (dt === GUARDED_INDEX_STR_LIST_TYPE || dt === GUARDED_INDEX_MAP_LIST_TYPE || dt === GUARDED_INDEX_LIST_LIST_TYPE) { return dt; }
         } else if (ts.isParameterDeclaration (decl) && decl.parent === scope && !parameterIsWritten (decl)) {
             const raw = decl.initializer !== undefined
                 ? (typeof printer.hasDefaultedTail === 'function' && printer.hasDefaultedTail (scope) ? printer.javaOptionalParameterType?. (decl) : undefined)
                 : (printer.javaFixedParameterPrintedType?. (decl) ?? printer.javaNativeParameterType?. (decl));
-            const pt = h143j06NormalizeType (raw);
-            if (pt === H145J03_STR_LIST_TYPE || pt === H145J03_MAP_LIST_TYPE || pt === H145J03_LIST_LIST_TYPE) { return pt; }
+            const pt = parenNullNormalizeType (raw);
+            if (pt === GUARDED_INDEX_STR_LIST_TYPE || pt === GUARDED_INDEX_MAP_LIST_TYPE || pt === GUARDED_INDEX_LIST_LIST_TYPE) { return pt; }
         }
     }
     return undefined;
 }
-function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, depth = 0) {
+function guardedIndexExprJavaType (printer, expr, scope, typed, narrowedContainers, depth = 0) {
     if (depth > 8) { return undefined; }
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
@@ -23997,16 +23997,16 @@ function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, d
                         const rawP = decl.initializer !== undefined
                             ? printer.javaOptionalParameterType?. (decl)
                             : (printer.javaFixedParameterPrintedType?. (decl) ?? printer.javaNativeParameterType?. (decl));
-                        const pt = h143j06NormalizeType (rawP);
+                        const pt = parenNullNormalizeType (rawP);
                         if (pt !== undefined) { return pt; }
                     }
                 } catch (e) { /* fall through */ }
             }
             const declT = printer.javaDeclaredTypeOfDeclaration?. (decl);
-            const normDecl = h143j06NormalizeType (declT);
+            const normDecl = parenNullNormalizeType (declT);
             if (normDecl !== undefined) { return normDecl; }
         }
-        const rawDeclared = h143j06NormalizeType (printer.javaDeclaredTypeOf?. (node));
+        const rawDeclared = parenNullNormalizeType (printer.javaDeclaredTypeOf?. (node));
         if (rawDeclared !== undefined) { return rawDeclared; }
     }
     if (ts.isCallExpression (node) && ts.isPropertyAccessExpression (node.expression)) {
@@ -24015,9 +24015,9 @@ function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, d
         if (ts.isIdentifier (recv) && recv.text === 'Math') {
             if (meth === 'pow') { return 'double'; }
             if ((meth === 'min' || meth === 'max') && node.arguments.length === 2) {
-                const a = h145j03ExprJavaType (printer, node.arguments[0], scope, typed, narrowedContainers, depth + 1);
-                const b = h145j03ExprJavaType (printer, node.arguments[1], scope, typed, narrowedContainers, depth + 1);
-                const u = h143j06UnifyTernary (a, b);
+                const a = guardedIndexExprJavaType (printer, node.arguments[0], scope, typed, narrowedContainers, depth + 1);
+                const b = guardedIndexExprJavaType (printer, node.arguments[1], scope, typed, narrowedContainers, depth + 1);
+                const u = parenNullUnifyTernary (a, b);
                 if (u === 'long' || u === 'Long') { return 'long'; }
                 if (u === 'double' || u === 'Double') { return 'double'; }
                 if (u === 'int' || u === 'Integer') { return 'int'; }
@@ -24027,8 +24027,8 @@ function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, d
     if (ts.isBinaryExpression (node)) {
         const op = node.operatorToken.kind;
         if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken) {
-            const l = h145j03ExprJavaType (printer, node.left, scope, typed, narrowedContainers, depth + 1);
-            const r = h145j03ExprJavaType (printer, node.right, scope, typed, narrowedContainers, depth + 1);
+            const l = guardedIndexExprJavaType (printer, node.left, scope, typed, narrowedContainers, depth + 1);
+            const r = guardedIndexExprJavaType (printer, node.right, scope, typed, narrowedContainers, depth + 1);
             if (op === ts.SyntaxKind.PlusToken && l === 'String' && r === 'String') { return 'String'; }
             const isNum = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long' || x === 'double' || x === 'Double';
             if (isNum (l) && isNum (r)) {
@@ -24039,18 +24039,18 @@ function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, d
         }
     }
     if (ts.isConditionalExpression (node)) {
-        const t1 = h145j03ExprJavaType (printer, node.whenTrue, scope, typed, narrowedContainers, depth + 1);
-        const t2 = h145j03ExprJavaType (printer, node.whenFalse, scope, typed, narrowedContainers, depth + 1);
-        return h143j06UnifyTernary (t1, t2);
+        const t1 = guardedIndexExprJavaType (printer, node.whenTrue, scope, typed, narrowedContainers, depth + 1);
+        const t2 = guardedIndexExprJavaType (printer, node.whenFalse, scope, typed, narrowedContainers, depth + 1);
+        return parenNullUnifyTernary (t1, t2);
     }
     if (ts.isElementAccessExpression (node)) {
-        const ct = h145j03ExprJavaType (printer, node.expression, scope, typed, narrowedContainers, depth + 1);
-        const et = h145j03ElementTypeFromContainerType (ct);
+        const ct = guardedIndexExprJavaType (printer, node.expression, scope, typed, narrowedContainers, depth + 1);
+        const et = guardedIndexElementTypeFromContainerType (ct);
         if (et !== undefined) { return et; }
     }
-    return h144j06ExprJavaType (printer, expr, scope, typed, depth);
+    return nullZeroExprJavaType (printer, expr, scope, typed, depth);
 }
-function h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFile, typed, narrowedContainers) {
+function guardedIndexStringUsesSafe (printer, declaration, scope, sourceName, isProFile, typed, narrowedContainers) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -24076,13 +24076,13 @@ function h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFi
         if (ts.isBinaryExpression (parent)) {
             const op = parent.operatorToken.kind;
             if (parent.left === host && op === ts.SyntaxKind.EqualsToken) {
-                const rt = h145j03ExprJavaType (printer, parent.right, scope, typed, narrowedContainers);
+                const rt = guardedIndexExprJavaType (printer, parent.right, scope, typed, narrowedContainers);
                 if (rt !== 'String' && rt !== 'NULL') { return false; }
                 continue;
             }
             if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
                 if (op !== ts.SyntaxKind.PlusEqualsToken) { return false; }
-                const rt = h145j03ExprJavaType (printer, parent.right, scope, typed, narrowedContainers);
+                const rt = guardedIndexExprJavaType (printer, parent.right, scope, typed, narrowedContainers);
                 if (rt !== 'String') { return false; }
                 continue;
             }
@@ -24108,7 +24108,7 @@ function h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFi
                     const calleeDecl = printer.javaCalleeDeclaration?. (parent);
                     const param = calleeDecl?.parameters?.[at];
                     if (param !== undefined && param.dotDotDotToken === undefined) {
-                        const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
+                        const pt = parenNullNormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
                         if (pt !== undefined && pt !== 'String') { return false; }
                     }
                 } catch (e) { /* fall through */ }
@@ -24122,16 +24122,16 @@ function h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFi
     }
     return true;
 }
-function h145j03NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, narrowedContainers) {
-    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { checkIndex: true, allowStrObjectTernary: true, exprType: (e) => h145j03ExprJavaType (printer, e, scope, typed, narrowedContainers), skipBaseCall: (parent, callee, argIdx) => (h144j04IsBaseCall (printer, parent) || h144j06IsBaseThisCall (printer, parent)) && (H145J03_BASE_OBJECT_ALL_ARGS.has (String (callee.name.text)) || (argIdx === 0 && H145J03_BASE_OBJECT_NUMERIC_ARG0.has (String (callee.name.text)))) });
+function guardedIndexNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, narrowedContainers) {
+    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { checkIndex: true, allowStrObjectTernary: true, exprType: (e) => guardedIndexExprJavaType (printer, e, scope, typed, narrowedContainers), skipBaseCall: (parent, callee, argIdx) => (wsIndexIsBaseCall (printer, parent) || nullZeroIsBaseThisCall (printer, parent)) && (GUARDED_INDEX_BASE_OBJECT_ALL_ARGS.has (String (callee.name.text)) || (argIdx === 0 && GUARDED_INDEX_BASE_OBJECT_NUMERIC_ARG0.has (String (callee.name.text)))) });
 }
-function h145j03ElemUsesSafe (printer, declaration, scope, elemType, isProFile, typed, narrowedContainers) {
+function guardedIndexElemUsesSafe (printer, declaration, scope, elemType, isProFile, typed, narrowedContainers) {
     const sourceName = String (declaration.name.text);
     if (elemType === 'String') {
-        return h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFile, typed, narrowedContainers);
+        return guardedIndexStringUsesSafe (printer, declaration, scope, sourceName, isProFile, typed, narrowedContainers);
     }
-    if (H143J06_NUMERIC_BOX.has (elemType)) {
-        return h145j03NumericUsesSafe (printer, declaration, scope, sourceName, elemType, isProFile, () => false, typed, narrowedContainers);
+    if (PAREN_NULL_NUMERIC_BOX.has (elemType)) {
+        return guardedIndexNumericUsesSafe (printer, declaration, scope, sourceName, elemType, isProFile, () => false, typed, narrowedContainers);
     }
     const index = dataflowIndex (printer, scope);
     if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
@@ -24156,11 +24156,11 @@ function h145j03ElemUsesSafe (printer, declaration, scope, elemType, isProFile, 
     }
     if (elemType === JAVA_MAP_TYPE || elemType === JAVA_LIST_LOCAL_TYPE) {
         return isSafeToNarrow (printer, declaration, sourceName, elemType, isProFile, { ownBinding: true, writeOnly: true, noCastAssertions: true })
-            && h144j04UsesCompatible (printer, declaration, scope, elemType);
+            && wsIndexUsesCompatible (printer, declaration, scope, elemType);
     }
     return false;
 }
-function h145j03ParamIsDictInTs (printer, call, argIdx) {
+function guardedIndexParamIsDictInTs (printer, call, argIdx) {
     try {
         const decl = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve ();
         const param = decl?.parameters?.[argIdx];
@@ -24169,8 +24169,8 @@ function h145j03ParamIsDictInTs (printer, call, argIdx) {
         return txt === 'Dict' || txt === 'Market' || txt === 'MarketInterface';
     } catch (e) { return false; }
 }
-function h145j03ClassifyElemDecl (printer, elemDecl, scope, typed, narrowedContainers) {
-    const base = h144j04ClassifyElemDecl (printer, elemDecl, scope);
+function guardedIndexClassifyElemDecl (printer, elemDecl, scope, typed, narrowedContainers) {
+    const base = wsIndexClassifyElemDecl (printer, elemDecl, scope);
     let { mapEv, listEv, mapContra, listContra } = base;
     let strEv = 0;
     let strContra = false;
@@ -24179,11 +24179,11 @@ function h145j03ClassifyElemDecl (printer, elemDecl, scope, typed, narrowedConta
         if (raw === 'string' || raw === 'Str') { strEv++; mapContra = true; listContra = true; }
         else if (raw === 'Dict' || raw === 'MarketInterface' || raw === 'Market') { mapEv++; strContra = true; listContra = true; }
         else if (raw === 'List' || raw.endsWith ('[]')) { listEv++; strContra = true; mapContra = true; }
-        else if (H144J04_INCOMPAT_TS_TYPES.has (raw)) { strContra = true; mapContra = true; listContra = true; }
+        else if (WS_INDEX_INCOMPAT_TS_TYPES.has (raw)) { strContra = true; mapContra = true; listContra = true; }
     }
     const existing = printer.javaDeclaredTypeOfDeclaration?. (elemDecl);
     if (typeof existing === 'string' && existing !== 'Object') {
-        const n = h143j06NormalizeType (existing);
+        const n = parenNullNormalizeType (existing);
         if (n === 'String') { strEv++; mapContra = true; listContra = true; }
         else if (n === JAVA_MAP_TYPE) { mapEv++; strContra = true; listContra = true; }
         else if (n === JAVA_LIST_LOCAL_TYPE) { listEv++; strContra = true; mapContra = true; }
@@ -24202,7 +24202,7 @@ function h145j03ClassifyElemDecl (printer, elemDecl, scope, typed, narrowedConta
         if (ts.isTypeOfExpression (parent)) { strContra = true; mapContra = true; listContra = true; break; }
         if (ts.isBinaryExpression (parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken) {
             const other = parent.left === host ? parent.right : parent.left;
-            if (h145j03ExprJavaType (printer, other, scope, typed, narrowedContainers) === 'String') {
+            if (guardedIndexExprJavaType (printer, other, scope, typed, narrowedContainers) === 'String') {
                 strEv++; mapContra = true; listContra = true;
             }
         }
@@ -24213,14 +24213,14 @@ function h145j03ClassifyElemDecl (printer, elemDecl, scope, typed, narrowedConta
             strContra = true;
         }
         if (ts.isElementAccessExpression (parent) && parent.argumentExpression === host) {
-            const recvT = h145j03ExprJavaType (printer, parent.expression, scope, typed, narrowedContainers);
+            const recvT = guardedIndexExprJavaType (printer, parent.expression, scope, typed, narrowedContainers);
             if (recvT === JAVA_MAP_TYPE || (ts.isPropertyAccessExpression (parent.expression) && parent.expression.name.text === 'subscriptions')) {
                 strEv++; mapContra = true; listContra = true;
             }
         }
         if (ts.isPropertyAccessExpression (parent) && parent.expression === host) {
             const prop = String (parent.name.text);
-            if (ts.isCallExpression (parent.parent) && parent.parent.expression === parent && H145J03_STRING_METHODS.has (prop)) {
+            if (ts.isCallExpression (parent.parent) && parent.parent.expression === parent && GUARDED_INDEX_STRING_METHODS.has (prop)) {
                 strEv++; mapContra = true; listContra = true;
             } else if (prop === 'push' || prop === 'join') {
                 strContra = true;
@@ -24230,24 +24230,24 @@ function h145j03ClassifyElemDecl (printer, elemDecl, scope, typed, narrowedConta
             const at = parent.arguments.indexOf (host);
             if (at === 0 && isThisCall (parent)) {
                 const fn = String (parent.expression.name.text);
-                if (H144J04_SAFE_KEY_CALLS.has (fn) || fn === 'isArray' || fn === 'extend' || fn === 'deepExtend' || fn === 'omit') {
+                if (WS_INDEX_SAFE_KEY_CALLS.has (fn) || fn === 'isArray' || fn === 'extend' || fn === 'deepExtend' || fn === 'omit') {
                     strContra = true;
                 }
-                if (H145J03_DICT_PARSE_CALLS.has (fn)) {
+                if (GUARDED_INDEX_DICT_PARSE_CALLS.has (fn)) {
                     strContra = true;
-                    if (h145j03ParamIsDictInTs (printer, parent, 0)) { mapEv++; listContra = true; }
+                    if (guardedIndexParamIsDictInTs (printer, parent, 0)) { mapEv++; listContra = true; }
                 }
-                if (H145J03_STRING_ARG0_BASE_CALLS.has (fn) && h144j04IsBaseCall (printer, parent)) {
+                if (GUARDED_INDEX_STRING_ARG0_BASE_CALLS.has (fn) && wsIndexIsBaseCall (printer, parent)) {
                     strEv++; mapContra = true; listContra = true;
                 }
             }
-            if (at === 1 && isThisCall (parent) && H144J04_SAFE_KEY_CALLS.has (String (parent.expression.name.text))) {
-                const objT = h145j03ExprJavaType (printer, parent.arguments[0], scope, typed, narrowedContainers);
+            if (at === 1 && isThisCall (parent) && WS_INDEX_SAFE_KEY_CALLS.has (String (parent.expression.name.text))) {
+                const objT = guardedIndexExprJavaType (printer, parent.arguments[0], scope, typed, narrowedContainers);
                 if (objT === JAVA_MAP_TYPE) { strEv++; mapContra = true; listContra = true; }
             }
             if (at === 0 && ts.isPropertyAccessExpression (parent.expression) && parent.expression.name.text === 'push') {
-                const recvT = h145j03ExprJavaType (printer, parent.expression.expression, scope, typed, narrowedContainers);
-                if (recvT === H145J03_STR_LIST_TYPE) { strEv++; mapContra = true; listContra = true; }
+                const recvT = guardedIndexExprJavaType (printer, parent.expression.expression, scope, typed, narrowedContainers);
+                if (recvT === GUARDED_INDEX_STR_LIST_TYPE) { strEv++; mapContra = true; listContra = true; }
             }
             if (at === 0 && ts.isPropertyAccessExpression (parent.expression)
                 && ts.isIdentifier (parent.expression.expression) && parent.expression.expression.text === 'Array'
@@ -24259,11 +24259,11 @@ function h145j03ClassifyElemDecl (printer, elemDecl, scope, typed, narrowedConta
     if (mapEv > 0 || listEv > 0) { strContra = true; }
     return { mapEv, listEv, strEv, mapContra, listContra, strContra };
 }
-function h145j03InlineReadCheck (printer, access, scope, typed, narrowedContainers) {
-    const base = h144j04InlineReadCheck (printer, access, scope);
+function guardedIndexInlineReadCheck (printer, access, scope, typed, narrowedContainers) {
+    const base = wsIndexInlineReadCheck (printer, access, scope);
     let { mapOk, listOk } = base;
     let strOk = false;
-    const host = h145j03UnwrapUp (access);
+    const host = guardedIndexUnwrapUp (access);
     const parent = host.parent;
     if (parent === undefined) { return { mapOk, listOk, strOk }; }
     if (ts.isBinaryExpression (parent)) {
@@ -24273,7 +24273,7 @@ function h145j03InlineReadCheck (printer, access, scope, typed, narrowedContaine
             && isNullishInitializer (parent.left === host ? parent.right : parent.left)) {
             strOk = true;
         }
-        if (op === ts.SyntaxKind.PlusToken && h145j03ExprJavaType (printer, parent.left === host ? parent.right : parent.left, scope, typed, narrowedContainers) === 'String') {
+        if (op === ts.SyntaxKind.PlusToken && guardedIndexExprJavaType (printer, parent.left === host ? parent.right : parent.left, scope, typed, narrowedContainers) === 'String') {
             strOk = true;
         }
         if (op === ts.SyntaxKind.EqualsToken && parent.right === host && ts.isElementAccessExpression (parent.left)) {
@@ -24283,18 +24283,18 @@ function h145j03InlineReadCheck (printer, access, scope, typed, narrowedContaine
     if (ts.isCallExpression (parent)) {
         const at = parent.arguments.indexOf (host);
         if (at === 0 && ts.isPropertyAccessExpression (parent.expression) && parent.expression.name.text === 'push') {
-            const recvT = h145j03ExprJavaType (printer, parent.expression.expression, scope, typed, narrowedContainers);
+            const recvT = guardedIndexExprJavaType (printer, parent.expression.expression, scope, typed, narrowedContainers);
             if (recvT === JAVA_LIST_LOCAL_TYPE) { mapOk = true; listOk = true; strOk = true; }
-            if (recvT === H145J03_STR_LIST_TYPE) { strOk = true; }
+            if (recvT === GUARDED_INDEX_STR_LIST_TYPE) { strOk = true; }
         }
-        if (at === 0 && isThisCall (parent) && H145J03_STRING_ARG0_BASE_CALLS.has (String (parent.expression.name.text)) && h144j04IsBaseCall (printer, parent)) {
+        if (at === 0 && isThisCall (parent) && GUARDED_INDEX_STRING_ARG0_BASE_CALLS.has (String (parent.expression.name.text)) && wsIndexIsBaseCall (printer, parent)) {
             strOk = true;
         }
     }
     return { mapOk, listOk, strOk };
 }
-function h145j03ElemDeclFromAccess (access) {
-    const host = h145j03UnwrapUp (access);
+function guardedIndexElemDeclFromAccess (access) {
+    const host = guardedIndexUnwrapUp (access);
     const outer = host.parent;
     if (outer === undefined) { return undefined; }
     if (ts.isVariableDeclaration (outer) && outer.initializer === host
@@ -24304,7 +24304,7 @@ function h145j03ElemDeclFromAccess (access) {
     if (ts.isConditionalExpression (outer) && (outer.whenTrue === host || outer.whenFalse === host)) {
         const other = unwrapParens (outer.whenTrue === host ? outer.whenFalse : outer.whenTrue);
         if (isNullishInitializer (other)) {
-            const condHost = h145j03UnwrapUp (outer);
+            const condHost = guardedIndexUnwrapUp (outer);
             const vd = condHost.parent;
             if (vd !== undefined && ts.isVariableDeclaration (vd) && vd.initializer === condHost
                 && ts.isIdentifier (vd.name) && vd.parent?.declarations?.length === 1 && vd.parent?.parent?.kind !== ts.SyntaxKind.ForStatement) {
@@ -24314,8 +24314,8 @@ function h145j03ElemDeclFromAccess (access) {
     }
     return undefined;
 }
-function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, narrowedContainers) {
-    const init = h145j03Unwrap (declaration.initializer);
+function guardedIndexChooseListContainer (printer, declaration, scope, rhs, typed, narrowedContainers) {
+    const init = guardedIndexUnwrap (declaration.initializer);
     if (init === undefined) { return undefined; }
     let mode = null;
     let stripListCast = false;
@@ -24328,12 +24328,12 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
         mode = 'arrayLit';
         for (const el of init.elements) {
             if (ts.isSpreadElement (el)) { return undefined; }
-            const et = h145j03ExprJavaType (printer, el, scope, typed, narrowedContainers);
+            const et = guardedIndexExprJavaType (printer, el, scope, typed, narrowedContainers);
             if (et !== 'String' && et !== JAVA_MAP_TYPE && et !== JAVA_LIST_LOCAL_TYPE) { return undefined; }
             if (seedElemType === undefined) { seedElemType = et; }
             else if (seedElemType !== et) { return undefined; }
         }
-    } else if (isThisCall (init) && !init.arguments.some ((a) => ts.isSpreadElement (a)) && h144j04IsBaseCall (printer, init)) {
+    } else if (isThisCall (init) && !init.arguments.some ((a) => ts.isSpreadElement (a)) && wsIndexIsBaseCall (printer, init)) {
         const callee = String (init.expression.name.text);
         const cleanRhs = rhs.replace (/^\((?:java\.util\.)?List<Object>\)\s*/, '');
         stripListCast = cleanRhs !== rhs;
@@ -24344,7 +24344,7 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
             if (init.arguments.length === defAt) {
                 mode = 'baseRawList';
             } else if (init.arguments.length === defAt + 1) {
-                const def = h145j03Unwrap (init.arguments[defAt]);
+                const def = guardedIndexUnwrap (init.arguments[defAt]);
                 if (def === undefined) { return undefined; }
                 if (isNullishInitializer (def)) {
                     mode = 'baseRawList';
@@ -24353,7 +24353,7 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
                     if (def.elements.length > 0) {
                         for (const el of def.elements) {
                             if (ts.isSpreadElement (el)) { return undefined; }
-                            const et = h145j03ExprJavaType (printer, el, scope, typed, narrowedContainers);
+                            const et = guardedIndexExprJavaType (printer, el, scope, typed, narrowedContainers);
                             if (et !== 'String') { return undefined; }
                         }
                         seedElemType = 'String';
@@ -24368,8 +24368,8 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
             mode = 'baseGenericList';
         } else if ((callee === 'sortBy' || callee === 'sortBy2' || callee === 'filterBy') && unparenRhs.startsWith (`this.${callee}(`)) {
             mode = 'baseGenericList';
-            const srcT = h145j03ExprJavaType (printer, init.arguments[0], scope, typed, narrowedContainers);
-            const srcElem = h145j03ElementTypeFromContainerType (srcT);
+            const srcT = guardedIndexExprJavaType (printer, init.arguments[0], scope, typed, narrowedContainers);
+            const srcElem = guardedIndexElementTypeFromContainerType (srcT);
             if (srcElem === JAVA_MAP_TYPE || srcElem === JAVA_LIST_LOCAL_TYPE || srcElem === 'String') { seedElemType = srcElem; }
         }
     }
@@ -24389,7 +24389,7 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
     for (const n of idMap.get (sourceName) ?? []) {
         if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
         if (enclosingFunction (n) !== scope) { return undefined; }
-        const host = h145j03UnwrapUp (n);
+        const host = guardedIndexUnwrapUp (n);
         const parent = host.parent;
         if (parent === undefined) { return undefined; }
         if (ts.isPropertyAccessExpression (parent) && parent.expression === host) {
@@ -24399,7 +24399,7 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
             }
             if (mode === 'arrayLit' && prop === 'push' && ts.isCallExpression (parent.parent) && parent.parent.expression === parent
                 && parent.parent.arguments.length === 1 && !ts.isSpreadElement (parent.parent.arguments[0])) {
-                const pt = h145j03ExprJavaType (printer, parent.parent.arguments[0], scope, typed, narrowedContainers);
+                const pt = guardedIndexExprJavaType (printer, parent.parent.arguments[0], scope, typed, narrowedContainers);
                 if (pt !== 'String' && pt !== JAVA_MAP_TYPE && pt !== JAVA_LIST_LOCAL_TYPE) { return undefined; }
                 pushTypes.push (pt);
                 continue;
@@ -24418,7 +24418,7 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
         }
         if (ts.isCallExpression (parent)) {
             const at = parent.arguments.indexOf (host);
-            if (at === 0 && isThisCall (parent) && H145J03_SAFE_CONTAINER_ARG0_CALLS.has (String (parent.expression.name.text)) && h144j04IsBaseCall (printer, parent)) {
+            if (at === 0 && isThisCall (parent) && GUARDED_INDEX_SAFE_CONTAINER_ARG0_CALLS.has (String (parent.expression.name.text)) && wsIndexIsBaseCall (printer, parent)) {
                 continue;
             }
             if (at === 0 && ts.isPropertyAccessExpression (parent.expression) && ts.isIdentifier (parent.expression.expression)
@@ -24432,13 +24432,13 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
             return undefined;
         }
         if (ts.isElementAccessExpression (parent) && parent.expression === host) {
-            const outer = h145j03UnwrapUp (parent).parent;
+            const outer = guardedIndexUnwrapUp (parent).parent;
             if (outer === undefined || outer.kind === ts.SyntaxKind.DeleteExpression
-                || (ts.isCallExpression (outer) && outer.expression === h145j03UnwrapUp (parent))
-                || (ts.isBinaryExpression (outer) && outer.left === h145j03UnwrapUp (parent) && ASSIGNMENT_OPERATORS.includes (outer.operatorToken.kind))) {
+                || (ts.isCallExpression (outer) && outer.expression === guardedIndexUnwrapUp (parent))
+                || (ts.isBinaryExpression (outer) && outer.left === guardedIndexUnwrapUp (parent) && ASSIGNMENT_OPERATORS.includes (outer.operatorToken.kind))) {
                 return undefined;
             }
-            const ed = h145j03ElemDeclFromAccess (parent);
+            const ed = guardedIndexElemDeclFromAccess (parent);
             if (ed !== undefined) { elemDecls.push (ed); }
             else { inlineReads.push (parent); }
             continue;
@@ -24462,14 +24462,14 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
         else if (seedElemType === JAVA_LIST_LOCAL_TYPE) { listEv++; strContra = true; mapContra = true; }
         if (hasStringJoin) { strEv++; mapContra = true; listContra = true; }
         for (const d of elemDecls) {
-            const c = h145j03ClassifyElemDecl (printer, d, scope, typed, narrowedContainers);
+            const c = guardedIndexClassifyElemDecl (printer, d, scope, typed, narrowedContainers);
             mapEv += c.mapEv; listEv += c.listEv; strEv += c.strEv;
             if (c.mapContra) { mapContra = true; }
             if (c.listContra) { listContra = true; }
             if (c.strContra) { strContra = true; }
         }
         for (const r of inlineReads) {
-            const c = h145j03InlineReadCheck (printer, r, scope, typed, narrowedContainers);
+            const c = guardedIndexInlineReadCheck (printer, r, scope, typed, narrowedContainers);
             if (!c.mapOk) { mapContra = true; }
             if (!c.listOk) { listContra = true; }
             if (!c.strOk) { strContra = true; }
@@ -24481,18 +24481,18 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
     }
     if (elemType === 'String') {
         for (const r of inlineReads) {
-            if (!h145j03InlineReadCheck (printer, r, scope, typed, narrowedContainers).strOk) { return undefined; }
+            if (!guardedIndexInlineReadCheck (printer, r, scope, typed, narrowedContainers).strOk) { return undefined; }
         }
     } else if (elemType === JAVA_MAP_TYPE) {
         for (const r of inlineReads) {
-            if (!h145j03InlineReadCheck (printer, r, scope, typed, narrowedContainers).mapOk) { return undefined; }
+            if (!guardedIndexInlineReadCheck (printer, r, scope, typed, narrowedContainers).mapOk) { return undefined; }
         }
     } else if (elemType === JAVA_LIST_LOCAL_TYPE) {
         for (const r of inlineReads) {
-            if (!h145j03InlineReadCheck (printer, r, scope, typed, narrowedContainers).listOk) { return undefined; }
+            if (!guardedIndexInlineReadCheck (printer, r, scope, typed, narrowedContainers).listOk) { return undefined; }
         }
     }
-    const listType = elemType === 'String' ? H145J03_STR_LIST_TYPE : (elemType === JAVA_MAP_TYPE ? H145J03_MAP_LIST_TYPE : H145J03_LIST_LIST_TYPE);
+    const listType = elemType === 'String' ? GUARDED_INDEX_STR_LIST_TYPE : (elemType === JAVA_MAP_TYPE ? GUARDED_INDEX_MAP_LIST_TYPE : GUARDED_INDEX_LIST_LIST_TYPE);
     if (dataflowTypeTokenCollides (index, elemType) || literalTypeTokenShadowed (scope, elemType)
         || dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE) || literalTypeTokenShadowed (scope, JAVA_LIST_LOCAL_TYPE)) {
         return undefined;
@@ -24500,61 +24500,61 @@ function h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, na
     const isProFile = /[\\/]pro[\\/]/.test (String (declaration.getSourceFile?. ()?.fileName ?? ''));
     const safeElems = [];
     for (const d of elemDecls) {
-        if (h145j03ElemUsesSafe (printer, d, scope, elemType, isProFile, typed, narrowedContainers)) {
+        if (guardedIndexElemUsesSafe (printer, d, scope, elemType, isProFile, typed, narrowedContainers)) {
             safeElems.push (d);
         }
     }
     if (safeElems.length === 0) { return undefined; }
     return { mode, listType, elemType, safeElems, stripListCast };
 }
-function h145j03ChooseAlreadyTypedRead (printer, declaration, scope, trimmedRhs, typed, narrowedContainers) {
-    const init = h145j03Unwrap (declaration.initializer);
-    if (init === undefined || !h145j03IsGuardedGetRhs (trimmedRhs)) { return undefined; }
+function guardedIndexChooseAlreadyTypedRead (printer, declaration, scope, trimmedRhs, typed, narrowedContainers) {
+    const init = guardedIndexUnwrap (declaration.initializer);
+    if (init === undefined || !guardedIndexIsGuardedGetRhs (trimmedRhs)) { return undefined; }
     let elemType;
     if (trimmedRhs.includes ('((List<String>)') || trimmedRhs.includes ('((java.util.List<String>)')) {
         elemType = 'String';
     } else if (ts.isElementAccessExpression (init)) {
-        const ct = h145j03ExprJavaType (printer, init.expression, scope, typed, narrowedContainers);
-        elemType = h145j03ElementTypeFromContainerType (ct);
+        const ct = guardedIndexExprJavaType (printer, init.expression, scope, typed, narrowedContainers);
+        elemType = guardedIndexElementTypeFromContainerType (ct);
     }
     if (elemType === undefined) { return undefined; }
     const isProFile = /[\\/]pro[\\/]/.test (String (declaration.getSourceFile?. ()?.fileName ?? ''));
-    return h145j03ElemUsesSafe (printer, declaration, scope, elemType, isProFile, typed, narrowedContainers) ? elemType : undefined;
+    return guardedIndexElemUsesSafe (printer, declaration, scope, elemType, isProFile, typed, narrowedContainers) ? elemType : undefined;
 }
-function h145j03ChooseTernaryOrGuardedBinary (printer, declaration, scope, trimmedRhs, typed, narrowedContainers) {
+function guardedIndexChooseTernaryOrGuardedBinary (printer, declaration, scope, trimmedRhs, typed, narrowedContainers) {
     if (declaration.initializer === undefined || trimmedRhs.includes ('Helpers.') || trimmedRhs.includes ('switch (') || trimmedRhs.includes ('((Object)')) { return undefined; }
     const init = unwrapParens (declaration.initializer);
     if (init === undefined) { return undefined; }
     let candidate;
     let writeOk = () => false;
     if (trimmedRhs.startsWith ('(') && (ts.isConditionalExpression (init) || ts.isBinaryExpression (init))) {
-        const raw = h145j03ExprJavaType (printer, init, scope, typed, narrowedContainers);
-        if (raw !== undefined && raw !== 'NULL') { candidate = h143j06BoxType (raw); }
-    } else if (trimmedRhs.startsWith ('this.safeNumber(') && isThisCall (init) && String (init.expression.name.text) === 'safeNumber' && h144j04IsBaseCall (printer, init)) {
+        const raw = guardedIndexExprJavaType (printer, init, scope, typed, narrowedContainers);
+        if (raw !== undefined && raw !== 'NULL') { candidate = parenNullBoxType (raw); }
+    } else if (trimmedRhs.startsWith ('this.safeNumber(') && isThisCall (init) && String (init.expression.name.text) === 'safeNumber' && wsIndexIsBaseCall (printer, init)) {
         candidate = 'Number';
         writeOk = (right) => {
-            const rt = h145j03ExprJavaType (printer, right, scope, typed, narrowedContainers);
-            return rt !== undefined && (rt === 'NULL' || H143J06_ALL_NUMERIC.has (rt));
+            const rt = guardedIndexExprJavaType (printer, right, scope, typed, narrowedContainers);
+            return rt !== undefined && (rt === 'NULL' || PAREN_NULL_ALL_NUMERIC.has (rt));
         };
     }
     if (candidate === undefined || candidate === 'Object') { return undefined; }
     const isProFile = /[\\/]pro[\\/]/.test (String (declaration.getSourceFile?. ()?.fileName ?? ''));
     const sourceName = String (declaration.name.text);
     if (candidate === 'String') {
-        return h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFile, typed, narrowedContainers) ? 'String' : undefined;
+        return guardedIndexStringUsesSafe (printer, declaration, scope, sourceName, isProFile, typed, narrowedContainers) ? 'String' : undefined;
     }
-    if (H143J06_NUMERIC_BOX.has (candidate)) {
-        return h145j03NumericUsesSafe (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, typed, narrowedContainers) ? candidate : undefined;
+    if (PAREN_NULL_NUMERIC_BOX.has (candidate)) {
+        return guardedIndexNumericUsesSafe (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, typed, narrowedContainers) ? candidate : undefined;
     }
     return undefined;
 }
-function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
+function installJavaTernaryAndGuardedIndexLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH145J03Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const narrowedContainers = new WeakMap ();
     const allowedElemDecls = new WeakMap ();
     if (typeof printer.printCallExpression === 'function') {
-        wrapPrinter (printer, 'printCallExpression', function (upstreamCall, node, identation) {
+        wrapHook (printer, 'printCallExpression', function (upstreamCall, node, identation) {
             const out = upstreamCall (node, identation);
             if (typeof out !== 'string' || !node?.expression || !ts.isPropertyAccessExpression (node.expression)
                 || node.expression.name.text !== 'push' || !ts.isIdentifier (node.expression.expression)) {
@@ -24573,17 +24573,17 @@ function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
         });
     }
     if (typeof printer.printElementAccessExpression === 'function') {
-        wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElem, node, identation) {
+        wrapHook (printer, 'printElementAccessExpression', function (upstreamElem, node, identation) {
             const out = upstreamElem (node, identation);
-            if (typeof out !== 'string' || !node?.expression || !ts.isIdentifier (node.expression) || !h145j03HasWildcardCast (out)) {
+            if (typeof out !== 'string' || !node?.expression || !ts.isIdentifier (node.expression) || !guardedIndexHasWildcardCast (out)) {
                 return out;
             }
             const fileName = String (node.getSourceFile?. ()?.fileName ?? '');
-            if (H145J03_TEST_PATH.test (fileName)) { return out; }
+            if (GUARDED_INDEX_TEST_PATH.test (fileName)) { return out; }
             const scope = enclosingFunction (node);
             if (scope === undefined) { return out; }
             try {
-                const listType = h145j03KnownConcreteListType (printer, node.expression, scope, narrowedContainers);
+                const listType = guardedIndexKnownConcreteListType (printer, node.expression, scope, narrowedContainers);
                 if (listType === undefined) { return out; }
                 const recv = printer.printNode (node.expression, 0);
                 return out
@@ -24594,7 +24594,7 @@ function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
             } catch (e) { return out; }
         });
     }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -24602,7 +24602,7 @@ function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
             return printed;
         }
         const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-        if (H145J03_TEST_PATH.test (fileName)) { return printed; }
+        if (GUARDED_INDEX_TEST_PATH.test (fileName)) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
         const scope = enclosingFunction (declaration);
@@ -24615,7 +24615,7 @@ function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
                 const rhs = printed.slice (lat + listMarker.length);
                 if (rhs.indexOf ('\n') === -1) {
                     let info;
-                    try { info = h145j03ChooseListContainer (printer, declaration, scope, rhs, typed, narrowedContainers); } catch (e) { info = undefined; }
+                    try { info = guardedIndexChooseListContainer (printer, declaration, scope, rhs, typed, narrowedContainers); } catch (e) { info = undefined; }
                     if (info !== undefined) {
                         let newRhs = rhs;
                         if (info.mode === 'split' || info.mode === 'arrayLit') {
@@ -24624,7 +24624,7 @@ function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
                             newRhs = rhs.replace (/^\((?:java\.util\.)?List<Object>\)\s*/, '');
                         }
                         const candidate = printed.slice (0, lat) + `${iden}${info.listType} ${printedName} = ${newRhs}`;
-                        if (h144j04FitsLineLimit (printed, candidate, lat)) {
+                        if (wsIndexFitsLineLimit (printed, candidate, lat)) {
                             narrowedContainers.set (declaration, info.listType);
                             for (const d of info.safeElems) { allowedElemDecls.set (d, info.elemType); }
                             return candidate;
@@ -24645,22 +24645,22 @@ function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
         try {
             if (typed.has (declaration)) {
                 pick = typed.get (declaration);
-            } else if (allowedElemDecls.has (declaration) && !h145j03HasWildcardCast (trimmedRhs)) {
+            } else if (allowedElemDecls.has (declaration) && !guardedIndexHasWildcardCast (trimmedRhs)) {
                 pick = allowedElemDecls.get (declaration);
             } else {
-                pick = h145j03ChooseAlreadyTypedRead (printer, declaration, scope, trimmedRhs, typed, narrowedContainers)
-                    ?? h145j03ChooseTernaryOrGuardedBinary (printer, declaration, scope, trimmedRhs, typed, narrowedContainers);
+                pick = guardedIndexChooseAlreadyTypedRead (printer, declaration, scope, trimmedRhs, typed, narrowedContainers)
+                    ?? guardedIndexChooseTernaryOrGuardedBinary (printer, declaration, scope, trimmedRhs, typed, narrowedContainers);
             }
         } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
         const candidate = printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
-        if (!h144j04FitsLineLimit (printed, candidate, at)) { return printed; }
+        if (!wsIndexFitsLineLimit (printed, candidate, at)) { return printed; }
         typed.set (declaration, pick);
         return candidate;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration) ?? narrowedContainers.get (declaration));
 }
-const H145J04_AWAIT_LOCALS = {
+const AWAIT_TABLE_AWAIT_LOCALS = {
     'ts/src/hyperliquid.ts': {
         'fetchStatus': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
         'fetchTime': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
@@ -24918,7 +24918,7 @@ const H145J04_AWAIT_LOCALS = {
         'watchBidsAsks': { 'newBidAsk': { callee: 'subscribeChannels', kind: 'typed', type: JAVA_MAP_TYPE } },
     },
 };
-const H145J04_TYPED_COMPANIONS = {
+const AWAIT_TABLE_TYPED_COMPANIONS = {
     'ts/src/pro/coinbase.ts': new Set ([ 'subscribeMultiple' ]),
     'ts/src/pro/coinbaseinternational.ts': new Set ([ 'requestWs', 'subscribe' ]),
     'ts/src/pro/gate.ts': new Set ([ 'requestPrivate', 'subscribePublicMultiple' ]),
@@ -24948,7 +24948,7 @@ const H145J04_TYPED_COMPANIONS = {
     'ts/src/pro/lighter.ts': new Set ([ 'subscribePublicMultiple' ]),
     'ts/src/pro/paradex.ts': new Set ([ 'subscribeChannels' ]),
 };
-const H145J04_MONO_RETURNS = {
+const AWAIT_TABLE_MONO_RETURNS = {
     'ts/src/base/PredictionExchange.ts': { 'waitForTransactionReceipt': JAVA_MAP_TYPE },
     'ts/src/interactivebrokers.ts': {
         'ibkrFetchSnapshot': JAVA_LIST_LOCAL_TYPE,
@@ -24964,16 +24964,16 @@ const H145J04_MONO_RETURNS = {
     'ts/src/prediction/opinion.ts': { 'loadTradeMarket': JAVA_MAP_TYPE },
     'ts/src/pro/interactivebrokers.ts': { 'ibkrWatchMarketData': JAVA_MAP_TYPE },
 };
-function h145j04NormalizedFile (node) {
+function awaitTableNormalizedFile (node) {
     return String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/').replace (/\.nooverloads\.\d+(?=\.ts$)/, '');
 }
-function h145j04MatchTable (file, table) {
+function awaitTableMatchTable (file, table) {
     for (const suffix of Object.keys (table)) {
         if (file === suffix || file.endsWith ('/' + suffix)) { return table[suffix]; }
     }
     return undefined;
 }
-function h145j04ParamNames (paramList) {
+function awaitTableParamNames (paramList) {
     const trimmed = String (paramList ?? '').trim ();
     if (trimmed === '') { return []; }
     const parts = [];
@@ -24997,22 +24997,22 @@ function h145j04ParamNames (paramList) {
     }
     return names;
 }
-function h145j04FitsFirstLine (before, after, at) {
+function awaitTableFitsFirstLine (before, after, at) {
     const oldEnd = before.indexOf ('\n', at);
     const newEnd = after.indexOf ('\n', at);
     const oldLine = (oldEnd === -1 ? before.slice (at) : before.slice (at, oldEnd)).replace (/java\.util\.concurrent\./g, '').replace (/java\.util\./g, '');
     const newLine = (newEnd === -1 ? after.slice (at) : after.slice (at, newEnd)).replace (/java\.util\.concurrent\./g, '').replace (/java\.util\./g, '');
     return oldLine.length > 400 || newLine.length <= 400;
 }
-function installJavaH145J04AwaitLocals (transpiler) {
+function installJavaAwaitTableLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH145J04Patched', 'printVariableDeclarationList', 'printMethodDeclaration'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printMethodDeclaration', function (upstreamMethod, node, identation) {
+    wrapHook (printer, 'printMethodDeclaration', function (upstreamMethod, node, identation) {
         let printed = upstreamMethod (node, identation);
         if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (node.name)) { return printed; }
-        const file = h145j04NormalizedFile (node);
+        const file = awaitTableNormalizedFile (node);
         const mname = String (node.name.text);
-        const monoMap = h145j04MatchTable (file, H145J04_MONO_RETURNS);
+        const monoMap = awaitTableMatchTable (file, AWAIT_TABLE_MONO_RETURNS);
         const monoRet = monoMap?.[mname];
         if (monoRet !== undefined) {
             const pubRe = new RegExp (`(^|[\\r\\n])([ \\t]*)public (?:java\\.util\\.concurrent\\.)?CompletableFuture<Object> ${mname}\\(`);
@@ -25023,13 +25023,13 @@ function installJavaH145J04AwaitLocals (transpiler) {
                     .replace (coreRe, `$1$2private ${monoRet} ${mname}Core(`);
             }
         }
-        const companions = h145j04MatchTable (file, H145J04_TYPED_COMPANIONS);
+        const companions = awaitTableMatchTable (file, AWAIT_TABLE_TYPED_COMPANIONS);
         if (companions !== undefined && companions.has (mname) && !printed.includes (` ${mname}Typed(`)) {
             const sig = new RegExp (`^([ \\t]*)public (?:java\\.util\\.concurrent\\.)?CompletableFuture<Object> ${mname}\\(([^\\n)]*)\\)`, 'm').exec (printed);
             if (sig !== null) {
                 const lead = sig[1];
                 const paramList = sig[2];
-                const argNames = h145j04ParamNames (paramList);
+                const argNames = awaitTableParamNames (paramList);
                 if (argNames !== undefined) {
                     const rv = argNames.includes ('typedRes') ? 'h145Res' : 'typedRes';
                     printed += `\n\n${lead}@SuppressWarnings("unchecked")\n${lead}private <T> java.util.concurrent.CompletableFuture<T> ${mname}Typed(${paramList})\n${lead}{\n${lead}    return this.${mname}(${argNames.join (', ')}).thenApply(${rv} -> (T) ${rv});\n${lead}}`;
@@ -25038,16 +25038,16 @@ function installJavaH145J04AwaitLocals (transpiler) {
         }
         return printed;
     });
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
         const printed = upstreamDecl (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
             || declaration.initializer === undefined || node.parent?.kind === ts.SyntaxKind.ForStatement) {
             return printed;
         }
-        const file = h145j04NormalizedFile (declaration);
-        if (H144J04_TEST_PATH.test (file)) { return printed; }
-        const fileSpecs = h145j04MatchTable (file, H145J04_AWAIT_LOCALS);
+        const file = awaitTableNormalizedFile (declaration);
+        if (WS_INDEX_TEST_PATH.test (file)) { return printed; }
+        const fileSpecs = awaitTableMatchTable (file, AWAIT_TABLE_AWAIT_LOCALS);
         if (fileSpecs === undefined) { return printed; }
         const scope = enclosingFunction (declaration);
         if (scope === undefined || !ts.isMethodDeclaration (scope) || !ts.isIdentifier (scope.name)) { return printed; }
@@ -25081,23 +25081,23 @@ function installJavaH145J04AwaitLocals (transpiler) {
             return printed;
         }
         const candidate = printed.slice (0, at) + `${iden}${spec.type} ${printedName} = ${newRhs}`;
-        if (!h145j04FitsFirstLine (printed, candidate, at)) { return printed; }
+        if (!awaitTableFitsFirstLine (printed, candidate, at)) { return printed; }
         typed.set (declaration, spec.type);
         return candidate;
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H145J05_STRING_KEYED_SAFE = new Set ([
+const SAFE_OPTION_JSON_STRING_KEYED_SAFE = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
     'safeInteger', 'safeInteger2', 'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2',
     'safeNumber', 'safeNumber2', 'safeNumberN', 'safeFloat', 'safeFloat2', 'safeBool', 'safeBool2',
     'safeDict', 'safeDict2', 'safeList', 'safeList2', 'safeStringList', 'safeTimestamp', 'safeTimestamp2',
     'safeValue', 'safeValue2',
 ]);
-const H145J05_PRECISE_STRING_METHODS = new Set ([
+const SAFE_OPTION_JSON_PRECISE_STRING_METHODS = new Set ([
     'stringAdd', 'stringSub', 'stringMul', 'stringDiv', 'stringAbs', 'stringNeg', 'stringMin', 'stringMax', 'stringMod',
 ]);
-function h145j05ScopeUses (printer, scope, decl) {
+function safeOptionJsonScopeUses (printer, scope, decl) {
     if (!ts.isIdentifier (decl?.name) || scope === undefined) { return null; }
     const checker = printer.getChecker ();
     let own;
@@ -25114,7 +25114,7 @@ function h145j05ScopeUses (printer, scope, decl) {
     }
     return out;
 }
-function h145j05NullCompare (use) {
+function safeOptionJsonNullCompare (use) {
     if (use.parent?.kind === ts.SyntaxKind.ShorthandPropertyAssignment) { return undefined; }
     const host = unwrapParensUp (use);
     const p = host.parent;
@@ -25127,7 +25127,7 @@ function h145j05NullCompare (use) {
     if (other === undefined || !isNullishInitializer (other)) { return undefined; }
     return { node: p, present: isNe };
 }
-function h145j05CollectWrites (uses) {
+function safeOptionJsonCollectWrites (uses) {
     const writes = [];
     for (const u of uses) {
         const host = unwrapParensUp (u);
@@ -25148,17 +25148,17 @@ function h145j05CollectWrites (uses) {
     }
     return writes;
 }
-function h145j05IsStringKeyedSafeUse (use) {
+function safeOptionJsonIsStringKeyedSafeUse (use) {
     const p = unwrapParensUp (use).parent;
     if (p === undefined || !ts.isCallExpression (p) || p.arguments?.[0] !== unwrapParensUp (use) || !isThisCall (p)) { return false; }
     const callee = String (p.expression.name.text);
-    if (!H145J05_STRING_KEYED_SAFE.has (callee)) { return false; }
+    if (!SAFE_OPTION_JSON_STRING_KEYED_SAFE.has (callee)) { return false; }
     const key = unwrapParens (p.arguments?.[1]);
     if (key === undefined) { return false; }
     if (ts.isStringLiteral (key)) { return true; }
     return callee === 'safeStringList' && ts.isArrayLiteralExpression (key) && key.elements.length > 0 && key.elements.every ((el) => ts.isStringLiteral (unwrapParens (el)));
 }
-function h145j05IsCleanCacheOrExtendUse (use) {
+function safeOptionJsonIsCleanCacheOrExtendUse (use) {
     const host = unwrapParensUp (use);
     const p = host.parent;
     if (p === undefined || !ts.isCallExpression (p) || !isThisCall (p)) { return false; }
@@ -25167,45 +25167,45 @@ function h145j05IsCleanCacheOrExtendUse (use) {
     if (callee === 'extend' && p.arguments.length === 2 && p.arguments[1] === host && ts.isObjectLiteralExpression (unwrapParens (p.arguments[0]))) { return true; }
     return false;
 }
-function h145j05HasDictTypeAnnotation (decl) {
+function safeOptionJsonHasDictTypeAnnotation (decl) {
     const t = decl?.type;
     if (t === undefined || !ts.isTypeReferenceNode (t) || !ts.isIdentifier (t.typeName)) { return false; }
     return t.typeName.text === 'Dict' || t.typeName.text === 'NullableDict';
 }
-function h145j05SplitRhs (rhs) {
+function safeOptionJsonSplitRhs (rhs) {
     const semi = rhs.indexOf (';');
     if (semi === -1) { return { expr: rhs.trim (), suffix: '' }; }
     return { expr: rhs.slice (0, semi).trim (), suffix: rhs.slice (semi) };
 }
-function h145j05RewriteCall (expr, oldPrefix, newCall, appendArg) {
+function safeOptionJsonRewriteCall (expr, oldPrefix, newCall, appendArg) {
     if (!expr.startsWith (oldPrefix) || !expr.endsWith (')')) { return undefined; }
     const inner = expr.slice (oldPrefix.length, -1);
     return appendArg !== undefined ? `${newCall}(${inner}, ${appendArg})` : `${newCall}(${inner})`;
 }
-function h145j05ClassifyParseJson (printer, scope, decl, uses) {
+function safeOptionJsonClassifyParseJson (printer, scope, decl, uses) {
     if (uses === null || scope?.name?.text === 'parseJson') { return undefined; }
-    const writes = h145j05CollectWrites (uses);
+    const writes = safeOptionJsonCollectWrites (uses);
     if (writes === null || writes.length > 0) { return undefined; }
-    const file = h143j04RelPath (decl);
+    const file = pairContainerRelPath (decl);
     const name = String (decl.name.text);
     if (file === 'ts/src/prediction/polymarket.ts' && (name === 'parsedOutcomes' || name === 'parsedTokenIds' || name === 'parsedPrices')) {
         return { type: JAVA_LIST_LOCAL_TYPE, call: 'this.parseJsonList' };
     }
-    if (h145j05HasDictTypeAnnotation (decl)
+    if (safeOptionJsonHasDictTypeAnnotation (decl)
         || (file === 'ts/src/bingx.ts' && name === 'parsedResponse')
         || (file === 'ts/src/pro/hyperliquid.ts' && name === 'subscription')) {
         return { type: JAVA_STRUCTURE_TYPE, call: 'this.parseJsonDict' };
     }
-    if (uses.length > 0 && uses.some (h145j05IsStringKeyedSafeUse) && uses.every ((u) => h145j05IsStringKeyedSafeUse (u) || h145j05NullCompare (u) !== undefined)) {
+    if (uses.length > 0 && uses.some (safeOptionJsonIsStringKeyedSafeUse) && uses.every ((u) => safeOptionJsonIsStringKeyedSafeUse (u) || safeOptionJsonNullCompare (u) !== undefined)) {
         return { type: JAVA_STRUCTURE_TYPE, call: 'this.parseJsonDict' };
     }
     return undefined;
 }
-function h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFile) {
+function safeOptionJsonClassifyHandleOption (printer, scope, decl, init, uses, isProFile) {
     if (uses === null) { return undefined; }
-    const writes = h145j05CollectWrites (uses);
+    const writes = safeOptionJsonCollectWrites (uses);
     if (writes === null) { return undefined; }
-    const file = h143j04RelPath (decl);
+    const file = pairContainerRelPath (decl);
     const name = String (decl.name.text);
     const dflt = unwrapParens (init.arguments?.[2]);
     if (dflt !== undefined && !isNullishInitializer (dflt)) {
@@ -25231,7 +25231,7 @@ function h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFil
     }
     if (writes.length > 0 || uses.length === 0) { return undefined; }
     const isDictSafeUse = (u) => {
-        if (h145j05IsStringKeyedSafeUse (u)) { return true; }
+        if (safeOptionJsonIsStringKeyedSafeUse (u)) { return true; }
         const host = unwrapParensUp (u);
         const p = host.parent;
         if (p !== undefined && ts.isCallExpression (p) && p.arguments?.[0] === host && isThisCall (p) && p.expression.name.text === 'safeDict') {
@@ -25240,7 +25240,7 @@ function h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFil
         }
         return false;
     };
-    if (uses.some (isDictSafeUse) && uses.every ((u) => isDictSafeUse (u) || h145j05NullCompare (u) !== undefined)) {
+    if (uses.some (isDictSafeUse) && uses.every ((u) => isDictSafeUse (u) || safeOptionJsonNullCompare (u) !== undefined)) {
         return { type: JAVA_STRUCTURE_TYPE, call: 'this.handleOptionDict' };
     }
     const isParseToIntUse = (u) => {
@@ -25248,27 +25248,27 @@ function h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFil
         const p = host.parent;
         return p !== undefined && ts.isCallExpression (p) && p.arguments?.[0] === host && isThisCall (p) && p.expression.name.text === 'parseToInt';
     };
-    if (uses.some (isParseToIntUse) && uses.every ((u) => isParseToIntUse (u) || h145j05NullCompare (u) !== undefined)) {
+    if (uses.some (isParseToIntUse) && uses.every ((u) => isParseToIntUse (u) || safeOptionJsonNullCompare (u) !== undefined)) {
         return { type: 'Long', call: 'this.handleOptionInteger' };
     }
     return undefined;
 }
-function h145j05IsPresenceSafeValue (decl, uses) {
+function safeOptionJsonIsPresenceSafeValue (decl, uses) {
     if (uses === null || uses.length === 0 || decl.type !== undefined) { return false; }
     const list = decl.parent;
     if (list === undefined || list.kind !== ts.SyntaxKind.VariableDeclarationList || (list.flags & ts.NodeFlags.Const) === 0) { return false; }
-    return uses.every ((u) => h145j05NullCompare (u) !== undefined);
+    return uses.every ((u) => safeOptionJsonNullCompare (u) !== undefined);
 }
-function h145j05ClassifySafeValue (printer, scope, decl, init, uses, isProFile) {
+function safeOptionJsonClassifySafeValue (printer, scope, decl, init, uses, isProFile) {
     if (uses === null || uses.length === 0) { return undefined; }
     if (init.arguments.some ((a) => ts.isSpreadElement (a))) { return undefined; }
     const is2Arg = init.arguments.length === 2;
     const is3Arg = init.arguments.length === 3;
     if (!is2Arg && !is3Arg) { return undefined; }
-    if (h145j05IsPresenceSafeValue (decl, uses)) { return { kind: 'presence' }; }
-    const writes = h145j05CollectWrites (uses);
+    if (safeOptionJsonIsPresenceSafeValue (decl, uses)) { return { kind: 'presence' }; }
+    const writes = safeOptionJsonCollectWrites (uses);
     if (writes === null) { return undefined; }
-    const file = h143j04RelPath (decl);
+    const file = pairContainerRelPath (decl);
     const name = String (decl.name.text);
     const methodName = ts.isIdentifier (scope?.name ?? {}) ? String (scope.name.text) : '';
     const keyArg = unwrapParens (init.arguments[1]);
@@ -25339,33 +25339,33 @@ function h145j05ClassifySafeValue (printer, scope, decl, init, uses, isProFile) 
     // General string-keyed safe* read-only dict rule
     const dflt = is3Arg ? unwrapParens (init.arguments[2]) : undefined;
     if (writes.length === 0 && (dflt === undefined || ts.isObjectLiteralExpression (dflt))
-        && uses.some (h145j05IsStringKeyedSafeUse)
-        && uses.every ((u) => h145j05IsStringKeyedSafeUse (u) || h145j05NullCompare (u) !== undefined || h145j05IsCleanCacheOrExtendUse (u))) {
+        && uses.some (safeOptionJsonIsStringKeyedSafeUse)
+        && uses.every ((u) => safeOptionJsonIsStringKeyedSafeUse (u) || safeOptionJsonNullCompare (u) !== undefined || safeOptionJsonIsCleanCacheOrExtendUse (u))) {
         return is2Arg
             ? { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }
             : { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict' };
     }
     return undefined;
 }
-function h145j05IsPreciseStringCall (expr) {
+function safeOptionJsonIsPreciseStringCall (expr) {
     const e = unwrapParens (expr);
     return e !== undefined && ts.isCallExpression (e) && ts.isPropertyAccessExpression (e.expression)
         && ts.isIdentifier (e.expression.expression) && e.expression.expression.text === 'Precise'
-        && H145J05_PRECISE_STRING_METHODS.has (String (e.expression.name.text));
+        && SAFE_OPTION_JSON_PRECISE_STRING_METHODS.has (String (e.expression.name.text));
 }
-function h145j05IsSafeStringExpr (expr) {
+function safeOptionJsonIsSafeStringExpr (expr) {
     const e = unwrapParens (expr);
     if (e === undefined) { return false; }
     if (ts.isStringLiteral (e)) { return true; }
-    if (h145j05IsPreciseStringCall (e)) { return true; }
+    if (safeOptionJsonIsPreciseStringCall (e)) { return true; }
     if (isThisCall (e)) {
         const m = String (e.expression.name.text);
         if (m === 'safeString' || m === 'safeString2' || m === 'safeStringN' || m === 'safeStringLower' || m === 'safeStringUpper') { return true; }
-        if (m === 'omitZero' && e.arguments.length === 1 && h145j05IsSafeStringExpr (e.arguments[0])) { return true; }
+        if (m === 'omitZero' && e.arguments.length === 1 && safeOptionJsonIsSafeStringExpr (e.arguments[0])) { return true; }
     }
     return false;
 }
-function h145j05CollectScopeDecls (scope) {
+function safeOptionJsonCollectScopeDecls (scope) {
     const decls = [];
     const visit = (n) => {
         if (n === undefined) { return; }
@@ -25379,7 +25379,7 @@ function h145j05CollectScopeDecls (scope) {
     visit (scope.body);
     return decls;
 }
-function h145j05ScalarUseSafe (uses, isString) {
+function safeOptionJsonScalarUseSafe (uses, isString) {
     for (const u of uses) {
         const host = unwrapParensUp (u);
         const p = host.parent;
@@ -25401,9 +25401,9 @@ function h145j05ScalarUseSafe (uses, isString) {
     }
     return true;
 }
-function h145j05StringCycleDecls (printer, scope) {
+function safeOptionJsonStringCycleDecls (printer, scope) {
     const checker = printer.getChecker ();
-    const decls = h145j05CollectScopeDecls (scope);
+    const decls = safeOptionJsonCollectScopeDecls (scope);
     const bySym = new Map ();
     const candidates = new Set ();
     for (const d of decls) {
@@ -25412,14 +25412,14 @@ function h145j05StringCycleDecls (printer, scope) {
         if (sym === undefined) { continue; }
         bySym.set (sym, d);
         const init = unwrapParens (d.initializer);
-        if (h145j05IsSafeStringExpr (init) || ts.isIdentifier (init)) {
+        if (safeOptionJsonIsSafeStringExpr (init) || ts.isIdentifier (init)) {
             candidates.add (d);
         }
     }
     const isStrExpr = (expr) => {
         const e = unwrapParens (expr);
         if (e === undefined) { return false; }
-        if (h145j05IsSafeStringExpr (e)) { return true; }
+        if (safeOptionJsonIsSafeStringExpr (e)) { return true; }
         if (ts.isIdentifier (e)) {
             let sym;
             try { sym = checker.getSymbolAtLocation (e); } catch (err) { sym = undefined; }
@@ -25430,9 +25430,9 @@ function h145j05StringCycleDecls (printer, scope) {
     };
     const usesMap = new Map ();
     for (const d of candidates) {
-        const uses = h145j05ScopeUses (printer, scope, d);
-        const writes = uses !== null ? h145j05CollectWrites (uses) : null;
-        if (uses === null || writes === null || !h145j05ScalarUseSafe (uses, true)) { candidates.delete (d); continue; }
+        const uses = safeOptionJsonScopeUses (printer, scope, d);
+        const writes = uses !== null ? safeOptionJsonCollectWrites (uses) : null;
+        if (uses === null || writes === null || !safeOptionJsonScalarUseSafe (uses, true)) { candidates.delete (d); continue; }
         usesMap.set (d, { uses, writes });
     }
     let changed = true;
@@ -25448,9 +25448,9 @@ function h145j05StringCycleDecls (printer, scope) {
     }
     return candidates;
 }
-function h145j05NumberCycleDecls (printer, scope) {
+function safeOptionJsonNumberCycleDecls (printer, scope) {
     const checker = printer.getChecker ();
-    const decls = h145j05CollectScopeDecls (scope);
+    const decls = safeOptionJsonCollectScopeDecls (scope);
     const bySym = new Map ();
     const candidates = new Map ();
     const isSafeNumberCall = (e) => isThisCall (e) && String (e.expression.name.text) === 'safeNumber';
@@ -25467,9 +25467,9 @@ function h145j05NumberCycleDecls (printer, scope) {
     }
     const usesMap = new Map ();
     for (const d of Array.from (candidates.keys ())) {
-        const uses = h145j05ScopeUses (printer, scope, d);
-        const writes = uses !== null ? h145j05CollectWrites (uses) : null;
-        if (uses === null || writes === null || !h145j05ScalarUseSafe (uses, false)) { candidates.delete (d); continue; }
+        const uses = safeOptionJsonScopeUses (printer, scope, d);
+        const writes = uses !== null ? safeOptionJsonCollectWrites (uses) : null;
+        if (uses === null || writes === null || !safeOptionJsonScalarUseSafe (uses, false)) { candidates.delete (d); continue; }
         usesMap.set (d, { uses, writes });
     }
     const exprNumKind = (expr) => {
@@ -25505,7 +25505,7 @@ function h145j05NumberCycleDecls (printer, scope) {
     }
     return candidates;
 }
-function installJavaH145J05SafeOptionJsonLocals (transpiler) {
+function installJavaSafeOptionJsonLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH145J05Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const presenceFlagged = new WeakSet ();
@@ -25513,20 +25513,20 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
     const stringCycleCache = new WeakMap ();
     const numberCycleCache = new WeakMap ();
     const getStringCycles = (scope) => {
-        if (!stringCycleCache.has (scope)) { stringCycleCache.set (scope, h145j05StringCycleDecls (printer, scope)); }
+        if (!stringCycleCache.has (scope)) { stringCycleCache.set (scope, safeOptionJsonStringCycleDecls (printer, scope)); }
         return stringCycleCache.get (scope);
     };
     const getNumberCycles = (scope) => {
-        if (!numberCycleCache.has (scope)) { numberCycleCache.set (scope, h145j05NumberCycleDecls (printer, scope)); }
+        if (!numberCycleCache.has (scope)) { numberCycleCache.set (scope, safeOptionJsonNumberCycleDecls (printer, scope)); }
         return numberCycleCache.get (scope);
     };
     if (typeof printer.printBinaryExpression === 'function') {
-        wrapPrinter (printer, 'printBinaryExpression', function (upBin, node, identation) {
+        wrapHook (printer, 'printBinaryExpression', function (upBin, node, identation) {
             try {
                 for (const side of [ node?.left, node?.right ]) {
                     const inner = unwrapParens (side);
                     if (inner === undefined || !ts.isIdentifier (inner)) { continue; }
-                    const cmp = h145j05NullCompare (inner);
+                    const cmp = safeOptionJsonNullCompare (inner);
                     if (cmp === undefined || cmp.node !== node) { continue; }
                     const decl = printer.getChecker ().getSymbolAtLocation (inner)?.valueDeclaration?.resolve ();
                     if (decl !== undefined && presenceFlagged.has (decl)) {
@@ -25539,7 +25539,7 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
         });
     }
     if (typeof printer.printCallExpression === 'function') {
-        wrapPrinter (printer, 'printCallExpression', function (upCall, node, identation) {
+        wrapHook (printer, 'printCallExpression', function (upCall, node, identation) {
             const out = upCall (node, identation);
             if (typeof out !== 'string' || !out.startsWith ('this.safeValue(') || !isThisCall (node) || node.expression.name.text !== 'safeValue') { return out; }
             try {
@@ -25548,7 +25548,7 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
                     const decl = printer.getChecker ().getSymbolAtLocation (p.left)?.valueDeclaration?.resolve ();
                     const spec = decl !== undefined ? reassignedSafeCalls.get (decl) : undefined;
                     if (spec !== undefined) {
-                        const rewritten = h145j05RewriteCall (out, 'this.safeValue(', spec.call, spec.appendArg);
+                        const rewritten = safeOptionJsonRewriteCall (out, 'this.safeValue(', spec.call, spec.appendArg);
                         if (rewritten !== undefined) { return rewritten; }
                     }
                 }
@@ -25556,7 +25556,7 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
             return out;
         });
     }
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         if (node?.declarations?.length !== 1 || typeof printed !== 'string') { return printed; }
         const decl = node.declarations[0];
@@ -25578,34 +25578,34 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
         const isPredictionFile = /[\\/]prediction[\\/]/.test (fileName);
         const init = unwrapParens (decl.initializer);
         if (init === undefined) { return printed; }
-        const { expr, suffix } = h145j05SplitRhs (rhs);
+        const { expr, suffix } = safeOptionJsonSplitRhs (rhs);
         let targetType;
         let newExpr = expr;
         let reassignSpec;
         let isPresence = false;
         try {
-            const uses = h145j05ScopeUses (printer, scope, decl);
+            const uses = safeOptionJsonScopeUses (printer, scope, decl);
             if (expr.startsWith ('this.parseJson(') && isThisCall (init) && init.expression.name.text === 'parseJson') {
-                const spec = h145j05ClassifyParseJson (printer, scope, decl, uses);
+                const spec = safeOptionJsonClassifyParseJson (printer, scope, decl, uses);
                 if (spec !== undefined) {
-                    const rw = h145j05RewriteCall (expr, 'this.parseJson(', spec.call);
+                    const rw = safeOptionJsonRewriteCall (expr, 'this.parseJson(', spec.call);
                     if (rw !== undefined) { targetType = spec.type; newExpr = rw; }
                 }
             } else if (expr.startsWith ('this.handleOption(') && isThisCall (init) && init.expression.name.text === 'handleOption') {
-                const spec = h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFile || isPredictionFile);
+                const spec = safeOptionJsonClassifyHandleOption (printer, scope, decl, init, uses, isProFile || isPredictionFile);
                 if (spec !== undefined) {
-                    const rw = h145j05RewriteCall (expr, 'this.handleOption(', spec.call);
+                    const rw = safeOptionJsonRewriteCall (expr, 'this.handleOption(', spec.call);
                     if (rw !== undefined) { targetType = spec.type; newExpr = rw; }
                 }
             } else if (expr.startsWith ('this.safeValue(') && isThisCall (init) && init.expression.name.text === 'safeValue') {
-                const spec = h145j05ClassifySafeValue (printer, scope, decl, init, uses, isProFile);
+                const spec = safeOptionJsonClassifySafeValue (printer, scope, decl, init, uses, isProFile);
                 if (spec !== undefined) {
                     if (spec.kind === 'presence') {
                         targetType = 'boolean';
                         newExpr = `(${expr} != null)`;
                         isPresence = true;
                     } else {
-                        const rw = h145j05RewriteCall (expr, 'this.safeValue(', spec.call, spec.appendArg);
+                        const rw = safeOptionJsonRewriteCall (expr, 'this.safeValue(', spec.call, spec.appendArg);
                         if (rw !== undefined) {
                             targetType = spec.type;
                             newExpr = rw;
@@ -25614,18 +25614,18 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
                     }
                 }
             } else if (expr.startsWith ('this.safeValue2(') && isThisCall (init) && init.expression.name.text === 'safeValue2') {
-                if (h145j05IsPresenceSafeValue (decl, uses)) {
+                if (safeOptionJsonIsPresenceSafeValue (decl, uses)) {
                     targetType = 'boolean';
                     newExpr = `(${expr} != null)`;
                     isPresence = true;
-                } else if (h143j04RelPath (decl) === 'ts/src/tokocrypto.ts' && String (decl.name.text) === 'triggerPrice') {
-                    const rw = h145j05RewriteCall (expr, 'this.safeValue2(', 'this.safeString2');
+                } else if (pairContainerRelPath (decl) === 'ts/src/tokocrypto.ts' && String (decl.name.text) === 'triggerPrice') {
+                    const rw = safeOptionJsonRewriteCall (expr, 'this.safeValue2(', 'this.safeString2');
                     if (rw !== undefined) { targetType = 'String'; newExpr = rw; }
                 }
             } else if (/^new (?:java\.util\.)?ArrayList<Object>\((?:java\.util\.)?Arrays\.asList\(\)\)$/.test (expr) && ts.isArrayLiteralExpression (init) && init.elements.length === 0 && uses !== null) {
-                const file = h143j04RelPath (decl);
+                const file = pairContainerRelPath (decl);
                 const name = String (decl.name.text);
-                const writes = h145j05CollectWrites (uses);
+                const writes = safeOptionJsonCollectWrites (uses);
                 if (writes !== null && writes.length > 0) {
                     if (file === 'ts/src/prediction/polymarket.ts' && name === 'outcomePrices') {
                         targetType = JAVA_LIST_LOCAL_TYPE;
@@ -25647,7 +25647,7 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
                     if (kind === 'Double' || (kind === 'Number' && uses !== null && uses.every ((u) => {
                         const h = unwrapParensUp (u);
                         const p = h.parent;
-                        if (h145j05NullCompare (u) !== undefined) { return true; }
+                        if (safeOptionJsonNullCompare (u) !== undefined) { return true; }
                         if (p !== undefined && ts.isBinaryExpression (p) && p.left === h && p.operatorToken.kind === ts.SyntaxKind.EqualsToken) { return true; }
                         if (p !== undefined && ts.isPropertyAssignment (p) && p.initializer === h) { return true; }
                         return false;
@@ -25660,11 +25660,11 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
         if (targetType === undefined) { return printed; }
         if (targetType !== 'boolean' && dataflowTypeTokenCollides (index, targetType)) { return printed; }
         if (isProFile && targetType === JAVA_STRUCTURE_TYPE) {
-            const uses = h145j05ScopeUses (printer, scope, decl);
-            if (uses === null || uses.some ((u) => !h143j04ProMapUseOk (printer, u, scope))) { return printed; }
+            const uses = safeOptionJsonScopeUses (printer, scope, decl);
+            if (uses === null || uses.some ((u) => !pairContainerProMapUseOk (printer, u, scope))) { return printed; }
         }
         const candidate = printed.slice (0, at) + `${iden}${targetType} ${printedName} = ${newExpr}${suffix}`;
-        if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
+        if (!pairContainerFitsLineLimit (printed, candidate, at)) { return printed; }
         typed.set (decl, targetType);
         if (isPresence) { presenceFlagged.add (decl); }
         if (reassignSpec !== undefined) { reassignedSafeCalls.set (decl, reassignSpec); }
@@ -25672,28 +25672,28 @@ function installJavaH145J05SafeOptionJsonLocals (transpiler) {
     });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-const H145J06_BASE_STRING_FIELDS = new Set ([ ...H143J06_BASE_STRING_FIELDS, 'id', 'version' ]);
-const H145J06_BASE_STRING_CALLS = new Set ([ ...H143J06_BASE_STRING_CALLS, 'rsa' ]);
-const H145J06_OBJECT_PARAM_BASE_METHODS = new Set ([
+const NULL_IDENT_OPT_BASE_STRING_FIELDS = new Set ([ ...PAREN_NULL_BASE_STRING_FIELDS, 'id', 'version' ]);
+const NULL_IDENT_OPT_BASE_STRING_CALLS = new Set ([ ...PAREN_NULL_BASE_STRING_CALLS, 'rsa' ]);
+const NULL_IDENT_OPT_OBJECT_PARAM_BASE_METHODS = new Set ([
     'iso8601', 'numberToString', 'priceToPrecision', 'amountToPrecision', 'costToPrecision', 'feeToPrecision',
     'decimalToPrecision', 'arraySlice', 'costToPredictionPrecision', 'safeString', 'safeString2', 'safeStringN',
     'safeValue', 'safeValue2', 'safeInteger', 'safeNumber', 'safeBool', 'safeDict', 'safeList', 'inArray',
     'isEmpty', 'parseTrades', 'parseOrders', 'parseTickers', 'extractParams',
 ]);
-const H145J06_WILDCARD_LIST_TYPE = 'java.util.List<?>';
-const H145J06_BASE_OR_PREDICTION_FILE = /(^|[\\/])ts[\\/]src[\\/](?:base[\\/]|prediction[\\/]PredictionExchange\.ts)/;
-const H145J06_STRING_METHODS = new Set ([ 'slice', 'substring', 'replace', 'toLowerCase', 'toUpperCase', 'trim' ]);
-function h145j06IsBaseOrPredictionCall (printer, call) {
-    if (h144j06IsBaseThisCall (printer, call)) { return true; }
+const NULL_IDENT_OPT_WILDCARD_LIST_TYPE = 'java.util.List<?>';
+const NULL_IDENT_OPT_BASE_OR_PREDICTION_FILE = /(^|[\\/])ts[\\/]src[\\/](?:base[\\/]|prediction[\\/]PredictionExchange\.ts)/;
+const NULL_IDENT_OPT_STRING_METHODS = new Set ([ 'slice', 'substring', 'replace', 'toLowerCase', 'toUpperCase', 'trim' ]);
+function nullIdentOptIsBaseOrPredictionCall (printer, call) {
+    if (nullZeroIsBaseThisCall (printer, call)) { return true; }
     const sigFile = resolvedSignatureFile (printer, call) ?? '';
-    return H145J06_BASE_OR_PREDICTION_FILE.test (sigFile);
+    return NULL_IDENT_OPT_BASE_OR_PREDICTION_FILE.test (sigFile);
 }
-function h145j06IsBareRsaCall (printer, call) {
+function nullIdentOptIsBareRsaCall (printer, call) {
     if (!ts.isIdentifier (call.expression) || call.expression.text !== 'rsa') { return false; }
     const sigFile = resolvedSignatureFile (printer, call) ?? '';
     return HELPER_SOURCE_FILE.test (sigFile);
 }
-function h145j06SplitFeedsStringTarget (printer, declaration) {
+function nullIdentOptSplitFeedsStringTarget (printer, declaration) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return false; }
     const checker = printer.getChecker ();
@@ -25711,17 +25711,17 @@ function h145j06SplitFeedsStringTarget (printer, declaration) {
         if (init === undefined) { continue; }
         if (init.kind === ts.SyntaxKind.StringLiteral || init.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return true; }
         if (ts.isIdentifier (init)) {
-            const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf?. (init));
+            const declared = parenNullNormalizeType (printer.javaDeclaredTypeOf?. (init));
             if (declared === 'String') { return true; }
         }
     }
     return false;
 }
-function h145j06ForwardBindingType (printer, decl) {
+function nullIdentOptForwardBindingType (printer, decl) {
     if (decl === undefined || !ts.isBindingElement (decl)) { return undefined; }
     try {
         const printedBox = printer.javaBindingElementTypeResolver?. (decl);
-        const normPrinted = h143j06NormalizeType (printedBox);
+        const normPrinted = parenNullNormalizeType (printedBox);
         if (normPrinted !== undefined) { return normPrinted; }
     } catch (e) { /* fall through */ }
     const pattern = decl.parent;
@@ -25732,49 +25732,49 @@ function h145j06ForwardBindingType (printer, decl) {
     if (at === -1) { return undefined; }
     const pTypes = pairCallTypes (printer, vdecl.initializer);
     if (pTypes !== undefined && (at === 0 || at === 1)) {
-        return h143j06NormalizeType (pTypes[at]);
+        return parenNullNormalizeType (pTypes[at]);
     }
     if (at === 0) {
         const call = unwrapParens (vdecl.initializer);
         if (call !== undefined && isThisCall (call) && !call.arguments.some ((a) => ts.isSpreadElement (a))) {
             const name = String (call.expression.name.text);
             const entry = Object.hasOwn (HANDLE_ELEMENT_TYPES, name) ? HANDLE_ELEMENT_TYPES[name] : undefined;
-            if (entry !== undefined && entry.defaultArg === undefined && entry.stringDefaultArg === undefined && h144j06IsBaseThisCall (printer, call)) {
+            if (entry !== undefined && entry.defaultArg === undefined && entry.stringDefaultArg === undefined && nullZeroIsBaseThisCall (printer, call)) {
                 return entry.element0;
             }
         }
     }
     return undefined;
 }
-function h145j06IsForZeroCounter (decl) {
+function nullIdentOptIsForZeroCounter (decl) {
     if (decl === undefined || !ts.isVariableDeclaration (decl) || !ts.isIdentifier (decl.name)) { return false; }
     const list = decl.parent;
     if (list === undefined || !ts.isVariableDeclarationList (list) || list.parent?.kind !== ts.SyntaxKind.ForStatement) { return false; }
     const init = unwrapParens (decl.initializer);
     return init !== undefined && init.kind === ts.SyntaxKind.NumericLiteral && init.text === '0';
 }
-function h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth) {
+function nullIdentOptForwardLocalType (printer, decl, scope, typed, visiting, depth) {
     if (decl === undefined || !ts.isVariableDeclaration (decl) || !ts.isIdentifier (decl.name) || decl.initializer === undefined) { return undefined; }
     if (enclosingFunction (decl) !== scope || visiting.has (decl)) { return undefined; }
-    if (h145j06IsForZeroCounter (decl)) { return 'int'; }
+    if (nullIdentOptIsForZeroCounter (decl)) { return 'int'; }
     if (decl.parent?.declarations?.length !== 1 || decl.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return undefined; }
     const isConst = (decl.parent.flags & ts.NodeFlags.Const) !== 0;
     visiting.add (decl);
     try {
         const init = unwrapParens (decl.initializer);
         if (init === undefined) { return undefined; }
-        if (isConst && r84j8SplitListLocal (printer, decl)) { return JAVA_STRING_LIST_TYPE; }
+        if (isConst && splitListLocalType (printer, decl)) { return JAVA_STRING_LIST_TYPE; }
         if (isConst) {
             if (ts.isIdentifier (init)) {
-                const src = h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1);
-                return src !== undefined && src !== 'NULL' && src !== 'Object' ? h143j06BoxType (src) : undefined;
+                const src = nullIdentOptExprJavaType (printer, init, scope, typed, visiting, depth + 1);
+                return src !== undefined && src !== 'NULL' && src !== 'Object' ? parenNullBoxType (src) : undefined;
             }
-            if (isThisCall (init) && h144j06IsBaseThisCall (printer, init)) {
+            if (isThisCall (init) && nullZeroIsBaseThisCall (printer, init)) {
                 const name = String (init.expression.name.text);
-                if (H145J06_BASE_STRING_CALLS.has (name) || H143J06_BASE_LONG_CALLS.has (name) || H143J06_BASE_DOUBLE_CALLS.has (name)
-                    || H143J06_BASE_BOOL_CALLS.has (name) || name === 'omitZero' || name === 'sum') {
-                    const t = h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1);
-                    return t !== undefined && t !== 'NULL' ? h143j06BoxType (t) : undefined;
+                if (NULL_IDENT_OPT_BASE_STRING_CALLS.has (name) || PAREN_NULL_BASE_LONG_CALLS.has (name) || PAREN_NULL_BASE_DOUBLE_CALLS.has (name)
+                    || PAREN_NULL_BASE_BOOL_CALLS.has (name) || name === 'omitZero' || name === 'sum') {
+                    const t = nullIdentOptExprJavaType (printer, init, scope, typed, visiting, depth + 1);
+                    return t !== undefined && t !== 'NULL' ? parenNullBoxType (t) : undefined;
                 }
             }
             if (ts.isElementAccessExpression (init) && init.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral
@@ -25786,18 +25786,18 @@ function h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth) 
                     && (holderDecl.parent?.flags & ts.NodeFlags.Const) !== 0) {
                     const pTypes = pairCallTypes (printer, holderDecl.initializer);
                     const idx = Number (init.argumentExpression.text);
-                    if (pTypes !== undefined && pTypes[idx] !== undefined) { return h143j06NormalizeType (pTypes[idx]); }
+                    if (pTypes !== undefined && pTypes[idx] !== undefined) { return parenNullNormalizeType (pTypes[idx]); }
                 }
             }
             if (ts.isCallExpression (init) && ts.isPropertyAccessExpression (init.expression)
-                && H145J06_STRING_METHODS.has (String (init.expression.name.text))) {
-                if (h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
+                && NULL_IDENT_OPT_STRING_METHODS.has (String (init.expression.name.text))) {
+                if (nullIdentOptExprJavaType (printer, init, scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
             }
             if (ts.isBinaryExpression (init)) {
                 const bop = init.operatorToken.kind;
                 if (bop === ts.SyntaxKind.PlusToken || bop === ts.SyntaxKind.MinusToken || bop === ts.SyntaxKind.AsteriskToken) {
-                    const t = h145j06ExprJavaType (printer, init, scope, typed, visiting, depth + 1);
-                    if (t === 'String' || t === 'long' || t === 'Long' || t === 'double' || t === 'Double') { return h143j06BoxType (t); }
+                    const t = nullIdentOptExprJavaType (printer, init, scope, typed, visiting, depth + 1);
+                    if (t === 'String' || t === 'long' || t === 'Long' || t === 'double' || t === 'Double') { return parenNullBoxType (t); }
                 }
             }
             return undefined;
@@ -25813,7 +25813,7 @@ function h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth) 
                 const parent = host.parent;
                 if (parent !== undefined && ts.isBinaryExpression (parent) && parent.left === host && ASSIGNMENT_OPERATORS.includes (parent.operatorToken.kind)) {
                     if (parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken && parent.operatorToken.kind !== ts.SyntaxKind.PlusEqualsToken) { return undefined; }
-                    if (h145j06ExprJavaType (printer, parent.right, scope, typed, visiting, depth + 1) !== 'String') { return undefined; }
+                    if (nullIdentOptExprJavaType (printer, parent.right, scope, typed, visiting, depth + 1) !== 'String') { return undefined; }
                 }
             }
             return 'String';
@@ -25823,7 +25823,7 @@ function h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth) 
         visiting.delete (decl);
     }
 }
-function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set (), depth = 0) {
+function nullIdentOptExprJavaType (printer, expr, scope, typed, visiting = new Set (), depth = 0) {
     if (depth > 8) { return undefined; }
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
@@ -25847,11 +25847,11 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
     if (ts.isNewExpression (node) && ts.isIdentifier (node.expression) && /(?:Error|Exception)$/.test (node.expression.text)) {
         return 'Exception';
     }
-    const fieldType = javaBaseThisFieldType (node, H145J06_BASE_STRING_FIELDS, JAVA_STRING_LIST_TYPE);
+    const fieldType = javaBaseThisFieldType (node, NULL_IDENT_OPT_BASE_STRING_FIELDS, JAVA_STRING_LIST_TYPE);
     if (fieldType !== undefined) { return fieldType ?? undefined; }
     if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
-        const recv = h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
-        if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === JAVA_STRING_LIST_TYPE || recv === H145J06_WILDCARD_LIST_TYPE) { return 'int'; }
+        const recv = nullIdentOptExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
+        if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === JAVA_STRING_LIST_TYPE || recv === NULL_IDENT_OPT_WILDCARD_LIST_TYPE) { return 'int'; }
         return undefined;
     }
     if (ts.isIdentifier (node)) {
@@ -25859,38 +25859,38 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         const decl = tryResolveValueDecl (printer, node);
         if (decl !== undefined && typed.has (decl)) { return typed.get (decl); }
         if (decl !== undefined && ts.isVariableDeclaration (decl) && decl.parent?.kind === ts.SyntaxKind.CatchClause) { return 'Exception'; }
-        const r77 = r77j2IdentifierType (printer, node);
-        if (r77 !== undefined) { return h143j06NormalizeType (r77); }
+        const condLocalResult = condLocalIdentifierType (printer, node);
+        if (condLocalResult !== undefined) { return parenNullNormalizeType (condLocalResult); }
         try {
             const printed = printer.printNode (node, 0);
             const isPlainPrinted = printed === node.text || (node.text === 'params' && printed === 'parameters');
             const isDefaultedParam = !isPlainPrinted && (printed.startsWith (`java.util.Objects.requireNonNullElse(${node.text},`) || printed.startsWith (`Objects.requireNonNullElse(${node.text},`));
             if (isPlainPrinted || isDefaultedParam) {
                 if (decl !== undefined) {
-                    const pt = h144j06ParamType (printer, decl, scope);
+                    const pt = nullZeroParamType (printer, decl, scope);
                     if (pt !== undefined) { return pt; }
                 }
                 if (isPlainPrinted) {
-                    const declared = h143j06NormalizeType (printer.javaDeclaredTypeOf (node));
+                    const declared = parenNullNormalizeType (printer.javaDeclaredTypeOf (node));
                     if (declared !== undefined) { return declared; }
                     if (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (node)) { return 'int'; }
                 }
             }
         } catch (e) { /* fall through */ }
         if (decl !== undefined && ts.isBindingElement (decl)) {
-            return h145j06ForwardBindingType (printer, decl);
+            return nullIdentOptForwardBindingType (printer, decl);
         }
         if (decl !== undefined && ts.isVariableDeclaration (decl)) {
-            return h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth + 1);
+            return nullIdentOptForwardLocalType (printer, decl, scope, typed, visiting, depth + 1);
         }
         return undefined;
     }
     if (ts.isAwaitExpression (node)) {
-        if (h143j06IsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
-        return h145j06ExprJavaType (printer, node, scope, typed, visiting, depth + 1);
+        if (parenNullIsPromiseAll (node)) { return JAVA_LIST_LOCAL_TYPE; }
+        return nullIdentOptExprJavaType (printer, node, scope, typed, visiting, depth + 1);
     }
     if (ts.isCallExpression (node)) {
-        if (h145j06IsBareRsaCall (printer, node)) { return 'String'; }
+        if (nullIdentOptIsBareRsaCall (printer, node)) { return 'String'; }
         if (ts.isIdentifier (node.expression) && node.expression.text === 'parseInt') {
             try {
                 const p = String (printer.printNode (node, 0)).trim ();
@@ -25901,36 +25901,36 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         }
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
-            if (h144j06IsBaseThisCall (printer, node)) {
-                if (H145J06_BASE_STRING_CALLS.has (name)) { return 'String'; }
-                if (H143J06_BASE_LONG_CALLS.has (name)) { return 'Long'; }
-                if (H143J06_BASE_INT_CALLS.has (name)) { return 'int'; }
-                if (H143J06_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
-                if (H143J06_BASE_BOOL_CALLS.has (name)) { return 'Boolean'; }
+            if (nullZeroIsBaseThisCall (printer, node)) {
+                if (NULL_IDENT_OPT_BASE_STRING_CALLS.has (name)) { return 'String'; }
+                if (PAREN_NULL_BASE_LONG_CALLS.has (name)) { return 'Long'; }
+                if (PAREN_NULL_BASE_INT_CALLS.has (name)) { return 'int'; }
+                if (PAREN_NULL_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
+                if (PAREN_NULL_BASE_BOOL_CALLS.has (name)) { return 'Boolean'; }
                 if (name === 'parseToNumeric') { return 'Number'; }
                 if (name === 'base64ToBinary') { return 'byte[]'; }
                 if (name === 'sort') { return JAVA_STRING_LIST_TYPE; }
                 if (name === 'getListFromArrayIndex') { return JAVA_LIST_LOCAL_TYPE; }
                 if (name === 'deepExtend') { return JAVA_MAP_TYPE; }
                 if (name === 'extend' && node.arguments.length === 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))) { return JAVA_MAP_TYPE; }
-                if (name === 'omitZero' && node.arguments.length === 1 && h145j06ExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
+                if (name === 'omitZero' && node.arguments.length === 1 && nullIdentOptExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
                 if (name === 'sum' && !node.arguments.some ((a) => ts.isSpreadElement (a))) {
                     if (node.arguments.length === 2) {
-                        const a = h145j06ExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1);
-                        const b = h145j06ExprJavaType (printer, node.arguments[1], scope, typed, visiting, depth + 1);
+                        const a = nullIdentOptExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1);
+                        const b = nullIdentOptExprJavaType (printer, node.arguments[1], scope, typed, visiting, depth + 1);
                         if ((a === 'Long' || a === 'long') && (b === 'Long' || b === 'long')) { return 'Long'; }
                     }
                     return 'Number';
                 }
                 if (name === 'omit' && node.arguments.length >= 2 && !node.arguments.some ((a) => ts.isSpreadElement (a))
-                    && h145j06ExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
+                    && nullIdentOptExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1) === JAVA_MAP_TYPE) { return JAVA_MAP_TYPE; }
                 if ((name === 'safeDict' && node.arguments.length === 2) || (name === 'safeDict2' && node.arguments.length === 3)) {
                     try {
                         if (!String (printer.printNode (node, 0)).includes ('(Object) null')) { return JAVA_MAP_TYPE; }
                     } catch (e) { /* fall through */ }
                 }
                 if ((name === 'safeDict' && node.arguments.length === 3) || (name === 'safeDict2' && node.arguments.length === 4)) {
-                    const def = h145j06ExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, visiting, depth + 1);
+                    const def = nullIdentOptExprJavaType (printer, node.arguments[node.arguments.length - 1], scope, typed, visiting, depth + 1);
                     if (def === 'NULL' || def === JAVA_MAP_TYPE) {
                         try {
                             if (!String (printer.printNode (node, 0)).includes ('(Object) null')) { return JAVA_MAP_TYPE; }
@@ -25943,7 +25943,7 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
                     } catch (e) { /* fall through */ }
                 }
                 if (name === 'safeList' && node.arguments.length === 3) {
-                    const def = h145j06ExprJavaType (printer, node.arguments[2], scope, typed, visiting, depth + 1);
+                    const def = nullIdentOptExprJavaType (printer, node.arguments[2], scope, typed, visiting, depth + 1);
                     if (def === 'NULL' || def === JAVA_LIST_LOCAL_TYPE) {
                         try {
                             if (!String (printer.printNode (node, 0)).includes ('(Object) null')) { return JAVA_LIST_LOCAL_TYPE; }
@@ -25951,7 +25951,7 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
                     }
                 }
             }
-            return h144j06VenueSyncReturnType (printer, node);
+            return nullZeroVenueSyncReturnType (printer, node);
         }
         if (ts.isPropertyAccessExpression (node.expression)) {
             const recv = node.expression.expression;
@@ -25961,20 +25961,20 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
             if (ts.isIdentifier (recv) && recv.text === 'Math') {
                 if (meth === 'pow') { return 'double'; }
                 if ((meth === 'min' || meth === 'max') && node.arguments.length === 2) {
-                    const a = h145j06ExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1);
-                    const b = h145j06ExprJavaType (printer, node.arguments[1], scope, typed, visiting, depth + 1);
-                    const u = h143j06UnifyTernary (a, b);
+                    const a = nullIdentOptExprJavaType (printer, node.arguments[0], scope, typed, visiting, depth + 1);
+                    const b = nullIdentOptExprJavaType (printer, node.arguments[1], scope, typed, visiting, depth + 1);
+                    const u = parenNullUnifyTernary (a, b);
                     if (u === 'long' || u === 'Long') { return 'long'; }
                     if (u === 'double' || u === 'Double') { return 'double'; }
                     if (u === 'int' || u === 'Integer') { return 'int'; }
                 }
             }
-            if (H145J06_STRING_METHODS.has (meth)) {
+            if (NULL_IDENT_OPT_STRING_METHODS.has (meth)) {
                 try {
                     const p = String (printer.printNode (node, 0));
                     if (/^\([\w$]+ == null \? null : (?:\(\(String\))?[\w$]+\)?\.(?:substring|replaceFirst|replace)\(/.test (p)) { return 'String'; }
                 } catch (e) { /* fall through */ }
-                if (h145j06ExprJavaType (printer, recv, scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
+                if (nullIdentOptExprJavaType (printer, recv, scope, typed, visiting, depth + 1) === 'String') { return 'String'; }
             }
         }
         return undefined;
@@ -25992,8 +25992,8 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
             return undefined;
         }
         if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken) {
-            const l = h145j06ExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
-            const r = h145j06ExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
+            const l = nullIdentOptExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
+            const r = nullIdentOptExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
             if ((l === 'boolean' || l === 'Boolean') && (r === 'boolean' || r === 'Boolean')) {
                 try {
                     const p = String (printer.printNode (node, 0));
@@ -26009,8 +26009,8 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
             return undefined;
         }
         if (op === ts.SyntaxKind.QuestionQuestionToken) {
-            const l = h145j06ExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
-            const r = h145j06ExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
+            const l = nullIdentOptExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
+            const r = nullIdentOptExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
             if (l === 'String' && r === 'String') {
                 try {
                     const p = String (printer.printNode (node, 0));
@@ -26022,8 +26022,8 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken) {
             let printed;
             try { printed = String (printer.printNode (node, 0)); } catch (e) { return undefined; }
-            const l = h145j06ExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
-            const r = h145j06ExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
+            const l = nullIdentOptExprJavaType (printer, node.left, scope, typed, visiting, depth + 1);
+            const r = nullIdentOptExprJavaType (printer, node.right, scope, typed, visiting, depth + 1);
             const isIntOrLong = (x) => x === 'int' || x === 'Integer' || x === 'long' || x === 'Long';
             const forwardLongArith = (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken)
                 && isIntOrLong (l) && isIntOrLong (r)
@@ -26040,17 +26040,17 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         return undefined;
     }
     if (ts.isConditionalExpression (node)) {
-        if (!h144j06BranchPrintsClean (printer, node.whenTrue) || !h144j06BranchPrintsClean (printer, node.whenFalse)) { return undefined; }
-        const t1 = h145j06ExprJavaType (printer, node.whenTrue, scope, typed, visiting, depth + 1);
-        const t2 = h145j06ExprJavaType (printer, node.whenFalse, scope, typed, visiting, depth + 1);
-        return h143j06UnifyTernary (t1, t2);
+        if (!nullZeroBranchPrintsClean (printer, node.whenTrue) || !nullZeroBranchPrintsClean (printer, node.whenFalse)) { return undefined; }
+        const t1 = nullIdentOptExprJavaType (printer, node.whenTrue, scope, typed, visiting, depth + 1);
+        const t2 = nullIdentOptExprJavaType (printer, node.whenFalse, scope, typed, visiting, depth + 1);
+        return parenNullUnifyTernary (t1, t2);
     }
     if (ts.isAsExpression (node) || ts.isTypeAssertion (node)) {
         try {
             const p = String (printer.printNode (node, 0)).trim ();
             if (/^\(\(?(?:java\.util\.)?List<String>\)/.test (p)) { return JAVA_STRING_LIST_TYPE; }
             const inner = String (printer.printNode (node.expression, 0)).trim ();
-            if (p === inner) { return h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1); }
+            if (p === inner) { return nullIdentOptExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1); }
         } catch (e) { /* fall through */ }
         return undefined;
     }
@@ -26059,12 +26059,12 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
             const p = String (printer.printNode (node, 0));
             if (p.includes ('List<?>)') || p.includes ('Helpers.')) { return undefined; }
         } catch (e) { return undefined; }
-        const lt = h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
+        const lt = nullIdentOptExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
         if (lt === JAVA_STRING_LIST_TYPE) {
             const recv = unwrapParens (node.expression);
             if (recv !== undefined && ts.isIdentifier (recv)) {
                 const rdecl = tryResolveValueDecl (printer, recv);
-                if (rdecl !== undefined && ts.isVariableDeclaration (rdecl) && r84j8SplitListLocal (printer, rdecl)) { return 'String'; }
+                if (rdecl !== undefined && ts.isVariableDeclaration (rdecl) && splitListLocalType (printer, rdecl)) { return 'String'; }
             }
             return undefined;
         }
@@ -26073,25 +26073,25 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
     }
     return undefined;
 }
-function h145j06AssignCompatible (targetBox, rhsType) {
-    if (h143j06AssignCompatible (targetBox, rhsType)) { return true; }
-    if (targetBox === H145J06_WILDCARD_LIST_TYPE && (rhsType === JAVA_STRING_LIST_TYPE || rhsType === JAVA_LIST_LOCAL_TYPE || rhsType === H145J06_WILDCARD_LIST_TYPE)) { return true; }
+function nullIdentOptAssignCompatible (targetBox, rhsType) {
+    if (parenNullAssignCompatible (targetBox, rhsType)) { return true; }
+    if (targetBox === NULL_IDENT_OPT_WILDCARD_LIST_TYPE && (rhsType === JAVA_STRING_LIST_TYPE || rhsType === JAVA_LIST_LOCAL_TYPE || rhsType === NULL_IDENT_OPT_WILDCARD_LIST_TYPE)) { return true; }
     return false;
 }
-function h145j06UnifyCandidate (candidate, rhsType) {
+function nullIdentOptUnifyCandidate (candidate, rhsType) {
     if (rhsType === undefined || rhsType === 'NULL') { return candidate; }
-    const box = h143j06BoxType (rhsType);
+    const box = parenNullBoxType (rhsType);
     if (candidate === undefined) { return box; }
-    if (h145j06AssignCompatible (candidate, rhsType)) { return candidate; }
-    if (H143J06_NUMERIC_BOX.has (candidate) && H143J06_ALL_NUMERIC.has (rhsType)) { return 'Number'; }
-    const isList = (t) => t === JAVA_STRING_LIST_TYPE || t === JAVA_LIST_LOCAL_TYPE || t === H145J06_WILDCARD_LIST_TYPE;
-    if (isList (candidate) && isList (box)) { return H145J06_WILDCARD_LIST_TYPE; }
+    if (nullIdentOptAssignCompatible (candidate, rhsType)) { return candidate; }
+    if (PAREN_NULL_NUMERIC_BOX.has (candidate) && PAREN_NULL_ALL_NUMERIC.has (rhsType)) { return 'Number'; }
+    const isList = (t) => t === JAVA_STRING_LIST_TYPE || t === JAVA_LIST_LOCAL_TYPE || t === NULL_IDENT_OPT_WILDCARD_LIST_TYPE;
+    if (isList (candidate) && isList (box)) { return NULL_IDENT_OPT_WILDCARD_LIST_TYPE; }
     return undefined;
 }
-function h145j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
-    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { allowPairDestructure: true, skipWidenedNumCmp: true, exprType: (e) => h145j06ExprJavaType (printer, e, scope, typed), skipBaseCall: (parent, callee) => H145J06_OBJECT_PARAM_BASE_METHODS.has (String (callee.name.text)) && h145j06IsBaseOrPredictionCall (printer, parent) });
+function nullIdentOptNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
+    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { allowPairDestructure: true, skipWidenedNumCmp: true, exprType: (e) => nullIdentOptExprJavaType (printer, e, scope, typed), skipBaseCall: (parent, callee) => NULL_IDENT_OPT_OBJECT_PARAM_BASE_METHODS.has (String (callee.name.text)) && nullIdentOptIsBaseOrPredictionCall (printer, parent) });
 }
-function h145j06StringPlusSafe (printer, declaration, scope, sourceName, typed) {
+function nullIdentOptStringPlusSafe (printer, declaration, scope, sourceName, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -26101,7 +26101,7 @@ function h145j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
         let cur = child.parent;
         while (cur !== undefined && ts.isBinaryExpression (cur) && cur.operatorToken.kind === ts.SyntaxKind.PlusToken) {
             const other = cur.left === child ? cur.right : cur.left;
-            const ot = h145j06ExprJavaType (printer, other, scope, typed);
+            const ot = nullIdentOptExprJavaType (printer, other, scope, typed);
             if (ot !== 'String') {
                 let ok = false;
                 try {
@@ -26116,7 +26116,7 @@ function h145j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
     }
     return true;
 }
-function h145j06WildcardListUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk) {
+function nullIdentOptWildcardListUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -26130,8 +26130,8 @@ function h145j06WildcardListUsesSafe (printer, declaration, scope, sourceName, i
         if (parent === undefined) { continue; }
         if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
         if (ts.isReturnStatement (parent)) {
-            const rt = typeof printer.javaNativeReturnType === 'function' ? h143j06NormalizeType (printer.javaNativeReturnType (scope)) : undefined;
-            if (rt !== undefined && rt !== H145J06_WILDCARD_LIST_TYPE) { return false; }
+            const rt = typeof printer.javaNativeReturnType === 'function' ? parenNullNormalizeType (printer.javaNativeReturnType (scope)) : undefined;
+            if (rt !== undefined && rt !== NULL_IDENT_OPT_WILDCARD_LIST_TYPE) { return false; }
             continue;
         }
         if (ts.isPropertyAccessExpression (parent)) {
@@ -26162,13 +26162,13 @@ function h145j06WildcardListUsesSafe (printer, declaration, scope, sourceName, i
             const argIdx = parent.arguments.indexOf (host);
             if (isThisOrSuperCall (parent)) {
                 const calleeName = String (parent.expression.name.text);
-                if (!(H145J06_OBJECT_PARAM_BASE_METHODS.has (calleeName) && h145j06IsBaseOrPredictionCall (printer, parent))) {
+                if (!(NULL_IDENT_OPT_OBJECT_PARAM_BASE_METHODS.has (calleeName) && nullIdentOptIsBaseOrPredictionCall (printer, parent))) {
                     try {
                         const calleeDecl = printer.javaCalleeDeclaration?. (parent);
                         const param = calleeDecl?.parameters?.[argIdx];
                         if (param !== undefined && param.dotDotDotToken === undefined) {
-                            const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
-                            if (pt !== undefined && pt !== H145J06_WILDCARD_LIST_TYPE) { return false; }
+                            const pt = parenNullNormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
+                            if (pt !== undefined && pt !== NULL_IDENT_OPT_WILDCARD_LIST_TYPE) { return false; }
                         }
                     } catch (e) { return false; }
                 }
@@ -26184,7 +26184,7 @@ function h145j06WildcardListUsesSafe (printer, declaration, scope, sourceName, i
     }
     return !isProFile;
 }
-function h145j06ExceptionUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk) {
+function nullIdentOptExceptionUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
@@ -26217,7 +26217,7 @@ function h145j06ExceptionUsesSafe (printer, declaration, scope, sourceName, isPr
                     const calleeDecl = printer.javaCalleeDeclaration?. (parent);
                     const param = calleeDecl?.parameters?.[argIdx];
                     if (param !== undefined && param.dotDotDotToken === undefined) {
-                        const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
+                        const pt = parenNullNormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
                         if (pt !== undefined) { return false; }
                     }
                 } catch (e) { return false; }
@@ -26236,19 +26236,19 @@ function h145j06ExceptionUsesSafe (printer, declaration, scope, sourceName, isPr
     }
     return true;
 }
-function h145j06SafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, plusEqualsOk, destructureOk, typed) {
+function nullIdentOptSafeToNarrow (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, plusEqualsOk, destructureOk, typed) {
     const index = dataflowIndex (printer, scope);
     if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
         || dataflowTypeTokenCollides (index, javaType) || literalTypeTokenShadowed (scope, javaType)) { return false; }
-    if (H143J06_NUMERIC_BOX.has (javaType)) {
-        return h145j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
+    if (PAREN_NULL_NUMERIC_BOX.has (javaType)) {
+        return nullIdentOptNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed);
     }
-    if (javaType === H145J06_WILDCARD_LIST_TYPE) {
-        return h145j06WildcardListUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk);
+    if (javaType === NULL_IDENT_OPT_WILDCARD_LIST_TYPE) {
+        return nullIdentOptWildcardListUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk);
     }
     if (javaType === 'Exception') {
         if (index.bindingNames.has ('Exception') || literalTypeTokenShadowed (scope, 'Exception')) { return false; }
-        return h145j06ExceptionUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk);
+        return nullIdentOptExceptionUsesSafe (printer, declaration, scope, sourceName, isProFile, writeOk);
     }
     if (javaType === 'Boolean') {
         const checker = printer.getChecker ();
@@ -26259,7 +26259,7 @@ function h145j06SafeToNarrow (printer, declaration, scope, sourceName, javaType,
             if (javaUnboxingUse (n) || (host.parent !== undefined && ts.isConditionalExpression (host.parent) && host.parent.condition !== host)) { return false; }
         }
     }
-    if (javaType === 'String' && !h145j06StringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
+    if (javaType === 'String' && !nullIdentOptStringPlusSafe (printer, declaration, scope, sourceName, typed)) { return false; }
     const ok = isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, {
         ownBinding: true,
         writeOnly: true,
@@ -26277,12 +26277,12 @@ function h145j06SafeToNarrow (printer, declaration, scope, sourceName, javaType,
         for (const n of identifierIndex (scope).get (sourceName) ?? []) {
             if (n === declaration.name || checker.getSymbolAtLocation (n) !== own) { continue; }
             if (ts.isPropertyAccessExpression (n.parent) && n.parent.name === n) { continue; }
-            if (!h143j04ProMapUseOk (printer, n, scope)) { return false; }
+            if (!pairContainerProMapUseOk (printer, n, scope)) { return false; }
         }
     }
     return true;
 }
-function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
+function nullIdentOptChooseLocalType (printer, declaration, scope, kind, typed) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return undefined; }
@@ -26309,7 +26309,7 @@ function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
                 return undefined;
             }
         }
-        const slot = h143j06PairSlotType (printer, host);
+        const slot = parenNullPairSlotType (printer, host);
         if (slot === null) { return undefined; }
         if (slot !== undefined) { pairTypes.push (slot); }
     }
@@ -26321,20 +26321,20 @@ function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
     } else if (kind === 'emptyStr') {
         candidate = 'String';
     } else if (kind === 'ident') {
-        const initType = h145j06ExprJavaType (printer, declaration.initializer, scope, typed, new Set ([ declaration ]));
+        const initType = nullIdentOptExprJavaType (printer, declaration.initializer, scope, typed, new Set ([ declaration ]));
         if (initType === undefined || initType === 'NULL' || initType === 'Object') { return undefined; }
-        candidate = h143j06BoxType (initType);
+        candidate = parenNullBoxType (initType);
     } else {
         return undefined;
     }
     for (const st of pairTypes) {
-        candidate = h145j06UnifyCandidate (candidate, st);
+        candidate = nullIdentOptUnifyCandidate (candidate, st);
         if (candidate === undefined) { return undefined; }
     }
     for (const rhs of writes) {
-        const rt = h145j06ExprJavaType (printer, rhs, scope, typed, new Set ([ declaration ]));
+        const rt = nullIdentOptExprJavaType (printer, rhs, scope, typed, new Set ([ declaration ]));
         if (rt === undefined) { continue; }
-        candidate = h145j06UnifyCandidate (candidate, rt);
+        candidate = nullIdentOptUnifyCandidate (candidate, rt);
         if (candidate === undefined) { return undefined; }
     }
     if (candidate === undefined || candidate === 'Object') { return undefined; }
@@ -26342,12 +26342,12 @@ function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
     typed.set (declaration, candidate);
     let allOk = true;
     for (const rhs of writes) {
-        const rt = h145j06ExprJavaType (printer, rhs, scope, typed);
-        if (rt === undefined || !h145j06AssignCompatible (candidate, rt)) { allOk = false; break; }
+        const rt = nullIdentOptExprJavaType (printer, rhs, scope, typed);
+        if (rt === undefined || !nullIdentOptAssignCompatible (candidate, rt)) { allOk = false; break; }
     }
     if (allOk && plusEqWrites.length > 0) {
         for (const rhs of plusEqWrites) {
-            const rt = h145j06ExprJavaType (printer, rhs, scope, typed);
+            const rt = nullIdentOptExprJavaType (printer, rhs, scope, typed);
             if (rt !== 'String') { allOk = false; break; }
         }
     }
@@ -26358,8 +26358,8 @@ function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
         typed.set (declaration, candidate);
         let ok;
         try {
-            const rt = h145j06ExprJavaType (printer, right, scope, typed);
-            ok = rt !== undefined && h145j06AssignCompatible (candidate, rt);
+            const rt = nullIdentOptExprJavaType (printer, right, scope, typed);
+            ok = rt !== undefined && nullIdentOptAssignCompatible (candidate, rt);
         } finally { typed.delete (declaration); }
         return ok;
     };
@@ -26368,22 +26368,22 @@ function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
         typed.set (declaration, candidate);
         let ok;
         try {
-            ok = h145j06ExprJavaType (printer, right, scope, typed) === 'String';
+            ok = nullIdentOptExprJavaType (printer, right, scope, typed) === 'String';
         } finally { typed.delete (declaration); }
         return ok;
     };
-    const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
-    return h145j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, plusEqualsOk, destructureOk, typed) ? candidate : undefined;
+    const destructureOk = (assignment, at) => parenNullPairSlotType (printer, assignment.left.elements[at]) === candidate;
+    return nullIdentOptSafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, plusEqualsOk, destructureOk, typed) ? candidate : undefined;
 }
-function installJavaH145J06NullIdentOptLocals (transpiler) {
+function installJavaNullIdentOptLocals (transpiler) {
     const printer = guardPrinter (transpiler, '_javaH145J06Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+    wrapHook (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
         const fileName = String (declaration.getSourceFile?. ()?.fileName ?? '');
-        if (H143J06_TEST_PATH.test (fileName)) { return printed; }
+        if (PAREN_NULL_TEST_PATH.test (fileName)) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
         // Retype `List<Object> parts = new ArrayList<Object>(Arrays.asList(s.split(...)))` feeding string locals.
@@ -26392,7 +26392,7 @@ function installJavaH145J06NullIdentOptLocals (transpiler) {
             const splitAt = printed.indexOf (splitMarker);
             if ((splitAt === 0 || (splitAt > 0 && printed[splitAt - 1] === '\n')) && printed.startsWith (STRING_LIST_ARRAY_OPEN, splitAt + splitMarker.length)) {
                 let splitOk = false;
-                try { splitOk = h145j06SplitFeedsStringTarget (printer, declaration) && r84j8SplitListLocal (printer, declaration); } catch (e) { splitOk = false; }
+                try { splitOk = nullIdentOptSplitFeedsStringTarget (printer, declaration) && splitListLocalType (printer, declaration); } catch (e) { splitOk = false; }
                 if (splitOk) {
                     typed.set (declaration, JAVA_STRING_LIST_TYPE);
                     return printed.slice (0, splitAt) + `${iden}${JAVA_STRING_LIST_TYPE} ${printedName} = ` + stringListRetypeValue (printed.slice (splitAt + splitMarker.length));
@@ -26422,7 +26422,7 @@ function installJavaH145J06NullIdentOptLocals (transpiler) {
         if (scope === undefined) { return printed; }
         let pick;
         try {
-            pick = typed.has (declaration) ? typed.get (declaration) : h145j06ChooseLocalType (printer, declaration, scope, kind, typed);
+            pick = typed.has (declaration) ? typed.get (declaration) : nullIdentOptChooseLocalType (printer, declaration, scope, kind, typed);
         } catch (e) { pick = undefined; }
         if (pick === undefined) { return printed; }
         const lineLen = (marker + rhs).length;
@@ -26437,7 +26437,7 @@ function installJavaH145J06NullIdentOptLocals (transpiler) {
 const JAVA_LOCAL_TYPE_STAGES = [
     [ installJavaLocalTypes, patchJavaLiteralLocalTypes, installJavaNumericLocalTypes, patchJavaConsumerStringCasts, patchJavaMapChannelStringCasts, patchJavaStringReceiverCasts, installJavaDeclaredLocalTypes, installJavaObjectParamPositions ],
     [ installJavaStringListParamTypes, installJavaNullScalarLocalTypes, patchJavaOmitLocalTypes, patchJavaQualifiedDtoListElementLocals, patchJavaStringAccumulatorLists, patchJavaRowAccumulatorLists, patchJavaTupleHolderElementLocals, patchJavaOrderBookCacheLocals, patchJavaDeclaredMapReceiverCasts, patchJavaBaseMapFieldReceiverCasts, patchJavaFreshMapElementWrites, patchJavaDeclaredBoxLiteralEquality, patchJavaObjectKeysLength, patchJavaMapArgIdentity, patchJavaNonNullStringLocals, patchJavaNonNullLongSubtract, installJavaBooleanParams, installJavaStringDefaultParams, installJavaTuplePairReturns, installJavaStringListArgs, installJavaLongSlots, installJavaMapLocals, patchJavaUntilOmitMapWrites, installJavaBooleanFixedParams, installJavaBooleanWriteLocals, installJavaNativeReplace, installJavaStringReturnSites, installJavaFreshObjectMapWrites, installJavaStringCoreArgs, installJavaNativePadStartFirst, installJavaLiteralReplace, installJavaCounterTypes, installJavaMapLocalTypes, installJavaParamTypes, installJavaMapArgAlreadyTyped ],
-    [ installJavaListLocals, installJavaScalarLocals, installJavaParamTypesPreScan, installJavaStringReturns, installJavaPredictionMapLocals, installJavaListParamSlots, installJavaTypedBaseFields, installJavaNonNullMapPuts, installJavaLocalElementWrites, installJavaStringListIndexOf, installJavaR77j2ConditionalLocals, installJ6ReaderLocals, installJavaJ8CopyLocals, installJavaR84j1StringElementLocals, installJavaR84j1BoxElementLocals, installJavaH26j01MapRowLists, installJavaR84j2ContainerLocals, installJavaR84j2GuardedListLocals, installJavaR84j2MapConditionalLocals, installJ84j6TrueOnlyLocals, installJ84j6StringListLocals, installJavaR84j8Locals, installJavaR87j2WsLocals, installJavaR87j2UrlLocals, installJavaR87j3SumCounterLocals, installJavaR87j4SplitLists, installJavaR87j5CalleeStringArgs, installJavaR87j8CopyStringResolver, installJavaR90j2ElementListLocals, installJavaR90j2PromiseAllLocals, installJavaR90j2ElementMapLocals, installJavaR90j3NativeSumLocals, installJavaR90j3CounterLoops, installJavaR90j6StringListReaders, installJavaR90j6AsStringListReaders, installJavaR90j6PairLocals, installJavaR90j6ListCopyLocals, installJavaR90j7MapDelete, installJavaR92j3LongDefaultParams, installJavaR92j3LongFixedParams, installJavaR92j3ParseToIntCompare, installJavaR92j3SafeIntegerOperands, installJavaR92j3HexStringCalls, installJavaR90j8OmitParamLocals, installJavaR92j1AssertedStringLocals, installJavaR92j1StringRowLocals, installJavaR92j2MarketTypeParams, installJavaTypedDefaultReaders, installJavaR92j2MapSlotHandOff, installJavaR92j2StringSlotLocals, installJavaR93j2ListLocals, installJavaBaseMapCallReturns, installJavaBaseMapReturnSites, installJavaMapCopyLocals, installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J03TestTypes, installJavaH131J04TestTyping, installJavaH140J01TestTypes, installJavaH140J02TestDispatch, installJavaH143J04ContainerLocals, installJavaH143J05Locals, installJavaH143J06ParenAndNullLocals, installJavaH144J03BlobTyping, installJavaH144J04ParenAwaitAndIndexLocals, installJavaH144J05SafeAndContainerLocals, installJavaH144J06NullZeroAndTernaryLocals, installJavaH145J02BlobTyping, installJavaH145J03TernaryAndGuardedIndexLocals, installJavaH145J04AwaitLocals, installJavaH145J05SafeOptionJsonLocals, installJavaH145J06NullIdentOptLocals ],
+    [ installJavaListLocals, installJavaScalarLocals, installJavaParamTypesPreScan, installJavaStringReturns, installJavaPredictionMapLocals, installJavaListParamSlots, installJavaTypedBaseFields, installJavaNonNullMapPuts, installJavaLocalElementWrites, installJavaStringListIndexOf, installJavaConditionalLocals, installJavaMapReaderLocals, installJavaCopyLocals, installJavaStringElementLocals, installJavaBoxElementLocals, installJavaMapRowLists, installJavaContainerLocals, installJavaGuardedListLocals, installJavaMapConditionalLocals, installJavaTrueOnlyLocals, installJavaStrictStringListLocals, installJavaBalanceAndSplitLocals, installJavaWsBookLocals, installJavaUrlLocals, installJavaSumCounterLocals, installJavaSplitSeedLists, installJavaCalleeStringArgs, installJavaCopyStringResolver, installJavaElementListLocals, installJavaPromiseAllLocals, installJavaElementMapLocals, installJavaNativeSumLocals, installJavaCounterLoops, installJavaStringListReaders, installJavaAsStringListReaders, installJavaPairSlotLocals, installJavaListCopyLocals, installJavaMapDelete, installJavaLongDefaultParams, installJavaLongFixedParams, installJavaParseToIntCompare, installJavaSafeIntegerOperands, installJavaHexStringCalls, installJavaOmitParamLocals, installJavaAssertedStringLocals, installJavaStringRowLocals, installJavaMarketTypeParams, installJavaTypedDefaultReaders, installJavaMapSlotHandOff, installJavaStringSlotLocals, installJavaTypedListLocals, installJavaBaseMapCallReturns, installJavaBaseMapReturnSites, installJavaMapCopyLocals, installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaBaseTestTypes, installJavaExchangeTestTyping, installJavaTestMapTypes, installJavaTestDispatchTyping, installJavaPairContainerLocals, installJavaFutureAndSumLocals, installJavaParenAndNullLocals, installJavaBlobTyping, installJavaWsAwaitAndIndexLocals, installJavaSafeAndContainerLocals, installJavaNullZeroAndTernaryLocals, installJavaAsyncPairBlobTyping, installJavaTernaryAndGuardedIndexLocals, installJavaAwaitTableLocals, installJavaSafeOptionJsonLocals, installJavaNullIdentOptLocals ],
 ];
 export function installJavaLocalTypeStages (transpiler, hooks = []) {
     for (let i = 0; i < JAVA_LOCAL_TYPE_STAGES.length; i++) {

@@ -9,12 +9,12 @@ const { SyntaxKind, TypeFlags, NodeFlags } = tsAst;
 const { isIdentifier: tsIsIdentifier } = generatorRequire ('typescript/ast/is');
 
 // ==== Shared Worker AST & Hook Helpers ====
-function goWorkerInstallOnce (target: any, flag: string): boolean {
+function installOnce (target: any, flag: string): boolean {
     if ((target === undefined) || (target[flag] === true)) { return false; }
     target[flag] = true;
     return true;
 }
-function goWorkerWrap (target: any, method: string, fn: (this: any, prev: any, ...args: any[]) => any): void {
+function wrapHook (target: any, method: string, fn: (this: any, prev: any, ...args: any[]) => any): void {
     const prev = target[method];
     target[method] = function (this: any, a?: any, b?: any, c?: any, d?: any, e?: any) {
         const n = arguments.length;
@@ -218,11 +218,11 @@ function goWorkerNextStmtFillsNil (declaration: any, name: string, matchRhs: (rh
 function goWorkerMapWriteKind (go: any, rhs: any, declName: string, extraDecls: WeakMap<any, string>, methodSet: Set<string>, checkType: boolean, allowOmitKeysort: boolean): string | undefined {
     const inner = goWorkerUnwrap (rhs, checkType);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
     if (inner.kind === SyntaxKind.ObjectLiteralExpression) { return 'map'; }
     if (inner.kind === SyntaxKind.Identifier) {
         if (inner.text === declName) { return 'self'; }
-        const idDecl = h144g06ParamDecl (go, inner);
+        const idDecl = goParamDecl (go, inner);
         if ((idDecl !== undefined) && (checkType ? (extraDecls.get (idDecl) === 'map[string]any') : extraDecls.has (idDecl))) { return 'map'; }
         return (go.goDeclaredTypeOfIdentifier?.(inner) === 'map[string]any') ? 'map' : undefined;
     }
@@ -337,12 +337,12 @@ export default async ({ transpilerConfig, configKey, file, files, roots }: GoWor
         installFmGo5GP08(cachedTranspiler.goTranspiler);
         installFmGo5OG02(cachedTranspiler.goTranspiler);
         installCcxtGoMarketBoolReads(cachedTranspiler.goTranspiler);
-        installH144G02(cachedTranspiler.goTranspiler);
-        installH144G05(cachedTranspiler.goTranspiler);
-        installH144G06(cachedTranspiler.goTranspiler);
-        installH145G04(cachedTranspiler.goTranspiler);
-        installH145G05(cachedTranspiler.goTranspiler);
-        installH145G06(cachedTranspiler.goTranspiler);
+        installCcxtGoClosureBlobElimination(cachedTranspiler.goTranspiler);
+        installCcxtGoContainerAndSumLocals(cachedTranspiler.goTranspiler);
+        installCcxtGoExtendedNilInitLocals(cachedTranspiler.goTranspiler);
+        installCcxtGoZeroInitAndTernaryLocals(cachedTranspiler.goTranspiler);
+        installCcxtGoSafeReaderAndOmitLocals(cachedTranspiler.goTranspiler);
+        installCcxtGoDescribeAndConcreteLocals(cachedTranspiler.goTranspiler);
         cachedConfigKey = key;
     }
     const transpiler = cachedTranspiler;
@@ -365,9 +365,9 @@ export default async ({ transpilerConfig, configKey, file, files, roots }: GoWor
 
 // ==== Go func() any blob elimination via static typing & native lowering ====
 
-export function installH144G02 (goTranspiler: any): void {
-    if ((goTranspiler === undefined) || (goTranspiler.__h144g02Installed === true)) { return; }
-    goTranspiler.__h144g02Installed = true;
+export function installCcxtGoClosureBlobElimination (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || (goTranspiler._goClosureBlobEliminationInstalled === true)) { return; }
+    goTranspiler._goClosureBlobEliminationInstalled = true;
     const { SyntaxKind, NodeFlags } = tsAst;
     const FUNCTION_LIKE_KINDS = GO_WRK_HOIST_SET_1;
     const PURE_READERS = GO_WRK_HOIST_SET_2;
@@ -423,7 +423,7 @@ export function installH144G02 (goTranspiler: any): void {
         return stores;
     };
     const blobCount = (s: string) => s.split ('func() any {').length - 1;
-    const isBusy = (go: any): boolean => (go.h28g23Skip.size !== 0) || (go.h29g19Name.size !== 0);
+    const isBusy = (go: any): boolean => (go.skippedObjectLiteralEntries.size !== 0) || (go.hoistedObjectLiteralNames.size !== 0);
     const stmtLiteral = (node: any): any => {
         let e: any = unwrapTypeExpr (node?.expression);
         if (e?.kind === SyntaxKind.CallExpression) { e = e.arguments.map ((a: any) => unwrapTypeExpr (a)).find ((a: any) => a?.kind === SyntaxKind.ObjectLiteralExpression); }
@@ -592,20 +592,20 @@ export function installH144G02 (goTranspiler: any): void {
     const condNodeOverride = new Map<any, any> ();
     const condTextOverride = new Map<any, string> ();
 
-    goWorkerWrap (goTranspiler, 'printConditionalExpression', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printConditionalExpression', function (this: any, prev, node, identation) {
         if (condTextOverride.has (node)) { return this.getIden (identation) + condTextOverride.get (node); }
         if (condNodeOverride.has (node)) { return this.printNode (condNodeOverride.get (node), identation); }
         return prev.call (this, node, identation);
     });
 
-    goWorkerWrap (goTranspiler, 'goConditionProvesNonNil', function (this: any, prev, condition, ident) {
+    wrapHook (goTranspiler, 'goConditionProvesNonNil', function (this: any, prev, condition, ident) {
         if (prev.call (this, condition, ident)) { return true; }
         const inner = this.goUnwrapParenthesizedNode (condition);
         return (inner?.kind === SyntaxKind.BinaryExpression) && (inner.operatorToken?.kind === SyntaxKind.InKeyword)
             && this.goIsSameSymbol (inner.left, ident);
     });
 
-    goWorkerWrap (goTranspiler, 'goBoundedLoopListRead', function (this: any, prev, node) {
+    wrapHook (goTranspiler, 'goBoundedLoopListRead', function (this: any, prev, node) {
         if (prev.call (this, node)) { return true; }
         const list: any = node?.expression;
         const key: any = node?.argumentExpression;
@@ -641,7 +641,7 @@ export function installH144G02 (goTranspiler: any): void {
         return coBuiltEqualLength (this, scope, listDecl, peerDecl, loop);
     });
 
-    goWorkerWrap (goTranspiler, 'goTuplePointerSlotReadAdmissible', function (this: any, prev, ident, allowStore: boolean, goType?: string) {
+    wrapHook (goTranspiler, 'goTuplePointerSlotReadAdmissible', function (this: any, prev, ident, allowStore: boolean, goType?: string) {
         if (prev.call (this, ident, allowStore, goType)) { return true; }
         let current: any = ident;
         let parent: any = ident?.parent;
@@ -660,7 +660,7 @@ export function installH144G02 (goTranspiler: any): void {
         return false;
     });
 
-    goWorkerWrap (goTranspiler, 'goTuplePointerSlotLocalStoreRead', function (this: any, prev, node) {
+    wrapHook (goTranspiler, 'goTuplePointerSlotLocalStoreRead', function (this: any, prev, node) {
         if (prev.call (this, node)) { return true; }
         if ((node?.kind === SyntaxKind.Identifier) && (node.parent?.kind === SyntaxKind.PropertyAssignment) && (node.parent.initializer === node)) {
             const decl = this.goSymbolValueDecl?. (node);
@@ -672,7 +672,7 @@ export function installH144G02 (goTranspiler: any): void {
         return false;
     });
 
-    goWorkerWrap (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
+    wrapHook (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
         const known = prev.call (this, node);
         if ((known !== undefined) || (node?.kind !== SyntaxKind.Identifier)) { return known; }
         const decl = paramDeclOf (this, node);
@@ -680,7 +680,7 @@ export function installH144G02 (goTranspiler: any): void {
         return undefined;
     });
 
-    goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         if ((typeof printed !== 'string') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
         const decl = node.declarations[0];
@@ -705,7 +705,7 @@ export function installH144G02 (goTranspiler: any): void {
         return m[1] + tmp + ' := ' + m[2] + '\n' + m[1] + 'var ' + name + ' *string = &' + tmp;
     });
 
-    goWorkerWrap (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         if ((typeof printed !== 'string') || !printed.includes ('func() any {\n')) { return printed; }
         const expr = node?.expression;
@@ -753,7 +753,7 @@ export function installH144G02 (goTranspiler: any): void {
         return out.join ('\n');
     });
 
-    goWorkerWrap (goTranspiler, 'printVariableStatement', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printVariableStatement', function (this: any, prev, node, identation) {
         const base = prev.call (this, node, identation);
         const parentKind = node?.parent?.kind;
         const decls = node?.declarationList?.declarations ?? [];
@@ -778,16 +778,16 @@ export function installH144G02 (goTranspiler: any): void {
                         let reduced = '';
                         let stmt = '';
                         try {
-                            this.h28g23Skip.set (val, new Set (entries));
+                            this.skippedObjectLiteralEntries.set (val, new Set (entries));
                             this.goStatementLevel = identation;
                             reduced = this.printNode (val, 0).trim ();
                             this.goStatementLevel = prevLevel;
-                            this.h28g23Skip.clear ();
-                            this.h29g19Name.set (val, subName);
+                            this.skippedObjectLiteralEntries.clear ();
+                            this.hoistedObjectLiteralNames.set (val, subName);
                             stmt = prev.call (this, node, identation);
                         } finally {
-                            this.h28g23Skip.clear ();
-                            this.h29g19Name.clear ();
+                            this.skippedObjectLiteralEntries.clear ();
+                            this.hoistedObjectLiteralNames.clear ();
                             this.goStatementLevel = prevLevel;
                         }
                         const stores = ternStoresOf (this, subName, entries, identation);
@@ -873,7 +873,7 @@ export function installH144G02 (goTranspiler: any): void {
         return base;
     });
 
-    goWorkerWrap (goTranspiler, 'printReturnStatement', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printReturnStatement', function (this: any, prev, node, identation) {
         const base = prev.call (this, node, identation);
         if ((typeof base !== 'string') || !base.includes ('func() any {')) { return base; }
         const iden = this.getIden (identation);
@@ -885,11 +885,11 @@ export function installH144G02 (goTranspiler: any): void {
                 const name = 'literal' + this.getLineBasedSuffix (literal);
                 if (base.includes ('var ' + name + ' map[string]any = map[string]any{')) {
                     let printed = '';
-                    this.h28g23Skip.set (literal, new Set (ternEntries));
+                    this.skippedObjectLiteralEntries.set (literal, new Set (ternEntries));
                     try {
                         printed = prev.call (this, node, identation);
                     } finally {
-                        this.h28g23Skip.clear ();
+                        this.skippedObjectLiteralEntries.clear ();
                     }
                     const stores = ternStoresOf (this, name, ternEntries, identation);
                     const retMarker = '\n' + iden + 'return ';
@@ -967,12 +967,12 @@ export function installH144G02 (goTranspiler: any): void {
         }
         return out;
     };
-    goWorkerWrap (goTranspiler, 'printFunctionBody', function (this: any, prev, node, identation, isAsync) {
+    wrapHook (goTranspiler, 'printFunctionBody', function (this: any, prev, node, identation, isAsync) {
         const base = prev.call (this, node, identation, isAsync);
         if ((typeof base !== 'string') || !base.includes (' := func() any {\n') || (node?.body === undefined)) { return base; }
         return foldBlockPairs (this, node, node.body, base);
     });
-    goWorkerWrap (goTranspiler, 'printBlock', function (this: any, prev, node, identation, chainBlock = false) {
+    wrapHook (goTranspiler, 'printBlock', function (this: any, prev, node, identation, chainBlock = false) {
         const base = prev.call (this, node, identation, chainBlock);
         if ((typeof base !== 'string') || !base.includes (' := func() any {\n')) { return base; }
         const scope = this.goEnclosingFunction?. (node);
@@ -982,35 +982,35 @@ export function installH144G02 (goTranspiler: any): void {
 
 // ==== Go untyped Sum, SubscriptionSafe, SafeValue, SafeDict & SafeList locals ====
 
-const H144G05_MAP_TYPE = 'map[string]any';
-const H144G05_LIST_TYPE = '[]any';
-const H144G05_BASE_MAP_FIELDS = new Set([
+const GO_CONTAINER_SUM_MAP_TYPE = 'map[string]any';
+const GO_CONTAINER_SUM_LIST_TYPE = '[]any';
+const GO_CONTAINER_SUM_BASE_MAP_FIELDS = new Set([
     'Options', 'Balance', 'Markets', 'Markets_by_id', 'Currencies', 'Currencies_by_id',
     'Outcomes', 'Outcomes_by_id', 'Exceptions', 'Urls', 'UrlsApi', 'Fees', 'Has', 'Api',
     'Timeframes', 'Features', 'Limits', 'Precision', 'Status', 'HttpExceptions', 'UserAgents', 'RequiredCredentials',
 ]);
-const H144G05_INT_CALLEES = new Set([
+const GO_INT_CALLEES = new Set([
     'milliseconds', 'seconds', 'parseToInt', 'parseTimeframe',
     'safeInteger', 'safeInteger2', 'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2', 'safeIntegerProductN',
     'safeTimestamp', 'safeTimestamp2', 'safeTimestampN', 'randNumber',
 ]);
 
-function h144g05IsFuncLike (node: any): boolean {
+function isFuncLike (node: any): boolean {
     const k = node?.kind;
     return GO_WRK_SET_2.has(k);
 }
 
-function h144g05IsAssignOp (op: number): boolean {
+function isAssignOp (op: number): boolean {
     return GO_WRK_SET_3.has(op);
 }
 
-function h144g05UseRebinds (n: any): boolean {
+function useRebinds (n: any): boolean {
     const p = n?.parent;
-    if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && h144g05IsAssignOp(p.operatorToken?.kind)) { return true; }
+    if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && isAssignOp(p.operatorToken?.kind)) { return true; }
     return (p?.kind === SyntaxKind.PostfixUnaryExpression) || (p?.kind === SyntaxKind.PrefixUnaryExpression) || (p?.kind === SyntaxKind.DeleteExpression);
 }
 
-function h144g05IsDestructuringTarget (id: any): boolean {
+function isDestructuringTarget (id: any): boolean {
     let cur = id;
     while (cur?.parent !== undefined) {
         const p = cur.parent;
@@ -1026,14 +1026,14 @@ function h144g05IsDestructuringTarget (id: any): boolean {
     return false;
 }
 
-function h144g05ClientIsInterfaceFrame (node: any): boolean {
+function clientIsInterfaceFrame (node: any): boolean {
     let cur = node;
     while ((cur !== undefined) && (cur.parent !== undefined)) { cur = cur.parent; }
     const fn = String(cur?.fileName ?? '').replace(/\\/g, '/');
     return /(?:^|\/)ts\/src\/(?:pro|prediction)\//.test(fn);
 }
 
-function h144g05ClientSubscriptions (go: any, node: any): any {
+function clientSubscriptions (go: any, node: any): any {
     const u = goWorkerUnwrap(node);
     if ((u?.kind !== SyntaxKind.PropertyAccessExpression) || (u.name?.text !== 'subscriptions')) { return undefined; }
     const checker = go.checkerOrUndefined?.();
@@ -1047,28 +1047,28 @@ function h144g05ClientSubscriptions (go: any, node: any): any {
     return (decl.parent?.name?.text === 'Client') ? u : undefined;
 }
 
-function h144g05BaseMapField (go: any, node: any): string | undefined {
+function baseMapField (go: any, node: any): string | undefined {
     const u = goWorkerUnwrap(node);
     if ((u?.kind !== SyntaxKind.PropertyAccessExpression) || (u.expression?.kind !== SyntaxKind.ThisKeyword)) { return undefined; }
     const field = go.transformPropertyAccessExpressionName(u.name?.text ?? '', u.name);
-    return H144G05_BASE_MAP_FIELDS.has(field) ? `this.${field}` : undefined;
+    return GO_CONTAINER_SUM_BASE_MAP_FIELDS.has(field) ? `this.${field}` : undefined;
 }
 
-const h144g05LocalTypeGuard = new WeakSet<any>();
+const localTypeGuard = new WeakSet<any>();
 
-function h144g05IdentType (go: any, node: any, planCache: WeakMap<any, any>): string | undefined { return goWorkerIdentType (go, node, planCache, h144g05LocalTypeGuard, false); }
+function identType (go: any, node: any, planCache: WeakMap<any, any>): string | undefined { return goWorkerIdentType (go, node, planCache, localTypeGuard, false); }
 
-function h144g05IsGuaranteedAnyIdent (go: any, node: any, planCache: WeakMap<any, any>): boolean {
+function isGuaranteedAnyIdent (go: any, node: any, planCache: WeakMap<any, any>): boolean {
     const u = goWorkerUnwrap(node);
     if (!goWorkerIsIdent(u)) { return false; }
-    if (h144g05IdentType(go, u, planCache) !== undefined) { return false; }
+    if (identType(go, u, planCache) !== undefined) { return false; }
     const symDecl = go.goSymbolValueDecl(u);
     if (symDecl?.kind === SyntaxKind.Parameter) {
         return (go.goNativeParameterType?.(symDecl) === undefined) && (go.goGetArgParameterType?.(symDecl) === undefined);
     }
-    if ((symDecl?.kind === SyntaxKind.VariableDeclaration) && h144g05LocalHasNoMutation(go, symDecl)) {
+    if ((symDecl?.kind === SyntaxKind.VariableDeclaration) && localHasNoMutation(go, symDecl)) {
         const init = goWorkerUnwrap(symDecl.initializer);
-        if ((init?.kind === SyntaxKind.ElementAccessExpression) && h144g05ExprIsProvenSlice(go, init.expression, planCache)) { return true; }
+        if ((init?.kind === SyntaxKind.ElementAccessExpression) && exprIsProvenSlice(go, init.expression, planCache)) { return true; }
         if ((init?.kind === SyntaxKind.AwaitExpression) && goWorkerIsThisCall(goWorkerUnwrap(init.expression))) {
             const m = String(goWorkerUnwrap(init.expression).expression.name?.text ?? '');
             if ((m === 'watch') || (m === 'watchMultiple') || (m === 'requestWs')) { return true; }
@@ -1077,44 +1077,44 @@ function h144g05IsGuaranteedAnyIdent (go: any, node: any, planCache: WeakMap<any
     return false;
 }
 
-function h144g05ExprIsProvenMap (go: any, node: any, planCache: WeakMap<any, any>): boolean {
+function exprIsProvenMap (go: any, node: any, planCache: WeakMap<any, any>): boolean {
     const u = goWorkerUnwrap(node);
     if (u?.kind === SyntaxKind.ObjectLiteralExpression) { return true; }
-    if (h144g05BaseMapField(go, u) !== undefined) { return true; }
+    if (baseMapField(go, u) !== undefined) { return true; }
     if (!goWorkerIsIdent(u)) { return false; }
     const symDecl = go.goSymbolValueDecl(u);
     if ((symDecl?.kind === SyntaxKind.BindingElement) && (symDecl.parent?.kind === SyntaxKind.ArrayBindingPattern) && (go.ccxtGoTupleJoinedParams?.has(symDecl) === true)) { return true; }
-    return h144g05IdentType(go, u, planCache) === H144G05_MAP_TYPE;
+    return identType(go, u, planCache) === GO_CONTAINER_SUM_MAP_TYPE;
 }
 
-function h144g05ExprIsNeverNilMap (go: any, node: any): boolean {
+function exprIsNeverNilMap (go: any, node: any): boolean {
     const u = goWorkerUnwrap(node);
     if (u?.kind === SyntaxKind.ObjectLiteralExpression) { return true; }
     if (!goWorkerIsIdent(u)) { return false; }
     const symDecl = go.goSymbolValueDecl(u);
     if ((symDecl?.kind === SyntaxKind.Parameter) && (symDecl.initializer?.kind === SyntaxKind.ObjectLiteralExpression)
-        && (go.goGetArgParameterType?.(symDecl) === H144G05_MAP_TYPE)) { return true; }
+        && (go.goGetArgParameterType?.(symDecl) === GO_CONTAINER_SUM_MAP_TYPE)) { return true; }
     if ((symDecl?.kind === SyntaxKind.VariableDeclaration) && (((symDecl.parent?.flags ?? 0) & NodeFlags.Const) !== 0)) {
-        return h144g05IsFreshMapExpr(symDecl.initializer);
+        return isFreshMapExpr(symDecl.initializer);
     }
     return false;
 }
 
-function h144g05ExprIsProvenSlice (go: any, node: any, planCache: WeakMap<any, any>): boolean {
+function exprIsProvenSlice (go: any, node: any, planCache: WeakMap<any, any>): boolean {
     const u = goWorkerUnwrap(node);
     if (u?.kind === SyntaxKind.ArrayLiteralExpression) { return true; }
     if (!goWorkerIsIdent(u)) { return false; }
-    return h144g05IdentType(go, u, planCache) === H144G05_LIST_TYPE;
+    return identType(go, u, planCache) === GO_CONTAINER_SUM_LIST_TYPE;
 }
 
-function h144g05KeyKind (go: any, keyNode: any, planCache?: WeakMap<any, any>): { kind: 'lit' | 'str' | 'ptr'; text: string } | undefined {
+function keyKind (go: any, keyNode: any, planCache?: WeakMap<any, any>): { kind: 'lit' | 'str' | 'ptr'; text: string } | undefined {
     const k = goWorkerUnwrap(keyNode);
     if (k === undefined) { return undefined; }
     if ((k.kind === SyntaxKind.StringLiteral) && !String(k.text).includes('\n')) {
         return { 'kind': 'lit', 'text': JSON.stringify(k.text) };
     }
     if (goWorkerIsIdent(k)) {
-        const t = (planCache !== undefined) ? h144g05IdentType(go, k, planCache) : (
+        const t = (planCache !== undefined) ? identType(go, k, planCache) : (
             go.goDeclaredTypeOfIdentifier?.(k) ?? go.goPrintedArgType?.(k)
             ?? ((go.goSymbolValueDecl(k)?.kind === SyntaxKind.Parameter) ? (go.goNativeParameterType?.(go.goSymbolValueDecl(k)) ?? go.goGetArgParameterType?.(go.goSymbolValueDecl(k))) : undefined)
         );
@@ -1126,7 +1126,7 @@ function h144g05KeyKind (go: any, keyNode: any, planCache?: WeakMap<any, any>): 
     return undefined;
 }
 
-function h144g05HasInOpBlob (go: any, scope: any, name: string): boolean {
+function hasInOpBlob (go: any, scope: any, name: string): boolean {
     return go.hasNodeWhere(scope, (n: any) => (n.kind === SyntaxKind.BinaryExpression)
         && (n.operatorToken?.kind === SyntaxKind.InKeyword)
         && goWorkerIsIdent(n.right) && (n.right.text === name)
@@ -1134,7 +1134,7 @@ function h144g05HasInOpBlob (go: any, scope: any, name: string): boolean {
             || !go.goWsFrameInOpHasInitClause?.(n, undefined)));
 }
 
-function h144g05LocalHasNoMutation (go: any, decl: any): boolean {
+function localHasNoMutation (go: any, decl: any): boolean {
     const scope = go.goEnclosingFunction(decl);
     const name = decl?.name?.text;
     if ((scope === undefined) || (typeof name !== 'string')) { return false; }
@@ -1144,12 +1144,12 @@ function h144g05LocalHasNoMutation (go: any, decl: any): boolean {
         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)) { return false; }
         if ((p?.kind === SyntaxKind.ElementAccessExpression) && (p.expression === n) && go.isGoElementAccessAssignmentTarget(p)) { return false; }
         if ((p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n) && (p.name?.text === 'push')) { return false; }
-        if (h144g05IsDestructuringTarget(n)) { return false; }
+        if (isDestructuringTarget(n)) { return false; }
     }
     return true;
 }
 
-function h144g05LoopIndexOver (go: any, index: any, sliceDecl: any, use: any): boolean {
+function loopIndexOver (go: any, index: any, sliceDecl: any, use: any): boolean {
     if (index?.kind !== SyntaxKind.Identifier) { return false; }
     const indexDecl = go.goDeclarationOfIdentifier?.(index);
     const loop = indexDecl?.parent?.parent;
@@ -1168,32 +1168,32 @@ function h144g05LoopIndexOver (go: any, index: any, sliceDecl: any, use: any): b
     return false;
 }
 
-function h144g05TestsNil (go: any, condition: any, name: string): boolean {
+function testsNil (go: any, condition: any, name: string): boolean {
     const inner = go.goUnwrapParenthesizedNode(condition);
     if (inner?.kind !== SyntaxKind.BinaryExpression) { return false; }
     const op = inner.operatorToken?.kind;
-    if (op === SyntaxKind.BarBarToken) { return h144g05TestsNil(go, inner.left, name) || h144g05TestsNil(go, inner.right, name); }
+    if (op === SyntaxKind.BarBarToken) { return testsNil(go, inner.left, name) || testsNil(go, inner.right, name); }
     if ((op !== SyntaxKind.EqualsEqualsEqualsToken) && (op !== SyntaxKind.EqualsEqualsToken)) { return false; }
     const isName = (n: any) => goWorkerIsIdent(goWorkerUnwrap(n)) && (goWorkerUnwrap(n).text === name);
     return (isName(inner.left) && goWorkerIsNil(inner.right)) || (goWorkerIsNil(inner.left) && isName(inner.right));
 }
 
-function h144g05ExitsBlock (statement: any): boolean {
+function exitsBlock (statement: any): boolean {
     const last = (statement?.kind === SyntaxKind.Block) ? statement.statements[statement.statements.length - 1] : statement;
     return (last !== undefined) && GO_WRK_SET_1.has(last.kind);
 }
 
-function h144g05TestsNonNil (go: any, condition: any, name: string): boolean {
+function testsNonNil (go: any, condition: any, name: string): boolean {
     const inner = go.goUnwrapParenthesizedNode(condition);
     if (inner?.kind !== SyntaxKind.BinaryExpression) { return false; }
     const op = inner.operatorToken?.kind;
-    if (op === SyntaxKind.AmpersandAmpersandToken) { return h144g05TestsNonNil(go, inner.left, name) || h144g05TestsNonNil(go, inner.right, name); }
+    if (op === SyntaxKind.AmpersandAmpersandToken) { return testsNonNil(go, inner.left, name) || testsNonNil(go, inner.right, name); }
     if ((op !== SyntaxKind.ExclamationEqualsEqualsToken) && (op !== SyntaxKind.ExclamationEqualsToken)) { return false; }
     const isName = (n: any) => goWorkerIsIdent(goWorkerUnwrap(n)) && (goWorkerUnwrap(n).text === name);
     return (isName(inner.left) && goWorkerIsNil(inner.right)) || (goWorkerIsNil(inner.left) && isName(inner.right));
 }
 
-function h144g05IsSafeStringOf (node: any, targetName: string): boolean {
+function isSafeStringOf (node: any, targetName: string): boolean {
     const u = goWorkerUnwrap(node);
     if (!goWorkerIsThisCall(u)) { return false; }
     const m = String(u.expression.name?.text ?? '');
@@ -1205,25 +1205,25 @@ function h144g05IsSafeStringOf (node: any, targetName: string): boolean {
     return false;
 }
 
-function h144g05CondProvesSafeStringNonNil (go: any, condition: any, targetName: string, planCache?: WeakMap<any, any>): boolean {
+function condProvesSafeStringNonNil (go: any, condition: any, targetName: string, planCache?: WeakMap<any, any>): boolean {
     const inner = go.goUnwrapParenthesizedNode(condition);
     if (inner?.kind !== SyntaxKind.BinaryExpression) { return false; }
     const op = inner.operatorToken?.kind;
     if (op === SyntaxKind.AmpersandAmpersandToken) {
-        return h144g05CondProvesSafeStringNonNil(go, inner.left, targetName, planCache)
-            || h144g05CondProvesSafeStringNonNil(go, inner.right, targetName, planCache);
+        return condProvesSafeStringNonNil(go, inner.left, targetName, planCache)
+            || condProvesSafeStringNonNil(go, inner.right, targetName, planCache);
     }
     const isSafeLocal = (n: any): boolean => {
         const u = goWorkerUnwrap(n);
         if (!goWorkerIsIdent(u)) { return false; }
         const d = go.goSymbolValueDecl(u);
-        return (d?.kind === SyntaxKind.VariableDeclaration) && h144g05LocalHasNoMutation(go, d) && h144g05IsSafeStringOf(d.initializer, targetName);
+        return (d?.kind === SyntaxKind.VariableDeclaration) && localHasNoMutation(go, d) && isSafeStringOf(d.initializer, targetName);
     };
     const isNonNilStringExpr = (n: any): boolean => {
         const u = goWorkerUnwrap(n);
         if (u?.kind === SyntaxKind.StringLiteral) { return true; }
         if (goWorkerIsIdent(u)) {
-            const t = (planCache !== undefined) ? h144g05IdentType(go, u, planCache) : (
+            const t = (planCache !== undefined) ? identType(go, u, planCache) : (
                 go.goDeclaredTypeOfIdentifier?.(u) ?? go.goPrintedArgType?.(u)
                 ?? ((go.goSymbolValueDecl(u)?.kind === SyntaxKind.Parameter) ? (go.goNativeParameterType?.(go.goSymbolValueDecl(u)) ?? go.goGetArgParameterType?.(go.goSymbolValueDecl(u))) : undefined)
             );
@@ -1240,21 +1240,21 @@ function h144g05CondProvesSafeStringNonNil (go: any, condition: any, targetName:
     return false;
 }
 
-function h144g05GuardedNonNil (go: any, use: any, name: string, planCache?: WeakMap<any, any>): boolean {
+function guardedNonNil (go: any, use: any, name: string, planCache?: WeakMap<any, any>): boolean {
     const scope = go.goEnclosingFunction(use);
     const targetUnmutated = (scope !== undefined) && !go.goScopeIdents(scope, name).some((n: any) => {
         const p = n.parent;
         return (p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken);
     });
     for (let child = use, cur = use.parent; cur !== undefined; child = cur, cur = cur.parent) {
-        if ((cur.kind === SyntaxKind.IfStatement) && (cur.elseStatement === child) && h144g05TestsNil(go, cur.expression, name)) { return true; }
-        if ((cur.kind === SyntaxKind.IfStatement) && (cur.thenStatement === child) && h144g05TestsNonNil(go, cur.expression, name)) {
+        if ((cur.kind === SyntaxKind.IfStatement) && (cur.elseStatement === child) && testsNil(go, cur.expression, name)) { return true; }
+        if ((cur.kind === SyntaxKind.IfStatement) && (cur.thenStatement === child) && testsNonNil(go, cur.expression, name)) {
             const writesInside = go.hasNodeWhere(cur.thenStatement, (n: any) => (n.kind === SyntaxKind.BinaryExpression)
                 && (n.operatorToken?.kind === SyntaxKind.EqualsToken) && goWorkerIsIdent(n.left) && (n.left.text === name));
             if (!writesInside) { return true; }
         }
         if (targetUnmutated && (cur.kind === SyntaxKind.IfStatement) && (cur.thenStatement === child)
-            && h144g05CondProvesSafeStringNonNil(go, cur.expression, name, planCache)) {
+            && condProvesSafeStringNonNil(go, cur.expression, name, planCache)) {
             return true;
         }
         if ((cur.kind === SyntaxKind.Block) || (cur.kind === SyntaxKind.CaseClause) || (cur.kind === SyntaxKind.DefaultClause)) {
@@ -1262,20 +1262,20 @@ function h144g05GuardedNonNil (go: any, use: any, name: string, planCache?: Weak
             const index = statements.indexOf(child);
             for (let i = 0; i < index; i++) {
                 const s = statements[i];
-                if ((s.kind === SyntaxKind.IfStatement) && (s.elseStatement === undefined) && h144g05TestsNil(go, s.expression, name)
-                    && h144g05ExitsBlock(s.thenStatement)) { return true; }
+                if ((s.kind === SyntaxKind.IfStatement) && (s.elseStatement === undefined) && testsNil(go, s.expression, name)
+                    && exitsBlock(s.thenStatement)) { return true; }
             }
         }
-        if (h144g05IsFuncLike(cur)) { return false; }
+        if (isFuncLike(cur)) { return false; }
     }
     return false;
 }
 
-function h144g05SubOwner (go: any, table: any): string {
+function subOwner (go: any, table: any): string {
     return go.printNode(table.expression, 0).trim();
 }
 
-function h144g05BlockIdents (go: any, scope: any, decl: any, name: string): any[] {
+function blockIdents (go: any, scope: any, decl: any, name: string): any[] {
     const out: any[] = [];
     for (const n of go.goScopeIdents(scope, name)) {
         if (n === decl.name) { continue; }
@@ -1284,7 +1284,7 @@ function h144g05BlockIdents (go: any, scope: any, decl: any, name: string): any[
     return out;
 }
 
-function h144g05BindingIsDistinct (go: any, scope: any, decl: any, name: string): boolean {
+function bindingIsDistinct (go: any, scope: any, decl: any, name: string): boolean {
     const declBlock = decl?.parent?.parent?.parent;
     if (declBlock === undefined) { return false; }
     let ownDecls = 0;
@@ -1311,22 +1311,22 @@ function h144g05BindingIsDistinct (go: any, scope: any, decl: any, name: string)
     return ownDecls === 1;
 }
 
-function h144g05IsIntSumArg (go: any, expr: any, depth = 0): boolean {
+function isIntSumArg (go: any, expr: any, depth = 0): boolean {
     if ((expr === undefined) || (depth > 4)) { return false; }
     const u = goWorkerUnwrap(expr);
     if (u === undefined) { return false; }
     if ((u.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(u.text))) { return true; }
     if ((u.kind === SyntaxKind.PrefixUnaryExpression) && ((u.operator === SyntaxKind.MinusToken) || (u.operator === SyntaxKind.PlusToken))) {
-        return h144g05IsIntSumArg(go, u.operand, depth + 1);
+        return isIntSumArg(go, u.operand, depth + 1);
     }
     if (u.kind === SyntaxKind.BinaryExpression) {
         const op = u.operatorToken?.kind;
         if ((op === SyntaxKind.AsteriskToken) || (op === SyntaxKind.PlusToken) || (op === SyntaxKind.MinusToken)) {
-            return h144g05IsIntSumArg(go, u.left, depth + 1) && h144g05IsIntSumArg(go, u.right, depth + 1);
+            return isIntSumArg(go, u.left, depth + 1) && isIntSumArg(go, u.right, depth + 1);
         }
     }
     if (goWorkerIsThisCall(u)) {
-        if (H144G05_INT_CALLEES.has(String(u.expression.name?.text ?? ''))) { return true; }
+        if (GO_INT_CALLEES.has(String(u.expression.name?.text ?? ''))) { return true; }
     }
     if ((u.kind === SyntaxKind.ElementAccessExpression) && (u.argumentExpression?.kind === SyntaxKind.StringLiteral)
         && (u.argumentExpression.text === 'v') && goWorkerIsIdent(u.expression)) {
@@ -1345,7 +1345,7 @@ function h144g05IsIntSumArg (go: any, expr: any, depth = 0): boolean {
     return false;
 }
 
-function h144g05SumUseIsSafe (go: any, n: any, parent: any): boolean {
+function sumUseIsSafe (go: any, n: any, parent: any): boolean {
     if (go.goIsNilComparisonOperand(n, parent)) { return true; }
     if ((parent?.kind === SyntaxKind.PropertyAssignment) && (parent.initializer === n)) { return true; }
     if ((parent?.kind === SyntaxKind.ArrayLiteralExpression) && (parent.elements?.includes(n))) { return true; }
@@ -1360,41 +1360,41 @@ function h144g05SumUseIsSafe (go: any, n: any, parent: any): boolean {
     return false;
 }
 
-function h144g05IsReusableFutureCall (node: any): boolean {
+function isReusableFutureCall (node: any): boolean {
     const u = goWorkerUnwrap(node);
     return (u?.kind === SyntaxKind.CallExpression) && (u.expression?.kind === SyntaxKind.PropertyAccessExpression)
         && (u.expression.name?.text === 'reusableFuture');
 }
 
-function h144g05IsNewArrayCacheExpr (node: any): boolean {
+function isNewArrayCacheExpr (node: any): boolean {
     const u = goWorkerUnwrap(node);
     return (u?.kind === SyntaxKind.NewExpression) && (u.expression?.kind === SyntaxKind.Identifier)
         && (u.expression.text === 'ArrayCache');
 }
 
-function h144g05IsClientSubAssign (go: any, n: any, parent: any): boolean {
+function isClientSubAssign (go: any, n: any, parent: any): boolean {
     return (parent?.kind === SyntaxKind.BinaryExpression) && (parent.operatorToken?.kind === SyntaxKind.EqualsToken)
         && (parent.right === n) && (parent.left?.kind === SyntaxKind.ElementAccessExpression)
-        && (h144g05ClientSubscriptions(go, parent.left.expression) !== undefined);
+        && (clientSubscriptions(go, parent.left.expression) !== undefined);
 }
 
-function h144g05IsFutureCall (n: any, parent: any): boolean {
+function isFutureCall (n: any, parent: any): boolean {
     if ((parent?.kind !== SyntaxKind.PropertyAccessExpression) || (parent.expression !== n)) { return false; }
     const m = String(parent.name?.text ?? '');
     return ((m === 'resolve') || (m === 'reject')) && (parent.parent?.kind === SyntaxKind.CallExpression) && (parent.parent.expression === parent);
 }
 
-function h144g05HasValueReturn (go: any, methodDecl: any): boolean {
+function hasValueReturn (go: any, methodDecl: any): boolean {
     if (methodDecl?.body === undefined) { return false; }
     return go.hasNodeWhere(methodDecl.body, (n: any) => (n.kind === SyntaxKind.ReturnStatement)
         && (n.expression !== undefined) && (go.goEnclosingFunction(n) === methodDecl));
 }
 
-function h144g05MethodVoidParamTypes (go: any, methodDecl: any): string[] | undefined {
+function methodVoidParamTypes (go: any, methodDecl: any): string[] | undefined {
     if ((methodDecl?.kind !== SyntaxKind.MethodDeclaration) || (methodDecl.body === undefined)) { return undefined; }
     if ((methodDecl.modifiers ?? []).some((mod: any) => mod.kind === SyntaxKind.AsyncKeyword)) { return undefined; }
     if ((methodDecl.type !== undefined) && (methodDecl.type.kind !== SyntaxKind.VoidKeyword)) { return undefined; }
-    if (h144g05HasValueReturn(go, methodDecl)) { return undefined; }
+    if (hasValueReturn(go, methodDecl)) { return undefined; }
     const params = methodDecl.parameters ?? [];
     if (params.length === 0) { return undefined; }
     const types: string[] = [];
@@ -1410,37 +1410,37 @@ function h144g05MethodVoidParamTypes (go: any, methodDecl: any): string[] | unde
     return types;
 }
 
-function h144g05ArgMatchesParamType (go: any, arg: any, expectedType: string, planCache: WeakMap<any, any>): boolean {
+function argMatchesParamType (go: any, arg: any, expectedType: string, planCache: WeakMap<any, any>): boolean {
     if (expectedType === 'any') { return true; }
     const u = goWorkerUnwrap(arg);
     if (u === undefined) { return false; }
     if (expectedType === 'ClientInterface') {
         return go.goIsClientParameter?.(u) || (go.goDeclaredTypeOfIdentifier?.(u) === 'ClientInterface');
     }
-    if (expectedType === H144G05_MAP_TYPE) { return h144g05ExprIsProvenMap(go, u, planCache); }
-    if (expectedType === H144G05_LIST_TYPE) { return h144g05ExprIsProvenSlice(go, u, planCache); }
+    if (expectedType === GO_CONTAINER_SUM_MAP_TYPE) { return exprIsProvenMap(go, u, planCache); }
+    if (expectedType === GO_CONTAINER_SUM_LIST_TYPE) { return exprIsProvenSlice(go, u, planCache); }
     if (goWorkerIsIdent(u)) { return go.goDeclaredTypeOfIdentifier?.(u) === expectedType; }
     return false;
 }
 
-function h144g05IsMethodCallUse (go: any, n: any, parent: any, paramTypes: string[], planCache: WeakMap<any, any>): boolean {
+function isMethodCallUse (go: any, n: any, parent: any, paramTypes: string[], planCache: WeakMap<any, any>): boolean {
     if ((parent?.kind !== SyntaxKind.PropertyAccessExpression) || (parent.expression !== n) || (parent.name?.text !== 'call')) { return false; }
     const call = parent.parent;
     if ((call?.kind !== SyntaxKind.CallExpression) || (call.expression !== parent)) { return false; }
     const args = call.arguments ?? [];
     if ((args.length !== paramTypes.length + 1) || (args[0]?.kind !== SyntaxKind.ThisKeyword)) { return false; }
     for (let i = 0; i < paramTypes.length; i++) {
-        if (!h144g05ArgMatchesParamType(go, args[i + 1], paramTypes[i], planCache)) { return false; }
+        if (!argMatchesParamType(go, args[i + 1], paramTypes[i], planCache)) { return false; }
     }
     return true;
 }
 
-function h144g05MethodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, any>, planCache: WeakMap<any, any>): any {
+function methodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, any>, planCache: WeakMap<any, any>): any {
     if (methodMapCache.has(decl)) { return methodMapCache.get(decl); }
     methodMapCache.set(decl, undefined);
     if ((decl?.kind !== SyntaxKind.VariableDeclaration) || !goWorkerIsIdent(decl.name)
         || (decl.parent?.parent?.kind !== SyntaxKind.FirstStatement) || (decl.parent.declarations?.length !== 1)
-        || goWorkerIsTestSource(decl) || !h144g05ClientIsInterfaceFrame(decl)) { return undefined; }
+        || goWorkerIsTestSource(decl) || !clientIsInterfaceFrame(decl)) { return undefined; }
     const init = goWorkerUnwrap(decl.initializer);
     if ((init?.kind !== SyntaxKind.ObjectLiteralExpression) || ((init.properties?.length ?? 0) === 0)) { return undefined; }
     let classDecl: any = undefined;
@@ -1463,7 +1463,7 @@ function h144g05MethodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, 
             || (val.name?.kind !== SyntaxKind.Identifier)) { return undefined; }
         const mDecl = ownMethods.get(val.name.text);
         if (mDecl === undefined) { return undefined; }
-        const mTypes = h144g05MethodVoidParamTypes(go, mDecl);
+        const mTypes = methodVoidParamTypes(go, mDecl);
         if (mTypes === undefined) { return undefined; }
         if (paramTypes === undefined) {
             paramTypes = mTypes;
@@ -1475,13 +1475,13 @@ function h144g05MethodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, 
     const scope = go.goEnclosingFunction(decl);
     if (scope === undefined) { return undefined; }
     const mapName = decl.name.text as string;
-    if (!h144g05BindingIsDistinct(go, scope, decl, mapName)) { return undefined; }
+    if (!bindingIsDistinct(go, scope, decl, mapName)) { return undefined; }
     const fnType = `func(${paramTypes.join(', ')})`;
     const mapType = `map[string]${fnType}`;
     if (go.goTypeNameIsShadowed(scope, 'ClientInterface')) { return undefined; }
     const lookupDecls = new Map<any, { kind: 'safeValue' | 'index'; key: any; mapName: string; fnType: string; paramTypes: string[] }>();
     const objKeysDecls = new Set<any>();
-    const uses = h144g05BlockIdents(go, scope, decl, mapName);
+    const uses = blockIdents(go, scope, decl, mapName);
     if (uses.length === 0) { return undefined; }
     for (const u of uses) {
         const p = u.parent;
@@ -1490,12 +1490,12 @@ function h144g05MethodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, 
             const vDecl = p.parent;
             if ((vDecl?.kind !== SyntaxKind.VariableDeclaration) || (vDecl.initializer !== p) || !goWorkerIsIdent(vDecl.name)
                 || (vDecl.parent?.parent?.kind !== SyntaxKind.FirstStatement) || (vDecl.parent.declarations?.length !== 1)) { return undefined; }
-            const key = h144g05KeyKind(go, p.arguments[1]);
+            const key = keyKind(go, p.arguments[1]);
             if (key === undefined) { return undefined; }
             const vName = vDecl.name.text as string;
-            if (!h144g05BindingIsDistinct(go, scope, vDecl, vName)) { return undefined; }
-            const vUses = h144g05BlockIdents(go, scope, vDecl, vName);
-            if ((vUses.length === 0) || vUses.some((vn: any) => !go.goIsNilComparisonOperand(vn, vn.parent) && !h144g05IsMethodCallUse(go, vn, vn.parent, paramTypes!, planCache))) {
+            if (!bindingIsDistinct(go, scope, vDecl, vName)) { return undefined; }
+            const vUses = blockIdents(go, scope, vDecl, vName);
+            if ((vUses.length === 0) || vUses.some((vn: any) => !go.goIsNilComparisonOperand(vn, vn.parent) && !isMethodCallUse(go, vn, vn.parent, paramTypes!, planCache))) {
                 return undefined;
             }
             lookupDecls.set(vDecl, { 'kind': 'safeValue', key, mapName, fnType, paramTypes });
@@ -1505,12 +1505,12 @@ function h144g05MethodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, 
             const vDecl = p.parent;
             if ((vDecl?.kind !== SyntaxKind.VariableDeclaration) || (vDecl.initializer !== p) || !goWorkerIsIdent(vDecl.name)
                 || (vDecl.parent?.parent?.kind !== SyntaxKind.FirstStatement) || (vDecl.parent.declarations?.length !== 1)) { return undefined; }
-            const key = h144g05KeyKind(go, p.argumentExpression);
+            const key = keyKind(go, p.argumentExpression);
             if ((key === undefined) || (key.kind === 'ptr')) { return undefined; }
             const vName = vDecl.name.text as string;
-            if (!h144g05BindingIsDistinct(go, scope, vDecl, vName)) { return undefined; }
-            const vUses = h144g05BlockIdents(go, scope, vDecl, vName);
-            if ((vUses.length === 0) || vUses.some((vn: any) => !go.goIsNilComparisonOperand(vn, vn.parent) && !h144g05IsMethodCallUse(go, vn, vn.parent, paramTypes!, planCache))) {
+            if (!bindingIsDistinct(go, scope, vDecl, vName)) { return undefined; }
+            const vUses = blockIdents(go, scope, vDecl, vName);
+            if ((vUses.length === 0) || vUses.some((vn: any) => !go.goIsNilComparisonOperand(vn, vn.parent) && !isMethodCallUse(go, vn, vn.parent, paramTypes!, planCache))) {
                 return undefined;
             }
             lookupDecls.set(vDecl, { 'kind': 'index', key, mapName, fnType, paramTypes });
@@ -1534,7 +1534,7 @@ function h144g05MethodMapPlan (go: any, decl: any, methodMapCache: WeakMap<any, 
     return plan;
 }
 
-function h144g05IsFreshMapExpr (node: any): boolean {
+function isFreshMapExpr (node: any): boolean {
     const u = goWorkerUnwrap(node);
     if (u?.kind === SyntaxKind.ObjectLiteralExpression) { return true; }
     if (goWorkerIsThisCall(u)) {
@@ -1544,7 +1544,7 @@ function h144g05IsFreshMapExpr (node: any): boolean {
     return false;
 }
 
-function h144g05DictReturningCall (go: any, node: any): boolean {
+function dictReturningCall (go: any, node: any): boolean {
     const u = goWorkerUnwrap(node);
     if (!goWorkerIsThisCall(u)) { return false; }
     const m = String(u.expression.name?.text ?? '');
@@ -1562,7 +1562,7 @@ function h144g05DictReturningCall (go: any, node: any): boolean {
     return false;
 }
 
-function h144g05SliceIndexExpr (go: any, sliceNode: any, keyNode: any, planCache?: WeakMap<any, any>): { kind: 'lit' | 'bounded' | 'checkedInt' | 'checkedInt64'; text: string } | undefined {
+function sliceIndexExpr (go: any, sliceNode: any, keyNode: any, planCache?: WeakMap<any, any>): { kind: 'lit' | 'bounded' | 'checkedInt' | 'checkedInt64'; text: string } | undefined {
     const k = goWorkerUnwrap(keyNode);
     if (k === undefined) { return undefined; }
     if ((k.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(k.text))) {
@@ -1571,11 +1571,11 @@ function h144g05SliceIndexExpr (go: any, sliceNode: any, keyNode: any, planCache
     if (goWorkerIsIdent(k)) {
         if (goWorkerIsIdent(sliceNode)) {
             const sliceDecl = go.goSymbolValueDecl(sliceNode);
-            if ((sliceDecl !== undefined) && h144g05LoopIndexOver(go, k, sliceDecl, keyNode)) {
+            if ((sliceDecl !== undefined) && loopIndexOver(go, k, sliceDecl, keyNode)) {
                 return { 'kind': 'bounded', 'text': go.printNode(k, 0).trim() };
             }
         }
-        const t = (planCache !== undefined) ? h144g05IdentType(go, k, planCache) : (go.goDeclaredTypeOfIdentifier?.(k) ?? go.goPrintedArgType?.(k));
+        const t = (planCache !== undefined) ? identType(go, k, planCache) : (go.goDeclaredTypeOfIdentifier?.(k) ?? go.goPrintedArgType?.(k));
         const printed = go.printNode(k, 0).trim();
         if (printed.includes('\n')) { return undefined; }
         if (t === 'int') { return { 'kind': 'checkedInt', 'text': printed }; }
@@ -1589,7 +1589,7 @@ function h144g05SliceIndexExpr (go: any, sliceNode: any, keyNode: any, planCache
     }
     if ((k.kind === SyntaxKind.BinaryExpression) && ((k.operatorToken?.kind === SyntaxKind.PlusToken) || (k.operatorToken?.kind === SyntaxKind.MinusToken))
         && goWorkerIsIdent(k.left) && (k.right?.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(k.right.text))) {
-        const t = (planCache !== undefined) ? h144g05IdentType(go, k.left, planCache) : (go.goDeclaredTypeOfIdentifier?.(k.left) ?? go.goPrintedArgType?.(k.left));
+        const t = (planCache !== undefined) ? identType(go, k.left, planCache) : (go.goDeclaredTypeOfIdentifier?.(k.left) ?? go.goPrintedArgType?.(k.left));
         const op = (k.operatorToken.kind === SyntaxKind.PlusToken) ? '+' : '-';
         const printed = `${go.printNode(k.left, 0).trim()}${op}${String(k.right.text)}`;
         if (printed.includes('\n')) { return undefined; }
@@ -1599,7 +1599,7 @@ function h144g05SliceIndexExpr (go: any, sliceNode: any, keyNode: any, planCache
     return undefined;
 }
 
-function h144g05IsEndpointCall (go: any, node: any): boolean {
+function isEndpointCall (go: any, node: any): boolean {
     const u = goWorkerUnwrap(node);
     if (!goWorkerIsThisCall(u)) { return false; }
     if (go.goAwaitedCallIsImplicitEndpoint?.(u) || go.goAwaitedCallIsRequestStub?.(u)) { return true; }
@@ -1607,14 +1607,14 @@ function h144g05IsEndpointCall (go: any, node: any): boolean {
     return GO_WORKER_ENDPOINT_METHODS.has(m);
 }
 
-function h144g05IsPromiseAllOfEndpoints (go: any, awaited: any): boolean {
+function isPromiseAllOfEndpoints (go: any, awaited: any): boolean {
     if ((awaited?.kind !== SyntaxKind.CallExpression) || (awaited.arguments?.length !== 1)) { return false; }
     const expr = awaited.expression;
     if ((expr?.kind !== SyntaxKind.PropertyAccessExpression) || (expr.expression?.kind !== SyntaxKind.Identifier)
         || (expr.expression.text !== 'Promise') || (expr.name?.text !== 'all')) { return false; }
     const arg = goWorkerUnwrap(awaited.arguments[0]);
     if (arg?.kind === SyntaxKind.ArrayLiteralExpression) {
-        return (arg.elements.length > 0) && arg.elements.every((el: any) => h144g05IsEndpointCall(go, el));
+        return (arg.elements.length > 0) && arg.elements.every((el: any) => isEndpointCall(go, el));
     }
     if (!goWorkerIsIdent(arg)) { return false; }
     const decl = go.goSymbolValueDecl(arg);
@@ -1627,7 +1627,7 @@ function h144g05IsPromiseAllOfEndpoints (go: any, awaited: any): boolean {
         const p = n.parent;
         if ((p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n) && (p.name?.text === 'push')
             && (p.parent?.kind === SyntaxKind.CallExpression) && (p.parent.expression === p) && (p.parent.arguments?.length === 1)) {
-            if (!h144g05IsEndpointCall(go, p.parent.arguments[0])) { return false; }
+            if (!isEndpointCall(go, p.parent.arguments[0])) { return false; }
             pushed += 1;
             continue;
         }
@@ -1636,18 +1636,18 @@ function h144g05IsPromiseAllOfEndpoints (go: any, awaited: any): boolean {
     return pushed > 0;
 }
 
-function h144g05NodeIsJsonOrigin (go: any, node: any, planCache: WeakMap<any, any>, depth = 0): boolean {
+function nodeIsJsonOrigin (go: any, node: any, planCache: WeakMap<any, any>, depth = 0): boolean {
     if ((node === undefined) || (depth > 5)) { return false; }
     const u = goWorkerUnwrap(node);
     if (u === undefined) { return false; }
     if ((u.kind === SyntaxKind.ElementAccessExpression) && (u.argumentExpression?.kind === SyntaxKind.StringLiteral)
-        && (u.argumentExpression.text === 'info') && h144g05ExprIsProvenMap(go, u.expression, planCache)) {
+        && (u.argumentExpression.text === 'info') && exprIsProvenMap(go, u.expression, planCache)) {
         return true;
     }
     if (goWorkerIsThisCall(u)) {
         const m = String(u.expression.name?.text ?? '');
         if (GO_WORKER_JSON_ORIGIN_READERS.has(m) && (u.arguments?.length >= 1)) {
-            return h144g05NodeIsJsonOrigin(go, u.arguments[0], planCache, depth + 1);
+            return nodeIsJsonOrigin(go, u.arguments[0], planCache, depth + 1);
         }
     }
     if (!goWorkerIsIdent(u)) { return false; }
@@ -1659,25 +1659,25 @@ function h144g05NodeIsJsonOrigin (go: any, node: any, planCache: WeakMap<any, an
         if ((/^(?:handle|parse)[A-Z]/.test(fnName) && GO_WORKER_JSON_ORIGIN_PARAMS.has(pName))
             || ((fnName === 'insertMissingCandles') && (pName === 'candles'))
             || ((fnName === 'handleListMessage') && (pName === 'message'))) {
-            return h144g05LocalHasNoMutation(go, symDecl);
+            return localHasNoMutation(go, symDecl);
         }
         return false;
     }
     if (symDecl?.kind === SyntaxKind.VariableDeclaration) {
         const scope = go.goEnclosingFunction(symDecl);
         const init = goWorkerUnwrap(symDecl.initializer);
-        if (h144g05LocalHasNoMutation(go, symDecl)) {
+        if (localHasNoMutation(go, symDecl)) {
             if (init?.kind === SyntaxKind.AwaitExpression) {
                 const awaited = goWorkerUnwrap(init.expression);
-                if (h144g05IsEndpointCall(go, awaited) || h144g05IsPromiseAllOfEndpoints(go, awaited)) { return true; }
+                if (isEndpointCall(go, awaited) || isPromiseAllOfEndpoints(go, awaited)) { return true; }
             }
             if (goWorkerIsThisCall(init)) {
                 const m = String(init.expression.name?.text ?? '');
                 if (GO_WORKER_JSON_ORIGIN_READERS.has(m) && (init.arguments?.length >= 1)) {
-                    return h144g05NodeIsJsonOrigin(go, init.arguments[0], planCache, depth + 1);
+                    return nodeIsJsonOrigin(go, init.arguments[0], planCache, depth + 1);
                 }
             }
-            if ((init?.kind === SyntaxKind.ElementAccessExpression) && h144g05NodeIsJsonOrigin(go, init.expression, planCache, depth + 1)) { return true; }
+            if ((init?.kind === SyntaxKind.ElementAccessExpression) && nodeIsJsonOrigin(go, init.expression, planCache, depth + 1)) { return true; }
         } else if ((scope !== undefined) && ((init === undefined) || goWorkerIsNil(init))) {
             const name = String(symDecl.name?.text ?? '');
             let writes = 0;
@@ -1689,7 +1689,7 @@ function h144g05NodeIsJsonOrigin (go: any, node: any, planCache: WeakMap<any, an
                 if ((p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n) && (p.name?.text === 'push')) { allEndpoint = false; break; }
                 if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)) {
                     const r = goWorkerUnwrap(p.right);
-                    if ((r?.kind === SyntaxKind.AwaitExpression) && (h144g05IsEndpointCall(go, r.expression) || h144g05IsPromiseAllOfEndpoints(go, r.expression))) {
+                    if ((r?.kind === SyntaxKind.AwaitExpression) && (isEndpointCall(go, r.expression) || isPromiseAllOfEndpoints(go, r.expression))) {
                         writes += 1;
                     } else {
                         allEndpoint = false;
@@ -1703,18 +1703,18 @@ function h144g05NodeIsJsonOrigin (go: any, node: any, planCache: WeakMap<any, an
     return false;
 }
 
-function h144g05IsLiteralMapOfAnySlices (go: any, node: any): boolean {
+function isLiteralMapOfAnySlices (go: any, node: any): boolean {
     const u = goWorkerUnwrap(node);
     if (!goWorkerIsIdent(u)) { return false; }
     const d = go.goSymbolValueDecl(u);
-    if ((d?.kind !== SyntaxKind.VariableDeclaration) || !h144g05LocalHasNoMutation(go, d)) { return false; }
+    if ((d?.kind !== SyntaxKind.VariableDeclaration) || !localHasNoMutation(go, d)) { return false; }
     const init = goWorkerUnwrap(d.initializer);
     if ((init?.kind !== SyntaxKind.ObjectLiteralExpression) || ((init.properties?.length ?? 0) === 0)) { return false; }
     return init.properties.every((prop: any) => (prop.kind === SyntaxKind.PropertyAssignment)
         && (goWorkerUnwrap(prop.initializer)?.kind === SyntaxKind.ArrayLiteralExpression));
 }
 
-function h144g05IsNilSafeDictUse (go: any, n: any, parent: any, name: string, scope: any, allowInfoProp: boolean, planCache?: WeakMap<any, any>): boolean {
+function isNilSafeDictUse (go: any, n: any, parent: any, name: string, scope: any, allowInfoProp: boolean, planCache?: WeakMap<any, any>): boolean {
     if (go.goIsNilComparisonOperand(n, parent)) { return true; }
     if ((parent?.kind === SyntaxKind.CallExpression) && (parent.arguments?.includes(n)) && (parent.expression !== n)) {
         if (goWorkerIsThisCall(parent)) {
@@ -1732,22 +1732,22 @@ function h144g05IsNilSafeDictUse (go: any, n: any, parent: any, name: string, sc
             return true;
         }
     }
-    if (h144g05GuardedNonNil(go, n, name, planCache)) { return true; }
+    if (guardedNonNil(go, n, name, planCache)) { return true; }
     if ((parent?.kind === SyntaxKind.ConditionalExpression)
-        && (((parent.whenFalse === n) && h144g05TestsNil(go, parent.condition, name))
-            || ((parent.whenTrue === n) && h144g05TestsNonNil(go, parent.condition, name)))) {
+        && (((parent.whenFalse === n) && testsNil(go, parent.condition, name))
+            || ((parent.whenTrue === n) && testsNonNil(go, parent.condition, name)))) {
         return true;
     }
     if (allowInfoProp && (parent?.kind === SyntaxKind.PropertyAssignment) && (parent.initializer === n)) {
         if ((parent.name?.kind === SyntaxKind.StringLiteral) && (parent.name.text === 'info')) { return true; }
     }
     if ((parent?.kind === SyntaxKind.VariableDeclaration) && (parent.initializer === n) && goWorkerIsIdent(parent.name)) {
-        const aUses = h144g05BlockIdents(go, scope, parent, parent.name.text);
+        const aUses = blockIdents(go, scope, parent, parent.name.text);
         const aOk = (aUses.length > 0) && aUses.every((an: any) => {
             const ap = an.parent;
             if ((ap?.kind === SyntaxKind.BinaryExpression) && (ap.left === an) && (ap.operatorToken?.kind === SyntaxKind.EqualsToken)) {
                 const r = goWorkerUnwrap(ap.right);
-                return h144g05IsFreshMapExpr(r) || (goWorkerIsThisCall(r) && (r.expression.name?.text === 'safeDict'));
+                return isFreshMapExpr(r) || (goWorkerIsThisCall(r) && (r.expression.name?.text === 'safeDict'));
             }
             return (ap?.kind === SyntaxKind.CallExpression) && (ap.arguments?.[0] === an) && goWorkerIsThisCall(ap) && /^safe[A-Z]/.test(String(ap.expression.name?.text ?? ''));
         });
@@ -1757,7 +1757,7 @@ function h144g05IsNilSafeDictUse (go: any, n: any, parent: any, name: string, sc
         && (parent.right === n) && goWorkerIsIdent(parent.left)) {
         const tDecl = go.goSymbolValueDecl(parent.left);
         if ((tDecl?.kind === SyntaxKind.VariableDeclaration) && goWorkerIsIdent(tDecl.name)) {
-            const tUses = h144g05BlockIdents(go, scope, tDecl, tDecl.name.text);
+            const tUses = blockIdents(go, scope, tDecl, tDecl.name.text);
             const tOk = tUses.every((tn: any) => {
                 const tp = tn.parent;
                 if ((tp?.kind === SyntaxKind.BinaryExpression) && (tp.left === tn) && (tp.operatorToken?.kind === SyntaxKind.EqualsToken)) { return true; }
@@ -1769,7 +1769,7 @@ function h144g05IsNilSafeDictUse (go: any, n: any, parent: any, name: string, sc
     return false;
 }
 
-function h144g05IsNilSafeListUse (go: any, n: any, parent: any, name: string): boolean {
+function isNilSafeListUse (go: any, n: any, parent: any, name: string): boolean {
     if (go.goIsNilComparisonOperand(n, parent)) { return true; }
     if ((parent?.kind === SyntaxKind.PropertyAccessExpression) && (parent.expression === n) && (parent.name?.text === 'length')) { return true; }
     if ((parent?.kind === SyntaxKind.ElementAccessExpression) && (parent.expression === n) && !go.isGoElementAccessAssignmentTarget(parent)) { return true; }
@@ -1777,14 +1777,14 @@ function h144g05IsNilSafeListUse (go: any, n: any, parent: any, name: string): b
         const m = String(parent.expression.name?.text ?? '');
         if (/^(?:safe[A-Z]|parse[A-Z]|filterBy)/.test(m) || GO_WORKER_NIL_SAFE_LIST_METHODS.has(m)) { return true; }
     }
-    if (h144g05GuardedNonNil(go, n, name)) { return true; }
+    if (guardedNonNil(go, n, name)) { return true; }
     return false;
 }
 
-function h144g05NextStmtFillsNilDict (declaration: any, name: string): any { return goWorkerNextStmtFillsNil (declaration, name, h144g05IsFreshMapExpr); }
-function h144g05NextStmtFillsNilList (declaration: any, name: string): any { return goWorkerNextStmtFillsNil (declaration, name, (rhs) => goWorkerUnwrap (rhs)?.kind === SyntaxKind.ArrayLiteralExpression); }
+function nextStmtFillsNilDict (declaration: any, name: string): any { return goWorkerNextStmtFillsNil (declaration, name, isFreshMapExpr); }
+function nextStmtFillsNilList (declaration: any, name: string): any { return goWorkerNextStmtFillsNil (declaration, name, (rhs) => goWorkerUnwrap (rhs)?.kind === SyntaxKind.ArrayLiteralExpression); }
 
-function h144g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
+function safeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
     const call = goWorkerUnwrap(expr);
     if (!goWorkerIsThisCall(call)) { return undefined; }
     const m = String(call.expression.name?.text ?? '');
@@ -1797,19 +1797,19 @@ function h144g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     let defKind: 'none' | 'empty' | 'mapIdent' | 'mapIdentNonNil' | 'baseField' | 'selfAny' = 'none';
     let defText = '';
     if (dNode !== undefined) {
-        const dField = h144g05BaseMapField(go, dNode);
+        const dField = baseMapField(go, dNode);
         if (goWorkerIsEmptyObjLit(dNode)) {
             defKind = 'empty';
             defText = 'map[string]any{}';
         } else if (dField !== undefined) {
             defKind = 'baseField';
             defText = dField;
-        } else if (goWorkerIsIdent(dNode) && h144g05ExprIsProvenMap(go, dNode, planCache)) {
-            defKind = h144g05ExprIsNeverNilMap(go, dNode) ? 'mapIdentNonNil' : 'mapIdent';
+        } else if (goWorkerIsIdent(dNode) && exprIsProvenMap(go, dNode, planCache)) {
+            defKind = exprIsNeverNilMap(go, dNode) ? 'mapIdentNonNil' : 'mapIdent';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
         } else if ((m === 'safeDict') && goWorkerIsIdent(dNode) && goWorkerIsIdent(cNode) && (dNode.text === cNode.text)
-            && h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
+            && isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
             defKind = 'selfAny';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
@@ -1819,8 +1819,8 @@ function h144g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     }
     if (m === 'safeDictN') {
         if (defKind === 'selfAny') { return undefined; }
-        const fieldText = h144g05BaseMapField(go, cNode);
-        const isMap = (fieldText !== undefined) || (goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache));
+        const fieldText = baseMapField(go, cNode);
+        const isMap = (fieldText !== undefined) || (goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache));
         if (!isMap || (kNode?.kind !== SyntaxKind.ArrayLiteralExpression) || ((kNode.elements?.length ?? 0) < 1)) { return undefined; }
         const keys: string[] = [];
         for (const el of kNode.elements) {
@@ -1830,60 +1830,60 @@ function h144g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>):
         }
         const cText = fieldText ?? go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeDictN', 'goType': H144G05_MAP_TYPE, 'containerText': cText, keys, defKind, defText };
+        return { 'kind': 'safeDictN', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': cText, keys, defKind, defText };
     }
     if (goWorkerIsThisCall(cNode) && (cNode.expression.name?.text === 'safeList') && ((cNode.arguments?.length === 2) || (cNode.arguments?.length === 3))
         && (kNode?.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(kNode.text))) {
         if (defKind === 'selfAny') { return undefined; }
         const innerC = goWorkerUnwrap(cNode.arguments[0]);
-        const innerK = h144g05KeyKind(go, cNode.arguments[1], planCache);
-        const innerField = h144g05BaseMapField(go, innerC);
-        if ((innerK !== undefined) && ((innerField !== undefined) || (goWorkerIsIdent(innerC) && h144g05ExprIsProvenMap(go, innerC, planCache)))) {
+        const innerK = keyKind(go, cNode.arguments[1], planCache);
+        const innerField = baseMapField(go, innerC);
+        if ((innerK !== undefined) && ((innerField !== undefined) || (goWorkerIsIdent(innerC) && exprIsProvenMap(go, innerC, planCache)))) {
             const innerCText = innerField ?? go.printNode(innerC, 0).trim();
             if (!innerCText.includes('\n')) {
-                return { 'kind': 'safeDictNestedList0', 'goType': H144G05_MAP_TYPE, 'containerText': innerCText, 'key': innerK, 'idx': String(kNode.text), defKind, defText };
+                return { 'kind': 'safeDictNestedList0', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': innerCText, 'key': innerK, 'idx': String(kNode.text), defKind, defText };
             }
         }
     }
     if (goWorkerIsThisCall(cNode) && (cNode.expression.name?.text === 'safeDict') && ((cNode.arguments?.length === 2) || (cNode.arguments?.length === 3))) {
         if (defKind === 'selfAny') { return undefined; }
         const innerC = goWorkerUnwrap(cNode.arguments[0]);
-        const innerK = h144g05KeyKind(go, cNode.arguments[1], planCache);
-        const outerK = h144g05KeyKind(go, kNode, planCache);
-        const innerField = h144g05BaseMapField(go, innerC);
-        if ((innerK !== undefined) && (outerK !== undefined) && ((innerField !== undefined) || (goWorkerIsIdent(innerC) && h144g05ExprIsProvenMap(go, innerC, planCache)))) {
+        const innerK = keyKind(go, cNode.arguments[1], planCache);
+        const outerK = keyKind(go, kNode, planCache);
+        const innerField = baseMapField(go, innerC);
+        if ((innerK !== undefined) && (outerK !== undefined) && ((innerField !== undefined) || (goWorkerIsIdent(innerC) && exprIsProvenMap(go, innerC, planCache)))) {
             const innerCText = innerField ?? go.printNode(innerC, 0).trim();
             if (!innerCText.includes('\n')) {
-                return { 'kind': 'safeDictNestedDict', 'goType': H144G05_MAP_TYPE, 'containerText': innerCText, 'innerKey': innerK, 'outerKey': outerK, defKind, defText };
+                return { 'kind': 'safeDictNestedDict', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': innerCText, 'innerKey': innerK, 'outerKey': outerK, defKind, defText };
             }
         }
     }
-    const fieldText = h144g05BaseMapField(go, cNode);
-    if ((defKind !== 'selfAny') && ((fieldText !== undefined) || (goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache)))) {
-        const key = h144g05KeyKind(go, kNode, planCache);
+    const fieldText = baseMapField(go, cNode);
+    if ((defKind !== 'selfAny') && ((fieldText !== undefined) || (goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache)))) {
+        const key = keyKind(go, kNode, planCache);
         if (key === undefined) { return undefined; }
         const cText = fieldText ?? go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeDictMap', 'goType': H144G05_MAP_TYPE, 'containerText': cText, key, defKind, defText };
+        return { 'kind': 'safeDictMap', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': cText, key, defKind, defText };
     }
-    if (h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
-        const key = h144g05KeyKind(go, kNode, planCache);
+    if (isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
+        const key = keyKind(go, kNode, planCache);
         if (key === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeDictMapAny', 'goType': H144G05_MAP_TYPE, 'containerText': cText, key, defKind, defText };
+        return { 'kind': 'safeDictMapAny', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': cText, key, defKind, defText };
     }
-    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && h144g05ExprIsProvenSlice(go, cNode, planCache)) {
-        const idx = h144g05SliceIndexExpr(go, cNode, kNode, planCache);
+    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && exprIsProvenSlice(go, cNode, planCache)) {
+        const idx = sliceIndexExpr(go, cNode, kNode, planCache);
         if (idx === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeDictSlice', 'goType': H144G05_MAP_TYPE, 'containerText': cText, idx, defKind, defText };
+        return { 'kind': 'safeDictSlice', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': cText, idx, defKind, defText };
     }
     return undefined;
 }
 
-function h144g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
+function safeListSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
     const call = goWorkerUnwrap(expr);
     if (!goWorkerIsThisCall(call)) { return undefined; }
     const m = String(call.expression.name?.text ?? '');
@@ -1892,8 +1892,8 @@ function h144g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     if (m === 'safeList2') {
         if ((argc !== 3) && (argc !== 4)) { return undefined; }
         const cNode = goWorkerUnwrap(call.arguments[0]);
-        const k1 = h144g05KeyKind(go, call.arguments[1], planCache);
-        const k2 = h144g05KeyKind(go, call.arguments[2], planCache);
+        const k1 = keyKind(go, call.arguments[1], planCache);
+        const k2 = keyKind(go, call.arguments[2], planCache);
         const dNode = (argc === 4) ? goWorkerUnwrap(call.arguments[3]) : undefined;
         let defKind: 'none' | 'empty' = 'none';
         if (dNode !== undefined) {
@@ -1901,10 +1901,10 @@ function h144g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
             defKind = 'empty';
         }
         if ((k1 === undefined) || (k2 === undefined)) { return undefined; }
-        if (h144g05IsLiteralMapOfAnySlices(go, cNode) || (goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache))) {
+        if (isLiteralMapOfAnySlices(go, cNode) || (goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache))) {
             const cText = go.printNode(cNode, 0).trim();
             if (cText.includes('\n')) { return undefined; }
-            return { 'kind': 'safeList2Map', 'goType': H144G05_LIST_TYPE, 'containerText': cText, k1, k2, defKind };
+            return { 'kind': 'safeList2Map', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': cText, k1, k2, defKind };
         }
         return undefined;
     }
@@ -1918,7 +1918,7 @@ function h144g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
         if (goWorkerIsEmptyArrLit(dNode)) {
             defKind = 'empty';
             defText = '[]any{}';
-        } else if (goWorkerIsIdent(dNode) && h144g05ExprIsProvenSlice(go, dNode, planCache)) {
+        } else if (goWorkerIsIdent(dNode) && exprIsProvenSlice(go, dNode, planCache)) {
             defKind = 'sliceIdent';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
@@ -1927,7 +1927,7 @@ function h144g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
         }
     }
     if (m === 'safeListN') {
-        if (!goWorkerIsIdent(cNode) || !h144g05ExprIsProvenMap(go, cNode, planCache) || !h144g05NodeIsJsonOrigin(go, cNode, planCache)) { return undefined; }
+        if (!goWorkerIsIdent(cNode) || !exprIsProvenMap(go, cNode, planCache) || !nodeIsJsonOrigin(go, cNode, planCache)) { return undefined; }
         if ((kNode?.kind !== SyntaxKind.ArrayLiteralExpression) || ((kNode.elements?.length ?? 0) < 1)) { return undefined; }
         const keys: string[] = [];
         for (const el of kNode.elements) {
@@ -1937,60 +1937,60 @@ function h144g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
         }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeListN', 'goType': H144G05_LIST_TYPE, 'containerText': cText, keys, defKind, defText };
+        return { 'kind': 'safeListN', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': cText, keys, defKind, defText };
     }
     if (goWorkerIsThisCall(cNode) && (cNode.expression.name?.text === 'safeDict') && ((cNode.arguments?.length === 2) || (cNode.arguments?.length === 3))) {
         const innerC = goWorkerUnwrap(cNode.arguments[0]);
-        const innerK = h144g05KeyKind(go, cNode.arguments[1], planCache);
-        const outerK = h144g05KeyKind(go, kNode, planCache);
+        const innerK = keyKind(go, cNode.arguments[1], planCache);
+        const outerK = keyKind(go, kNode, planCache);
         if ((innerK !== undefined) && (outerK !== undefined) && goWorkerIsIdent(innerC)
-            && h144g05ExprIsProvenMap(go, innerC, planCache) && h144g05NodeIsJsonOrigin(go, innerC, planCache)) {
+            && exprIsProvenMap(go, innerC, planCache) && nodeIsJsonOrigin(go, innerC, planCache)) {
             const innerCText = go.printNode(innerC, 0).trim();
             if (!innerCText.includes('\n')) {
-                return { 'kind': 'safeListNestedDict', 'goType': H144G05_LIST_TYPE, 'containerText': innerCText, 'innerKey': innerK, 'outerKey': outerK, defKind, defText };
+                return { 'kind': 'safeListNestedDict', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': innerCText, 'innerKey': innerK, 'outerKey': outerK, defKind, defText };
             }
         }
     }
     if ((cNode?.kind === SyntaxKind.ElementAccessExpression) && (cNode.argumentExpression?.kind === SyntaxKind.StringLiteral)
-        && (cNode.argumentExpression.text === 'info') && goWorkerIsIdent(cNode.expression) && h144g05ExprIsProvenMap(go, cNode.expression, planCache)) {
-        const key = h144g05KeyKind(go, kNode, planCache);
+        && (cNode.argumentExpression.text === 'info') && goWorkerIsIdent(cNode.expression) && exprIsProvenMap(go, cNode.expression, planCache)) {
+        const key = keyKind(go, kNode, planCache);
         if (key !== undefined) {
             const baseText = go.printNode(cNode.expression, 0).trim();
             if (!baseText.includes('\n')) {
-                return { 'kind': 'safeListNestedDict', 'goType': H144G05_LIST_TYPE, 'containerText': baseText, 'innerKey': { 'kind': 'lit', 'text': '"info"' }, 'outerKey': key, defKind, defText };
+                return { 'kind': 'safeListNestedDict', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': baseText, 'innerKey': { 'kind': 'lit', 'text': '"info"' }, 'outerKey': key, defKind, defText };
             }
         }
     }
-    if (goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache) && (kNode?.kind === SyntaxKind.StringLiteral)
+    if (goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache) && (kNode?.kind === SyntaxKind.StringLiteral)
         && (kNode.text === 'fees') && (cNode.text === 'order') && (defKind === 'none')) {
         const cText = go.printNode(cNode, 0).trim();
-        return { 'kind': 'safeListMap', 'goType': H144G05_LIST_TYPE, 'containerText': cText, 'key': { 'kind': 'lit', 'text': '"fees"' }, defKind, defText };
+        return { 'kind': 'safeListMap', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': cText, 'key': { 'kind': 'lit', 'text': '"fees"' }, defKind, defText };
     }
-    if (goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
-        const key = h144g05KeyKind(go, kNode, planCache);
+    if (goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
+        const key = keyKind(go, kNode, planCache);
         if (key === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeListMap', 'goType': H144G05_LIST_TYPE, 'containerText': cText, key, defKind, defText };
+        return { 'kind': 'safeListMap', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': cText, key, defKind, defText };
     }
-    if (h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
-        const key = h144g05KeyKind(go, kNode, planCache);
+    if (isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
+        const key = keyKind(go, kNode, planCache);
         if (key === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeListMapAny', 'goType': H144G05_LIST_TYPE, 'containerText': cText, key, defKind, defText };
+        return { 'kind': 'safeListMapAny', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': cText, key, defKind, defText };
     }
-    if (goWorkerIsIdent(cNode) && h144g05ExprIsProvenSlice(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
-        const idx = h144g05SliceIndexExpr(go, cNode, kNode, planCache);
+    if (goWorkerIsIdent(cNode) && exprIsProvenSlice(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
+        const idx = sliceIndexExpr(go, cNode, kNode, planCache);
         if (idx === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'safeListSlice', 'goType': H144G05_LIST_TYPE, 'containerText': cText, idx, defKind, defText };
+        return { 'kind': 'safeListSlice', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': cText, idx, defKind, defText };
     }
     return undefined;
 }
 
-function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string, declare: boolean, scope: any): string {
+function formatExtRead (go: any, spec: any, varName: string, ind: string, declare: boolean, scope: any): string {
     const inner = ind + go.getIden(1);
     const inner2 = inner + go.getIden(1);
     const avoid = scope ? scope.getText() : '';
@@ -1998,9 +1998,9 @@ function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string,
         const condText = go.printNode(spec.condNode, 0).trim();
         return [
             `${ind}if ${condText} {`,
-            h144g05FormatExtRead(go, spec.trueSpec, varName, inner, false, scope),
+            formatExtRead(go, spec.trueSpec, varName, inner, false, scope),
             `${ind}} else {`,
-            h144g05FormatExtRead(go, spec.falseSpec, varName, inner, false, scope),
+            formatExtRead(go, spec.falseSpec, varName, inner, false, scope),
             `${ind}}`,
         ].join('\n');
     }
@@ -2008,7 +2008,7 @@ function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string,
         const nextVar = goWorkerFreshName(`${varName}Next`, avoid, varName);
         const noDefSpec = { ...spec, 'defKind': 'none', 'defText': '' };
         return [
-            h144g05FormatExtRead(go, noDefSpec, nextVar, ind, true, scope),
+            formatExtRead(go, noDefSpec, nextVar, ind, true, scope),
             `${ind}if ${nextVar} != nil {`,
             `${inner}${varName} = ${nextVar}`,
             `${ind}}`,
@@ -2072,7 +2072,7 @@ function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string,
         goWorkerEmitSliceRead(lines, spec.containerText, spec.idx, varName, castType, ind, go.getIden(1));
     }
     if (spec.defKind === 'empty') {
-        const emptyLit = (castType === H144G05_MAP_TYPE) ? 'map[string]any{}' : '[]any{}';
+        const emptyLit = (castType === GO_CONTAINER_SUM_MAP_TYPE) ? 'map[string]any{}' : '[]any{}';
         lines.push(`${ind}if ${varName} == nil {`);
         lines.push(`${inner}${varName} = ${emptyLit}`);
         lines.push(`${ind}}`);
@@ -2084,8 +2084,8 @@ function h144g05FormatExtRead (go: any, spec: any, varName: string, ind: string,
     return lines.join('\n');
 }
 
-export function installH144G05 (goTranspiler: any): void {
-    if ((goTranspiler === undefined) || !goWorkerInstallOnce(goTranspiler, '__h144g05Installed')) { return; }
+export function installCcxtGoContainerAndSumLocals (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || !installOnce(goTranspiler, '_goContainerAndSumLocalsInstalled')) { return; }
     const planCache = new WeakMap<any, any>();
     const methodMapCache = new WeakMap<any, any>();
     const nilBoolDecls = new WeakSet<any>();
@@ -2115,7 +2115,7 @@ export function installH144G05 (goTranspiler: any): void {
         const init = goWorkerUnwrap(declaration.initializer);
 
         if (init?.kind === SyntaxKind.ObjectLiteralExpression) {
-            const mPlan = h144g05MethodMapPlan(go, declaration, methodMapCache, planCache);
+            const mPlan = methodMapPlan(go, declaration, methodMapCache, planCache);
             return (mPlan !== undefined) ? recordPlan(go, declaration, mPlan) : undefined;
         }
 
@@ -2124,7 +2124,7 @@ export function installH144G05 (goTranspiler: any): void {
             && (init.expression.expression?.kind === SyntaxKind.Identifier) && (init.expression.expression.text === 'Object')
             && (init.expression.name?.text === 'keys') && goWorkerIsIdent(init.arguments[0])) {
             const mapDecl = go.goSymbolValueDecl(init.arguments[0]);
-            const mPlan = (mapDecl !== undefined) ? h144g05MethodMapPlan(go, mapDecl, methodMapCache, planCache) : undefined;
+            const mPlan = (mapDecl !== undefined) ? methodMapPlan(go, mapDecl, methodMapCache, planCache) : undefined;
             if (mPlan?.objKeysDecls?.has(declaration)) {
                 return recordPlan(go, declaration, { 'kind': 'methodMapKeys', 'goType': '[]string', 'mapName': mPlan.mapName });
             }
@@ -2133,7 +2133,7 @@ export function installH144G05 (goTranspiler: any): void {
 
         if ((init?.kind === SyntaxKind.ElementAccessExpression) && goWorkerIsIdent(init.expression)) {
             const mapDecl = go.goSymbolValueDecl(init.expression);
-            const mPlan = (mapDecl !== undefined) ? h144g05MethodMapPlan(go, mapDecl, methodMapCache, planCache) : undefined;
+            const mPlan = (mapDecl !== undefined) ? methodMapPlan(go, mapDecl, methodMapCache, planCache) : undefined;
             const lInfo = mPlan?.lookupDecls?.get(declaration);
             if (lInfo !== undefined) {
                 const plan = { ...lInfo, 'kind': 'methodMapLookup', 'goType': lInfo.fnType };
@@ -2147,35 +2147,35 @@ export function installH144G05 (goTranspiler: any): void {
         const callee = String(init.expression.name?.text ?? '');
 
         if ((callee === 'sum') && ((init.arguments?.length ?? 0) >= 1) && !init.arguments.some((a: any) => a.kind === SyntaxKind.SpreadElement)) {
-            if (!h144g05BindingIsDistinct(go, scope, declaration, name)) { return undefined; }
-            const uses = h144g05BlockIdents(go, scope, declaration, name);
-            if (uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n) || !h144g05SumUseIsSafe(go, n, n.parent))) {
+            if (!bindingIsDistinct(go, scope, declaration, name)) { return undefined; }
+            const uses = blockIdents(go, scope, declaration, name);
+            if (uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n) || !sumUseIsSafe(go, n, n.parent))) {
                 return undefined;
             }
             const intConsumer = uses.some((n: any) => (n.parent?.kind === SyntaxKind.CallExpression)
                 && goWorkerIsThisCall(n.parent) && (n.parent.expression.name?.text === 'intToBase16'));
-            const allInt = intConsumer || init.arguments.every((a: any) => h144g05IsIntSumArg(go, a));
+            const allInt = intConsumer || init.arguments.every((a: any) => isIntSumArg(go, a));
             const goType = allInt ? '*int64' : '*float64';
             const twin = allInt ? 'SumInt64' : 'SumFloat64';
             if (go.goTypeNameIsShadowed(scope, goType)) { return undefined; }
             return recordPlan(go, declaration, { 'kind': 'sum', goType, twin });
         }
 
-        if (h144g05ClientIsInterfaceFrame(declaration) && ((callee === 'safeValue') || (callee === 'safeDict') || (callee === 'safeDict2'))) {
-            const table = h144g05ClientSubscriptions(go, init.arguments?.[0]);
+        if (clientIsInterfaceFrame(declaration) && ((callee === 'safeValue') || (callee === 'safeDict') || (callee === 'safeDict2'))) {
+            const table = clientSubscriptions(go, init.arguments?.[0]);
             if (table !== undefined) {
-                if (!h144g05BindingIsDistinct(go, scope, declaration, name)) { return undefined; }
-                const uses = h144g05BlockIdents(go, scope, declaration, name);
+                if (!bindingIsDistinct(go, scope, declaration, name)) { return undefined; }
+                const uses = blockIdents(go, scope, declaration, name);
                 if ((callee === 'safeValue') && (init.arguments.length === 2) && !go.goTypeNameIsShadowed(scope, '*Future')) {
                     let sawFutureOp = false;
                     const okFuture = uses.every((n: any) => {
                         const p = n.parent;
                         if (go.goIsNilComparisonOperand(n, p)) { return true; }
-                        if (h144g05IsClientSubAssign(go, n, p)) { return true; }
+                        if (isClientSubAssign(go, n, p)) { return true; }
                         if ((p?.kind === SyntaxKind.AwaitExpression) && (p.expression === n)) { sawFutureOp = true; return true; }
-                        if (h144g05IsFutureCall(n, p)) { sawFutureOp = true; return true; }
+                        if (isFutureCall(n, p)) { sawFutureOp = true; return true; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
-                            && h144g05IsReusableFutureCall(p.right)) { sawFutureOp = true; return true; }
+                            && isReusableFutureCall(p.right)) { sawFutureOp = true; return true; }
                         return false;
                     });
                     if (okFuture && sawFutureOp) {
@@ -2183,22 +2183,22 @@ export function installH144G05 (goTranspiler: any): void {
                         return recordPlan(go, declaration, { 'kind': 'subFuture', 'goType': '*Future', table, 'keyNode': init.arguments[1] });
                     }
                 }
-                if (!go.goTypeNameIsShadowed(scope, H144G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)) {
+                if (!go.goTypeNameIsShadowed(scope, GO_CONTAINER_SUM_MAP_TYPE) && !hasInOpBlob(go, scope, name)) {
                     const rebinds = new Map<any, any>();
                     let hasDictSignal = (callee === 'safeDict') || (callee === 'safeDict2');
                     const okDict = uses.every((n: any) => {
                         const p = n.parent;
                         if (go.goIsNilComparisonOperand(n, p)) { return true; }
-                        if (h144g05IsClientSubAssign(go, n, p)) { return true; }
+                        if (isClientSubAssign(go, n, p)) { return true; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)) {
                             const r = goWorkerUnwrap(p.right);
                             if (goWorkerIsThisCall(r) && (r.expression.name?.text === 'safeDict') && (r.arguments?.length === 2)
-                                && (h144g05ClientSubscriptions(go, r.arguments[0]) !== undefined)) {
-                                rebinds.set(p, { 'table': h144g05ClientSubscriptions(go, r.arguments[0]), 'keyNode': r.arguments[1] });
+                                && (clientSubscriptions(go, r.arguments[0]) !== undefined)) {
+                                rebinds.set(p, { 'table': clientSubscriptions(go, r.arguments[0]), 'keyNode': r.arguments[1] });
                                 hasDictSignal = true;
                                 return true;
                             }
-                            if (h144g05IsFreshMapExpr(r) || h144g05ExprIsProvenMap(go, r, planCache)) {
+                            if (isFreshMapExpr(r) || exprIsProvenMap(go, r, planCache)) {
                                 hasDictSignal = true;
                                 return true;
                             }
@@ -2217,20 +2217,20 @@ export function installH144G05 (goTranspiler: any): void {
                         }
                         if ((p?.kind === SyntaxKind.CallExpression) && (p.arguments?.includes(n)) && (p.expression !== n)
                             && (p.expression?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression.name?.text === 'resolve')
-                            && h144g05GuardedNonNil(go, n, name, planCache)) {
+                            && guardedNonNil(go, n, name, planCache)) {
                             return true;
                         }
-                        if ((p?.kind === SyntaxKind.ReturnStatement) && (p.expression === n) && h144g05GuardedNonNil(go, n, name, planCache)) {
+                        if ((p?.kind === SyntaxKind.ReturnStatement) && (p.expression === n) && guardedNonNil(go, n, name, planCache)) {
                             return true;
                         }
                         return false;
                     });
                     if (okDict && hasDictSignal) {
                         if ((callee === 'safeDict2') && (init.arguments.length === 3)) {
-                            return recordPlan(go, declaration, { 'kind': 'subDict2', 'goType': H144G05_MAP_TYPE, table, 'key1': init.arguments[1], 'key2': init.arguments[2], rebinds });
+                            return recordPlan(go, declaration, { 'kind': 'subDict2', 'goType': GO_CONTAINER_SUM_MAP_TYPE, table, 'key1': init.arguments[1], 'key2': init.arguments[2], rebinds });
                         }
                         if (((callee === 'safeValue') || (callee === 'safeDict')) && (init.arguments.length === 2)) {
-                            return recordPlan(go, declaration, { 'kind': 'subDict', 'goType': H144G05_MAP_TYPE, table, 'keyNode': init.arguments[1], rebinds });
+                            return recordPlan(go, declaration, { 'kind': 'subDict', 'goType': GO_CONTAINER_SUM_MAP_TYPE, table, 'keyNode': init.arguments[1], rebinds });
                         }
                     }
                 }
@@ -2241,7 +2241,7 @@ export function installH144G05 (goTranspiler: any): void {
             const argc = init.arguments?.length ?? 0;
             if ((callee === 'safeValue') && (argc === 2) && goWorkerIsIdent(init.arguments[0])) {
                 const mapDecl = go.goSymbolValueDecl(init.arguments[0]);
-                const mPlan = (mapDecl !== undefined) ? h144g05MethodMapPlan(go, mapDecl, methodMapCache, planCache) : undefined;
+                const mPlan = (mapDecl !== undefined) ? methodMapPlan(go, mapDecl, methodMapCache, planCache) : undefined;
                 const lInfo = mPlan?.lookupDecls?.get(declaration);
                 if (lInfo !== undefined) {
                     const plan = { ...lInfo, 'kind': 'methodMapLookup', 'goType': lInfo.fnType };
@@ -2250,33 +2250,33 @@ export function installH144G05 (goTranspiler: any): void {
                 }
             }
             const noDefault = ((callee === 'safeValue') && (argc === 2)) || ((callee === 'safeValueN') && (argc === 2)) || ((callee === 'safeValue2') && (argc === 3));
-            if (noDefault && !go.goTypeNameIsShadowed(scope, 'bool') && h144g05BindingIsDistinct(go, scope, declaration, name)
+            if (noDefault && !go.goTypeNameIsShadowed(scope, 'bool') && bindingIsDistinct(go, scope, declaration, name)
                 && !go.goSubscriptionPresenceLocal?.(declaration) && !go.goCacheField?.(init.arguments[0])
                 && !go.goWsCacheOperand?.(init.arguments[0])) {
-                const uses = h144g05BlockIdents(go, scope, declaration, name);
+                const uses = blockIdents(go, scope, declaration, name);
                 if ((uses.length > 0) && uses.every((n: any) => go.goIsNilComparisonOperand(n, n.parent))) {
                     nilBoolDecls.add(declaration);
                     return recordPlan(go, declaration, { 'kind': 'safeValueNilOnly', 'goType': 'bool' });
                 }
             }
-            if ((callee === 'safeValue') && (argc === 2) && h144g05ClientIsInterfaceFrame(declaration)
-                && !go.goTypeNameIsShadowed(scope, '*Future') && h144g05BindingIsDistinct(go, scope, declaration, name)) {
+            if ((callee === 'safeValue') && (argc === 2) && clientIsInterfaceFrame(declaration)
+                && !go.goTypeNameIsShadowed(scope, '*Future') && bindingIsDistinct(go, scope, declaration, name)) {
                 const cNode = goWorkerUnwrap(init.arguments[0]);
-                const key = h144g05KeyKind(go, init.arguments[1], planCache);
-                if ((key !== undefined) && goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache)) {
-                    const uses = h144g05BlockIdents(go, scope, declaration, name);
+                const key = keyKind(go, init.arguments[1], planCache);
+                if ((key !== undefined) && goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache)) {
+                    const uses = blockIdents(go, scope, declaration, name);
                     let sawFutureOp = false;
                     const futureRebinds = new Map<any, any>();
                     const okFuture = (uses.length > 0) && uses.every((n: any) => {
                         const p = n.parent;
                         if (go.goIsNilComparisonOperand(n, p)) { return true; }
                         if ((p?.kind === SyntaxKind.AwaitExpression) && (p.expression === n)) { sawFutureOp = true; return true; }
-                        if (h144g05IsFutureCall(n, p)) { sawFutureOp = true; return true; }
+                        if (isFutureCall(n, p)) { sawFutureOp = true; return true; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
                             && (p.parent?.kind === SyntaxKind.ExpressionStatement)) {
                             const r = goWorkerUnwrap(p.right);
-                            if ((r?.kind === SyntaxKind.ElementAccessExpression) && goWorkerIsIdent(r.expression) && h144g05ExprIsProvenMap(go, r.expression, planCache)) {
-                                const rk = h144g05KeyKind(go, r.argumentExpression, planCache);
+                            if ((r?.kind === SyntaxKind.ElementAccessExpression) && goWorkerIsIdent(r.expression) && exprIsProvenMap(go, r.expression, planCache)) {
+                                const rk = keyKind(go, r.argumentExpression, planCache);
                                 const rcText = go.printNode(r.expression, 0).trim();
                                 if ((rk !== undefined) && !rcText.includes('\n')) {
                                     futureRebinds.set(p, { 'containerText': rcText, 'key': rk });
@@ -2295,19 +2295,19 @@ export function installH144G05 (goTranspiler: any): void {
                     }
                 }
             }
-            if ((callee === 'safeValue') && (argc === 2) && h144g05ClientIsInterfaceFrame(declaration)
-                && !go.goTypeNameIsShadowed(scope, 'IOrderBookSide') && h144g05BindingIsDistinct(go, scope, declaration, name)) {
+            if ((callee === 'safeValue') && (argc === 2) && clientIsInterfaceFrame(declaration)
+                && !go.goTypeNameIsShadowed(scope, 'IOrderBookSide') && bindingIsDistinct(go, scope, declaration, name)) {
                 const cNode = goWorkerUnwrap(init.arguments[0]);
-                const key = h144g05KeyKind(go, init.arguments[1], planCache);
+                const key = keyKind(go, init.arguments[1], planCache);
                 if ((key !== undefined) && goWorkerIsIdent(cNode)) {
-                    const cType = h144g05IdentType(go, cNode, planCache);
+                    const cType = identType(go, cNode, planCache);
                     const cDecl = go.goSymbolValueDecl(cNode);
                     const cInit = (cDecl?.kind === SyntaxKind.VariableDeclaration) ? goWorkerUnwrap(cDecl.initializer) : undefined;
                     const isOrderbook = (cType === 'OrderBookInterface') || (cType === 'ccxt.OrderBookInterface')
                         || ((cInit?.kind === SyntaxKind.ElementAccessExpression) && (cInit.expression?.kind === SyntaxKind.PropertyAccessExpression)
                             && (cInit.expression.expression?.kind === SyntaxKind.ThisKeyword) && (cInit.expression.name?.text === 'orderbooks'));
                     if (isOrderbook) {
-                        const uses = h144g05BlockIdents(go, scope, declaration, name);
+                        const uses = blockIdents(go, scope, declaration, name);
                         const okSide = (uses.length > 0) && uses.every((n: any) => {
                             const p = n.parent;
                             return (p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n)
@@ -2323,18 +2323,18 @@ export function installH144G05 (goTranspiler: any): void {
                     }
                 }
             }
-            if ((callee === 'safeValue') && (argc === 2) && h144g05ClientIsInterfaceFrame(declaration)
-                && !go.goTypeNameIsShadowed(scope, '*ArrayCache') && h144g05BindingIsDistinct(go, scope, declaration, name)) {
+            if ((callee === 'safeValue') && (argc === 2) && clientIsInterfaceFrame(declaration)
+                && !go.goTypeNameIsShadowed(scope, '*ArrayCache') && bindingIsDistinct(go, scope, declaration, name)) {
                 const cNode = goWorkerUnwrap(init.arguments[0]);
-                const key = h144g05KeyKind(go, init.arguments[1], planCache);
-                if ((key !== undefined) && goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache)) {
-                    const uses = h144g05BlockIdents(go, scope, declaration, name);
+                const key = keyKind(go, init.arguments[1], planCache);
+                if ((key !== undefined) && goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache)) {
+                    const uses = blockIdents(go, scope, declaration, name);
                     let sawNewCache = false;
                     const okCache = (uses.length > 0) && uses.every((n: any) => {
                         const p = n.parent;
                         if (go.goIsNilComparisonOperand(n, p)) { return true; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
-                            && h144g05IsNewArrayCacheExpr(p.right)) { sawNewCache = true; return true; }
+                            && isNewArrayCacheExpr(p.right)) { sawNewCache = true; return true; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.right === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
                             && (p.left?.kind === SyntaxKind.ElementAccessExpression)) { return true; }
                         if ((p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n) && (p.name?.text === 'append')
@@ -2352,18 +2352,18 @@ export function installH144G05 (goTranspiler: any): void {
                     }
                 }
             }
-            if ((callee === 'safeValue') && ((argc === 2) || (argc === 3)) && !go.goTypeNameIsShadowed(scope, H144G05_MAP_TYPE)
-                && !h144g05HasInOpBlob(go, scope, name) && h144g05BindingIsDistinct(go, scope, declaration, name)) {
+            if ((callee === 'safeValue') && ((argc === 2) || (argc === 3)) && !go.goTypeNameIsShadowed(scope, GO_CONTAINER_SUM_MAP_TYPE)
+                && !hasInOpBlob(go, scope, name) && bindingIsDistinct(go, scope, declaration, name)) {
                 const cNode = goWorkerUnwrap(init.arguments[0]);
                 const kNode = goWorkerUnwrap(init.arguments[1]);
                 const dNode = (argc === 3) ? goWorkerUnwrap(init.arguments[2]) : undefined;
-                const uses = h144g05BlockIdents(go, scope, declaration, name);
-                if ((argc === 2) && goWorkerIsIdent(cNode) && ((cNode.text === 'order') || (cNode.text === 'trade')) && h144g05ExprIsProvenMap(go, cNode, planCache)
+                const uses = blockIdents(go, scope, declaration, name);
+                if ((argc === 2) && goWorkerIsIdent(cNode) && ((cNode.text === 'order') || (cNode.text === 'trade')) && exprIsProvenMap(go, cNode, planCache)
                     && (kNode?.kind === SyntaxKind.StringLiteral) && (kNode.text === 'fee') && (uses.length > 0)) {
                     const okFee = uses.every((n: any) => {
                         const p = n.parent;
                         if (go.goIsNilComparisonOperand(n, p)) { return true; }
-                        if (!h144g05GuardedNonNil(go, n, name, planCache)) { return false; }
+                        if (!guardedNonNil(go, n, name, planCache)) { return false; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
                             && (p.right === n) && (p.left?.kind === SyntaxKind.ElementAccessExpression)) { return true; }
                         if ((p?.kind === SyntaxKind.CallExpression) && goWorkerIsThisCall(p) && (p.expression.name?.text === 'extend')
@@ -2371,7 +2371,7 @@ export function installH144G05 (goTranspiler: any): void {
                         return false;
                     });
                     if (okFee) {
-                        return recordPlan(go, declaration, { 'kind': 'safeDictMap', 'goType': H144G05_MAP_TYPE, 'containerText': go.printNode(cNode, 0).trim(), 'key': { 'kind': 'lit', 'text': '"fee"' }, 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
+                        return recordPlan(go, declaration, { 'kind': 'safeDictMap', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': go.printNode(cNode, 0).trim(), 'key': { 'kind': 'lit', 'text': '"fee"' }, 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
                     }
                 }
                 const allSafeStrKeyUses = (uses.length > 0) && uses.every((n: any) => {
@@ -2381,12 +2381,12 @@ export function installH144G05 (goTranspiler: any): void {
                         && goWorkerIsThisCall(p) && /^safe[A-Z]/.test(String(p.expression.name?.text ?? ''));
                 });
                 if ((argc === 2) && allSafeStrKeyUses) {
-                    const fieldText = h144g05BaseMapField(go, cNode);
-                    const key = h144g05KeyKind(go, kNode, planCache);
-                    if ((key !== undefined) && ((fieldText !== undefined) || (goWorkerIsIdent(cNode) && h144g05ExprIsProvenMap(go, cNode, planCache)))) {
+                    const fieldText = baseMapField(go, cNode);
+                    const key = keyKind(go, kNode, planCache);
+                    if ((key !== undefined) && ((fieldText !== undefined) || (goWorkerIsIdent(cNode) && exprIsProvenMap(go, cNode, planCache)))) {
                         const cText = fieldText ?? go.printNode(cNode, 0).trim();
                         if (!cText.includes('\n')) {
-                            return recordPlan(go, declaration, { 'kind': 'safeDictMap', 'goType': H144G05_MAP_TYPE, 'containerText': cText, key, 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
+                            return recordPlan(go, declaration, { 'kind': 'safeDictMap', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': cText, key, 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
                         }
                     }
                     if (goWorkerIsThisCall(cNode) && (cNode.expression.name?.text === 'safeValue') && (cNode.arguments?.length === 2)
@@ -2397,18 +2397,18 @@ export function installH144G05 (goTranspiler: any): void {
                             && (k2?.kind === SyntaxKind.StringLiteral) && !String(k2.text).includes('\n')) {
                             const c1 = goWorkerUnwrap(c2.arguments[0]);
                             const k1 = goWorkerUnwrap(c2.arguments[1]);
-                            const f1 = h144g05BaseMapField(go, c1);
+                            const f1 = baseMapField(go, c1);
                             if ((f1 !== undefined) && (k1?.kind === SyntaxKind.StringLiteral) && !String(k1.text).includes('\n')) {
-                                return recordPlan(go, declaration, { 'kind': 'safeDictNested3', 'goType': H144G05_MAP_TYPE, 'containerText': f1, 'k1': JSON.stringify(k1.text), 'k2': JSON.stringify(k2.text), 'k3': JSON.stringify(kNode.text), 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
+                                return recordPlan(go, declaration, { 'kind': 'safeDictNested3', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': f1, 'k1': JSON.stringify(k1.text), 'k2': JSON.stringify(k2.text), 'k3': JSON.stringify(kNode.text), 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
                             }
                         }
                     }
                 }
-                if ((argc === 2) && !go.goTypeNameIsShadowed(scope, H144G05_LIST_TYPE)
+                if ((argc === 2) && !go.goTypeNameIsShadowed(scope, GO_CONTAINER_SUM_LIST_TYPE)
                     && (cNode?.kind === SyntaxKind.ElementAccessExpression) && (cNode.argumentExpression?.kind === SyntaxKind.StringLiteral)
-                    && (cNode.argumentExpression.text === 'info') && goWorkerIsIdent(cNode.expression) && h144g05ExprIsProvenMap(go, cNode.expression, planCache)
+                    && (cNode.argumentExpression.text === 'info') && goWorkerIsIdent(cNode.expression) && exprIsProvenMap(go, cNode.expression, planCache)
                     && (uses.length > 0)) {
-                    const key = h144g05KeyKind(go, kNode, planCache);
+                    const key = keyKind(go, kNode, planCache);
                     const okInArray = (key !== undefined) && uses.every((n: any) => {
                         const p = n.parent;
                         return (p?.kind === SyntaxKind.CallExpression) && (p.arguments?.length === 2) && (p.arguments[1] === n)
@@ -2417,49 +2417,49 @@ export function installH144G05 (goTranspiler: any): void {
                     if (okInArray) {
                         const baseText = go.printNode(cNode.expression, 0).trim();
                         if (!baseText.includes('\n')) {
-                            return recordPlan(go, declaration, { 'kind': 'safeListNestedDict', 'goType': H144G05_LIST_TYPE, 'containerText': baseText, 'innerKey': { 'kind': 'lit', 'text': '"info"' }, 'outerKey': key, 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
+                            return recordPlan(go, declaration, { 'kind': 'safeListNestedDict', 'goType': GO_CONTAINER_SUM_LIST_TYPE, 'containerText': baseText, 'innerKey': { 'kind': 'lit', 'text': '"info"' }, 'outerKey': key, 'defKind': 'none', 'defText': '', 'rebindSpecs': new Map() });
                         }
                     }
                 }
-                if ((argc === 3) && (h144g05BaseMapField(go, cNode) === 'this.Options') && goWorkerIsEmptyObjLit(dNode) && (uses.length > 0)) {
-                    const key = h144g05KeyKind(go, kNode, planCache);
+                if ((argc === 3) && (baseMapField(go, cNode) === 'this.Options') && goWorkerIsEmptyObjLit(dNode) && (uses.length > 0)) {
+                    const key = keyKind(go, kNode, planCache);
                     const okOpts = (key !== undefined) && uses.every((n: any) => {
                         const p = n.parent;
                         return (p?.kind === SyntaxKind.CallExpression) && (p.arguments?.[0] === n) && goWorkerIsThisCall(p) && /^safe[A-Z]/.test(String(p.expression.name?.text ?? ''));
                     });
                     if (okOpts) {
-                        return recordPlan(go, declaration, { 'kind': 'safeDictMap', 'goType': H144G05_MAP_TYPE, 'containerText': 'this.Options', key, 'defKind': 'empty', 'defText': 'map[string]any{}', 'rebindSpecs': new Map() });
+                        return recordPlan(go, declaration, { 'kind': 'safeDictMap', 'goType': GO_CONTAINER_SUM_MAP_TYPE, 'containerText': 'this.Options', key, 'defKind': 'empty', 'defText': 'map[string]any{}', 'rebindSpecs': new Map() });
                     }
                 }
             }
         }
 
         if ((callee === 'safeDict') || (callee === 'safeDictN')) {
-            const spec = h144g05SafeDictSpec(go, init, planCache);
+            const spec = safeDictSpec(go, init, planCache);
             if (spec === undefined) { return undefined; }
-            if (go.goTypeNameIsShadowed(scope, H144G05_MAP_TYPE) || h144g05HasInOpBlob(go, scope, name)
-                || !h144g05BindingIsDistinct(go, scope, declaration, name)) { return undefined; }
-            const nilFillIf = (spec.defKind === 'none') ? h144g05NextStmtFillsNilDict(declaration, name) : undefined;
+            if (go.goTypeNameIsShadowed(scope, GO_CONTAINER_SUM_MAP_TYPE) || hasInOpBlob(go, scope, name)
+                || !bindingIsDistinct(go, scope, declaration, name)) { return undefined; }
+            const nilFillIf = (spec.defKind === 'none') ? nextStmtFillsNilDict(declaration, name) : undefined;
             const safeAfterPos = (nilFillIf !== undefined) ? nilFillIf.end : -1;
             const allowInfoProp = GO_WRK_SET_7.has(spec.defKind);
             const rebindSpecs = new Map<any, any>();
-            const uses = h144g05BlockIdents(go, scope, declaration, name);
-            planCache.set(declaration, { 'goType': H144G05_MAP_TYPE });
+            const uses = blockIdents(go, scope, declaration, name);
+            planCache.set(declaration, { 'goType': GO_CONTAINER_SUM_MAP_TYPE });
             const unsafe = uses.some((n: any) => {
                 const parent = n.parent;
                 if ((parent?.kind === SyntaxKind.BinaryExpression) && (parent.left === n) && (parent.operatorToken?.kind === SyntaxKind.EqualsToken)) {
-                    if (h144g05IsFreshMapExpr(parent.right) || h144g05ExprIsProvenMap(go, parent.right, planCache) || h144g05DictReturningCall(go, parent.right)) { return false; }
+                    if (isFreshMapExpr(parent.right) || exprIsProvenMap(go, parent.right, planCache) || dictReturningCall(go, parent.right)) { return false; }
                     if (parent.parent?.kind === SyntaxKind.ExpressionStatement) {
-                        const wSpec = h144g05SafeDictSpec(go, parent.right, planCache);
+                        const wSpec = safeDictSpec(go, parent.right, planCache);
                         if (wSpec !== undefined) {
                             rebindSpecs.set(parent, wSpec);
                             return false;
                         }
                         const rUnwrapped = goWorkerUnwrap(parent.right);
                         if ((rUnwrapped?.kind === SyntaxKind.ConditionalExpression) && goWorkerIsIdent(goWorkerUnwrap(rUnwrapped.condition))
-                            && (h144g05IdentType(go, rUnwrapped.condition, planCache) === 'bool')) {
-                            const tSpec = h144g05SafeDictSpec(go, rUnwrapped.whenTrue, planCache);
-                            const fSpec = h144g05SafeDictSpec(go, rUnwrapped.whenFalse, planCache);
+                            && (identType(go, rUnwrapped.condition, planCache) === 'bool')) {
+                            const tSpec = safeDictSpec(go, rUnwrapped.whenTrue, planCache);
+                            const fSpec = safeDictSpec(go, rUnwrapped.whenFalse, planCache);
                             if ((tSpec !== undefined) && (fSpec !== undefined)) {
                                 rebindSpecs.set(parent, { 'kind': 'condRebind', 'condNode': rUnwrapped.condition, 'trueSpec': tSpec, 'falseSpec': fSpec });
                                 return false;
@@ -2469,24 +2469,24 @@ export function installH144G05 (goTranspiler: any): void {
                     return true;
                 }
                 if ((parent?.kind === SyntaxKind.BinaryExpression) && (parent.right === n) && (parent.operatorToken?.kind === SyntaxKind.InKeyword)) { return true; }
-                if (h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n)) { return true; }
+                if (useRebinds(n) || isDestructuringTarget(n)) { return true; }
                 if ((spec.defKind === 'empty') || (spec.defKind === 'mapIdentNonNil') || (spec.defKind === 'baseField')) { return false; }
                 if ((safeAfterPos >= 0) && (n.pos >= safeAfterPos)) { return false; }
-                return !h144g05IsNilSafeDictUse(go, n, parent, name, scope, allowInfoProp, planCache);
+                return !isNilSafeDictUse(go, n, parent, name, scope, allowInfoProp, planCache);
             });
             if (unsafe) { planCache.set(declaration, undefined); return undefined; }
             return recordPlan(go, declaration, { ...spec, rebindSpecs });
         }
 
         if ((callee === 'safeList') || (callee === 'safeList2') || (callee === 'safeListN')) {
-            const spec = h144g05SafeListSpec(go, init, planCache);
+            const spec = safeListSpec(go, init, planCache);
             if (spec === undefined) { return undefined; }
-            if (go.goTypeNameIsShadowed(scope, H144G05_LIST_TYPE) || !h144g05BindingIsDistinct(go, scope, declaration, name)) { return undefined; }
-            const nilFillIf = (spec.defKind === 'none') ? h144g05NextStmtFillsNilList(declaration, name) : undefined;
+            if (go.goTypeNameIsShadowed(scope, GO_CONTAINER_SUM_LIST_TYPE) || !bindingIsDistinct(go, scope, declaration, name)) { return undefined; }
+            const nilFillIf = (spec.defKind === 'none') ? nextStmtFillsNilList(declaration, name) : undefined;
             const safeAfterPos = (nilFillIf !== undefined) ? nilFillIf.end : -1;
             const rebindSpecs = new Map<any, any>();
-            const uses = h144g05BlockIdents(go, scope, declaration, name);
-            planCache.set(declaration, { 'goType': H144G05_LIST_TYPE });
+            const uses = blockIdents(go, scope, declaration, name);
+            planCache.set(declaration, { 'goType': GO_CONTAINER_SUM_LIST_TYPE });
             const unsafe = uses.some((n: any) => {
                 const parent = n.parent;
                 if ((parent?.kind === SyntaxKind.PropertyAccessExpression) && (parent.expression === n) && (parent.name?.text === 'push')) {
@@ -2494,11 +2494,11 @@ export function installH144G05 (goTranspiler: any): void {
                 }
                 if ((parent?.kind === SyntaxKind.BinaryExpression) && (parent.left === n) && (parent.operatorToken?.kind === SyntaxKind.EqualsToken)) {
                     const rUnwrapped = goWorkerUnwrap(parent.right);
-                    if (h144g05ExprIsProvenSlice(go, rUnwrapped, planCache) || (rUnwrapped?.kind === SyntaxKind.ArrayLiteralExpression)
+                    if (exprIsProvenSlice(go, rUnwrapped, planCache) || (rUnwrapped?.kind === SyntaxKind.ArrayLiteralExpression)
                         || (goWorkerIsThisCall(rUnwrapped) && (rUnwrapped.expression.name?.text === 'arrayConcat'))
-                        || (go.goTypeOfInitializer(parent.right, go.printNode(parent.right, 0)) === H144G05_LIST_TYPE)) { return false; }
+                        || (go.goTypeOfInitializer(parent.right, go.printNode(parent.right, 0)) === GO_CONTAINER_SUM_LIST_TYPE)) { return false; }
                     if (parent.parent?.kind === SyntaxKind.ExpressionStatement) {
-                        const wSpec = h144g05SafeListSpec(go, parent.right, planCache);
+                        const wSpec = safeListSpec(go, parent.right, planCache);
                         if (wSpec !== undefined) {
                             rebindSpecs.set(parent, wSpec);
                             return false;
@@ -2506,18 +2506,18 @@ export function installH144G05 (goTranspiler: any): void {
                     }
                     return true;
                 }
-                if (h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n)) { return true; }
+                if (useRebinds(n) || isDestructuringTarget(n)) { return true; }
                 if ((spec.defKind === 'empty') || (spec.defKind === 'sliceIdent')) { return false; }
                 if ((safeAfterPos >= 0) && (n.pos >= safeAfterPos)) { return false; }
                 if ((parent?.kind === SyntaxKind.BinaryExpression) && (parent.operatorToken?.kind === SyntaxKind.EqualsToken)
                     && (parent.right === n) && (parent.left?.kind === SyntaxKind.ElementAccessExpression)
-                    && h144g05GuardedNonNil(go, n, name, planCache)) { return false; }
+                    && guardedNonNil(go, n, name, planCache)) { return false; }
                 if ((parent?.kind === SyntaxKind.BinaryExpression) && (parent.operatorToken?.kind === SyntaxKind.EqualsToken)
                     && (parent.right === n) && goWorkerIsIdent(parent.left)) {
                     const tDecl = go.goSymbolValueDecl(parent.left);
-                    if ((tDecl !== undefined) && (h144g05IdentType(go, parent.left, planCache) === H144G05_LIST_TYPE)) { return false; }
+                    if ((tDecl !== undefined) && (identType(go, parent.left, planCache) === GO_CONTAINER_SUM_LIST_TYPE)) { return false; }
                     if ((tDecl?.kind === SyntaxKind.VariableDeclaration) && goWorkerIsIdent(tDecl.name)) {
-                        const tUses = h144g05BlockIdents(go, scope, tDecl, tDecl.name.text);
+                        const tUses = blockIdents(go, scope, tDecl, tDecl.name.text);
                         const tOk = (tUses.length > 0) && tUses.every((tn: any) => {
                             const tp = tn.parent;
                             if ((tp?.kind === SyntaxKind.BinaryExpression) && (tp.left === tn) && (tp.operatorToken?.kind === SyntaxKind.EqualsToken)) { return true; }
@@ -2530,7 +2530,7 @@ export function installH144G05 (goTranspiler: any): void {
                         if (tOk) { return false; }
                     }
                 }
-                return !h144g05IsNilSafeListUse(go, n, parent, name);
+                return !isNilSafeListUse(go, n, parent, name);
             });
             if (unsafe) { planCache.set(declaration, undefined); return undefined; }
             return recordPlan(go, declaration, { ...spec, rebindSpecs });
@@ -2539,7 +2539,7 @@ export function installH144G05 (goTranspiler: any): void {
         return undefined;
     };
 
-    goWorkerWrap(goTranspiler, 'getGoLocalType', function (this: any, prev, declaration, parsedValue) {
+    wrapHook(goTranspiler, 'getGoLocalType', function (this: any, prev, declaration, parsedValue) {
         const known = prev.call(this, declaration, parsedValue);
         if (suppressGetGoLocalType) { return known; }
         const plan = planCache.get(declaration);
@@ -2549,7 +2549,7 @@ export function installH144G05 (goTranspiler: any): void {
         return known;
     });
 
-    goWorkerWrap(goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
+    wrapHook(goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
         const known = prev.call(this, node);
         if (node?.kind !== SyntaxKind.Identifier) { return known; }
         const decl = this.goSymbolValueDecl(node);
@@ -2561,7 +2561,7 @@ export function installH144G05 (goTranspiler: any): void {
         return known;
     });
 
-    goWorkerWrap(goTranspiler, 'goWsCacheReceiverIsCallable', function (this: any, prev, receiver, type) {
+    wrapHook(goTranspiler, 'goWsCacheReceiverIsCallable', function (this: any, prev, receiver, type) {
         if (prev.call(this, receiver, type)) { return true; }
         if (receiver?.kind === SyntaxKind.Identifier) {
             const decl = this.goSymbolValueDecl(receiver);
@@ -2570,7 +2570,7 @@ export function installH144G05 (goTranspiler: any): void {
         return false;
     });
 
-    goWorkerWrap(goTranspiler, 'printAwaitExpression', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printAwaitExpression', function (this: any, prev, node, identation) {
         const operand = this.goUnwrapParenthesizedNode(node?.expression);
         if (operand?.kind === SyntaxKind.Identifier) {
             const decl = this.goSymbolValueDecl(operand);
@@ -2579,7 +2579,7 @@ export function installH144G05 (goTranspiler: any): void {
         return prev.call(this, node, identation);
     });
 
-    goWorkerWrap(goTranspiler, 'printCallExpression', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printCallExpression', function (this: any, prev, node, identation) {
         const callee = node?.expression;
         if ((callee?.kind === SyntaxKind.PropertyAccessExpression) && (callee.name?.text === 'call')
             && (callee.expression?.kind === SyntaxKind.Identifier) && ((node.arguments?.length ?? 0) >= 1)
@@ -2617,7 +2617,7 @@ export function installH144G05 (goTranspiler: any): void {
         return printed;
     });
 
-    goWorkerWrap(goTranspiler, 'printBinaryExpression', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printBinaryExpression', function (this: any, prev, node, identation) {
         const op = node?.operatorToken?.kind;
         if (GO_WRK_SET_8.has(op)) {
             const operand = (node.left?.kind === SyntaxKind.Identifier) ? node.left : node.right;
@@ -2636,7 +2636,7 @@ export function installH144G05 (goTranspiler: any): void {
         return prev.call(this, node, identation);
     });
 
-    goWorkerWrap(goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const declaration = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
         if ((declaration === undefined) || (declaration.initializer === undefined) || !goWorkerIsIdent(declaration.name)) {
             return prev.call(this, node, identation);
@@ -2706,19 +2706,19 @@ export function installH144G05 (goTranspiler: any): void {
         }
 
         if (plan.kind === 'subFuture') {
-            const owner = h144g05SubOwner(this, plan.table);
+            const owner = subOwner(this, plan.table);
             const keyText = this.printNode(plan.keyNode, 0).trim();
             return `${ind}var ${v} *Future = ${owner}.SubscriptionFuture(${keyText})`;
         }
 
         if (plan.kind === 'subDict') {
-            const owner = h144g05SubOwner(this, plan.table);
+            const owner = subOwner(this, plan.table);
             const keyText = this.printNode(plan.keyNode, 0).trim();
             return `${ind}var ${v} map[string]any = ${owner}.SubscriptionDict(${keyText})`;
         }
 
         if (plan.kind === 'subDict2') {
-            const owner = h144g05SubOwner(this, plan.table);
+            const owner = subOwner(this, plan.table);
             const k1 = this.printNode(plan.key1, 0).trim();
             const k2 = this.printNode(plan.key2, 0).trim();
             return `${ind}var ${v} map[string]any = ${owner}.SubscriptionDict(${k1})\n${ind}if ${v} == nil {\n${ind}${this.getIden(1)}${v} = ${owner}.SubscriptionDict(${k2})\n${ind}}`;
@@ -2760,10 +2760,10 @@ export function installH144G05 (goTranspiler: any): void {
         }
 
         const scope = this.goEnclosingFunction(declaration);
-        return h144g05FormatExtRead(this, plan, v, ind, true, scope);
+        return formatExtRead(this, plan, v, ind, true, scope);
     });
 
-    goWorkerWrap(goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
         const expr = node?.expression;
         if ((expr?.kind === SyntaxKind.BinaryExpression) && (expr.operatorToken?.kind === SyntaxKind.EqualsToken) && goWorkerIsIdent(expr.left)) {
             const leftDecl = this.goSymbolValueDecl(expr.left);
@@ -2773,7 +2773,7 @@ export function installH144G05 (goTranspiler: any): void {
                 const v = this.printNode(expr.left, 0).trim();
                 if (((plan.kind === 'subDict') || (plan.kind === 'subDict2')) && plan.rebinds?.has(expr)) {
                     const r = plan.rebinds.get(expr);
-                    const owner = h144g05SubOwner(this, r.table);
+                    const owner = subOwner(this, r.table);
                     const keyText = this.printNode(r.keyNode, 0).trim();
                     return this.printNodeCommentsIfAny(node, identation, `${ind}${v} = ${owner}.SubscriptionDict(${keyText})`);
                 }
@@ -2788,7 +2788,7 @@ export function installH144G05 (goTranspiler: any): void {
                 if (plan.rebindSpecs?.has(expr)) {
                     const wSpec = plan.rebindSpecs.get(expr);
                     const scope = this.goEnclosingFunction(node);
-                    return this.printNodeCommentsIfAny(node, identation, h144g05FormatExtRead(this, wSpec, v, ind, false, scope));
+                    return this.printNodeCommentsIfAny(node, identation, formatExtRead(this, wSpec, v, ind, false, scope));
                 }
             }
         }
@@ -2802,16 +2802,16 @@ export function installH144G05 (goTranspiler: any): void {
                     && (arg.arguments[1]?.kind === SyntaxKind.StringLiteral) && /^[A-Za-z0-9_.:-]+$/.test(arg.arguments[1].text)) {
                     const recv = goWorkerUnwrap(arg.arguments[0]);
                     const rDecl = goWorkerIsIdent(recv) ? this.goSymbolValueDecl(recv) : undefined;
-                    if (goWorkerIsIdent(recv) && ((h144g05IdentType(this, recv, planCache) === H144G05_MAP_TYPE) || ((rDecl !== undefined) && printedMapDecls.has(rDecl)))) {
+                    if (goWorkerIsIdent(recv) && ((identType(this, recv, planCache) === GO_CONTAINER_SUM_MAP_TYPE) || ((rDecl !== undefined) && printedMapDecls.has(rDecl)))) {
                         const scope = this.goEnclosingFunction(node);
-                        let jsonMapOk = h144g05NodeIsJsonOrigin(this, recv, planCache);
+                        let jsonMapOk = nodeIsJsonOrigin(this, recv, planCache);
                         if (!jsonMapOk && (rDecl?.kind === SyntaxKind.VariableDeclaration) && (scope !== undefined)) {
                             const rInit = goWorkerUnwrap(rDecl.initializer);
                             const isJsonDictExpr = (e: any): boolean => {
                                 const u = goWorkerUnwrap(e);
-                                if (goWorkerIsEmptyObjLit(u) || h144g05NodeIsJsonOrigin(this, u, planCache)) { return true; }
+                                if (goWorkerIsEmptyObjLit(u) || nodeIsJsonOrigin(this, u, planCache)) { return true; }
                                 return goWorkerIsThisCall(u) && ((u.expression.name?.text === 'safeDict') || (u.expression.name?.text === 'safeDict2') || (u.expression.name?.text === 'safeDictN'))
-                                    && (u.arguments?.length >= 1) && h144g05NodeIsJsonOrigin(this, u.arguments[0], planCache);
+                                    && (u.arguments?.length >= 1) && nodeIsJsonOrigin(this, u.arguments[0], planCache);
                             };
                             if (isJsonDictExpr(rInit)) {
                                 jsonMapOk = this.goScopeIdents(scope, recv.text).every((id: any) => {
@@ -2859,12 +2859,12 @@ export function installH144G05 (goTranspiler: any): void {
 
 // ==== Extended Go nil-init & zero-init local typing + guarded pointer equality ====
 
-const H144_G06_GUARD_NAMES = [ 'string', 'int', 'int64', 'float64', 'bool', 'any', 'byte' ];
-const H144_G06_STRING_FIELDS = new Set ([
+const GO_GUARD_NAMES = [ 'string', 'int', 'int64', 'float64', 'bool', 'any', 'byte' ];
+const GO_STRING_FIELDS = new Set ([
     'this.Id', 'this.Name', 'this.Version', 'this.Secret', 'this.ApiKey', 'this.Uid',
     'this.Password', 'this.AccountId', 'this.WalletAddress', 'this.PrivateKey', 'this.Hostname',
 ]);
-const H144_G06_SAFE_STR_PTR_CALLEES = new Set ([
+const GO_SAFE_STR_PTR_CALLEES = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
     'safeSymbol', 'safeCurrencyCode', 'safeMarket', 'networkIdToCode', 'encode', 'hmac', 'parse8601', 'parseNumber',
     'safeBool', 'safeInteger', 'safeNumber', 'safeValue', 'safeDict', 'safeList',
@@ -2872,32 +2872,32 @@ const H144_G06_SAFE_STR_PTR_CALLEES = new Set ([
     'applyScale', 'safeCurrency', 'handleOptionStringAndParams', 'handleParamString', 'handleParamString2',
     'parseToNumeric', 'stringToBase64',
 ]);
-const H144_G06_SAFE_INT_VALUE_CALLEES = new Set ([
+const GO_SAFE_INT_VALUE_CALLEES = new Set ([
     'intToBase16', 'sum', 'numberToString', 'parseToInt', 'createOrderIdFromParts',
     'safeInteger', 'safeNumber', 'safeString', 'safeValue',
 ]);
-const H144_G06_SAFE_INT_PTR_CALLEES = new Set ([
+const GO_SAFE_INT_PTR_CALLEES = new Set ([
     'iso8601', 'parseTrades', 'parseTransactions', 'parseOrders',
     'filterBySinceLimit', 'filterBySymbolSinceLimit', 'safeInteger', 'safeInteger2', 'safeIntegerN',
 ]);
-const H144_G06_SAFE_FLOAT_PTR_CALLEES = new Set ([
+const GO_SAFE_FLOAT_PTR_CALLEES = new Set ([
     'safeNumber', 'safeNumber2', 'safeNumberN', 'safeFloat', 'safeFloat2', 'sum',
 ]);
-const H144_G06_STR_VALUE_METHODS = new Set ([
+const GO_STR_VALUE_METHODS = new Set ([
     'json', 'urlencode', 'rawencode', 'hmac', 'ethChecksumAddress', 'getGen2MarketId',
     'decimalToPrecision', 'implodeParams', 'yymmdd', 'uuid', 'uuid22', 'uuid16',
 ]);
-const H144_G06_STR_PTR_METHODS = new Set ([
+const GO_STR_PTR_METHODS = new Set ([
     'parseOrderStatus', 'numberToString', 'iso8601', 'parsePrecision',
     'priceToPrecision', 'amountToPrecision', 'costToPrecision', 'currencyToPrecision',
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2',
     'safeStringUpper', 'safeStringUpper2', 'safeSymbol', 'safeCurrencyCode', 'marketId',
 ]);
-const H144_G06_MAP_VALUE_METHODS = new Set ([
+const GO_MAP_VALUE_METHODS = new Set ([
     'market', 'safeMarket', 'extend', 'deepExtend', 'omitDict', 'parseParams',
     'indexBy', 'parseWsTrade', 'parseWsOrder', 'getMarketFromTrade',
 ]);
-const H144_G06_SAFE_MAP_CALLEES = new Set ([
+const GO_SAFE_MAP_CALLEES = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2',
     'safeStringUpper', 'safeStringUpper2', 'safeInteger', 'safeInteger2', 'safeIntegerN',
     'safeTimestamp', 'safeTimestamp2', 'safeNumber', 'safeNumber2', 'safeNumberN',
@@ -2909,56 +2909,56 @@ const H144_G06_SAFE_MAP_CALLEES = new Set ([
     'parseCurrenciesCustom', 'parseSpotOrUtaTicker', 'parseOrder', 'parseTrade',
 ]);
 
-function h144g06Unwrap (node: any): any { return goWorkerUnwrap (node, false); }
+function unwrapParens (node: any): any { return goWorkerUnwrap (node, false); }
 
-function h144g06UnwrapParens (node: any): any {
+function unwrapParensOnly (node: any): any {
     let cur = node;
     while (cur?.kind === SyntaxKind.ParenthesizedExpression) { cur = cur.expression; }
     return cur;
 }
 
-function h144g06IsNilInit (initializer: any): boolean {
+function isNilInit (initializer: any): boolean {
     if ((initializer === undefined) || (initializer.kind === SyntaxKind.NullKeyword)) { return true; }
     return tsIsIdentifier (initializer) && (initializer.text === 'undefined');
 }
 
-function h144g06IsNilLit (node: any): boolean {
+function goIsNilLit (node: any): boolean {
     return (node !== undefined) && ((node.kind === SyntaxKind.NullKeyword) || (tsIsIdentifier (node) && (node.text === 'undefined')));
 }
 
-function h144g06ParamDecl (go: any, n: any): any {
+function goParamDecl (go: any, n: any): any {
     try { return go.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve (); } catch {
         return go.goDeclarationOfIdentifier?.(n);
     }
 }
 
-const H144G06_TEST_SRC_CACHE = new WeakMap<object, boolean> ();
-const H144G06_TEST_SRC_RE = /(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
-function h144g06IsTestSourceFile (src: any): boolean {
+const GO_TEST_SRC_CACHE = new WeakMap<object, boolean> ();
+const GO_TEST_SRC_RE = /(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
+function isTestSourceFile (src: any): boolean {
     if ((src === undefined) || (src === null) || (typeof src !== 'object')) { return false; }
-    const cached = H144G06_TEST_SRC_CACHE.get (src);
+    const cached = GO_TEST_SRC_CACHE.get (src);
     if (cached !== undefined) { return cached; }
     const fileName = String (src.fileName ?? '');
-    const res = H144G06_TEST_SRC_RE.test (fileName)
+    const res = GO_TEST_SRC_RE.test (fileName)
         || (src.statements ?? []).some ((st: any) => (st.kind === SyntaxKind.ClassDeclaration) && (st.name?.text === 'testMainClass'));
-    H144G06_TEST_SRC_CACHE.set (src, res);
+    GO_TEST_SRC_CACHE.set (src, res);
     return res;
 }
-function h144g06IsTestSource (go: any, node?: any): boolean {
+function goIsTestSource (go: any, node?: any): boolean {
     if ((node !== undefined) && (node !== null) && (typeof node === 'object')) {
-        const cached = H144G06_TEST_SRC_CACHE.get (node);
+        const cached = GO_TEST_SRC_CACHE.get (node);
         if (cached !== undefined) { return cached; }
         const pathNodes: any[] = [];
         let cur: any = node;
         while (cur !== undefined) {
-            const hit = H144G06_TEST_SRC_CACHE.get (cur);
+            const hit = GO_TEST_SRC_CACHE.get (cur);
             if (hit !== undefined) {
-                for (let i = 0; i < pathNodes.length; i++) { H144G06_TEST_SRC_CACHE.set (pathNodes[i], hit); }
+                for (let i = 0; i < pathNodes.length; i++) { GO_TEST_SRC_CACHE.set (pathNodes[i], hit); }
                 return hit;
             }
             if (cur.kind === SyntaxKind.SourceFile) {
-                const res = h144g06IsTestSourceFile (cur);
-                for (let i = 0; i < pathNodes.length; i++) { H144G06_TEST_SRC_CACHE.set (pathNodes[i], res); }
+                const res = isTestSourceFile (cur);
+                for (let i = 0; i < pathNodes.length; i++) { GO_TEST_SRC_CACHE.set (pathNodes[i], res); }
                 return res;
             }
             pathNodes.push (cur);
@@ -2966,42 +2966,42 @@ function h144g06IsTestSource (go: any, node?: any): boolean {
         }
         const fallbackSrc = node.getSourceFile?.();
         if (fallbackSrc !== undefined) {
-            const res = h144g06IsTestSourceFile (fallbackSrc);
-            for (let i = 0; i < pathNodes.length; i++) { H144G06_TEST_SRC_CACHE.set (pathNodes[i], res); }
+            const res = isTestSourceFile (fallbackSrc);
+            for (let i = 0; i < pathNodes.length; i++) { GO_TEST_SRC_CACHE.set (pathNodes[i], res); }
             return res;
         }
     }
-    return h144g06IsTestSourceFile (go?.getSrc?.());
+    return isTestSourceFile (go?.getSrc?.());
 }
 
-const h144g06HasBareAddCall = goWorkerHasBareAddCall;
+const goHasBareAddCall = goWorkerHasBareAddCall;
 
-function h144g06ConcatLeaves (node: any): any[] {
+function concatLeaves (node: any): any[] {
     if ((node?.kind === SyntaxKind.BinaryExpression) && (node.operatorToken?.kind === SyntaxKind.PlusToken)) {
-        return h144g06ConcatLeaves (node.left).concat (h144g06ConcatLeaves (node.right));
+        return concatLeaves (node.left).concat (concatLeaves (node.right));
     }
     return [ node ];
 }
 
-function h144g06IsStringOperand (go: any, node: any): boolean {
+function isStringOperand (go: any, node: any): boolean {
     switch (node?.kind) {
     case SyntaxKind.StringLiteral:
     case SyntaxKind.NoSubstitutionTemplateLiteral: return true;
-    case SyntaxKind.ParenthesizedExpression: return h144g06IsStringOperand (go, node.expression);
+    case SyntaxKind.ParenthesizedExpression: return isStringOperand (go, node.expression);
     case SyntaxKind.PropertyAccessExpression:
-        return H144_G06_STRING_FIELDS.has (go.printNode (node, 0));
+        return GO_STRING_FIELDS.has (go.printNode (node, 0));
     case SyntaxKind.Identifier:
         return go.goDeclaredTypeOfIdentifier?.(node) === 'string';
     case SyntaxKind.BinaryExpression:
-        return (node.operatorToken?.kind === SyntaxKind.PlusToken) && h144g06IsStringOperand (go, node.left) && h144g06IsStringOperand (go, node.right);
+        return (node.operatorToken?.kind === SyntaxKind.PlusToken) && isStringOperand (go, node.left) && isStringOperand (go, node.right);
     case SyntaxKind.CallExpression:
         return go.goTypeOfInitializer (node, go.printNode (node, 0)) === 'string';
     }
     return false;
 }
 
-function h144g06IsConcatStringLeaf (go: any, leaf: any): boolean {
-    if (h144g06IsStringOperand (go, leaf)) { return true; }
+function isConcatStringLeaf (go: any, leaf: any): boolean {
+    if (isStringOperand (go, leaf)) { return true; }
     if ((leaf?.kind === SyntaxKind.Identifier) && (go.goDeclaredTypeOfIdentifier?.(leaf) === '*string')) { return true; }
     if (leaf?.kind === SyntaxKind.CallExpression) {
         const t = go.goTypeOfInitializer (leaf, go.printNode (leaf, 0));
@@ -3010,34 +3010,34 @@ function h144g06IsConcatStringLeaf (go: any, leaf: any): boolean {
     return false;
 }
 
-function h144g06IsNativeStringConcat (go: any, expr: any): boolean {
-    const inner = h144g06UnwrapParens (expr);
+function isNativeStringConcat (go: any, expr: any): boolean {
+    const inner = unwrapParensOnly (expr);
     if ((inner?.kind !== SyntaxKind.BinaryExpression) || (inner.operatorToken?.kind !== SyntaxKind.PlusToken)) { return false; }
-    const leaves = h144g06ConcatLeaves (inner);
-    if ((leaves.length < 2) || !leaves.every ((leaf: any) => h144g06IsConcatStringLeaf (go, leaf))) { return false; }
+    const leaves = concatLeaves (inner);
+    if ((leaves.length < 2) || !leaves.every ((leaf: any) => isConcatStringLeaf (go, leaf))) { return false; }
     const printed = go.printNode (inner, 0) ?? '';
-    return !printed.includes ('\n') && !h144g06HasBareAddCall (printed);
+    return !printed.includes ('\n') && !goHasBareAddCall (printed);
 }
 
-const h144g06OccurrenceKind = goWorkerOccurrenceKind;
+const occurrenceKind = goWorkerOccurrenceKind;
 
-function h144g06EnclosingBlock (go: any, decl: any): any {
+function enclosingBlock (go: any, decl: any): any {
     const block = decl?.parent?.parent?.parent;
     if ((block !== undefined) && GO_WRK_HOIST_SET_5.has(block.kind)) { return block; }
     return go.goEnclosingFunction?.(decl);
 }
 
-function h144g06CollectOccurrences (go: any, decl: any): { writes: any[], reads: any[] } | undefined {
+function goCollectOccurrences (go: any, decl: any): { writes: any[], reads: any[] } | undefined {
     const varName = decl?.name?.text;
     const scope = go.goEnclosingFunction?.(decl);
-    const block = h144g06EnclosingBlock (go, decl);
+    const block = enclosingBlock (go, decl);
     if ((scope === undefined) || (block === undefined) || (typeof varName !== 'string')) { return undefined; }
     const writes: any[] = [];
     const reads: any[] = [];
     const shadowedBlocks = new Set<any> ();
     for (const n of go.goScopeIdents (block, varName)) {
         if (n === decl.name) { continue; }
-        const kind = h144g06OccurrenceKind (n);
+        const kind = occurrenceKind (n);
         if (kind === 'skip') { continue; }
         if (kind === 'declaration') {
             const declBlock = n.parent?.parent?.parent;
@@ -3046,7 +3046,7 @@ function h144g06CollectOccurrences (go: any, decl: any): { writes: any[], reads:
             continue;
         }
         if (go.goEnclosingFunction?.(n) !== scope) { return undefined; }
-        const resolved = h144g06ParamDecl (go, n);
+        const resolved = goParamDecl (go, n);
         if ((resolved !== undefined) && (resolved !== decl)) { continue; }
         if ((resolved === undefined) && (shadowedBlocks.size > 0)) {
             let cur = n.parent;
@@ -3063,15 +3063,15 @@ function h144g06CollectOccurrences (go: any, decl: any): { writes: any[], reads:
     return { writes, reads };
 }
 
-function h144g06IsIntLit (node: any): boolean {
-    const inner = h144g06UnwrapParens (node);
+function isIntLit (node: any): boolean {
+    const inner = unwrapParensOnly (node);
     if (inner?.kind === SyntaxKind.NumericLiteral) { return /^[0-9]+$/.test (inner.text); }
     if ((inner?.kind === SyntaxKind.PrefixUnaryExpression) && (inner.operator === SyntaxKind.MinusToken)
         && (inner.operand?.kind === SyntaxKind.NumericLiteral)) { return /^[0-9]+$/.test (inner.operand.text); }
     return false;
 }
 
-function h144g06IsMapOrSliceValueRead (ident: any): boolean {
+function goIsMapOrSliceValueRead (ident: any): boolean {
     let cur = ident;
     while ((cur.parent?.kind === SyntaxKind.ParenthesizedExpression) || (cur.parent?.kind === SyntaxKind.AsExpression) || (cur.parent?.kind === SyntaxKind.TypeAssertionExpression)) {
         cur = cur.parent;
@@ -3085,7 +3085,7 @@ function h144g06IsMapOrSliceValueRead (ident: any): boolean {
     return false;
 }
 
-function h144g06IsDirectReturnObjProp (ident: any): boolean {
+function isDirectReturnObjProp (ident: any): boolean {
     let cur = ident;
     while ((cur.parent?.kind === SyntaxKind.ParenthesizedExpression) || (cur.parent?.kind === SyntaxKind.AsExpression) || (cur.parent?.kind === SyntaxKind.TypeAssertionExpression)) {
         cur = cur.parent;
@@ -3097,16 +3097,16 @@ function h144g06IsDirectReturnObjProp (ident: any): boolean {
     return (obj?.kind === SyntaxKind.ObjectLiteralExpression) && (obj.parent?.kind === SyntaxKind.ReturnStatement);
 }
 
-function h144g06IsNilCompareRead (ident: any): boolean {
+function goIsNilCompareRead (ident: any): boolean {
     const p = ident.parent;
     if (p?.kind !== SyntaxKind.BinaryExpression) { return false; }
     const op = p.operatorToken?.kind;
     if (!GO_WRK_HOIST_SET_4.has(op)) { return false; }
     const other = (p.left === ident) ? p.right : p.left;
-    return h144g06IsNilLit (other);
+    return goIsNilLit (other);
 }
 
-function h144g06IsBoolExprRead (ident: any): boolean {
+function isBoolExprRead (ident: any): boolean {
     let cur = ident;
     while (cur.parent?.kind === SyntaxKind.ParenthesizedExpression) { cur = cur.parent; }
     const p = cur.parent;
@@ -3118,37 +3118,37 @@ function h144g06IsBoolExprRead (ident: any): boolean {
         const op = p.operatorToken?.kind;
         if ((op === SyntaxKind.AmpersandAmpersandToken) || (op === SyntaxKind.BarBarToken)) { return true; }
         if (GO_WRK_HOIST_SET_4.has(op)) {
-            const other = h144g06UnwrapParens ((p.left === cur) ? p.right : p.left);
+            const other = unwrapParensOnly ((p.left === cur) ? p.right : p.left);
             return (other?.kind === SyntaxKind.TrueKeyword) || (other?.kind === SyntaxKind.FalseKeyword);
         }
     }
     return false;
 }
 
-function h144g06IsThisCallArg (ident: any, allowedNames: Set<string>): boolean {
+function goIsThisCallArg (ident: any, allowedNames: Set<string>): boolean {
     const p = ident.parent;
     if ((p?.kind !== SyntaxKind.CallExpression) || !p.arguments?.includes (ident)) { return false; }
     const callee = p.expression;
     return (callee?.kind === SyntaxKind.PropertyAccessExpression) && (callee.expression?.kind === SyntaxKind.ThisKeyword) && allowedNames.has (callee.name?.text);
 }
 
-function h144g06IsSafeAnyCopyVarRead (go: any, ident: any, allowDirectReturnObjProp: boolean): boolean {
+function goIsSafeAnyCopyVarRead (go: any, ident: any, allowDirectReturnObjProp: boolean): boolean {
     const p = ident.parent;
     if ((p?.kind !== SyntaxKind.VariableDeclaration) || (p.initializer !== ident) || !tsIsIdentifier (p.name)) { return false; }
-    const occ = h144g06CollectOccurrences (go, p);
+    const occ = goCollectOccurrences (go, p);
     return (occ !== undefined) && (occ.writes.length === 0)
-        && occ.reads.every ((r: any) => h144g06IsMapOrSliceValueRead (r) && (allowDirectReturnObjProp || !h144g06IsDirectReturnObjProp (r)));
+        && occ.reads.every ((r: any) => goIsMapOrSliceValueRead (r) && (allowDirectReturnObjProp || !isDirectReturnObjProp (r)));
 }
 
-function h144g06TupleDestructuredType (go: any, ident: any): string | undefined {
+function tupleDestructuredType (go: any, ident: any): string | undefined {
     const known = go.goDeclaredTypeOfIdentifier?.(ident);
     if (known !== undefined) { return known; }
-    const decl = h144g06ParamDecl (go, ident);
+    const decl = goParamDecl (go, ident);
     if ((decl?.kind !== SyntaxKind.BindingElement) || (decl.parent?.kind !== SyntaxKind.ArrayBindingPattern)) { return undefined; }
     if (decl.parent.elements?.indexOf (decl) !== 0) { return undefined; }
     const holder = decl.parent.parent;
     if (holder?.kind !== SyntaxKind.VariableDeclaration) { return undefined; }
-    const init = h144g06Unwrap (holder.initializer);
+    const init = unwrapParens (holder.initializer);
     if ((init?.kind !== SyntaxKind.CallExpression) || (init.expression?.kind !== SyntaxKind.PropertyAccessExpression)
         || (init.expression.expression?.kind !== SyntaxKind.ThisKeyword)) { return undefined; }
     const m = init.expression.name?.text;
@@ -3158,8 +3158,8 @@ function h144g06TupleDestructuredType (go: any, ident: any): string | undefined 
     return undefined;
 }
 
-function h144g06IsBoolExpr (go: any, node: any): boolean {
-    const inner = h144g06Unwrap (node);
+function isBoolExpr (go: any, node: any): boolean {
+    const inner = unwrapParens (node);
     if (inner === undefined) { return false; }
     if ((inner.kind === SyntaxKind.TrueKeyword) || (inner.kind === SyntaxKind.FalseKeyword)) { return true; }
     if (inner.kind === SyntaxKind.PrefixUnaryExpression) { return inner.operator === SyntaxKind.ExclamationToken; }
@@ -3167,12 +3167,12 @@ function h144g06IsBoolExpr (go: any, node: any): boolean {
         const op = inner.operatorToken?.kind;
         if (GO_WRK_HOIST_SET_6.has(op)) { return true; }
         if ((op === SyntaxKind.AmpersandAmpersandToken) || (op === SyntaxKind.BarBarToken)) {
-            return h144g06IsBoolExpr (go, inner.left) && h144g06IsBoolExpr (go, inner.right);
+            return isBoolExpr (go, inner.left) && isBoolExpr (go, inner.right);
         }
         return false;
     }
     if (inner.kind === SyntaxKind.Identifier) {
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         return (t === 'bool') || (t === '*bool');
     }
     const printed = (go.printNode (inner, 0) ?? '').trim ();
@@ -3180,32 +3180,32 @@ function h144g06IsBoolExpr (go: any, node: any): boolean {
     return go.goTypeOfInitializer (inner, printed) === 'bool';
 }
 
-function h144g06BoolWriteKind (go: any, rhs: any, declName?: string): string | undefined {
-    const inner = h144g06Unwrap (rhs);
+function boolWriteKind (go: any, rhs: any, declName?: string): string | undefined {
+    const inner = unwrapParens (rhs);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
     if ((inner.kind === SyntaxKind.TrueKeyword) || (inner.kind === SyntaxKind.FalseKeyword)) { return 'bool'; }
     if (inner.kind === SyntaxKind.ConditionalExpression) { return undefined; }
     if (inner.kind === SyntaxKind.Identifier) {
         if ((declName !== undefined) && (inner.text === declName)) { return 'self'; }
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         return ((t === 'bool') || (t === '*bool')) ? t : undefined;
     }
     const printed = (go.printNode (inner, 0) ?? '').trim ();
     if ((printed === '') || printed.includes ('\n') || printed.includes ('func(') || /\bTernary\(/.test (printed)) { return undefined; }
-    if (h144g06IsBoolExpr (go, inner)) { return 'bool'; }
+    if (isBoolExpr (go, inner)) { return 'bool'; }
     const t = go.goTypeOfInitializer (inner, printed);
     return ((t === 'bool') || (t === '*bool')) ? t : undefined;
 }
 
-function h144g06StringWriteKind (go: any, rhs: any, assignNode: any, declName: string, extraStrPtrDecls: WeakMap<any, string>): string | undefined {
-    const inner = h144g06Unwrap (rhs);
+function goStringWriteKind (go: any, rhs: any, assignNode: any, declName: string, extraStrPtrDecls: WeakMap<any, string>): string | undefined {
+    const inner = unwrapParens (rhs);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
     if ((inner.kind === SyntaxKind.StringLiteral) || (inner.kind === SyntaxKind.NoSubstitutionTemplateLiteral)) { return 'string'; }
     if (inner.kind === SyntaxKind.ConditionalExpression) {
-        const t1 = h144g06StringWriteKind (go, inner.whenTrue, undefined, declName, extraStrPtrDecls);
-        const t2 = h144g06StringWriteKind (go, inner.whenFalse, undefined, declName, extraStrPtrDecls);
+        const t1 = goStringWriteKind (go, inner.whenTrue, undefined, declName, extraStrPtrDecls);
+        const t2 = goStringWriteKind (go, inner.whenFalse, undefined, declName, extraStrPtrDecls);
         if ((t1 === undefined) || (t2 === undefined)) { return undefined; }
         if ((t1 === 'nil') || (t1 === 'self')) { return t2; }
         if ((t2 === 'nil') || (t2 === 'self')) { return t1; }
@@ -3213,19 +3213,19 @@ function h144g06StringWriteKind (go: any, rhs: any, assignNode: any, declName: s
     }
     if (inner.kind === SyntaxKind.Identifier) {
         if (inner.text === declName) { return 'self'; }
-        const idDecl = h144g06ParamDecl (go, inner);
+        const idDecl = goParamDecl (go, inner);
         if ((idDecl !== undefined) && extraStrPtrDecls.has (idDecl)) { return '*string'; }
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         return ((t === 'string') || (t === '*string')) ? t : undefined;
     }
     if ((inner.kind === SyntaxKind.PropertyAccessExpression) && (inner.expression?.kind === SyntaxKind.ThisKeyword) && (inner.name?.text === 'secret')) {
         return 'string';
     }
-    if (h144g06IsNativeStringConcat (go, inner)) { return 'string'; }
+    if (isNativeStringConcat (go, inner)) { return 'string'; }
     if ((inner.kind === SyntaxKind.BinaryExpression) && (inner.operatorToken?.kind === SyntaxKind.PlusToken)
         && (assignNode?.parent?.kind === SyntaxKind.ExpressionStatement) && (assignNode.left?.kind === SyntaxKind.Identifier)) {
-        const leaves = h144g06ConcatLeaves (inner);
-        if ((leaves.length >= 2) && leaves.every ((leaf: any) => h144g06IsConcatStringLeaf (go, leaf))) {
+        const leaves = concatLeaves (inner);
+        if ((leaves.length >= 2) && leaves.every ((leaf: any) => isConcatStringLeaf (go, leaf))) {
             const stmtPrinted = go.printNode (assignNode.parent, 0) ?? '';
             const lhsName = go.printNode (assignNode.left, 0);
             const lineRe = new RegExp ('^\\s*' + lhsName + ' = (.+)$');
@@ -3236,7 +3236,7 @@ function h144g06StringWriteKind (go: any, rhs: any, assignNode: any, declName: s
                 if (lm === null) { continue; }
                 const expr = lm[1].trim ();
                 if (/^nil(?:\s*\/\/.*)?$/.test (expr)) { sawNil = true; continue; }
-                if (h144g06HasBareAddCall (expr) || expr.includes ('func(')) { return undefined; }
+                if (goHasBareAddCall (expr) || expr.includes ('func(')) { return undefined; }
                 sawNonNil = true;
             }
             if (sawNonNil) { return sawNil ? 'guarded-string' : 'string'; }
@@ -3249,8 +3249,8 @@ function h144g06StringWriteKind (go: any, rhs: any, assignNode: any, declName: s
             const m = callee.name?.text;
             const printed = (go.printNode (inner, 0) ?? '').trim ();
             if ((printed !== '') && !printed.includes ('\n') && !printed.includes ('func(')) {
-                if (H144_G06_STR_VALUE_METHODS.has (m)) { return 'string'; }
-                if (H144_G06_STR_PTR_METHODS.has (m)) { return /^\(?\*/.test (printed) ? 'string' : '*string'; }
+                if (GO_STR_VALUE_METHODS.has (m)) { return 'string'; }
+                if (GO_STR_PTR_METHODS.has (m)) { return /^\(?\*/.test (printed) ? 'string' : '*string'; }
             }
         }
         if ((callee?.kind === SyntaxKind.PropertyAccessExpression) && (callee.expression?.kind === SyntaxKind.Identifier)
@@ -3260,17 +3260,17 @@ function h144g06StringWriteKind (go: any, rhs: any, assignNode: any, declName: s
         }
     }
     const printed = (go.printNode (inner, 0) ?? '').trim ();
-    if ((printed === '') || printed.includes ('\n') || printed.includes ('func(') || h144g06HasBareAddCall (printed)) { return undefined; }
+    if ((printed === '') || printed.includes ('\n') || printed.includes ('func(') || goHasBareAddCall (printed)) { return undefined; }
     const t = go.goTypeOfInitializer (inner, printed);
     return ((t === 'string') || (t === '*string')) ? t : undefined;
 }
 
-function h144g06IsInt64Leaf (go: any, node: any): boolean {
-    const inner = h144g06Unwrap (node);
+function isInt64Leaf (go: any, node: any): boolean {
+    const inner = unwrapParens (node);
     if (inner === undefined) { return false; }
-    if (h144g06IsIntLit (inner)) { return true; }
+    if (isIntLit (inner)) { return true; }
     if (inner.kind === SyntaxKind.Identifier) {
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         return (t === 'int64') || ((t === '*int64') && Boolean (go.goHasEnclosingNilGuard?.(inner) || go.goHasExitingNilGuard?.(inner)));
     }
     if (inner.kind === SyntaxKind.CallExpression) {
@@ -3282,14 +3282,14 @@ function h144g06IsInt64Leaf (go: any, node: any): boolean {
     return false;
 }
 
-function h144g06Int64NilWriteKind (go: any, rhs: any, declName: string): string | undefined {
-    const inner = h144g06Unwrap (rhs);
+function int64NilWriteKind (go: any, rhs: any, declName: string): string | undefined {
+    const inner = unwrapParens (rhs);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
-    if (h144g06IsIntLit (inner)) { return 'int-lit'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
+    if (isIntLit (inner)) { return 'int-lit'; }
     if (inner.kind === SyntaxKind.Identifier) {
         if (inner.text === declName) { return 'self'; }
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         return ((t === 'int64') || (t === '*int64')) ? t : undefined;
     }
     if (inner.kind === SyntaxKind.CallExpression) {
@@ -3309,12 +3309,12 @@ function h144g06Int64NilWriteKind (go: any, rhs: any, declName: string): string 
             const printed = (go.printNode (inner, 0) ?? '').trim ();
             if ((printed !== '') && !printed.includes ('\n') && !printed.includes ('func(')
                 && !/^(?:ccxt\.)?(?:Add|Subtract|Multiply|Divide)\(/.test (printed)
-                && h144g06IsInt64Leaf (go, inner.left) && h144g06IsInt64Leaf (go, inner.right)
-                && !(h144g06IsIntLit (inner.left) && h144g06IsIntLit (inner.right))) {
+                && isInt64Leaf (go, inner.left) && isInt64Leaf (go, inner.right)
+                && !(isIntLit (inner.left) && isIntLit (inner.right))) {
                 let derefsOk = true;
                 for (const side of [ inner.left, inner.right ]) {
-                    const u = h144g06Unwrap (side);
-                    if ((u?.kind === SyntaxKind.Identifier) && (h144g06TupleDestructuredType (go, u) === '*int64')) {
+                    const u = unwrapParens (side);
+                    if ((u?.kind === SyntaxKind.Identifier) && (tupleDestructuredType (go, u) === '*int64')) {
                         if (!printed.includes ('*' + go.printNode (u, 0))) { derefsOk = false; }
                     }
                 }
@@ -3328,43 +3328,43 @@ function h144g06Int64NilWriteKind (go: any, rhs: any, declName: string): string 
     return ((t === 'int64') || (t === '*int64')) ? t : undefined;
 }
 
-function h144g06IsFloat64ArithExpr (go: any, inner: any, printed: string): boolean {
+function isFloat64ArithExpr (go: any, inner: any, printed: string): boolean {
     if ((inner?.kind !== SyntaxKind.BinaryExpression) || (printed === '') || printed.includes ('\n') || printed.includes ('func(')
         || /^(?:ccxt\.)?(?:Add|Subtract|Multiply|Divide)\(/.test (printed)) { return false; }
     const op = inner.operatorToken?.kind;
     if (!GO_WRK_HOIST_SET_9.has(op)) { return false; }
     const isFloatOperand = (n: any): boolean => {
-        const u = h144g06Unwrap (n);
+        const u = unwrapParens (n);
         if (u?.kind === SyntaxKind.Identifier) {
-            const t = h144g06TupleDestructuredType (go, u);
+            const t = tupleDestructuredType (go, u);
             return (t === 'float64') || (t === '*float64');
         }
         return false;
     };
     const isNumOperand = (n: any): boolean => {
-        const u = h144g06Unwrap (n);
+        const u = unwrapParens (n);
         return isFloatOperand (u) || (u?.kind === SyntaxKind.NumericLiteral);
     };
     if (!(isFloatOperand (inner.left) || isFloatOperand (inner.right))) { return false; }
     if (!(isNumOperand (inner.left) && isNumOperand (inner.right))) { return false; }
     for (const side of [ inner.left, inner.right ]) {
-        const u = h144g06Unwrap (side);
-        if ((u?.kind === SyntaxKind.Identifier) && (h144g06TupleDestructuredType (go, u) === '*float64')) {
+        const u = unwrapParens (side);
+        if ((u?.kind === SyntaxKind.Identifier) && (tupleDestructuredType (go, u) === '*float64')) {
             if (!printed.includes ('*' + go.printNode (u, 0))) { return false; }
         }
     }
     return true;
 }
 
-function h144g06Float64NilWriteKind (go: any, rhs: any, declName: string, extraFloat64PtrDecls: WeakMap<any, string>): string | undefined {
-    const inner = h144g06Unwrap (rhs);
+function float64NilWriteKind (go: any, rhs: any, declName: string, extraFloat64PtrDecls: WeakMap<any, string>): string | undefined {
+    const inner = unwrapParens (rhs);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
     if (inner.kind === SyntaxKind.Identifier) {
         if (inner.text === declName) { return 'self'; }
-        const idDecl = h144g06ParamDecl (go, inner);
+        const idDecl = goParamDecl (go, inner);
         if ((idDecl !== undefined) && extraFloat64PtrDecls.has (idDecl)) { return '*float64'; }
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         return ((t === 'float64') || (t === '*float64')) ? t : undefined;
     }
     if (inner.kind === SyntaxKind.CallExpression) {
@@ -3378,72 +3378,72 @@ function h144g06Float64NilWriteKind (go: any, rhs: any, declName: string, extraF
         }
     }
     const printed = (go.printNode (inner, 0) ?? '').trim ();
-    if (h144g06IsFloat64ArithExpr (go, inner, printed)) { return 'float64'; }
+    if (isFloat64ArithExpr (go, inner, printed)) { return 'float64'; }
     if ((printed === '') || printed.includes ('\n') || printed.includes ('func(')) { return undefined; }
     const t = go.goTypeOfInitializer (inner, printed);
     return ((t === 'float64') || (t === '*float64')) ? t : undefined;
 }
 
-function h144g06IntNilWriteKind (go: any, rhs: any): string | undefined {
-    const inner = h144g06UnwrapParens (rhs);
+function intNilWriteKind (go: any, rhs: any): string | undefined {
+    const inner = unwrapParensOnly (rhs);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
-    if (h144g06IsIntLit (inner)) { return 'int-lit'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
+    if (isIntLit (inner)) { return 'int-lit'; }
     const printed = (go.printNode (inner, 0) ?? '').trim ();
     if (printed.startsWith ('func() int {') && printed.endsWith ('}()')) { return 'func-int'; }
     return undefined;
 }
 
-function h144g06ZeroWriteKind (go: any, rhs: any, extraInt64PtrDecls: WeakMap<any, string>): string | undefined {
-    const inner = h144g06Unwrap (rhs);
+function zeroWriteKind (go: any, rhs: any, extraInt64PtrDecls: WeakMap<any, string>): string | undefined {
+    const inner = unwrapParens (rhs);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsIntLit (inner)) { return 'int64'; }
+    if (isIntLit (inner)) { return 'int64'; }
     if (inner.kind === SyntaxKind.ConditionalExpression) { return undefined; }
     if ((inner.kind === SyntaxKind.CallExpression) && (inner.expression?.kind === SyntaxKind.Identifier) && (inner.expression.text === 'parseInt')) {
         return 'int64';
     }
     if ((inner.kind === SyntaxKind.CallExpression) && (inner.expression?.kind === SyntaxKind.PropertyAccessExpression)
         && (inner.expression.expression?.kind === SyntaxKind.ThisKeyword) && (inner.expression.name?.text === 'safeInteger')
-        && (inner.arguments?.length >= 3) && !h144g06IsNilLit (inner.arguments[2])) {
+        && (inner.arguments?.length >= 3) && !goIsNilLit (inner.arguments[2])) {
         const printed = (go.printNode (inner, 0) ?? '').trim ();
         if ((printed !== '') && !printed.includes ('\n') && !printed.includes ('func(')) {
             return /^\(\*this\.SafeInteger\(/.test (printed) ? 'int64' : 'deref-safe-int';
         }
     }
     if (inner.kind === SyntaxKind.Identifier) {
-        const idDecl = h144g06ParamDecl (go, inner);
+        const idDecl = goParamDecl (go, inner);
         if ((idDecl !== undefined) && extraInt64PtrDecls.has (idDecl)) {
             return go.goHasEnclosingNilGuard?.(inner) ? 'deref-int64' : '*int64';
         }
-        const t = h144g06TupleDestructuredType (go, inner);
+        const t = tupleDestructuredType (go, inner);
         if ((t === 'int64') || (t === 'float64') || (t === '*float64')) { return t; }
         if (t === '*int64') { return go.goHasEnclosingNilGuard?.(inner) ? 'deref-int64' : '*int64'; }
         return undefined;
     }
     const printed = (go.printNode (inner, 0) ?? '').trim ();
-    if (h144g06IsFloat64ArithExpr (go, inner, printed)) { return 'float64'; }
+    if (isFloat64ArithExpr (go, inner, printed)) { return 'float64'; }
     if ((printed === '') || printed.includes ('\n') || printed.includes ('func(')) { return undefined; }
     if (/^\(\*this\.SafeInteger\(/.test (printed)) { return 'int64'; }
     const t = go.goTypeOfInitializer (inner, printed);
     return GO_WRK_SET_9.has(t) ? t : undefined;
 }
 
-function h144g06IsSafeNilAssignTarget (go: any, ident: any, targetKind: 'zero-int64' | 'nil-str' | 'nil-float64'): boolean {
+function isSafeNilAssignTarget (go: any, ident: any, targetKind: 'zero-int64' | 'nil-str' | 'nil-float64'): boolean {
     const p = ident.parent;
     if ((p?.kind !== SyntaxKind.BinaryExpression) || (p.operatorToken?.kind !== SyntaxKind.EqualsToken)
         || (p.right !== ident) || (p.left?.kind !== SyntaxKind.Identifier)) { return false; }
-    const lhsDecl = h144g06ParamDecl (go, p.left);
+    const lhsDecl = goParamDecl (go, p.left);
     if ((lhsDecl?.kind !== SyntaxKind.VariableDeclaration) || !tsIsIdentifier (lhsDecl.name)) { return false; }
     if (targetKind === 'zero-int64') {
         return (lhsDecl.initializer?.kind === SyntaxKind.NumericLiteral) && (lhsDecl.initializer.text === '0')
             && Boolean (go.goHasEnclosingNilGuard?.(ident));
     }
-    if (!h144g06IsNilInit (lhsDecl.initializer)) { return false; }
-    const lhsOcc = h144g06CollectOccurrences (go, lhsDecl);
-    return (lhsOcc !== undefined) && lhsOcc.reads.every ((r: any) => h144g06IsMapOrSliceValueRead (r));
+    if (!isNilInit (lhsDecl.initializer)) { return false; }
+    const lhsOcc = goCollectOccurrences (go, lhsDecl);
+    return (lhsOcc !== undefined) && lhsOcc.reads.every ((r: any) => goIsMapOrSliceValueRead (r));
 }
 
-function h144g06IsSelfCopyTernaryRead (ident: any): boolean {
+function isSelfCopyTernaryRead (ident: any): boolean {
     let cur = ident;
     while (cur.parent?.kind === SyntaxKind.ParenthesizedExpression) { cur = cur.parent; }
     const cond = cur.parent;
@@ -3453,48 +3453,48 @@ function h144g06IsSelfCopyTernaryRead (ident: any): boolean {
         && (assign.right === cond) && (assign.left?.kind === SyntaxKind.Identifier) && (assign.left.text === ident.text);
 }
 
-function h144g06PtrReadIsSafe (go: any, ident: any, ptrType: string): boolean {
-    if (h144g06IsNilCompareRead (ident) || h144g06IsSelfCopyTernaryRead (ident)) { return true; }
+function ptrReadIsSafe (go: any, ident: any, ptrType: string): boolean {
+    if (goIsNilCompareRead (ident) || isSelfCopyTernaryRead (ident)) { return true; }
     if (ptrType === '*bool') {
-        if (h144g06IsDirectReturnObjProp (ident)) { return false; }
-        return h144g06IsMapOrSliceValueRead (ident) || h144g06IsBoolExprRead (ident)
-            || h144g06IsThisCallArg (ident, new Set ([ 'safeBool', 'safeBool2', 'safeBoolN' ]))
-            || h144g06IsSafeAnyCopyVarRead (go, ident, false);
+        if (isDirectReturnObjProp (ident)) { return false; }
+        return goIsMapOrSliceValueRead (ident) || isBoolExprRead (ident)
+            || goIsThisCallArg (ident, new Set ([ 'safeBool', 'safeBool2', 'safeBoolN' ]))
+            || goIsSafeAnyCopyVarRead (go, ident, false);
     }
-    if (h144g06IsMapOrSliceValueRead (ident)) { return true; }
-    if (h144g06IsSafeAnyCopyVarRead (go, ident, true)) { return true; }
+    if (goIsMapOrSliceValueRead (ident)) { return true; }
+    if (goIsSafeAnyCopyVarRead (go, ident, true)) { return true; }
     if (ptrType === '*string') {
-        return h144g06IsThisCallArg (ident, H144_G06_SAFE_STR_PTR_CALLEES)
-            || h144g06IsSafeNilAssignTarget (go, ident, 'nil-str');
+        return goIsThisCallArg (ident, GO_SAFE_STR_PTR_CALLEES)
+            || isSafeNilAssignTarget (go, ident, 'nil-str');
     }
     if (ptrType === '*int64') {
-        return h144g06IsThisCallArg (ident, H144_G06_SAFE_INT_PTR_CALLEES)
-            || h144g06IsSafeNilAssignTarget (go, ident, 'zero-int64');
+        return goIsThisCallArg (ident, GO_SAFE_INT_PTR_CALLEES)
+            || isSafeNilAssignTarget (go, ident, 'zero-int64');
     }
     if (ptrType === '*float64') {
-        return h144g06IsThisCallArg (ident, H144_G06_SAFE_FLOAT_PTR_CALLEES)
-            || h144g06IsSafeNilAssignTarget (go, ident, 'nil-float64');
+        return goIsThisCallArg (ident, GO_SAFE_FLOAT_PTR_CALLEES)
+            || isSafeNilAssignTarget (go, ident, 'nil-float64');
     }
     return false;
 }
 
-function h144g06ZeroValueReadIsSafe (go: any, ident: any, valType: string): boolean {
-    if (h144g06IsMapOrSliceValueRead (ident)) { return true; }
-    if (h144g06IsSafeAnyCopyVarRead (go, ident, true)) { return true; }
+function zeroValueReadIsSafe (go: any, ident: any, valType: string): boolean {
+    if (goIsMapOrSliceValueRead (ident)) { return true; }
+    if (goIsSafeAnyCopyVarRead (go, ident, true)) { return true; }
     const p = ident.parent;
     if ((p?.kind === SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === SyntaxKind.EqualsToken) && (p.right === ident)
         && (p.left?.kind === SyntaxKind.Identifier) && (go.goDeclaredTypeOfIdentifier?.(p.left) === undefined)) { return true; }
     if ((p?.kind === SyntaxKind.ConditionalExpression) && ((p.whenTrue === ident) || (p.whenFalse === ident))
         && (p.parent?.kind === SyntaxKind.VariableDeclaration) && (p.parent.initializer === p)
         && tsIsIdentifier (p.parent.name) && (go.goDeclaredTypeOfIdentifier?.(p.parent.name) === undefined)) { return true; }
-    if ((valType === 'int64') && h144g06IsThisCallArg (ident, H144_G06_SAFE_INT_VALUE_CALLEES)) { return true; }
+    if ((valType === 'int64') && goIsThisCallArg (ident, GO_SAFE_INT_VALUE_CALLEES)) { return true; }
     return false;
 }
 
-function h144g06MapWriteKind (go: any, rhs: any, declName: string, extraMapDecls: WeakMap<any, string>): string | undefined { return goWorkerMapWriteKind (go, rhs, declName, extraMapDecls, H144_G06_MAP_VALUE_METHODS, false, false); }
+function mapWriteKind (go: any, rhs: any, declName: string, extraMapDecls: WeakMap<any, string>): string | undefined { return goWorkerMapWriteKind (go, rhs, declName, extraMapDecls, GO_MAP_VALUE_METHODS, false, false); }
 
-function h144g06MapReadIsSafe (ident: any): boolean {
-    if (h144g06IsNilCompareRead (ident)) { return true; }
+function mapReadIsSafe (ident: any): boolean {
+    if (goIsNilCompareRead (ident)) { return true; }
     let cur = ident;
     while ((cur.parent?.kind === SyntaxKind.ParenthesizedExpression) || (cur.parent?.kind === SyntaxKind.AsExpression) || (cur.parent?.kind === SyntaxKind.TypeAssertionExpression)) {
         cur = cur.parent;
@@ -3506,10 +3506,10 @@ function h144g06MapReadIsSafe (ident: any): boolean {
             && [ SyntaxKind.EqualsToken, SyntaxKind.PlusEqualsToken, SyntaxKind.MinusEqualsToken ].includes (gp.operatorToken?.kind);
         if (!isLhs) { return true; }
     }
-    return h144g06IsThisCallArg (cur, H144_G06_SAFE_MAP_CALLEES);
+    return goIsThisCallArg (cur, GO_SAFE_MAP_CALLEES);
 }
 
-function h144g06FreshLineTmp (go: any, stmt: any, base: string, lineIdx: number, keysMap: WeakMap<any, Map<number, object>>): string | undefined {
+function freshLineTmp (go: any, stmt: any, base: string, lineIdx: number, keysMap: WeakMap<any, Map<number, object>>): string | undefined {
     if (lineIdx === 0) { return go.goNumberedLocalName (stmt, base); }
     let byIdx = keysMap.get (stmt);
     if (byIdx === undefined) { byIdx = new Map (); keysMap.set (stmt, byIdx); }
@@ -3518,7 +3518,7 @@ function h144g06FreshLineTmp (go: any, stmt: any, base: string, lineIdx: number,
     return go.goNumberedLocalName (key, base);
 }
 
-function h144g06HasTmpClash (go: any, scope: any, base: string): boolean {
+function goHasTmpClash (go: any, scope: any, base: string): boolean {
     if (scope === undefined) { return false; }
     const spelled = new RegExp ('^' + base + '\\d*$');
     const idents = go.goScopeIndex?.(scope)?.idents;
@@ -3529,31 +3529,31 @@ function h144g06HasTmpClash (go: any, scope: any, base: string): boolean {
     return Boolean (go.hasNodeWhere?.(scope, (n: any) => (n.kind === SyntaxKind.Identifier) && spelled.test (n.text)));
 }
 
-function h144g06CheckNilBoolPtr (go: any, decl: any): boolean {
+function checkNilBoolPtr (go: any, decl: any): boolean {
     if ((decl?.kind !== SyntaxKind.VariableDeclaration) || !tsIsIdentifier (decl.name)
-        || !h144g06IsNilInit (decl.initializer) || (decl.parent?.parent?.kind !== SyntaxKind.VariableStatement)
-        || (decl.parent.declarations?.length !== 1) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0)
-        || h144g06IsTestSource (go, decl)) { return false; }
+        || !isNilInit (decl.initializer) || (decl.parent?.parent?.kind !== SyntaxKind.VariableStatement)
+        || (decl.parent.declarations?.length !== 1) || (GO_GUARD_NAMES.indexOf (decl.name.text) >= 0)
+        || goIsTestSource (go, decl)) { return false; }
     const scope = go.goEnclosingFunction?.(decl);
     const nameText = go.printNode (decl.name, 0);
     if ((scope === undefined) || go.goTypeNameIsShadowed?.(scope, '*bool')
-        || h144g06HasTmpClash (go, go.goOutermostFunction?.(decl) ?? scope, nameText + 'Bool')) { return false; }
-    const occ = h144g06CollectOccurrences (go, decl);
+        || goHasTmpClash (go, go.goOutermostFunction?.(decl) ?? scope, nameText + 'Bool')) { return false; }
+    const occ = goCollectOccurrences (go, decl);
     if ((occ === undefined) || (occ.writes.length === 0)) { return false; }
     let hasBoolWrite = false;
     for (const w of occ.writes) {
         if (w.parent?.kind !== SyntaxKind.ExpressionStatement) { return false; }
-        const wk = h144g06BoolWriteKind (go, w.right, decl.name.text);
+        const wk = boolWriteKind (go, w.right, decl.name.text);
         if (wk === undefined) { return false; }
         if ((wk === 'bool') || (wk === '*bool')) { hasBoolWrite = true; }
     }
     if (!hasBoolWrite) { return false; }
-    return occ.reads.every ((r: any) => h144g06PtrReadIsSafe (go, r, '*bool'));
+    return occ.reads.every ((r: any) => ptrReadIsSafe (go, r, '*bool'));
 }
 
-export function installH144G06 (goTranspiler: any): void {
-    if ((goTranspiler === undefined) || goTranspiler.__h144g06Installed) { return; }
-    goTranspiler.__h144g06Installed = true;
+export function installCcxtGoExtendedNilInitLocals (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || goTranspiler._goExtendedNilInitLocalsInstalled) { return; }
+    goTranspiler._goExtendedNilInitLocalsInstalled = true;
     const declaredTypes = new WeakMap<any, string> ();
     const strPtrDecls = new WeakMap<any, string> ();
     const boolPtrDecls = new WeakMap<any, string> ();
@@ -3566,13 +3566,13 @@ export function installH144G06 (goTranspiler: any): void {
     const derefInt64Decls = new WeakMap<any, string> ();
     const lineKeys = new WeakMap<any, Map<number, object>> ();
 
-    goWorkerWrap (goTranspiler, 'printInlineEquality', function (this: any, prev, left, right, leftText: string, rightText: string, isEq: boolean) {
+    wrapHook (goTranspiler, 'printInlineEquality', function (this: any, prev, left, right, leftText: string, rightText: string, isEq: boolean) {
         const lPtr = this.goPointerTypeOfExpression?.(left, leftText);
         const rPtr = this.goPointerTypeOfExpression?.(right, rightText);
         if ((lPtr !== undefined) && (lPtr === rPtr)
             && this.goDerefRepeatableOperand?.(left, leftText) && this.goDerefRepeatableOperand?.(right, rightText)) {
-            const lu = h144g06Unwrap (left);
-            const ru = h144g06Unwrap (right);
+            const lu = unwrapParens (left);
+            const ru = unwrapParens (right);
             const lGuarded = (lu?.kind === SyntaxKind.Identifier) && Boolean (this.goHasEnclosingNilGuard?.(lu) || this.goHasExitingNilGuard?.(lu));
             const rGuarded = (ru?.kind === SyntaxKind.Identifier) && Boolean (this.goHasEnclosingNilGuard?.(ru) || this.goHasExitingNilGuard?.(ru));
             if (lGuarded && rGuarded) {
@@ -3595,7 +3595,7 @@ export function installH144G06 (goTranspiler: any): void {
         boolPtrChecking.add (decl);
         let ok = false;
         try {
-            ok = h144g06CheckNilBoolPtr (go, decl);
+            ok = checkNilBoolPtr (go, decl);
         } finally {
             boolPtrChecking.delete (decl);
         }
@@ -3603,26 +3603,26 @@ export function installH144G06 (goTranspiler: any): void {
         return ok;
     };
 
-    goWorkerWrap (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
+    wrapHook (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
         const known = prev.call (this, node);
         if ((known !== undefined) || (node?.kind !== SyntaxKind.Identifier)) { return known; }
-        const decl = h144g06ParamDecl (this, node);
+        const decl = goParamDecl (this, node);
         if (decl === undefined) { return undefined; }
         if (declaredTypes.has (decl)) { return declaredTypes.get (decl); }
         if (isBoolPtrDecl (this, decl)) { return '*bool'; }
         return undefined;
     });
 
-    const h144SingleAnyRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
-    const h144MultiNilRe = /^([ \t]*)var (\w+) any = nil\n([\s\S]+)$/;
-    goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+    const singleAnyDeclRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
+    const multiNilDeclRe = /^([ \t]*)var (\w+) any = nil\n([\s\S]+)$/;
+    wrapHook (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         if ((typeof printed !== 'string') || !printed.includes (' any = ') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
-        const multiNilRaw = h144MultiNilRe.exec (printed);
-        const singleRaw = (multiNilRaw === null) ? h144SingleAnyRe.exec (printed) : null;
+        const multiNilRaw = multiNilDeclRe.exec (printed);
+        const singleRaw = (multiNilRaw === null) ? singleAnyDeclRe.exec (printed) : null;
         if ((multiNilRaw === null) && (singleRaw === null)) { return printed; }
         const decl = node.declarations[0];
-        if (!tsIsIdentifier (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
+        if (!tsIsIdentifier (decl?.name) || (GO_GUARD_NAMES.indexOf (decl.name.text) >= 0) || goIsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
         if (((multiNilRaw !== null) ? multiNilRaw[2] : singleRaw![2]) !== name) { return printed; }
         const scope = this.goEnclosingFunction?.(decl);
@@ -3631,11 +3631,11 @@ export function installH144G06 (goTranspiler: any): void {
 
         const multiNilMatch = (multiNilRaw !== null) ? [ multiNilRaw[0], multiNilRaw[1], multiNilRaw[3] ] : null;
         if ((multiNilMatch !== null) && (decl.initializer !== undefined)) {
-            const init = h144g06Unwrap (decl.initializer);
+            const init = unwrapParens (decl.initializer);
             if ((init?.kind === SyntaxKind.BinaryExpression) && (init.operatorToken?.kind === SyntaxKind.PlusToken)
-                && !this.goTypeNameIsShadowed?.(scope, '*string') && !h144g06HasTmpClash (this, outerScope, name + 'Str')) {
-                const leaves = h144g06ConcatLeaves (init);
-                if ((leaves.length >= 2) && leaves.every ((leaf: any) => h144g06IsConcatStringLeaf (this, leaf))) {
+                && !this.goTypeNameIsShadowed?.(scope, '*string') && !goHasTmpClash (this, outerScope, name + 'Str')) {
+                const leaves = concatLeaves (init);
+                if ((leaves.length >= 2) && leaves.every ((leaf: any) => isConcatStringLeaf (this, leaf))) {
                     const lines = printed.split ('\n');
                     const assignRe = new RegExp ('^([ \\t]*)' + name + ' = (.+)$');
                     let sawNonNil = false;
@@ -3645,18 +3645,18 @@ export function installH144G06 (goTranspiler: any): void {
                         if (lm === null) { continue; }
                         const rhs = lm[2].trim ();
                         if (/^nil(?:\s*\/\/.*)?$/.test (rhs)) { continue; }
-                        if (h144g06HasBareAddCall (rhs) || rhs.includes ('func(')) { linesOk = false; break; }
+                        if (goHasBareAddCall (rhs) || rhs.includes ('func(')) { linesOk = false; break; }
                         sawNonNil = true;
                     }
-                    const occ = linesOk && sawNonNil ? h144g06CollectOccurrences (this, decl) : undefined;
+                    const occ = linesOk && sawNonNil ? goCollectOccurrences (this, decl) : undefined;
                     if ((occ !== undefined) && occ.writes.every ((w: any) => w.parent?.kind === SyntaxKind.ExpressionStatement)
-                        && occ.writes.every ((w: any) => h144g06StringWriteKind (this, w.right, w, decl.name.text, strPtrDecls) !== undefined)
-                        && occ.reads.every ((r: any) => h144g06PtrReadIsSafe (this, r, '*string'))) {
+                        && occ.writes.every ((w: any) => goStringWriteKind (this, w.right, w, decl.name.text, strPtrDecls) !== undefined)
+                        && occ.reads.every ((r: any) => ptrReadIsSafe (this, r, '*string'))) {
                         lines[0] = multiNilMatch[1] + 'var ' + name + ' *string = nil';
                         for (let i = 1; i < lines.length; i++) {
                             const lm = assignRe.exec (lines[i]);
                             if ((lm !== null) && !/^nil(?:\s*\/\/.*)?$/.test (lm[2].trim ())) {
-                                const tmp = h144g06FreshLineTmp (this, decl, name + 'Str', i, lineKeys);
+                                const tmp = freshLineTmp (this, decl, name + 'Str', i, lineKeys);
                                 if (tmp !== undefined) {
                                     lines[i] = lm[1] + tmp + ' := ' + lm[2] + '\n' + lm[1] + name + ' = &' + tmp;
                                 }
@@ -3675,59 +3675,59 @@ export function installH144G06 (goTranspiler: any): void {
         const rhsText = singleRaw[3];
 
         if (decl.initializer?.kind === SyntaxKind.Identifier) {
-            const srcDecl = h144g06ParamDecl (this, decl.initializer);
+            const srcDecl = goParamDecl (this, decl.initializer);
             const srcType = (srcDecl !== undefined) ? declaredTypes.get (srcDecl) : undefined;
             if ((srcType === '*bool') && !this.goTypeNameIsShadowed?.(scope, srcType)) {
-                const occ = h144g06CollectOccurrences (this, decl);
+                const occ = goCollectOccurrences (this, decl);
                 if ((occ !== undefined) && (occ.writes.length === 0)
-                    && occ.reads.every ((r: any) => h144g06IsMapOrSliceValueRead (r) && !h144g06IsDirectReturnObjProp (r))) {
+                    && occ.reads.every ((r: any) => goIsMapOrSliceValueRead (r) && !isDirectReturnObjProp (r))) {
                     declaredTypes.set (decl, srcType);
                     return indent + 'var ' + name + ' ' + srcType + ' = ' + rhsText;
                 }
             }
         }
 
-        if ((rhsText === 'nil') && h144g06IsNilInit (decl.initializer)) {
+        if ((rhsText === 'nil') && isNilInit (decl.initializer)) {
             if (isBoolPtrDecl (this, decl)) {
                 boolPtrDecls.set (decl, name);
                 declaredTypes.set (decl, '*bool');
                 return indent + 'var ' + name + ' *bool = nil';
             }
-            const occ = h144g06CollectOccurrences (this, decl);
+            const occ = goCollectOccurrences (this, decl);
             if ((occ === undefined) || (occ.writes.length === 0)) { return printed; }
             if (occ.writes.every ((w: any) => w.parent?.kind === SyntaxKind.ExpressionStatement)) {
-                const strKinds = occ.writes.map ((w: any) => h144g06StringWriteKind (this, w.right, w, decl.name.text, strPtrDecls));
-                if (!this.goTypeNameIsShadowed?.(scope, '*string') && !h144g06HasTmpClash (this, outerScope, name + 'Str')
+                const strKinds = occ.writes.map ((w: any) => goStringWriteKind (this, w.right, w, decl.name.text, strPtrDecls));
+                if (!this.goTypeNameIsShadowed?.(scope, '*string') && !goHasTmpClash (this, outerScope, name + 'Str')
                     && strKinds.every ((k: any) => k !== undefined) && strKinds.some ((k: any) => (k !== 'nil') && (k !== 'self'))
-                    && occ.reads.every ((r: any) => h144g06PtrReadIsSafe (this, r, '*string'))) {
+                    && occ.reads.every ((r: any) => ptrReadIsSafe (this, r, '*string'))) {
                     strPtrDecls.set (decl, name);
                     return indent + 'var ' + name + ' *string = nil';
                 }
-                const int64Kinds = occ.writes.map ((w: any) => h144g06Int64NilWriteKind (this, w.right, decl.name.text));
-                if (!this.goTypeNameIsShadowed?.(scope, '*int64') && !h144g06HasTmpClash (this, outerScope, name + 'Val')
+                const int64Kinds = occ.writes.map ((w: any) => int64NilWriteKind (this, w.right, decl.name.text));
+                if (!this.goTypeNameIsShadowed?.(scope, '*int64') && !goHasTmpClash (this, outerScope, name + 'Val')
                     && int64Kinds.every ((k: any) => k !== undefined) && int64Kinds.some ((k: any) => (k !== 'nil') && (k !== 'self'))
-                    && occ.reads.every ((r: any) => h144g06PtrReadIsSafe (this, r, '*int64'))) {
+                    && occ.reads.every ((r: any) => ptrReadIsSafe (this, r, '*int64'))) {
                     int64PtrDecls.set (decl, name);
                     return indent + 'var ' + name + ' *int64 = nil';
                 }
-                const float64Kinds = occ.writes.map ((w: any) => h144g06Float64NilWriteKind (this, w.right, decl.name.text, float64PtrDecls));
-                if (!this.goTypeNameIsShadowed?.(scope, '*float64') && !h144g06HasTmpClash (this, outerScope, name + 'Val')
+                const float64Kinds = occ.writes.map ((w: any) => float64NilWriteKind (this, w.right, decl.name.text, float64PtrDecls));
+                if (!this.goTypeNameIsShadowed?.(scope, '*float64') && !goHasTmpClash (this, outerScope, name + 'Val')
                     && float64Kinds.every ((k: any) => k !== undefined) && float64Kinds.some ((k: any) => (k !== 'nil') && (k !== 'self'))
-                    && occ.reads.every ((r: any) => h144g06PtrReadIsSafe (this, r, '*float64'))) {
+                    && occ.reads.every ((r: any) => ptrReadIsSafe (this, r, '*float64'))) {
                     float64PtrDecls.set (decl, name);
                     return indent + 'var ' + name + ' *float64 = nil';
                 }
-                const intKinds = occ.writes.map ((w: any) => h144g06IntNilWriteKind (this, w.right));
-                if (!this.goTypeNameIsShadowed?.(scope, '*int') && !h144g06HasTmpClash (this, outerScope, name + 'Val')
+                const intKinds = occ.writes.map ((w: any) => intNilWriteKind (this, w.right));
+                if (!this.goTypeNameIsShadowed?.(scope, '*int') && !goHasTmpClash (this, outerScope, name + 'Val')
                     && intKinds.every ((k: any) => (k === 'nil') || (k === 'func-int')) && intKinds.some ((k: any) => k === 'func-int')
-                    && occ.reads.every ((r: any) => h144g06PtrReadIsSafe (this, r, '*int'))) {
+                    && occ.reads.every ((r: any) => ptrReadIsSafe (this, r, '*int'))) {
                     intPtrDecls.set (decl, name);
                     return indent + 'var ' + name + ' *int = nil';
                 }
-                const mapKinds = occ.writes.map ((w: any) => h144g06MapWriteKind (this, w.right, decl.name.text, mapDecls));
+                const mapKinds = occ.writes.map ((w: any) => mapWriteKind (this, w.right, decl.name.text, mapDecls));
                 if (!this.goTypeNameIsShadowed?.(scope, 'map[string]any')
                     && mapKinds.every ((k: any) => k !== undefined) && mapKinds.some ((k: any) => k === 'map')
-                    && (occ.reads.length > 0) && occ.reads.every ((r: any) => h144g06MapReadIsSafe (r))) {
+                    && (occ.reads.length > 0) && occ.reads.every ((r: any) => mapReadIsSafe (r))) {
                     mapDecls.set (decl, name);
                     declaredTypes.set (decl, 'map[string]any');
                     return indent + 'var ' + name + ' map[string]any = nil';
@@ -3737,12 +3737,12 @@ export function installH144G06 (goTranspiler: any): void {
         }
 
         if ((rhsText === '0') && (decl.initializer?.kind === SyntaxKind.NumericLiteral) && (decl.initializer.text === '0')) {
-            const occ = h144g06CollectOccurrences (this, decl);
+            const occ = goCollectOccurrences (this, decl);
             if ((occ === undefined) || (occ.writes.length === 0)) { return printed; }
-            const writeKinds = occ.writes.map ((w: any) => h144g06ZeroWriteKind (this, w.right, int64PtrDecls));
+            const writeKinds = occ.writes.map ((w: any) => zeroWriteKind (this, w.right, int64PtrDecls));
             if (writeKinds.every ((k: any) => (k === 'int64') || (k === 'deref-int64') || (k === 'deref-safe-int'))
                 && !this.goTypeNameIsShadowed?.(scope, 'int64')
-                && occ.reads.every ((r: any) => h144g06ZeroValueReadIsSafe (this, r, 'int64'))) {
+                && occ.reads.every ((r: any) => zeroValueReadIsSafe (this, r, 'int64'))) {
                 const hasDeref = writeKinds.includes ('deref-int64') || writeKinds.includes ('deref-safe-int');
                 if (!hasDeref || occ.writes.every ((w: any) => w.parent?.kind === SyntaxKind.ExpressionStatement)) {
                     if (hasDeref) { derefInt64Decls.set (decl, name); }
@@ -3751,13 +3751,13 @@ export function installH144G06 (goTranspiler: any): void {
                 }
             }
             if (writeKinds.every ((k: any) => k === 'float64') && !this.goTypeNameIsShadowed?.(scope, 'float64')
-                && occ.reads.every ((r: any) => h144g06ZeroValueReadIsSafe (this, r, 'float64'))) {
+                && occ.reads.every ((r: any) => zeroValueReadIsSafe (this, r, 'float64'))) {
                 declaredTypes.set (decl, 'float64');
                 return indent + 'var ' + name + ' float64 = 0';
             }
             for (const [ ptrType, zeroExpr ] of [ [ '*float64', 'float64(0)' ], [ '*int64', 'int64(0)' ] ] as const) {
                 if (writeKinds.every ((k: any) => k === ptrType) && !this.goTypeNameIsShadowed?.(scope, ptrType)
-                    && occ.reads.every ((r: any) => h144g06PtrReadIsSafe (this, r, ptrType))) {
+                    && occ.reads.every ((r: any) => ptrReadIsSafe (this, r, ptrType))) {
                     const initVar = this.goNumberedLocalName (decl.initializer, name + 'Init');
                     if (initVar !== undefined) {
                         declaredTypes.set (decl, ptrType);
@@ -3769,19 +3769,19 @@ export function installH144G06 (goTranspiler: any): void {
         return printed;
     });
 
-    goWorkerWrap (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         const expr = node?.expression;
         if ((typeof printed !== 'string') || (expr?.kind !== SyntaxKind.BinaryExpression) || (expr.operatorToken?.kind !== SyntaxKind.EqualsToken)
             || (expr.left?.kind !== SyntaxKind.Identifier)) { return printed; }
-        const decl = h144g06ParamDecl (this, expr.left);
+        const decl = goParamDecl (this, expr.left);
         if (decl === undefined) { return printed; }
 
         if (derefInt64Decls.has (decl)) {
             const name = derefInt64Decls.get (decl)!;
-            const wk = h144g06ZeroWriteKind (this, expr.right, int64PtrDecls);
+            const wk = zeroWriteKind (this, expr.right, int64PtrDecls);
             if (wk === 'deref-int64') {
-                const rhs = h144g06Unwrap (expr.right);
+                const rhs = unwrapParens (expr.right);
                 if (rhs?.kind === SyntaxKind.Identifier) {
                     const rhsName = this.printNode (rhs, 0);
                     return printed.replace (new RegExp ('^([ \\t]*)' + name + ' = ' + rhsName + '$', 'm'), '$1' + name + ' = *' + rhsName);
@@ -3794,7 +3794,7 @@ export function installH144G06 (goTranspiler: any): void {
 
         if (boolPtrDecls.has (decl)) {
             const name = boolPtrDecls.get (decl)!;
-            const wk = h144g06BoolWriteKind (this, expr.right, decl.name?.text);
+            const wk = boolWriteKind (this, expr.right, decl.name?.text);
             if ((wk === 'nil') || (wk === 'self')) { return printed; }
             if (wk === '*bool') {
                 return printed.includes ('\n') ? printed.replace (new RegExp ('^([ \\t]*)' + name + ' = \\*([A-Za-z_]\\w*)$', 'gm'), '$1' + name + ' = $2') : printed;
@@ -3805,7 +3805,7 @@ export function installH144G06 (goTranspiler: any): void {
             for (let i = 0; i < lines.length; i++) {
                 const lm = assignRe.exec (lines[i]);
                 if ((lm !== null) && !/^nil(?:\s*\/\/.*)?$/.test (lm[2].trim ()) && !selfRe.test (lm[2].trim ())) {
-                    const tmp = h144g06FreshLineTmp (this, node, name + 'Bool', i, lineKeys);
+                    const tmp = freshLineTmp (this, node, name + 'Bool', i, lineKeys);
                     if (tmp !== undefined) {
                         lines[i] = lm[1] + tmp + ' := ' + lm[2] + '\n' + lm[1] + name + ' = &' + tmp;
                     }
@@ -3816,7 +3816,7 @@ export function installH144G06 (goTranspiler: any): void {
 
         if (strPtrDecls.has (decl)) {
             const name = strPtrDecls.get (decl)!;
-            const wk = h144g06StringWriteKind (this, expr.right, undefined, decl.name?.text ?? name, strPtrDecls);
+            const wk = goStringWriteKind (this, expr.right, undefined, decl.name?.text ?? name, strPtrDecls);
             if ((wk === 'nil') || (wk === 'self')) { return printed; }
             if (wk === '*string') {
                 return printed.includes ('\n') ? printed.replace (new RegExp ('^([ \\t]*)' + name + ' = \\*([A-Za-z_]\\w*)$', 'gm'), '$1' + name + ' = $2') : printed;
@@ -3827,7 +3827,7 @@ export function installH144G06 (goTranspiler: any): void {
             for (let i = 0; i < lines.length; i++) {
                 const lm = assignRe.exec (lines[i]);
                 if ((lm !== null) && !/^nil(?:\s*\/\/.*)?$/.test (lm[2].trim ()) && !selfRe.test (lm[2].trim ())) {
-                    const tmp = h144g06FreshLineTmp (this, node, name + 'Str', i, lineKeys);
+                    const tmp = freshLineTmp (this, node, name + 'Str', i, lineKeys);
                     if (tmp !== undefined) {
                         lines[i] = lm[1] + tmp + ' := ' + lm[2] + '\n' + lm[1] + name + ' = &' + tmp;
                     }
@@ -3838,7 +3838,7 @@ export function installH144G06 (goTranspiler: any): void {
 
         if (int64PtrDecls.has (decl)) {
             const name = int64PtrDecls.get (decl)!;
-            const wk = h144g06Int64NilWriteKind (this, expr.right, decl.name?.text ?? name);
+            const wk = int64NilWriteKind (this, expr.right, decl.name?.text ?? name);
             if ((wk === 'nil') || (wk === 'self')) { return printed; }
             if (wk === '*int64') {
                 return printed.includes ('\n') ? printed.replace (new RegExp ('^([ \\t]*)' + name + ' = \\*([A-Za-z_]\\w*)$', 'gm'), '$1' + name + ' = $2') : printed;
@@ -3849,7 +3849,7 @@ export function installH144G06 (goTranspiler: any): void {
             for (let i = 0; i < lines.length; i++) {
                 const lm = assignRe.exec (lines[i]);
                 if ((lm !== null) && !/^nil(?:\s*\/\/.*)?$/.test (lm[2].trim ()) && !selfRe.test (lm[2].trim ())) {
-                    const tmp = h144g06FreshLineTmp (this, node, name + 'Val', i, lineKeys);
+                    const tmp = freshLineTmp (this, node, name + 'Val', i, lineKeys);
                     if (tmp !== undefined) {
                         const lit = /^(-?\d+)(\s*(?:\/\/.*)?)$/.exec (lm[2].trim ());
                         const rhsExpr = (lit !== null) ? ('int64(' + lit[1] + ')' + lit[2]) : lm[2];
@@ -3862,7 +3862,7 @@ export function installH144G06 (goTranspiler: any): void {
 
         if (float64PtrDecls.has (decl)) {
             const name = float64PtrDecls.get (decl)!;
-            const wk = h144g06Float64NilWriteKind (this, expr.right, decl.name?.text ?? name, float64PtrDecls);
+            const wk = float64NilWriteKind (this, expr.right, decl.name?.text ?? name, float64PtrDecls);
             if ((wk === 'nil') || (wk === 'self')) { return printed; }
             if (wk === '*float64') {
                 return printed.includes ('\n') ? printed.replace (new RegExp ('^([ \\t]*)' + name + ' = \\*([A-Za-z_]\\w*)$', 'gm'), '$1' + name + ' = $2') : printed;
@@ -3873,7 +3873,7 @@ export function installH144G06 (goTranspiler: any): void {
             for (let i = 0; i < lines.length; i++) {
                 const lm = assignRe.exec (lines[i]);
                 if ((lm !== null) && !/^nil(?:\s*\/\/.*)?$/.test (lm[2].trim ()) && !selfRe.test (lm[2].trim ())) {
-                    const tmp = h144g06FreshLineTmp (this, node, name + 'Val', i, lineKeys);
+                    const tmp = freshLineTmp (this, node, name + 'Val', i, lineKeys);
                     if (tmp !== undefined) {
                         lines[i] = lm[1] + tmp + ' := ' + lm[2] + '\n' + lm[1] + name + ' = &' + tmp;
                     }
@@ -3887,7 +3887,7 @@ export function installH144G06 (goTranspiler: any): void {
             const re = new RegExp ('^((?:[ \\t]*\\/\\/[^\\n]*\\n)*)([ \\t]*)' + name + ' = (func\\(\\) int \\{[\\s\\S]*?\\}\\(\\))(\\s*(?:\\/\\/[^\\n]*)?)$');
             const m = re.exec (printed);
             if (m !== null) {
-                const tmp = h144g06FreshLineTmp (this, node, name + 'Val', 0, lineKeys);
+                const tmp = freshLineTmp (this, node, name + 'Val', 0, lineKeys);
                 if (tmp !== undefined) {
                     return m[1] + m[2] + tmp + ' := ' + m[3] + m[4] + '\n' + m[2] + name + ' = &' + tmp;
                 }
@@ -3900,58 +3900,58 @@ export function installH144G06 (goTranspiler: any): void {
 }
 
 // ==== Go zero-init, ternary, derefPtr & extended nil-init local typing ====
-const H145_G04_STR_FIELDS = new Set ([ 'apiKey', 'secret', 'password', 'uid', 'id', 'hostname' ]);
-const H145_G04_STR_VALUE_METHODS = new Set ([
-    ...H144_G06_STR_VALUE_METHODS, 'customEncode', 'symbol',
+const GO_STR_FIELDS = new Set ([ 'apiKey', 'secret', 'password', 'uid', 'id', 'hostname' ]);
+const GO_G_O_STR_VALUE_METHODS = new Set ([
+    ...GO_STR_VALUE_METHODS, 'customEncode', 'symbol',
 ]);
-const H145_G04_STR_PTR_METHODS = new Set ([
-    ...H144_G06_STR_PTR_METHODS, 'networkCodeToId', 'getAmount', 'convertToInstrumentType',
+const GO_G_O_STR_PTR_METHODS = new Set ([
+    ...GO_STR_PTR_METHODS, 'networkCodeToId', 'getAmount', 'convertToInstrumentType',
     'findTimeframe', 'safeStringLowerN', 'safeStringUpperN',
 ]);
-const H145_G04_SAFE_STR_PTR_CALLEES = new Set ([
-    ...H144_G06_SAFE_STR_PTR_CALLEES, 'hashString', 'implodeParams', 'symbol', 'marketId',
+const GO_G_O_SAFE_STR_PTR_CALLEES = new Set ([
+    ...GO_SAFE_STR_PTR_CALLEES, 'hashString', 'implodeParams', 'symbol', 'marketId',
     'parseNumber', 'priceToPrecision', 'fromEv',
 ]);
-const H145_G04_SAFE_FLOAT_PTR_CALLEES = new Set ([
-    ...H144_G06_SAFE_FLOAT_PTR_CALLEES, 'parseNumber', 'safeValue2',
+const GO_G_O_SAFE_FLOAT_PTR_CALLEES = new Set ([
+    ...GO_SAFE_FLOAT_PTR_CALLEES, 'parseNumber', 'safeValue2',
 ]);
-const H145_G04_SAFE_INT_PTR_CALLEES = new Set ([
-    ...H144_G06_SAFE_INT_PTR_CALLEES, 'parseToInt', 'safeTimestamp',
+const GO_G_O_SAFE_INT_PTR_CALLEES = new Set ([
+    ...GO_SAFE_INT_PTR_CALLEES, 'parseToInt', 'safeTimestamp',
 ]);
-const H145_G04_MAP_VALUE_METHODS = new Set ([
-    ...H144_G06_MAP_VALUE_METHODS, 'getMarketFromSymbols', 'eipMessageForOrder',
+const GO_G_O_MAP_VALUE_METHODS = new Set ([
+    ...GO_MAP_VALUE_METHODS, 'getMarketFromSymbols', 'eipMessageForOrder',
 ]);
-const H145_G04_SAFE_MAP_CALLEES = new Set ([
-    ...H144_G06_SAFE_MAP_CALLEES, 'parseTicker', 'parseOrders', 'parseTrades',
+const GO_G_O_SAFE_MAP_CALLEES = new Set ([
+    ...GO_SAFE_MAP_CALLEES, 'parseTicker', 'parseOrders', 'parseTrades',
     'ethEncodeStructuredData', 'keysort', 'json', 'deepExtend', 'getMarketFromSymbols',
     'watch', 'watchMultiple',
 ]);
 
-function h145g04IsNumLit (node: any): boolean {
-    const inner = h144g06UnwrapParens (node);
+function isNumLit (node: any): boolean {
+    const inner = unwrapParensOnly (node);
     if (inner?.kind === SyntaxKind.NumericLiteral) { return /^[0-9]+(?:\.[0-9]+)?$/.test (inner.text); }
     if ((inner?.kind === SyntaxKind.PrefixUnaryExpression) && (inner.operator === SyntaxKind.MinusToken)
         && (inner.operand?.kind === SyntaxKind.NumericLiteral)) { return /^[0-9]+(?:\.[0-9]+)?$/.test (inner.operand.text); }
     return false;
 }
 
-function h145g04FlattenTernaryArms (node: any, out: any[]): void {
+function flattenTernaryArms (node: any, out: any[]): void {
     const inner = goWorkerUnwrap (node);
     if (inner === undefined) { return; }
     if (inner.kind === SyntaxKind.ConditionalExpression) {
-        h145g04FlattenTernaryArms (inner.whenTrue, out);
-        h145g04FlattenTernaryArms (inner.whenFalse, out);
+        flattenTernaryArms (inner.whenTrue, out);
+        flattenTernaryArms (inner.whenFalse, out);
         return;
     }
     out.push (inner);
 }
 
-function h145g04StripLineComment (s: string): string {
+function stripLineComment (s: string): string {
     const idx = s.indexOf (' //');
     return ((idx >= 0) ? s.substring (0, idx) : s).trim ();
 }
 
-function h145g04IsSafeNumberOrParseNumberDecl (decl: any): boolean {
+function isSafeNumberOrParseNumberDecl (decl: any): boolean {
     if ((decl?.kind !== SyntaxKind.VariableDeclaration) || (decl.initializer === undefined)) { return false; }
     const init = goWorkerUnwrap (decl.initializer);
     if ((init?.kind !== SyntaxKind.CallExpression) || (init.expression?.kind !== SyntaxKind.PropertyAccessExpression)
@@ -3959,7 +3959,7 @@ function h145g04IsSafeNumberOrParseNumberDecl (decl: any): boolean {
     return GO_WRK_HOIST_SET_11.has(init.expression.name?.text);
 }
 
-function h145g04IsFloat64Arith (go: any, node: any, printed: string): boolean {
+function isFloat64Arith (go: any, node: any, printed: string): boolean {
     const inner = goWorkerUnwrap (node);
     if ((inner?.kind !== SyntaxKind.BinaryExpression) || (printed === '') || printed.includes ('\n') || printed.includes ('func(')
         || /^(?:ccxt\.)?(?:Add|Subtract|Multiply|Divide)\(/.test (printed)) { return false; }
@@ -3967,16 +3967,16 @@ function h145g04IsFloat64Arith (go: any, node: any, printed: string): boolean {
     if (!GO_WRK_HOIST_SET_9.has(op)) { return false; }
     const isFloatIdent = (u: any): boolean => {
         if (u?.kind !== SyntaxKind.Identifier) { return false; }
-        const t = h144g06TupleDestructuredType (go, u);
+        const t = tupleDestructuredType (go, u);
         if ((t === 'float64') || (t === '*float64')) { return true; }
-        const d = h144g06ParamDecl (go, u);
-        return (d !== undefined) && h145g04IsSafeNumberOrParseNumberDecl (d);
+        const d = goParamDecl (go, u);
+        return (d !== undefined) && isSafeNumberOrParseNumberDecl (d);
     };
     const isNumOperand = (n: any): boolean => {
         const u = goWorkerUnwrap (n);
-        if (isFloatIdent (u) || h145g04IsNumLit (u)) { return true; }
+        if (isFloatIdent (u) || isNumLit (u)) { return true; }
         if (u?.kind === SyntaxKind.Identifier) {
-            const t = h144g06TupleDestructuredType (go, u);
+            const t = tupleDestructuredType (go, u);
             return (t === 'int64') || (t === 'int');
         }
         return false;
@@ -3987,15 +3987,15 @@ function h145g04IsFloat64Arith (go: any, node: any, printed: string): boolean {
     for (const side of [ inner.left, inner.right ]) {
         const u = goWorkerUnwrap (side);
         if (u?.kind === SyntaxKind.Identifier) {
-            const t = h144g06TupleDestructuredType (go, u);
-            const isPtr = (t === '*float64') || ((t === undefined) && h145g04IsSafeNumberOrParseNumberDecl (h144g06ParamDecl (go, u)));
+            const t = tupleDestructuredType (go, u);
+            const isPtr = (t === '*float64') || ((t === undefined) && isSafeNumberOrParseNumberDecl (goParamDecl (go, u)));
             if (isPtr && !printed.includes ('*' + go.printNode (u, 0))) { return false; }
         }
     }
     return true;
 }
 
-function h145g04IsNilCheckInt64Ternary (go: any, init: any): boolean {
+function isNilCheckInt64Ternary (go: any, init: any): boolean {
     const cond = goWorkerUnwrap (init);
     if (cond?.kind !== SyntaxKind.ConditionalExpression) { return false; }
     const test = goWorkerUnwrap (cond.condition);
@@ -4006,53 +4006,53 @@ function h145g04IsNilCheckInt64Ternary (go: any, init: any): boolean {
     if (!isEqNil && !isNeNil) { return false; }
     const lhs = goWorkerUnwrap (test.left);
     const rhs = goWorkerUnwrap (test.right);
-    const guardedIdent = h144g06IsNilLit (rhs) ? lhs : (h144g06IsNilLit (lhs) ? rhs : undefined);
+    const guardedIdent = goIsNilLit (rhs) ? lhs : (goIsNilLit (lhs) ? rhs : undefined);
     if ((guardedIdent?.kind !== SyntaxKind.Identifier) || (go.goDeclaredTypeOfIdentifier?.(guardedIdent) !== '*int64')) { return false; }
     const litBranch = isEqNil ? cond.whenTrue : cond.whenFalse;
     const exprBranch = isEqNil ? cond.whenFalse : cond.whenTrue;
-    if (!h144g06IsIntLit (litBranch)) { return false; }
+    if (!isIntLit (litBranch)) { return false; }
     const eb = goWorkerUnwrap (exprBranch);
     if ((eb?.kind === SyntaxKind.BinaryExpression)
         && [ SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken ].includes (eb.operatorToken?.kind)) {
         const isGuardedOrLit = (n: any): boolean => {
             const u = goWorkerUnwrap (n);
-            return h144g06IsIntLit (u) || ((u?.kind === SyntaxKind.Identifier) && (u.text === guardedIdent.text));
+            return isIntLit (u) || ((u?.kind === SyntaxKind.Identifier) && (u.text === guardedIdent.text));
         };
-        return isGuardedOrLit (eb.left) && isGuardedOrLit (eb.right) && !(h144g06IsIntLit (eb.left) && h144g06IsIntLit (eb.right));
+        return isGuardedOrLit (eb.left) && isGuardedOrLit (eb.right) && !(isIntLit (eb.left) && isIntLit (eb.right));
     }
     return false;
 }
 
-function h145g04IsNonNilInt64Expr (go: any, node: any): boolean {
+function isNonNilInt64Expr (go: any, node: any): boolean {
     const inner = goWorkerUnwrap (node);
     if (inner === undefined) { return false; }
-    if (h144g06IsIntLit (inner)) { return true; }
+    if (isIntLit (inner)) { return true; }
     if (inner.kind === SyntaxKind.Identifier) { return go.goDeclaredTypeOfIdentifier?.(inner) === 'int64'; }
     if ((inner.kind === SyntaxKind.PrefixUnaryExpression) && (inner.operator === SyntaxKind.MinusToken)) {
-        return h145g04IsNonNilInt64Expr (go, inner.operand);
+        return isNonNilInt64Expr (go, inner.operand);
     }
     return false;
 }
 
-function h145g04IsNonNilInt64Ternary (go: any, init: any): boolean {
-    if (h145g04IsNilCheckInt64Ternary (go, init)) { return true; }
+function isNonNilInt64Ternary (go: any, init: any): boolean {
+    if (isNilCheckInt64Ternary (go, init)) { return true; }
     const cond = goWorkerUnwrap (init);
     if (cond?.kind !== SyntaxKind.ConditionalExpression) { return false; }
     const arms: any[] = [];
-    h145g04FlattenTernaryArms (cond, arms);
-    return (arms.length >= 2) && arms.every ((a) => h145g04IsNonNilInt64Expr (go, a))
-        && arms.some ((a) => !h144g06IsIntLit (a));
+    flattenTernaryArms (cond, arms);
+    return (arms.length >= 2) && arms.every ((a) => isNonNilInt64Expr (go, a))
+        && arms.some ((a) => !isIntLit (a));
 }
 
-function h145g04ArmKind (go: any, arm: any, family: '*bool' | '*int64' | '*float64' | '*string', declName: string, extraDecls: WeakMap<any, string>): string | undefined {
+function armKind (go: any, arm: any, family: '*bool' | '*int64' | '*float64' | '*string', declName: string, extraDecls: WeakMap<any, string>): string | undefined {
     const inner = goWorkerUnwrap (arm);
     if (inner === undefined) { return undefined; }
-    if (h144g06IsNilLit (inner)) { return 'nil'; }
+    if (goIsNilLit (inner)) { return 'nil'; }
     if (inner.kind === SyntaxKind.Identifier) {
         if (inner.text === declName) { return 'self'; }
-        const idDecl = h144g06ParamDecl (go, inner);
+        const idDecl = goParamDecl (go, inner);
         const extraT = (idDecl !== undefined) ? extraDecls.get (idDecl) : undefined;
-        const t = extraT ?? h144g06TupleDestructuredType (go, inner);
+        const t = extraT ?? tupleDestructuredType (go, inner);
         if (family === '*bool') { return (t === 'bool') ? 'val' : ((t === '*bool') ? 'ptr' : undefined); }
         if (family === '*int64') { return (t === 'int64') ? 'val' : ((t === '*int64') ? 'ptr' : undefined); }
         if (family === '*float64') { return (t === 'float64') ? 'val' : ((t === '*float64') ? 'ptr' : undefined); }
@@ -4060,12 +4060,12 @@ function h145g04ArmKind (go: any, arm: any, family: '*bool' | '*int64' | '*float
     }
     if (family === '*bool') {
         if ((inner.kind === SyntaxKind.TrueKeyword) || (inner.kind === SyntaxKind.FalseKeyword)) { return 'val'; }
-        const wk = h144g06BoolWriteKind (go, inner, declName);
+        const wk = boolWriteKind (go, inner, declName);
         return (wk === 'bool') ? 'val' : ((wk === '*bool') ? 'ptr' : undefined);
     }
     if (family === '*int64') {
-        if (h144g06IsIntLit (inner)) { return 'int-lit'; }
-        const wk = h144g06Int64NilWriteKind (go, inner, declName);
+        if (isIntLit (inner)) { return 'int-lit'; }
+        const wk = int64NilWriteKind (go, inner, declName);
         if (wk === 'int64') { return 'val'; }
         if (wk === '*int64') { return 'ptr'; }
         if ((inner.kind === SyntaxKind.BinaryExpression)
@@ -4074,11 +4074,11 @@ function h145g04ArmKind (go: any, arm: any, family: '*bool' | '*int64' | '*float
             if ((printed !== '') && !printed.includes ('\n') && !printed.includes ('func(')
                 && !/^(?:ccxt\.)?(?:Add|Subtract|Multiply|Divide)\(/.test (printed)) {
                 const sides = [ goWorkerUnwrap (inner.left), goWorkerUnwrap (inner.right) ];
-                const okSides = sides.every ((s) => h144g06IsIntLit (s) || ((s?.kind === SyntaxKind.Identifier)
-                    && ([ 'int64', '*int64' ].includes (h144g06TupleDestructuredType (go, s) ?? ''))));
-                if (okSides && sides.some ((s) => !h144g06IsIntLit (s))) {
+                const okSides = sides.every ((s) => isIntLit (s) || ((s?.kind === SyntaxKind.Identifier)
+                    && ([ 'int64', '*int64' ].includes (tupleDestructuredType (go, s) ?? ''))));
+                if (okSides && sides.some ((s) => !isIntLit (s))) {
                     const ptrsDeref = sides.every ((s) => (s?.kind !== SyntaxKind.Identifier)
-                        || (h144g06TupleDestructuredType (go, s) !== '*int64')
+                        || (tupleDestructuredType (go, s) !== '*int64')
                         || printed.includes ('*' + go.printNode (s, 0)));
                     if (ptrsDeref) { return 'val'; }
                 }
@@ -4087,7 +4087,7 @@ function h145g04ArmKind (go: any, arm: any, family: '*bool' | '*int64' | '*float
         return undefined;
     }
     if (family === '*float64') {
-        if (h145g04IsNumLit (inner)) { return 'num-lit'; }
+        if (isNumLit (inner)) { return 'num-lit'; }
         if ((inner.kind === SyntaxKind.CallExpression) && (inner.expression?.kind === SyntaxKind.PropertyAccessExpression)
             && (inner.expression.expression?.kind === SyntaxKind.Identifier) && (inner.expression.expression.text === 'Math')
             && (inner.expression.name?.text === 'pow')) {
@@ -4095,14 +4095,14 @@ function h145g04ArmKind (go: any, arm: any, family: '*bool' | '*int64' | '*float
             if (printed.startsWith ('math.Pow(') && !printed.includes ('\n')) { return 'val'; }
         }
         const printed = (go.printNode (inner, 0) ?? '').trim ();
-        if (h145g04IsFloat64Arith (go, inner, printed)) { return 'val'; }
-        const wk = h144g06Float64NilWriteKind (go, inner, declName, new WeakMap ());
+        if (isFloat64Arith (go, inner, printed)) { return 'val'; }
+        const wk = float64NilWriteKind (go, inner, declName, new WeakMap ());
         return (wk === 'float64') ? 'val' : ((wk === '*float64') ? 'ptr' : undefined);
     }
     if (family === '*string') {
         if ((inner.kind === SyntaxKind.StringLiteral) || (inner.kind === SyntaxKind.NoSubstitutionTemplateLiteral)) { return 'val'; }
         if ((inner.kind === SyntaxKind.PropertyAccessExpression) && (inner.expression?.kind === SyntaxKind.ThisKeyword)
-            && H145_G04_STR_FIELDS.has (inner.name?.text)) { return 'val'; }
+            && GO_STR_FIELDS.has (inner.name?.text)) { return 'val'; }
         if ((inner.kind === SyntaxKind.ElementAccessExpression) && (inner.expression?.kind === SyntaxKind.Identifier)
             && (go.goDeclaredTypeOfIdentifier?.(inner.expression) === '[]string')) {
             const printed = (go.printNode (inner, 0) ?? '').trim ();
@@ -4113,35 +4113,35 @@ function h145g04ArmKind (go: any, arm: any, family: '*bool' | '*int64' | '*float
             const m = inner.expression.name?.text;
             const printed = (go.printNode (inner, 0) ?? '').trim ();
             if ((printed !== '') && !printed.includes ('\n') && !printed.includes ('func(')) {
-                if (H145_G04_STR_VALUE_METHODS.has (m)) { return 'val'; }
-                if (H145_G04_STR_PTR_METHODS.has (m)) { return /^\(?\*/.test (printed) ? 'val' : 'ptr'; }
+                if (GO_G_O_STR_VALUE_METHODS.has (m)) { return 'val'; }
+                if (GO_G_O_STR_PTR_METHODS.has (m)) { return /^\(?\*/.test (printed) ? 'val' : 'ptr'; }
             }
         }
-        const wk = h144g06StringWriteKind (go, inner, undefined, declName, new WeakMap ());
+        const wk = goStringWriteKind (go, inner, undefined, declName, new WeakMap ());
         return (wk === 'string') ? 'val' : ((wk === '*string') ? 'ptr' : undefined);
     }
     return undefined;
 }
 
-function h145g04MapArmKind (go: any, arm: any, declName: string, extraDecls: WeakMap<any, string>): string | undefined { return goWorkerMapWriteKind (go, arm, declName, extraDecls, H145_G04_MAP_VALUE_METHODS, true, true); }
+function mapArmKind (go: any, arm: any, declName: string, extraDecls: WeakMap<any, string>): string | undefined { return goWorkerMapWriteKind (go, arm, declName, extraDecls, GO_G_O_MAP_VALUE_METHODS, true, true); }
 
-function h145g04PtrReadIsSafe (go: any, r: any, ptrType: '*bool' | '*int64' | '*float64' | '*string', allowSwapDecls?: WeakSet<any>): boolean {
-    if (h144g06PtrReadIsSafe (go, r, ptrType)) { return true; }
+function goPtrReadIsSafe (go: any, r: any, ptrType: '*bool' | '*int64' | '*float64' | '*string', allowSwapDecls?: WeakSet<any>): boolean {
+    if (ptrReadIsSafe (go, r, ptrType)) { return true; }
     if (ptrType === '*bool') { return false; }
     const p = r.parent;
     if ((allowSwapDecls !== undefined) && (p?.kind === SyntaxKind.VariableDeclaration) && (p.initializer === r) && allowSwapDecls.has (p)) { return true; }
     if ((allowSwapDecls !== undefined) && (p?.kind === SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
         && (p.right === r) && (p.left?.kind === SyntaxKind.Identifier)) {
-        const lhsDecl = h144g06ParamDecl (go, p.left);
+        const lhsDecl = goParamDecl (go, p.left);
         if ((lhsDecl !== undefined) && allowSwapDecls.has (lhsDecl)) { return true; }
     }
     if ((p?.kind === SyntaxKind.ConditionalExpression) && ((p.whenTrue === r) || (p.whenFalse === r))
         && (p.parent?.kind === SyntaxKind.VariableDeclaration) && (p.parent.initializer === p)) {
-        const pOcc = h144g06CollectOccurrences (go, p.parent);
-        if ((pOcc !== undefined) && (pOcc.writes.length === 0) && pOcc.reads.every ((pr: any) => h144g06PtrReadIsSafe (go, pr, ptrType))) { return true; }
+        const pOcc = goCollectOccurrences (go, p.parent);
+        if ((pOcc !== undefined) && (pOcc.writes.length === 0) && pOcc.reads.every ((pr: any) => ptrReadIsSafe (go, pr, ptrType))) { return true; }
     }
     if (ptrType === '*string') {
-        if (h144g06IsThisCallArg (r, H145_G04_SAFE_STR_PTR_CALLEES)) { return true; }
+        if (goIsThisCallArg (r, GO_G_O_SAFE_STR_PTR_CALLEES)) { return true; }
         if ((p?.kind === SyntaxKind.CallExpression) && (p.expression?.kind === SyntaxKind.PropertyAccessExpression)
             && (p.expression.expression?.kind === SyntaxKind.Identifier) && (p.expression.expression.text === 'Precise')
             && /^string/.test (p.expression.name?.text ?? '')) { return true; }
@@ -4150,14 +4150,14 @@ function h145g04PtrReadIsSafe (go: any, r: any, ptrType: '*bool' | '*int64' | '*
             && (p.expression.name?.text === 'getLimit')) { return true; }
         return false;
     }
-    if (ptrType === '*int64') { return h144g06IsThisCallArg (r, H145_G04_SAFE_INT_PTR_CALLEES); }
-    if (ptrType === '*float64') { return h144g06IsThisCallArg (r, H145_G04_SAFE_FLOAT_PTR_CALLEES); }
+    if (ptrType === '*int64') { return goIsThisCallArg (r, GO_G_O_SAFE_INT_PTR_CALLEES); }
+    if (ptrType === '*float64') { return goIsThisCallArg (r, GO_G_O_SAFE_FLOAT_PTR_CALLEES); }
     return false;
 }
 
-function h145g04MapReadIsSafe (r: any): boolean {
-    if (h144g06MapReadIsSafe (r)) { return true; }
-    if (h144g06IsThisCallArg (r, H145_G04_SAFE_MAP_CALLEES)) { return true; }
+function goMapReadIsSafe (r: any): boolean {
+    if (mapReadIsSafe (r)) { return true; }
+    if (goIsThisCallArg (r, GO_G_O_SAFE_MAP_CALLEES)) { return true; }
     const p = r.parent;
     if ((p?.kind === SyntaxKind.CallExpression) && (p.arguments?.length === 1) && (p.arguments[0] === r)
         && (p.expression?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression.name?.text === 'append')) {
@@ -4166,7 +4166,7 @@ function h145g04MapReadIsSafe (r: any): boolean {
     return false;
 }
 
-function h145g04StripDerefScalar (s: string): string | undefined {
+function stripDerefScalar (s: string): string | undefined {
     const m = /^(?:ccxt\.)?DerefScalar\(/.exec (s);
     if ((m === null) || !s.endsWith (')')) { return undefined; }
     let depth = 0;
@@ -4185,11 +4185,11 @@ function h145g04StripDerefScalar (s: string): string | undefined {
     return undefined;
 }
 
-function h145g04RewriteMapOmit (printed: string, name: string): string {
+function rewriteMapOmit (printed: string, name: string): string {
     return printed.replace (new RegExp ('^([ \\t]*' + name + ' = )this\\.Omit\\(', 'gm'), '$1this.OmitDict(');
 }
 
-function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*bool' | '*int64' | '*float64' | '*string', printed: string, armKinds: Map<string, string>, lineKeys: WeakMap<any, Map<number, object>>, uniformKind?: string): string | undefined {
+function rewritePtrBlock (go: any, node: any, name: string, family: '*bool' | '*int64' | '*float64' | '*string', printed: string, armKinds: Map<string, string>, lineKeys: WeakMap<any, Map<number, object>>, uniformKind?: string): string | undefined {
     let work = printed.replace (
         new RegExp ('(^|\\n)([ \\t]*)' + name + ' = func\\(\\) (?:any|bool|int|int64|float64|string) \\{\\n\\2([ \\t]+)if ([^\\n]+) \\{\\n\\2\\3\\3return ([^\\n]+)\\n\\2\\3\\}\\n\\2\\3return ([^\\n]+)\\n\\2\\}\\(\\)(?=\\n|$)', 'g'),
         '$1$2if $4 {\n$2$3' + name + ' = $5\n$2} else {\n$2$3' + name + ' = $6\n$2}',
@@ -4218,10 +4218,10 @@ function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*boo
         if (lm === null) { continue; }
         const ind = lm[1];
         const rhsRaw = lm[2];
-        const rhs = h145g04StripLineComment (rhsRaw);
+        const rhs = stripLineComment (rhsRaw);
         if ((rhs === 'nil') || (rhs === name)) { continue; }
         if (rhs.includes ('func(') || /\b(?:Ternary|SafeStringPtr|Int64PtrTyped)\(/.test (rhs) || rhs.startsWith ('&')) { return undefined; }
-        const dsInner = h145g04StripDerefScalar (rhs);
+        const dsInner = stripDerefScalar (rhs);
         const lookupExpr = dsInner ?? rhs;
         const rhsUnparen = lookupExpr.replace (/^\(([\s\S]*)\)$/, '$1').trim ();
         const kind = armKinds.get (lookupExpr) ?? armKinds.get (rhsUnparen) ?? uniformKind;
@@ -4231,7 +4231,7 @@ function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*boo
             continue;
         }
         if ((kind === 'nil') || (kind === 'self')) { continue; }
-        const tmp = h144g06FreshLineTmp (go, node, name + suffix, i + 1, lineKeys);
+        const tmp = freshLineTmp (go, node, name + suffix, i + 1, lineKeys);
         if (tmp === undefined) { return undefined; }
         const expr = (kind === 'int-lit') ? ('int64(' + lookupExpr + ')') : ((kind === 'num-lit') ? ('float64(' + lookupExpr + ')') : lookupExpr);
         lines[i] = ind + tmp + ' := ' + expr + '\n' + ind + name + ' = &' + tmp;
@@ -4239,9 +4239,9 @@ function h145g04RewritePtrBlock (go: any, node: any, name: string, family: '*boo
     return lines.join ('\n');
 }
 
-export function installH145G04 (goTranspiler: any): void {
-    if ((goTranspiler === undefined) || goTranspiler.__h145g04Installed) { return; }
-    goTranspiler.__h145g04Installed = true;
+export function installCcxtGoZeroInitAndTernaryLocals (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || goTranspiler._goZeroInitAndTernaryLocalsInstalled) { return; }
+    goTranspiler._goZeroInitAndTernaryLocalsInstalled = true;
     const declaredTypes = new WeakMap<any, string> ();
     const int64TernaryDecls = new WeakSet<any> ();
     const int64TernaryChecked = new WeakMap<any, boolean> ();
@@ -4270,7 +4270,7 @@ export function installH145G04 (goTranspiler: any): void {
         if (int64TernaryInProgress.has (decl)) { return false; }
         if ((decl?.kind !== SyntaxKind.VariableDeclaration) || !tsIsIdentifier (decl.name)
             || (decl.parent?.parent?.kind !== SyntaxKind.VariableStatement) || (decl.parent.declarations?.length !== 1)
-            || h144g06IsTestSource (go, decl)) {
+            || goIsTestSource (go, decl)) {
             int64TernaryChecked.set (decl, false);
             return false;
         }
@@ -4282,8 +4282,8 @@ export function installH145G04 (goTranspiler: any): void {
         int64TernaryInProgress.add (decl);
         let ok = false;
         try {
-            if (h145g04IsNonNilInt64Ternary (go, decl.initializer)) {
-                const occ = h144g06CollectOccurrences (go, decl);
+            if (isNonNilInt64Ternary (go, decl.initializer)) {
+                const occ = goCollectOccurrences (go, decl);
                 ok = (occ !== undefined) && (occ.writes.length === 0);
             }
         } finally {
@@ -4298,11 +4298,11 @@ export function installH145G04 (goTranspiler: any): void {
         const map = new Map<string, string> ();
         let hasNonNil = false;
         for (const a of arms) {
-            const k = h145g04ArmKind (go, a, family, declName, declaredTypes);
+            const k = armKind (go, a, family, declName, declaredTypes);
             if (k === undefined) { return undefined; }
             if ((k !== 'nil') && (k !== 'self')) { hasNonNil = true; }
             if ((k === 'nil') || (k === 'self')) { continue; }
-            const p = h145g04StripLineComment (go.printNode (a, 0) ?? '');
+            const p = stripLineComment (go.printNode (a, 0) ?? '');
             if ((p === '') || p.includes ('\n')) { return undefined; }
             const prev = map.get (p);
             if ((prev !== undefined) && (prev !== k)) { return undefined; }
@@ -4311,25 +4311,25 @@ export function installH145G04 (goTranspiler: any): void {
         return hasNonNil ? map : undefined;
     };
 
-    goWorkerWrap (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
+    wrapHook (goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
         if ((suppressIdent !== undefined) && (node === suppressIdent)) { return undefined; }
         const known = prev.call (this, node);
         if ((known !== undefined) || (node?.kind !== SyntaxKind.Identifier)) { return known; }
-        const decl = h144g06ParamDecl (this, node);
+        const decl = goParamDecl (this, node);
         if (decl === undefined) { return undefined; }
         if (declaredTypes.has (decl)) { return declaredTypes.get (decl); }
         if (isInt64TernaryDecl (this, decl)) { return 'int64'; }
         return undefined;
     });
 
-    goWorkerWrap (goTranspiler, 'printInlineEquality', function (this: any, prev, left, right, leftText: string, rightText: string, isEq: boolean) {
+    wrapHook (goTranspiler, 'printInlineEquality', function (this: any, prev, left, right, leftText: string, rightText: string, isEq: boolean) {
         const lIsId = (left?.kind === SyntaxKind.Identifier);
         const rIsId = (right?.kind === SyntaxKind.Identifier);
         if (lIsId && rIsId) {
             const lt = this.goDeclaredTypeOfIdentifier?.(left);
             const rt = this.goDeclaredTypeOfIdentifier?.(right);
-            const lDecl = h144g06ParamDecl (this, left);
-            const rDecl = h144g06ParamDecl (this, right);
+            const lDecl = goParamDecl (this, left);
+            const rDecl = goParamDecl (this, right);
             if ((lt === 'int') && (rt === 'int64') && (rDecl !== undefined) && ((declaredTypes.get (rDecl) === 'int64') || int64TernaryDecls.has (rDecl))) {
                 return isEq ? `(int64(${leftText}) == ${rightText})` : `(int64(${leftText}) != ${rightText})`;
             }
@@ -4342,18 +4342,18 @@ export function installH145G04 (goTranspiler: any): void {
 
     const tryDerefInitTyping = (go: any, decl: any, name: string, indent: string, scope: any, outerScope: any, initExpr: string): string | undefined => {
         if (decl.initializer === undefined) { return undefined; }
-        const initFam = ([ '*string', '*int64', '*float64', '*bool' ] as const).find ((f) => h145g04ArmKind (go, decl.initializer, f, decl.name.text, declaredTypes) === 'ptr');
+        const initFam = ([ '*string', '*int64', '*float64', '*bool' ] as const).find ((f) => armKind (go, decl.initializer, f, decl.name.text, declaredTypes) === 'ptr');
         if ((initFam !== undefined) && !go.goTypeNameIsShadowed?.(scope, initFam)) {
             const suffix = (initFam === '*bool') ? 'Bool' : ((initFam === '*string') ? 'Str' : 'Val');
-            if (!h144g06HasTmpClash (go, outerScope, name + suffix)) {
-                const occ = h144g06CollectOccurrences (go, decl);
+            if (!goHasTmpClash (go, outerScope, name + suffix)) {
+                const occ = goCollectOccurrences (go, decl);
                 if ((occ !== undefined) && occ.writes.every ((w: any) => w.parent?.kind === SyntaxKind.ExpressionStatement)) {
                     const writesOk = occ.writes.every ((w: any) => {
                         const arms: any[] = [];
-                        h145g04FlattenTernaryArms (w.right, arms);
-                        return (arms.length > 0) && arms.every ((a) => h145g04ArmKind (go, a, initFam, decl.name.text, declaredTypes) !== undefined);
+                        flattenTernaryArms (w.right, arms);
+                        return (arms.length > 0) && arms.every ((a) => armKind (go, a, initFam, decl.name.text, declaredTypes) !== undefined);
                     });
-                    if (writesOk && occ.reads.every ((r: any) => h145g04PtrReadIsSafe (go, r, initFam))) {
+                    if (writesOk && occ.reads.every ((r: any) => goPtrReadIsSafe (go, r, initFam))) {
                         declaredTypes.set (decl, initFam);
                         ptrWriteDecls.set (decl, { name, 'family': initFam });
                         return indent + 'var ' + name + ' ' + initFam + ' = ' + initExpr;
@@ -4362,23 +4362,23 @@ export function installH145G04 (goTranspiler: any): void {
             }
         }
         if ((initFam === '*string') || (initFam === '*float64')) {
-            const occ = h144g06CollectOccurrences (go, decl);
+            const occ = goCollectOccurrences (go, decl);
             if ((occ !== undefined) && (occ.writes.length === 1) && (occ.writes[0].parent?.kind === SyntaxKind.ExpressionStatement)) {
                 const wRhs = goWorkerUnwrap (occ.writes[0].right);
                 if (wRhs?.kind === SyntaxKind.Identifier) {
-                    const partnerDecl = h144g06ParamDecl (go, wRhs);
+                    const partnerDecl = goParamDecl (go, wRhs);
                     if ((partnerDecl?.kind === SyntaxKind.VariableDeclaration) && (partnerDecl.initializer !== undefined)) {
-                        const pInitKind = h145g04ArmKind (go, partnerDecl.initializer, initFam, partnerDecl.name?.text ?? '', declaredTypes);
+                        const pInitKind = armKind (go, partnerDecl.initializer, initFam, partnerDecl.name?.text ?? '', declaredTypes);
                         const isCopyTemp = (pInitKind === undefined) && (partnerDecl.initializer.kind === SyntaxKind.Identifier)
-                            && (h145g04ArmKind (go, h144g06ParamDecl (go, partnerDecl.initializer)?.initializer, initFam, '', declaredTypes) === 'ptr');
-                        const tempSrcDecl = isCopyTemp ? h144g06ParamDecl (go, partnerDecl.initializer) : undefined;
+                            && (armKind (go, goParamDecl (go, partnerDecl.initializer)?.initializer, initFam, '', declaredTypes) === 'ptr');
+                        const tempSrcDecl = isCopyTemp ? goParamDecl (go, partnerDecl.initializer) : undefined;
                         if ((pInitKind === 'ptr') || isCopyTemp) {
                             const localSwap = new WeakSet<any> ([ decl, partnerDecl ]);
                             if (tempSrcDecl !== undefined) { localSwap.add (tempSrcDecl); }
                             for (const r of occ.reads) {
                                 if ((r.parent?.kind === SyntaxKind.VariableDeclaration) && (r.parent.initializer === r)) { localSwap.add (r.parent); }
                             }
-                            if (occ.reads.every ((r: any) => h145g04PtrReadIsSafe (go, r, initFam, localSwap))) {
+                            if (occ.reads.every ((r: any) => goPtrReadIsSafe (go, r, initFam, localSwap))) {
                                 declaredTypes.set (decl, initFam);
                                 swapDecls.add (decl);
                                 return indent + 'var ' + name + ' ' + initFam + ' = ' + initExpr;
@@ -4391,13 +4391,13 @@ export function installH145G04 (goTranspiler: any): void {
         return undefined;
     };
 
-    goWorkerWrap (goTranspiler, 'printVariableStatement', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printVariableStatement', function (this: any, prev, node, identation) {
         const decls = node?.declarationList?.declarations;
         const decl = (decls?.length === 1) ? decls[0] : undefined;
         const suppressForInt64 = (decl !== undefined) && tsIsIdentifier (decl?.name) && isInt64TernaryDecl (this, decl);
         const printed = suppressForInt64 ? withSuppress (decl.name, () => prev.call (this, node, identation)) : prev.call (this, node, identation);
         if ((typeof printed !== 'string') || (!printed.includes (' any\n') && !printed.includes (' any = func()')) || (decl === undefined) || !tsIsIdentifier (decl?.name)
-            || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
+            || (GO_GUARD_NAMES.indexOf (decl.name.text) >= 0) || goIsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
         const scope = this.goEnclosingFunction?.(decl);
         if (scope === undefined) { return printed; }
@@ -4432,30 +4432,30 @@ export function installH145G04 (goTranspiler: any): void {
 
         const initUnwrapped = goWorkerUnwrap (decl.initializer);
         if (initUnwrapped?.kind === SyntaxKind.ConditionalExpression) {
-            const occ = h144g06CollectOccurrences (this, decl);
+            const occ = goCollectOccurrences (this, decl);
             if ((occ !== undefined) && (occ.writes.length === 0)) {
                 const arms: any[] = [];
-                h145g04FlattenTernaryArms (initUnwrapped, arms);
+                flattenTernaryArms (initUnwrapped, arms);
                 if (arms.length >= 2) {
                     for (const fam of [ '*bool', '*int64', '*float64', '*string' ] as const) {
                         const suffix = (fam === '*bool') ? 'Bool' : ((fam === '*string') ? 'Str' : 'Val');
-                        if (this.goTypeNameIsShadowed?.(scope, fam) || h144g06HasTmpClash (this, outerScope, name + suffix)) { continue; }
+                        if (this.goTypeNameIsShadowed?.(scope, fam) || goHasTmpClash (this, outerScope, name + suffix)) { continue; }
                         const armMap = buildArmKindMap (this, arms, fam, decl.name.text);
-                        if ((armMap === undefined) || !occ.reads.every ((r: any) => h145g04PtrReadIsSafe (this, r, fam))) { continue; }
+                        if ((armMap === undefined) || !occ.reads.every ((r: any) => goPtrReadIsSafe (this, r, fam))) { continue; }
                         const distinctKinds = new Set ([ ...armMap.values () ]);
                         const uniformKind = (distinctKinds.size === 1) ? [ ...distinctKinds ][0] : undefined;
-                        const rewrittenBody = h145g04RewritePtrBlock (this, node, name, fam, body, armMap, lineKeys, uniformKind);
+                        const rewrittenBody = rewritePtrBlock (this, node, name, fam, body, armMap, lineKeys, uniformKind);
                         if (rewrittenBody !== undefined) {
                             declaredTypes.set (decl, fam);
                             return lead + indent + 'var ' + name + ' ' + fam + '\n' + rewrittenBody;
                         }
                     }
                     if (!this.goTypeNameIsShadowed?.(scope, 'map[string]any')) {
-                        const mapKinds = arms.map ((a) => h145g04MapArmKind (this, a, decl.name.text, declaredTypes));
+                        const mapKinds = arms.map ((a) => mapArmKind (this, a, decl.name.text, declaredTypes));
                         if (mapKinds.every ((k) => k !== undefined) && mapKinds.includes ('map')
-                            && (occ.reads.length > 0) && occ.reads.every ((r: any) => h145g04MapReadIsSafe (r))) {
+                            && (occ.reads.length > 0) && occ.reads.every ((r: any) => goMapReadIsSafe (r))) {
                             declaredTypes.set (decl, 'map[string]any');
-                            return lead + indent + 'var ' + name + ' map[string]any\n' + h145g04RewriteMapOmit (body, name);
+                            return lead + indent + 'var ' + name + ' map[string]any\n' + rewriteMapOmit (body, name);
                         }
                     }
                 }
@@ -4464,14 +4464,14 @@ export function installH145G04 (goTranspiler: any): void {
         return printed;
     });
 
-    const h145g04SingleAnyRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
-    goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+    const singleAnyDeclRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
+    wrapHook (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         if ((typeof printed !== 'string') || !printed.includes (' any = ') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
-        const singleM = h145g04SingleAnyRe.exec (printed);
+        const singleM = singleAnyDeclRe.exec (printed);
         if (singleM === null) { return printed; }
         const decl = node.declarations[0];
-        if (!tsIsIdentifier (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
+        if (!tsIsIdentifier (decl?.name) || (GO_GUARD_NAMES.indexOf (decl.name.text) >= 0) || goIsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
         if (singleM[2] !== name) { return printed; }
         const scope = this.goEnclosingFunction?.(decl);
@@ -4481,10 +4481,10 @@ export function installH145G04 (goTranspiler: any): void {
         const rhsText = singleM[3];
 
         if (decl.initializer?.kind === SyntaxKind.Identifier) {
-            const srcDecl = h144g06ParamDecl (this, decl.initializer);
+            const srcDecl = goParamDecl (this, decl.initializer);
             const srcType = (srcDecl !== undefined) ? declaredTypes.get (srcDecl) : undefined;
             if ((srcDecl !== undefined) && swapDecls.has (srcDecl) && (srcType !== undefined) && !this.goTypeNameIsShadowed?.(scope, srcType)) {
-                const occ = h144g06CollectOccurrences (this, decl);
+                const occ = goCollectOccurrences (this, decl);
                 if ((occ !== undefined) && (occ.writes.length === 0)) {
                     declaredTypes.set (decl, srcType);
                     return indent + 'var ' + name + ' ' + srcType + ' = ' + rhsText;
@@ -4493,15 +4493,15 @@ export function installH145G04 (goTranspiler: any): void {
         }
 
         if ((rhsText === '0') && (decl.initializer?.kind === SyntaxKind.NumericLiteral) && (decl.initializer.text === '0')) {
-            const occ = h144g06CollectOccurrences (this, decl);
+            const occ = goCollectOccurrences (this, decl);
             if ((occ === undefined) || (occ.writes.length === 0)) { return printed; }
             if (!this.goTypeNameIsShadowed?.(scope, 'int64')
                 && occ.writes.every ((w: any) => {
                     const arms: any[] = [];
-                    h145g04FlattenTernaryArms (w.right, arms);
-                    return (arms.length > 0) && arms.every ((a) => h145g04IsNonNilInt64Expr (this, a));
+                    flattenTernaryArms (w.right, arms);
+                    return (arms.length > 0) && arms.every ((a) => isNonNilInt64Expr (this, a));
                 })
-                && occ.reads.every ((r: any) => h144g06ZeroValueReadIsSafe (this, r, 'int64'))) {
+                && occ.reads.every ((r: any) => zeroValueReadIsSafe (this, r, 'int64'))) {
                 declaredTypes.set (decl, 'int64');
                 int64ZeroTernaryDecls.add (decl);
                 return indent + 'var ' + name + ' int64 = 0';
@@ -4509,9 +4509,9 @@ export function installH145G04 (goTranspiler: any): void {
             if (!this.goTypeNameIsShadowed?.(scope, 'float64')
                 && occ.writes.every ((w: any) => {
                     const p = (this.printNode (w.right, 0) ?? '').trim ();
-                    return h145g04IsFloat64Arith (this, w.right, p);
+                    return isFloat64Arith (this, w.right, p);
                 })
-                && occ.reads.every ((r: any) => h144g06ZeroValueReadIsSafe (this, r, 'float64'))) {
+                && occ.reads.every ((r: any) => zeroValueReadIsSafe (this, r, 'float64'))) {
                 declaredTypes.set (decl, 'float64');
                 return indent + 'var ' + name + ' float64 = 0';
             }
@@ -4546,7 +4546,7 @@ export function installH145G04 (goTranspiler: any): void {
                             && (p.expression?.kind === SyntaxKind.PropertyAccessExpression)
                             && (p.expression.expression?.kind === SyntaxKind.ThisKeyword)
                             && (p.expression.name?.text === 'sum')) { return true; }
-                        return h144g06IsMapOrSliceValueRead (r);
+                        return goIsMapOrSliceValueRead (r);
                     })) {
                     if (sumKind === 'int64') {
                         declaredTypes.set (decl, 'int64');
@@ -4564,33 +4564,33 @@ export function installH145G04 (goTranspiler: any): void {
             return printed;
         }
 
-        if ((rhsText === 'nil') && h144g06IsNilInit (decl.initializer)) {
-            const occ = h144g06CollectOccurrences (this, decl);
+        if ((rhsText === 'nil') && isNilInit (decl.initializer)) {
+            const occ = goCollectOccurrences (this, decl);
             if ((occ === undefined) || (occ.writes.length === 0) || !occ.writes.every ((w: any) => w.parent?.kind === SyntaxKind.ExpressionStatement)) { return printed; }
             for (const fam of [ '*bool', '*int64', '*float64', '*string' ] as const) {
                 const suffix = (fam === '*bool') ? 'Bool' : ((fam === '*string') ? 'Str' : 'Val');
-                if (this.goTypeNameIsShadowed?.(scope, fam) || h144g06HasTmpClash (this, outerScope, name + suffix)) { continue; }
+                if (this.goTypeNameIsShadowed?.(scope, fam) || goHasTmpClash (this, outerScope, name + suffix)) { continue; }
                 const allArms: any[] = [];
                 let okArms = true;
                 for (const w of occ.writes) {
                     const arms: any[] = [];
-                    h145g04FlattenTernaryArms (w.right, arms);
+                    flattenTernaryArms (w.right, arms);
                     if (arms.length === 0) { okArms = false; break; }
                     allArms.push (...arms);
                 }
                 if (!okArms) { continue; }
                 const armMap = buildArmKindMap (this, allArms, fam, decl.name.text);
-                if ((armMap === undefined) || !occ.reads.every ((r: any) => h145g04PtrReadIsSafe (this, r, fam))) { continue; }
+                if ((armMap === undefined) || !occ.reads.every ((r: any) => goPtrReadIsSafe (this, r, fam))) { continue; }
                 declaredTypes.set (decl, fam);
                 ptrWriteDecls.set (decl, { name, 'family': fam });
                 return indent + 'var ' + name + ' ' + fam + ' = nil';
             }
             if (!this.goTypeNameIsShadowed?.(scope, 'map[string]any')) {
                 const allArms: any[] = [];
-                for (const w of occ.writes) { h145g04FlattenTernaryArms (w.right, allArms); }
-                const mapKinds = allArms.map ((a) => h145g04MapArmKind (this, a, decl.name.text, declaredTypes));
+                for (const w of occ.writes) { flattenTernaryArms (w.right, allArms); }
+                const mapKinds = allArms.map ((a) => mapArmKind (this, a, decl.name.text, declaredTypes));
                 if ((mapKinds.length > 0) && mapKinds.every ((k) => k !== undefined) && mapKinds.includes ('map')
-                    && (occ.reads.length > 0) && occ.reads.every ((r: any) => h145g04MapReadIsSafe (r))) {
+                    && (occ.reads.length > 0) && occ.reads.every ((r: any) => goMapReadIsSafe (r))) {
                     declaredTypes.set (decl, 'map[string]any');
                     mapWriteDecls.add (decl);
                     return indent + 'var ' + name + ' map[string]any = nil';
@@ -4599,28 +4599,28 @@ export function installH145G04 (goTranspiler: any): void {
             if (!this.goTypeNameIsShadowed?.(scope, '[]byte')
                 && occ.writes.every ((w: any) => {
                     const u = goWorkerUnwrap (w.right);
-                    return h144g06IsNilLit (u) || ((u?.kind === SyntaxKind.CallExpression)
+                    return goIsNilLit (u) || ((u?.kind === SyntaxKind.CallExpression)
                         && (u.expression?.kind === SyntaxKind.PropertyAccessExpression)
                         && (u.expression.expression?.kind === SyntaxKind.ThisKeyword)
                         && (u.expression.name?.text === 'base64ToBinary'));
                 })
-                && (occ.reads.length > 0) && occ.reads.every ((r: any) => h144g06IsThisCallArg (r, new Set ([ 'hmac' ])))) {
+                && (occ.reads.length > 0) && occ.reads.every ((r: any) => goIsThisCallArg (r, new Set ([ 'hmac' ])))) {
                 declaredTypes.set (decl, '[]byte');
                 return indent + 'var ' + name + ' []byte = nil';
             }
             if (!this.goTypeNameIsShadowed?.(scope, '[]string')
                 && occ.writes.every ((w: any) => {
                     const u = goWorkerUnwrap (w.right);
-                    return h144g06IsNilLit (u) || ((u?.kind === SyntaxKind.Identifier) && (this.goDeclaredTypeOfIdentifier?.(u) === '[]string'));
+                    return goIsNilLit (u) || ((u?.kind === SyntaxKind.Identifier) && (this.goDeclaredTypeOfIdentifier?.(u) === '[]string'));
                 })
-                && (occ.reads.length > 0) && occ.reads.every ((r: any) => h144g06IsThisCallArg (r, new Set ([ 'filterByArray' ])))) {
+                && (occ.reads.length > 0) && occ.reads.every ((r: any) => goIsThisCallArg (r, new Set ([ 'filterByArray' ])))) {
                 declaredTypes.set (decl, '[]string');
                 return indent + 'var ' + name + ' []string = nil';
             }
             return printed;
         }
 
-        const dsInit = h145g04StripDerefScalar (rhsText.trim ());
+        const dsInit = stripDerefScalar (rhsText.trim ());
         if (dsInit !== undefined) {
             const typed = tryDerefInitTyping (this, decl, name, indent, scope, outerScope, dsInit);
             if (typed !== undefined) { return typed; }
@@ -4628,11 +4628,11 @@ export function installH145G04 (goTranspiler: any): void {
         return printed;
     });
 
-    goWorkerWrap (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
+    wrapHook (goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
         const expr = node?.expression;
         const isAssignIdent = (expr?.kind === SyntaxKind.BinaryExpression) && (expr.operatorToken?.kind === SyntaxKind.EqualsToken)
             && (expr.left?.kind === SyntaxKind.Identifier);
-        const decl = isAssignIdent ? h144g06ParamDecl (this, expr.left) : undefined;
+        const decl = isAssignIdent ? goParamDecl (this, expr.left) : undefined;
         const needsSuppress = (decl !== undefined) && (ptrWriteDecls.has (decl) || int64ZeroTernaryDecls.has (decl) || mapWriteDecls.has (decl) || sumZeroDecls.has (decl));
         const printed = needsSuppress ? withSuppress (expr.left, () => prev.call (this, node, identation)) : prev.call (this, node, identation);
         if ((typeof printed !== 'string') || (decl === undefined)) { return printed; }
@@ -4655,7 +4655,7 @@ export function installH145G04 (goTranspiler: any): void {
             if ((a0?.kind === SyntaxKind.Identifier) && (a0.text === expr.left.text)
                 && (a1?.kind === SyntaxKind.Identifier) && (this.goDeclaredTypeOfIdentifier?.(expr.left) === 'int64')
                 && (this.goDeclaredTypeOfIdentifier?.(a1) === 'int64')) {
-                const a1Decl = h144g06ParamDecl (this, a1);
+                const a1Decl = goParamDecl (this, a1);
                 if ((a1Decl !== undefined) && (int64TernaryDecls.has (a1Decl) || (declaredTypes.get (a1Decl) === 'int64'))) {
                     const leftName = this.printNode (expr.left, 0);
                     const re = new RegExp ('^([ \\t]*)' + leftName + ' = this\\.Sum\\(' + leftName + ', ([^\\n]+)\\)$', 'm');
@@ -4664,29 +4664,29 @@ export function installH145G04 (goTranspiler: any): void {
             }
         }
 
-        if (mapWriteDecls.has (decl)) { return h145g04RewriteMapOmit (printed, this.printNode (expr.left, 0)); }
+        if (mapWriteDecls.has (decl)) { return rewriteMapOmit (printed, this.printNode (expr.left, 0)); }
 
         const ptrInfo = ptrWriteDecls.get (decl);
         if (ptrInfo !== undefined) {
             return withSuppress (expr.left, () => {
                 const arms: any[] = [];
-                h145g04FlattenTernaryArms (expr.right, arms);
+                flattenTernaryArms (expr.right, arms);
                 const armMap = new Map<string, string> ();
                 const kinds = new Set<string> ();
                 for (const a of arms) {
-                    const k = h145g04ArmKind (this, a, ptrInfo.family, decl.name?.text ?? ptrInfo.name, declaredTypes);
+                    const k = armKind (this, a, ptrInfo.family, decl.name?.text ?? ptrInfo.name, declaredTypes);
                     if ((k === undefined) || (k === 'nil') || (k === 'self')) { continue; }
                     kinds.add (k);
-                    const p = h145g04StripLineComment (this.printNode (a, 0) ?? '');
+                    const p = stripLineComment (this.printNode (a, 0) ?? '');
                     if ((p !== '') && !p.includes ('\n')) {
-                        const pInner = h145g04StripDerefScalar (p) ?? p;
+                        const pInner = stripDerefScalar (p) ?? p;
                         armMap.set (p, k);
                         armMap.set (pInner, k);
                         armMap.set (pInner.replace (/^\(([\s\S]*)\)$/, '$1').trim (), k);
                     }
                 }
                 const uniformKind = (kinds.size === 1) ? [ ...kinds ][0] : undefined;
-                const rewritten = h145g04RewritePtrBlock (this, node, ptrInfo.name, ptrInfo.family, printed, armMap, lineKeys, uniformKind);
+                const rewritten = rewritePtrBlock (this, node, ptrInfo.name, ptrInfo.family, printed, armMap, lineKeys, uniformKind);
                 return (rewritten !== undefined) ? rewritten : printed;
             });
         }
@@ -4697,24 +4697,24 @@ export function installH145G04 (goTranspiler: any): void {
 
 // ==== Go untyped SafeValue, SafeList, SafeDict, ParseJson, Omit, HandleOption & ====
 
-const H145G05_MAP_TYPE = 'map[string]any';
-const H145G05_LIST_TYPE = '[]any';
-const H145G05_SAFE_OPTIONS_LIST_KEYS = new Set([
+const GO_SAFE_READER_MAP_TYPE = 'map[string]any';
+const GO_SAFE_READER_LIST_TYPE = '[]any';
+const GO_SAFE_OPTIONS_LIST_KEYS = new Set([
     'marginIds', 'withdrawTagRequiredCurrencies', 'fiatCurrencies', 'brokenCurrencies', 'quoteCurrencies', 'tradingPairs',
     'crossMarginPairsData', 'isolatedMarginPairsData',
 ]);
-const H145G05_SAFE_OMIT_MAP_CALLEES = new Set([
+const GO_SAFE_OMIT_MAP_CALLEES = new Set([
     'urlencode', 'rawencode', 'keysort', 'extend', 'deepExtend', 'implodeParams', 'isEmpty',
     'handleOptionBoolAndParams', 'handleOptionStringAndParams', 'handleOptionIntegerAndParams',
     'handleOptionAndParams', 'handleOptionAndParams2', 'handleMarketTypeAndParams', 'handleMarginModeAndParams',
     'handleProductTypeAndParams', 'handleSubTypeAndParams', 'handlePostOnly', 'watchPublic', 'watchMultiple',
 ]);
 
-function h145g05IsWsOrPredSource (node: any): boolean {
+function isWsOrPredSource (node: any): boolean {
     return /(?:^|\/)ts\/src\/(?:pro|prediction)\//.test(goWorkerSourceFileName(node));
 }
 
-function h145g05DeclUses (go: any, scope: any, decl: any, name: string): any[] {
+function declUses (go: any, scope: any, decl: any, name: string): any[] {
     const out: any[] = [];
     for (const n of go.goScopeIdents(scope, name)) {
         if (n === decl.name) { continue; }
@@ -4726,30 +4726,30 @@ function h145g05DeclUses (go: any, scope: any, decl: any, name: string): any[] {
     return out;
 }
 
-const h145g05TypeGuard = new WeakSet<any>();
+const typeGuard = new WeakSet<any>();
 
-function h145g05IdentType (go: any, node: any, planCache: WeakMap<any, any>): string | undefined { return goWorkerIdentType (go, node, planCache, h145g05TypeGuard, true); }
+function goIdentType (go: any, node: any, planCache: WeakMap<any, any>): string | undefined { return goWorkerIdentType (go, node, planCache, typeGuard, true); }
 
-function h145g05ExprIsMap (go: any, node: any, planCache: WeakMap<any, any>): boolean {
+function exprIsMap (go: any, node: any, planCache: WeakMap<any, any>): boolean {
     const u = goWorkerUnwrap(node);
     if (u?.kind === SyntaxKind.ObjectLiteralExpression) { return true; }
-    if (h144g05BaseMapField(go, u) !== undefined) { return true; }
+    if (baseMapField(go, u) !== undefined) { return true; }
     if (goWorkerIsIdent(u)) {
         const symDecl = go.goSymbolValueDecl(u);
         if ((symDecl?.kind === SyntaxKind.BindingElement) && (symDecl.parent?.kind === SyntaxKind.ArrayBindingPattern)
             && (go.ccxtGoTupleJoinedParams?.has(symDecl) === true)) { return true; }
-        return h145g05IdentType(go, u, planCache) === H145G05_MAP_TYPE;
+        return goIdentType(go, u, planCache) === GO_SAFE_READER_MAP_TYPE;
     }
     return false;
 }
 
-function h145g05ExprIsSlice (go: any, node: any, planCache: WeakMap<any, any>): boolean {
+function exprIsSlice (go: any, node: any, planCache: WeakMap<any, any>): boolean {
     const u = goWorkerUnwrap(node);
     if (u?.kind === SyntaxKind.ArrayLiteralExpression) { return true; }
     if (goWorkerIsIdent(u)) {
-        if (h145g05IdentType(go, u, planCache) === H145G05_LIST_TYPE) { return true; }
+        if (goIdentType(go, u, planCache) === GO_SAFE_READER_LIST_TYPE) { return true; }
         const d = go.goSymbolValueDecl(u);
-        if ((d?.kind === SyntaxKind.VariableDeclaration) && h144g05LocalHasNoMutation(go, d)) {
+        if ((d?.kind === SyntaxKind.VariableDeclaration) && localHasNoMutation(go, d)) {
             const init = goWorkerUnwrap(d.initializer);
             if (goWorkerIsThisCall(init) && (String(init.expression.name?.text ?? '') === 'toArray')) { return true; }
         }
@@ -4757,14 +4757,14 @@ function h145g05ExprIsSlice (go: any, node: any, planCache: WeakMap<any, any>): 
     return false;
 }
 
-function h145g05KeySpec (go: any, keyNode: any, planCache: WeakMap<any, any>): { kind: 'lit' | 'str' | 'ptr' | 'ptrExpr' | 'safeStrProp'; text: string; baseText?: string; propText?: string } | undefined {
+function keySpec (go: any, keyNode: any, planCache: WeakMap<any, any>): { kind: 'lit' | 'str' | 'ptr' | 'ptrExpr' | 'safeStrProp'; text: string; baseText?: string; propText?: string } | undefined {
     const k = goWorkerUnwrap(keyNode);
     if (k === undefined) { return undefined; }
     if ((k.kind === SyntaxKind.StringLiteral) && !String(k.text).includes('\n')) {
         return { 'kind': 'lit', 'text': JSON.stringify(k.text) };
     }
     if (goWorkerIsIdent(k)) {
-        const t = h145g05IdentType(go, k, planCache);
+        const t = goIdentType(go, k, planCache);
         const printed = go.printNode(k, 0).trim();
         if (printed.includes('\n')) { return undefined; }
         if (t === 'string') { return { 'kind': 'str', 'text': printed }; }
@@ -4780,7 +4780,7 @@ function h145g05KeySpec (go: any, keyNode: any, planCache: WeakMap<any, any>): {
         }
     }
     if ((k.kind === SyntaxKind.ElementAccessExpression) && (k.argumentExpression?.kind === SyntaxKind.StringLiteral)
-        && goWorkerIsIdent(k.expression) && h145g05ExprIsMap(go, k.expression, planCache)) {
+        && goWorkerIsIdent(k.expression) && exprIsMap(go, k.expression, planCache)) {
         const baseText = go.printNode(k.expression, 0).trim();
         const propText = JSON.stringify(k.argumentExpression.text);
         if (!baseText.includes('\n') && !propText.includes('\n')) {
@@ -4790,7 +4790,7 @@ function h145g05KeySpec (go: any, keyNode: any, planCache: WeakMap<any, any>): {
     return undefined;
 }
 
-function h145g05ResolveMethodSig (go: any, classDecl: any, val: any): { goName: string; reqParams: string[]; hasVariadic: boolean } | undefined {
+function resolveMethodSig (go: any, classDecl: any, val: any): { goName: string; reqParams: string[]; hasVariadic: boolean } | undefined {
     if ((val?.kind !== SyntaxKind.PropertyAccessExpression) || (val.expression?.kind !== SyntaxKind.ThisKeyword)
         || (val.name?.kind !== SyntaxKind.Identifier)) { return undefined; }
     const mName = val.name.text as string;
@@ -4827,27 +4827,27 @@ function h145g05ResolveMethodSig (go: any, classDecl: any, val: any): { goName: 
     return { goName, reqParams, hasVariadic };
 }
 
-function h145g05ArgFits (go: any, arg: any, expected: string, planCache: WeakMap<any, any>, extraTypes: Map<any, string>): boolean {
+function argFits (go: any, arg: any, expected: string, planCache: WeakMap<any, any>, extraTypes: Map<any, string>): boolean {
     if ((expected === 'any') || (expected === 'interface{}')) { return true; }
     const u = goWorkerUnwrap(arg);
     if (u === undefined) { return false; }
     if ((expected === 'ClientInterface') || (expected === 'ccxt.ClientInterface')) {
-        const t = h145g05IdentType(go, u, planCache);
+        const t = goIdentType(go, u, planCache);
         return go.goIsClientParameter?.(u) || (t === 'ClientInterface') || (t === 'ccxt.ClientInterface');
     }
     if (goWorkerIsIdent(u)) {
         const d = go.goSymbolValueDecl(u);
         if ((d !== undefined) && extraTypes.has(d)) { return extraTypes.get(d) === expected; }
     }
-    if (expected === H145G05_MAP_TYPE) { return h145g05ExprIsMap(go, u, planCache); }
-    if (expected === H145G05_LIST_TYPE) { return h145g05ExprIsSlice(go, u, planCache); }
-    if (goWorkerIsIdent(u)) { return h145g05IdentType(go, u, planCache) === expected; }
+    if (expected === GO_SAFE_READER_MAP_TYPE) { return exprIsMap(go, u, planCache); }
+    if (expected === GO_SAFE_READER_LIST_TYPE) { return exprIsSlice(go, u, planCache); }
+    if (goWorkerIsIdent(u)) { return goIdentType(go, u, planCache) === expected; }
     return false;
 }
 
-function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, any>): any {
+function buildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, any>): any {
     const empty = { 'tables': new Map<any, any>(), 'keys': new Map<any, any>(), 'lookups': new Map<any, any>(), 'rebinds': new Map<any, any>(), 'calls': new Map<any, any>(), 'subArgs': new Map<any, any>() };
-    if (!h145g05IsWsOrPredSource(scope) || goWorkerIsTestSource(scope)) { return empty; }
+    if (!isWsOrPredSource(scope) || goWorkerIsTestSource(scope)) { return empty; }
     if (go.goTypeNameIsShadowed?.(scope, 'int') || go.goTypeNameIsShadowed?.(scope, 'string')) { return empty; }
     let classDecl: any = undefined;
     for (let cur = scope; cur !== undefined; cur = cur.parent) {
@@ -4857,7 +4857,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
 
     const rawTables = new Map<any, { decl: any; name: string; props: any[] }>();
     const walk = (n: any) => {
-        if ((n !== scope) && h144g05IsFuncLike(n)) { return; }
+        if ((n !== scope) && isFuncLike(n)) { return; }
         if ((n.kind === SyntaxKind.VariableDeclaration) && goWorkerIsIdent(n.name)
             && (n.parent?.parent?.kind === SyntaxKind.FirstStatement) && (n.parent.declarations?.length === 1)) {
             const init = goWorkerUnwrap(n.initializer);
@@ -4880,7 +4880,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
             if ((prop.name?.kind !== SyntaxKind.StringLiteral) && (prop.name?.kind !== SyntaxKind.Identifier)) { allDirect = false; break; }
             const keyText = JSON.stringify(String(prop.name.text));
             if (keyText.includes('\n')) { allDirect = false; break; }
-            const sig = h145g05ResolveMethodSig(go, classDecl, goWorkerUnwrap(prop.initializer));
+            const sig = resolveMethodSig(go, classDecl, goWorkerUnwrap(prop.initializer));
             if (sig === undefined) { allDirect = false; break; }
             entries.push({ keyText, sig });
             sigs.set(sig.goName, sig);
@@ -4901,7 +4901,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
             const keyText = JSON.stringify(String(prop.name.text));
             if (keyText.includes('\n')) { ok = false; break; }
             const val = goWorkerUnwrap(prop.initializer);
-            const sig = h145g05ResolveMethodSig(go, classDecl, val);
+            const sig = resolveMethodSig(go, classDecl, val);
             if (sig !== undefined) {
                 entries.push({ keyText, sig });
                 sigs.set(sig.goName, sig);
@@ -4910,7 +4910,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
             if (goWorkerIsThisCall(val) && (val.expression.name?.text === 'safeValue') && (val.arguments?.length === 2) && goWorkerIsIdent(val.arguments[0])) {
                 const subDecl = go.goSymbolValueDecl(val.arguments[0]);
                 const subInfo = (subDecl !== undefined) ? parsedTables.get(subDecl) : undefined;
-                const subKey = (subInfo !== undefined) ? h145g05KeySpec(go, val.arguments[1], planCache) : undefined;
+                const subKey = (subInfo !== undefined) ? keySpec(go, val.arguments[1], planCache) : undefined;
                 if ((subInfo !== undefined) && (subKey !== undefined)) {
                     entries.push({ keyText, 'subTbl': subDecl, subKey });
                     subTables.add(subDecl);
@@ -4935,7 +4935,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
     const validTables = new Set<any>();
 
     for (const [ tblDecl, info ] of parsedTables) {
-        const uses = h145g05DeclUses(go, scope, tblDecl, info.name);
+        const uses = declUses(go, scope, tblDecl, info.name);
         if (uses.length === 0) { continue; }
         const keysDecls: any[] = [];
         const lookups = new Set<any>();
@@ -4949,7 +4949,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
                 continue;
             }
             if ((p?.kind === SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === SyntaxKind.InKeyword) && (p.right === u)) {
-                const k = h145g05KeySpec(go, p.left, planCache);
+                const k = keySpec(go, p.left, planCache);
                 if ((k === undefined) || ((k.kind !== 'lit') && (k.kind !== 'str') && (k.kind !== 'ptr'))) { ok = false; break; }
                 continue;
             }
@@ -4973,7 +4973,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
                 keyNode = p.argumentExpression;
             }
             if (readExpr === undefined) { ok = false; break; }
-            const k = h145g05KeySpec(go, keyNode, planCache);
+            const k = keySpec(go, keyNode, planCache);
             if (k === undefined) { ok = false; break; }
             const rp = readExpr.parent;
             if ((rp?.kind === SyntaxKind.VariableDeclaration) && (rp.initializer === readExpr)
@@ -5052,7 +5052,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
         for (const ld of compLookups) {
             if (!lookupInits.has(ld)) { compOk = false; break; }
             const lName = ld.name.text as string;
-            const lUses = h145g05DeclUses(go, scope, ld, lName);
+            const lUses = declUses(go, scope, ld, lName);
             if (lUses.length === 0) { compOk = false; break; }
             const rebinds = lookupRebinds.get(ld);
             for (const u of lUses) {
@@ -5069,22 +5069,22 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
                             const a2Decl = go.goSymbolValueDecl(callArgs[2]);
                             if ((a2Decl?.kind === SyntaxKind.VariableDeclaration) && goWorkerIsIdent(a2Decl.name)
                                 && (a2Decl.parent?.parent?.kind === SyntaxKind.FirstStatement) && (a2Decl.parent.declarations?.length === 1)) {
-                                const a2Uses = h145g05DeclUses(go, scope, a2Decl, a2Decl.name.text);
+                                const a2Uses = declUses(go, scope, a2Decl, a2Decl.name.text);
                                 const a2Init = goWorkerUnwrap(a2Decl.initializer);
                                 if ((a2Uses.length === 1) && (a2Uses[0] === callArgs[2]) && goWorkerIsThisCall(a2Init)
                                     && (a2Init.expression.name?.text === 'safeValue') && (a2Init.arguments?.length === 2)) {
-                                    const allWantSlice = [ ...allSigs.values() ].every((s) => (s.reqParams.length === 3) && (s.reqParams[2] === H145G05_LIST_TYPE));
-                                    const allWantMapOrVar = [ ...allSigs.values() ].every((s) => ((s.reqParams.length === 2) && s.hasVariadic) || ((s.reqParams.length === 3) && (s.reqParams[2] === H145G05_MAP_TYPE)));
-                                    const subTable = h144g05ClientSubscriptions(go, a2Init.arguments[0]);
+                                    const allWantSlice = [ ...allSigs.values() ].every((s) => (s.reqParams.length === 3) && (s.reqParams[2] === GO_SAFE_READER_LIST_TYPE));
+                                    const allWantMapOrVar = [ ...allSigs.values() ].every((s) => ((s.reqParams.length === 2) && s.hasVariadic) || ((s.reqParams.length === 3) && (s.reqParams[2] === GO_SAFE_READER_MAP_TYPE)));
+                                    const subTable = clientSubscriptions(go, a2Init.arguments[0]);
                                     if (allWantMapOrVar && (subTable !== undefined)) {
-                                        extraArgTypes.set(a2Decl, H145G05_MAP_TYPE);
-                                        subArgPlans.set(a2Decl, { 'kind': 'subDict', 'goType': H145G05_MAP_TYPE, 'table': subTable, 'keyNode': a2Init.arguments[1] });
-                                    } else if (allWantSlice && goWorkerIsIdent(a2Init.arguments[0]) && h145g05ExprIsMap(go, a2Init.arguments[0], planCache)) {
-                                        const ak = h145g05KeySpec(go, a2Init.arguments[1], planCache);
+                                        extraArgTypes.set(a2Decl, GO_SAFE_READER_MAP_TYPE);
+                                        subArgPlans.set(a2Decl, { 'kind': 'subDict', 'goType': GO_SAFE_READER_MAP_TYPE, 'table': subTable, 'keyNode': a2Init.arguments[1] });
+                                    } else if (allWantSlice && goWorkerIsIdent(a2Init.arguments[0]) && exprIsMap(go, a2Init.arguments[0], planCache)) {
+                                        const ak = keySpec(go, a2Init.arguments[1], planCache);
                                         const acText = go.printNode(a2Init.arguments[0], 0).trim();
                                         if ((ak !== undefined) && !acText.includes('\n')) {
-                                            extraArgTypes.set(a2Decl, H145G05_LIST_TYPE);
-                                            subArgPlans.set(a2Decl, { 'kind': 'mapSliceRead', 'goType': H145G05_LIST_TYPE, 'containerText': acText, 'key': ak });
+                                            extraArgTypes.set(a2Decl, GO_SAFE_READER_LIST_TYPE);
+                                            subArgPlans.set(a2Decl, { 'kind': 'mapSliceRead', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': acText, 'key': ak });
                                         }
                                     }
                                 }
@@ -5094,7 +5094,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
                             if (callArgs.length < s.reqParams.length) { compOk = false; break; }
                             if ((callArgs.length > s.reqParams.length) && !s.hasVariadic) { compOk = false; break; }
                             for (let i = 0; i < s.reqParams.length; i++) {
-                                if (!h145g05ArgFits(go, callArgs[i], s.reqParams[i], planCache, extraArgTypes)) { compOk = false; break; }
+                                if (!argFits(go, callArgs[i], s.reqParams[i], planCache, extraArgTypes)) { compOk = false; break; }
                             }
                             if (!compOk) { break; }
                         }
@@ -5151,7 +5151,7 @@ function h145g05BuildDispatchPlan (go: any, scope: any, planCache: WeakMap<any, 
     return empty;
 }
 
-function h145g05EmitKeyedMapRead (ind: string, tab: string, target: string, isDecl: boolean, goType: string, mapExpr: string, key: any, scopeText: string, valueIsMapInt = false): string {
+function emitKeyedMapRead (ind: string, tab: string, target: string, isDecl: boolean, goType: string, mapExpr: string, key: any, scopeText: string, valueIsMapInt = false): string {
     const prefix = isDecl ? `${ind}var ${target} ${goType}` : '';
     const assignLine = (kExpr: string) => valueIsMapInt
         ? `${target} = ${mapExpr}[${kExpr}]`
@@ -5169,7 +5169,7 @@ function h145g05EmitKeyedMapRead (ind: string, tab: string, target: string, isDe
     return `${reset}\n${ind}if ${tmp} := ${key.text}; ${tmp} != nil {\n${ind}${tab}${assignLine('*' + tmp)}\n${ind}}`;
 }
 
-function h145g05NextStmtAssignsFresh (declaration: any, name: string, kind: 'map' | 'slice'): any {
+function nextStmtAssignsFresh (declaration: any, name: string, kind: 'map' | 'slice'): any {
     const varStmt = declaration?.parent?.parent;
     const block = varStmt?.parent;
     if ((varStmt?.kind !== SyntaxKind.FirstStatement) || (block?.kind !== SyntaxKind.Block)) { return undefined; }
@@ -5187,14 +5187,14 @@ function h145g05NextStmtAssignsFresh (declaration: any, name: string, kind: 'map
         if ((st?.kind !== SyntaxKind.ExpressionStatement) || (st.expression?.kind !== SyntaxKind.BinaryExpression)
             || (st.expression.operatorToken?.kind !== SyntaxKind.EqualsToken) || !same(st.expression.left)) { return false; }
         const r = goWorkerUnwrap(st.expression.right);
-        if (kind === 'map') { return h144g05IsFreshMapExpr(r) || (goWorkerIsThisCall(r) && (r.expression.name?.text === 'safeDict') && (r.arguments?.length === 3) && goWorkerIsEmptyObjLit(r.arguments[2])); }
+        if (kind === 'map') { return isFreshMapExpr(r) || (goWorkerIsThisCall(r) && (r.expression.name?.text === 'safeDict') && (r.arguments?.length === 3) && goWorkerIsEmptyObjLit(r.arguments[2])); }
         return (r?.kind === SyntaxKind.ArrayLiteralExpression) || (goWorkerIsThisCall(r) && (r.expression.name?.text === 'safeList') && (r.arguments?.length === 3) && goWorkerIsEmptyArrLit(r.arguments[2]));
     });
     return fills ? next : undefined;
 }
 
-export function installH145G05 (goTranspiler: any): void {
-    if ((goTranspiler === undefined) || !goWorkerInstallOnce(goTranspiler, '__h145g05Installed')) { return; }
+export function installCcxtGoSafeReaderAndOmitLocals (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || !installOnce(goTranspiler, '_goSafeReaderAndOmitLocalsInstalled')) { return; }
     const dispatchCache = new WeakMap<any, any>();
     const planCache = new WeakMap<any, any>();
     const subBoolDecls = new WeakMap<any, boolean>();
@@ -5207,7 +5207,7 @@ export function installH145G05 (goTranspiler: any): void {
     const getDispatch = (go: any, scope: any): any => {
         if (scope === undefined) { return undefined; }
         if (dispatchCache.has(scope)) { return dispatchCache.get(scope); }
-        const d = h145g05BuildDispatchPlan(go, scope, planCache);
+        const d = buildDispatchPlan(go, scope, planCache);
         dispatchCache.set(scope, d);
         for (const [ decl, p ] of d.tables) { planCache.set(decl, { ...p, 'kind': 'dispatchTable' }); go.goLocalStaticTypeCache?.delete?.(decl); }
         for (const [ decl, p ] of d.keys) { planCache.set(decl, { ...p, 'kind': 'dispatchKeys' }); go.goLocalStaticTypeCache?.delete?.(decl); }
@@ -5244,10 +5244,10 @@ export function installH145G05 (goTranspiler: any): void {
         if (!isJsonParse && !goWorkerIsThisCall(init)) { return undefined; }
         const callee = isJsonParse ? 'parseJson' : String(init.expression.name?.text ?? '');
         const argc = init.arguments?.length ?? 0;
-        const uses = h145g05DeclUses(go, scope, declaration, name);
+        const uses = declUses(go, scope, declaration, name);
 
-        if (h145g05IsWsOrPredSource(declaration) && (callee === 'safeValue') && (argc === 2) && !go.goTypeNameIsShadowed?.(scope, 'bool')) {
-            const subTable = h144g05ClientSubscriptions(go, init.arguments[0]);
+        if (isWsOrPredSource(declaration) && (callee === 'safeValue') && (argc === 2) && !go.goTypeNameIsShadowed?.(scope, 'bool')) {
+            const subTable = clientSubscriptions(go, init.arguments[0]);
             if ((subTable !== undefined) && (uses.length > 0)) {
                 const allBoolEqTrue = uses.every((n: any) => {
                     const p = n.parent;
@@ -5266,8 +5266,8 @@ export function installH145G05 (goTranspiler: any): void {
         }
 
         if ((callee === 'parseJson') && (argc === 1) && (uses.length > 0)) {
-            const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
-            if (noRebind && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)) {
+            const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
+            if (noRebind && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE) && !hasInOpBlob(go, scope, name)) {
                 let sawMapRead = false;
                 const okMap = uses.every((n: any) => {
                     const p = n.parent;
@@ -5281,17 +5281,17 @@ export function installH145G05 (goTranspiler: any): void {
                     }
                     if ((p?.kind === SyntaxKind.CallExpression) && goWorkerIsThisCall(p)
                         && (String(p.expression.name?.text ?? '') === 'handleUnsubscription') && (p.arguments?.[1] === n)
-                        && h144g05GuardedNonNil(go, n, name, planCache)) {
+                        && guardedNonNil(go, n, name, planCache)) {
                         sawMapRead = true;
                         return true;
                     }
                     return false;
                 });
                 if (okMap && sawMapRead) {
-                    return recordPlan(go, declaration, { 'kind': 'parseJsonContainer', 'goType': H145G05_MAP_TYPE });
+                    return recordPlan(go, declaration, { 'kind': 'parseJsonContainer', 'goType': GO_SAFE_READER_MAP_TYPE });
                 }
             }
-            if (noRebind && !go.goTypeNameIsShadowed?.(scope, H145G05_LIST_TYPE)) {
+            if (noRebind && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_LIST_TYPE)) {
                 let sawSliceRead = false;
                 const okSlice = uses.every((n: any) => {
                     const p = n.parent;
@@ -5307,7 +5307,7 @@ export function installH145G05 (goTranspiler: any): void {
                     return false;
                 });
                 if (okSlice && sawSliceRead) {
-                    return recordPlan(go, declaration, { 'kind': 'parseJsonContainer', 'goType': H145G05_LIST_TYPE });
+                    return recordPlan(go, declaration, { 'kind': 'parseJsonContainer', 'goType': GO_SAFE_READER_LIST_TYPE });
                 }
             }
         }
@@ -5318,7 +5318,7 @@ export function installH145G05 (goTranspiler: any): void {
             const dArg = goWorkerUnwrap(init.arguments[2]);
             if (oArg?.kind === SyntaxKind.StringLiteral) {
                 if ((dArg?.kind === SyntaxKind.StringLiteral) && !go.goTypeNameIsShadowed?.(scope, 'string')) {
-                    const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
+                    const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
                     const allPtrSafe = noRebind && uses.every((n: any) => {
                         const p = n.parent;
                         if ((p?.kind === SyntaxKind.PropertyAssignment) && (p.initializer === n)) { return true; }
@@ -5345,7 +5345,7 @@ export function installH145G05 (goTranspiler: any): void {
                 }
                 if ((mArg?.kind === SyntaxKind.StringLiteral) && (dArg?.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(dArg.text))
                     && !go.goTypeNameIsShadowed?.(scope, 'int64')) {
-                    const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
+                    const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
                     const allIntSafe = noRebind && uses.every((n: any) => {
                         const p = n.parent;
                         return (p?.kind === SyntaxKind.NewExpression) && (p.arguments?.includes(n))
@@ -5355,8 +5355,8 @@ export function installH145G05 (goTranspiler: any): void {
                         return recordPlan(go, declaration, { 'kind': 'handleOptionInt64', 'goType': 'int64', 'mArg': init.arguments[0], 'oArg': init.arguments[1], 'dArg': init.arguments[2] });
                     }
                 }
-                if (goWorkerIsEmptyArrLit(dArg) && !go.goTypeNameIsShadowed?.(scope, H145G05_LIST_TYPE)) {
-                    const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
+                if (goWorkerIsEmptyArrLit(dArg) && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_LIST_TYPE)) {
+                    const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
                     const allListSafe = noRebind && uses.every((n: any) => {
                         const p = n.parent;
                         if ((p?.kind === SyntaxKind.CallExpression) && goWorkerIsThisCall(p)) {
@@ -5368,27 +5368,27 @@ export function installH145G05 (goTranspiler: any): void {
                         return false;
                     });
                     if (allListSafe) {
-                        return recordPlan(go, declaration, { 'kind': 'handleOptionContainer', 'goType': H145G05_LIST_TYPE });
+                        return recordPlan(go, declaration, { 'kind': 'handleOptionContainer', 'goType': GO_SAFE_READER_LIST_TYPE });
                     }
                 }
-                if (goWorkerIsEmptyObjLit(dArg) && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)) {
-                    const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
+                if (goWorkerIsEmptyObjLit(dArg) && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE) && !hasInOpBlob(go, scope, name)) {
+                    const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
                     const allMapSafe = noRebind && uses.every((n: any) => {
                         const p = n.parent;
                         return (p?.kind === SyntaxKind.CallExpression) && (p.arguments?.[0] === n) && goWorkerIsThisCall(p) && /^safe[A-Z]/.test(String(p.expression.name?.text ?? ''));
                     });
                     if (allMapSafe) {
-                        return recordPlan(go, declaration, { 'kind': 'handleOptionContainer', 'goType': H145G05_MAP_TYPE });
+                        return recordPlan(go, declaration, { 'kind': 'handleOptionContainer', 'goType': GO_SAFE_READER_MAP_TYPE });
                     }
                 }
             }
         }
 
         if ((callee === 'omit') && (argc >= 2) && !init.arguments.some((a: any) => a.kind === SyntaxKind.SpreadElement)
-            && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name) && (uses.length > 0)) {
+            && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE) && !hasInOpBlob(go, scope, name) && (uses.length > 0)) {
             const arg0 = goWorkerUnwrap(init.arguments[0]);
-            const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
-            if (noRebind && goWorkerIsIdent(arg0) && h145g05ExprIsMap(go, arg0, planCache)) {
+            const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
+            if (noRebind && goWorkerIsIdent(arg0) && exprIsMap(go, arg0, planCache)) {
                 const fnName = String(scope.name?.text ?? '');
                 const okOmit = uses.every((n: any) => {
                     const p = n.parent;
@@ -5396,7 +5396,7 @@ export function installH145G05 (goTranspiler: any): void {
                     if ((p?.kind === SyntaxKind.CallExpression) && (p.arguments?.includes(n)) && (p.expression !== n)) {
                         if (goWorkerIsThisCall(p)) {
                             const cm = String(p.expression.name?.text ?? '');
-                            if (H145G05_SAFE_OMIT_MAP_CALLEES.has(cm) || /^safe[A-Z]/.test(cm) || (cm === 'json') || (cm === 'omit')) { return true; }
+                            if (GO_SAFE_OMIT_MAP_CALLEES.has(cm) || /^safe[A-Z]/.test(cm) || (cm === 'json') || (cm === 'omit')) { return true; }
                         }
                         if ((p.expression?.kind === SyntaxKind.PropertyAccessExpression)
                             && (p.expression.expression?.kind === SyntaxKind.Identifier) && (p.expression.expression.text === 'Object')
@@ -5409,7 +5409,7 @@ export function installH145G05 (goTranspiler: any): void {
                 if (okOmit) {
                     const arg0Text = go.printNode(arg0, 0).trim();
                     if (!arg0Text.includes('\n')) {
-                        return recordPlan(go, declaration, { 'kind': 'omitDict', 'goType': H145G05_MAP_TYPE, 'arg0IsMap': true, arg0Text, 'restArgs': init.arguments.slice(1) });
+                        return recordPlan(go, declaration, { 'kind': 'omitDict', 'goType': GO_SAFE_READER_MAP_TYPE, 'arg0IsMap': true, arg0Text, 'restArgs': init.arguments.slice(1) });
                     }
                 }
             }
@@ -5418,8 +5418,8 @@ export function installH145G05 (goTranspiler: any): void {
         if ((callee === 'safeValue') && (argc === 2) && (uses.length > 0)) {
             const cNode = goWorkerUnwrap(init.arguments[0]);
             const kNode = goWorkerUnwrap(init.arguments[1]);
-            if (h145g05IsWsOrPredSource(declaration) && !go.goTypeNameIsShadowed?.(scope, 'Future') && goWorkerIsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache)) {
-                const key = h145g05KeySpec(go, kNode, planCache);
+            if (isWsOrPredSource(declaration) && !go.goTypeNameIsShadowed?.(scope, 'Future') && goWorkerIsIdent(cNode) && exprIsMap(go, cNode, planCache)) {
+                const key = keySpec(go, kNode, planCache);
                 if (key !== undefined) {
                     let sawFutureOp = false;
                     const futureRebinds = new Map<any, any>();
@@ -5427,12 +5427,12 @@ export function installH145G05 (goTranspiler: any): void {
                         const p = n.parent;
                         if (go.goIsNilComparisonOperand(n, p)) { return true; }
                         if ((p?.kind === SyntaxKind.AwaitExpression) && (p.expression === n)) { sawFutureOp = true; return true; }
-                        if (h144g05IsFutureCall(n, p)) { sawFutureOp = true; return true; }
+                        if (isFutureCall(n, p)) { sawFutureOp = true; return true; }
                         if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)
                             && (p.parent?.kind === SyntaxKind.ExpressionStatement)) {
                             const r = goWorkerUnwrap(p.right);
-                            if ((r?.kind === SyntaxKind.ElementAccessExpression) && goWorkerIsIdent(r.expression) && h145g05ExprIsMap(go, r.expression, planCache)) {
-                                const rk = h145g05KeySpec(go, r.argumentExpression, planCache);
+                            if ((r?.kind === SyntaxKind.ElementAccessExpression) && goWorkerIsIdent(r.expression) && exprIsMap(go, r.expression, planCache)) {
+                                const rk = keySpec(go, r.argumentExpression, planCache);
                                 const rcText = go.printNode(r.expression, 0).trim();
                                 if ((rk !== undefined) && !rcText.includes('\n')) {
                                     futureRebinds.set(p, { 'containerText': rcText, 'key': rk });
@@ -5446,16 +5446,16 @@ export function installH145G05 (goTranspiler: any): void {
                         const cText = go.printNode(cNode, 0).trim();
                         if (!cText.includes('\n')) {
                             futureDecls.add(declaration);
-                            const futureType = h145g05IsWsOrPredSource(declaration) ? '*ccxt.Future' : '*Future';
+                            const futureType = isWsOrPredSource(declaration) ? '*ccxt.Future' : '*Future';
                             return recordPlan(go, declaration, { 'kind': 'mapFuture', 'goType': futureType, 'containerText': cText, key, 'rebinds': futureRebinds });
                         }
                     }
                 }
             }
-            const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
-            if (noRebind && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)
-                && goWorkerIsIdent(cNode) && h145g05ExprIsSlice(go, cNode, planCache)) {
-                const idx = h144g05SliceIndexExpr(go, cNode, kNode, planCache);
+            const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
+            if (noRebind && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE) && !hasInOpBlob(go, scope, name)
+                && goWorkerIsIdent(cNode) && exprIsSlice(go, cNode, planCache)) {
+                const idx = sliceIndexExpr(go, cNode, kNode, planCache);
                 if (idx !== undefined) {
                     let sawDictCall = false;
                     const okDict = uses.every((n: any) => {
@@ -5473,13 +5473,13 @@ export function installH145G05 (goTranspiler: any): void {
                     if (okDict && sawDictCall) {
                         const cText = go.printNode(cNode, 0).trim();
                         if (!cText.includes('\n')) {
-                            return recordPlan(go, declaration, { 'kind': 'sliceElemAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, idx });
+                            return recordPlan(go, declaration, { 'kind': 'sliceElemAssert', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, idx });
                         }
                     }
                 }
             }
-            if (noRebind && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)
-                && goWorkerIsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache) && (kNode?.kind === SyntaxKind.StringLiteral) && (kNode.text === 'fee')) {
+            if (noRebind && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE) && !hasInOpBlob(go, scope, name)
+                && goWorkerIsIdent(cNode) && exprIsMap(go, cNode, planCache) && (kNode?.kind === SyntaxKind.StringLiteral) && (kNode.text === 'fee')) {
                 let sawFeeParse = false;
                 const okFee = uses.every((n: any) => {
                     const p = n.parent;
@@ -5491,35 +5491,35 @@ export function installH145G05 (goTranspiler: any): void {
                 if (okFee && sawFeeParse) {
                     const cText = go.printNode(cNode, 0).trim();
                     if (!cText.includes('\n')) {
-                        return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, 'key': { 'kind': 'lit', 'text': '"fee"' }, 'defKind': 'none', 'defText': '' });
+                        return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, 'key': { 'kind': 'lit', 'text': '"fee"' }, 'defKind': 'none', 'defText': '' });
                     }
                 }
             }
-            if (noRebind && !go.goTypeNameIsShadowed?.(scope, H145G05_LIST_TYPE)) {
+            if (noRebind && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_LIST_TYPE)) {
                 const allArrConcat = uses.every((n: any) => (n.parent?.kind === SyntaxKind.CallExpression)
                     && goWorkerIsThisCall(n.parent) && (n.parent.expression.name?.text === 'arrayConcat') && n.parent.arguments?.includes(n));
                 const allNumSafe = uses.every((n: any) => (n.parent?.kind === SyntaxKind.CallExpression)
                     && goWorkerIsThisCall(n.parent) && /^safe(?:Integer|Float|Number|String)$/.test(String(n.parent.expression.name?.text ?? ''))
                     && (n.parent.arguments?.[0] === n) && (goWorkerUnwrap(n.parent.arguments?.[1])?.kind === SyntaxKind.NumericLiteral));
-                if (allArrConcat && goWorkerIsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache)) {
-                    const key = h145g05KeySpec(go, kNode, planCache);
+                if (allArrConcat && goWorkerIsIdent(cNode) && exprIsMap(go, cNode, planCache)) {
+                    const key = keySpec(go, kNode, planCache);
                     const cText = go.printNode(cNode, 0).trim();
                     if ((key !== undefined) && !cText.includes('\n')) {
-                        return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': H145G05_LIST_TYPE, 'containerText': cText, key, 'defKind': 'none', 'defText': '' });
+                        return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': cText, key, 'defKind': 'none', 'defText': '' });
                     }
                 }
                 if (allNumSafe) {
-                    return recordPlan(go, declaration, { 'kind': 'safeCallAssert', 'goType': H145G05_LIST_TYPE });
+                    return recordPlan(go, declaration, { 'kind': 'safeCallAssert', 'goType': GO_SAFE_READER_LIST_TYPE });
                 }
             }
         }
-        if ((callee === 'safeValue') && (argc === 3) && (uses.length > 0) && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE) && !h144g05HasInOpBlob(go, scope, name)) {
+        if ((callee === 'safeValue') && (argc === 3) && (uses.length > 0) && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE) && !hasInOpBlob(go, scope, name)) {
             const cNode = goWorkerUnwrap(init.arguments[0]);
             const kNode = goWorkerUnwrap(init.arguments[1]);
             const dNode = goWorkerUnwrap(init.arguments[2]);
-            const noRebind = !uses.some((n: any) => h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n));
-            if (noRebind && goWorkerIsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache) && goWorkerIsIdent(dNode) && h145g05ExprIsMap(go, dNode, planCache)) {
-                const key = h145g05KeySpec(go, kNode, planCache);
+            const noRebind = !uses.some((n: any) => useRebinds(n) || isDestructuringTarget(n));
+            if (noRebind && goWorkerIsIdent(cNode) && exprIsMap(go, cNode, planCache) && goWorkerIsIdent(dNode) && exprIsMap(go, dNode, planCache)) {
+                const key = keySpec(go, kNode, planCache);
                 const cText = go.printNode(cNode, 0).trim();
                 const dText = go.printNode(dNode, 0).trim();
                 let sawStrSafe = false;
@@ -5536,30 +5536,30 @@ export function installH145G05 (goTranspiler: any): void {
                     return false;
                 });
                 if (okMapDef && sawStrSafe && (key !== undefined) && !cText.includes('\n') && !dText.includes('\n')) {
-                    return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, key, 'defKind': 'mapIdent', 'defText': dText });
+                    return recordPlan(go, declaration, { 'kind': 'mapKeyAssert', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, key, 'defKind': 'mapIdent', 'defText': dText });
                 }
             }
         }
 
-        if ((callee === 'safeDict') && ((argc === 2) || (argc === 3)) && !go.goTypeNameIsShadowed?.(scope, H145G05_MAP_TYPE)
-            && !h144g05HasInOpBlob(go, scope, name) && (uses.length > 0)) {
-            const spec = h145g05SafeDictSpec(go, init, planCache);
+        if ((callee === 'safeDict') && ((argc === 2) || (argc === 3)) && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_MAP_TYPE)
+            && !hasInOpBlob(go, scope, name) && (uses.length > 0)) {
+            const spec = goSafeDictSpec(go, init, planCache);
             if (spec !== undefined) {
-                const fillIf = (spec.defKind === 'none') ? h145g05NextStmtAssignsFresh(declaration, name, 'map') : undefined;
+                const fillIf = (spec.defKind === 'none') ? nextStmtAssignsFresh(declaration, name, 'map') : undefined;
                 const safeAfterPos = (fillIf !== undefined) ? fillIf.end : -1;
                 const nonNilInit = (spec.defKind === 'empty') || (spec.defKind === 'mapIdentNonNil') || (spec.defKind === 'baseField');
                 const rebindSpecs = new Map<any, any>();
-                planCache.set(declaration, { 'goType': H145G05_MAP_TYPE });
+                planCache.set(declaration, { 'goType': GO_SAFE_READER_MAP_TYPE });
                 const unsafe = uses.some((n: any) => {
                     const p = n.parent;
                     if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)) {
                         const r = goWorkerUnwrap(p.right);
-                        if (goWorkerIsNil(r) || h144g05IsFreshMapExpr(r) || h145g05ExprIsMap(go, r, planCache) || h144g05DictReturningCall(go, r)) { return false; }
+                        if (goWorkerIsNil(r) || isFreshMapExpr(r) || exprIsMap(go, r, planCache) || dictReturningCall(go, r)) { return false; }
                         if (p.parent?.kind === SyntaxKind.ExpressionStatement) {
-                            const ws = h145g05SafeDictSpec(go, p.right, planCache);
+                            const ws = goSafeDictSpec(go, p.right, planCache);
                             if (ws !== undefined) { rebindSpecs.set(p, ws); return false; }
                             if ((goWorkerIsThisCall(r) && ((r.expression.name?.text === 'retrieveDydxCredentials') || (r.expression.name?.text === 'parseFeeNumeric') || (r.expression.name?.text === 'parseWsOrderUpdate')))
-                                || (goWorkerIsIdent(r) && h144g05NodeIsJsonOrigin(go, r, planCache))) {
+                                || (goWorkerIsIdent(r) && nodeIsJsonOrigin(go, r, planCache))) {
                                 rebindSpecs.set(p, { 'kind': 'assertRebind', 'rhsNode': p.right });
                                 return false;
                             }
@@ -5567,11 +5567,11 @@ export function installH145G05 (goTranspiler: any): void {
                         return true;
                     }
                     if ((p?.kind === SyntaxKind.BinaryExpression) && (p.right === n) && (p.operatorToken?.kind === SyntaxKind.InKeyword)) { return true; }
-                    if (h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n)) { return true; }
+                    if (useRebinds(n) || isDestructuringTarget(n)) { return true; }
                     if (nonNilInit || ((safeAfterPos >= 0) && (n.pos >= safeAfterPos))) { return false; }
-                    if (h144g05IsNilSafeDictUse(go, n, p, name, scope, (spec.defKind === 'selfAny') || (spec.defKind === 'mapIdent'), planCache)) { return false; }
+                    if (isNilSafeDictUse(go, n, p, name, scope, (spec.defKind === 'selfAny') || (spec.defKind === 'mapIdent'), planCache)) { return false; }
                     if ((p?.kind === SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === SyntaxKind.EqualsToken) && (p.right === n)
-                        && goWorkerIsIdent(p.left) && h145g05ExprIsMap(go, p.left, planCache)) { return false; }
+                        && goWorkerIsIdent(p.left) && exprIsMap(go, p.left, planCache)) { return false; }
                     return true;
                 });
                 if (!unsafe) { return recordPlan(go, declaration, { ...spec, rebindSpecs }); }
@@ -5579,14 +5579,14 @@ export function installH145G05 (goTranspiler: any): void {
             }
         }
 
-        if (((callee === 'safeList') || (callee === 'safeList2')) && !go.goTypeNameIsShadowed?.(scope, H145G05_LIST_TYPE) && (uses.length > 0)) {
-            const spec = h145g05SafeListSpec(go, init, planCache);
+        if (((callee === 'safeList') || (callee === 'safeList2')) && !go.goTypeNameIsShadowed?.(scope, GO_SAFE_READER_LIST_TYPE) && (uses.length > 0)) {
+            const spec = goSafeListSpec(go, init, planCache);
             if (spec !== undefined) {
-                const fillIf = (spec.defKind === 'none') ? h145g05NextStmtAssignsFresh(declaration, name, 'slice') : undefined;
+                const fillIf = (spec.defKind === 'none') ? nextStmtAssignsFresh(declaration, name, 'slice') : undefined;
                 const safeAfterPos = (fillIf !== undefined) ? fillIf.end : -1;
                 const nonNilInit = (spec.defKind === 'empty') || (spec.defKind === 'sliceIdent');
                 const rebindSpecs = new Map<any, any>();
-                planCache.set(declaration, { 'goType': H145G05_LIST_TYPE });
+                planCache.set(declaration, { 'goType': GO_SAFE_READER_LIST_TYPE });
                 const unsafe = uses.some((n: any) => {
                     const p = n.parent;
                     if ((p?.kind === SyntaxKind.PropertyAccessExpression) && (p.expression === n) && (p.name?.text === 'push')) {
@@ -5594,17 +5594,17 @@ export function installH145G05 (goTranspiler: any): void {
                     }
                     if ((p?.kind === SyntaxKind.BinaryExpression) && (p.left === n) && (p.operatorToken?.kind === SyntaxKind.EqualsToken)) {
                         const r = goWorkerUnwrap(p.right);
-                        if (h145g05ExprIsSlice(go, r, planCache) || (r?.kind === SyntaxKind.ArrayLiteralExpression)
+                        if (exprIsSlice(go, r, planCache) || (r?.kind === SyntaxKind.ArrayLiteralExpression)
                             || (goWorkerIsThisCall(r) && (r.expression.name?.text === 'arrayConcat'))) { return false; }
                         if (p.parent?.kind === SyntaxKind.ExpressionStatement) {
-                            const ws = h145g05SafeListSpec(go, p.right, planCache);
+                            const ws = goSafeListSpec(go, p.right, planCache);
                             if (ws !== undefined) { rebindSpecs.set(p, ws); return false; }
                         }
                         return true;
                     }
-                    if (h144g05UseRebinds(n) || h144g05IsDestructuringTarget(n)) { return true; }
+                    if (useRebinds(n) || isDestructuringTarget(n)) { return true; }
                     if (nonNilInit || ((safeAfterPos >= 0) && (n.pos >= safeAfterPos))) { return false; }
-                    if (h144g05IsNilSafeListUse(go, n, p, name)) { return false; }
+                    if (isNilSafeListUse(go, n, p, name)) { return false; }
                     if ((p?.kind === SyntaxKind.CallExpression) && goWorkerIsThisCall(p) && (p.expression.name?.text === 'pruneCachedBySymbols') && p.arguments?.includes(n)) { return false; }
                     return true;
                 });
@@ -5616,7 +5616,7 @@ export function installH145G05 (goTranspiler: any): void {
         return undefined;
     };
 
-    goWorkerWrap(goTranspiler, 'getGoLocalType', function (this: any, prev, declaration, parsedValue) {
+    wrapHook(goTranspiler, 'getGoLocalType', function (this: any, prev, declaration, parsedValue) {
         const known = prev.call(this, declaration, parsedValue);
         if (suppressLocalType) { return known; }
         const plan = planCache.get(declaration);
@@ -5630,7 +5630,7 @@ export function installH145G05 (goTranspiler: any): void {
         return known;
     });
 
-    goWorkerWrap(goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
+    wrapHook(goTranspiler, 'goDeclaredTypeOfIdentifier', function (this: any, prev, node) {
         const known = prev.call(this, node);
         if (node?.kind !== SyntaxKind.Identifier) { return known; }
         const decl = this.goSymbolValueDecl(node);
@@ -5646,7 +5646,7 @@ export function installH145G05 (goTranspiler: any): void {
         return known;
     });
 
-    goWorkerWrap(goTranspiler, 'goWsCacheReceiverIsCallable', function (this: any, prev, receiver, type) {
+    wrapHook(goTranspiler, 'goWsCacheReceiverIsCallable', function (this: any, prev, receiver, type) {
         if (prev.call(this, receiver, type)) { return true; }
         if (receiver?.kind === SyntaxKind.Identifier) {
             const decl = this.goSymbolValueDecl(receiver);
@@ -5655,7 +5655,7 @@ export function installH145G05 (goTranspiler: any): void {
         return false;
     });
 
-    goWorkerWrap(goTranspiler, 'printAwaitExpression', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printAwaitExpression', function (this: any, prev, node, identation) {
         const operand = this.goUnwrapParenthesizedNode(node?.expression);
         if (operand?.kind === SyntaxKind.Identifier) {
             const decl = this.goSymbolValueDecl(operand);
@@ -5664,7 +5664,7 @@ export function installH145G05 (goTranspiler: any): void {
         return prev.call(this, node, identation);
     });
 
-    goWorkerWrap(goTranspiler, 'printCallExpression', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printCallExpression', function (this: any, prev, node, identation) {
         const printed = prev.call(this, node, identation);
         const callee = node?.expression;
         if ((typeof printed === 'string') && (callee?.kind === SyntaxKind.PropertyAccessExpression)
@@ -5686,14 +5686,14 @@ export function installH145G05 (goTranspiler: any): void {
         return printed;
     });
 
-    goWorkerWrap(goTranspiler, 'printCondition', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printCondition', function (this: any, prev, node, identation) {
         const inNode = (node?.kind === SyntaxKind.ParenthesizedExpression) ? node.expression : node;
         if ((inNode?.kind === SyntaxKind.BinaryExpression) && (inNode.operatorToken?.kind === SyntaxKind.InKeyword)) {
             const right = goWorkerUnwrap(inNode.right);
             if (goWorkerIsIdent(right)) {
                 const rDecl = this.goSymbolValueDecl(right);
                 if ((rDecl !== undefined) && emittedDispatchTables.has(rDecl)) {
-                    const k = h145g05KeySpec(this, inNode.left, planCache);
+                    const k = keySpec(this, inNode.left, planCache);
                     const tbl = this.printNode(right, 0).trim();
                     if (k !== undefined) {
                         let expr: string | undefined = undefined;
@@ -5710,14 +5710,14 @@ export function installH145G05 (goTranspiler: any): void {
         return prev.call(this, node, identation);
     });
 
-    goWorkerWrap(goTranspiler, 'printBinaryExpression', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printBinaryExpression', function (this: any, prev, node, identation) {
         const op = node?.operatorToken?.kind;
         if (op === SyntaxKind.InKeyword) {
             const right = goWorkerUnwrap(node.right);
             if (goWorkerIsIdent(right)) {
                 const rDecl = this.goSymbolValueDecl(right);
                 if ((rDecl !== undefined) && emittedDispatchTables.has(rDecl)) {
-                    const k = h145g05KeySpec(this, node.left, planCache);
+                    const k = keySpec(this, node.left, planCache);
                     const tbl = this.printNode(right, 0).trim();
                     if (k !== undefined) {
                         if ((k.kind === 'lit') || (k.kind === 'str')) { return `(${tbl}[${k.text}] != 0)`; }
@@ -5750,7 +5750,7 @@ export function installH145G05 (goTranspiler: any): void {
         return prev.call(this, node, identation);
     });
 
-    goWorkerWrap(goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const declaration = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
         if ((declaration === undefined) || (declaration.initializer === undefined) || !goWorkerIsIdent(declaration.name)) {
             return prev.call(this, node, identation);
@@ -5782,7 +5782,7 @@ export function installH145G05 (goTranspiler: any): void {
                     } else if (e.subTbl !== undefined) {
                         const subName = plan.parsedTables.get(e.subTbl)!.name;
                         const tmp = goWorkerFreshName('subMethod' + (subIdx++ > 0 ? String(subIdx) : ''), scopeText, v);
-                        preLines.push(h145g05EmitKeyedMapRead(ind, tab, tmp, true, 'int', subName, e.subKey, scopeText, true));
+                        preLines.push(emitKeyedMapRead(ind, tab, tmp, true, 'int', subName, e.subKey, scopeText, true));
                         propLines.push(`${ind}${tab}${e.keyText}: ${tmp},`);
                     }
                 }
@@ -5819,18 +5819,18 @@ export function installH145G05 (goTranspiler: any): void {
             if (!emittedDispatchTables.has(plan.tblDecl)) { return printed; }
             emittedDispatchLookups.add(declaration);
             this.goLocalStaticTypeCache?.delete?.(declaration);
-            return h145g05EmitKeyedMapRead(ind, tab, v, true, 'int', plan.tblName, plan.key, scopeText, true);
+            return emitKeyedMapRead(ind, tab, v, true, 'int', plan.tblName, plan.key, scopeText, true);
         }
         if (plan.kind === 'subDict') {
-            const owner = h144g05SubOwner(this, plan.table);
+            const owner = subOwner(this, plan.table);
             const keyText = this.printNode(plan.keyNode, 0).trim();
             return `${ind}var ${v} map[string]any = ${owner}.SubscriptionDict(${keyText})`;
         }
         if (plan.kind === 'mapSliceRead') {
-            return h145g05EmitKeyedMapRead(ind, tab, v, true, H145G05_LIST_TYPE, plan.containerText, plan.key, scopeText, false);
+            return emitKeyedMapRead(ind, tab, v, true, GO_SAFE_READER_LIST_TYPE, plan.containerText, plan.key, scopeText, false);
         }
         if (plan.kind === 'subBoolTrue') {
-            const owner = h144g05SubOwner(this, plan.table);
+            const owner = subOwner(this, plan.table);
             const keyText = this.printNode(plan.keyNode, 0).trim();
             return `${ind}var ${v} bool = (${owner}.SubscriptionSafe(${keyText}) == true)`;
         }
@@ -5866,12 +5866,12 @@ export function installH145G05 (goTranspiler: any): void {
             return `${ind}var ${v} map[string]any\n${ind}if ${tmp}, ok := ${plan.arg0Text}.(map[string]any); ok {\n${ind}${tab}${v} = this.OmitDict(${tmp}, ${rest})\n${ind}}`;
         }
         if ((plan.kind === 'mapFuture') || (plan.kind === 'mapArrayCache')) {
-            return h145g05EmitKeyedMapRead(ind, tab, v, true, plan.goType, plan.containerText, plan.key, scopeText, false);
+            return emitKeyedMapRead(ind, tab, v, true, plan.goType, plan.containerText, plan.key, scopeText, false);
         }
-        return h145g05FormatExtRead(this, plan, v, ind, true, scope);
+        return goFormatExtRead(this, plan, v, ind, true, scope);
     });
 
-    goWorkerWrap(goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
+    wrapHook(goTranspiler, 'printExpressionStatement', function (this: any, prev, node, identation) {
         const scope = this.goEnclosingFunction(node);
         const dispatch = (scope !== undefined) ? dispatchCache.get(scope) : undefined;
         const ind = this.getIden(identation);
@@ -5896,7 +5896,7 @@ export function installH145G05 (goTranspiler: any): void {
                 const r = dispatch.rebinds.get(expr);
                 if (emittedDispatchLookups.has(r.lookupDecl) && emittedDispatchTables.has(r.tblDecl)) {
                     const v = this.printNode(expr.left, 0).trim();
-                    return this.printNodeCommentsIfAny(node, identation, h145g05EmitKeyedMapRead(ind, tab, v, false, 'int', r.tblName, r.key, scopeText, true));
+                    return this.printNodeCommentsIfAny(node, identation, emitKeyedMapRead(ind, tab, v, false, 'int', r.tblName, r.key, scopeText, true));
                 }
             }
             const leftDecl = this.goSymbolValueDecl(expr.left);
@@ -5905,7 +5905,7 @@ export function installH145G05 (goTranspiler: any): void {
                 const v = this.printNode(expr.left, 0).trim();
                 if ((plan.kind === 'mapFuture') && plan.rebinds?.has(expr)) {
                     const r = plan.rebinds.get(expr);
-                    return this.printNodeCommentsIfAny(node, identation, h145g05EmitKeyedMapRead(ind, tab, v, false, plan.goType, r.containerText, r.key, scopeText, false));
+                    return this.printNodeCommentsIfAny(node, identation, emitKeyedMapRead(ind, tab, v, false, plan.goType, r.containerText, r.key, scopeText, false));
                 }
                 if (plan.rebindSpecs?.has(expr)) {
                     const wSpec = plan.rebindSpecs.get(expr);
@@ -5913,12 +5913,12 @@ export function installH145G05 (goTranspiler: any): void {
                         const rhs = this.printNode(wSpec.rhsNode, identation).trimStart();
                         if (!rhs.includes('\n')) {
                             const ru = goWorkerUnwrap(wSpec.rhsNode);
-                            const alreadyTyped = ((plan.goType === H145G05_MAP_TYPE) && h145g05ExprIsMap(this, ru, planCache))
-                                || ((plan.goType === H145G05_LIST_TYPE) && h145g05ExprIsSlice(this, ru, planCache));
+                            const alreadyTyped = ((plan.goType === GO_SAFE_READER_MAP_TYPE) && exprIsMap(this, ru, planCache))
+                                || ((plan.goType === GO_SAFE_READER_LIST_TYPE) && exprIsSlice(this, ru, planCache));
                             return this.printNodeCommentsIfAny(node, identation, alreadyTyped ? `${ind}${v} = ${rhs}` : `${ind}${v}, _ = ${rhs}.(${plan.goType})`);
                         }
                     } else {
-                        return this.printNodeCommentsIfAny(node, identation, h145g05FormatExtRead(this, wSpec, v, ind, false, scope));
+                        return this.printNodeCommentsIfAny(node, identation, goFormatExtRead(this, wSpec, v, ind, false, scope));
                     }
                 }
             }
@@ -5927,7 +5927,7 @@ export function installH145G05 (goTranspiler: any): void {
     });
 }
 
-function h145g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
+function goSafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
     const call = goWorkerUnwrap(expr);
     if (!goWorkerIsThisCall(call) || (String(call.expression.name?.text ?? '') !== 'safeDict')) { return undefined; }
     const argc = call.arguments?.length ?? 0;
@@ -5938,19 +5938,19 @@ function h145g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     let defKind: 'none' | 'empty' | 'mapIdent' | 'mapIdentNonNil' | 'baseField' | 'selfAny' = 'none';
     let defText = '';
     if (dNode !== undefined) {
-        const dField = h144g05BaseMapField(go, dNode);
+        const dField = baseMapField(go, dNode);
         if (goWorkerIsEmptyObjLit(dNode)) {
             defKind = 'empty';
             defText = 'map[string]any{}';
         } else if (dField !== undefined) {
             defKind = 'baseField';
             defText = dField;
-        } else if (goWorkerIsIdent(dNode) && h145g05ExprIsMap(go, dNode, planCache)) {
-            defKind = h144g05ExprIsNeverNilMap(go, dNode) ? 'mapIdentNonNil' : 'mapIdent';
+        } else if (goWorkerIsIdent(dNode) && exprIsMap(go, dNode, planCache)) {
+            defKind = exprIsNeverNilMap(go, dNode) ? 'mapIdentNonNil' : 'mapIdent';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
         } else if (goWorkerIsIdent(dNode) && goWorkerIsIdent(cNode) && (dNode.text === cNode.text)
-            && h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
+            && isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
             defKind = 'selfAny';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
@@ -5961,19 +5961,19 @@ function h145g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     if (goWorkerIsThisCall(cNode) && (cNode.expression.name?.text === 'safeList') && ((cNode.arguments?.length === 2) || (cNode.arguments?.length === 3))
         && (kNode?.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(kNode.text)) && (defKind !== 'selfAny')) {
         const innerC = goWorkerUnwrap(cNode.arguments[0]);
-        const innerK = h145g05KeySpec(go, cNode.arguments[1], planCache);
-        const innerField = h144g05BaseMapField(go, innerC);
+        const innerK = keySpec(go, cNode.arguments[1], planCache);
+        const innerField = baseMapField(go, innerC);
         if (innerK !== undefined) {
-            if ((innerField !== undefined) || (goWorkerIsIdent(innerC) && h145g05ExprIsMap(go, innerC, planCache))) {
+            if ((innerField !== undefined) || (goWorkerIsIdent(innerC) && exprIsMap(go, innerC, planCache))) {
                 const innerCText = innerField ?? go.printNode(innerC, 0).trim();
                 if (!innerCText.includes('\n')) {
-                    return { 'kind': 'nestedList0Map', 'goType': H145G05_MAP_TYPE, 'containerText': innerCText, 'key': innerK, 'idx': String(kNode.text), defKind, defText };
+                    return { 'kind': 'nestedList0Map', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': innerCText, 'key': innerK, 'idx': String(kNode.text), defKind, defText };
                 }
             }
-            if (h144g05IsGuaranteedAnyIdent(go, innerC, planCache) && h144g05NodeIsJsonOrigin(go, innerC, planCache)) {
+            if (isGuaranteedAnyIdent(go, innerC, planCache) && nodeIsJsonOrigin(go, innerC, planCache)) {
                 const innerCText = go.printNode(innerC, 0).trim();
                 if (!innerCText.includes('\n')) {
-                    return { 'kind': 'nestedList0Any', 'goType': H145G05_MAP_TYPE, 'containerText': innerCText, 'key': innerK, 'idx': String(kNode.text), defKind, defText };
+                    return { 'kind': 'nestedList0Any', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': innerCText, 'key': innerK, 'idx': String(kNode.text), defKind, defText };
                 }
             }
         }
@@ -5982,35 +5982,35 @@ function h145g05SafeDictSpec (go: any, expr: any, planCache: WeakMap<any, any>):
         && (kNode?.kind === SyntaxKind.NumericLiteral) && /^\d+$/.test(String(kNode.text)) && (defKind !== 'selfAny')) {
         const cText = go.printNode(cNode, 0).trim();
         if (!cText.includes('\n')) {
-            return { 'kind': 'sliceExprElem', 'goType': H145G05_MAP_TYPE, 'containerText': cText, 'idx': String(kNode.text), defKind, defText };
+            return { 'kind': 'sliceExprElem', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, 'idx': String(kNode.text), defKind, defText };
         }
     }
-    const fieldText = h144g05BaseMapField(go, cNode);
-    if ((defKind !== 'selfAny') && ((fieldText !== undefined) || (goWorkerIsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache)))) {
-        const key = h145g05KeySpec(go, kNode, planCache);
+    const fieldText = baseMapField(go, cNode);
+    if ((defKind !== 'selfAny') && ((fieldText !== undefined) || (goWorkerIsIdent(cNode) && exprIsMap(go, cNode, planCache)))) {
+        const key = keySpec(go, kNode, planCache);
         if (key === undefined) { return undefined; }
         const cText = fieldText ?? go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'mapKeyAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, key, defKind, defText };
+        return { 'kind': 'mapKeyAssert', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, key, defKind, defText };
     }
-    if (h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
-        const key = h145g05KeySpec(go, kNode, planCache);
+    if (isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
+        const key = keySpec(go, kNode, planCache);
         if (key === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'anyMapKeyAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, key, defKind, defText };
+        return { 'kind': 'anyMapKeyAssert', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, key, defKind, defText };
     }
-    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && h145g05ExprIsSlice(go, cNode, planCache)) {
-        const idx = h144g05SliceIndexExpr(go, cNode, kNode, planCache);
+    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && exprIsSlice(go, cNode, planCache)) {
+        const idx = sliceIndexExpr(go, cNode, kNode, planCache);
         if (idx === undefined) { return undefined; }
         const cText = go.printNode(cNode, 0).trim();
         if (cText.includes('\n')) { return undefined; }
-        return { 'kind': 'sliceElemAssert', 'goType': H145G05_MAP_TYPE, 'containerText': cText, idx, defKind, defText };
+        return { 'kind': 'sliceElemAssert', 'goType': GO_SAFE_READER_MAP_TYPE, 'containerText': cText, idx, defKind, defText };
     }
     return undefined;
 }
 
-function h145g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
+function goSafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>): any {
     const call = goWorkerUnwrap(expr);
     if (!goWorkerIsThisCall(call)) { return undefined; }
     const m = String(call.expression.name?.text ?? '');
@@ -6018,8 +6018,8 @@ function h145g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     if (m === 'safeList2') {
         if ((argc !== 3) && (argc !== 4)) { return undefined; }
         const cNode = goWorkerUnwrap(call.arguments[0]);
-        const k1 = h145g05KeySpec(go, call.arguments[1], planCache);
-        const k2 = h145g05KeySpec(go, call.arguments[2], planCache);
+        const k1 = keySpec(go, call.arguments[1], planCache);
+        const k2 = keySpec(go, call.arguments[2], planCache);
         const dNode = (argc === 4) ? goWorkerUnwrap(call.arguments[3]) : undefined;
         let defKind: 'none' | 'empty' = 'none';
         if (dNode !== undefined) {
@@ -6027,10 +6027,10 @@ function h145g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
             defKind = 'empty';
         }
         if ((k1 === undefined) || (k2 === undefined)) { return undefined; }
-        if (h144g05IsLiteralMapOfAnySlices(go, cNode)) {
+        if (isLiteralMapOfAnySlices(go, cNode)) {
             const cText = go.printNode(cNode, 0).trim();
             if (!cText.includes('\n')) {
-                return { 'kind': 'safeList2Map', 'goType': H145G05_LIST_TYPE, 'containerText': cText, k1, k2, defKind, 'defText': '[]any{}' };
+                return { 'kind': 'safeList2Map', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': cText, k1, k2, defKind, 'defText': '[]any{}' };
             }
         }
         return undefined;
@@ -6045,12 +6045,12 @@ function h145g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
         if (goWorkerIsEmptyArrLit(dNode)) {
             defKind = 'empty';
             defText = '[]any{}';
-        } else if (goWorkerIsIdent(dNode) && h145g05ExprIsSlice(go, dNode, planCache)) {
+        } else if (goWorkerIsIdent(dNode) && exprIsSlice(go, dNode, planCache)) {
             defKind = 'sliceIdent';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
         } else if (goWorkerIsIdent(dNode) && goWorkerIsIdent(cNode) && (dNode.text === cNode.text)
-            && h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
+            && isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
             defKind = 'selfAny';
             defText = go.printNode(dNode, 0).trim();
             if (defText.includes('\n')) { return undefined; }
@@ -6060,48 +6060,48 @@ function h145g05SafeListSpec (go: any, expr: any, planCache: WeakMap<any, any>):
     }
     if (goWorkerIsThisCall(cNode) && (cNode.expression.name?.text === 'safeDict') && ((cNode.arguments?.length === 2) || (cNode.arguments?.length === 3)) && (defKind !== 'selfAny')) {
         const innerC = goWorkerUnwrap(cNode.arguments[0]);
-        const innerK = h145g05KeySpec(go, cNode.arguments[1], planCache);
-        const outerK = h145g05KeySpec(go, kNode, planCache);
-        if ((innerK !== undefined) && (outerK !== undefined) && h144g05IsGuaranteedAnyIdent(go, innerC, planCache) && h144g05NodeIsJsonOrigin(go, innerC, planCache)) {
+        const innerK = keySpec(go, cNode.arguments[1], planCache);
+        const outerK = keySpec(go, kNode, planCache);
+        if ((innerK !== undefined) && (outerK !== undefined) && isGuaranteedAnyIdent(go, innerC, planCache) && nodeIsJsonOrigin(go, innerC, planCache)) {
             const innerCText = go.printNode(innerC, 0).trim();
             if (!innerCText.includes('\n')) {
-                return { 'kind': 'nestedDictListAny', 'goType': H145G05_LIST_TYPE, 'containerText': innerCText, 'innerKey': innerK, 'outerKey': outerK, defKind, defText };
+                return { 'kind': 'nestedDictListAny', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': innerCText, 'innerKey': innerK, 'outerKey': outerK, defKind, defText };
             }
         }
     }
-    if ((defKind !== 'selfAny') && (h144g05BaseMapField(go, cNode) === 'this.Options') && (kNode?.kind === SyntaxKind.StringLiteral)
-        && H145G05_SAFE_OPTIONS_LIST_KEYS.has(kNode.text)) {
-        return { 'kind': 'mapKeyAssert', 'goType': H145G05_LIST_TYPE, 'containerText': 'this.Options', 'key': { 'kind': 'lit', 'text': JSON.stringify(kNode.text) }, defKind, defText };
+    if ((defKind !== 'selfAny') && (baseMapField(go, cNode) === 'this.Options') && (kNode?.kind === SyntaxKind.StringLiteral)
+        && GO_SAFE_OPTIONS_LIST_KEYS.has(kNode.text)) {
+        return { 'kind': 'mapKeyAssert', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': 'this.Options', 'key': { 'kind': 'lit', 'text': JSON.stringify(kNode.text) }, defKind, defText };
     }
-    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && h145g05ExprIsMap(go, cNode, planCache)) {
-        const isSafeListMap = h144g05NodeIsJsonOrigin(go, cNode, planCache)
+    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && exprIsMap(go, cNode, planCache)) {
+        const isSafeListMap = nodeIsJsonOrigin(go, cNode, planCache)
             || (cNode.text === 'subscription') || (cNode.text === 'fetchMarketsOptions') || (cNode.text === 'assetTable');
         if (isSafeListMap) {
-            const key = h145g05KeySpec(go, kNode, planCache);
+            const key = keySpec(go, kNode, planCache);
             const cText = go.printNode(cNode, 0).trim();
             if ((key !== undefined) && !cText.includes('\n')) {
-                return { 'kind': 'mapKeyAssert', 'goType': H145G05_LIST_TYPE, 'containerText': cText, key, defKind, defText };
+                return { 'kind': 'mapKeyAssert', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': cText, key, defKind, defText };
             }
         }
     }
-    if (h144g05IsGuaranteedAnyIdent(go, cNode, planCache) && h144g05NodeIsJsonOrigin(go, cNode, planCache)) {
-        const key = h145g05KeySpec(go, kNode, planCache);
+    if (isGuaranteedAnyIdent(go, cNode, planCache) && nodeIsJsonOrigin(go, cNode, planCache)) {
+        const key = keySpec(go, kNode, planCache);
         const cText = go.printNode(cNode, 0).trim();
         if ((key !== undefined) && !cText.includes('\n')) {
-            return { 'kind': 'anyMapKeyAssert', 'goType': H145G05_LIST_TYPE, 'containerText': cText, key, defKind, defText };
+            return { 'kind': 'anyMapKeyAssert', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': cText, key, defKind, defText };
         }
     }
-    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && h145g05ExprIsSlice(go, cNode, planCache)) {
-        const idx = h144g05SliceIndexExpr(go, cNode, kNode, planCache);
+    if ((defKind !== 'selfAny') && goWorkerIsIdent(cNode) && exprIsSlice(go, cNode, planCache)) {
+        const idx = sliceIndexExpr(go, cNode, kNode, planCache);
         const cText = go.printNode(cNode, 0).trim();
         if ((idx !== undefined) && !cText.includes('\n')) {
-            return { 'kind': 'sliceElemAssert', 'goType': H145G05_LIST_TYPE, 'containerText': cText, idx, defKind, defText };
+            return { 'kind': 'sliceElemAssert', 'goType': GO_SAFE_READER_LIST_TYPE, 'containerText': cText, idx, defKind, defText };
         }
     }
     return undefined;
 }
 
-function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDecl: boolean, scope: any): string {
+function goFormatExtRead (go: any, plan: any, v: string, ind: string, isDecl: boolean, scope: any): string {
     const tab = go.getIden(1);
     const scopeText = (scope !== undefined) ? String(scope.getText?.() ?? '') : '';
     const goType = plan.goType as string;
@@ -6137,7 +6137,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
     } else if (plan.kind === 'nestedList0Map') {
         const lVar = goWorkerFreshName('valList', scopeText, v);
         lines.push(`${ind}var ${lVar} []any`);
-        emitKeyLookup(plan.containerText, plan.key, lVar, H145G05_LIST_TYPE, ind);
+        emitKeyLookup(plan.containerText, plan.key, lVar, GO_SAFE_READER_LIST_TYPE, ind);
         lines.push(`${ind}if ${plan.idx} < len(${lVar}) {`);
         lines.push(`${ind}${tab}${dstVar}, _ = ${lVar}[${plan.idx}].(${goType})`);
         lines.push(`${ind}}`);
@@ -6146,7 +6146,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
         const lVar = goWorkerFreshName('valList', scopeText, v);
         lines.push(`${ind}if ${mVar}, ok := ${plan.containerText}.(map[string]any); ok {`);
         lines.push(`${ind}${tab}var ${lVar} []any`);
-        emitKeyLookup(mVar, plan.key, lVar, H145G05_LIST_TYPE, ind + tab);
+        emitKeyLookup(mVar, plan.key, lVar, GO_SAFE_READER_LIST_TYPE, ind + tab);
         lines.push(`${ind}${tab}if ${plan.idx} < len(${lVar}) {`);
         lines.push(`${ind}${tab}${tab}${dstVar}, _ = ${lVar}[${plan.idx}].(${goType})`);
         lines.push(`${ind}${tab}}`);
@@ -6156,7 +6156,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
         const dVar = goWorkerFreshName('innerDict', scopeText, v);
         lines.push(`${ind}if ${mVar}, ok := ${plan.containerText}.(map[string]any); ok {`);
         lines.push(`${ind}${tab}var ${dVar} map[string]any`);
-        emitKeyLookup(mVar, plan.innerKey, dVar, H145G05_MAP_TYPE, ind + tab);
+        emitKeyLookup(mVar, plan.innerKey, dVar, GO_SAFE_READER_MAP_TYPE, ind + tab);
         lines.push(`${ind}${tab}if ${dVar} != nil {`);
         emitKeyLookup(dVar, plan.outerKey, dstVar, goType, ind + tab + tab);
         lines.push(`${ind}${tab}}`);
@@ -6185,7 +6185,7 @@ function h145g05FormatExtRead (go: any, plan: any, v: string, ind: string, isDec
 }
 
 // ==== Go untyped Describe & concrete-method locals ====
-function h145g06ConcreteThisMethods (): Record<string, string> {
+function goConcreteThisMethods (): Record<string, string> {
     return {
         'parseOrderStatus': '*string',
         'parseOrderSideValue': '*string',
@@ -6207,25 +6207,25 @@ function h145g06ConcreteThisMethods (): Record<string, string> {
     };
 }
 
-export function installH145G06 (goTranspiler: any): void {
-    if ((goTranspiler === undefined) || goTranspiler.__h145g06Installed) { return; }
-    goTranspiler.__h145g06Installed = true;
-    const concreteThisMethods = h145g06ConcreteThisMethods ();
-    const h145g06SingleAnyRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
-    goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
+export function installCcxtGoDescribeAndConcreteLocals (goTranspiler: any): void {
+    if ((goTranspiler === undefined) || goTranspiler._goDescribeAndConcreteLocalsInstalled) { return; }
+    goTranspiler._goDescribeAndConcreteLocalsInstalled = true;
+    const concreteThisMethods = goConcreteThisMethods ();
+    const singleAnyDeclRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
+    wrapHook (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
         if ((typeof printed !== 'string') || !printed.includes (' any = ') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
-        const m = h145g06SingleAnyRe.exec (printed);
+        const m = singleAnyDeclRe.exec (printed);
         if (m === null) { return printed; }
         const decl = node.declarations[0];
-        if (!tsIsIdentifier (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
+        if (!tsIsIdentifier (decl?.name) || (GO_GUARD_NAMES.indexOf (decl.name.text) >= 0) || goIsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
         if (m[2] !== name) { return printed; }
         const indent = m[1];
         const rhsText = m[3];
         const scope = this.goEnclosingFunction?.(decl);
         if (scope === undefined) { return printed; }
-        const init = h144g06Unwrap (decl.initializer);
+        const init = unwrapParens (decl.initializer);
         if (init?.kind !== SyntaxKind.CallExpression) { return printed; }
         const callee = init.expression;
         let targetType: string | undefined = undefined;
@@ -6243,12 +6243,12 @@ export function installH145G06 (goTranspiler: any): void {
             }
         }
         if ((targetType === undefined) || this.goTypeNameIsShadowed?.(scope, targetType)) { return printed; }
-        const occ = h144g06CollectOccurrences (this, decl);
+        const occ = goCollectOccurrences (this, decl);
         if ((occ === undefined) || (occ.writes.length > 0)) { return printed; }
         const nonNillable = GO_WORKER_SCALAR_TARGET_TYPES.has(targetType);
         for (const r of occ.reads) {
             const p = r.parent;
-            if (nonNillable && h144g06IsNilCompareRead (r)) { return printed; }
+            if (nonNillable && goIsNilCompareRead (r)) { return printed; }
             if ((p?.kind === SyntaxKind.TypeOfExpression) || (p?.kind === SyntaxKind.InstanceOfKeyword)) { return printed; }
             if ((p?.kind === SyntaxKind.BinaryExpression) && (p.operatorToken?.kind === SyntaxKind.InKeyword) && (p.right === r)) { return printed; }
         }

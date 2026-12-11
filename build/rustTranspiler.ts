@@ -1,4 +1,4 @@
-// ==== Imports & Shared Post-Pass Utilities ====
+// ==== Imports, Constants & Post-Print Pipeline ====
 import Transpiler, { rustDispatch, rustDropUnusedMut } from "ast-transpiler";
 import path from 'path';
 import errors from "../js/src/base/errors.js";
@@ -11,43 +11,43 @@ import ansi from 'ansicolor';
 import { isMainEntry } from "./transpile.js";
 import errorHierarchy from '../js/src/base/errorHierarchy.js';
 import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
-const H144R03_CROSS_FILE_FNS = new Set([
+const BORROWED_VENUE_CROSS_FILE_FNS = new Set([
     'handle_stock_params', 'stock_data_request', 'filter_stock_structures', 'parse_balance_custom',
     'parse_markets', 'handle_derive_subaccount_id', 'get_sub_account_id', 'create_order_request',
     'parse_spot_or_uta_ticker', 'handle_account_index', 'cancel_order_request',
     'handle_origin_and_single_address', 'parse_leverage_tiers', 'to_array',
 ]);
-const H145R05_TARGET_LOCALS = new Set([
+const SCALAR_FIELD_TARGET_LOCALS = new Set([
     'method', 'symbol', 'amount', 'url', 'triggerPrice', 'code', 'quoteId',
     'messageHash', 'timestamp', 'since', 'baseId', 'marketType', 'id',
 ]);
-const H144_RUST_TYPE: Record<string, string> = {
+const CONCRETE_LOCAL_RUST_TYPE: Record<string, string> = {
     Dict: 'crate::value::Dict', OptDict: 'Option<crate::value::Dict>', OptRefDict: 'Option<&crate::value::Dict>',
     List: 'crate::value::List', OptList: 'Option<crate::value::List>', String: 'String', OptString: 'Option<String>',
     i64: 'i64', OptI64: 'Option<i64>', f64: 'f64', OptF64: 'Option<f64>', bool: 'bool', OptBool: 'Option<bool>',
 };
-const H144_PARSE_TYPE: Record<string, any> = Object.fromEntries(Object.entries(H144_RUST_TYPE).map(([k, v]) => [v, k]));
-const H144_OPT_OF: Record<string, any> = {
+const CONCRETE_LOCAL_PARSE_TYPE: Record<string, any> = Object.fromEntries(Object.entries(CONCRETE_LOCAL_RUST_TYPE).map(([k, v]) => [v, k]));
+const CONCRETE_LOCAL_OPT_OF: Record<string, any> = {
     Dict: 'OptDict', OptDict: 'OptDict', OptRefDict: 'OptDict', List: 'OptList', OptList: 'OptList',
     String: 'OptString', OptString: 'OptString', i64: 'OptI64', OptI64: 'OptI64',
     f64: 'OptF64', OptF64: 'OptF64', bool: 'OptBool', OptBool: 'OptBool',
 };
-const H145_EXT_TYPE: Record<string, any> = {
-    ...H144_PARSE_TYPE, '&crate::value::Dict': 'RefDict', '&crate::value::List': 'RefList',
+const EXT_LOCAL_KIND_BY_TYPE: Record<string, any> = {
+    ...CONCRETE_LOCAL_PARSE_TYPE, '&crate::value::Dict': 'RefDict', '&crate::value::List': 'RefList',
     'Option<&crate::value::List>': 'OptRefList', '&str': 'StrRef', 'Option<&str>': 'OptStrRef',
     'crate::types::Market': 'Market', 'Option<crate::types::Market>': 'OptMarket', 'Option<&crate::types::Market>': 'OptRefMarket',
 };
-const H145_RAW_RUST_TYPE: Record<string, string> = {
+const RAW_CONTAINER_RUST_TYPE: Record<string, string> = {
     Market: 'crate::types::Market', OptMarket: 'Option<crate::types::Market>', Ticker: 'crate::types::Ticker',
     Balances: 'crate::types::Balances', OrderBook: 'crate::types::OrderBook', Markets: 'crate::types::Markets',
     VecTrade: 'Vec<crate::types::Trade>', DepositAddresses: 'crate::types::DepositAddresses',
 };
-const H144_TO_VAL: Record<string, (n: string) => string> = {
+const CONCRETE_LOCAL_TO_VAL: Record<string, (n: string) => string> = {
     Dict: n => `Value::from(&${n})`, OptDict: n => `Value::from(&${n})`, List: n => `Value::from(&${n})`, OptList: n => `Value::from(&${n})`, OptString: n => `Value::from(&${n})`,
     OptRefDict: n => `Value::from(${n})`, OptI64: n => `Value::from(${n})`, OptF64: n => `Value::from(${n})`,
     String: n => `Value::from(${n}.as_str())`, i64: n => `Value::Int(${n})`, f64: n => `Value::Float(${n})`, bool: n => `Value::Bool(${n})`, OptBool: n => `${n}.map_or(Value::Null, Value::Bool)`,
 };
-const H144_VAL_TAG: Record<string, [any, any, boolean]> = {
+const CONCRETE_LOCAL_VAL_TAG: Record<string, [any, any, boolean]> = {
     Dict: ['Dict', 'OptDict', false], Map: ['Dict', 'OptDict', true], Arr: ['List', 'OptList', false],
     Array: ['List', 'OptList', true], Int: ['i64', 'OptI64', false], Float: ['f64', 'OptF64', false], Bool: ['bool', 'OptBool', false],
 };
@@ -194,7 +194,7 @@ function rustFnStarts(src: string): number[] {
     return starts;
 }
 type Edit = { start: number, end: number, text: string };
-// ==== Post-Processing Passes ====
+// --- Post-Processing Passes ---
 const CALL = 'add_element_to_object(';
 const TAGFREE_FIELDS = new Set([
     'balance', 'orderbooks', 'trades', 'tickers', 'bidsasks', 'ohlcvs', 'clients', 'transactions', 'headers', 'currencies', 'has', 'tokenBucket', 'options', 'markets', 'urls', 'positions', 'fees', 'exceptions', 'markets_by_id',
@@ -3936,7 +3936,7 @@ function rustBorrowedParseRows (content: string): string {
     optFns.push ('parse_ticker');
     optFns.push ('parse_funding_rate_history');
     optFns.push ('parse_margin_modification');
-    const venue = RUST_BORROWED_VENUE_ROWS.filter ((f) => content.includes ('\n    pub fn ' + f + '(&self, ') && !rustBorrowedRowBoxedCaller (content, f) && h143r05VenueRowEligible (content, f));
+    const venue = RUST_BORROWED_VENUE_ROWS.filter ((f) => content.includes ('\n    pub fn ' + f + '(&self, ') && !rustBorrowedRowBoxedCaller (content, f) && isVenueRowEligibleForTyping (content, f));
     venue.splice (0, venue.length, ...venue.filter ((f) => !new RegExp ('\\n    pub fn ' + f + '\\(&self, mut \\w+: Value,').test (content)));
     for (const f of venue) {
         content = content.replace (new RegExp ('(\\n    pub fn ' + f + '\\(&self, (\\w+): )impl Into<crate::Value>([,)][^\\n]*\\{\\n        let (?:mut )?\\2: Value = )\\2\\.into\\(\\);', 'g'), '$1Option<&crate::value::Dict>$3$2.into();');
@@ -4630,7 +4630,7 @@ function lendOptionalArgs(content: string): string {
     }
     if (names.length > 0) {
         content = content.replace(new RegExp(`(\\bfn (?:${names.join('|')})\\([^)]*optional_args: &\\[)Value(\\]\\))`, 'g'), '$1&Value$2');
-        content = rustH140R04LendOptionalBoolGets(content, new Set(names));
+        content = rustLendOptionalBoolGets(content, new Set(names));
     }
     const own = new Set([...content.matchAll(/\bfn ([a-z0-9_]+)\b/g)].map(d => d[1]));
     const api = rustLentApiWrappers();
@@ -4705,7 +4705,7 @@ function moveLocalsAtLastUse(content: string, sites?: RegExp): string {
         const stmt = loopEnd === undefined ? after.slice(stmtStart + 1) : rustDropOwnedReads(after.slice(stmtStart + 1), name);
         heads.push(stmt);
         if (heads.some(h => (divEnd < 0 ? /\b(?:loop|while|for)\b|\|/ : /\basync\b|\|/).test(h))) continue;
-        if (divEnd < 0 && m[1] === '{ ' && rustH27r03OptionTestArm(stmt, name)) { edits.push([pos, end, `${m[1]}${name}`]); continue; }
+        if (divEnd < 0 && m[1] === '{ ' && rustOptionTestArm(stmt, name)) { edits.push([pos, end, `${m[1]}${name}`]); continue; }
         if (divEnd < 0 ? word.test(stmt) : rustOnlyCloneMentions(stmt, name) || rustBorrowsFrom(after, code.slice(end, divEnd), name)) continue;
         edits.push([pos, end, `${m[1]}${name}`]);
     }
@@ -4713,7 +4713,7 @@ function moveLocalsAtLastUse(content: string, sites?: RegExp): string {
     for (const [a, b, t] of edits) { out += content.slice(last, a) + t; last = b; }
     return out + content.slice(last);
 }
-function rustH27r03OptionTestArm(stmt: string, name: string): boolean {
+function rustOptionTestArm(stmt: string, name: string): boolean {
     const t = new RegExp(`\\(if \\(${name}\\.is_(?:some|none)\\(\\)\\) $`).exec(stmt);
     return t !== null && !new RegExp(`(?<![\\w.])${name}\\b`).test(stmt.slice(0, t.index));
 }
@@ -4956,7 +4956,7 @@ const RUST_OPTION_TUPLE_SLOT0: { [fam: string]: [string, string | undefined, (v:
 };
 function rustOptionTupleRead(fam: string, v: string, i: string, rest: string): string {
     const [ , typed, box ] = RUST_OPTION_TUPLE_SLOT0[fam];
-    const h30r03 = h30r03DictSlotRead(fam, v, i, rest); if (h30r03 !== undefined) return h30r03;
+    const dictSlotRead = rewriteDictSlotRead(fam, v, i, rest); if (dictSlotRead !== undefined) return dictSlotRead;
     const as = /^\.and_then\(Value::(as_\w+)\)|^\.cloned\(\)\.unwrap_or\(Value::Null\)\.(as_\w+)\(\)/.exec(rest);
     if (i === '1') return /^\.cloned\(\)\.unwrap_or\(Value::Null\)\.into_dict\(\)$/.test(rest) ? `${v}.1` : `Value::Dict(${v}.1)${rest.replace(/^\.cloned\(\)\.unwrap_or\(Value::Null\)/, '').replace(/^\.and_then\(Value::(as_\w+)\)/, '.$1()')}`;
     if (as !== null && (as[1] ?? as[2]) === typed && as[0] === rest) return `${v}.0`;
@@ -5088,10 +5088,10 @@ function typeHandleOptionTuples(input: string): string {
         out = out.slice(0, from) + rest.replace(new RegExp(`\\bis_true\\(&${d[1]}\\)`, 'g'), `(${d[1]}.as_bool() == Some(true))`) + out.slice(from + rest.length);
     }
     out = out.replace(/(\n {4}pub fn handle_market_type_and_params\([^\n]*\) -> )Value( \{\n(?:(?!\n {4}(?:pub )?fn )[\s\S])*?return self\.super_handle_market_type_and_params\([^\n]*\);)\n\n {4}Value::Null\n\}/g, '$1(Value, crate::value::Dict)$2\n}');
-    out = h30r03DictSlot0Bodies(out);
+    out = unboxDictSlot0Bodies(out);
     return out.replace(new RegExp(String.raw`(\n {4}(?:pub )?(?:async )?fn (${RUST_TUPLE_FN_NAME})\([^\n]*\) -> )Value( \{\n)([\s\S]*?)\n\n {4}Value::Null\n\}`, 'g'),
         (_m, sig, name, open, body) => { const fam = rustTupleFam(name, out); if (fam === 'bool_pair_') return `${sig}(Option<bool>, Option<bool>)${open}${body.replace(/return Value::from\(vec!\[(self\.options\.get\("\w+"\)\.cloned\(\)\.unwrap_or\(Value::Null\)), (self\.options\.get\("\w+"\)\.cloned\(\)\.unwrap_or\(Value::Null\))\]\);/g, 'return ($1.as_bool(), $2.as_bool());')}\n}`; return `${sig}(${RUST_OPTION_TUPLE_SLOT0[fam][0]}, crate::value::Dict)${open}${body.replace(/return Value::from\(vec!\[(.*), (?:Value::(?:Dict|from)\(&?(\w+)\)|Value::Map\((\w+)\)|(\w+(?:\.clone\(\))?))\]\);/g,
-            (_r, v, d, mp, b) => `return (${(fam === 'dict_' ? rustDictPairSlot0(v) : v).replace(/^(\w+)\.map_or\(Value::Null, Value::Bool\)$/, '$1@')}${RUST_OPTION_TUPLE_SLOT0[fam][1] ? `.${RUST_OPTION_TUPLE_SLOT0[fam][1]}()` : ''}, ${d ?? (mp ? `std::sync::Arc::new(${mp})` : rustH105R04UnboxDict(b))});`.replace(/@\.as_bool\(\)/, ''))}\n}`; });
+            (_r, v, d, mp, b) => `return (${(fam === 'dict_' ? rustDictPairSlot0(v) : v).replace(/^(\w+)\.map_or\(Value::Null, Value::Bool\)$/, '$1@')}${RUST_OPTION_TUPLE_SLOT0[fam][1] ? `.${RUST_OPTION_TUPLE_SLOT0[fam][1]}()` : ''}, ${d ?? (mp ? `std::sync::Arc::new(${mp})` : rustUnboxDictExpr(b))});`.replace(/@\.as_bool\(\)/, ''))}\n}`; });
 }
 function typePredictionPositionsList(content: string): string {
     const PP = 'parse_prediction_positions';
@@ -5184,8 +5184,8 @@ function typeParseListReturns(content: string): string {
             || new RegExp(String.raw`^\s*return ${self}.*\);$`).test(l) || /^\s*return self\.fetch_paginated_call_cursor\(.*\)\.await;$/.test(l)
             || (name === 'parse_positions' && /^\s*return self\.filter_by_array_positions\(.*\);$/.test(l))
             || listLocalRet(l) || new RegExp(String.raw`^\s*return Value::Arr\(${self}.*\)\);$`).test(l)
-            || h29r03ValueVecRet(l, sig, body) !== undefined
-            || h30r05ArraySliceRet(l) !== undefined
+            || unboxValueVecReturn(l, sig, body) !== undefined
+            || unboxArraySliceReturn(l) !== undefined
             || parseNumberVecRet(l) !== undefined);
         if (!ok) { failed.add(name); return whole; }
         typed.add(name);
@@ -5196,7 +5196,7 @@ function typeParseListReturns(content: string): string {
             .replace(new RegExp(String.raw`^(\s*return )Value::from\((${vecs.join('|') || '(?!)'})\);$`, 'gm'), '$1std::sync::Arc::new($2);')
             .replace(/^(\s*return self\.)filter_by_array_positions\((.*), &\[((?:[^,()[\]]|\([^()]*\))+)\]\);$/gm, '$1filter_by_array_list($2, $3);')
             .replace(/^(\s*return self\.filter_by_array_positions\(.*\));$/gm, '$1.into_list();')
-            .split('\n').map((l) => h29r03ValueVecRet(l, sig, body) ?? l).map((l) => h30r05ArraySliceRet(l) ?? l).map((l) => parseNumberVecRet(l) ?? l).join('\n');
+            .split('\n').map((l) => unboxValueVecReturn(l, sig, body) ?? l).map((l) => unboxArraySliceReturn(l) ?? l).map((l) => parseNumberVecRet(l) ?? l).join('\n');
         return `${sig}crate::value::List${open}${b}\n}`;
     });
     const printerTyped = new Set([...content.matchAll(/\n {4}(?:pub )?(?:async )?fn (\w+)\([^\n]*\) -> crate::value::List \{/g)].map((d) => d[1]).filter((n) => !typed.has(n)));
@@ -5220,21 +5220,21 @@ function typeParseListReturns(content: string): string {
         if (conv !== null) rep = conv[1] ? `Some(${call}${aw})` : call + aw;
         const vec = conv === null ? content.slice(close + 1 + aw.length).match(/^\.as_array\(\)\.cloned\(\)\.unwrap_or_default\(\)/) : null;
         if (vec !== null) rep = `${call}${aw}.to_vec()`;
-        const bp = h30r05BoxPinAwait(content, m.index, close); if (bp !== undefined) { out += content.slice(last, m.index) + call + bp[0]; last = bp[1]; head.lastIndex = last; continue; }
+        const bp = boxPinAsyncAwait(content, m.index, close); if (bp !== undefined) { out += content.slice(last, m.index) + call + bp[0]; last = bp[1]; head.lastIndex = last; continue; }
         out += content.slice(last, m.index) + rep;
         last = close + 1 + aw.length + (conv?.[0].length ?? 0) + (vec?.[0].length ?? 0);
         head.lastIndex = last;
     }
     return out + content.slice(last);
 }
-function h29r03ValueVecRet(l: string, sig: string, body: string): string | undefined {
+function unboxValueVecReturn(l: string, sig: string, body: string): string | undefined {
     const r = /^(\s*return )Value::from\((vec!\[(.+)\])\);$/.exec(l);
     if (r === null) return undefined;
     const ok = r[3].split(', ').every((e) => /^Value::\w+\(\w+\)$/.test(e) || (/^\w+$/.test(e) && new RegExp(String.raw`(?:\(|, )(?:mut )?${e}: Value\b|\blet (?:mut )?${e}: Value = `).test(`${sig}\n${body}`)));
     return ok ? `${r[1]}std::sync::Arc::new(${r[2]});` : undefined;
 }
-function h30r05ArraySliceRet(l: string): string | undefined { const r = /^(\s*return )Value::Arr\((self\.array_slice\(.*\))\);$/.exec(l); return r === null ? undefined : `${r[1]}${r[2]};`; }
-function h30r05BoxPinAwait(content: string, at: number, close: number): [string, number] | undefined {
+function unboxArraySliceReturn(l: string): string | undefined { const r = /^(\s*return )Value::Arr\((self\.array_slice\(.*\))\);$/.exec(l); return r === null ? undefined : `${r[1]}${r[2]};`; }
+function boxPinAsyncAwait(content: string, at: number, close: number): [string, number] | undefined {
     const tail = ').await.into_list()';
     if (content.slice(at - 9, at) !== 'Box::pin(' || !content.startsWith(tail, close + 1)) return undefined;
     return [').await', close + 1 + tail.length];
@@ -6589,7 +6589,7 @@ function typeUntilOptionTupleReturn(content: string): string {
     return content.replace(/(\n {4}pub fn handle_until_option_string\([^\n]*\) -> \((Value|crate::value::Dict), crate::value::Dict\) \{\n[\s\S]*?)return Value::from\(vec!\[(\w+)(?:\.clone\(\))?, (self\.omit\(&params, &\["until", "till"\], &\[\]\))\]\);/g,
         (_m, head, t, req, omit) => `${head}return (${t === 'Value' ? req : rustDictPairSlot0(req)}, ${omit.replace(/^self\.omit\(/, 'self.omit_t(')});`);
 }
-function rustDictPairSlot0(v: string): string { const m = /^Value::(?:Map\((\w+)\)|Dict\((\w+)\))$/.exec(v); return m === null ? rustH105R04UnboxDict(v) : m[1] !== undefined ? `std::sync::Arc::new(${m[1]})` : m[2]; }
+function rustDictPairSlot0(v: string): string { const m = /^Value::(?:Map\((\w+)\)|Dict\((\w+)\))$/.exec(v); return m === null ? rustUnboxDictExpr(v) : m[1] !== undefined ? `std::sync::Arc::new(${m[1]})` : m[2]; }
 function readVenueTupleDictSlot(content: string): string {
     if (!content.includes('{ let __t = ')) return content;
     const re = new RegExp(String.raw`self\.(safe_dict_t|safe_dict_or|safe_dict_or_o|safe_dict)\(\{ let __t = ((?:self|exchange)(?:\.parent)?\.(?:${RUST_TUPLE_FN_NAME})\()`, 'g');
@@ -6900,7 +6900,7 @@ function rustTypedDictProducers (content: string): string {
                 decl.lastIndex = d.index + d[0].length;
                 continue;
             }
-            if (rowKind === 'built') body = h30R02DictReturns (body);
+            if (rowKind === 'built') body = unboxDictReturns (body);
             if (rowKind === 'built') {
                 body = rustBuiltDictReturns (fn, body);
             } else if (kind === 'dict') {
@@ -7064,7 +7064,7 @@ function rustBuiltDictReturns (fn: string, body: string): string {
     if (rets.length === 0 || rets.length !== parts.length / 2 || lastIndent !== '        ' || body.slice (lastEnd).trim () !== '') throw new Error (fn + ': unproven return');
     return parts.join ('') + body.slice (at);
 }
-function h30R02DictReturns (body: string): string {
+function unboxDictReturns (body: string): string {
     const head = /^( *)return (self\.extend\(|self\.omit\(|self\.safe_dict_k\(|self\.safe_dict\(|Value::from\(&(\w+)\);$)/gm;
     let out = '', at = 0, m: RegExpExecArray | null;
     while ((m = head.exec (body)) !== null) {
@@ -7234,7 +7234,7 @@ function rustNetworkLend (content: string, at: number, e: string): string {
         if (t === '&str') return 'Some(' + m[1] + ')';
         if (t === 'Value' && /^\w+(?:\.clone\(\))?$/.test(e)) return m[1] + '.as_str()';
     }
-    const typedNet = rustH140R04NetworkLend(content, at, e);
+    const typedNet = rustLendNetworkArg(content, at, e);
     if (typedNet !== undefined) return typedNet;
     if ((m = /^(\w+\.as_deref\(\)\.map\(str::to_(?:upper|lower)case\))\.map\(Value::from\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null) return m[1] + '.as_deref()';
     if ((m = /^(self\.(?:safe_currency_code|safe_string\w*_opt)\(.*)\.map\(Value::from\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null && rustNetworkCloseParen(m[1], m[1].indexOf('(')) === m[1].length - 1) return m[1] + '.as_deref()';
@@ -7578,10 +7578,10 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     unboxDictRewraps, typedWsParseProducers, rustTypedLiteralParsers, typeWsOhlcvReturns, rustTypedListReads, rustTypedDictProducers,
     typeBaseDeclaredReturns, nativeMarketKeyStringReads, lendAlgoLiterals, nativeLocalStrKeyRemove, typedNetworkCodeArgs, lendWsDispatchArgs,
     nativeSmallHelperCalls, readTypedBookFields, rustSyncTryBlocks, rustStrHaystackIndexOf, lendContainerArgs, typeDictPushLists,
-    moveLocalsAtLastUse, rustDropUnusedMut, rustStrParamCopyDrop, rustTypedListReads, rustH105TypedDictReturns, h143r05DropConcreteParamCopies,
-    h143r05TypedValueFromLocals, h143r05TypedValueNullLocals, h144r04TypeConcreteLocals, h143r06ReduceClones, h144r02EliminateBlobs, h144r03BorrowedVenueParams,
-    h144r03DropConcreteParamCopies, h144r05ReduceClones, h144r06ReduceContainerTempClones, h145r02EliminateRemainingBlobs, h145r02TypeAsyncDispatchLocals, h145r03TypeGetAndIfLocals,
-    h145r04TypeValueAndSafeLocals, h145r05ReduceScalarFieldClones, h145r06ReduceContainerClonesAndInto, splitLongRustLines, h145r02SplitLongStringLines,
+    moveLocalsAtLastUse, rustDropUnusedMut, rustStrParamCopyDrop, rustTypedListReads, rustTypedDictReturns, dropConcreteParamCopies,
+    typeValueFromLocals, typeValueNullLocals, typeConcreteLocals, reduceAsyncStrAndInfoClones, eliminateSyncTryBlobs, borrowVenueContainerParams,
+    dropBorrowedConcreteParamCopies, reduceScalarAndCredentialClones, reduceContainerTempClones, eliminateRemainingTryBlobs, typeAsyncDispatchLocals, typeGetAndIfLocals,
+    typeValueAndSafeLocals, reduceScalarFieldClones, reduceContainerClonesAndInto, splitLongRustLines, splitLongRustStringLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
 function overwriteFileAndFolder(filePath: string, content: string) {
@@ -7620,25 +7620,25 @@ export // rust-05: the five `safe_*_k` helpers below take `obj: Value` BY VALUE,
 const RUST_BY_VALUE_OBJ_CALL = /\bself\.safe_(?:number|value|bool|list|dict)_k\(/;
 export // The ast printer's numeric-comparison emission (`printNativeNumericComparison`
 const RUST_FLOAT_NAN_UNWRAP = '.as_f64().unwrap_or(f64::NAN)';
-// ==== Extended Post-Processing Passes ====
-function h30r03DictSlotRead(fam: string, v: string, i: string, rest: string): string | undefined {
+// --- Extended Post-Processing Passes ---
+function rewriteDictSlotRead(fam: string, v: string, i: string, rest: string): string | undefined {
     if (fam !== 'dict_' || i !== '0') return undefined;
     if (/^\.cloned\(\)\.unwrap_or\(Value::Null\)\.into_dict\(\)$/.test(rest)) return `${v}.0`;
     return `Value::Dict(${v}.0)${rest.replace(/^\.cloned\(\)\.unwrap_or\(Value::Null\)/, '').replace(/^\.and_then\(Value::(as_\w+)\)/, '.$1()')}`;
 }
-function h30r03SplitPair(s: string): [string, string] | undefined {
+function splitDictSlotPair(s: string): [string, string] | undefined {
     for (let j = 0, d = 0; j < s.length; j++) {
         const c = s[j];
         if (c === '"') { for (j++; j < s.length && s[j] !== '"'; j++) if (s[j] === '\\') j++; } else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (c === ',' && d === 0) return [s.slice(0, j).trim(), s.slice(j + 1).trim()];
     }
     return undefined;
 }
-function h30r03DictSlot0Bodies(input: string): string {
+function unboxDictSlot0Bodies(input: string): string {
     const names = RUST_TUPLE_VENUE_FNS.filter(r => r[1] === 'dict_').map(r => r[0]).join('|');
     return input.replace(new RegExp(String.raw`(\n {4}(?:pub )?(?:async )?fn (?:${names})\([^\n]*\) -> )Value( \{\n)([\s\S]*?)\n\n {4}Value::Null\n\}`, 'g'), (whole, sig, open, body) => {
         let ok = (body.match(/\breturn\b/g) ?? []).length === (body.match(/\breturn Value::from\(vec!\[/g) ?? []).length;
         const typed = body.replace(/return Value::from\(vec!\[(.*)\]\);/g, (r: string, inner: string) => {
-            const pair = h30r03SplitPair(inner);
+            const pair = splitDictSlotPair(inner);
             if (pair === undefined) { ok = false; return r; }
             const [x, y] = pair;
             const xm = /^Value::(?:Map\((\w+)\)|Dict\((\w+)\)|from\(&(\w+)\))$/.exec(x);
@@ -7647,13 +7647,13 @@ function h30r03DictSlot0Bodies(input: string): string {
             const om = /^self\.omit\(&(\w+), Value::Str\("(\w+)"\.into\(\)\), &\[\]\)$/.exec(y);
             const ym = /^(?:Value::(?:Dict|from)\(&?(\w+)\)|Value::Map\((\w+)\)|(\w+(?:\.clone\(\))?))$/.exec(y);
             if (om === null && ym === null) { ok = false; return r; }
-            const slot1 = om !== null ? `self.omit_t(&${om[1]}, &["${om[2]}"], &[])` : ym![1] ?? (ym![2] ? `std::sync::Arc::new(${ym![2]})` : rustH105R04UnboxDict(ym![3]));
+            const slot1 = om !== null ? `self.omit_t(&${om[1]}, &["${om[2]}"], &[])` : ym![1] ?? (ym![2] ? `std::sync::Arc::new(${ym![2]})` : rustUnboxDictExpr(ym![3]));
             return `return (${slot0}, ${slot1});`;
         });
         return ok ? `${sig}(crate::value::Dict, crate::value::Dict)${open}${typed}\n}` : whole;
     });
 }
-function rustH105TypedDictReturns(content: string): string {
+function rustTypedDictReturns(content: string): string {
     content = content.replace(
         /^([ \t]*)let paramsOmitted: Value = self\.omit\(params, ([^\n;]+), &\[\]\);\n(\1return (?:\([^;\n]*, )?)paramsOmitted\.into_dict\(\)(\)?;)$/gm,
         '$1let paramsOmitted: crate::value::Dict = self.omit_t(params, $2, &[]);\n$3paramsOmitted$4',
@@ -7816,14 +7816,14 @@ function rustH105TypedDictReturns(content: string): string {
     );
     return content;
 }
-function rustH105R04UnboxDict(v: string): string {
+function rustUnboxDictExpr(v: string): string {
     if (v.endsWith('.clone()')) {
         const base = v.slice(0, -'.clone()'.length);
         return `if let Value::Dict(__d) = &${base} { std::sync::Arc::clone(__d) } else { Default::default() }`;
     }
     return `if let Value::Dict(__d) = ${v} { __d } else { Default::default() }`;
 }
-function rustH140R04LendOptionalBoolGets(content: string, names: Set<string>): string {
+function rustLendOptionalBoolGets(content: string, names: Set<string>): string {
     if (!content.includes('optional_args.get(')) return content;
     let out = '', last = 0;
     for (const decl of content.matchAll(/\bfn ([a-z0-9_]+)\([^)]*optional_args: &\[&Value\]\)[^{]*\{/g)) {
@@ -7838,7 +7838,7 @@ function rustH140R04LendOptionalBoolGets(content: string, names: Set<string>): s
     }
     return last === 0 ? content : out + content.slice(last);
 }
-function rustH140R04NetworkLend(content: string, at: number, e: string): string | undefined {
+function rustLendNetworkArg(content: string, at: number, e: string): string | undefined {
     let m = /^Value::from\((\w+\.as_str\(\))\)$/.exec(e);
     if (m !== null) return 'Some(' + m[1] + ')';
     if ((m = /^Value::from\((\w+\.trim\(\))\.to_string\(\)\)$/.exec(e)) !== null) return 'Some(' + m[1] + ')';
@@ -7852,7 +7852,7 @@ function rustH140R04NetworkLend(content: string, at: number, e: string): string 
     if ((m = /^(\w+\.get\([^()]+\))\.cloned\(\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null) return m[1] + '.and_then(Value::as_str)';
     return undefined;
 }
-function h140r07PushMutSeeds(content: string): Set<string> {
+function collectVecPushMutSeeds(content: string): Set<string> {
     const seeds = new Set<string>();
     const masked = rustMaskCode(content, 4);
     const headRe = /\b(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*&self\b/g;
@@ -7867,7 +7867,7 @@ function h140r07PushMutSeeds(content: string): Set<string> {
     }
     return seeds;
 }
-function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exchange'): string {
+function rewriteTestValueFieldAccess(content: string, mode: 'base' | 'exchange'): string {
     const exchangeFields = new Set([
         'id', 'alias', 'hostname', 'api', 'urls', 'has', 'options', 'markets',
         'currencies', 'symbols', 'timeframes', 'features', 'last_request_url',
@@ -7931,8 +7931,8 @@ function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exc
     }
     return out;
 }
-type H143R05Edit = { start: number, end: number, text: string };
-function h143r05ScopeEnd(masked: string, from: number): number {
+type TextSpanEdit = { start: number, end: number, text: string };
+function findMaskedScopeEnd(masked: string, from: number): number {
     let depth = 1;
     for (let i = from; i < masked.length; i++) {
         if (masked[i] === '{') depth++;
@@ -7940,7 +7940,7 @@ function h143r05ScopeEnd(masked: string, from: number): number {
     }
     return masked.length;
 }
-function h143r05LineGrowthOk(content: string, edits: H143R05Edit[], grown: Map<number, number>): boolean {
+function editsRespectLineWidthLimit(content: string, edits: TextSpanEdit[], grown: Map<number, number>): boolean {
     const delta = new Map<number, number>();
     for (const e of edits) {
         const ls = content.lastIndexOf('\n', e.start) + 1;
@@ -7956,7 +7956,7 @@ function h143r05LineGrowthOk(content: string, edits: H143R05Edit[], grown: Map<n
     for (const [ls, g] of delta) grown.set(ls, (grown.get(ls) ?? 0) + g);
     return true;
 }
-function h143r05ApplyEdits(content: string, edits: H143R05Edit[]): string {
+function applyTextSpanEdits(content: string, edits: TextSpanEdit[]): string {
     if (edits.length === 0) return content;
     edits.sort((a, b) => a.start - b.start || a.end - b.end);
     let out = '', last = 0;
@@ -7967,10 +7967,10 @@ function h143r05ApplyEdits(content: string, edits: H143R05Edit[]): string {
     }
     return out + content.slice(last);
 }
-function h143r05HasShadow(body: string, name: string): boolean {
+function bodyHasShadowedLocal(body: string, name: string): boolean {
     return new RegExp('\\b(?:let|for|fn)\\s+(?:mut\\s+)?' + name + '\\b|\\bSome\\((?:mut\\s+)?' + name + '\\b|\\blet\\s+\\([^);\\n]*\\b' + name + '\\b|(?<!\\|)\\|[^|\\n]*\\b' + name + '\\b[^|\\n]*\\|(?!\\|)').test(body);
 }
-function h143r05FormatSpans(masked: string): Array<[number, number, boolean]> {
+function collectFormatMacroSpans(masked: string): Array<[number, number, boolean]> {
     const spans: Array<[number, number, boolean]> = [];
     const re = /format!\(/g;
     let m: RegExpExecArray | null;
@@ -7981,7 +7981,7 @@ function h143r05FormatSpans(masked: string): Array<[number, number, boolean]> {
     }
     return spans;
 }
-function h143r05InFormatArg(raw: string, masked: string, spans: Array<[number, number, boolean]>, at: number, name: string): boolean {
+function isInsideFormatMacroArg(raw: string, masked: string, spans: Array<[number, number, boolean]>, at: number, name: string): boolean {
     const hits = spans.filter(([s, e]) => at > s && at < e);
     if (hits.length === 0) return false;
     const [s, e] = hits.reduce((a, b) => (b[0] > a[0] ? b : a));
@@ -7989,14 +7989,14 @@ function h143r05InFormatArg(raw: string, masked: string, spans: Array<[number, n
     const prev = masked[at - 1], next = masked[at + name.length];
     return (prev === ' ' || prev === ',') && (next === ',' || next === ')');
 }
-function h143r05VenueRowEligible(content: string, f: string): boolean {
+function isVenueRowEligibleForTyping(content: string, f: string): boolean {
     const dm = new RegExp('\\n    pub fn ' + f + '\\(&self, (\\w+): impl Into<crate::Value>([,)])').exec(content);
     if (dm === null) return false;
     const pname = dm[1];
     const brace = content.indexOf('{', dm.index);
     if (brace < 0) return false;
     const masked = rustMaskCode(content, 5);
-    const end = h143r05ScopeEnd(masked, brace + 1);
+    const end = findMaskedScopeEnd(masked, brace + 1);
     const body = content.slice(brace + 1, end);
     if (new RegExp('self\\.safe_\\w+\\(&?' + pname + '(?:\\.clone\\(\\))?,\\s*Value::Int\\(').test(body)) return false;
     if (new RegExp('matches!\\(&' + pname + ',\\s*Value::Arr|\\b' + pname + '\\.as_array\\(\\)').test(body)) return false;
@@ -8010,11 +8010,11 @@ function h143r05VenueRowEligible(content: string, f: string): boolean {
     }
     return true;
 }
-function h143r05DropConcreteParamCopies(content: string): string {
+function dropConcreteParamCopies(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
     const bindRe = /^([ \t]*)let (mut )?([A-Za-z_][A-Za-z0-9_]*): Value = (?:\3\.into\(\)|Value::from\(\3\));\n/gm;
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     let m: RegExpExecArray | null;
     while ((m = bindRe.exec(masked)) !== null) {
@@ -8034,24 +8034,24 @@ function h143r05DropConcreteParamCopies(content: string): string {
         const opt = ptype.startsWith('Option<');
         const inner = opt ? ptype.slice(7, -1) : ptype;
         const bodyStart = m.index + m[0].length;
-        const bodyEnd = h143r05ScopeEnd(masked, bodyStart);
+        const bodyEnd = findMaskedScopeEnd(masked, bodyStart);
         const bodyM = masked.slice(bodyStart, bodyEnd);
         const bodyR = content.slice(bodyStart, bodyEnd);
         if (row) {
             const sh = new RegExp('^([ \t]*let __' + name + '_empty = indexmap::IndexMap::new\\(\\);\\n[ \t]*let ' + name + ' = )' + name + '\\.as_map\\(\\)(\\.unwrap_or\\(&__' + name + '_empty\\);\\n)').exec(bodyR);
             if (sh !== null) {
-                const e: H143R05Edit[] = [
+                const e: TextSpanEdit[] = [
                     { start: m.index, end: bodyStart, text: '' },
                     { start: bodyStart + sh[1].length, end: bodyStart + sh[1].length + name.length + '.as_map()'.length, text: `${name}.map(|__d| __d.as_ref())` },
                 ];
-                if (h143r05LineGrowthOk(content, e, grown)) allEdits.push(...e);
+                if (editsRespectLineWidthLimit(content, e, grown)) allEdits.push(...e);
                 continue;
             }
         }
-        if (h143r05HasShadow(bodyM, name)) continue;
-        const fSpans = !row && inner === '&str' && !opt ? h143r05FormatSpans(bodyM) : [];
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
+        const fSpans = !row && inner === '&str' && !opt ? collectFormatMacroSpans(bodyM) : [];
         const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-        const local: H143R05Edit[] = [];
+        const local: TextSpanEdit[] = [];
         let ok = true;
         let u: RegExpExecArray | null;
         while (ok && (u = useRe.exec(bodyM)) !== null) {
@@ -8133,7 +8133,7 @@ function h143r05DropConcreteParamCopies(content: string): string {
                 ok = false; break;
             }
             if (inner === '&str') {
-                if (!opt && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+                if (!opt && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
                 if (!opt && (g = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(afterR)) !== null) {
                     local.push({ start: abs, end: abs + name.length + g[0].length, text: `${name} ${g[1]} ${g[2]}` });
                     useRe.lastIndex = e + g[0].length;
@@ -8183,31 +8183,31 @@ function h143r05DropConcreteParamCopies(content: string): string {
             ok = false; break;
         }
         if (!ok) continue;
-        const group: H143R05Edit[] = [{ start: m.index, end: bodyStart, text: '' }, ...local];
-        if (h143r05LineGrowthOk(content, group, grown)) allEdits.push(...group);
+        const group: TextSpanEdit[] = [{ start: m.index, end: bodyStart, text: '' }, ...local];
+        if (editsRespectLineWidthLimit(content, group, grown)) allEdits.push(...group);
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h143r05TypedValueFromLocals(content: string): string {
+function typeValueFromLocals(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const usedSpans: Array<[number, number]> = [];
     const claim = (s: number, e: number): boolean => !usedSpans.some(([a, b]) => s < b && e > a);
-    const commit = (edits: H143R05Edit[], s: number, e: number) => {
-        if (claim(s, e) && h143r05LineGrowthOk(content, edits, grown)) { allEdits.push(...edits); usedSpans.push([s, e]); }
+    const commit = (edits: TextSpanEdit[], s: number, e: number) => {
+        if (claim(s, e) && editsRespectLineWidthLimit(content, edits, grown)) { allEdits.push(...edits); usedSpans.push([s, e]); }
     };
     const fieldRe = /^([ \t]*)let ([A-Za-z_][A-Za-z0-9_]*): Value = Value::from\(&(self\.(?:markets|markets_by_id|currencies_by_id|exchange\.outcomes))\);$/gm;
     let m: RegExpExecArray | null;
     while ((m = fieldRe.exec(content)) !== null) {
         const [, ind, name, field] = m;
         const stmtEnd = m.index + m[0].length;
-        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const end = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, end);
-        if (h143r05HasShadow(bodyM, name)) continue;
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
         const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-        const edits: H143R05Edit[] = [];
+        const edits: TextSpanEdit[] = [];
         let ok = true, u: RegExpExecArray | null;
         while (ok && (u = useRe.exec(bodyM)) !== null) {
             const s = u.index, e = s + name.length, abs = stmtEnd + s;
@@ -8236,12 +8236,12 @@ function h143r05TypedValueFromLocals(content: string): string {
         const before = content.slice(fnAt, m.index);
         if (!new RegExp('\\blet (?:mut )?' + src + ': crate::value::Dict =').test(before)) continue;
         const stmtEnd = m.index + m[0].length;
-        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const end = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, end);
         const bodyR = content.slice(stmtEnd, end);
-        if (h143r05HasShadow(bodyM, name)) continue;
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
         const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-        const edits: H143R05Edit[] = [];
+        const edits: TextSpanEdit[] = [];
         let ok = true, u: RegExpExecArray | null;
         while (ok && (u = useRe.exec(bodyM)) !== null) {
             const s = u.index, e = s + name.length, abs = stmtEnd + s;
@@ -8303,12 +8303,12 @@ function h143r05TypedValueFromLocals(content: string): string {
     while ((m = vecRe.exec(content)) !== null) {
         const [, ind, mutKw, name, vecExpr] = m;
         const stmtEnd = m.index + m[0].length;
-        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const end = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, end);
         const bodyR = content.slice(stmtEnd, end);
-        if (h143r05HasShadow(bodyM, name)) continue;
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
         const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-        const edits: H143R05Edit[] = [];
+        const edits: TextSpanEdit[] = [];
         let ok = true, u: RegExpExecArray | null;
         while (ok && (u = useRe.exec(bodyM)) !== null) {
             const s = u.index, e = s + name.length, abs = stmtEnd + s;
@@ -8414,13 +8414,13 @@ function h143r05TypedValueFromLocals(content: string): string {
         else if (/^(?:self\.(?:parse_to_int|parse8601)\(|orders\.get_limit\()/.test(inner) && tailP === '') kind = 'Option<i64>';
         if (kind === undefined) continue;
         const stmtEnd = m.index + m[0].length;
-        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const end = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, end);
         const bodyR = content.slice(stmtEnd, end);
-        if (h143r05HasShadow(bodyM, name)) continue;
-        const fSpans = kind === 'String' ? h143r05FormatSpans(bodyM) : [];
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
+        const fSpans = kind === 'String' ? collectFormatMacroSpans(bodyM) : [];
         const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-        const edits: H143R05Edit[] = [];
+        const edits: TextSpanEdit[] = [];
         let ok = true, u: RegExpExecArray | null;
         while (ok && (u = useRe.exec(bodyM)) !== null) {
             const s = u.index, e = s + name.length, abs = stmtEnd + s;
@@ -8428,7 +8428,7 @@ function h143r05TypedValueFromLocals(content: string): string {
             let g: RegExpExecArray | null;
             if (/&mut\s*$/.test(preM) || (/^\s*=(?!=)/.test(afterM) && !/[!<>=&|]\s*$/.test(preM))) { ok = false; break; }
             if (kind === 'String') {
-                if (h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+                if (isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
                 if (afterR.startsWith('.as_str().unwrap_or("")')) { edits.push({ start: abs, end: abs + name.length + 23, text: `${name}.as_str()` }); useRe.lastIndex = e + 23; continue; }
                 if (afterM.startsWith('.as_str().unwrap_or_default()')) { edits.push({ start: abs, end: abs + name.length + 29, text: `${name}.as_str()` }); useRe.lastIndex = e + 29; continue; }
                 if (afterM.startsWith('.as_str().map(str::to_owned)')) { edits.push({ start: abs, end: abs + name.length + 28, text: `Some(${name}.to_string())` }); useRe.lastIndex = e + 28; continue; }
@@ -8459,24 +8459,24 @@ function h143r05TypedValueFromLocals(content: string): string {
         }
         if (ok) commit([{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}${name}: ${kind} = ${inner};` }, ...edits], m.index, end);
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h143r05TypedValueNullLocals(content: string): string {
+function typeValueNullLocals(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
     const declRe = /^([ \t]*)let mut ([A-Za-z_][A-Za-z0-9_]*): Value = Value::Null;$/gm;
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const usedSpans: Array<[number, number]> = [];
     let m: RegExpExecArray | null;
     while ((m = declRe.exec(content)) !== null) {
         const [, ind, name] = m;
         const stmtEnd = m.index + m[0].length;
-        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const end = findMaskedScopeEnd(masked, stmtEnd);
         if (usedSpans.some(([a, b]) => m!.index < b && end > a)) continue;
         const bodyM = masked.slice(stmtEnd, end);
         const bodyR = content.slice(stmtEnd, end);
-        if (h143r05HasShadow(bodyM, name)) continue;
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
         const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
         let kind: 'dict' | 'list' | 'str' | undefined;
         let writes = 0;
@@ -8499,7 +8499,7 @@ function h143r05TypedValueNullLocals(content: string): string {
             }
         }
         if (!ok || kind === undefined || writes === 0) continue;
-        const edits: H143R05Edit[] = [];
+        const edits: TextSpanEdit[] = [];
         for (const { s, e } of rawUses) {
             const abs = stmtEnd + s;
             const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e), afterR = bodyR.slice(e);
@@ -8610,34 +8610,34 @@ function h143r05TypedValueNullLocals(content: string): string {
         }
         if (!ok) continue;
         const rustTy = kind === 'dict' ? 'Option<crate::value::Dict>' : (kind === 'list' ? 'Option<crate::value::List>' : 'Option<String>');
-        const group: H143R05Edit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${rustTy} = None;` }, ...edits];
-        if (h143r05LineGrowthOk(content, group, grown)) { allEdits.push(...group); usedSpans.push([m.index, end]); }
+        const group: TextSpanEdit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${rustTy} = None;` }, ...edits];
+        if (editsRespectLineWidthLimit(content, group, grown)) { allEdits.push(...group); usedSpans.push([m.index, end]); }
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h143r05SelfTest(): string[] {
+function concreteParamAndValueLocalsSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const hdr = 'use crate::Value;\n';
     const rowTwoInfo = hdr + '    fn parse_order(&self, order: Option<&crate::value::Dict>) -> Value {\n        let order: Value = order.into();\n        if true { m.insert("info".to_string(), order.clone()); }\n        m.insert("info".to_string(), order);\n        self.safe_string_k(&order, "id", &[])\n    }\n';
-    const rowOut = h143r05DropConcreteParamCopies(rowTwoInfo);
+    const rowOut = dropConcreteParamCopies(rowTwoInfo);
     ok(!rowOut.includes(': Value = order.into()') && !rowOut.includes('order.clone()') && rowOut.includes('self.safe_string_k(order, "id"'), 'dropConcreteParamCopies: multi-info Option<&Dict>');
     const rowMut = hdr + '    fn f(&self, order: Option<&crate::value::Dict>) {\n        let mut order: Value = order.into();\n        order = Value::Null;\n    }\n';
-    ok(h143r05DropConcreteParamCopies(rowMut) === rowMut, 'dropConcreteParamCopies: mutated param kept');
+    ok(dropConcreteParamCopies(rowMut) === rowMut, 'dropConcreteParamCopies: mutated param kept');
     const vfField = hdr + '    fn f(&self) {\n        let markets: Value = Value::from(&self.markets);\n        if (markets == Value::Null) { return; }\n        let ks = markets.as_map();\n    }\n';
-    const vfOut = h143r05TypedValueFromLocals(vfField);
+    const vfOut = typeValueFromLocals(vfField);
     ok(vfOut.includes('let markets: Option<&crate::value::Dict> = self.markets.as_ref();') && vfOut.includes('markets.is_none()'), 'typedValueFromLocals: self.markets ref');
     const vfVec = hdr + '    fn f(&self) -> Value {\n        let mut xs: Value = Value::from(vec![]);\n        if let Value::Arr(__a) = &mut xs { std::sync::Arc::make_mut(__a).push(Value::Int(1)); }\n        return xs;\n    }\n';
-    const vfVecOut = h143r05TypedValueFromLocals(vfVec);
+    const vfVecOut = typeValueFromLocals(vfVec);
     ok(vfVecOut.includes('let mut xs: crate::value::List = std::sync::Arc::new(vec![]);') && vfVecOut.includes('std::sync::Arc::make_mut(&mut xs).push(Value::Int(1));'), 'typedValueFromLocals: vec![]');
     const vnDict = hdr + '    fn f(&self, x: crate::value::Dict) -> Value {\n        let mut d: Value = Value::Null;\n        d = Value::Dict(x);\n        if let Value::Dict(__m) = &mut d { std::sync::Arc::make_mut(__m).insert("a".into(), Value::Int(1)); }\n        return d;\n    }\n';
-    const vnOut = h143r05TypedValueNullLocals(vnDict);
+    const vnOut = typeValueNullLocals(vnDict);
     ok(vnOut.includes('let mut d: Option<crate::value::Dict> = None;') && vnOut.includes('if let Some(__m) = &mut d {'), 'typedValueNullLocals: Option<Dict>');
     const vnMix = hdr + '    fn f(&self, x: crate::value::Dict) {\n        let mut d: Value = Value::Null;\n        d = Value::Dict(x);\n        d = Value::Int(1);\n    }\n';
-    ok(h143r05TypedValueNullLocals(vnMix) === vnMix, 'typedValueNullLocals: mixed writes kept');
+    ok(typeValueNullLocals(vnMix) === vnMix, 'typedValueNullLocals: mixed writes kept');
     return problems;
 }
-function h143r06InFormatArg(body: string, idx: number): boolean {
+function isInsideFormatArg(body: string, idx: number): boolean {
     let depth = 0;
     for (let j = idx - 1; j >= 0; j--) {
         const c = body[j];
@@ -8649,7 +8649,7 @@ function h143r06InFormatArg(body: string, idx: number): boolean {
     }
     return false;
 }
-function h143r06DeclType(code: string, fnStart: number, open: number, pos: number, name: string): string | undefined {
+function lookupPrecedingDeclType(code: string, fnStart: number, open: number, pos: number, name: string): string | undefined {
     const body = code.slice(open + 1, pos);
     const lets = [...body.matchAll(new RegExp(`\\blet (?:mut )?${name}\\b(?:\\s*:\\s*([^=;]+?))?\\s*=\\s*(get_arg\\(|__it\\.next\\(\\))?`, 'g'))];
     if (lets.length > 0) {
@@ -8661,7 +8661,7 @@ function h143r06DeclType(code: string, fnStart: number, open: number, pos: numbe
     const param = new RegExp(`[(,]\\s*(?:mut )?${name}\\s*:\\s*([^,)]+)`).exec(code.slice(fnStart, open));
     return param === null ? undefined : param[1].trim();
 }
-function h143r06AsyncStrParams(content: string): string {
+function borrowAsyncStrParams(content: string): string {
     if (!content.includes('let mut __it = __args.into_iter();')) return content;
     const masked = rustMaskCode(content, 0).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(masked);
@@ -8733,7 +8733,7 @@ function h143r06AsyncStrParams(content: string): string {
                     continue;
                 } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
                     local.push([at, at + name.length + r[0].length, r[1] === '=' ? 'false' : 'true']);
-                } else if (h143r06InFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
+                } else if (isInsideFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
                     continue;
                 } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
                     local.push([at, at + name.length, `Value::from(${name})`]);
@@ -8752,7 +8752,7 @@ function h143r06AsyncStrParams(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h143r06DeferDictInfoMove(content: string): string {
+function deferDictInfoMove(content: string): string {
     if (!content.includes('m.insert("info".to_string(), ')) return content;
     const code = rustMaskCode(content, 0).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(code);
@@ -8823,7 +8823,7 @@ function h143r06DeferDictInfoMove(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h143r06ReduceClones(content: string): string {
+function reduceAsyncStrAndInfoClones(content: string): string {
     content = content.replace(
         /fn is_empty_string\(&self, mut value: Value\) -> Value \{\n([ \t]*)return Value::Bool\(!self\.value_is_defined\(value\.clone\(\)\) \|\| \(value\.as_str\(\) == Some\(""\)\)\);/,
         'fn is_empty_string(&self, value: impl std::borrow::Borrow<Value>) -> Value {\n$1let value = value.borrow();\n$1return Value::Bool(!self.value_is_defined(value) || (value.as_str() == Some("")));');
@@ -8848,8 +8848,8 @@ function h143r06ReduceClones(content: string): string {
         }
         return l;
     }).join('\n');
-    content = h143r06AsyncStrParams(content);
-    content = h143r06DeferDictInfoMove(content);
+    content = borrowAsyncStrParams(content);
+    content = deferDictInfoMove(content);
     if (!content.includes('.clone()')) return content;
     const code = rustMaskCode(content, 0).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(code);
@@ -8863,7 +8863,7 @@ function h143r06ReduceClones(content: string): string {
         if (name === 'self') continue;
         const b = fnBounds(pos);
         if (b === undefined) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, name);
         if (ty === 'Option<String>' || ty === 'Option<crate::value::Dict>' || ty === 'Option<crate::value::List>') {
             edits.push([pos, pos + m[0].length, `Value::from(&${name})`]);
         }
@@ -8873,7 +8873,7 @@ function h143r06ReduceClones(content: string): string {
         if (name === 'self') continue;
         const b = fnBounds(pos);
         if (b === undefined) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, name);
         const target = kind === 'Dict' ? 'crate::value::Dict' : 'crate::value::List';
         if (ty === target) edits.push([pos, pos + m[0].length, `Value::from(&${name})`]);
         else if (ty === `&${target}`) edits.push([pos, pos + m[0].length, `Value::from(${name})`]);
@@ -8883,7 +8883,7 @@ function h143r06ReduceClones(content: string): string {
         const name = m[1], end = (m.index as number) + m[0].length, pos = end - name.length - 8;
         const b = fnBounds(pos);
         if (b === undefined) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, name);
         if (ty === 'crate::value::Dict' || ty === 'crate::value::List' || ty === 'Option<crate::value::Dict>' || ty === 'Option<crate::value::List>') {
             edits.push([pos, end, `&${name}`]);
         }
@@ -8892,12 +8892,12 @@ function h143r06ReduceClones(content: string): string {
         const name = m[1], end = (m.index as number) + m[0].length, pos = end - name.length - 8;
         const b = fnBounds(pos);
         if (b === undefined) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, name);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, name);
         if (ty === 'Value' || ty === 'crate::value::Dict') edits.push([pos, end, `&${name}`]);
     }
     return applySpanEdits(content, edits, true);
 }
-function h144r02SyncTryBlocks(content: string): string {
+function lowerSyncTryBlocks(content: string): string {
     if (!content.includes('std::panic::catch_unwind(std::panic::AssertUnwindSafe(||')) return content;
     const unitOpen = 'let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {';
     const unitTail = ' #[allow(unreachable_code)] { Value::Null }}));\n';
@@ -8991,7 +8991,7 @@ function h144r02SyncTryBlocks(content: string): string {
         i = lineEnd;
     }
 }
-function h144r02EliminateBlobs(content: string): string {
+function eliminateSyncTryBlobs(content: string): string {
     content = content.replace(
         /\(match &([A-Za-z_]\w*) \{ Value::Str\(__parse_s\) => __parse_s\.trim\(\)\.parse::<i64>\(\)\.map\(Value::Int\)\.unwrap_or\(Value::Null\), Value::Int\(__parse_n\) => Value::Int\(\*__parse_n\), Value::Float\(__parse_f\) => Value::Int\(\*__parse_f as i64\), _ => Value::Null \}\)\.as_i64\(\)/g,
         '$1.as_str().and_then(|__s| __s.trim().parse::<i64>().ok()).or_else(|| $1.as_i64()).or_else(|| $1.as_f64().map(|__f| __f as i64))',
@@ -9000,15 +9000,15 @@ function h144r02EliminateBlobs(content: string): string {
         /\(match \(&\(([A-Za-z_]\w*)\),\s*&\(Value::from\(\(if let Some\(__m0\) = ([A-Za-z_]\w*) \{ Some\(\(__m0 \+ ([A-Za-z_]\w*)\)\) \} else \{ None \}\)\)\)\) \{ \(__a, __b\) => \(match \(\(match __a \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\),\s*\(match __b \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\)\) \{ \(Some\(__x\),\s*Some\(__y\)\) => __x ([<>]) __y,\s*_ => matches!\(\(__a, __b\),\s*\(Value::Str\(__x\),\s*Value::Str\(__y\)\) if __x \4 __y\) \}\) \|\| \(match \(__a, __b\) \{ \(Value::Null, Value::Null\) => true,\s*\(Value::Bool\(__x\), Value::Bool\(__y\)\) => __x == __y,\s*\(Value::Str\(__x\), Value::Str\(__y\)\) => __x == __y,\s*\(Value::Int\(__x\), Value::Int\(__y\)\) => __x == __y,\s*\(Value::Float\(__x\), Value::Float\(__y\)\) => __x == __y,\s*_ => matches!\(\(\(match __a \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\),\s*\(match __b \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\)\),\s*\(Some\(__x\), Some\(__y\)\) if __x == __y\) \}\) \}\)/g,
         'matches!(($1.as_f64(), $2), (Some(__x), Some(__y)) if __x $4= ((__y + $3) as f64))',
     );
-    return h144r02SyncTryBlocks(content);
+    return lowerSyncTryBlocks(content);
 }
-function h144r03HasShadow(body: string, name: string): boolean {
+function bodyHasBoundShadow(body: string, name: string): boolean {
     return new RegExp('\\b(?:let|for|fn)\\s+(?:mut\\s+)?' + name + '\\b|(?:if\\s+let|while\\s+let)\\s+Some\\((?:mut\\s+)?' + name + '\\)|\\bSome\\((?:mut\\s+)?' + name + '\\)\\s*=>|\\blet\\s+\\([^);\\n]*\\b' + name + '\\b|(?<!\\|)\\|[^|\\n]*\\b' + name + '\\b[^|\\n]*\\|(?!\\|)').test(body);
 }
-function h144r03NoNewLong400(content: string, edits: H143R05Edit[]): boolean {
+function editsAvoidLongLines(content: string, edits: TextSpanEdit[]): boolean {
     if (edits.length === 0) return true;
     const sorted = [...edits].sort((a, b) => a.start - b.start);
-    const byLine = new Map<number, H143R05Edit[]>();
+    const byLine = new Map<number, TextSpanEdit[]>();
     for (const e of sorted) {
         const ls = content.lastIndexOf('\n', e.start) + 1;
         let le = content.indexOf('\n', ls);
@@ -9042,7 +9042,7 @@ function h144r03NoNewLong400(content: string, edits: H143R05Edit[]): boolean {
     }
     return true;
 }
-function h144r03SplitParams(s: string): Array<{ text: string, start: number, end: number }> {
+function splitRustParamSpans(s: string): Array<{ text: string, start: number, end: number }> {
     const out: Array<{ text: string, start: number, end: number }> = [];
     let depth = 0, start = 0;
     for (let i = 0; i < s.length; i++) {
@@ -9057,7 +9057,7 @@ function h144r03SplitParams(s: string): Array<{ text: string, start: number, end
     if (start < s.length || out.length > 0) out.push({ text: s.slice(start), start, end: s.length });
     return out;
 }
-function h144r03SplitArgs(s: string): Array<{ text: string, start: number, end: number }> {
+function splitRustArgSpans(s: string): Array<{ text: string, start: number, end: number }> {
     const out: Array<{ text: string, start: number, end: number }> = [];
     let depth = 0, start = 0;
     let inStr = false;
@@ -9079,7 +9079,7 @@ function h144r03SplitArgs(s: string): Array<{ text: string, start: number, end: 
     if (start < s.length || out.length > 0) out.push({ text: s.slice(start), start, end: s.length });
     return out;
 }
-function h144r03FindViewShadow(bodyR: string, bodyM: string, name: string, kind: 'dict' | 'list'): { shadowStart: number, methodStart: number, methodEnd: number, repl: string } | null {
+function findContainerViewShadow(bodyR: string, bodyM: string, name: string, kind: 'dict' | 'list'): { shadowStart: number, methodStart: number, methodEnd: number, repl: string } | null {
     const method = kind === 'dict' ? '.as_map()' : '.as_array()';
     const repl = kind === 'dict' ? '.map(|__d| __d.as_ref())' : '.map(|__a| __a.as_ref())';
     const re = new RegExp(`^[ \t]*let ${name} = ${name}${kind === 'dict' ? '\\.as_map\\(\\)' : '\\.as_array\\(\\)'}\\.unwrap_or\\(&__${name}_empty\\);\\n`, 'gm');
@@ -9097,7 +9097,7 @@ function h144r03FindViewShadow(bodyR: string, bodyM: string, name: string, kind:
     }
     return null;
 }
-function h144r03DropBodyPlan(content: string, masked: string, bindStart: number, bodyStart: number, bodyEnd: number, name: string, ptype: string): { ok: boolean, edits: H143R05Edit[], cloneDelta: number } {
+function planBorrowedParamBodyEdits(content: string, masked: string, bindStart: number, bodyStart: number, bodyEnd: number, name: string, ptype: string): { ok: boolean, edits: TextSpanEdit[], cloneDelta: number } {
     const isDict = ptype === 'Option<&crate::value::Dict>' || ptype === '&crate::value::Dict';
     const isList = ptype === 'Option<&crate::value::List>' || ptype === '&crate::value::List';
     const opt = ptype.startsWith('Option<');
@@ -9105,15 +9105,15 @@ function h144r03DropBodyPlan(content: string, masked: string, bindStart: number,
     const bodyMFull = masked.slice(bodyStart, bodyEnd);
     const bodyRFull = content.slice(bodyStart, bodyEnd);
     let scanEnd = bodyEnd;
-    const local: H143R05Edit[] = [];
+    const local: TextSpanEdit[] = [];
     if (isDict && opt) {
-        const sh = h144r03FindViewShadow(bodyRFull, bodyMFull, name, 'dict');
+        const sh = findContainerViewShadow(bodyRFull, bodyMFull, name, 'dict');
         if (sh !== null) {
             scanEnd = bodyStart + sh.shadowStart;
             local.push({ start: bodyStart + sh.methodStart, end: bodyStart + sh.methodEnd, text: sh.repl });
         }
     } else if (isList && opt) {
-        const sh = h144r03FindViewShadow(bodyRFull, bodyMFull, name, 'list');
+        const sh = findContainerViewShadow(bodyRFull, bodyMFull, name, 'list');
         if (sh !== null) {
             scanEnd = bodyStart + sh.shadowStart;
             local.push({ start: bodyStart + sh.methodStart, end: bodyStart + sh.methodEnd, text: sh.repl });
@@ -9121,8 +9121,8 @@ function h144r03DropBodyPlan(content: string, masked: string, bindStart: number,
     }
     const bodyM = masked.slice(bodyStart, scanEnd);
     const bodyR = content.slice(bodyStart, scanEnd);
-    if (h144r03HasShadow(bodyM, name)) return { ok: false, edits: [], cloneDelta: 0 };
-    const fSpans = !isDict && !isList && inner === '&str' && !opt ? h143r05FormatSpans(bodyM) : [];
+    if (bodyHasBoundShadow(bodyM, name)) return { ok: false, edits: [], cloneDelta: 0 };
+    const fSpans = !isDict && !isList && inner === '&str' && !opt ? collectFormatMacroSpans(bodyM) : [];
     const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
     let cloneDelta = 0;
     let u: RegExpExecArray | null;
@@ -9270,7 +9270,7 @@ function h144r03DropBodyPlan(content: string, masked: string, bindStart: number,
             return { ok: false, edits: [], cloneDelta: 0 };
         }
         if (inner === '&str') {
-            if (!opt && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+            if (!opt && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
             if (!opt && (g = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(afterR)) !== null) {
                 local.push({ start: abs, end: abs + name.length + g[0].length, text: `${name} ${g[1]} ${g[2]}` });
                 useRe.lastIndex = e + g[0].length; continue;
@@ -9324,14 +9324,14 @@ function h144r03DropBodyPlan(content: string, masked: string, bindStart: number,
     }
     return { ok: true, edits: [{ start: bindStart, end: bodyStart, text: '' }, ...local], cloneDelta };
 }
-function h144r03ConvertCallArg(content: string, masked: string, fnStart: number, fnOpen: number, callPos: number, arg: string, otherArgs: string, kind: 'dict' | 'list', takesMutSelf: boolean): { ok: boolean, text: string, cloneDelta: number, proven: boolean } {
+function convertBorrowedVenueCallArg(content: string, masked: string, fnStart: number, fnOpen: number, callPos: number, arg: string, otherArgs: string, kind: 'dict' | 'list', takesMutSelf: boolean): { ok: boolean, text: string, cloneDelta: number, proven: boolean } {
     const T = kind === 'dict' ? 'Dict' : 'List';
     const fromBody = (e: string) => `<crate::value::${T} as crate::value::EndpointBody>::from_body(${e}).as_ref()`;
     const a = arg.trim();
     if (a === 'Value::Null') return { ok: true, text: 'None', cloneDelta: 0, proven: false };
     const lookup = (v: string): string | undefined => {
         if (v === 'self') return undefined;
-        const t = h143r06DeclType(masked, fnStart, fnOpen, callPos, v);
+        const t = lookupPrecedingDeclType(masked, fnStart, fnOpen, callPos, v);
         if (t !== undefined) return t;
         const body = masked.slice(fnOpen + 1, callPos);
         const un = [...body.matchAll(new RegExp(`\\blet (?:mut )?${v}\\s*=\\s*([^;\n]+)`, 'g'))];
@@ -9410,7 +9410,7 @@ function h144r03ConvertCallArg(content: string, masked: string, fnStart: number,
     }
     return { ok: false, text: '', cloneDelta: 0, proven: false };
 }
-function h144r03BorrowedVenueParams(content: string): string {
+function borrowVenueContainerParams(content: string): string {
     if (!content.includes('use crate::Value;') || !content.includes('impl Into<crate::Value>')) return content;
     if (content.includes('pub trait ExchangeBase') || content.includes('pub trait PredictionExchange') || !content.includes('pub struct ')) return content;
     const structM = /pub struct ([A-Za-z_]\w*)\s*\{/.exec(content);
@@ -9419,13 +9419,13 @@ function h144r03BorrowedVenueParams(content: string): string {
         const masked = rustMaskCode(content, 5);
         const fnStarts = rustFnStarts(masked);
         const fnBounds = (pos: number): [number, number] | undefined => rustFnOpenAt(masked, fnStarts, pos);
-        const allEdits: H143R05Edit[] = [];
+        const allEdits: TextSpanEdit[] = [];
         const claimed: Array<[number, number]> = [];
-        const claim = (edits: H143R05Edit[]): boolean => {
+        const claim = (edits: TextSpanEdit[]): boolean => {
             for (const e of edits) { if (claimed.some(([a, b]) => e.start < b && e.end > a)) return false; }
             const touchedLines = new Set(edits.map(e => content.lastIndexOf('\n', e.start) + 1));
             const lineEdits = [...allEdits.filter(e => touchedLines.has(content.lastIndexOf('\n', e.start) + 1)), ...edits];
-            if (!h144r03NoNewLong400(content, lineEdits)) return false;
+            if (!editsAvoidLongLines(content, lineEdits)) return false;
             for (const e of edits) { claimed.push([e.start, e.end]); allEdits.push(e); }
             return true;
         };
@@ -9434,14 +9434,14 @@ function h144r03BorrowedVenueParams(content: string): string {
         while ((dm = declRe.exec(masked)) !== null) {
             const fname = dm[2], paramsStr = dm[3], retPart = dm[4];
             if (!paramsStr.includes('impl Into<crate::Value>')) continue;
-            if (H144R03_CROSS_FILE_FNS.has(fname)) continue;
+            if (BORROWED_VENUE_CROSS_FILE_FNS.has(fname)) continue;
             if (fname === 'parse_balance_list' && PRO_BALANCE_LIST_STRUCTS.has(structName)) continue;
             if (retPart.includes('&')) continue;
             const takesMutSelf = paramsStr.trimStart().startsWith('&mut self');
             const brace = dm.index + dm[0].length - 2;
-            const bodyEnd = h143r05ScopeEnd(masked, brace + 1);
+            const bodyEnd = findMaskedScopeEnd(masked, brace + 1);
             const paramsOffset = dm.index + dm[0].indexOf('(') + 1;
-            const params = h144r03SplitParams(paramsStr);
+            const params = splitRustParamSpans(paramsStr);
             if (new RegExp(`(?:Self::|parent\\.)${fname}\\(`).test(masked)) continue;
             const calls: Array<{ pos: number, open: number, close: number, isDispatch: boolean, args: Array<{ text: string, start: number, end: number }> }> = [];
             const callRe = new RegExp(`(?<![\\w.:])self\\.${fname}\\(`, 'g');
@@ -9455,7 +9455,7 @@ function h144r03BorrowedVenueParams(content: string): string {
                 const le = content.indexOf('\n', cm.index);
                 const line = content.slice(ls, le < 0 ? content.length : le);
                 const isDispatch = line.includes(`"${fname}" =>`);
-                const rawArgs = h144r03SplitArgs(content.slice(open + 1, close));
+                const rawArgs = splitRustArgSpans(content.slice(open + 1, close));
                 calls.push({ pos: cm.index, open, close, isDispatch, args: rawArgs.map(a => ({ text: a.text, start: open + 1 + a.start, end: open + 1 + a.end })) });
             }
             if (badCall) continue;
@@ -9483,10 +9483,10 @@ function h144r03BorrowedVenueParams(content: string): string {
                 const kinds: Array<'dict' | 'list'> = dOps ? ['dict'] : aOps ? ['list'] : ['dict', 'list'];
                 for (const kind of kinds) {
                     const targetType = kind === 'dict' ? 'Option<&crate::value::Dict>' : 'Option<&crate::value::List>';
-                    const bodyPlan = h144r03DropBodyPlan(content, masked, bindStart, bodyStart, bodyEnd, pname, targetType);
+                    const bodyPlan = planBorrowedParamBodyEdits(content, masked, bindStart, bodyStart, bodyEnd, pname, targetType);
                     if (!bodyPlan.ok) continue;
                     const T = kind === 'dict' ? 'Dict' : 'List';
-                    const callEdits: H143R05Edit[] = [];
+                    const callEdits: TextSpanEdit[] = [];
                     let callOk = true, totalCloneDelta = bodyPlan.cloneDelta, provenCallers = 0, unprovenCallers = 0, nonDispatch = 0;
                     for (const c of calls) {
                         if (argIdx >= c.args.length) { callOk = false; break; }
@@ -9508,7 +9508,7 @@ function h144r03BorrowedVenueParams(content: string): string {
                         const b = fnBounds(c.pos);
                         if (!b) { callOk = false; break; }
                         const otherArgs = c.args.filter((_, i) => i !== argIdx).map(x => x.text).join(',');
-                        const conv = h144r03ConvertCallArg(content, masked, b[0], b[1], c.pos, argTrim, otherArgs, kind, takesMutSelf);
+                        const conv = convertBorrowedVenueCallArg(content, masked, b[0], b[1], c.pos, argTrim, otherArgs, kind, takesMutSelf);
                         if (!conv.ok) { callOk = false; break; }
                         if (conv.proven) provenCallers++;
                         else if (argTrim !== 'Value::Null') unprovenCallers++;
@@ -9520,7 +9520,7 @@ function h144r03BorrowedVenueParams(content: string): string {
                     if (!dOps && !aOps && (nonDispatch === 0 || provenCallers === 0 || unprovenCallers > 0)) continue;
                     const typeStart = paramsOffset + p.start + p.text.indexOf('impl Into<crate::Value>');
                     const typeEnd = typeStart + 'impl Into<crate::Value>'.length;
-                    const group: H143R05Edit[] = [
+                    const group: TextSpanEdit[] = [
                         { start: typeStart, end: typeEnd, text: targetType },
                         ...bodyPlan.edits,
                         ...callEdits,
@@ -9529,17 +9529,17 @@ function h144r03BorrowedVenueParams(content: string): string {
                 }
             }
         }
-        const next = h143r05ApplyEdits(content, allEdits);
+        const next = applyTextSpanEdits(content, allEdits);
         if (next === content) break;
         content = next;
     }
     return content;
 }
-function h144r03DropConcreteParamCopies(content: string): string {
+function dropBorrowedConcreteParamCopies(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
     const bindRe = /^([ \t]*)let (mut )?([A-Za-z_][A-Za-z0-9_]*): Value = (?:\3\.into\(\)|Value::from\(\3\));\n/gm;
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     let m: RegExpExecArray | null;
     while ((m = bindRe.exec(masked)) !== null) {
@@ -9555,14 +9555,14 @@ function h144r03DropConcreteParamCopies(content: string): string {
         const tm = new RegExp('[(,] ?' + name + ': (&str|i64|f64|bool|&crate::value::(?:Dict|List)|Option<(?:&str|i64|f64|&crate::value::(?:Dict|List))>)[,)]').exec(sig);
         if (tm === null) continue;
         const bodyStart = m.index + m[0].length;
-        const bodyEnd = h143r05ScopeEnd(masked, bodyStart);
-        const plan = h144r03DropBodyPlan(content, masked, m.index, bodyStart, bodyEnd, name, tm[1]);
+        const bodyEnd = findMaskedScopeEnd(masked, bodyStart);
+        const plan = planBorrowedParamBodyEdits(content, masked, m.index, bodyStart, bodyEnd, name, tm[1]);
         if (!plan.ok || plan.cloneDelta > 0) continue;
-        if (h143r05LineGrowthOk(content, plan.edits, grown)) allEdits.push(...plan.edits);
+        if (editsRespectLineWidthLimit(content, plan.edits, grown)) allEdits.push(...plan.edits);
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h144r03SelfTest(): string[] {
+function borrowedVenueParamsSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const hdr = 'use crate::Value;\npub struct Demo { pub x: i64 }\nimpl Demo {\n';
@@ -9577,7 +9577,7 @@ function h144r03SelfTest(): string[] {
         '    pub fn caller(&self, d: crate::value::Dict) -> crate::value::Dict {\n' +
         '        self.parse_row(&d)\n' +
         '    }\n}\n';
-    const dictOut = h144r03BorrowedVenueParams(dictSample);
+    const dictOut = borrowVenueContainerParams(dictSample);
     ok(dictOut.includes('pub fn parse_row(&self, row: Option<&crate::value::Dict>)') && !dictOut.includes(': Value = row.into()') && dictOut.includes('self.parse_row(Some(&d))'), 'borrowedVenueParams: Option<&Dict>');
     const listSample = hdr +
         '    pub fn parse_list(&self, rows: impl Into<crate::Value>) -> Value {\n' +
@@ -9589,7 +9589,7 @@ function h144r03SelfTest(): string[] {
         '    pub fn caller(&self, xs: crate::value::List) -> Value {\n' +
         '        self.parse_list(&xs)\n' +
         '    }\n}\n';
-    const listOut = h144r03BorrowedVenueParams(listSample);
+    const listOut = borrowVenueContainerParams(listSample);
     ok(listOut.includes('pub fn parse_list(&self, rows: Option<&crate::value::List>)') && !listOut.includes(': Value = rows.into()') && listOut.includes('rows.map(|__a| __a.as_ref()).unwrap_or(&__rows_empty)') && listOut.includes('self.parse_list(Some(&xs))'), 'borrowedVenueParams: Option<&List> view shadow');
     const negMix = hdr +
         '    pub fn parse_both(&self, row: impl Into<crate::Value>) -> Value {\n' +
@@ -9601,9 +9601,9 @@ function h144r03SelfTest(): string[] {
         '    pub fn caller(&self, d: crate::value::Dict) -> Value {\n' +
         '        self.parse_both(&d)\n' +
         '    }\n}\n';
-    ok(h144r03BorrowedVenueParams(negMix) === negMix, 'borrowedVenueParams: dict+array mixed row kept');
+    ok(borrowVenueContainerParams(negMix) === negMix, 'borrowedVenueParams: dict+array mixed row kept');
     const strSample = 'use crate::Value;\n    pub fn f(&self, key: &str) -> String {\n        let key: Value = key.into();\n        let _n = key.len();\n        key.to_string()\n    }\n';
-    const strOut = h144r03DropConcreteParamCopies(strSample);
+    const strOut = dropBorrowedConcreteParamCopies(strSample);
     ok(!strOut.includes(': Value = key.into()') && strOut.includes('key.chars().count()') && strOut.includes('key.to_string()'), 'dropConcreteParamCopies: &str len/to_string');
     const matchArgSample = hdr +
         '    pub fn parse_pair(&self, a: &crate::value::Dict, b: impl Into<crate::Value>) -> Value {\n' +
@@ -9616,7 +9616,7 @@ function h144r03SelfTest(): string[] {
         '    pub fn caller(&self, d1: crate::value::Dict, d2: crate::value::Dict) -> Value {\n' +
         '        self.parse_pair(&d1, &d2)\n' +
         '    }\n}\n';
-    const matchArgOut = h144r03BorrowedVenueParams(matchArgSample);
+    const matchArgOut = borrowVenueContainerParams(matchArgSample);
     ok(matchArgOut.includes('_ => Default::default() }, <crate::value::Dict as crate::value::EndpointBody>::from_body(args.get(1).cloned().unwrap_or(crate::Value::Null)).as_ref()'), 'borrowedVenueParams: match arm => in preceding dispatch arg');
     const polyFallback = hdr +
         '    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> Value {\n' +
@@ -9627,28 +9627,28 @@ function h144r03SelfTest(): string[] {
         '    pub fn caller(&self, r: Value) -> Value {\n' +
         '        self.parse_balance_list(r)\n' +
         '    }\n}\n';
-    ok(h144r03BorrowedVenueParams(polyFallback) === polyFallback, 'borrowedVenueParams: polymorphic safe_list_k_or(&x, k, &x) kept');
+    ok(borrowVenueContainerParams(polyFallback) === polyFallback, 'borrowedVenueParams: polymorphic safe_list_k_or(&x, k, &x) kept');
     return problems;
 }
-type H144R04Kind = 'Dict' | 'OptDict' | 'OptRefDict' | 'List' | 'OptList' | 'String' | 'OptString' | 'i64' | 'OptI64' | 'f64' | 'OptF64' | 'bool' | 'OptBool';
+type ConcreteLocalKind = 'Dict' | 'OptDict' | 'OptRefDict' | 'List' | 'OptList' | 'String' | 'OptString' | 'i64' | 'OptI64' | 'f64' | 'OptF64' | 'bool' | 'OptBool';
 function planIdentKindEdits(
-    k: H144R04Kind | undefined, ident: string, s: number, e: number,
-    wrapOpt: (b: H144R04Kind, o: H144R04Kind, ed: H143R05Edit[]) => any,
-    acceptExact: (t: H144R04Kind, ed: H143R05Edit[]) => any,
+    k: ConcreteLocalKind | undefined, ident: string, s: number, e: number,
+    wrapOpt: (b: ConcreteLocalKind, o: ConcreteLocalKind, ed: TextSpanEdit[]) => any,
+    acceptExact: (t: ConcreteLocalKind, ed: TextSpanEdit[]) => any,
     replaceCopy: boolean,
 ): any {
-    if (k === 'Dict' || k === 'List') return wrapOpt(k, H144_OPT_OF[k], [{ start: s, end: e, text: `std::sync::Arc::clone(&${ident})` }]);
+    if (k === 'Dict' || k === 'List') return wrapOpt(k, CONCRETE_LOCAL_OPT_OF[k], [{ start: s, end: e, text: `std::sync::Arc::clone(&${ident})` }]);
     if (k === 'OptDict' || k === 'OptList') return acceptExact(k, [{ start: s, end: e, text: `${ident}.as_ref().map(std::sync::Arc::clone)` }]);
     if (k === 'OptRefDict') return acceptExact('OptDict', [{ start: s, end: e, text: `${ident}.map(std::sync::Arc::clone)` }]);
     if (k === 'String') return wrapOpt('String', 'OptString', [{ start: s, end: e, text: `${ident}.to_string()` }]);
     if (k === 'OptString') return acceptExact('OptString', [{ start: s, end: e, text: `${ident}.as_deref().map(str::to_owned)` }]);
-    if (k === 'i64' || k === 'f64' || k === 'bool') return wrapOpt(k, H144_OPT_OF[k], replaceCopy ? [{ start: s, end: e, text: ident }] : []);
+    if (k === 'i64' || k === 'f64' || k === 'bool') return wrapOpt(k, CONCRETE_LOCAL_OPT_OF[k], replaceCopy ? [{ start: s, end: e, text: ident }] : []);
     if (k === 'OptI64' || k === 'OptF64' || k === 'OptBool') return acceptExact(k, replaceCopy ? [{ start: s, end: e, text: ident }] : []);
     return undefined;
 }
-function h144r04RustType(k: H144R04Kind): string { return H144_RUST_TYPE[k]; }
-function h144r04ToVal(name: string, kind: H144R04Kind): string { return H144_TO_VAL[kind](name); }
-function h144r04SplitArgs(masked: string, start: number, end: number): Array<[number, number]> {
+function concreteLocalRustType(k: ConcreteLocalKind): string { return CONCRETE_LOCAL_RUST_TYPE[k]; }
+function concreteLocalToValue(name: string, kind: ConcreteLocalKind): string { return CONCRETE_LOCAL_TO_VAL[kind](name); }
+function splitMaskedArgRanges(masked: string, start: number, end: number): Array<[number, number]> {
     const out: Array<[number, number]> = [];
     let depth = 0, cur = start;
     for (let i = start; i < end; i++) {
@@ -9660,16 +9660,16 @@ function h144r04SplitArgs(masked: string, start: number, end: number): Array<[nu
     if (cur < end) out.push([cur, end]);
     return out;
 }
-function h144r04ParseTypeStr(rawTy: string): H144R04Kind | undefined { return H144_PARSE_TYPE[rawTy.trim()]; }
-function h144r04LookupIdentKind(fnSig: string, beforeBody: string, ident: string): H144R04Kind | undefined { const t = rustLookupDeclType(fnSig, beforeBody, ident); return t !== undefined ? H144_PARSE_TYPE[t] : undefined; }
-function h144r04IsEmptyMapLiteral(raw: string): boolean {
+function parseConcreteLocalKind(rawTy: string): ConcreteLocalKind | undefined { return CONCRETE_LOCAL_PARSE_TYPE[rawTy.trim()]; }
+function lookupConcreteIdentKind(fnSig: string, beforeBody: string, ident: string): ConcreteLocalKind | undefined { const t = rustLookupDeclType(fnSig, beforeBody, ident); return t !== undefined ? CONCRETE_LOCAL_PARSE_TYPE[t] : undefined; }
+function isEmptyIndexMapLiteral(raw: string): boolean {
     return /^Value::Map\(\{\s*let (?:mut )?m = indexmap::IndexMap::new\(\);\s*m\s*\}\)$/.test(raw.trim());
 }
-function h144r04IsDictExpr(raw: string, fnSig: string, beforeBody: string): 'Dict' | 'OptDict' | 'OptRefDict' | undefined {
+function classifyConcreteDictExpr(raw: string, fnSig: string, beforeBody: string): 'Dict' | 'OptDict' | 'OptRefDict' | undefined {
     const t = raw.trim();
     if (t.startsWith('Value::Map(') || t.startsWith('Value::Dict(')) return 'Dict';
     const checkId = (ident: string): 'Dict' | 'OptDict' | 'OptRefDict' | undefined => {
-        const k = h144r04LookupIdentKind(fnSig, beforeBody, ident);
+        const k = lookupConcreteIdentKind(fnSig, beforeBody, ident);
         if (k === 'Dict' || k === 'OptDict' || k === 'OptRefDict') return k;
         const decls = [...beforeBody.matchAll(new RegExp(`\\blet (?:mut )?${ident}\\s*:\\s*([^=;\n]+?)\\s*=`, 'g'))];
         const ty = decls.length > 0 ? decls[decls.length - 1][1].trim() : new RegExp(`[(,]\\s*(?:mut )?${ident}\\s*:\\s*([^,)]+)`).exec(fnSig)?.[1]?.trim();
@@ -9683,13 +9683,13 @@ function h144r04IsDictExpr(raw: string, fnSig: string, beforeBody: string): 'Dic
     if (/^&?self\.(?:options|currencies|fees|has|urls)$/.test(t)) return 'Dict';
     return undefined;
 }
-function h144r04PlanRhsEdits(
+function planConcreteLocalRhsEdits(
     content: string, masked: string, rhsStart: number, rhsEnd: number,
-    fnSig: string, beforeBody: string, wantKind?: H144R04Kind
-): { kind: H144R04Kind, edits: H143R05Edit[] } | undefined {
+    fnSig: string, beforeBody: string, wantKind?: ConcreteLocalKind
+): { kind: ConcreteLocalKind, edits: TextSpanEdit[] } | undefined {
     const raw = content.slice(rhsStart, rhsEnd);
     const msk = masked.slice(rhsStart, rhsEnd);
-    const wrapOpt = (baseKind: H144R04Kind, optKind: H144R04Kind, innerEdits: H143R05Edit[]) => {
+    const wrapOpt = (baseKind: ConcreteLocalKind, optKind: ConcreteLocalKind, innerEdits: TextSpanEdit[]) => {
         if (wantKind === undefined) return { kind: baseKind, edits: innerEdits };
         if (wantKind === baseKind) return { kind: baseKind, edits: innerEdits };
         if (wantKind === optKind) {
@@ -9700,7 +9700,7 @@ function h144r04PlanRhsEdits(
         }
         return undefined;
     };
-    const acceptExact = (k: H144R04Kind, edits: H143R05Edit[]) => {
+    const acceptExact = (k: ConcreteLocalKind, edits: TextSpanEdit[]) => {
         if (wantKind !== undefined && wantKind !== k) return undefined;
         return { kind: k, edits };
     };
@@ -9715,7 +9715,7 @@ function h144r04PlanRhsEdits(
         const open = rhsStart + vm[0].length - 1;
         const close = closeSingleDelim(masked, open, 40, 41, false, true);
         if (close === rhsEnd - 1) {
-            const entry = H144_VAL_TAG[vm[1]];
+            const entry = CONCRETE_LOCAL_VAL_TAG[vm[1]];
             if (entry !== undefined) return wrapOpt(entry[0], entry[1], entry[2] ? [{ start: rhsStart, end: open + 1, text: 'std::sync::Arc::new(' }] : [{ start: rhsStart, end: open + 1, text: '' }, { start: close, end: rhsEnd, text: '' }]);
         }
     }
@@ -9777,7 +9777,7 @@ function h144r04PlanRhsEdits(
             const idm = /^(&?)([A-Za-z_]\w*)(?:\.(as_str|as_deref)\(\))?$/.exec(innerM);
             if (idm !== null) {
                 const ident = idm[2];
-                const k = h144r04LookupIdentKind(fnSig, beforeBody, ident);
+                const k = lookupConcreteIdentKind(fnSig, beforeBody, ident);
                 if (k === 'Dict' && idm[3] === undefined) return wrapOpt('Dict', 'OptDict', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${ident})` }]);
                 if (k === 'List' && idm[3] === undefined) return wrapOpt('List', 'OptList', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${ident})` }]);
                 if (k === 'OptDict' && idm[3] === undefined) return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${ident}.as_ref().map(std::sync::Arc::clone)` }]);
@@ -9801,7 +9801,7 @@ function h144r04PlanRhsEdits(
     const clm = /^([A-Za-z_]\w*)\.clone\(\)$/.exec(raw);
     if (clm !== null) {
         const ident = clm[1];
-        const k = h144r04LookupIdentKind(fnSig, beforeBody, ident);
+        const k = lookupConcreteIdentKind(fnSig, beforeBody, ident);
         if (k === 'Dict') return wrapOpt('Dict', 'OptDict', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${ident})` }]);
         if (k === 'List') return wrapOpt('List', 'OptList', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${ident})` }]);
         if (k === 'OptDict') return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${ident}.as_ref().map(std::sync::Arc::clone)` }]);
@@ -9818,13 +9818,13 @@ function h144r04PlanRhsEdits(
     const mapTag = /\.map_or\(Value::Null, Value::(Dict|Arr|Int|Float|Bool)\)$/.exec(raw);
     if (mapTag !== null) {
         const tailLen = mapTag[0].length;
-        const k: H144R04Kind = mapTag[1] === 'Dict' ? 'OptDict' : mapTag[1] === 'Arr' ? 'OptList' : mapTag[1] === 'Int' ? 'OptI64' : mapTag[1] === 'Float' ? 'OptF64' : 'OptBool';
+        const k: ConcreteLocalKind = mapTag[1] === 'Dict' ? 'OptDict' : mapTag[1] === 'Arr' ? 'OptList' : mapTag[1] === 'Int' ? 'OptI64' : mapTag[1] === 'Float' ? 'OptF64' : 'OptBool';
         return acceptExact(k, [{ start: rhsEnd - tailLen, end: rhsEnd, text: '' }]);
     }
     const mm = /^([A-Za-z_]\w*)\.(?:map\(Value::from\)\.unwrap_or\(Value::Null\)|map_or\(Value::Null, Value::from\))$/.exec(raw);
     if (mm !== null) {
         const ident = mm[1];
-        const k = h144r04LookupIdentKind(fnSig, beforeBody, ident);
+        const k = lookupConcreteIdentKind(fnSig, beforeBody, ident);
         if (k === 'OptString' || k === 'OptI64' || k === 'OptF64' || k === 'OptBool' || k === 'OptDict' || k === 'OptList' || k === 'OptRefDict') {
             if (k === 'OptRefDict' && wantKind === 'OptDict') {
                 return { kind: 'OptDict', edits: [{ start: rhsStart, end: rhsEnd, text: `${ident}.map(std::sync::Arc::clone)` }] };
@@ -9833,7 +9833,7 @@ function h144r04PlanRhsEdits(
         }
     }
     if (/^[A-Za-z_]\w*$/.test(raw) && raw !== 'self') {
-        const k = h144r04LookupIdentKind(fnSig, beforeBody, raw);
+        const k = lookupConcreteIdentKind(fnSig, beforeBody, raw);
         if (k === 'Dict') return wrapOpt('Dict', 'OptDict', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${raw})` }]);
         if (k === 'List') return wrapOpt('List', 'OptList', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${raw})` }]);
         if (k === 'OptDict') return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${raw}.as_ref().map(std::sync::Arc::clone)` }]);
@@ -9856,18 +9856,18 @@ function h144r04PlanRhsEdits(
         const open = rhsStart + sm[0].length - 1;
         const close = closeSingleDelim(masked, open, 40, 41, false, true);
         if (close === rhsEnd - 1) {
-            const args = h144r04SplitArgs(masked, open + 1, close);
+            const args = splitMaskedArgRanges(masked, open + 1, close);
             const argRaw = (idx: number) => content.slice(args[idx][0], args[idx][1]).trim();
             const fnPos = rhsStart + 'self.'.length;
             if (fnName === 'extend') return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 6, text: 'extend_t' }]);
-            if (fnName === 'deep_extend' && args.length >= 1 && h144r04IsDictExpr(argRaw(0), fnSig, beforeBody) === 'Dict') {
+            if (fnName === 'deep_extend' && args.length >= 1 && classifyConcreteDictExpr(argRaw(0), fnSig, beforeBody) === 'Dict') {
                 return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 11, text: 'deep_extend_t' }]);
             }
             if (fnName === 'array_concat') {
                 return wrapOpt('List', 'OptList', [{ start: fnPos, end: fnPos + 12, text: 'array_concat_t' }]);
             }
             if (fnName === 'omit' && args.length === 3) {
-                const dk = h144r04IsDictExpr(argRaw(0), fnSig, beforeBody);
+                const dk = classifyConcreteDictExpr(argRaw(0), fnSig, beforeBody);
                 if (dk === 'Dict') return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 4, text: 'omit_t' }]);
                 if (dk === 'OptDict' || dk === 'OptRefDict') return acceptExact('OptDict', [{ start: fnPos, end: fnPos + 4, text: 'omit_o' }]);
             }
@@ -9881,13 +9881,13 @@ function h144r04PlanRhsEdits(
                 }
                 if (def.startsWith('&[') && def.endsWith(']')) {
                     const inner = def.slice(2, -1).trim();
-                    if (h144r04IsEmptyMapLiteral(inner)) {
+                    if (isEmptyIndexMapLiteral(inner)) {
                         return wrapOpt('Dict', 'OptDict', [
                             { start: fnPos, end: fnPos + 11, text: 'safe_dict_k_t' },
                             { start: args[1][1], end: close, text: '' },
                         ]);
                     }
-                    const dkDef = inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(') ? 'Dict' : h144r04IsDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody);
+                    const dkDef = inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(') ? 'Dict' : classifyConcreteDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody);
                     if (dkDef !== undefined) {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
@@ -9908,7 +9908,7 @@ function h144r04PlanRhsEdits(
                         { start: args[2][1], end: close, text: '' },
                     ]);
                 }
-                if (def.startsWith('&[') && def.endsWith(']') && h144r04IsEmptyMapLiteral(def.slice(2, -1))) {
+                if (def.startsWith('&[') && def.endsWith(']') && isEmptyIndexMapLiteral(def.slice(2, -1))) {
                     return wrapOpt('Dict', 'OptDict', [
                         { start: fnPos, end: fnPos + 10, text: 'safe_dict2_t' },
                         { start: args[2][1], end: close, text: '' },
@@ -9925,13 +9925,13 @@ function h144r04PlanRhsEdits(
                 }
                 if (def.startsWith('&[') && def.endsWith(']')) {
                     const inner = def.slice(2, -1).trim();
-                    if (h144r04IsEmptyMapLiteral(inner)) {
+                    if (isEmptyIndexMapLiteral(inner)) {
                         return wrapOpt('Dict', 'OptDict', [
                             { start: fnPos, end: fnPos + 9, text: 'safe_dict_or' },
                             { start: args[2][0], end: args[2][1], text: ' &Value::Null' },
                         ]);
                     }
-                    const dkDef = inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(') ? 'Dict' : h144r04IsDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody);
+                    const dkDef = inner.startsWith('Value::Map(') || inner.startsWith('Value::Dict(') ? 'Dict' : classifyConcreteDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody);
                     if (dkDef !== undefined) {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
@@ -10081,16 +10081,16 @@ function h144r04PlanRhsEdits(
                         const [a2s, a2e] = trimSpan(open2 + 1, close2);
                         if (a1s < a1e && a2s < a2e && !masked.slice(a1s, a1e).includes(';') && !masked.slice(a2s, a2e).includes(';')) {
                             const r1 = content.slice(a1s, a1e), r2 = content.slice(a2s, a2e);
-                            const optOf = (k: H144R04Kind): H144R04Kind | undefined =>
+                            const optOf = (k: ConcreteLocalKind): ConcreteLocalKind | undefined =>
                                 k === 'Dict' || k === 'OptDict' || k === 'OptRefDict' ? 'OptDict' :
                                 k === 'List' || k === 'OptList' ? 'OptList' :
                                 k === 'String' || k === 'OptString' ? 'OptString' :
                                 k === 'i64' || k === 'OptI64' ? 'OptI64' :
                                 k === 'f64' || k === 'OptF64' ? 'OptF64' :
                                 k === 'bool' || k === 'OptBool' ? 'OptBool' : undefined;
-                            const p1 = r1 === 'Value::Null' ? undefined : h144r04PlanRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, wantKind);
-                            const p2 = r2 === 'Value::Null' ? undefined : h144r04PlanRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, wantKind);
-                            let target: H144R04Kind | undefined = wantKind;
+                            const p1 = r1 === 'Value::Null' ? undefined : planConcreteLocalRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, wantKind);
+                            const p2 = r2 === 'Value::Null' ? undefined : planConcreteLocalRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, wantKind);
+                            let target: ConcreteLocalKind | undefined = wantKind;
                             if (target === undefined) {
                                 if (r1 === 'Value::Null' && p2 !== undefined) target = optOf(p2.kind);
                                 else if (r2 === 'Value::Null' && p1 !== undefined) target = optOf(p1.kind);
@@ -10100,8 +10100,8 @@ function h144r04PlanRhsEdits(
                                 }
                             }
                             if (target !== undefined) {
-                                const q1 = h144r04PlanRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, target);
-                                const q2 = h144r04PlanRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, target);
+                                const q1 = planConcreteLocalRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, target);
+                                const q2 = planConcreteLocalRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, target);
                                 if (q1 !== undefined && q2 !== undefined) return { kind: target, edits: [...q1.edits, ...q2.edits] };
                             }
                         }
@@ -10112,21 +10112,21 @@ function h144r04PlanRhsEdits(
     }
     return undefined;
 }
-function h144r04CheckUses(
+function checkConcreteLocalUses(
     content: string, masked: string, fnSig: string, fnBodyStart: number,
-    stmtEnd: number, bodyEnd: number, name: string, kind: H144R04Kind, allowReassign: boolean
-): H143R05Edit[] | undefined {
+    stmtEnd: number, bodyEnd: number, name: string, kind: ConcreteLocalKind, allowReassign: boolean
+): TextSpanEdit[] | undefined {
     const bodyM = masked.slice(stmtEnd, bodyEnd);
     const bodyR = content.slice(stmtEnd, bodyEnd);
-    if (h143r05HasShadow(bodyM, name)) return undefined;
+    if (bodyHasShadowedLocal(bodyM, name)) return undefined;
     const isOpt = kind.startsWith('Opt');
     const isDict = kind === 'Dict' || kind === 'OptDict' || kind === 'OptRefDict';
     const isList = kind === 'List' || kind === 'OptList';
     const isStr = kind === 'String' || kind === 'OptString';
-    const toVal = h144r04ToVal(name, kind);
-    const fSpans = (kind === 'String' || kind === 'i64' || kind === 'f64' || kind === 'bool') ? h143r05FormatSpans(bodyM) : [];
+    const toVal = concreteLocalToValue(name, kind);
+    const fSpans = (kind === 'String' || kind === 'i64' || kind === 'f64' || kind === 'bool') ? collectFormatMacroSpans(bodyM) : [];
     const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-    const edits: H143R05Edit[] = [];
+    const edits: TextSpanEdit[] = [];
     let u: RegExpExecArray | null;
     while ((u = useRe.exec(bodyM)) !== null) {
         const s = u.index, e = s + name.length, abs = stmtEnd + s;
@@ -10195,7 +10195,7 @@ function h144r04CheckUses(
                 else if (c === ';' && depth === 0) { semi = i; break; }
             }
             if (semi < 0) return undefined;
-            const plan = h144r04PlanRhsEdits(content, masked, stmtEnd + rhsRel, stmtEnd + semi, fnSig, content.slice(fnBodyStart, abs), kind);
+            const plan = planConcreteLocalRhsEdits(content, masked, stmtEnd + rhsRel, stmtEnd + semi, fnSig, content.slice(fnBodyStart, abs), kind);
             if (plan === undefined) return undefined;
             const rhsSlice = bodyM.slice(rhsRel, semi);
             const hasSelfRef = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])').test(rhsSlice);
@@ -10343,7 +10343,7 @@ function h144r04CheckUses(
             return undefined;
         }
         if (isStr) {
-            if (kind === 'String' && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+            if (kind === 'String' && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
             if (kind === 'String' && (g = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(afterR)) !== null) {
                 edits.push({ start: abs, end: abs + name.length + g[0].length, text: `${name} ${g[1]} ${g[2]}` });
                 useRe.lastIndex = e + g[0].length;
@@ -10402,7 +10402,7 @@ function h144r04CheckUses(
             }
             return undefined;
         }
-        if ((kind === 'i64' || kind === 'f64' || kind === 'bool') && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+        if ((kind === 'i64' || kind === 'f64' || kind === 'bool') && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
         if ((kind === 'i64' || kind === 'OptI64') && afterM.startsWith('.as_i64()')) {
             edits.push({ start: abs, end: abs + name.length + 9, text: kind === 'i64' ? `Some(${name})` : name });
             useRe.lastIndex = e + 9;
@@ -10453,17 +10453,17 @@ function h144r04CheckUses(
     }
     return edits;
 }
-function h144r04TypeConcreteLocalsOnce(content: string): string {
+function typeConcreteLocalsOnce(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
     const findFn = (pos: number): [string, number] | undefined => { const h = rustFnOpenAt(masked, fnStarts, pos); return h !== undefined ? [masked.slice(h[0], h[1]), h[1] + 1] : undefined; };
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const claimed: Array<[number, number]> = [];
-    const tryCommit = (edits: H143R05Edit[], s: number, e: number) => {
+    const tryCommit = (edits: TextSpanEdit[], s: number, e: number) => {
         if (claimed.some(([a, b]) => s < b && e > a)) return;
-        if (!h143r05LineGrowthOk(content, edits, grown)) return;
+        if (!editsRespectLineWidthLimit(content, edits, grown)) return;
         allEdits.push(...edits);
         claimed.push([s, e]);
     };
@@ -10486,13 +10486,13 @@ function h144r04TypeConcreteLocalsOnce(content: string): string {
         const fnInfo = findFn(m.index);
         if (fnInfo === undefined) continue;
         const [fnSig, fnBodyStart] = fnInfo;
-        const bodyEnd = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyEnd = findMaskedScopeEnd(masked, stmtEnd);
         const beforeBody = content.slice(fnBodyStart, m.index);
         if (rawRhs === `${name}.map_or(Value::Null, Value::from)`) {
             const pm = new RegExp(`[(,]\\s*${name}: Option<&crate::value::Dict>[,)]`).exec(fnSig);
             if (pm !== null && !new RegExp(`\\blet (?:mut )?${name}\\b`).test(beforeBody)) {
                 const lineEnd = content[stmtEnd] === '\n' ? stmtEnd + 1 : stmtEnd;
-                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, lineEnd, bodyEnd, name, 'OptRefDict', false);
+                const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, lineEnd, bodyEnd, name, 'OptRefDict', false);
                 if (useEdits !== undefined) {
                     tryCommit([{ start: m.index, end: lineEnd, text: '' }, ...useEdits], m.index, bodyEnd);
                     continue;
@@ -10501,9 +10501,9 @@ function h144r04TypeConcreteLocalsOnce(content: string): string {
         }
         if (rawRhs === 'Value::Null' && mutKw === 'mut ') {
             const bodyM = masked.slice(stmtEnd, bodyEnd);
-            if (h143r05HasShadow(bodyM, name)) continue;
+            if (bodyHasShadowedLocal(bodyM, name)) continue;
             const assignRe = new RegExp(`(?<![\\w.:$])${name}\\s*=(?!=)\\s*`, 'g');
-            let inferred: H144R04Kind | undefined;
+            let inferred: ConcreteLocalKind | undefined;
             let am: RegExpExecArray | null, hasAssign = false, okKind = true;
             while ((am = assignRe.exec(bodyM)) !== null) {
                 const pre = bodyM.slice(Math.max(0, am.index - 24), am.index);
@@ -10520,9 +10520,9 @@ function h144r04TypeConcreteLocalsOnce(content: string): string {
                 if (sm2 < 0) { okKind = false; break; }
                 const rStr = content.slice(stmtEnd + rRel, stmtEnd + sm2);
                 if (rStr === 'Value::Null') continue;
-                const plan = h144r04PlanRhsEdits(content, masked, stmtEnd + rRel, stmtEnd + sm2, fnSig, content.slice(fnBodyStart, stmtEnd + am.index));
+                const plan = planConcreteLocalRhsEdits(content, masked, stmtEnd + rRel, stmtEnd + sm2, fnSig, content.slice(fnBodyStart, stmtEnd + am.index));
                 if (plan === undefined) { okKind = false; break; }
-                const optK: H144R04Kind | undefined =
+                const optK: ConcreteLocalKind | undefined =
                     plan.kind === 'Dict' || plan.kind === 'OptDict' || plan.kind === 'OptRefDict' ? 'OptDict' :
                     plan.kind === 'List' || plan.kind === 'OptList' ? 'OptList' :
                     plan.kind === 'String' || plan.kind === 'OptString' ? 'OptString' :
@@ -10533,51 +10533,51 @@ function h144r04TypeConcreteLocalsOnce(content: string): string {
                 inferred = optK;
             }
             if (!okKind || !hasAssign || inferred === undefined) continue;
-            const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, inferred, true);
+            const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, inferred, true);
             if (useEdits !== undefined) {
-                const declEdit: H143R05Edit = { start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${h144r04RustType(inferred)} = None;` };
+                const declEdit: TextSpanEdit = { start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${concreteLocalRustType(inferred)} = None;` };
                 tryCommit([declEdit, ...useEdits], m.index, bodyEnd);
             }
             continue;
         }
-        const plan = h144r04PlanRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody);
+        const plan = planConcreteLocalRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody);
         if (plan === undefined) continue;
-        const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, plan.kind, mutKw === 'mut ');
+        const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, plan.kind, mutKw === 'mut ');
         if (useEdits === undefined) continue;
         const tyStart = m.index + ind.length + 'let '.length + mutKw.length + name.length + ': '.length;
-        const tyEdit: H143R05Edit = { start: tyStart, end: tyStart + 'Value'.length, text: h144r04RustType(plan.kind) };
+        const tyEdit: TextSpanEdit = { start: tyStart, end: tyStart + 'Value'.length, text: concreteLocalRustType(plan.kind) };
         tryCommit([tyEdit, ...plan.edits, ...useEdits], m.index, bodyEnd);
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h144r04TypeConcreteLocals(content: string): string {
-    const p1 = h144r04TypeConcreteLocalsOnce(content);
-    return p1 === content ? content : h144r04TypeConcreteLocalsOnce(p1);
+function typeConcreteLocals(content: string): string {
+    const p1 = typeConcreteLocalsOnce(content);
+    return p1 === content ? content : typeConcreteLocalsOnce(p1);
 }
-function h144r04SelfTest(): string[] {
+function typeConcreteLocalsSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const hdr = 'use crate::Value;\n';
     const bal = hdr + '    fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Value {\n        let mut response: Value = response.map_or(Value::Null, Value::from);\n        m.insert("info".to_string(), response.clone());\n        self.safe_string_k_opt(response, "x", &[])\n    }\n';
-    const balOut = h144r04TypeConcreteLocals(bal);
+    const balOut = typeConcreteLocals(bal);
     ok(!balOut.includes(': Value =') && !balOut.includes('response.clone()') && balOut.includes('Value::from(response)'), 'map_or Option<&Dict> shadow dropped');
     const dictMut = hdr + '    fn f(&self) -> Value {\n        let mut d: Value = Value::Map({ let mut m = indexmap::IndexMap::new(); m });\n        if let Value::Dict(__m) = &mut d { std::sync::Arc::make_mut(__m).insert("a".into(), Value::Int(1)); }\n        return d;\n    }\n';
-    const dictOut = h144r04TypeConcreteLocals(dictMut);
+    const dictOut = typeConcreteLocals(dictMut);
     ok(dictOut.includes('let mut d: crate::value::Dict = std::sync::Arc::new(') && dictOut.includes('{ let __m = &mut d;'), 'Value::Map typed as Dict');
     const safeDict = hdr + '    fn f(&self, obj: &crate::value::Dict) -> Value {\n        let sub: Value = self.safe_dict_k(obj, "sub", &[]);\n        if (sub == Value::Null) { return Value::Null; }\n        return sub;\n    }\n';
-    const sdOut = h144r04TypeConcreteLocals(safeDict);
+    const sdOut = typeConcreteLocals(safeDict);
     ok(sdOut.includes('let sub: Option<crate::value::Dict> = self.safe_dict_k_o(obj, "sub");') && sdOut.includes('sub.is_none()'), 'safe_dict_k typed as Option<Dict>');
     const mapOr = hdr + '    fn f(&self, m: &crate::value::Dict) -> Value {\n        let row: Value = self.parse_market(m).map_or(Value::Null, Value::Dict);\n        if (row == Value::Null) { return Value::Null; }\n        return row;\n    }\n';
-    const mapOrOut = h144r04TypeConcreteLocals(mapOr);
+    const mapOrOut = typeConcreteLocals(mapOr);
     ok(mapOrOut.includes('let row: Option<crate::value::Dict> = self.parse_market(m);') && mapOrOut.includes('row.is_none()'), 'map_or(Null, Dict) unboxed to Option<Dict>');
     const ifArm = hdr + '    fn f(&self, cond: bool, d: crate::value::Dict) -> Value {\n        let res: Value = (if cond { Value::Null } else { Value::Dict(d) });\n        return res;\n    }\n';
-    const ifOut = h144r04TypeConcreteLocals(ifArm);
+    const ifOut = typeConcreteLocals(ifArm);
     ok(ifOut.includes('let res: Option<crate::value::Dict> = (if cond { None } else { Some(d) });'), 'if-expr typed as Option<Dict>');
     const nullMix = hdr + '    fn f(&self) {\n        let mut x: Value = Value::Null;\n        x = Value::Int(1);\n        x = Value::Str("a".into());\n    }\n';
-    ok(h144r04TypeConcreteLocals(nullMix) === nullMix, 'mixed Value::Null kept untyped');
+    ok(typeConcreteLocals(nullMix) === nullMix, 'mixed Value::Null kept untyped');
     return problems;
 }
-function h144r05TypedCredentialFields(content: string): string {
+function borrowTypedCredentialFields(content: string): string {
     if (!/\bself\.(?:apiKey|secret|walletAddress)\b/.test(content)) return content;
     const credPat = 'apiKey|secret|walletAddress';
     content = content
@@ -10611,13 +10611,13 @@ function h144r05TypedCredentialFields(content: string): string {
             edits.push([pos - 'Value::Null != '.length, end, `${full}.is_some()`]);
         } else if (after.startsWith('.len()')) {
             edits.push([pos, end + 6, `${full}.as_deref().map_or(0, |__s| __s.chars().count())`]);
-        } else if (h143r06InFormatArg(code, pos) && /^\s*[,)]/.test(after)) {
+        } else if (isInsideFormatArg(code, pos) && /^\s*[,)]/.test(after)) {
             edits.push([pos, end, `${full}.as_deref().unwrap_or("null")`]);
         }
     }
     return applySpanEdits(content, edits, true);
 }
-function h144r05MarketStringClones(content: string): string {
+function reduceMarketStringClones(content: string): string {
     if (!content.includes('.clone()')) return content;
     const code = rustMaskCode(content, 0).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(code);
@@ -10631,7 +10631,7 @@ function h144r05MarketStringClones(content: string): string {
         return close > pos ? [fs, open, close] : undefined;
     };
     const isMarket = (b: [number, number, number], pos: number, mkt: string): boolean => {
-        const ty = h143r06DeclType(code, b[0], b[1], pos, mkt);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, mkt);
         return ty === 'crate::types::Market' || ty === '&crate::types::Market';
     };
     const edits: Array<[number, number, string]> = [];
@@ -10661,7 +10661,7 @@ function h144r05MarketStringClones(content: string): string {
             }
             if (after.startsWith('.as_str()')) { local.push([abs, abs + name.length + 9, name]); }
             else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
             else if (/^\s*[=!]=\s*"/.test(after)) continue;
             else { ok = false; break; }
         }
@@ -10689,7 +10689,7 @@ function h144r05MarketStringClones(content: string): string {
             }
             if (after.startsWith('.as_str()')) { local.push([abs, abs + name.length + 9, name]); }
             else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
             else { ok = false; break; }
         }
         if (ok && used) {
@@ -10700,7 +10700,7 @@ function h144r05MarketStringClones(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h144r05AsyncOptionalScalarArgs(content: string): string {
+function borrowAsyncOptionalScalarArgs(content: string): string {
     if (!content.includes('call_typed(async move {') || !content.includes('get_arg(optional_args,')) return content;
     const code = rustMaskCode(content, 0).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
     const fnStarts = rustFnStarts(code);
@@ -10798,7 +10798,7 @@ function h144r05AsyncOptionalScalarArgs(content: string): string {
                         continue;
                     } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
                         local.push([abs, abs + v.length + r[0].length, r[1] === '=' ? 'false' : 'true']);
-                    } else if (h143r06InFormatArg(afterDecl, idx) && /^\s*[,)]/.test(after)) {
+                    } else if (isInsideFormatArg(afterDecl, idx) && /^\s*[,)]/.test(after)) {
                         continue;
                     } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
                         local.push([abs, abs + v.length, `Value::from(${v})`]);
@@ -10822,7 +10822,7 @@ function h144r05AsyncOptionalScalarArgs(content: string): string {
                         local.push([abs, abs + v.length + 12, `${v}.unwrap_or("null").to_string()`]);
                     } else if ((r = /^ ([=!])= Value::Null(?![\w:(])/.exec(after)) !== null) {
                         local.push([abs, abs + v.length + r[0].length, `${v}.${r[1] === '=' ? 'is_none' : 'is_some'}()`]);
-                    } else if (h143r06InFormatArg(afterDecl, idx) && /^\s*[,)]/.test(after)) {
+                    } else if (isInsideFormatArg(afterDecl, idx) && /^\s*[,)]/.test(after)) {
                         local.push([abs, abs + v.length, `${v}.unwrap_or("null")`]);
                     } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
                         local.push([abs, abs + v.length, `Value::from(${v})`]);
@@ -10835,7 +10835,7 @@ function h144r05AsyncOptionalScalarArgs(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h144r05EnclosingBlockOpen(code: string, pos: number, fnOpen: number): number {
+function findEnclosingBlockOpen(code: string, pos: number, fnOpen: number): number {
     let depth = 0;
     for (let i = pos - 1; i >= fnOpen; i--) {
         const c = code[i];
@@ -10847,7 +10847,7 @@ function h144r05EnclosingBlockOpen(code: string, pos: number, fnOpen: number): n
     }
     return fnOpen;
 }
-function h144r05ScalarLocalClones(content: string): string {
+function reduceScalarLocalClones(content: string): string {
     if (!content.includes('.clone()')) return content;
     if (content.includes('.clone().as_deref()')) content = content.replace(/\b([A-Za-z_]\w*)\.clone\(\)\.as_deref\(\)/g, '$1.as_deref()');
     if (content.includes('self.in_array(')) content = content.replace(/\bself\.in_array\((type_var|symbol|limit|timeframe|quote|base)\.clone\(\),/g, 'self.in_array(&$1,');
@@ -10900,7 +10900,7 @@ function h144r05ScalarLocalClones(content: string): string {
                 local.push([abs, abs + 20, 'type_var.unwrap_or("null").to_string()']);
             } else if (after.startsWith('.as_str()')) {
                 local.push([abs, abs + 17, 'type_var']);
-            } else if (h143r06InFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
+            } else if (isInsideFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
                 local.push([abs, abs + 8, 'type_var.unwrap_or("null")']);
             } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
                 local.push([abs, abs + 8, 'Value::from(type_var)']);
@@ -10925,7 +10925,7 @@ function h144r05ScalarLocalClones(content: string): string {
         const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
         if (fnOpen < 0 || fnOpen >= pos) continue;
         const fnClose = balancedCloseIndex(code, fnOpen + 1);
-        const ty = h143r06DeclType(code, fnStart, fnOpen, pos, 'symbol');
+        const ty = lookupPrecedingDeclType(code, fnStart, fnOpen, pos, 'symbol');
         if (ty !== 'String') continue;
         let blkOpen = code.lastIndexOf('{', pos);
         const declAt = code.slice(fnOpen, pos).lastIndexOf('let symbol: String =');
@@ -10945,7 +10945,7 @@ function h144r05ScalarLocalClones(content: string): string {
         const fnStart = fnStarts[lo - 1], fnOpen = code.indexOf('{', fnStart);
         if (fnOpen < 0 || fnOpen >= pos) continue;
         const fnClose = balancedCloseIndex(code, fnOpen + 1);
-        const srcTy = h143r06DeclType(code, fnStart, fnOpen, pos, src);
+        const srcTy = lookupPrecedingDeclType(code, fnStart, fnOpen, pos, src);
         if (srcTy !== 'String') continue;
         const rest = code.slice(stmtEnd, fnClose);
         if (new RegExp(`\\blet (?:mut )?(?:${dst}|${src})\\b|(?<![\\w.])(?:${dst}|${src})\\s*=(?!=)|&mut\\s+(?:${dst}|${src})\\b`).test(rest)) continue;
@@ -10958,7 +10958,7 @@ function h144r05ScalarLocalClones(content: string): string {
             if (pre.endsWith('&')) { ok = false; break; }
             if (after.startsWith('.as_str()')) local.push([abs, abs + dst.length + 9, dst]);
             else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
             else { ok = false; break; }
         }
         if (!ok || lastDst < 0) continue;
@@ -10968,7 +10968,7 @@ function h144r05ScalarLocalClones(content: string): string {
             const pre = beforeLast.slice(Math.max(0, idx - 24), idx), after = rest.slice(idx + src.length);
             if (pre.endsWith('Value::from(') && after.startsWith(')')) {
                 local.push([abs, abs + src.length, `${src}.as_str()`]);
-            } else if (after.startsWith('.as_str()') || pre.endsWith('&') || h143r06InFormatArg(rest, idx)) {
+            } else if (after.startsWith('.as_str()') || pre.endsWith('&') || isInsideFormatArg(rest, idx)) {
                 continue;
             } else { ok = false; break; }
         }
@@ -10979,9 +10979,9 @@ function h144r05ScalarLocalClones(content: string): string {
         const b = fnBounds(pos);
         if (b === undefined) continue;
         const [fnStart, fnOpen, fnClose] = b;
-        const mktTy = h143r06DeclType(code, fnStart, fnOpen, pos, mkt);
+        const mktTy = lookupPrecedingDeclType(code, fnStart, fnOpen, pos, mkt);
         if (mktTy !== 'crate::types::Market' && mktTy !== '&crate::types::Market') continue;
-        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        const blkOpen = findEnclosingBlockOpen(code, pos, fnOpen);
         const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
         const rest = code.slice(stmtEnd, blkClose);
         const rawRest = content.slice(stmtEnd, blkClose);
@@ -11004,7 +11004,7 @@ function h144r05ScalarLocalClones(content: string): string {
             else if (after.startsWith('.as_str()')) local.push([abs, abs + 15, 'Some(symbol)']);
             else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'false']);
             else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'true']);
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
             else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) local.push([abs, abs + 6, 'Value::from(symbol)']);
             else { ok = false; break; }
         }
@@ -11029,7 +11029,7 @@ function h144r05ScalarLocalClones(content: string): string {
             else if (after.startsWith('.as_str()')) local.push([abs, abs + 15, 'symbol.as_deref()']);
             else if (/^ == Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'symbol.is_none()']);
             else if (/^ != Value::Null(?![\w:(])/.test(after)) local.push([abs, abs + 21, 'symbol.is_some()']);
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) local.push([abs, abs + 6, 'symbol.as_deref().unwrap_or("null")']);
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) local.push([abs, abs + 6, 'symbol.as_deref().unwrap_or("null")']);
             else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) local.push([abs, abs + 6, 'Value::from(&symbol)']);
             else { ok = false; break; }
         }
@@ -11040,8 +11040,8 @@ function h144r05ScalarLocalClones(content: string): string {
         const b = fnBounds(pos);
         if (b === undefined) continue;
         const [fnStart, fnOpen, fnClose] = b;
-        if (h143r06DeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
-        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        if (lookupPrecedingDeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
+        const blkOpen = findEnclosingBlockOpen(code, pos, fnOpen);
         const blkClose = blkOpen >= fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
         const rest = code.slice(stmtEnd, blkClose);
         const rawRest = content.slice(stmtEnd, blkClose);
@@ -11081,7 +11081,7 @@ function h144r05ScalarLocalClones(content: string): string {
         const b = fnBounds(pos);
         if (b === undefined) continue;
         const [fnStart, fnOpen, fnClose] = b;
-        if (h143r06DeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
+        if (lookupPrecedingDeclType(code, fnStart, fnOpen, pos, 'type_var') !== 'Option<String>') continue;
         const rest = code.slice(stmtEnd, fnClose);
         if (/\blet (?:mut )?feesType\b|(?<![\w.])feesType\s*=(?!=)|&mut\s+feesType\b/.test(rest)) continue;
         const local: Array<[number, number, string]> = [];
@@ -11171,49 +11171,49 @@ function h144r05ScalarLocalClones(content: string): string {
             if (after.startsWith('.clone()')) local.push([abs, abs + v.length + 8, `Value::from(${v})`]);
             else if (after.startsWith('.as_str().unwrap_or_default()')) local.push([abs, abs + v.length + 29, v]);
             else if (after.startsWith('.as_str()')) local.push([abs, abs + v.length + 9, `Some(${v})`]);
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
             else { ok = false; break; }
         }
         if (ok) edits.push([pos, stmtEnd, `${ind}let _ = __it.next();`], ...local);
     }
     return applySpanEdits(content, edits, true);
 }
-function h144r05ReduceClones(content: string): string {
-    content = h144r05TypedCredentialFields(content);
-    content = h144r05MarketStringClones(content);
-    content = h144r05AsyncOptionalScalarArgs(content);
-    content = h144r05ScalarLocalClones(content);
+function reduceScalarAndCredentialClones(content: string): string {
+    content = borrowTypedCredentialFields(content);
+    content = reduceMarketStringClones(content);
+    content = borrowAsyncOptionalScalarArgs(content);
+    content = reduceScalarLocalClones(content);
     return content;
 }
-function h144r05SelfTest(): string[] {
+function reduceScalarClonesSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const credSrc = 'fn sign(&self) -> Value {\n    if (self.apiKey != Value::Null) && (self.secret.as_str() != Some("")) {\n        let s = format!("{}{}", self.apiKey, self.secret);\n        m.insert("k".to_string(), self.apiKey.clone());\n        return self.string_to_base64(self.secret.clone(), &[]);\n    }\n}\n';
-    const credOut = h144r05TypedCredentialFields(credSrc);
+    const credOut = borrowTypedCredentialFields(credSrc);
     ok(credOut.includes('self.apiKey.is_some()') && credOut.includes('self.secret.as_deref() != Some("")') && credOut.includes('Value::from(&self.apiKey)') && credOut.includes('self.string_to_base64(&self.secret, &[])') && !credOut.includes('.clone()'), 'typedCredentialFields: rewrites reads and clones');
     const mktSrc = 'fn f(&self, market: crate::types::Market) {\n    let symbolValue: String = (market).symbol.clone();\n    let x = Value::from((market).base.clone());\n    let y = Value::from(symbolValue.as_str());\n}\n';
-    const mktOut = h144r05MarketStringClones(mktSrc);
+    const mktOut = reduceMarketStringClones(mktSrc);
     ok(mktOut.includes('let symbolValue: &str = &(market).symbol;') && mktOut.includes('Value::from((market).base.as_str())') && mktOut.includes('Value::from(symbolValue)') && !mktOut.includes('.clone()'), 'marketStringClones: borrows market fields');
     const optSrc = '    pub async fn fetch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, since: Option<i64>, limit: Option<i64>) -> Value {\n        let __args: Vec<Value> = vec![Value::from(symbol), timeframe.map(Value::from).unwrap_or_default(), Value::from(since), Value::from(limit)];\n        let mut __it = __args.into_iter();\n        let symbol = __it.next().unwrap_or_default();\n        crate::runtime::call_typed(async move {\n        let timeframe = get_arg(optional_args, 0, Value::Str("1m".into()));\n        let limit = get_arg(optional_args, 2, Value::Null);\n        if (limit != Value::Null) { m.insert("l".into(), limit.clone()); }\n        m.insert("tf".into(), timeframe.clone());\n        }).await\n    }\n';
-    const optOut = h144r05AsyncOptionalScalarArgs(optSrc);
+    const optOut = borrowAsyncOptionalScalarArgs(optSrc);
     ok(optOut.includes('let timeframe: &str = timeframe.unwrap_or("1m");') && optOut.includes('let limit: Option<i64> = limit;') && !optOut.includes('.clone()'), 'asyncOptionalScalarArgs: unboxes limit and timeframe');
     const locSrc = 'fn f(&self, type_var: Option<String>) {\n    let mut urlType: Option<String> = type_var.clone();\n    urlType = Some("papi".to_string());\n    let _ = self.get_private_ws_url(urlType.as_deref());\n}\n';
-    const locOut = h144r05ScalarLocalClones(locSrc);
+    const locOut = reduceScalarLocalClones(locSrc);
     ok(locOut.includes('let mut urlType: Option<&str> = type_var.as_deref();') && locOut.includes('urlType = Some("papi");') && !locOut.includes('.clone()'), 'scalarLocalClones: borrows urlType');
     return problems;
 }
-function h144r06BorrowCachePut(content: string): string {
+function borrowCachePutArgs(content: string): string {
     if (!content.includes('CacheStore::put(') && !content.includes('CacheShelves::put2(')) return content;
-    const r05Skip = new Set(['apiKey', 'symbol', 'walletAddress', 'limit', 'type_var', 'quote', 'timeframe', 'secret', 'base']);
+    const borrowedScalarSkipNames = new Set(['apiKey', 'symbol', 'walletAddress', 'limit', 'type_var', 'quote', 'timeframe', 'secret', 'base']);
     const rx = /^([ \t]*Cache(?:Store::put|Shelves::put2)\(&mut self\.[A-Za-z_]\w*, [^;]+, )([A-Za-z_]\w*)\.clone\(\)(\);)$/;
     return content.split('\n').map(line => {
         if (line.trimStart().startsWith('//') || !line.includes('.clone()')) return line;
         const m = rx.exec(line);
-        if (m === null || m[2] === 'self' || r05Skip.has(m[2])) return line;
+        if (m === null || m[2] === 'self' || borrowedScalarSkipNames.has(m[2])) return line;
         return `${m[1]}&${m[2]}${m[3]}`;
     }).join('\n');
 }
-function h144r06ReplaceSafeStrToOwned(content: string): string {
+function replaceSafeStrToOwned(content: string): string {
     const head = ' { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => ';
     if (!content.includes(head)) return content;
     const masked = rustMaskCode(content, 5);
@@ -11245,12 +11245,12 @@ function h144r06ReplaceSafeStrToOwned(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h144r06EliminateTempClones(content: string): string {
+function eliminateContainerTempClones(content: string): string {
     if (!/(?:__v|__a|__d|__s)\.clone\(\)/.test(content)) return content;
     content = content.replace(
         /\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if matches!\(__v, Value::Dict\(_\)\) => __v\.clone\(\), _ => Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\) \}\)\.as_map\(\)\.cloned\(\)\.unwrap_or_default\(\)/g,
         '$1.and_then(Value::as_map).cloned().unwrap_or_default()');
-    content = h144r06ReplaceSafeStrToOwned(content);
+    content = replaceSafeStrToOwned(content);
     const safeStrPrefix = ' \\{ Some\\(Value::Str\\(__s\\)\\) if !__s\\.is_empty\\(\\) => Value::Str\\(__s\\.clone\\(\\)\\), Some\\(Value::Int\\(__n\\)\\) => Value::Str\\(__n\\.to_string\\(\\)\\.into\\(\\)\\), Some\\(Value::Float\\(__f\\)\\) => Value::Str\\(__f\\.to_string\\(\\)\\.into\\(\\)\\), _ => Value::Null \\}\\)\\.as_str\\(\\) ([=!]=) Some\\(("(?:[^"\\\\]|\\\\.)*")\\)';
     const safeStrCmpRe = new RegExp('\\(match ([A-Za-z_]\\w*\\.get\\([^\\n{}]+\\))' + safeStrPrefix, 'g');
     return content.split('\n').map(line => {
@@ -11276,7 +11276,7 @@ function h144r06EliminateTempClones(content: string): string {
         return l;
     }).join('\n');
 }
-function h144r06OwnedDeclOk(code: string, fnStart: number, open: number, pos: number, name: string): boolean {
+function isOwnedLocalDeclSafe(code: string, fnStart: number, open: number, pos: number, name: string): boolean {
     const before = code.slice(open + 1, pos);
     const decl = [...before.matchAll(new RegExp(`\\blet (?:mut )?${name}\\b(?:\\s*:\\s*([^=;]+?))?\\s*=\\s*(get_arg\\(|__it\\.next\\(\\))?`, 'g'))].pop();
     let declAt: number;
@@ -11298,7 +11298,7 @@ function h144r06OwnedDeclOk(code: string, fnStart: number, open: number, pos: nu
     const heads = stack.map(o => afterDecl.slice(afterDecl.lastIndexOf('\n', o) + 1, o));
     return !heads.some(h => /\b(?:loop|while|for)\b|\|/.test(h));
 }
-function h144r06DeferInfoAndMoves(content: string): string {
+function deferInfoAndLastUseMoves(content: string): string {
     const keyReadSafe = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
     if (content.includes('let mut paramsOmitted: Value = params.clone();')) {
         content = content.replace(
@@ -11324,8 +11324,8 @@ function h144r06DeferInfoAndMoves(content: string): string {
         const f = fnAt(pos);
         if (f === undefined) return;
         const [fs, open, fnClose] = f;
-        if (!h144r06OwnedDeclOk(masked, fs, open, pos, name)) return;
-        const scopeEnd = h143r05ScopeEnd(masked, stmtEnd);
+        if (!isOwnedLocalDeclSafe(masked, fs, open, pos, name)) return;
+        const scopeEnd = findMaskedScopeEnd(masked, stmtEnd);
         if (scopeEnd <= stmtEnd || scopeEnd > fnClose + 1) return;
         if (new RegExp(`(?<![\\w.])${name}\\b`).test(masked.slice(scopeEnd, fnClose))) return;
         const tailM = masked.slice(stmtEnd, scopeEnd);
@@ -11446,7 +11446,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
                 const stmtHead = masked.slice(stmtStart + 1, litOpen);
                 if (!/^\s*return\b/.test(stmtHead)) continue;
                 if (new RegExp(`(?<![\\w.])${name}\\b`).test(stmtHead)) continue;
-                if (!h144r06OwnedDeclOk(masked, fs, open, litOpen, name)) continue;
+                if (!isOwnedLocalDeclSafe(masked, fs, open, litOpen, name)) continue;
                 const tailCode = masked.slice(rowEnd, litClose);
                 if (/\breturn\b/.test(tailCode)) continue;
                 const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
@@ -11503,7 +11503,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
         if (line.includes('|') || line.includes('__pro_message')) continue;
         if (line.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
         const f = fn2At(pos);
-        if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        if (f === undefined || !isOwnedLocalDeclSafe(m2, f[0], f[1], pos, name)) continue;
         if (name === 'message' && m2.slice(f[0], f[1]).includes('fn handle_subject(')) continue;
         const at2 = pos + m[1].length;
         e2.push([at2, at2 + name.length + 8, name]);
@@ -11526,7 +11526,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
         if (stmtM.includes('|') || stmtM.includes('__pro_message')) continue;
         if (stmtM.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
         const f = fn2At(pos);
-        if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        if (f === undefined || !isOwnedLocalDeclSafe(m2, f[0], f[1], pos, name)) continue;
         if (name === 'message' && m2.slice(f[0], f[1]).includes('fn handle_subject(')) continue;
         const at2 = pos + m[1].length;
         e2.push([at2, at2 + name.length + 8, name]);
@@ -11534,7 +11534,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
     for (const m of content.matchAll(/\(if \((response|params|message|trade)\.is_some\(\)\) \{ \1\.clone\(\)\.unwrap_or_default\(\) \} else \{/g)) {
         const pos = m.index as number, name = m[1];
         const f = fn2At(pos);
-        if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
+        if (f === undefined || !isOwnedLocalDeclSafe(m2, f[0], f[1], pos, name)) continue;
         const closeP = closeSingleDelim(m2, pos, 40, 41, false, true);
         if (closeP < 0) continue;
         const afterRest = m2.slice(closeP + 1, f[2]);
@@ -11553,18 +11553,18 @@ function h144r06DeferInfoAndMoves(content: string): string {
         if (new RegExp(`(?<![\\w.])${name}\\b`).test(m2.slice(end, closeP))) continue;
         const f = fn2At(pos);
         if (f === undefined) continue;
-        const ty = h143r06DeclType(m2, f[0], f[1], pos, name);
+        const ty = lookupPrecedingDeclType(m2, f[0], f[1], pos, name);
         if (ty === 'Value' || ty === 'crate::value::Dict' || ty === 'crate::value::List' || ty === 'Option<crate::value::Dict>' || ty === 'Option<crate::value::List>') {
             e2.push([pos, end, `&${name}`]);
         }
     }
     return applySpanEdits(content, e2, true);
 }
-function h144r06PromoteParamsDict(content: string): string {
+function promoteParamsDictToOwned(content: string): string {
     if (!content.includes('params.clone()') || !content.includes('get_arg(optional_args,')) return content;
     const masked = rustMaskCode(content, 5);
     const declRe = /^([ \t]*)let (mut )?params = get_arg\(optional_args, (\d+), Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\)\);$/gm;
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const intoValCalleeRe = /^self\.(?:parent\.)?(?:get_sub_account_id|post_action_request|check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:string|bool|integer)?_and_params2?|handle_trigger_option_and_params|handle_account_index|handle_api_key_index|handle_stock_params|handle_trigger_prices_and_params|get_network_code_for_currency|ibkr_implode_path|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)$/;
     const immediateCallee = (str: string, at: number): string => {
@@ -11588,13 +11588,13 @@ function h144r06PromoteParamsDict(content: string): string {
     while ((m = declRe.exec(content)) !== null) {
         const [, ind, mutKw, idx] = m;
         const stmtEnd = m.index + m[0].length;
-        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const end = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, end);
         const bodyR = content.slice(stmtEnd, end);
         if (!/(?<![\w.)\]])params\.clone\(\)/.test(bodyM)) continue;
-        if (h143r05HasShadow(bodyM, 'params')) continue;
+        if (bodyHasShadowedLocal(bodyM, 'params')) continue;
         const useRe = /(?<![\w.:$])params(?![\w$])/g;
-        const edits: H143R05Edit[] = [];
+        const edits: TextSpanEdit[] = [];
         let ok = true, u: RegExpExecArray | null;
         while (ok && (u = useRe.exec(bodyM)) !== null) {
             const s = u.index, e = s + 6, abs = stmtEnd + s;
@@ -11659,42 +11659,42 @@ function h144r06PromoteParamsDict(content: string): string {
             ok = false; break;
         }
         if (!ok) continue;
-        const group: H143R05Edit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}params: crate::value::Dict = get_arg_dict(optional_args, ${idx});` }, ...edits];
-        if (h143r05LineGrowthOk(content, group, grown)) allEdits.push(...group);
+        const group: TextSpanEdit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}params: crate::value::Dict = get_arg_dict(optional_args, ${idx});` }, ...edits];
+        if (editsRespectLineWidthLimit(content, group, grown)) allEdits.push(...group);
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h144r06ReduceContainerTempClones(content: string): string {
-    content = h144r06BorrowCachePut(content);
-    content = h144r06EliminateTempClones(content);
-    content = h144r06DeferInfoAndMoves(content);
-    content = h144r06PromoteParamsDict(content);
+function reduceContainerTempClones(content: string): string {
+    content = borrowCachePutArgs(content);
+    content = eliminateContainerTempClones(content);
+    content = deferInfoAndLastUseMoves(content);
+    content = promoteParamsDictToOwned(content);
     return content;
 }
-function h144r06SelfTest(): string[] {
+function reduceContainerTempClonesSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const putIn = '        CacheStore::put(&mut self.trades, &symbol, stored.clone());\n        CacheShelves::put2(&mut self.ohlcvs, &symbol, &tf, stored.clone());\n';
-    const putOut = h144r06BorrowCachePut(putIn);
+    const putOut = borrowCachePutArgs(putIn);
     ok(putOut.includes('&stored);') && !putOut.includes('stored.clone()'), 'borrowCachePut: stored');
     const tmpIn = '        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();\n        let a: Option<crate::value::List> = (match message.get("d") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });\n        let s = (match m.get("k") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });\n';
-    const tmpOut = h144r06EliminateTempClones(tmpIn);
+    const tmpOut = eliminateContainerTempClones(tmpIn);
     ok(tmpOut.includes('message.get("data").and_then(Value::as_array).cloned().unwrap_or_default()') && tmpOut.includes('std::sync::Arc::clone(__a)') && tmpOut.includes('Value::from(&**__s)') && !tmpOut.includes('.clone()'), 'eliminateTempClones: __v/__a/__s');
     const infoIn = '    fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Value {\n        let mut response: Value = response.map_or(Value::Null, Value::from);\n        let mut result: indexmap::IndexMap<String, Value> = ({\n            let mut m = indexmap::IndexMap::new();\n                m.insert("info".to_string(), response.clone());\n            m\n        });\n        let data = self.safe_dict_k_t(response, "result");\n        return Value::Map(result);\n    }\n';
-    const infoOut = h144r06DeferInfoAndMoves(infoIn);
+    const infoOut = deferInfoAndLastUseMoves(infoIn);
     ok(!infoOut.includes('response.clone()') && infoOut.includes('self.safe_dict_k_t(&response, "result")') && infoOut.includes('result.insert("info".into(), response);'), 'deferInfoAndMoves: outer IndexMap');
     const paramIn = '    pub async fn f(&mut self, optional_args: &[Value]) -> Value {\n        let params = get_arg(optional_args, 0, Value::Map({\n    let m = indexmap::IndexMap::new();\n    m\n}));\n        let id = self.get_sub_account_id(params.clone());\n        return self.extend(params, &[]);\n    }\n';
-    const paramOut = h144r06PromoteParamsDict(paramIn);
+    const paramOut = promoteParamsDictToOwned(paramIn);
     ok(paramOut.includes('let params: crate::value::Dict = get_arg_dict(optional_args, 0);') && paramOut.includes('self.get_sub_account_id(&params)') && !paramOut.includes('params.clone()'), 'promoteParamsDict: get_arg_dict');
     const twoIfs = '    fn f(&self, mut message: Value) {\n        if a {\n            b1.insert("info".into(), message.clone());\n        }\n        if c {\n            b2.insert("info".into(), message.clone());\n        }\n    }\n';
-    const twoIfsOut = h144r06DeferInfoAndMoves(twoIfs);
+    const twoIfsOut = deferInfoAndLastUseMoves(twoIfs);
     ok(twoIfsOut.includes('b1.insert("info".into(), message.clone());') && twoIfsOut.includes('b2.insert("info".into(), message);'), 'deferInfoAndMoves: keeps clone when used in later block');
     const proBorrow = '    fn handle_balance(&mut self, mut message: Value) {\n        let __pro_message = message.as_map().unwrap_or(&empty);\n        if let Value::Dict(__d) = &mut balance { std::sync::Arc::make_mut(__d).insert("info".into(), message.clone()); }\n        let bm = self.safe_dict_k_or(&message, "a", &message);\n        let x = __pro_message.get("d");\n    }\n';
-    const proBorrowOut = h144r06DeferInfoAndMoves(proBorrow);
+    const proBorrowOut = deferInfoAndLastUseMoves(proBorrow);
     ok(proBorrowOut.includes('insert("info".into(), message.clone())'), 'deferInfoAndMoves: keeps clone when __pro_message borrows message later');
     return problems;
 }
-function h145r02ExtractParamNames(rawParams: string): string {
+function extractRustParamNames(rawParams: string): string {
     const names: string[] = [];
     let depth = 0, start = 0;
     for (let i = 0; i <= rawParams.length; i++) {
@@ -11709,7 +11709,7 @@ function h145r02ExtractParamNames(rawParams: string): string {
     }
     return names.join(', ');
 }
-function h145r02ConvertPanicsToErr(body: string, masked: string, mode: 'return' | 'break', withThrowHelpers = false): string | undefined {
+function convertPanicsToErrReturns(body: string, masked: string, mode: 'return' | 'break', withThrowHelpers = false): string | undefined {
     const edits: Array<[number, number, string]> = [];
     let m: RegExpExecArray | null;
     const pre = /panic!\(\s+, /g;
@@ -11759,7 +11759,7 @@ function h145r02ConvertPanicsToErr(body: string, masked: string, mode: 'return' 
     for (const [s, e, t] of edits) nb = nb.slice(0, s) + t + nb.slice(e);
     return nb;
 }
-function h145r02EmitTryBaseHelpers(content: string): string {
+function emitTryBaseHelpers(content: string): string {
     if (!content.includes('pub trait ExchangeBase:')) return content;
     const targets: Array<{ name: string, sig: string, trySig: string, fwd: string }> = [
         {
@@ -11787,7 +11787,7 @@ function h145r02EmitTryBaseHelpers(content: string): string {
         const panics = masked.match(/panic!\(/g) || [];
         const okPanics = masked.match(/panic!\(\s+, crate::exchange_errors::\w+\(/g) || [];
         if (panics.length === 0 || panics.length !== okPanics.length) continue;
-        let tryBody = h145r02ConvertPanicsToErr(body, masked, 'return', false);
+        let tryBody = convertPanicsToErrReturns(body, masked, 'return', false);
         if (tryBody === undefined) continue;
         tryBody = tryBody
             .replace(/\breturn (?!Err\()([^;\n]+);/g, 'return Ok($1);')
@@ -11797,7 +11797,7 @@ function h145r02EmitTryBaseHelpers(content: string): string {
     }
     return content;
 }
-function h145r02EmitTryHandleErrors(content: string): string {
+function emitTryHandleErrors(content: string): string {
     if (content.includes('pub parent:') || content.includes('PredictionExchange')) return content;
     if (!/^impl (?:Binance|Bitvavo|Hyperliquid|Pacifica) \{/m.test(content)) return content;
     if (content.includes('pub fn try_handle_errors(')) return content;
@@ -11821,10 +11821,10 @@ function h145r02EmitTryHandleErrors(content: string): string {
         const tClose = closeBracketAt(masked, tm.index + tm[0].length - 1, false);
         if (tClose < 0 || /\breturn\b/.test(masked.slice(tm.index, tClose))) return content;
     }
-    let tryBody = h145r02ConvertPanicsToErr(body, masked, 'return', true);
+    let tryBody = convertPanicsToErrReturns(body, masked, 'return', true);
     if (tryBody === undefined) return content;
     tryBody = tryBody.replace(/\breturn (?!Err\()([^;\n]+);/g, 'return Ok($1);');
-    const fwdArgs = h145r02ExtractParamNames(rawParams);
+    const fwdArgs = extractRustParamNames(rawParams);
     const cleanParams = rawParams.replace(/\bmut /g, '');
     const replacement =
         `    pub fn try_handle_errors(&mut self, ${rawParams}) -> Result<Option<bool>, String> {${tryBody}}\n\n` +
@@ -11833,7 +11833,7 @@ function h145r02EmitTryHandleErrors(content: string): string {
         `    }`;
     return content.slice(0, at) + replacement + content.slice(close + 1);
 }
-function h145r02InFileFnPure(content: string, fullMasked: string, fnName: string): boolean {
+function isInFileFnPure(content: string, fullMasked: string, fnName: string): boolean {
     const m = new RegExp(`^    pub fn ${fnName}\\([^\\n]*\\{(?=[\\n ])`, 'm').exec(fullMasked);
     if (m === null) return false;
     const bodyStart = m.index + m[0].length;
@@ -11842,18 +11842,18 @@ function h145r02InFileFnPure(content: string, fullMasked: string, fnName: string
     const bm = fullMasked.slice(bodyStart, close);
     return !/\b(?:panic!|catch_unwind|unwrap|expect)\s*\(/.test(bm);
 }
-function h145r02LowerRemainingTryBlocks(content: string): string {
+function lowerRemainingTryBlocks(content: string): string {
     if (!content.includes('std::panic::catch_unwind(std::panic::AssertUnwindSafe(||')) return content;
     const unitOpen = 'let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {';
     const unitTail = ' #[allow(unreachable_code)] { Value::Null }}));\n';
     const boolTail = ' #[allow(unreachable_code)] { false }}));\n';
     const fullMasked = rustMaskCode(content, 0);
     const hasParentTryHandleErrors = /pub parent: crate::exchanges::(?:binance|bitvavo|hyperliquid|pacifica)::/.test(content);
-    const obMsgPure = h145r02InFileFnPure(content, fullMasked, 'handle_order_book_message')
-        && h145r02InFileFnPure(content, fullMasked, 'handle_deltas')
-        && h145r02InFileFnPure(content, fullMasked, 'handle_delta');
-    const bookDeltaPure = h145r02InFileFnPure(content, fullMasked, 'handle_book_delta')
-        && h145r02InFileFnPure(content, fullMasked, 'handle_bookside_delta');
+    const obMsgPure = isInFileFnPure(content, fullMasked, 'handle_order_book_message')
+        && isInFileFnPure(content, fullMasked, 'handle_deltas')
+        && isInFileFnPure(content, fullMasked, 'handle_delta');
+    const bookDeltaPure = isInFileFnPure(content, fullMasked, 'handle_book_delta')
+        && isInFileFnPure(content, fullMasked, 'handle_bookside_delta');
     const safeCalls = new Set([
         'if', 'match', 'matches', 'format', 'Some', 'None', 'Ok', 'Err', 'Str', 'Int', 'Float', 'Bool', 'Arr', 'Dict',
         'exchange_error', 'authentication_error', 'bad_request', 'bad_symbol', 'invalid_order', 'order_not_found',
@@ -11899,7 +11899,7 @@ function h145r02LowerRemainingTryBlocks(content: string): string {
             && !/(?<!\|)\|(?!\|)|\|\|\s*\{|[?]|\w\[|\s(?:\+|-(?!>)|\*|\/|%)=?\s|\bloop\b|\bfor\b|\bbreak\b|\bcontinue\b|'/.test(stripped);
         const errOk = errLine.split('CaughtError::from_panic(_try_err)').length === 2 || !errLine.includes('_try_err');
         if (!pure || panics.length !== okPanics.length || !errOk) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
-        let nb = h145r02ConvertPanicsToErr(body, masked, 'break', true);
+        let nb = convertPanicsToErrReturns(body, masked, 'break', true);
         if (nb === undefined) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
         const nbMasked = rustMaskCode(nb, 0);
         const callEdits: Array<[number, number, string]> = [];
@@ -11933,32 +11933,32 @@ function h145r02LowerRemainingTryBlocks(content: string): string {
         i = lineEnd;
     }
 }
-function h145r02EliminateRemainingBlobs(content: string): string {
-    content = h145r02EmitTryBaseHelpers(content);
-    content = h145r02EmitTryHandleErrors(content);
-    content = h145r02LowerRemainingTryBlocks(content);
+function eliminateRemainingTryBlobs(content: string): string {
+    content = emitTryBaseHelpers(content);
+    content = emitTryHandleErrors(content);
+    content = lowerRemainingTryBlocks(content);
     return content;
 }
-function h145r02SplitWatchCallArgs(argsText: string): string[] | undefined {
+function splitWatchCallArgs(argsText: string): string[] | undefined {
     const masked = rustMaskCode(argsText, 5);
-    const spans = h144r04SplitArgs(masked, 0, argsText.length);
+    const spans = splitMaskedArgRanges(masked, 0, argsText.length);
     if (spans.length !== 5) return undefined;
     return spans.map(([s, e]) => argsText.slice(s, e).trim());
 }
-function h145r02EmitGenericWatchHelpers(content: string, needed: Set<string>): string {
+function emitGenericWatchHelpers(content: string, needed: Set<string>): string {
     for (const helper of needed) {
         if (content.includes(`async fn ${helper}_as<`)) continue;
         const declRe = new RegExp(`\\n    pub async fn ${helper}\\(&mut self, ([^\\n]*)\\) -> Value \\{\\n([\\s\\S]*?)return self\\.watch\\(([^\\n]*)\\)\\.await;\\n\\n    Value::Null\\n\\}`);
         const dm = declRe.exec(content);
         if (dm === null) continue;
-        const wArgs = h145r02SplitWatchCallArgs(dm[3]);
+        const wArgs = splitWatchCallArgs(dm[3]);
         if (wArgs === undefined) continue;
         const [urlArg, hashArg, msgArg, subHashArg, subArg] = wArgs;
         const hashVal = `Value::from(${hashArg})`;
         const subHashVal = subHashArg === 'None::<&str>' ? hashVal : `Value::from(${subHashArg})`;
         const rawParams = dm[1];
         const cleanParams = rawParams.replace(/\bmut /g, '');
-        const fwdArgs = h145r02ExtractParamNames(cleanParams);
+        const fwdArgs = extractRustParamNames(cleanParams);
         const genericFn =
             `\n    async fn ${helper}_as<T: crate::pro::ws_client::Settled>(&mut self, ${rawParams}) -> T {\n` +
             `${dm[2]}return self.watch_multiple_as::<T>(${urlArg}, ${hashVal}, ${msgArg}, ${subHashVal}, ${subArg}).await;\n}\n\n` +
@@ -11968,7 +11968,7 @@ function h145r02EmitGenericWatchHelpers(content: string, needed: Set<string>): s
     }
     return content;
 }
-function h145r02TypeAsyncDispatchLocals(content: string): string {
+function typeAsyncDispatchLocals(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
@@ -11977,17 +11977,17 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
     const canGenericHelper = (helper: string): boolean => {
         const declRe = new RegExp(`\\n    pub async fn ${helper}\\(&mut self, ([^\\n]*)\\) -> Value \\{\\n([\\s\\S]*?)return self\\.watch\\(([^\\n]*)\\)\\.await;\\n\\n    Value::Null\\n\\}`);
         const dm = declRe.exec(content);
-        return dm !== null && h145r02SplitWatchCallArgs(dm[3]) !== undefined;
+        return dm !== null && splitWatchCallArgs(dm[3]) !== undefined;
     };
     const hasWatchPublic = canGenericHelper('watch_public');
     const hasRequestWs = canGenericHelper('request_ws');
     const neededHelpers = new Set<string>();
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const claimed: Array<[number, number]> = [];
-    const tryCommit = (edits: H143R05Edit[], s: number, e: number): boolean => {
+    const tryCommit = (edits: TextSpanEdit[], s: number, e: number): boolean => {
         if (claimed.some(([a, b]) => s < b && e > a)) return false;
-        if (!h143r05LineGrowthOk(content, edits, grown)) return false;
+        if (!editsRespectLineWidthLimit(content, edits, grown)) return false;
         allEdits.push(...edits);
         claimed.push([s, e]);
         return true;
@@ -12003,10 +12003,10 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
         const fnInfo = findFn(m.index);
         if (fnInfo === undefined) continue;
         const [fnSig, fnBodyStart] = fnInfo;
-        const bodyEnd = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyEnd = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, bodyEnd);
         const bodyR = content.slice(stmtEnd, bodyEnd);
-        if (h143r05HasShadow(bodyM, name)) continue;
+        if (bodyHasShadowedLocal(bodyM, name)) continue;
         const tyStart = m.index + ind.length + 'let '.length + name.length + ': '.length;
         const calleeStart = m.index + m[0].length - callee.length - 1;
         const callArgs = content.slice(openP + 1, closeP);
@@ -12027,12 +12027,12 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
                 && (new RegExp(`self\\.parse_orders\\(Value::from\\(vec!\\[${name}\\]\\)`).test(bodyM)
                     || (content.includes('pub parent: crate::exchanges::pacifica::') && new RegExp(`m\.insert\\("info"\.to_string\(\), ${name}\\);`).test(bodyR)));
             if (!hasPolyGuard && !isUnsub && (readsDictKey || extendsDict || filtersDict || returnsDictStruct || insertsTickerIntoTickers || wrapsSingleOrderDict)) {
-                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'Dict', false);
+                const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'Dict', false);
                 if (useEdits !== undefined) {
                     const newCallee = callee === 'watch' ? 'watch_dict'
                         : callee === 'watch_multiple' ? 'watch_multiple_dict'
                         : `${callee}_as::<crate::value::Dict>`;
-                    const edits: H143R05Edit[] = [
+                    const edits: TextSpanEdit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::Dict' },
                         { start: calleeStart, end: calleeStart + callee.length, text: newCallee },
                         ...useEdits,
@@ -12060,7 +12060,7 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
             const infoCall = new RegExp(`Self::info_list\\(${name}\\)`).exec(bodyR);
             if (infoCall !== null && nameUses.length === 1) {
                 const infoStart = stmtEnd + infoCall.index;
-                const edits: H143R05Edit[] = [
+                const edits: TextSpanEdit[] = [
                     { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::List' },
                     { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::List>("public_post_info", ${callArgs})` },
                     { start: closeP + 1 + '.await'.length, end: closeP + 1 + '.await'.length, text: '.unwrap_or_default()' },
@@ -12070,9 +12070,9 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
                 continue;
             }
             if (new RegExp(`\\b${name}\\.as_array\\(\\)|self\\.safe_list_t\\(&${name}, Value::Int\\(`).test(bodyM)) {
-                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false);
+                const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false);
                 if (useEdits !== undefined) {
-                    const edits: H143R05Edit[] = [
+                    const edits: TextSpanEdit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::List' },
                         { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::List>("public_post_info", ${callArgs})` },
                         { start: closeP + 1 + '.await'.length, end: closeP + 1 + '.await'.length, text: '.unwrap_or_default()' },
@@ -12085,9 +12085,9 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
             const isDictInfo = new RegExp(`self\\.safe_[a-z0-9_]+\\(&?${name},|if let Value::Dict\\([A-Za-z_]\\w*\\) = &${name}|self\\.extend\\(${name},|self\\.extend\\(Value::Map\\(\\{[\\s\\S]*?\\}\\), &\\[${name}\\]\\)`).test(bodyM)
                 || (/fn fetch_(?:vault_details|staking_summary)\(/.test(fnSig) && new RegExp(`\\breturn ${name};`).test(bodyM));
             if (isDictInfo) {
-                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false);
+                const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false);
                 if (useEdits !== undefined) {
-                    const edits: H143R05Edit[] = [
+                    const edits: TextSpanEdit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'Option<crate::value::Dict>' },
                         { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::Dict>("public_post_info", ${callArgs})` },
                         ...useEdits,
@@ -12109,9 +12109,9 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
                 || new RegExp(`self\\.(?:index_by|group_by|parse_tickers|parse_transaction_fees)\\(${name}(?:\\.clone\\(\\))?,`).test(bodyM)
                 || (/-> crate::Result<Vec<crate::types::/.test(fnSig) && new RegExp(`\\breturn ${name};`).test(bodyM));
             if (isListCall) {
-                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false);
+                const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false);
                 if (useEdits !== undefined) {
-                    const edits: H143R05Edit[] = [
+                    const edits: TextSpanEdit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::List' },
                         { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::List>("${epName}", ${restArgs})` },
                         { start: closeP + 1 + '.await'.length, end: closeP + 1 + '.await'.length, text: '.unwrap_or_default()' },
@@ -12123,9 +12123,9 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
             }
             const isDictCall = new RegExp(`self\\.parse_trading_fees\\(${name},|self\\.safe_[a-z0-9_]+\\(&?${name},`).test(bodyM);
             if (isDictCall) {
-                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false);
+                const useEdits = checkConcreteLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false);
                 if (useEdits !== undefined) {
-                    const edits: H143R05Edit[] = [
+                    const edits: TextSpanEdit[] = [
                         { start: tyStart, end: tyStart + 'Value'.length, text: 'Option<crate::value::Dict>' },
                         { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::Dict>("${epName}", ${restArgs})` },
                         ...useEdits,
@@ -12135,11 +12135,11 @@ function h145r02TypeAsyncDispatchLocals(content: string): string {
             }
         }
     }
-    content = h143r05ApplyEdits(content, allEdits);
-    if (neededHelpers.size > 0) content = h145r02EmitGenericWatchHelpers(content, neededHelpers);
+    content = applyTextSpanEdits(content, allEdits);
+    if (neededHelpers.size > 0) content = emitGenericWatchHelpers(content, neededHelpers);
     return content;
 }
-function h145r02SplitLongStringLines(content: string, max = 400): string {
+function splitLongRustStringLines(content: string, max = 400): string {
     const lines = content.split('\n');
     if (!lines.some(l => l.length > max)) return content;
     const out: string[] = [];
@@ -12198,40 +12198,40 @@ function h145r02SplitLongStringLines(content: string, max = 400): string {
     }
     return out.join('\n');
 }
-function h145r02SelfTest(): string[] {
+function remainingTryAndDispatchSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const baseIn = 'pub trait ExchangeBase: crate::exchange::ExchangeRuntime {\n    fn check_address(&self, optional_args: &[&Value]) -> Value {\n        let address = get_arg(optional_args, 0, Value::Null);\n        if (address == Value::Null) {\n            panic!("{}", crate::exchange_errors::invalid_address("bad"));\n        }\n        return address;\n\n    Value::Null\n}\n}\n';
-    const baseOut = h145r02EliminateRemainingBlobs(baseIn);
+    const baseOut = eliminateRemainingTryBlobs(baseIn);
     ok(baseOut.includes('fn try_check_address(&self, optional_args: &[&Value]) -> Result<Value, String> {') && baseOut.includes('return Err((crate::exchange_errors::invalid_address("bad")).to_string());') && baseOut.includes('match self.try_check_address(optional_args)'), 'emitTryBaseHelpers: check_address');
     const limIn = '        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n            self.check_address(&[&maker]);\n         #[allow(unreachable_code)] { Value::Null }}));\nif _try_result.is_err() {\n            panic!("{}", crate::exchange_errors::invalid_address("x"));\n        }\n';
-    const limOut = h145r02EliminateRemainingBlobs(limIn);
+    const limOut = eliminateRemainingTryBlobs(limIn);
     ok(!limOut.includes('catch_unwind') && limOut.includes('self.try_check_address(&[&maker])'), 'lowerRemainingTryBlocks: check_address');
     const heBaseIn = 'impl Bitvavo {\n    pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {\n        if (response == Value::Null) { return None; }\n        self.throw_exactly_matched_exception(self.exceptions.at("exact"), &code, body);\n        panic!("{}", crate::exchange_errors::exchange_error(body));\n        return None;\n}\n}\n';
-    const heBaseOut = h145r02EliminateRemainingBlobs(heBaseIn);
+    const heBaseOut = eliminateRemainingTryBlobs(heBaseIn);
     ok(heBaseOut.includes('pub fn try_handle_errors(') && heBaseOut.includes('self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, body)?;') && heBaseOut.includes('match self.try_handle_errors(code, reason, url, method, headers, body, response, requestHeaders, requestBody)'), 'emitTryHandleErrors: bitvavo');
     const heProIn = 'pub struct Bitvavo { pub parent: crate::exchanges::bitvavo::Bitvavo }\n    fn f(&mut self) {\n        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n            self.handle_errors(0, "", "", "", &indexmap::IndexMap::new(), "", Value::Null, None, None);\n         #[allow(unreachable_code)] { Value::Null }}));\nif let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);\n            return;\n        }\n    }\n';
-    const heProOut = h145r02EliminateRemainingBlobs(heProIn);
+    const heProOut = eliminateRemainingTryBlobs(heProIn);
     ok(!heProOut.includes('catch_unwind') && heProOut.includes('self.parent.try_handle_errors(') && heProOut.includes('Box::new(_try_err)'), 'lowerRemainingTryBlocks: pro handle_errors');
     const longLine = '            self.f(Value::Str("' + '\\"a\\":\\"b\\",'.repeat(45) + '".into()));';
-    const splitOut = h145r02SplitLongStringLines(longLine);
+    const splitOut = splitLongRustStringLines(longLine);
     ok(splitOut.split('\n').every(l => l.length <= 400) && splitOut.includes('\\' + '\n'), 'splitLongStringLines: breaks >400 space-free string');
     const watchIn = 'use crate::Value;\nuse crate::exchange::ExchangeRuntime;\n    pub async fn watch_tickers(&mut self) -> crate::Result<crate::types::Tickers> {\n        let ticker: Value = self.watch_multiple(url, &h, msg, &h, Value::Null).await;\n        let sym: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);\n        result.insert(sym.as_deref().unwrap_or("null").to_string(), ticker);\n    }\n';
-    const watchOut = h145r02TypeAsyncDispatchLocals(watchIn);
+    const watchOut = typeAsyncDispatchLocals(watchIn);
     ok(watchOut.includes('let ticker: crate::value::Dict = self.watch_multiple_dict(') && watchOut.includes('Value::from(&ticker)'), 'typeAsyncDispatchLocals: watch_multiple_dict');
     const infoIn = 'use crate::Value;\nuse crate::exchange::ExchangeRuntime;\n    pub async fn fetch_my_trades(&mut self) -> Value {\n        let resp: Value = self.public_post_info(&[&arg]).await;\n        let rows: crate::value::List = Self::info_list(resp);\n        return Value::Arr(rows);\n    }\n';
-    const infoOut = h145r02TypeAsyncDispatchLocals(infoIn);
+    const infoOut = typeAsyncDispatchLocals(infoIn);
     ok(infoOut.includes('let resp: crate::value::List = self.call_method_as::<crate::value::List>("public_post_info", &[&arg]).await.unwrap_or_default();') && infoOut.includes('let rows: crate::value::List = resp;'), 'typeAsyncDispatchLocals: public_post_info list');
     const polyIn = 'use crate::Value;\nuse crate::exchange::ExchangeRuntime;\n    pub async fn f(&mut self) -> Value {\n        let response: Value = self.call_method(Value::Str("ep".into()), &[&arg]).await;\n        if matches!(&response, Value::Str(_)) { panic!("{}", response); }\n        return response;\n    }\n';
-    ok(h145r02TypeAsyncDispatchLocals(polyIn) === polyIn, 'typeAsyncDispatchLocals: polymorphic call_method kept as Value');
+    ok(typeAsyncDispatchLocals(polyIn) === polyIn, 'typeAsyncDispatchLocals: polymorphic call_method kept as Value');
     return problems;
 }
-type H145R03ExtKind = H144R04Kind | 'RefDict' | 'RefList' | 'OptRefList' | 'StrRef' | 'OptStrRef' | 'Market' | 'OptMarket' | 'OptRefMarket';
-type H145R03RawKind = 'Market' | 'OptMarket' | 'Ticker' | 'Balances' | 'OrderBook' | 'Markets' | 'VecTrade' | 'DepositAddresses';
-function h145r03ParseExtType(rawTy: string): H145R03ExtKind | undefined { return H145_EXT_TYPE[rawTy.trim()]; }
-function h145r03LookupExtKind(fnSig: string, beforeBody: string, ident: string): H145R03ExtKind | undefined { const t = rustLookupDeclType(fnSig, beforeBody, ident); return t !== undefined ? H145_EXT_TYPE[t] : undefined; }
-function h145r03OptOf(k: H144R04Kind): H144R04Kind { return H144_OPT_OF[k]; }
-function h145r03StripParens(masked: string, s: number, e: number): [number, number] {
+type ExtendedLocalKind = ConcreteLocalKind | 'RefDict' | 'RefList' | 'OptRefList' | 'StrRef' | 'OptStrRef' | 'Market' | 'OptMarket' | 'OptRefMarket';
+type RawContainerKind = 'Market' | 'OptMarket' | 'Ticker' | 'Balances' | 'OrderBook' | 'Markets' | 'VecTrade' | 'DepositAddresses';
+function parseExtendedLocalKind(rawTy: string): ExtendedLocalKind | undefined { return EXT_LOCAL_KIND_BY_TYPE[rawTy.trim()]; }
+function lookupExtendedLocalKind(fnSig: string, beforeBody: string, ident: string): ExtendedLocalKind | undefined { const t = rustLookupDeclType(fnSig, beforeBody, ident); return t !== undefined ? EXT_LOCAL_KIND_BY_TYPE[t] : undefined; }
+function optionalKindOf(k: ConcreteLocalKind): ConcreteLocalKind { return CONCRETE_LOCAL_OPT_OF[k]; }
+function stripMaskedParens(masked: string, s: number, e: number): [number, number] {
     while (s < e) {
         while (s < e && /\s/.test(masked[s])) s++;
         while (e > s && /\s/.test(masked[e - 1])) e--;
@@ -12241,20 +12241,20 @@ function h145r03StripParens(masked: string, s: number, e: number): [number, numb
     }
     return [s, e];
 }
-function h145r03PlanArm(
+function planGetOrIfArm(
     content: string, masked: string, rhsStart: number, rhsEnd: number,
-    fnSig: string, beforeBody: string, wantKind?: H144R04Kind, allowUrlRead = false
-): { kind: H144R04Kind, edits: H143R05Edit[] } | undefined {
-    const [s, e] = h145r03StripParens(masked, rhsStart, rhsEnd);
+    fnSig: string, beforeBody: string, wantKind?: ConcreteLocalKind, allowUrlRead = false
+): { kind: ConcreteLocalKind, edits: TextSpanEdit[] } | undefined {
+    const [s, e] = stripMaskedParens(masked, rhsStart, rhsEnd);
     if (s >= e) return undefined;
     const stripOuter = s > rhsStart || e < rhsEnd;
-    const outerEdits = (inner: H143R05Edit[]): H143R05Edit[] =>
+    const outerEdits = (inner: TextSpanEdit[]): TextSpanEdit[] =>
         stripOuter ? [{ start: rhsStart, end: s, text: '' }, ...inner, { start: e, end: rhsEnd, text: '' }] : inner;
-    const basePlan = h144r04PlanRhsEdits(content, masked, s, e, fnSig, beforeBody, wantKind);
+    const basePlan = planConcreteLocalRhsEdits(content, masked, s, e, fnSig, beforeBody, wantKind);
     if (basePlan !== undefined) return { kind: basePlan.kind, edits: outerEdits(basePlan.edits) };
     const raw = content.slice(s, e);
     const msk = masked.slice(s, e);
-    const wrapOpt = (baseKind: H144R04Kind, optKind: H144R04Kind, innerEdits: H143R05Edit[]) => {
+    const wrapOpt = (baseKind: ConcreteLocalKind, optKind: ConcreteLocalKind, innerEdits: TextSpanEdit[]) => {
         if (wantKind === undefined || wantKind === baseKind) return { kind: baseKind, edits: outerEdits(innerEdits) };
         if (wantKind === optKind) {
             return {
@@ -12264,7 +12264,7 @@ function h145r03PlanArm(
         }
         return undefined;
     };
-    const acceptExact = (k: H144R04Kind, innerEdits: H143R05Edit[]) => {
+    const acceptExact = (k: ConcreteLocalKind, innerEdits: TextSpanEdit[]) => {
         if (wantKind !== undefined && wantKind !== k) return undefined;
         return { kind: k, edits: outerEdits(innerEdits) };
     };
@@ -12280,7 +12280,7 @@ function h145r03PlanArm(
     }
     const mapDef = /\.map\(Value::(Bool|Int|Float)\)\.unwrap_or_default\(\)$/.exec(raw);
     if (mapDef !== null) {
-        const k: H144R04Kind = mapDef[1] === 'Bool' ? 'OptBool' : (mapDef[1] === 'Int' ? 'OptI64' : 'OptF64');
+        const k: ConcreteLocalKind = mapDef[1] === 'Bool' ? 'OptBool' : (mapDef[1] === 'Int' ? 'OptI64' : 'OptF64');
         return acceptExact(k, [{ start: e - mapDef[0].length, end: e, text: '' }]);
     }
     if (raw === 'Value::from(self.uuid22(&[]))') return wrapOpt('String', 'OptString', [{ start: s, end: e, text: 'self.uuid22(&[])' }]);
@@ -12295,7 +12295,7 @@ function h145r03PlanArm(
     }
     const vfm = /^Value::from\((&?)([A-Za-z_]\w*)(?:\.(as_str|as_deref)\(\))?\)$/.exec(raw);
     if (vfm !== null) {
-        const ek = h145r03LookupExtKind(fnSig, beforeBody, vfm[2]);
+        const ek = lookupExtendedLocalKind(fnSig, beforeBody, vfm[2]);
         if (ek === 'Dict' && vfm[3] === undefined) return wrapOpt('Dict', 'OptDict', [{ start: s, end: e, text: `std::sync::Arc::clone(&${vfm[2]})` }]);
         if (ek === 'OptDict' && vfm[3] === undefined) return acceptExact('OptDict', [{ start: s, end: e, text: `${vfm[2]}.as_ref().map(std::sync::Arc::clone)` }]);
         if (ek === 'RefDict' && vfm[3] === undefined) return wrapOpt('Dict', 'OptDict', [{ start: s, end: e, text: `std::sync::Arc::clone(${vfm[2]})` }]);
@@ -12308,7 +12308,7 @@ function h145r03PlanArm(
         if (ek === 'OptString' && vfm[1] === '' && vfm[3] === 'as_deref') return acceptExact('OptString', [{ start: s, end: e, text: `${vfm[2]}.as_deref().map(str::to_owned)` }]);
     }
     if (/^[A-Za-z_]\w*$/.test(raw) && raw !== 'self') {
-        const ek = h145r03LookupExtKind(fnSig, beforeBody, raw);
+        const ek = lookupExtendedLocalKind(fnSig, beforeBody, raw);
         if (ek === 'Dict') return wrapOpt('Dict', 'OptDict', [{ start: s, end: e, text: `std::sync::Arc::clone(&${raw})` }]);
         if (ek === 'OptDict') return acceptExact('OptDict', [{ start: s, end: e, text: `${raw}.as_ref().map(std::sync::Arc::clone)` }]);
         if (ek === 'RefDict') return wrapOpt('Dict', 'OptDict', [{ start: s, end: e, text: `std::sync::Arc::clone(${raw})` }]);
@@ -12321,7 +12321,7 @@ function h145r03PlanArm(
     }
     const mkM = /^crate::value::KeyRead::key_read\(&&?([A-Za-z_]\w*), "(spot|base|quote|symbol)"\)$/.exec(raw);
     if (mkM !== null) {
-        const ek = h145r03LookupExtKind(fnSig, beforeBody, mkM[1]);
+        const ek = lookupExtendedLocalKind(fnSig, beforeBody, mkM[1]);
         if (ek === 'Market' || ek === 'OptMarket' || ek === 'OptRefMarket') {
             const arg = ek === 'OptRefMarket' ? mkM[1] : `&${mkM[1]}`;
             if (mkM[2] === 'spot') return acceptExact('OptBool', [{ start: s, end: e, text: `self.safe_bool_k_opt(${arg}, "spot", &[])` }]);
@@ -12338,11 +12338,11 @@ function h145r03PlanArm(
         const open = s + 'self.omit('.length - 1;
         const close = closeSingleDelim(masked, open, 40, 41, false, true);
         if (close === e - 1) {
-            const args = h144r04SplitArgs(masked, open + 1, close);
+            const args = splitMaskedArgRanges(masked, open + 1, close);
             if (args.length === 3) {
                 const a0 = content.slice(args[0][0], args[0][1]).trim();
-                const dk = h144r04IsDictExpr(a0, fnSig, beforeBody);
-                const ek = /^&?([A-Za-z_]\w*)$/.test(a0) ? h145r03LookupExtKind(fnSig, beforeBody, a0.replace(/^&/, '')) : undefined;
+                const dk = classifyConcreteDictExpr(a0, fnSig, beforeBody);
+                const ek = /^&?([A-Za-z_]\w*)$/.test(a0) ? lookupExtendedLocalKind(fnSig, beforeBody, a0.replace(/^&/, '')) : undefined;
                 if (dk === 'Dict' || ek === 'RefDict') return wrapOpt('Dict', 'OptDict', [{ start: s + 5, end: s + 9, text: 'omit_t' }]);
                 if (dk === 'OptDict' || dk === 'OptRefDict') return acceptExact('OptDict', [{ start: s + 5, end: s + 9, text: 'omit_o' }]);
             }
@@ -12363,8 +12363,8 @@ function h145r03PlanArm(
                 const open2 = close1 + 1 + elseM[0].length - 1;
                 const close2 = closeSingleDelim(masked, open2, 123, 125, false, true);
                 if (close2 === e - 1) {
-                    const q1 = h145r03PlanArm(content, masked, open1 + 1, close1, fnSig, beforeBody, wantKind, allowUrlRead);
-                    const q2 = h145r03PlanArm(content, masked, open2 + 1, close2, fnSig, beforeBody, wantKind, allowUrlRead);
+                    const q1 = planGetOrIfArm(content, masked, open1 + 1, close1, fnSig, beforeBody, wantKind, allowUrlRead);
+                    const q2 = planGetOrIfArm(content, masked, open2 + 1, close2, fnSig, beforeBody, wantKind, allowUrlRead);
                     if (q1 !== undefined && q2 !== undefined && q1.kind === q2.kind) {
                         return { kind: q1.kind, edits: outerEdits([...q1.edits, ...q2.edits]) };
                     }
@@ -12374,22 +12374,22 @@ function h145r03PlanArm(
     }
     return undefined;
 }
-function h145r03CheckUses(
+function checkGetAndIfLocalUses(
     content: string, masked: string, fnSig: string, fnBodyStart: number,
-    stmtEnd: number, bodyEnd: number, name: string, kind: H144R04Kind,
+    stmtEnd: number, bodyEnd: number, name: string, kind: ConcreteLocalKind,
     allowReassign: boolean, strictKindOnly: boolean, allowUrlRead = false
-): H143R05Edit[] | undefined {
+): TextSpanEdit[] | undefined {
     const bodyM = masked.slice(stmtEnd, bodyEnd);
     const bodyR = content.slice(stmtEnd, bodyEnd);
-    if (h143r05HasShadow(bodyM, name)) return undefined;
+    if (bodyHasShadowedLocal(bodyM, name)) return undefined;
     const isOpt = kind.startsWith('Opt');
     const isDict = kind === 'Dict' || kind === 'OptDict' || kind === 'OptRefDict';
     const isList = kind === 'List' || kind === 'OptList';
     const isStr = kind === 'String' || kind === 'OptString';
-    const toVal = h144r04ToVal(name, kind);
-    const fSpans = (kind === 'String' || kind === 'i64' || kind === 'f64' || kind === 'bool') ? h143r05FormatSpans(bodyM) : [];
+    const toVal = concreteLocalToValue(name, kind);
+    const fSpans = (kind === 'String' || kind === 'i64' || kind === 'f64' || kind === 'bool') ? collectFormatMacroSpans(bodyM) : [];
     const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-    const edits: H143R05Edit[] = [];
+    const edits: TextSpanEdit[] = [];
     let sawUse = false;
     let u: RegExpExecArray | null;
     while ((u = useRe.exec(bodyM)) !== null) {
@@ -12463,7 +12463,7 @@ function h145r03CheckUses(
                 else if (c === ';' && depth === 0) { semi = i; break; }
             }
             if (semi < 0) return undefined;
-            const plan = h145r03PlanArm(content, masked, stmtEnd + rhsRel, stmtEnd + semi, fnSig, content.slice(fnBodyStart, abs), kind, allowUrlRead);
+            const plan = planGetOrIfArm(content, masked, stmtEnd + rhsRel, stmtEnd + semi, fnSig, content.slice(fnBodyStart, abs), kind, allowUrlRead);
             if (plan === undefined) return undefined;
             const rhsSlice = bodyM.slice(rhsRel, semi);
             if (new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])').test(rhsSlice) && plan.edits.some(ed => ed.start <= stmtEnd + rhsRel && ed.end >= stmtEnd + semi)) return undefined;
@@ -12615,7 +12615,7 @@ function h145r03CheckUses(
             return undefined;
         }
         if (isStr) {
-            if (kind === 'String' && !strictKindOnly && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+            if (kind === 'String' && !strictKindOnly && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
             if (kind === 'String' && (g = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(afterR)) !== null) {
                 edits.push({ start: abs, end: abs + name.length + g[0].length, text: `${name} ${g[1]} ${g[2]}` });
                 useRe.lastIndex = e + g[0].length;
@@ -12684,7 +12684,7 @@ function h145r03CheckUses(
             }
             return undefined;
         }
-        if (!strictKindOnly && (kind === 'i64' || kind === 'f64' || kind === 'bool') && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+        if (!strictKindOnly && (kind === 'i64' || kind === 'f64' || kind === 'bool') && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
         if ((kind === 'i64' || kind === 'OptI64') && afterM.startsWith('.as_i64()')) {
             edits.push({ start: abs, end: abs + name.length + 9, text: kind === 'i64' ? `Some(${name})` : name });
             useRe.lastIndex = e + 9;
@@ -12738,17 +12738,17 @@ function h145r03CheckUses(
     if (strictKindOnly && !sawUse) return undefined;
     return edits;
 }
-function h145r03CheckIntoRawUses(
+function checkIntoRawContainerUses(
     content: string, masked: string, stmtEnd: number, bodyEnd: number,
-    name: string, kind: H145R03RawKind, allowReassign: boolean
-): H143R05Edit[] | undefined {
+    name: string, kind: RawContainerKind, allowReassign: boolean
+): TextSpanEdit[] | undefined {
     const bodyM = masked.slice(stmtEnd, bodyEnd);
-    if (h143r05HasShadow(bodyM, name)) return undefined;
+    if (bodyHasShadowedLocal(bodyM, name)) return undefined;
     const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
     const hits: Array<{ s: number, e: number }> = [];
     let u: RegExpExecArray | null;
     while ((u = useRe.exec(bodyM)) !== null) hits.push({ s: u.index, e: u.index + name.length });
-    const edits: H143R05Edit[] = [];
+    const edits: TextSpanEdit[] = [];
     const hasFromRef = kind === 'Market' || kind === 'Ticker' || kind === 'Balances' || kind === 'OrderBook';
     for (let idx = 0; idx < hits.length; idx++) {
         const { s, e } = hits[idx];
@@ -12839,22 +12839,22 @@ function h145r03CheckIntoRawUses(
     }
     return edits;
 }
-function h145r03RawRustType(k: H145R03RawKind): string { return H145_RAW_RUST_TYPE[k]; }
-function h145r03ClassifyElemExpr(arg: string, fnSig: string, beforeSlice: string): 'Dict' | 'List' | 'String' | undefined {
+function rawContainerRustType(k: RawContainerKind): string { return RAW_CONTAINER_RUST_TYPE[k]; }
+function classifyContainerElemExpr(arg: string, fnSig: string, beforeSlice: string): 'Dict' | 'List' | 'String' | undefined {
     if (/^Value::(?:Dict|Map)\(/.test(arg) || /^self\.(?:extend|deep_extend|safe_dict)[a-z0-9_]*\(/.test(arg)) return 'Dict';
     if (/^Value::(?:Arr|Array)\(|^Value::from\(vec!\[|^self\.safe_list[a-z0-9_]*\(/.test(arg)) return 'List';
     if (/^Value::Str\(|^self\.safe_string[a-z0-9_]*\(/.test(arg)) return 'String';
     const am = /^(?:(?:crate::)?Value::from\(&?([A-Za-z_]\w*)(?:\.(?:as_ref|as_str|as_deref)\(\))?\)|([A-Za-z_]\w*)\.clone\(\)|([A-Za-z_]\w*)\.map\(Value::from\)\.unwrap_or\(Value::Null\)|([A-Za-z_]\w*))$/.exec(arg);
     if (am !== null) {
         const id = am[1] ?? am[2] ?? am[3] ?? am[4];
-        const ik = h145r03LookupExtKind(fnSig, beforeSlice, id);
+        const ik = lookupExtendedLocalKind(fnSig, beforeSlice, id);
         if (ik === 'Dict' || ik === 'OptDict' || ik === 'OptRefDict' || ik === 'RefDict') return 'Dict';
         if (ik === 'List' || ik === 'OptList' || ik === 'RefList' || ik === 'OptRefList') return 'List';
         if (ik === 'String' || ik === 'OptString' || ik === 'StrRef' || ik === 'OptStrRef') return 'String';
     }
     return undefined;
 }
-function h145r03ProvenContainerElemKind(
+function provenContainerElemKind(
     content: string, masked: string, fnSig: string, fnBodyStart: number, fnBodyEnd: number, declPos: number, recv: string
 ): 'Dict' | 'List' | 'String' | undefined {
     const beforeR = content.slice(fnBodyStart, declPos);
@@ -12899,7 +12899,7 @@ function h145r03ProvenContainerElemKind(
             if (close < 0) return undefined;
             hasPush = true;
             const arg = fnSliceR.slice(open + 1, close).trim();
-            const ak = h145r03ClassifyElemExpr(arg, fnSig, fnSliceR.slice(0, pm.index));
+            const ak = classifyContainerElemExpr(arg, fnSig, fnSliceR.slice(0, pm.index));
             if (ak === undefined || (kind !== undefined && kind !== ak)) return undefined;
             kind = ak;
         }
@@ -12915,10 +12915,10 @@ function h145r03ProvenContainerElemKind(
             const open = lm.index + lm[0].length - 1;
             const close = closeSingleDelim(rrhsM, open, 40, 41, false, true);
             if (close < 0) return undefined;
-            const args = h144r04SplitArgs(rrhsM, open + 1, close);
+            const args = splitMaskedArgRanges(rrhsM, open + 1, close);
             if (args.length !== 2) return undefined;
             hasIns = true;
-            const ak = h145r03ClassifyElemExpr(rrhs.slice(args[1][0], args[1][1]).trim(), fnSig, beforeR.slice(0, lastDecl.idx));
+            const ak = classifyContainerElemExpr(rrhs.slice(args[1][0], args[1][1]).trim(), fnSig, beforeR.slice(0, lastDecl.idx));
             if (ak === undefined || (kind !== undefined && kind !== ak)) return undefined;
             kind = ak;
         }
@@ -12932,13 +12932,13 @@ function h145r03ProvenContainerElemKind(
             const open = im.index + im[0].length - 1;
             const close = closeSingleDelim(fnSliceM, open, 40, 41, false, true);
             if (close < 0) return undefined;
-            const args = h144r04SplitArgs(fnSliceM, open + 1, close);
+            const args = splitMaskedArgRanges(fnSliceM, open + 1, close);
             if (args.length !== 2) return undefined;
             hasIns = true;
             const arg = fnSliceR.slice(args[1][0], args[1][1]).trim();
             const selfM = /^(?:Value::from\(&?([A-Za-z_]\w*)\)|([A-Za-z_]\w*)(?:\.clone\(\))?)$/.exec(arg);
             if (selfM !== null && fromRecv.has(selfM[1] ?? selfM[2])) continue;
-            const ak = h145r03ClassifyElemExpr(arg, fnSig, fnSliceR.slice(0, im.index));
+            const ak = classifyContainerElemExpr(arg, fnSig, fnSliceR.slice(0, im.index));
             if (ak === undefined || (kind !== undefined && kind !== ak)) return undefined;
             kind = ak;
         }
@@ -12946,12 +12946,12 @@ function h145r03ProvenContainerElemKind(
     }
     return undefined;
 }
-function h145r03GetSuffixFor(k: 'Dict' | 'List' | 'String'): string {
+function dictGetSuffixForKind(k: 'Dict' | 'List' | 'String'): string {
     if (k === 'Dict') return '.and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None })';
     if (k === 'List') return '.and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None })';
     return '.and_then(Value::as_str).map(str::to_owned)';
 }
-function h145r03TypeGetAndIfLocalsOnce(content: string): string {
+function typeGetAndIfLocalsOnce(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
@@ -12964,11 +12964,11 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         const close = closeSingleDelim(masked, open, 123, 125, false, true);
         return close > pos ? [masked.slice(fs, open), open + 1, close] : undefined;
     };
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const claimedSpans: Array<[number, number]> = [];
     const touchedVars = new Set<string>();
-    const tryCommit = (edits: H143R05Edit[], _s: number, _e: number, varName?: string, rhsMask?: string): boolean => {
+    const tryCommit = (edits: TextSpanEdit[], _s: number, _e: number, varName?: string, rhsMask?: string): boolean => {
         if (varName !== undefined && touchedVars.has(varName)) return false;
         if (rhsMask !== undefined) {
             for (const tv of touchedVars) {
@@ -12978,7 +12978,7 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         for (const ed of edits) {
             if (claimedSpans.some(([a, b]) => ed.start <= b && ed.end >= a)) return false;
         }
-        if (!h143r05LineGrowthOk(content, edits, grown)) return false;
+        if (!editsRespectLineWidthLimit(content, edits, grown)) return false;
         allEdits.push(...edits);
         for (const ed of edits) claimedSpans.push([ed.start, ed.end]);
         if (varName !== undefined) touchedVars.add(varName);
@@ -13003,7 +13003,7 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         const fnInfo = findFn(m.index);
         if (fnInfo === undefined) continue;
         const [fnSig, fnBodyStart, fnBodyEnd] = fnInfo;
-        const bodyEnd = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyEnd = findMaskedScopeEnd(masked, stmtEnd);
         const beforeBody = content.slice(fnBodyStart, m.index);
         const tyStart = m.index + ind.length + 'let '.length + mutKw.length + name.length + ': '.length;
         const tyEnd = tyStart + 'Value'.length;
@@ -13013,11 +13013,11 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
             if (close === semi - 1) {
                 const inner = content.slice(open + 1, close);
                 if (/^self\.fetch_time\(.*\.await$/.test(inner) || /^self\.fetch_trading_limits\(.*\.await$/.test(inner)) {
-                    const k: H144R04Kind = inner.startsWith('self.fetch_time(') ? 'OptI64' : 'OptDict';
-                    const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, k, false, false);
+                    const k: ConcreteLocalKind = inner.startsWith('self.fetch_time(') ? 'OptI64' : 'OptDict';
+                    const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, k, false, false);
                     if (useEdits !== undefined) {
-                        const group: H143R05Edit[] = [
-                            { start: tyStart, end: tyEnd, text: h144r04RustType(k) },
+                        const group: TextSpanEdit[] = [
+                            { start: tyStart, end: tyEnd, text: concreteLocalRustType(k) },
                             { start: rhsStart, end: open + 1, text: '' },
                             { start: close, end: semi, text: '.unwrap_or_else(|__e| panic!("{}", __e))' },
                             ...useEdits,
@@ -13026,7 +13026,7 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                     }
                     continue;
                 }
-                let rawKind: H145R03RawKind | undefined;
+                let rawKind: RawContainerKind | undefined;
                 let isResult = false;
                 if (/^(?:<Self as crate::exchange_generated::ExchangeBase>::market|self\.market)\(/.test(inner)) { rawKind = 'Market'; isResult = true; }
                 else if (/^self\.safe_market\(/.test(inner)) { rawKind = 'Market'; isResult = false; }
@@ -13038,10 +13038,10 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                 else if (/^self\.watch_trades\(.*\.await$/.test(inner)) { rawKind = 'VecTrade'; isResult = true; }
                 else if (/^self\.fetch_deposit_addresses_by_network\(.*\.await$/.test(inner)) { rawKind = 'DepositAddresses'; isResult = true; }
                 if (rawKind !== undefined) {
-                    const useEdits = h145r03CheckIntoRawUses(content, masked, stmtEnd, bodyEnd, name, rawKind, mutKw === 'mut ');
+                    const useEdits = checkIntoRawContainerUses(content, masked, stmtEnd, bodyEnd, name, rawKind, mutKw === 'mut ');
                     if (useEdits !== undefined) {
-                        const group: H143R05Edit[] = [
-                            { start: tyStart, end: tyEnd, text: h145r03RawRustType(rawKind) },
+                        const group: TextSpanEdit[] = [
+                            { start: tyStart, end: tyEnd, text: rawContainerRustType(rawKind) },
                             { start: rhsStart, end: open + 1, text: '' },
                             { start: close, end: semi, text: isResult ? '.unwrap_or_else(|__e| panic!("{}", __e))' : '' },
                             ...useEdits,
@@ -13055,11 +13055,11 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         const krM = /^crate::value::KeyRead::read\(&&([A-Za-z_]\w*), &(.+)\)$/.exec(rawRhs);
         if (krM !== null) {
             const cont = krM[1], keyExpr = krM[2].trim();
-            const provKind = h145r03ProvenContainerElemKind(content, masked, fnSig, fnBodyStart, fnBodyEnd, m.index, cont);
+            const provKind = provenContainerElemKind(content, masked, fnSig, fnBodyStart, fnBodyEnd, m.index, cont);
             if (provKind === 'Dict') {
                 const kfM = /^Value::from\(([^()]+)\)$/.exec(keyExpr);
                 const keyArg = kfM !== null ? `&${kfM[1].trim()}` : `&${keyExpr}`;
-                const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false, false);
+                const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false, false);
                 if (useEdits !== undefined) {
                     tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<crate::value::Dict>' }, { start: rhsStart, end: semi, text: `self.safe_dict_or_o(&${cont}, ${keyArg}, &Value::Null)` }, ...useEdits], m.index, bodyEnd);
                     continue;
@@ -13068,7 +13068,7 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
             if (provKind === 'List') {
                 const kfM = /^Value::from\(([^()]+)\)$/.exec(keyExpr);
                 const keyArg = kfM !== null ? `&${kfM[1].trim()}` : `&${keyExpr}`;
-                const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false, false);
+                const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false, false);
                 if (useEdits !== undefined) {
                     tryCommit([{ start: tyStart, end: tyEnd, text: 'crate::value::List' }, { start: rhsStart, end: semi, text: `self.safe_list_t(&${cont}, ${keyArg})` }, ...useEdits], m.index, bodyEnd);
                     continue;
@@ -13077,7 +13077,7 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
             if (provKind === 'String') {
                 const idxM = /^Value::Int\(([^()]+)\)$/.exec(keyExpr);
                 if (idxM !== null) {
-                    const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, false);
+                    const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, false);
                     if (useEdits !== undefined) {
                         tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<String>' }, { start: rhsStart, end: semi, text: `${cont}.get(${idxM[1].trim()} as usize).and_then(Value::as_str).map(str::to_owned)` }, ...useEdits], m.index, bodyEnd);
                         continue;
@@ -13085,14 +13085,14 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                 }
             }
             if (mutKw === '') {
-                const dictUses = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false, true);
+                const dictUses = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false, true);
                 if (dictUses !== undefined) {
                     const kfM = /^Value::from\(([^()]+)\)$/.exec(keyExpr);
                     const keyArg = kfM !== null ? `&${kfM[1].trim()}` : `&${keyExpr}`;
                     tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<crate::value::Dict>' }, { start: rhsStart, end: semi, text: `self.safe_dict_or_o(&${cont}, ${keyArg}, &Value::Null)` }, ...dictUses], m.index, bodyEnd);
                     continue;
                 }
-                const strUses = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, true);
+                const strUses = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, true);
                 if (strUses !== undefined) {
                     tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<String>' }, { start: semi, end: semi, text: '.as_str().map(str::to_owned)' }, ...strUses], m.index, bodyEnd);
                     continue;
@@ -13102,11 +13102,11 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         }
         if (rawRhs.startsWith('(if ') && rawRhs.endsWith(')')) {
             if (rawRhs.startsWith('(if let Some(__s) = ')) {
-                const caseIf = h145r03PlanArm(content, masked, rhsStart, semi, fnSig, beforeBody);
+                const caseIf = planGetOrIfArm(content, masked, rhsStart, semi, fnSig, beforeBody);
                 if (caseIf !== undefined) {
-                    const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, caseIf.kind, mutKw === 'mut ', false);
+                    const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, caseIf.kind, mutKw === 'mut ', false);
                     if (useEdits !== undefined) {
-                        tryCommit([{ start: tyStart, end: tyEnd, text: h144r04RustType(caseIf.kind) }, ...caseIf.edits, ...useEdits], m.index, bodyEnd, name, mskRhs);
+                        tryCommit([{ start: tyStart, end: tyEnd, text: concreteLocalRustType(caseIf.kind) }, ...caseIf.edits, ...useEdits], m.index, bodyEnd, name, mskRhs);
                         continue;
                     }
                 }
@@ -13118,13 +13118,13 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                 if (/^(?:self\.(?:markets|currencies|bidsasks)|self\.pred\(\)\.events)(?:\.as_(?:deref|map)\(\))?$/.test(mapExpr)) provKind = 'Dict';
                 else if (/^self\.markets_by_id\.as_deref\(\)$/.test(mapExpr)) provKind = 'List';
                 const tryKind = (k: 'Dict' | 'List' | 'String', strict: boolean): boolean => {
-                    const optK: H144R04Kind = k === 'Dict' ? 'OptDict' : (k === 'List' ? 'OptList' : 'OptString');
-                    const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, mutKw === 'mut ', strict);
+                    const optK: ConcreteLocalKind = k === 'Dict' ? 'OptDict' : (k === 'List' ? 'OptList' : 'OptString');
+                    const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, mutKw === 'mut ', strict);
                     if (useEdits === undefined) return false;
                     const repl = rawRhs
-                        .replace('.cloned().unwrap_or(Value::Null)', h145r03GetSuffixFor(k))
+                        .replace('.cloned().unwrap_or(Value::Null)', dictGetSuffixForKind(k))
                         .replace(/else \{ Value::Null \}\)$/, 'else { None })');
-                    return tryCommit([{ start: tyStart, end: tyEnd, text: h144r04RustType(optK) }, { start: rhsStart, end: semi, text: repl }, ...useEdits], m.index, bodyEnd);
+                    return tryCommit([{ start: tyStart, end: tyEnd, text: concreteLocalRustType(optK) }, { start: rhsStart, end: semi, text: repl }, ...useEdits], m.index, bodyEnd);
                 };
                 if (provKind !== undefined) {
                     if (tryKind(provKind, false)) continue;
@@ -13167,13 +13167,13 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                             };
                             if (a1s < a1e && a2s < a2e && !hasTopSemi(a1s, a1e) && !hasTopSemi(a2s, a2e)) {
                                 const r1 = content.slice(a1s, a1e), r2 = content.slice(a2s, a2e);
-                                let direct: { kind: H144R04Kind, repl: string } | undefined;
+                                let direct: { kind: ConcreteLocalKind, repl: string } | undefined;
                                 const noneG = /^\(?([A-Za-z_][\w.]*)\.is_none\(\)\)?$/.exec(condRaw);
                                 const someG = /^\(?([A-Za-z_][\w.]*)\.is_some\(\)\)?$/.exec(condRaw);
                                 if (noneG !== null) {
                                     const gv = noneG[1];
-                                    const gk = gv === 'self.exchange.outcomes' ? 'OptDict' : h145r03LookupExtKind(fnSig, beforeBody, gv);
-                                    if ((gk === 'OptDict' || gk === 'OptRefDict') && h144r04IsEmptyMapLiteral(r1) && (r2 === `Value::from(${gv})` || r2 === `Value::from(&${gv})`)) {
+                                    const gk = gv === 'self.exchange.outcomes' ? 'OptDict' : lookupExtendedLocalKind(fnSig, beforeBody, gv);
+                                    if ((gk === 'OptDict' || gk === 'OptRefDict') && isEmptyIndexMapLiteral(r1) && (r2 === `Value::from(${gv})` || r2 === `Value::from(&${gv})`)) {
                                         direct = { kind: 'Dict', repl: gk === 'OptRefDict' ? `${gv}.map_or_else(Default::default, std::sync::Arc::clone)` : `${gv}.as_ref().map_or_else(Default::default, std::sync::Arc::clone)` };
                                     } else if (gk === 'OptList' && r1 === 'Value::from(vec![])' && (r2 === `Value::from(${gv})` || r2 === `Value::from(&${gv})`)) {
                                         direct = { kind: 'List', repl: `${gv}.as_ref().map_or_else(Default::default, std::sync::Arc::clone)` };
@@ -13182,15 +13182,15 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                                         direct = { kind: 'String', repl: `${gv}.as_deref().unwrap_or(${lit}).to_string()` };
                                     } else if (gk === 'OptString' && /^Value::from\(([A-Za-z_]\w*)\)$/.test(r1) && r2 === `Value::from(${gv}.as_deref())`) {
                                         const fb = /^Value::from\(([A-Za-z_]\w*)\)$/.exec(r1)![1];
-                                        const fbk = h145r03LookupExtKind(fnSig, beforeBody, fb);
+                                        const fbk = lookupExtendedLocalKind(fnSig, beforeBody, fb);
                                         if (fbk === 'StrRef') direct = { kind: 'String', repl: `${gv}.as_deref().unwrap_or(${fb}).to_string()` };
                                         else if (fbk === 'OptStrRef') direct = { kind: 'OptString', repl: `${gv}.as_deref().or(${fb}).map(str::to_owned)` };
                                         else if (fbk === 'OptString') direct = { kind: 'OptString', repl: `${gv}.as_deref().or(${fb}.as_deref()).map(str::to_owned)` };
                                     }
                                 } else if (someG !== null) {
                                     const gv = someG[1];
-                                    const gk = gv === 'self.exchange.outcomes' ? 'OptDict' : h145r03LookupExtKind(fnSig, beforeBody, gv);
-                                    if ((gk === 'OptDict' || gk === 'OptRefDict') && (r1 === `Value::from(${gv})` || r1 === `Value::from(&${gv})`) && h144r04IsEmptyMapLiteral(r2)) {
+                                    const gk = gv === 'self.exchange.outcomes' ? 'OptDict' : lookupExtendedLocalKind(fnSig, beforeBody, gv);
+                                    if ((gk === 'OptDict' || gk === 'OptRefDict') && (r1 === `Value::from(${gv})` || r1 === `Value::from(&${gv})`) && isEmptyIndexMapLiteral(r2)) {
                                         direct = { kind: 'Dict', repl: gk === 'OptRefDict' ? `${gv}.map_or_else(Default::default, std::sync::Arc::clone)` : `${gv}.as_ref().map_or_else(Default::default, std::sync::Arc::clone)` };
                                     }
                                 }
@@ -13199,15 +13199,15 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                                     direct = { kind: 'List', repl: `(if let Value::Arr(__a) = &${matchArrG[1]} { std::sync::Arc::clone(__a) } else { Default::default() })` };
                                 }
                                 if (direct !== undefined) {
-                                    const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, direct.kind, mutKw === 'mut ', false);
+                                    const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, direct.kind, mutKw === 'mut ', false);
                                     if (useEdits !== undefined) {
-                                        tryCommit([{ start: tyStart, end: tyEnd, text: h144r04RustType(direct.kind) }, { start: rhsStart, end: semi, text: direct.repl }, ...useEdits], m.index, bodyEnd);
+                                        tryCommit([{ start: tyStart, end: tyEnd, text: concreteLocalRustType(direct.kind) }, { start: rhsStart, end: semi, text: direct.repl }, ...useEdits], m.index, bodyEnd);
                                         continue;
                                     }
                                 }
                                 const optMkA1 = /^crate::types::IntoRaw::into_raw\(([A-Za-z_]\w*)\)$/.exec(r1);
-                                if (optMkA1 !== null && r2 === 'Value::Null' && h145r03LookupExtKind(fnSig, beforeBody, optMkA1[1]) === 'OptMarket') {
-                                    const useEdits = h145r03CheckIntoRawUses(content, masked, stmtEnd, bodyEnd, name, 'OptMarket', false);
+                                if (optMkA1 !== null && r2 === 'Value::Null' && lookupExtendedLocalKind(fnSig, beforeBody, optMkA1[1]) === 'OptMarket') {
+                                    const useEdits = checkIntoRawContainerUses(content, masked, stmtEnd, bodyEnd, name, 'OptMarket', false);
                                     if (useEdits !== undefined) {
                                         tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<crate::types::Market>' }, { start: a1s, end: a1e, text: optMkA1[1] }, { start: a2s, end: a2e, text: 'None' }, ...useEdits], m.index, bodyEnd, name, mskRhs);
                                         continue;
@@ -13215,8 +13215,8 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                                 }
                                 const modeMk1 = /^crate::Value::from\(([A-Za-z_]\w*)\)$/.exec(r1);
                                 const modeMk2 = /^crate::types::IntoRaw::into_raw\((<Self as crate::exchange_generated::ExchangeBase>::market\(.+\))\)$/.exec(r2);
-                                if (modeMk1 !== null && modeMk2 !== null && h145r03LookupExtKind(fnSig, beforeBody, modeMk1[1]) === 'OptRefMarket') {
-                                    const useEdits = h145r03CheckIntoRawUses(content, masked, stmtEnd, bodyEnd, name, 'OptMarket', false);
+                                if (modeMk1 !== null && modeMk2 !== null && lookupExtendedLocalKind(fnSig, beforeBody, modeMk1[1]) === 'OptRefMarket') {
+                                    const useEdits = checkIntoRawContainerUses(content, masked, stmtEnd, bodyEnd, name, 'OptMarket', false);
                                     if (useEdits !== undefined) {
                                         tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<crate::types::Market>' }, { start: a1s, end: a1e, text: `${modeMk1[1]}.cloned()` }, { start: a2s, end: a2e, text: `Some(${modeMk2[1]}.unwrap_or_else(|__e| panic!("{}", __e)))` }, ...useEdits], m.index, bodyEnd, name, mskRhs);
                                         continue;
@@ -13225,40 +13225,40 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                                 if (mutKw === '' && r1.endsWith('.cloned().unwrap_or(Value::Null)') && r1.includes('.get(') && r2 === 'Value::Null') {
                                     let matched = false;
                                     for (const cand of ['Dict', 'String', 'List'] as const) {
-                                        const optK: H144R04Kind = cand === 'Dict' ? 'OptDict' : (cand === 'List' ? 'OptList' : 'OptString');
-                                        const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, false, true);
+                                        const optK: ConcreteLocalKind = cand === 'Dict' ? 'OptDict' : (cand === 'List' ? 'OptList' : 'OptString');
+                                        const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, false, true);
                                         if (useEdits !== undefined) {
-                                            const repl1 = r1.slice(0, -'.cloned().unwrap_or(Value::Null)'.length) + h145r03GetSuffixFor(cand);
-                                            if (tryCommit([{ start: tyStart, end: tyEnd, text: h144r04RustType(optK) }, { start: a1s, end: a1e, text: repl1 }, { start: a2s, end: a2e, text: 'None' }, ...useEdits], m.index, bodyEnd, name, mskRhs)) { matched = true; break; }
+                                            const repl1 = r1.slice(0, -'.cloned().unwrap_or(Value::Null)'.length) + dictGetSuffixForKind(cand);
+                                            if (tryCommit([{ start: tyStart, end: tyEnd, text: concreteLocalRustType(optK) }, { start: a1s, end: a1e, text: repl1 }, { start: a2s, end: a2e, text: 'None' }, ...useEdits], m.index, bodyEnd, name, mskRhs)) { matched = true; break; }
                                         }
                                     }
                                     if (matched) continue;
                                 }
                                 const chNthM = /^if let Some\(__s\) = Some\(([A-Za-z_]\w*)\.as_str\(\)\) \{ if let Some\(__c\) = __s\.chars\(\)\.nth\(([^)]+)\) \{ Value::Str\(__c\.to_string\(\)\.into\(\)\) \} else \{ Value::Null \} \} else \{ Value::Null \}$/.exec(r1);
                                 if (chNthM !== null && r2 === 'Value::Null') {
-                                    const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', mutKw === 'mut ', false);
+                                    const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', mutKw === 'mut ', false);
                                     if (useEdits !== undefined) {
                                         tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<String>' }, { start: a1s, end: a1e, text: `${chNthM[1]}.chars().nth(${chNthM[2]}).map(|__c| __c.to_string())` }, { start: a2s, end: a2e, text: 'None' }, ...useEdits], m.index, bodyEnd, name, mskRhs);
                                         continue;
                                     }
                                 }
                                 const allowUrl = r1.includes('self.urls.get("api")') && r2.includes('self.urls.get("api")');
-                                const p1 = r1 === 'Value::Null' ? undefined : h145r03PlanArm(content, masked, a1s, a1e, fnSig, beforeBody, undefined, allowUrl);
-                                const p2 = r2 === 'Value::Null' ? undefined : h145r03PlanArm(content, masked, a2s, a2e, fnSig, beforeBody, undefined, allowUrl);
-                                let target: H144R04Kind | undefined;
-                                if (r1 === 'Value::Null' && p2 !== undefined) target = h145r03OptOf(p2.kind);
-                                else if (r2 === 'Value::Null' && p1 !== undefined) target = h145r03OptOf(p1.kind);
+                                const p1 = r1 === 'Value::Null' ? undefined : planGetOrIfArm(content, masked, a1s, a1e, fnSig, beforeBody, undefined, allowUrl);
+                                const p2 = r2 === 'Value::Null' ? undefined : planGetOrIfArm(content, masked, a2s, a2e, fnSig, beforeBody, undefined, allowUrl);
+                                let target: ConcreteLocalKind | undefined;
+                                if (r1 === 'Value::Null' && p2 !== undefined) target = optionalKindOf(p2.kind);
+                                else if (r2 === 'Value::Null' && p1 !== undefined) target = optionalKindOf(p1.kind);
                                 else if (p1 !== undefined && p2 !== undefined) {
                                     if (p1.kind === p2.kind) target = p1.kind;
-                                    else if (h145r03OptOf(p1.kind) === h145r03OptOf(p2.kind)) target = h145r03OptOf(p1.kind);
+                                    else if (optionalKindOf(p1.kind) === optionalKindOf(p2.kind)) target = optionalKindOf(p1.kind);
                                 }
                                 if (target !== undefined) {
-                                    const q1 = h145r03PlanArm(content, masked, a1s, a1e, fnSig, beforeBody, target, allowUrl);
-                                    const q2 = h145r03PlanArm(content, masked, a2s, a2e, fnSig, beforeBody, target, allowUrl);
+                                    const q1 = planGetOrIfArm(content, masked, a1s, a1e, fnSig, beforeBody, target, allowUrl);
+                                    const q2 = planGetOrIfArm(content, masked, a2s, a2e, fnSig, beforeBody, target, allowUrl);
                                     if (q1 !== undefined && q2 !== undefined) {
-                                        const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, target, mutKw === 'mut ', false, allowUrl);
+                                        const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, target, mutKw === 'mut ', false, allowUrl);
                                         if (useEdits !== undefined) {
-                                            tryCommit([{ start: tyStart, end: tyEnd, text: h144r04RustType(target) }, ...q1.edits, ...q2.edits, ...useEdits], m.index, bodyEnd);
+                                            tryCommit([{ start: tyStart, end: tyEnd, text: concreteLocalRustType(target) }, ...q1.edits, ...q2.edits, ...useEdits], m.index, bodyEnd);
                                             continue;
                                         }
                                     }
@@ -13272,21 +13272,21 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
                                     const knownE = p1 !== undefined ? a1e : a2e;
                                     const om = /^([A-Za-z_]\w*)(?:\.clone\(\))?$/.exec(otherRaw);
                                     if (om !== null && (known.kind === 'String' || known.kind === 'OptString')) {
-                                        const qKnown = h145r03PlanArm(content, masked, knownS, knownE, fnSig, beforeBody, 'OptString');
+                                        const qKnown = planGetOrIfArm(content, masked, knownS, knownE, fnSig, beforeBody, 'OptString');
                                         if (qKnown !== undefined) {
-                                            const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, true);
+                                            const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, true);
                                             if (useEdits !== undefined) {
                                                 tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<String>' }, ...qKnown.edits, { start: otherS, end: otherE, text: `${om[1]}.as_str().map(str::to_owned)` }, ...useEdits], m.index, bodyEnd);
                                                 continue;
                                             }
                                         }
                                     } else if (om !== null && (known.kind === 'i64' || known.kind === 'f64' || known.kind === 'OptF64')) {
-                                        const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptF64', false, true);
+                                        const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptF64', false, true);
                                         if (useEdits !== undefined) {
                                             const knownRepl = known.kind === 'i64'
-                                                ? `Some((${h143r05ApplyEdits(content.slice(knownS, knownE), known.edits.map(ed => ({ start: ed.start - knownS, end: ed.end - knownS, text: ed.text })))}) as f64)`
+                                                ? `Some((${applyTextSpanEdits(content.slice(knownS, knownE), known.edits.map(ed => ({ start: ed.start - knownS, end: ed.end - knownS, text: ed.text })))}) as f64)`
                                                 : undefined;
-                                            const qKnown = known.kind === 'i64' ? undefined : h145r03PlanArm(content, masked, knownS, knownE, fnSig, beforeBody, 'OptF64');
+                                            const qKnown = known.kind === 'i64' ? undefined : planGetOrIfArm(content, masked, knownS, knownE, fnSig, beforeBody, 'OptF64');
                                             const knownEdits = knownRepl !== undefined ? [{ start: knownS, end: knownE, text: knownRepl }] : qKnown?.edits;
                                             if (knownEdits !== undefined) {
                                                 tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<f64>' }, ...knownEdits, { start: otherS, end: otherE, text: `${om[1]}.as_f64()` }, ...useEdits], m.index, bodyEnd);
@@ -13305,11 +13305,11 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         if (!mskRhs.includes('.get(') || rawRhs.startsWith('(match ') || rawRhs.startsWith('self.safe_')) continue;
         const filtTail = '.filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Null)';
         if (rawRhs.endsWith(filtTail)) {
-            const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', mutKw === 'mut ', false);
+            const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', mutKw === 'mut ', false);
             if (useEdits !== undefined) {
                 tryCommit([
                     { start: tyStart, end: tyEnd, text: 'Option<crate::value::Dict>' },
-                    { start: semi - filtTail.length, end: semi, text: h145r03GetSuffixFor('Dict') },
+                    { start: semi - filtTail.length, end: semi, text: dictGetSuffixForKind('Dict') },
                     ...useEdits,
                 ], m.index, bodyEnd);
             }
@@ -13317,7 +13317,7 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         }
         const getMapStrM = /^\((.+\.get\([^\n]+\))\.cloned\(\)\.unwrap_or\(Value::Null\)\)\.as_str\(\)\.map\(\|__s\| Value::Str\(__s\.(trim\(\)\.to_string\(\)|to_lowercase\(\)|to_uppercase\(\))\.into\(\)\)\)\.unwrap_or\(Value::Null\)$/.exec(rawRhs);
         if (getMapStrM !== null) {
-            const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', mutKw === 'mut ', false);
+            const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', mutKw === 'mut ', false);
             if (useEdits !== undefined) {
                 const op = getMapStrM[2] === 'trim().to_string()' ? '.map(|__s| __s.trim().to_string())' : `.map(str::${getMapStrM[2].slice(0, -2)})`;
                 tryCommit([{ start: tyStart, end: tyEnd, text: 'Option<String>' }, { start: rhsStart, end: semi, text: `${getMapStrM[1]}.and_then(Value::as_str)${op}` }, ...useEdits], m.index, bodyEnd, name, mskRhs);
@@ -13331,11 +13331,11 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         if (getCallM === null) continue;
         const recvExpr = getCallM[1].trim(), argExpr = getCallM[2].trim();
         if (/symbol.*timeframe.*Variable$/i.test(recvExpr) && (argExpr === '0' || argExpr === '1')) {
-            const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, false);
+            const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptString', false, false);
             if (useEdits !== undefined) {
                 tryCommit([
                     { start: tyStart, end: tyEnd, text: 'Option<String>' },
-                    { start: semi - getTail.length, end: semi, text: h145r03GetSuffixFor('String') },
+                    { start: semi - getTail.length, end: semi, text: dictGetSuffixForKind('String') },
                     ...useEdits,
                 ], m.index, bodyEnd);
                 continue;
@@ -13343,14 +13343,14 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         }
         const recvIdM = /^([A-Za-z_]\w*)(?:\.(?:as_deref|as_array)\(\)\.map\(Vec::as_slice\)\.unwrap_or_default\(\))?$/.exec(recvExpr);
         if (recvIdM !== null) {
-            const provKind = h145r03ProvenContainerElemKind(content, masked, fnSig, fnBodyStart, fnBodyEnd, m.index, recvIdM[1]);
+            const provKind = provenContainerElemKind(content, masked, fnSig, fnBodyStart, fnBodyEnd, m.index, recvIdM[1]);
             if (provKind !== undefined) {
-                const optK: H144R04Kind = provKind === 'Dict' ? 'OptDict' : (provKind === 'List' ? 'OptList' : 'OptString');
-                const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, mutKw === 'mut ', false);
+                const optK: ConcreteLocalKind = provKind === 'Dict' ? 'OptDict' : (provKind === 'List' ? 'OptList' : 'OptString');
+                const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, mutKw === 'mut ', false);
                 if (useEdits !== undefined) {
                     tryCommit([
-                        { start: tyStart, end: tyEnd, text: h144r04RustType(optK) },
-                        { start: semi - getTail.length, end: semi, text: h145r03GetSuffixFor(provKind) },
+                        { start: tyStart, end: tyEnd, text: concreteLocalRustType(optK) },
+                        { start: semi - getTail.length, end: semi, text: dictGetSuffixForKind(provKind) },
                         ...useEdits,
                     ], m.index, bodyEnd);
                     continue;
@@ -13359,108 +13359,108 @@ function h145r03TypeGetAndIfLocalsOnce(content: string): string {
         }
         if (mutKw === '') {
             for (const cand of ['Dict', 'String', 'List'] as const) {
-                const optK: H144R04Kind = cand === 'Dict' ? 'OptDict' : (cand === 'List' ? 'OptList' : 'OptString');
-                const useEdits = h145r03CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, false, true);
+                const optK: ConcreteLocalKind = cand === 'Dict' ? 'OptDict' : (cand === 'List' ? 'OptList' : 'OptString');
+                const useEdits = checkGetAndIfLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, optK, false, true);
                 if (useEdits !== undefined) {
                     if (tryCommit([
-                        { start: tyStart, end: tyEnd, text: h144r04RustType(optK) },
-                        { start: semi - getTail.length, end: semi, text: h145r03GetSuffixFor(cand) },
+                        { start: tyStart, end: tyEnd, text: concreteLocalRustType(optK) },
+                        { start: semi - getTail.length, end: semi, text: dictGetSuffixForKind(cand) },
                         ...useEdits,
                     ], m.index, bodyEnd)) break;
                 }
             }
         }
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h145r03TypeGetAndIfLocals(content: string): string {
+function typeGetAndIfLocals(content: string): string {
     let cur = content;
     for (let iter = 0; iter < 5; iter++) {
-        const next = h145r03TypeGetAndIfLocalsOnce(cur);
+        const next = typeGetAndIfLocalsOnce(cur);
         if (next === cur) break;
         cur = next;
     }
     return cur;
 }
-function h145r03SelfTest(): string[] {
+function typeGetAndIfLocalsSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const hdr = 'use crate::Value;\n';
     const irIn = hdr + '    pub async fn f(&mut self, sym: &str) -> Value {\n        let market: Value = crate::types::IntoRaw::into_raw(self.get_market_from_symbols(None));\n        let x = self.handle_market_type_and_params(Value::Str("a".into()), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref());\n        if (market != Value::Null) { return self.safe_string_k(&market, "id", &[]); }\n        let t: Value = crate::types::IntoRaw::into_raw(self.fetch_time(Value::Null).await);\n        if (t == Value::Null) { return Value::Null; }\n        return Value::from(t);\n    }\n';
-    const irOut = h145r03TypeGetAndIfLocals(irIn);
+    const irOut = typeGetAndIfLocals(irIn);
     ok(irOut.includes('let market: Option<crate::types::Market> = self.get_market_from_symbols(None);') && irOut.includes('market.as_ref()') && irOut.includes('market.is_some()') && !irOut.includes('market.clone()'), 'IntoRaw Option<Market>');
     ok(irOut.includes('let t: Option<i64> = self.fetch_time(Value::Null).await.unwrap_or_else(|__e| panic!("{}", __e));') && irOut.includes('t.is_none()'), 'IntoRaw fetch_time Option<i64>');
     const krIn = hdr + '    fn f(&self, data: crate::value::List, key: Option<String>) -> Value {\n        let grouped: crate::value::Dict = self.group_by(Value::Arr(data), Value::Str("ccy".into()), &[]);\n        let chains: Value = crate::value::KeyRead::read(&&grouped, &Value::from(key));\n        let n = chains.len();\n        return Value::from(chains.as_array().map(Vec::as_slice).unwrap_or_default().get(0).cloned().unwrap_or(Value::Null));\n    }\n';
-    const krOut = h145r03TypeGetAndIfLocals(krIn);
+    const krOut = typeGetAndIfLocals(krIn);
     ok(krOut.includes('let chains: crate::value::List = self.safe_list_t(&grouped, &key);') && krOut.includes('chains.get(0)'), 'KeyRead group_by -> List');
     const ifIn = hdr + '    fn f(&self, response: Option<&crate::value::Dict>, method: Value, swap: bool, isLinear: Option<bool>) -> Value {\n        let bal: Value = (if (response.is_none()) { Value::Map({ let m = indexmap::IndexMap::new(); m }) } else { Value::from(response) });\n        let mu: Value = (if let Some(__s) = method.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null });\n        let inv: Value = (if swap { (Value::Bool(isLinear != Some(true))) } else { Value::Null });\n        if (mu.as_str() == Some("POST")) && (inv.as_bool() == Some(true)) { return bal; }\n        return Value::Null;\n    }\n';
-    const ifOut = h145r03TypeGetAndIfLocals(ifIn);
+    const ifOut = typeGetAndIfLocals(ifIn);
     ok(ifOut.includes('let bal: crate::value::Dict = response.map_or_else(Default::default, std::sync::Arc::clone);'), '(if ...) response.is_none() -> Dict');
     ok(ifOut.includes('let mu: Option<String> = method.as_str().map(str::to_uppercase);') && ifOut.includes('mu.as_deref() == Some("POST")'), '(if let Some) -> Option<String>');
     ok(ifOut.includes('let inv: Option<bool> = (if swap { Some(isLinear != Some(true)) } else { None });'), '(if ...) parenthesized Bool -> Option<bool>');
     const flIn = hdr + '    fn f(&self, price: Value, marketPrice: i64) -> Option<f64> {\n        let priceValue: Value = (if (price != Value::Null) { price } else { Value::from(marketPrice) });\n        return priceValue.as_f64();\n    }\n';
-    const flOut = h145r03TypeGetAndIfLocals(flIn);
+    const flOut = typeGetAndIfLocals(flIn);
     ok(flOut.includes('let priceValue: Option<f64> = (if (price != Value::Null) { price.as_f64() } else { Some((marketPrice) as f64) });') && flOut.includes('return priceValue;'), '(if ...) Value numeric arm widens to Option<f64>');
     const getIn = hdr + '    fn f(&self, statuses: crate::value::List, i: i64, sym: String) -> Value {\n        let keys: Vec<Value> = Value::Array(self.options.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();\n        let k: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);\n        let s: Value = statuses.get(i as usize).cloned().unwrap_or(Value::Null);\n        let dyn_v: Value = statuses.get(i as usize).cloned().unwrap_or(Value::Null);\n        let last: Value = self.tickers.get(sym.as_str()).filter(|__v| matches!(__v, Value::Dict(_))).cloned().unwrap_or(Value::Null);\n        let err = self.safe_string_k_opt(&s, "error", &[]);\n        if (last.as_map().is_some()) { return k; }\n        return dyn_v;\n    }\n';
-    const getOut = h145r03TypeGetAndIfLocals(getIn);
+    const getOut = typeGetAndIfLocals(getIn);
     ok(getOut.includes('let k: Option<String> = keys.get(i as usize).and_then(Value::as_str).map(str::to_owned);'), '.get() proven dict.keys() -> Option<String>');
     ok(getOut.includes('let s: Option<crate::value::Dict> = statuses.get(i as usize).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });'), '.get() strict Dict-only use -> Option<Dict>');
     ok(getOut.includes('let last: Option<crate::value::Dict> = self.tickers.get(sym.as_str()).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });'), '.get() filter Dict -> Option<Dict>');
     ok(getOut.includes('let dyn_v: Value = statuses.get(i as usize).cloned().unwrap_or(Value::Null);'), '.get() dynamic return kept untyped');
     const rmIn = hdr + '    fn f(&self, mut obj: Value, i: i64) -> Value {\n        let keys: Vec<Value> = Value::Array(obj.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();\n        let key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);\n        if let (Value::Dict(__d), Value::Str(__k)) = (&mut obj, &key) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }\n        return obj;\n    }\n';
-    const rmOut = h145r03TypeGetAndIfLocals(rmIn);
+    const rmOut = typeGetAndIfLocals(rmIn);
     ok(rmOut.includes('if let (Value::Dict(__d), Some(__k)) = (&mut obj, key.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }'), 'if let shift_remove strips .as_ref()');
     return problems;
 }
-type H145R04FileSigs = {
-    rets: Map<string, H144R04Kind>,
-    asyncRets: Map<string, H144R04Kind>,
-    tuples: Map<string, [H144R04Kind | undefined, H144R04Kind | undefined]>,
+type FileMethodSignatures = {
+    rets: Map<string, ConcreteLocalKind>,
+    asyncRets: Map<string, ConcreteLocalKind>,
+    tuples: Map<string, [ConcreteLocalKind | undefined, ConcreteLocalKind | undefined]>,
 };
-function h145r04CollectFileSigs(masked: string): H145R04FileSigs {
-    const rets = new Map<string, H144R04Kind>();
-    const asyncRets = new Map<string, H144R04Kind>();
-    const tuples = new Map<string, [H144R04Kind | undefined, H144R04Kind | undefined]>();
+function collectFileMethodSignatures(masked: string): FileMethodSignatures {
+    const rets = new Map<string, ConcreteLocalKind>();
+    const asyncRets = new Map<string, ConcreteLocalKind>();
+    const tuples = new Map<string, [ConcreteLocalKind | undefined, ConcreteLocalKind | undefined]>();
     const fnRe = /^    (?:pub )?(async )?fn ([A-Za-z_]\w*)\([^\n]*\)\s*->\s*([^\n{]+?)\s*\{/gm;
     let m: RegExpExecArray | null;
     while ((m = fnRe.exec(masked)) !== null) {
         const isAsync = m[1] !== undefined, name = m[2], ret = m[3].trim();
-        const k = h144r04ParseTypeStr(ret);
+        const k = parseConcreteLocalKind(ret);
         if (k !== undefined) {
             (isAsync ? asyncRets : rets).set(name, k);
             continue;
         }
         const tm = /^\(([^,]+),\s*([^)]+)\)$/.exec(ret);
         if (tm !== null) {
-            tuples.set(name, [h144r04ParseTypeStr(tm[1]), h144r04ParseTypeStr(tm[2])]);
+            tuples.set(name, [parseConcreteLocalKind(tm[1]), parseConcreteLocalKind(tm[2])]);
         }
     }
     return { rets, asyncRets, tuples };
 }
-function h145r04OptOf(k: H144R04Kind): H144R04Kind | undefined { return H144_OPT_OF[k]; }
-function h145r04LookupRawType(fnSig: string, beforeBody: string, ident: string): string | undefined { return rustLookupDeclType(fnSig, beforeBody, ident, true); }
-function h145r04LookupKind(
+function tryOptionalKindOf(k: ConcreteLocalKind): ConcreteLocalKind | undefined { return CONCRETE_LOCAL_OPT_OF[k]; }
+function lookupRawLocalType(fnSig: string, beforeBody: string, ident: string): string | undefined { return rustLookupDeclType(fnSig, beforeBody, ident, true); }
+function lookupValueSafeLocalKind(
     fnSig: string, beforeBody: string, ident: string,
-    selfVar?: { name: string, kind: H144R04Kind }
-): H144R04Kind | undefined {
+    selfVar?: { name: string, kind: ConcreteLocalKind }
+): ConcreteLocalKind | undefined {
     if (selfVar !== undefined && ident === selfVar.name) return selfVar.kind;
     const decls = [...beforeBody.matchAll(new RegExp(`\\blet (?:mut )?${ident}(?:\\s*:\\s*([^=;\n]+?))?\\s*=`, 'g'))];
     if (decls.length > 0) {
         const lastTy = decls[decls.length - 1][1];
-        return lastTy !== undefined ? h144r04ParseTypeStr(lastTy.trim()) : undefined;
+        return lastTy !== undefined ? parseConcreteLocalKind(lastTy.trim()) : undefined;
     }
-    return h144r04LookupIdentKind(fnSig, beforeBody, ident);
+    return lookupConcreteIdentKind(fnSig, beforeBody, ident);
 }
-function h145r04IsDictExpr(
+function classifyValueSafeDictExpr(
     raw: string, fnSig: string, beforeBody: string,
-    selfVar?: { name: string, kind: H144R04Kind }
+    selfVar?: { name: string, kind: ConcreteLocalKind }
 ): 'Dict' | 'OptDict' | 'OptRefDict' | undefined {
     const t = raw.trim();
     if (t.startsWith('Value::Map(') || t.startsWith('Value::Dict(')) return 'Dict';
     const checkId = (ident: string): 'Dict' | 'OptDict' | 'OptRefDict' | undefined => {
-        const k = h145r04LookupKind(fnSig, beforeBody, ident, selfVar);
+        const k = lookupValueSafeLocalKind(fnSig, beforeBody, ident, selfVar);
         if (k === 'Dict' || k === 'OptDict' || k === 'OptRefDict') return k;
-        const ty = h145r04LookupRawType(fnSig, beforeBody, ident);
+        const ty = lookupRawLocalType(fnSig, beforeBody, ident);
         if (ty === '&crate::value::Dict' || ty === 'indexmap::IndexMap<String, Value>' || ty === '&indexmap::IndexMap<String, Value>') return 'Dict';
         if (ty === '&crate::types::Market' || ty === 'crate::types::Market' || ty === '&crate::types::Currency' || ty === 'crate::types::Currency') return 'Dict';
         if (ty === 'Option<&crate::types::Market>' || ty === 'Option<crate::types::Market>' || ty === 'Option<&crate::types::Currency>' || ty === 'Option<crate::types::Currency>') return 'OptDict';
@@ -13474,16 +13474,16 @@ function h145r04IsDictExpr(
     if (/^&?self\.(?:markets|markets_by_id|currencies_by_id|timeframes)$/.test(t)) return 'OptDict';
     return undefined;
 }
-function h145r04IsListExpr(
+function classifyValueSafeListExpr(
     raw: string, fnSig: string, beforeBody: string,
-    selfVar?: { name: string, kind: H144R04Kind }
+    selfVar?: { name: string, kind: ConcreteLocalKind }
 ): 'List' | 'OptList' | undefined {
     const t = raw.trim();
     if (t.startsWith('Value::Arr(') || t.startsWith('Value::Array(') || t.startsWith('Value::from(vec![')) return 'List';
     const checkId = (ident: string): 'List' | 'OptList' | undefined => {
-        const k = h145r04LookupKind(fnSig, beforeBody, ident, selfVar);
+        const k = lookupValueSafeLocalKind(fnSig, beforeBody, ident, selfVar);
         if (k === 'List' || k === 'OptList') return k;
-        const ty = h145r04LookupRawType(fnSig, beforeBody, ident);
+        const ty = lookupRawLocalType(fnSig, beforeBody, ident);
         if (ty === '&crate::value::List' || ty === 'Vec<Value>' || ty === '&Vec<Value>') return 'List';
         return undefined;
     };
@@ -13494,9 +13494,9 @@ function h145r04IsListExpr(
     if (/^&?self\.symbols$/.test(t)) return 'List';
     return undefined;
 }
-function h145r04LookupTupleSlot(
-    beforeBody: string, tupleVar: string, slot: 0 | 1, sigs: H145R04FileSigs
-): H144R04Kind | undefined {
+function lookupTupleSlotKind(
+    beforeBody: string, tupleVar: string, slot: 0 | 1, sigs: FileMethodSignatures
+): ConcreteLocalKind | undefined {
     const m = new RegExp(`\\blet (?:mut )?${tupleVar}\\s*=\\s*self\\.([A-Za-z_]\\w*)\\(`).exec(beforeBody);
     if (m === null) return undefined;
     const fn = m[1];
@@ -13507,14 +13507,14 @@ function h145r04LookupTupleSlot(
     const ft = sigs.tuples.get(fn);
     return ft !== undefined ? ft[slot] : undefined;
 }
-function h145r04PlanRhsEdits(
+function planValueSafeRhsEdits(
     content: string, masked: string, rhsStart: number, rhsEnd: number,
-    fnSig: string, beforeBody: string, sigs: H145R04FileSigs,
-    wantKind?: H144R04Kind, selfVar?: { name: string, kind: H144R04Kind }
-): { kind: H144R04Kind, edits: H143R05Edit[] } | undefined {
+    fnSig: string, beforeBody: string, sigs: FileMethodSignatures,
+    wantKind?: ConcreteLocalKind, selfVar?: { name: string, kind: ConcreteLocalKind }
+): { kind: ConcreteLocalKind, edits: TextSpanEdit[] } | undefined {
     const raw = content.slice(rhsStart, rhsEnd);
     const msk = masked.slice(rhsStart, rhsEnd);
-    const wrapOpt = (baseKind: H144R04Kind, optKind: H144R04Kind, innerEdits: H143R05Edit[]) => {
+    const wrapOpt = (baseKind: ConcreteLocalKind, optKind: ConcreteLocalKind, innerEdits: TextSpanEdit[]) => {
         if (wantKind === undefined || wantKind === baseKind) return { kind: baseKind, edits: innerEdits };
         if (wantKind === optKind) {
             return {
@@ -13524,7 +13524,7 @@ function h145r04PlanRhsEdits(
         }
         return undefined;
     };
-    const acceptExact = (k: H144R04Kind, edits: H143R05Edit[]) => {
+    const acceptExact = (k: ConcreteLocalKind, edits: TextSpanEdit[]) => {
         if (wantKind !== undefined && wantKind !== k) return undefined;
         return { kind: k, edits };
     };
@@ -13539,7 +13539,7 @@ function h145r04PlanRhsEdits(
         while (is < ie && /\s/.test(masked[is])) is++;
         while (ie > is && /\s/.test(masked[ie - 1])) ie--;
         if (is < ie) {
-            const inner = h145r04PlanRhsEdits(content, masked, is, ie, fnSig, beforeBody, sigs, wantKind, selfVar);
+            const inner = planValueSafeRhsEdits(content, masked, is, ie, fnSig, beforeBody, sigs, wantKind, selfVar);
             if (inner !== undefined) return inner;
         }
     }
@@ -13550,9 +13550,9 @@ function h145r04PlanRhsEdits(
     }
     const bareTupM = /^([A-Za-z_]\w*)\.(0|1)$/.exec(msk);
     if (bareTupM !== null) {
-        const tk = h145r04LookupTupleSlot(beforeBody, bareTupM[1], bareTupM[2] === '0' ? 0 : 1, sigs);
+        const tk = lookupTupleSlotKind(beforeBody, bareTupM[1], bareTupM[2] === '0' ? 0 : 1, sigs);
         if (tk !== undefined) {
-            const optK = h145r04OptOf(tk);
+            const optK = tryOptionalKindOf(tk);
             if (!tk.startsWith('Opt') && optK !== undefined) return wrapOpt(tk, optK, []);
             return acceptExact(tk, []);
         }
@@ -13639,8 +13639,8 @@ function h145r04PlanRhsEdits(
             }
             const repM = /^([A-Za-z_]\w*)\.replace\(/.exec(innerM);
             if (repM !== null && closeSingleDelim(masked, innerStart + repM[0].length - 1, 40, 41, false, true) === close - 1) {
-                const rk = h145r04LookupKind(fnSig, beforeBody, repM[1], selfVar);
-                const rt = h145r04LookupRawType(fnSig, beforeBody, repM[1]);
+                const rk = lookupValueSafeLocalKind(fnSig, beforeBody, repM[1], selfVar);
+                const rt = lookupRawLocalType(fnSig, beforeBody, repM[1]);
                 if (rk === 'String' || rt === '&str') {
                     return wrapOpt('String', 'OptString', [{ start: rhsStart, end: open + 1, text: '' }, { start: close, end: rhsEnd, text: '' }]);
                 }
@@ -13670,7 +13670,7 @@ function h145r04PlanRhsEdits(
             if (lfM !== null && closeSingleDelim(masked, innerStart + lfM[0].length - 1, 40, 41, false, true) === close - 1) {
                 const fk = sigs.rets.get(lfM[1]);
                 if (fk !== undefined) {
-                    const optK = h145r04OptOf(fk);
+                    const optK = tryOptionalKindOf(fk);
                     if (!fk.startsWith('Opt') && optK !== undefined) {
                         return wrapOpt(fk, optK, [{ start: rhsStart, end: open + 1, text: '' }, { start: close, end: rhsEnd, text: '' }]);
                     }
@@ -13679,9 +13679,9 @@ function h145r04PlanRhsEdits(
             }
             const tupM = /^([A-Za-z_]\w*)\.(0|1)$/.exec(innerM);
             if (tupM !== null) {
-                const tk = h145r04LookupTupleSlot(beforeBody, tupM[1], tupM[2] === '0' ? 0 : 1, sigs);
+                const tk = lookupTupleSlotKind(beforeBody, tupM[1], tupM[2] === '0' ? 0 : 1, sigs);
                 if (tk !== undefined) {
-                    const optK = h145r04OptOf(tk);
+                    const optK = tryOptionalKindOf(tk);
                     if (!tk.startsWith('Opt') && optK !== undefined) {
                         return wrapOpt(tk, optK, [{ start: rhsStart, end: open + 1, text: '' }, { start: close, end: rhsEnd, text: '' }]);
                     }
@@ -13692,8 +13692,8 @@ function h145r04PlanRhsEdits(
                 const isFloat = /\bas f64\b|\b\d+\.\d+\b/.test(innerM) || (/\((?:[A-Za-z_]\w*),\s*([A-Za-z_]\w*)\)/.test(innerM) && (() => {
                     const bm = /= \(([A-Za-z_]\w*),\s*([A-Za-z_]\w*)\)/.exec(innerM);
                     if (bm === null) return false;
-                    const k1 = h145r04LookupKind(fnSig, beforeBody, bm[1], selfVar);
-                    const k2 = h145r04LookupKind(fnSig, beforeBody, bm[2], selfVar);
+                    const k1 = lookupValueSafeLocalKind(fnSig, beforeBody, bm[1], selfVar);
+                    const k2 = lookupValueSafeLocalKind(fnSig, beforeBody, bm[2], selfVar);
                     return k1 === 'f64' || k1 === 'OptF64' || k2 === 'f64' || k2 === 'OptF64';
                 })());
                 const isIntArith = !isFloat && (/self\.parse_to_int\(|Some\(__[a-z0-9]+ [+*\-%] |Some\(__[a-z0-9]+\)\)/.test(innerM));
@@ -13707,8 +13707,8 @@ function h145r04PlanRhsEdits(
             const idm = /^(&?)([A-Za-z_]\w*)(?:\.(as_str|as_deref)\(\))?$/.exec(innerM);
             if (idm !== null) {
                 const amp = idm[1], ident = idm[2], meth = idm[3];
-                const k = h145r04LookupKind(fnSig, beforeBody, ident, selfVar);
-                const rawTy = h145r04LookupRawType(fnSig, beforeBody, ident);
+                const k = lookupValueSafeLocalKind(fnSig, beforeBody, ident, selfVar);
+                const rawTy = lookupRawLocalType(fnSig, beforeBody, ident);
                 if (k === 'Dict' && meth === undefined) return wrapOpt('Dict', 'OptDict', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${ident})` }]);
                 if (k === 'List' && meth === undefined) return wrapOpt('List', 'OptList', [{ start: rhsStart, end: rhsEnd, text: `std::sync::Arc::clone(&${ident})` }]);
                 if (k === 'OptDict' && meth === undefined) return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${ident}.as_ref().map(std::sync::Arc::clone)` }]);
@@ -13735,13 +13735,13 @@ function h145r04PlanRhsEdits(
     const clm = /^([A-Za-z_]\w*)\.clone\(\)$/.exec(raw);
     if (clm !== null) {
         const ident = clm[1];
-        const k = h145r04LookupKind(fnSig, beforeBody, ident, selfVar);
+        const k = lookupValueSafeLocalKind(fnSig, beforeBody, ident, selfVar);
         const r = planIdentKindEdits(k, ident, rhsStart, rhsEnd, wrapOpt, acceptExact, true); if (r !== undefined) return r;
     }
     const mapTag = /\.map_or\(Value::Null, Value::(Dict|Arr|Int|Float|Bool)\)$/.exec(raw);
     if (mapTag !== null) {
         const tailLen = mapTag[0].length;
-        const k: H144R04Kind = mapTag[1] === 'Dict' ? 'OptDict' : mapTag[1] === 'Arr' ? 'OptList' : mapTag[1] === 'Int' ? 'OptI64' : mapTag[1] === 'Float' ? 'OptF64' : 'OptBool';
+        const k: ConcreteLocalKind = mapTag[1] === 'Dict' ? 'OptDict' : mapTag[1] === 'Arr' ? 'OptList' : mapTag[1] === 'Int' ? 'OptI64' : mapTag[1] === 'Float' ? 'OptF64' : 'OptBool';
         const baseExpr = raw.slice(0, -tailLen);
         const bc = /^([A-Za-z_]\w*)\.clone\(\)$/.exec(baseExpr);
         if (bc !== null && (k === 'OptDict' || k === 'OptList')) {
@@ -13754,20 +13754,20 @@ function h145r04PlanRhsEdits(
         const baseEnd = rhsEnd - mapFromTail[0].length;
         const baseRaw = content.slice(rhsStart, baseEnd);
         if (/^[A-Za-z_]\w*$/.test(baseRaw)) {
-            const k = h145r04LookupKind(fnSig, beforeBody, baseRaw, selfVar);
+            const k = lookupValueSafeLocalKind(fnSig, beforeBody, baseRaw, selfVar);
             if (k === 'OptString') return acceptExact('OptString', [{ start: rhsStart, end: rhsEnd, text: `${baseRaw}.as_deref().map(str::to_owned)` }]);
             if (k === 'OptDict' || k === 'OptList') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: `${baseRaw}.as_ref().map(std::sync::Arc::clone)` }]);
             if (k === 'OptRefDict') return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${baseRaw}.map(std::sync::Arc::clone)` }]);
             if (k === 'OptI64' || k === 'OptF64' || k === 'OptBool') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: baseRaw }]);
         } else {
-            const innerPlan = h145r04PlanRhsEdits(content, masked, rhsStart, baseEnd, fnSig, beforeBody, sigs, wantKind, selfVar);
+            const innerPlan = planValueSafeRhsEdits(content, masked, rhsStart, baseEnd, fnSig, beforeBody, sigs, wantKind, selfVar);
             if (innerPlan !== undefined && innerPlan.kind.startsWith('Opt')) {
                 return acceptExact(innerPlan.kind, [...innerPlan.edits, { start: baseEnd, end: rhsEnd, text: '' }]);
             }
         }
     }
     if (/^[A-Za-z_]\w*$/.test(raw) && raw !== 'self') {
-        const k = h145r04LookupKind(fnSig, beforeBody, raw, selfVar);
+        const k = lookupValueSafeLocalKind(fnSig, beforeBody, raw, selfVar);
         const r = planIdentKindEdits(k, raw, rhsStart, rhsEnd, wrapOpt, acceptExact, false); if (r !== undefined) return r;
     }
     if (/^crate::precise::Precise::string(?:Add|Sub|Mul|Div|Abs|Min|Max)\(/.test(raw)) {
@@ -13785,21 +13785,21 @@ function h145r04PlanRhsEdits(
         if (isAwait) {
             const afk = sigs.asyncRets.get(fnName);
             if (afk !== undefined) {
-                const optK = h145r04OptOf(afk);
+                const optK = tryOptionalKindOf(afk);
                 if (!afk.startsWith('Opt') && optK !== undefined) return wrapOpt(afk, optK, []);
                 return acceptExact(afk, []);
             }
         }
         if (close === rhsEnd - 1) {
-            const args = h144r04SplitArgs(masked, open + 1, close);
+            const args = splitMaskedArgRanges(masked, open + 1, close);
             const argRaw = (idx: number) => content.slice(args[idx][0], args[idx][1]).trim();
             const fnPos = rhsStart + 'self.'.length;
             if (fnName === 'extend') return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 6, text: 'extend_t' }]);
-            if (fnName === 'deep_extend' && args.length >= 1 && h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar) === 'Dict') {
+            if (fnName === 'deep_extend' && args.length >= 1 && classifyValueSafeDictExpr(argRaw(0), fnSig, beforeBody, selfVar) === 'Dict') {
                 return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 11, text: 'deep_extend_t' }]);
             }
             if (fnName === 'keysort' && args.length >= 1) {
-                const dk = h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar);
+                const dk = classifyValueSafeDictExpr(argRaw(0), fnSig, beforeBody, selfVar);
                 const a0 = argRaw(0);
                 if (dk === 'Dict') {
                     if (selfVar !== undefined && a0 === selfVar.name && selfVar.kind === 'Dict') {
@@ -13817,7 +13817,7 @@ function h145r04PlanRhsEdits(
             if (fnName === 'to_array') return wrapOpt('List', 'OptList', [{ start: fnPos, end: fnPos + 8, text: 'to_array_t' }]);
             if (fnName === 'array_concat') return wrapOpt('List', 'OptList', [{ start: fnPos, end: fnPos + 12, text: 'array_concat_t' }]);
             if (fnName === 'omit' && args.length === 3) {
-                const dk = h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar);
+                const dk = classifyValueSafeDictExpr(argRaw(0), fnSig, beforeBody, selfVar);
                 if (dk === 'Dict') return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 4, text: 'omit_t' }]);
                 if (dk === 'OptDict' || dk === 'OptRefDict') return acceptExact('OptDict', [{ start: fnPos, end: fnPos + 4, text: 'omit_o' }]);
             }
@@ -13827,7 +13827,7 @@ function h145r04PlanRhsEdits(
                     const takePos = content.indexOf(`std::mem::take(&mut ${selfVar.name})`, args[0][0]);
                     if (takePos >= 0) {
                         return acceptExact('OptF64', [
-                            { start: takePos, end: takePos + `std::mem::take(&mut ${selfVar.name})`.length, text: h144r04ToVal(selfVar.name, selfVar.kind) },
+                            { start: takePos, end: takePos + `std::mem::take(&mut ${selfVar.name})`.length, text: concreteLocalToValue(selfVar.name, selfVar.kind) },
                             { start: rhsEnd, end: rhsEnd, text: '.as_f64()' },
                         ]);
                     }
@@ -13841,10 +13841,10 @@ function h145r04PlanRhsEdits(
                 }
                 if (def.startsWith('&[') && def.endsWith(']')) {
                     const inner = def.slice(2, -1).trim();
-                    if (h144r04IsEmptyMapLiteral(inner)) {
+                    if (isEmptyIndexMapLiteral(inner)) {
                         return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 11, text: 'safe_dict_k_t' }, { start: args[1][1], end: close, text: '' }]);
                     }
-                    const dkDef = h145r04IsDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody, selfVar);
+                    const dkDef = classifyValueSafeDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody, selfVar);
                     if (dkDef !== undefined) {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
@@ -13861,7 +13861,7 @@ function h145r04PlanRhsEdits(
                 if (def === '&[]') {
                     return acceptExact('OptDict', [{ start: fnPos, end: fnPos + 10, text: 'safe_dict2_o' }, { start: args[2][1], end: close, text: '' }]);
                 }
-                if (def.startsWith('&[') && def.endsWith(']') && h144r04IsEmptyMapLiteral(def.slice(2, -1))) {
+                if (def.startsWith('&[') && def.endsWith(']') && isEmptyIndexMapLiteral(def.slice(2, -1))) {
                     return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 10, text: 'safe_dict2_t' }, { start: args[2][1], end: close, text: '' }]);
                 }
             }
@@ -13872,7 +13872,7 @@ function h145r04PlanRhsEdits(
                 }
                 if (def.startsWith('&[') && def.endsWith(']')) {
                     const inner = def.slice(2, -1).trim();
-                    if (h144r04IsEmptyMapLiteral(inner)) {
+                    if (isEmptyIndexMapLiteral(inner)) {
                         return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 9, text: 'safe_dict_or' }, { start: args[2][0], end: args[2][1], text: ' &Value::Null' }]);
                     }
                     const sliceOpen = content.indexOf('&[', args[2][0]);
@@ -13884,7 +13884,7 @@ function h145r04PlanRhsEdits(
                             { start: sliceClose, end: sliceClose + 1, text: '' },
                         ]);
                     }
-                    const dkDef = h145r04IsDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody, selfVar);
+                    const dkDef = classifyValueSafeDictExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody, selfVar);
                     if (dkDef !== undefined) {
                         const defEdit = inner.endsWith('.clone()')
                             ? [{ start: sliceOpen, end: sliceClose + 1, text: `Value::from(&${inner.slice(0, -8)})` }]
@@ -13906,7 +13906,7 @@ function h145r04PlanRhsEdits(
                     const inner = def.slice(2, -1).trim();
                     const sliceOpen = content.indexOf('&[', args[2][0]);
                     const sliceClose = content.lastIndexOf(']', args[2][1]);
-                    const lkDef = h145r04IsListExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody, selfVar);
+                    const lkDef = classifyValueSafeListExpr(inner.replace(/\.clone\(\)$/, ''), fnSig, beforeBody, selfVar);
                     if (lkDef !== undefined) {
                         const defEdit = inner.endsWith('.clone()')
                             ? [{ start: sliceOpen, end: sliceClose + 1, text: `Value::from(&${inner.slice(0, -8)})` }]
@@ -13918,7 +13918,7 @@ function h145r04PlanRhsEdits(
                         const innerOpen = sliceOpen + 2 + 'self.safe_list('.length - 1;
                         const innerClose = closeSingleDelim(masked, innerOpen, 40, 41, false, true);
                         if (innerClose > innerOpen && innerClose < sliceClose) {
-                            const subArgs = h144r04SplitArgs(masked, innerOpen + 1, innerClose);
+                            const subArgs = splitMaskedArgRanges(masked, innerOpen + 1, innerClose);
                             if (subArgs.length === 3) {
                                 const subDef = content.slice(subArgs[2][0], subArgs[2][1]).trim();
                                 if (subDef === '&[Value::from(vec![])]') {
@@ -13928,10 +13928,10 @@ function h145r04PlanRhsEdits(
                                         { start: sliceClose, end: sliceClose + 1, text: '' },
                                     ]);
                                 }
-                                if (subDef === '&[]' || (subDef.startsWith('&[') && subDef.endsWith(']') && h145r04IsListExpr(subDef.slice(2, -1).trim(), fnSig, beforeBody, selfVar) !== undefined)) {
+                                if (subDef === '&[]' || (subDef.startsWith('&[') && subDef.endsWith(']') && classifyValueSafeListExpr(subDef.slice(2, -1).trim(), fnSig, beforeBody, selfVar) !== undefined)) {
                                     const subInner = subDef === '&[]' ? '' : subDef.slice(2, -1).trim();
-                                    const subLk = subDef === '&[]' ? 'OptList' : h145r04IsListExpr(subInner, fnSig, beforeBody, selfVar)!;
-                                    const extraEdits: H143R05Edit[] = [];
+                                    const subLk = subDef === '&[]' ? 'OptList' : classifyValueSafeListExpr(subInner, fnSig, beforeBody, selfVar)!;
+                                    const extraEdits: TextSpanEdit[] = [];
                                     if (subDef !== '&[]' && /^[A-Za-z_]\w*$/.test(subInner)) {
                                         const slO = content.indexOf('&[', subArgs[2][0]);
                                         const slC = content.lastIndexOf(']', subArgs[2][1]);
@@ -14069,7 +14069,7 @@ function h145r04PlanRhsEdits(
                 const im = /^&\[Value::Int\((-?\d+|[A-Za-z_]\w*|crate::runtime::[A-Z_]+)\)\]$/.exec(def);
                 if (im !== null) {
                     const tok = im[1];
-                    const isOk = /^-?\d+$/.test(tok) || tok.startsWith('crate::runtime::') || h145r04LookupKind(fnSig, beforeBody, tok, selfVar) === 'i64';
+                    const isOk = /^-?\d+$/.test(tok) || tok.startsWith('crate::runtime::') || lookupValueSafeLocalKind(fnSig, beforeBody, tok, selfVar) === 'i64';
                     if (isOk) {
                         return wrapOpt('i64', 'OptI64', [{ start: rhsEnd, end: rhsEnd, text: `.as_i64().unwrap_or(${tok})` }]);
                     }
@@ -14077,12 +14077,12 @@ function h145r04PlanRhsEdits(
                 const optDefM = /^&\[(?:Value::from\()?([A-Za-z_]\w*)(?:\.clone\(\)|\))?\]$/.exec(def);
                 if (optDefM !== null) {
                     const dId = optDefM[1];
-                    const dk = h145r04LookupKind(fnSig, beforeBody, dId, selfVar);
+                    const dk = lookupValueSafeLocalKind(fnSig, beforeBody, dId, selfVar);
                     if (dk === 'OptI64' || dk === 'i64') {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
                         const needsWrap = def.includes('.clone()') || !def.includes('Value::from(');
-                        const dEdits: H143R05Edit[] = needsWrap ? [{ start: sliceOpen + 2, end: sliceClose, text: `Value::from(${dId})` }] : [];
+                        const dEdits: TextSpanEdit[] = needsWrap ? [{ start: sliceOpen + 2, end: sliceClose, text: `Value::from(${dId})` }] : [];
                         return acceptExact('OptI64', [...dEdits, { start: rhsEnd, end: rhsEnd, text: '.as_i64()' }]);
                     }
                 }
@@ -14101,12 +14101,12 @@ function h145r04PlanRhsEdits(
                 const optNm = /^&\[(?:Value::from\()?([A-Za-z_]\w*)(?:\.clone\(\)|\))?\]$/.exec(def);
                 if (optNm !== null) {
                     const dId = optNm[1];
-                    const dk = h145r04LookupKind(fnSig, beforeBody, dId, selfVar);
+                    const dk = lookupValueSafeLocalKind(fnSig, beforeBody, dId, selfVar);
                     if (dk === 'OptF64' || dk === 'OptI64' || dk === 'f64' || dk === 'i64') {
                         const sliceOpen = content.indexOf('&[', args[defIdx][0]);
                         const sliceClose = content.lastIndexOf(']', args[defIdx][1]);
                         const needsWrap = def.includes('.clone()') || !def.includes('Value::from(');
-                        const dEdits: H143R05Edit[] = needsWrap ? [{ start: sliceOpen + 2, end: sliceClose, text: `Value::from(${dId})` }] : [];
+                        const dEdits: TextSpanEdit[] = needsWrap ? [{ start: sliceOpen + 2, end: sliceClose, text: `Value::from(${dId})` }] : [];
                         return acceptExact('OptF64', [...dEdits, { start: rhsEnd, end: rhsEnd, text: '.as_f64()' }]);
                     }
                 }
@@ -14120,7 +14120,7 @@ function h145r04PlanRhsEdits(
             }
             const fk = sigs.rets.get(fnName);
             if (fk !== undefined) {
-                const optK = h145r04OptOf(fk);
+                const optK = tryOptionalKindOf(fk);
                 if (!fk.startsWith('Opt') && optK !== undefined) return wrapOpt(fk, optK, []);
                 return acceptExact(fk, []);
             }
@@ -14151,20 +14151,20 @@ function h145r04PlanRhsEdits(
                         const [a2s, a2e] = trimSpan(open2 + 1, close2);
                         if (a1s < a1e && a2s < a2e && !masked.slice(a1s, a1e).includes(';') && !masked.slice(a2s, a2e).includes(';')) {
                             const r1 = content.slice(a1s, a1e), r2 = content.slice(a2s, a2e);
-                            const p1 = r1 === 'Value::Null' ? undefined : h145r04PlanRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, sigs, wantKind, selfVar);
-                            const p2 = r2 === 'Value::Null' ? undefined : h145r04PlanRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, sigs, wantKind, selfVar);
-                            let target: H144R04Kind | undefined = wantKind;
+                            const p1 = r1 === 'Value::Null' ? undefined : planValueSafeRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, sigs, wantKind, selfVar);
+                            const p2 = r2 === 'Value::Null' ? undefined : planValueSafeRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, sigs, wantKind, selfVar);
+                            let target: ConcreteLocalKind | undefined = wantKind;
                             if (target === undefined) {
-                                if (r1 === 'Value::Null' && p2 !== undefined) target = h145r04OptOf(p2.kind);
-                                else if (r2 === 'Value::Null' && p1 !== undefined) target = h145r04OptOf(p1.kind);
+                                if (r1 === 'Value::Null' && p2 !== undefined) target = tryOptionalKindOf(p2.kind);
+                                else if (r2 === 'Value::Null' && p1 !== undefined) target = tryOptionalKindOf(p1.kind);
                                 else if (p1 !== undefined && p2 !== undefined) {
                                     if (p1.kind === p2.kind) target = p1.kind;
-                                    else if (h145r04OptOf(p1.kind) !== undefined && h145r04OptOf(p1.kind) === h145r04OptOf(p2.kind)) target = h145r04OptOf(p1.kind);
+                                    else if (tryOptionalKindOf(p1.kind) !== undefined && tryOptionalKindOf(p1.kind) === tryOptionalKindOf(p2.kind)) target = tryOptionalKindOf(p1.kind);
                                 }
                             }
                             if (target !== undefined) {
-                                const q1 = h145r04PlanRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, sigs, target, selfVar);
-                                const q2 = h145r04PlanRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, sigs, target, selfVar);
+                                const q1 = planValueSafeRhsEdits(content, masked, a1s, a1e, fnSig, beforeBody, sigs, target, selfVar);
+                                const q2 = planValueSafeRhsEdits(content, masked, a2s, a2e, fnSig, beforeBody, sigs, target, selfVar);
                                 if (q1 !== undefined && q2 !== undefined) return { kind: target, edits: [...q1.edits, ...q2.edits] };
                             }
                         }
@@ -14175,22 +14175,22 @@ function h145r04PlanRhsEdits(
     }
     return undefined;
 }
-function h145r04CheckUses(
+function checkValueSafeLocalUses(
     content: string, masked: string, fnSig: string, fnBodyStart: number,
-    stmtEnd: number, bodyEnd: number, name: string, kind: H144R04Kind, allowReassign: boolean,
-    sigs: H145R04FileSigs
-): H143R05Edit[] | undefined {
+    stmtEnd: number, bodyEnd: number, name: string, kind: ConcreteLocalKind, allowReassign: boolean,
+    sigs: FileMethodSignatures
+): TextSpanEdit[] | undefined {
     const bodyM = masked.slice(stmtEnd, bodyEnd);
     const bodyR = content.slice(stmtEnd, bodyEnd);
-    if (h143r05HasShadow(bodyM, name)) return undefined;
+    if (bodyHasShadowedLocal(bodyM, name)) return undefined;
     const isOpt = kind.startsWith('Opt');
     const isDict = kind === 'Dict' || kind === 'OptDict' || kind === 'OptRefDict';
     const isList = kind === 'List' || kind === 'OptList';
     const isStr = kind === 'String' || kind === 'OptString';
-    const toVal = h144r04ToVal(name, kind);
-    const fSpans = (kind === 'String' || kind === 'OptString' || kind === 'i64' || kind === 'f64' || kind === 'bool') ? h143r05FormatSpans(bodyM) : [];
+    const toVal = concreteLocalToValue(name, kind);
+    const fSpans = (kind === 'String' || kind === 'OptString' || kind === 'i64' || kind === 'f64' || kind === 'bool') ? collectFormatMacroSpans(bodyM) : [];
     const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
-    const edits: H143R05Edit[] = [];
+    const edits: TextSpanEdit[] = [];
     const skipSpans: Array<[number, number]> = [];
     let u: RegExpExecArray | null;
     while ((u = useRe.exec(bodyM)) !== null) {
@@ -14290,7 +14290,7 @@ function h145r04CheckUses(
                 else if (c === ';' && depth === 0) { semi = i; break; }
             }
             if (semi < 0) return undefined;
-            const plan = h145r04PlanRhsEdits(content, masked, stmtEnd + rhsRel, stmtEnd + semi, fnSig, content.slice(fnBodyStart, abs), sigs, kind, { name, kind });
+            const plan = planValueSafeRhsEdits(content, masked, stmtEnd + rhsRel, stmtEnd + semi, fnSig, content.slice(fnBodyStart, abs), sigs, kind, { name, kind });
             if (plan === undefined) return undefined;
             for (const ed of plan.edits) {
                 if (ed.end > ed.start) skipSpans.push([ed.start, ed.end]);
@@ -14473,7 +14473,7 @@ function h145r04CheckUses(
             return undefined;
         }
         if (isStr) {
-            if (h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) {
+            if (isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) {
                 if (kind === 'OptString') {
                     edits.push({ start: abs, end: abs + name.length, text: `${name}.as_deref().unwrap_or("null")` });
                 }
@@ -14542,7 +14542,7 @@ function h145r04CheckUses(
             }
             return undefined;
         }
-        if ((kind === 'i64' || kind === 'f64' || kind === 'bool') && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+        if ((kind === 'i64' || kind === 'f64' || kind === 'bool') && isInsideFormatMacroArg(bodyR, bodyM, fSpans, s, name)) continue;
         if ((kind === 'i64' || kind === 'OptI64') && afterM.startsWith('.as_i64()')) {
             edits.push({ start: abs, end: abs + name.length + 9, text: kind === 'i64' ? `Some(${name})` : name });
             useRe.lastIndex = e + 9;
@@ -14610,7 +14610,7 @@ function h145r04CheckUses(
     }
     return edits;
 }
-function h145r04CloneDelta(content: string, edits: H143R05Edit[]): number {
+function computeEditCloneDelta(content: string, edits: TextSpanEdit[]): number {
     let d = 0;
     for (const e of edits) {
         const oldC = (content.slice(e.start, e.end).match(/\.clone\(\)/g) ?? []).length;
@@ -14619,19 +14619,19 @@ function h145r04CloneDelta(content: string, edits: H143R05Edit[]): number {
     }
     return d;
 }
-function h145r04TypeValueAndSafeLocalsOnce(content: string): string {
+function typeValueAndSafeLocalsOnce(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     const masked = rustMaskCode(content, 5);
-    const sigs = h145r04CollectFileSigs(masked);
+    const sigs = collectFileMethodSignatures(masked);
     const fnStarts = rustFnStarts(masked);
     const findFn = (pos: number): [string, number] | undefined => { const h = rustFnOpenAt(masked, fnStarts, pos); return h !== undefined ? [masked.slice(h[0], h[1]), h[1] + 1] : undefined; };
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     const claimed: Array<[number, number]> = [];
-    const tryCommit = (edits: H143R05Edit[], s: number, e: number) => {
+    const tryCommit = (edits: TextSpanEdit[], s: number, e: number) => {
         if (claimed.some(([a, b]) => s < b && e > a)) return;
-        if (h145r04CloneDelta(content, edits) > 0) return;
-        if (!h143r05LineGrowthOk(content, edits, grown)) return;
+        if (computeEditCloneDelta(content, edits) > 0) return;
+        if (!editsRespectLineWidthLimit(content, edits, grown)) return;
         allEdits.push(...edits);
         claimed.push([s, e]);
     };
@@ -14655,13 +14655,13 @@ function h145r04TypeValueAndSafeLocalsOnce(content: string): string {
         const fnInfo = findFn(m.index);
         if (fnInfo === undefined) continue;
         const [fnSig, fnBodyStart] = fnInfo;
-        const bodyEnd = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyEnd = findMaskedScopeEnd(masked, stmtEnd);
         const beforeBody = content.slice(fnBodyStart, m.index);
         if (rawRhs === 'Value::Null' && mutKw === 'mut ') {
             const bodyM = masked.slice(stmtEnd, bodyEnd);
-            if (h143r05HasShadow(bodyM, name)) continue;
+            if (bodyHasShadowedLocal(bodyM, name)) continue;
             const assignRe = new RegExp(`(?<![\\w.:$])${name}\\s*=(?!=)\\s*`, 'g');
-            let inferred: H144R04Kind | undefined;
+            let inferred: ConcreteLocalKind | undefined;
             let am: RegExpExecArray | null, hasAssign = false, okKind = true;
             while ((am = assignRe.exec(bodyM)) !== null) {
                 const pre = bodyM.slice(Math.max(0, am.index - 24), am.index);
@@ -14679,15 +14679,15 @@ function h145r04TypeValueAndSafeLocalsOnce(content: string): string {
                 const rStr = content.slice(stmtEnd + rRel, stmtEnd + sm2);
                 if (rStr === 'Value::Null') continue;
                 const selfHint = inferred !== undefined ? { name, kind: inferred } : undefined;
-                let plan = h145r04PlanRhsEdits(content, masked, stmtEnd + rRel, stmtEnd + sm2, fnSig, content.slice(fnBodyStart, stmtEnd + am.index), sigs, undefined, selfHint);
+                let plan = planValueSafeRhsEdits(content, masked, stmtEnd + rRel, stmtEnd + sm2, fnSig, content.slice(fnBodyStart, stmtEnd + am.index), sigs, undefined, selfHint);
                 if (plan === undefined && inferred === undefined) {
-                    for (const cand of ['OptI64', 'OptF64', 'OptString', 'OptDict'] as H144R04Kind[]) {
-                        const p2 = h145r04PlanRhsEdits(content, masked, stmtEnd + rRel, stmtEnd + sm2, fnSig, content.slice(fnBodyStart, stmtEnd + am.index), sigs, cand, { name, kind: cand });
+                    for (const cand of ['OptI64', 'OptF64', 'OptString', 'OptDict'] as ConcreteLocalKind[]) {
+                        const p2 = planValueSafeRhsEdits(content, masked, stmtEnd + rRel, stmtEnd + sm2, fnSig, content.slice(fnBodyStart, stmtEnd + am.index), sigs, cand, { name, kind: cand });
                         if (p2 !== undefined) { plan = p2; break; }
                     }
                 }
                 if (plan === undefined) { okKind = false; break; }
-                const optK = h145r04OptOf(plan.kind);
+                const optK = tryOptionalKindOf(plan.kind);
                 if (optK === undefined) { okKind = false; break; }
                 if (inferred !== undefined && inferred !== optK) {
                     if ((inferred === 'OptI64' && optK === 'OptF64') || (inferred === 'OptF64' && optK === 'OptI64')) {
@@ -14698,77 +14698,77 @@ function h145r04TypeValueAndSafeLocalsOnce(content: string): string {
                 }
             }
             if (!okKind || !hasAssign || inferred === undefined) continue;
-            const useEdits = h145r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, inferred, true, sigs);
+            const useEdits = checkValueSafeLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, inferred, true, sigs);
             if (useEdits !== undefined) {
-                const declEdit: H143R05Edit = { start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${h144r04RustType(inferred)} = None;` };
+                const declEdit: TextSpanEdit = { start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${concreteLocalRustType(inferred)} = None;` };
                 tryCommit([declEdit, ...useEdits], m.index, bodyEnd);
             }
             continue;
         }
-        const plan = h145r04PlanRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody, sigs);
+        const plan = planValueSafeRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody, sigs);
         if (plan === undefined) continue;
-        const candidates: Array<{ kind: H144R04Kind, edits: H143R05Edit[] }> = [plan];
+        const candidates: Array<{ kind: ConcreteLocalKind, edits: TextSpanEdit[] }> = [plan];
         if (mutKw === 'mut ') {
-            const optK = h145r04OptOf(plan.kind);
+            const optK = tryOptionalKindOf(plan.kind);
             if (optK !== undefined && optK !== plan.kind) {
-                const optPlan = h145r04PlanRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody, sigs, optK);
+                const optPlan = planValueSafeRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody, sigs, optK);
                 if (optPlan !== undefined) candidates.push(optPlan);
             }
             if (plan.kind === 'i64') {
-                const fPlan = h145r04PlanRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody, sigs, 'OptF64');
+                const fPlan = planValueSafeRhsEdits(content, masked, rhsStart, semi, fnSig, beforeBody, sigs, 'OptF64');
                 if (fPlan !== undefined) candidates.push(fPlan);
             }
         }
         for (const cand of candidates) {
-            const useEdits = h145r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, cand.kind, mutKw === 'mut ', sigs);
+            const useEdits = checkValueSafeLocalUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, cand.kind, mutKw === 'mut ', sigs);
             if (useEdits === undefined) continue;
             const tyStart = m.index + ind.length + 'let '.length + mutKw.length + name.length + ': '.length;
-            const tyEdit: H143R05Edit = { start: tyStart, end: tyStart + 'Value'.length, text: h144r04RustType(cand.kind) };
+            const tyEdit: TextSpanEdit = { start: tyStart, end: tyStart + 'Value'.length, text: concreteLocalRustType(cand.kind) };
             tryCommit([tyEdit, ...cand.edits, ...useEdits], m.index, bodyEnd);
             break;
         }
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h145r04TypeValueAndSafeLocals(content: string): string {
+function typeValueAndSafeLocals(content: string): string {
     let cur = content;
     for (let i = 0; i < 3; i++) {
-        const next = h145r04TypeValueAndSafeLocalsOnce(cur);
+        const next = typeValueAndSafeLocalsOnce(cur);
         if (next === cur) break;
         cur = next;
     }
     return cur;
 }
-function h145r04SelfTest(): string[] {
+function typeValueAndSafeLocalsSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const hdr = 'use crate::Value;\n';
     const cred = hdr + '    fn f(&self) -> Value {\n        let owner: Value = Value::from(&self.walletAddress);\n        return owner;\n    }\n';
-    const credOut = h145r04TypeValueAndSafeLocals(cred);
+    const credOut = typeValueAndSafeLocals(cred);
     ok(credOut.includes('let owner: Option<String> = self.walletAddress.as_deref().map(str::to_owned);') && !credOut.includes('.clone()'), 'credential Value::from typed as Option<String>');
     const selfOmit = hdr + '    fn f(&self, msg: &str) -> Value {\n        let mut subs: Value = self.safe_dict(&self.options, Value::from(msg), &[Value::Map({\n            let m = indexmap::IndexMap::new();\n            m\n        })]);\n        subs = self.omit(subs, Value::Str("a".into()), &[]);\n        subs = self.extend(subs, &[Value::Map({ let m = indexmap::IndexMap::new(); m })]);\n        return subs;\n    }\n';
-    const soOut = h145r04TypeValueAndSafeLocals(selfOmit);
+    const soOut = typeValueAndSafeLocals(selfOmit);
     ok(soOut.includes('let mut subs: crate::value::Dict = self.safe_dict_or(') && soOut.includes('self.omit_t(') && soOut.includes('self.extend_t('), 'self-ref safe_dict/omit/extend typed as Dict');
     const strRep = hdr + '    fn f(&self, position: &crate::value::Dict) -> Value {\n        let mut marketId: Value = self.safe_string_k(position, "symbol", &[Value::Str("".into())]);\n        marketId = marketId.as_str().map(|__s| Value::Str(__s.replace("/", "-").into())).unwrap_or_else(|| marketId.clone());\n        return marketId;\n    }\n';
-    const srOut = h145r04TypeValueAndSafeLocals(strRep);
+    const srOut = typeValueAndSafeLocals(strRep);
     ok(srOut.includes('let mut marketId: String = self.safe_string_k_opt(position, "symbol", &[&""]).unwrap_or_default();') && srOut.includes('marketId = marketId.replace("/", "-");'), 'safe_string_k default literal + replace typed as String');
     const intInc = hdr + '    fn f(&self) -> Value {\n        let mut si: Value = Value::Int(0);\n        if let Value::Int(n) = &mut si { *n += 1; }\n        return si;\n    }\n';
-    const iiOut = h145r04TypeValueAndSafeLocals(intInc);
+    const iiOut = typeValueAndSafeLocals(intInc);
     ok(iiOut.includes('let mut si: i64 = 0;') && iiOut.includes('si += 1;'), 'Value::Int increment typed as i64');
     const nullDict = hdr + '    fn f(&self, flag: bool) -> Value {\n        let mut p: Value = Value::Null;\n        if flag { p = Value::Map({ let m = indexmap::IndexMap::new(); m }); }\n        p = self.keysort(p, &[]);\n        return p;\n    }\n';
-    const ndOut = h145r04TypeValueAndSafeLocals(nullDict);
+    const ndOut = typeValueAndSafeLocals(nullDict);
     ok(ndOut.includes('let mut p: Option<crate::value::Dict> = None;') && ndOut.includes('self.keysort_t('), 'Value::Null reassigned to Map/keysort typed as Option<Dict>');
     const noDoubleFrom = hdr + '    fn f(&self, a: Option<i64>) -> Value {\n        let x: Value = Value::from(a);\n        return Value::from(x.clone());\n    }\n';
-    const ndfOut = h145r04TypeValueAndSafeLocals(noDoubleFrom);
+    const ndfOut = typeValueAndSafeLocals(noDoubleFrom);
     ok(ndfOut.includes('let x: Option<i64> = a;') && ndfOut.includes('return Value::from(x);') && !ndfOut.includes('Value::from(Value::'), 'Value::from(x.clone()) avoids double Value::from');
     const shadowedParam = hdr + '    pub async fn f(&mut self, timeout: Option<i64>) -> Value {\n        let timeout = Value::Null;\n        let mut x: Value = Value::Int(0);\n        x = timeout;\n        return x;\n    }\n';
-    ok(h145r04TypeValueAndSafeLocals(shadowedParam) === shadowedParam, 'untyped local shadowing typed param is not misread');
+    ok(typeValueAndSafeLocals(shadowedParam) === shadowedParam, 'untyped local shadowing typed param is not misread');
     const dynKept = hdr + '    fn f(&self, x: &crate::value::Dict) -> Value {\n        let v: Value = self.safe_value_k(x, "k", &[]);\n        return v;\n    }\n';
-    ok(h145r04TypeValueAndSafeLocals(dynKept) === dynKept, 'dynamic safe_value_k kept untyped');
+    ok(typeValueAndSafeLocals(dynKept) === dynKept, 'dynamic safe_value_k kept untyped');
     return problems;
 }
-function h145r05IsTargetLocal(s: string): boolean { return H145R05_TARGET_LOCALS.has(s); }
-function h145r05SelfScalarFields(content: string): string {
+function isScalarFieldTargetLocal(s: string): boolean { return SCALAR_FIELD_TARGET_LOCALS.has(s); }
+function borrowSelfScalarFields(content: string): string {
     if (!/\bself\.(?:precisionMode|paddingMode|password|hostname)\.clone\(\)/.test(content)) return content;
     const code = rustMaskCode(content, 5);
     const edits: Array<[number, number, string]> = [];
@@ -14791,7 +14791,7 @@ function h145r05SelfScalarFields(content: string): string {
     }
     return applySpanEdits(applied, edits2, true);
 }
-function h145r05MarketAndClientFieldClones(content: string): string {
+function reduceMarketAndClientFieldClones(content: string): string {
     if (!content.includes('.market_type.clone()') && !content.includes('.url.clone()') && !content.includes('.symbol.clone()')) return content;
     const code = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(code);
@@ -14800,7 +14800,7 @@ function h145r05MarketAndClientFieldClones(content: string): string {
         const pos = m.index as number, mkt = m[1], hasAsStr = m[2] !== undefined;
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, mkt);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, mkt);
         if (ty !== 'crate::types::Market' && ty !== '&crate::types::Market') continue;
         edits.push([pos, pos + m[0].length, hasAsStr ? `Some((${mkt}).market_type.as_str())` : `Value::from((${mkt}).market_type.as_str())`]);
     }
@@ -14808,7 +14808,7 @@ function h145r05MarketAndClientFieldClones(content: string): string {
         const pos = m.index as number, cli = m[1];
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, cli);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, cli);
         if (ty !== 'crate::pro::ws_client::ClientHandle' && ty !== '&crate::pro::ws_client::ClientHandle') continue;
         edits.push([pos, pos + m[0].length, `&(${cli}).url`]);
     }
@@ -14817,11 +14817,11 @@ function h145r05MarketAndClientFieldClones(content: string): string {
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
         const [fnStart, fnOpen, fnClose] = b;
-        if (h143r06DeclType(code, fnStart, fnOpen, pos, mkt) !== 'crate::types::Market') continue;
+        if (lookupPrecedingDeclType(code, fnStart, fnOpen, pos, mkt) !== 'crate::types::Market') continue;
         const declMs = [...code.slice(fnOpen, pos).matchAll(new RegExp(`\\blet (?:mut )?${mkt}: crate::types::Market\\b`, 'g'))];
         if (declMs.length === 0) continue;
         const declAbs = fnOpen + (declMs[declMs.length - 1].index as number);
-        const mktBlkOpen = h144r05EnclosingBlockOpen(code, declAbs, fnOpen);
+        const mktBlkOpen = findEnclosingBlockOpen(code, declAbs, fnOpen);
         const mktBlkClose = mktBlkOpen > fnOpen ? balancedCloseIndex(code, mktBlkOpen + 1) : fnClose;
         if (mktBlkClose <= stmtEnd || mktBlkClose > fnClose) continue;
         const loopStack: number[] = [];
@@ -14833,7 +14833,7 @@ function h145r05MarketAndClientFieldClones(content: string): string {
         const tail = code.slice(stmtEnd, mktBlkClose);
         let ok = true;
         const extraEdits: Array<[number, number, string]> = [];
-        const dstOptStr = h143r06DeclType(code, fnStart, fnOpen, pos, dst) === 'Option<String>';
+        const dstOptStr = lookupPrecedingDeclType(code, fnStart, fnOpen, pos, dst) === 'Option<String>';
         for (const u of tail.matchAll(new RegExp(`(?<![\\w.:$])${mkt}(?![\\w$])`, 'g'))) {
             const idx = u.index as number, abs = stmtEnd + idx;
             const pre = tail.slice(Math.max(0, idx - 24), idx), after = tail.slice(idx + mkt.length);
@@ -14853,7 +14853,7 @@ function h145r05MarketAndClientFieldClones(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
+function applySimpleScalarBorrowsAndHoists(content: string): string {
     if (!content.includes('.clone()')) return content;
     if (content.includes(' = (if ')) {
         const code0 = rustMaskCode(content, 5);
@@ -14897,7 +14897,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
             if (/&mut\s*$/.test(pre) || (/^\s*=(?!=)/.test(after) && !/[!<>=&|]\s*$/.test(pre))) { ok = false; break; }
             if (after.startsWith('.clone()')) local.push([abs, abs + 18, 'Value::from(marketType)']);
             else if (after.startsWith('.as_str()')) local.push([abs, abs + 19, 'marketType']);
-            else if (h143r06InFormatArg(body, idx) && /^\s*[,)]/.test(after)) local.push([abs, abs + 10, 'marketType.unwrap_or("null")']);
+            else if (isInsideFormatArg(body, idx) && /^\s*[,)]/.test(after)) local.push([abs, abs + 10, 'marketType.unwrap_or("null")']);
             else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) local.push([abs, abs + 10, 'Value::from(marketType)']);
             else { ok = false; break; }
         }
@@ -14973,7 +14973,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
         const pos = m.index as number, ind = m[1], mutKw = m[2] ?? '', dst = m[3], src = m[4], stmtEnd = pos + m[0].length;
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
-        const blkOpen = h144r05EnclosingBlockOpen(code, pos, b[1]);
+        const blkOpen = findEnclosingBlockOpen(code, pos, b[1]);
         if (blkOpen <= b[1]) continue;
         const blkClose = balancedCloseIndex(code, blkOpen + 1);
         if (blkClose <= stmtEnd || blkClose >= b[2]) continue;
@@ -14991,7 +14991,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
             } else if (c === ';' && depth === 0 && /\S/.test(blkTail.slice(i + 1))) lastTopStmt = i + 1;
         }
         if (!/^\s*return\b/.test(blkTail.slice(lastTopStmt))) continue;
-        const ty = h143r06DeclType(code, b[0], b[1], pos, src);
+        const ty = lookupPrecedingDeclType(code, b[0], b[1], pos, src);
         if (ty !== 'String') continue;
         edits.push([pos, stmtEnd, `${ind}let ${mutKw}${dst}: String = ${src};`]);
     }
@@ -15051,7 +15051,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h145r05AsyncAndGetArgScalars(content: string): string {
+function borrowAsyncAndGetArgScalars(content: string): string {
     if (!content.includes('.clone()')) return content;
     const code = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(code);
@@ -15108,7 +15108,7 @@ function h145r05AsyncAndGetArgScalars(content: string): string {
                     local.push([abs, abs + v.length + 6, `${v}.chars().count()`]);
                 } else if (after.startsWith('.to_string()')) {
                     continue;
-                } else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) {
+                } else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) {
                     continue;
                 } else if (/\bself\.parse_to_numeric\($/.test(pre) && after.startsWith(')')) {
                     continue;
@@ -15158,7 +15158,7 @@ function h145r05AsyncAndGetArgScalars(content: string): string {
                 local.push([abs, abs + v.length + 15, `${v}.is_none()`]);
             } else if (/^ != Value::Null(?![\w:(])/.test(after)) {
                 local.push([abs, abs + v.length + 15, `${v}.is_some()`]);
-            } else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) {
+            } else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) {
                 local.push([abs, abs + v.length, isOptStr ? `${v}.unwrap_or("null")` : `Value::from(${v})`]);
             } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
                 local.push([abs, abs + v.length, `Value::from(${v})`]);
@@ -15234,7 +15234,7 @@ function h145r05AsyncAndGetArgScalars(content: string): string {
                 local.push([abs, abs + v.length + 15, 'false']);
             } else if (isStr && /^ != Value::Null(?![\w:(])/.test(after)) {
                 local.push([abs, abs + v.length + 15, 'true']);
-            } else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) {
+            } else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) {
                 if (isOptStr) local.push([abs, abs + v.length, `${v}.unwrap_or("null")`]);
                 else if (isI64) local.push([abs, abs + v.length, `Value::from(${v})`]);
             } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
@@ -15251,7 +15251,7 @@ function h145r05AsyncAndGetArgScalars(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h145r05BorrowCopiedStringLocals(content: string): string {
+function borrowCopiedStringLocals(content: string): string {
     if (!content.includes('.clone()')) return content;
     const code = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(code);
@@ -15263,7 +15263,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
         const [fnStart, fnOpen, fnClose] = b;
-        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        const blkOpen = findEnclosingBlockOpen(code, pos, fnOpen);
         const blkClose = blkOpen > fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
         if (blkClose <= stmtEnd || blkClose > fnClose) continue;
         const rest = code.slice(stmtEnd, blkClose);
@@ -15277,15 +15277,15 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const optClone = /^([A-Za-z_]\w*)\.clone\(\)$/.exec(rhsM);
             if (optClone !== null) {
                 const s = optClone[1];
-                if (!h145r05IsTargetLocal(s)) return { ok: false, rep: '', hasTargetClone: false };
-                if (h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
+                if (!isScalarFieldTargetLocal(s)) return { ok: false, rep: '', hasTargetClone: false };
+                if (lookupPrecedingDeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
                 sources.set(s, 'Option<String>');
                 return { ok: true, rep: `${s}.as_deref()`, hasTargetClone: true };
             }
             const bareOpt = /^([A-Za-z_]\w*)$/.exec(rhsM);
             if (bareOpt !== null && bareOpt[1] !== dst) {
                 const s = bareOpt[1];
-                if (h143r06DeclType(code, fnStart, fnOpen, usePos, s) === 'Option<String>') {
+                if (lookupPrecedingDeclType(code, fnStart, fnOpen, usePos, s) === 'Option<String>') {
                     sources.set(s, 'Option<String>');
                     return { ok: true, rep: `${s}.as_deref()`, hasTargetClone: false };
                 }
@@ -15293,15 +15293,15 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const strClone = /^Some\(([A-Za-z_]\w*)\.clone\(\)\)$/.exec(rhsM);
             if (strClone !== null) {
                 const s = strClone[1];
-                if (!h145r05IsTargetLocal(s)) return { ok: false, rep: '', hasTargetClone: false };
-                if (h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'String') return { ok: false, rep: '', hasTargetClone: false };
+                if (!isScalarFieldTargetLocal(s)) return { ok: false, rep: '', hasTargetClone: false };
+                if (lookupPrecedingDeclType(code, fnStart, fnOpen, usePos, s) !== 'String') return { ok: false, rep: '', hasTargetClone: false };
                 sources.set(s, 'String');
                 return { ok: true, rep: `Some(${s}.as_str())`, hasTargetClone: true };
             }
             const ternNoneL = /^\(if ([^\n;]+) \{ None \} else \{ ([A-Za-z_]\w*)\.clone\(\) \}\)$/.exec(rhsM);
             if (ternNoneL !== null && vecPushBalanced(ternNoneL[1])) {
                 const s = ternNoneL[2];
-                if (!h145r05IsTargetLocal(s) || h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
+                if (!isScalarFieldTargetLocal(s) || lookupPrecedingDeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
                 const condR = rhsR.slice(4, rhsR.indexOf(' { None }'));
                 sources.set(s, 'Option<String>');
                 return { ok: true, rep: `(if ${condR} { None } else { ${s}.as_deref() })`, hasTargetClone: true };
@@ -15309,7 +15309,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const ternNoneR = /^\(if ([^\n;]+) \{ ([A-Za-z_]\w*)\.clone\(\) \} else \{ None \}\)$/.exec(rhsM);
             if (ternNoneR !== null && vecPushBalanced(ternNoneR[1])) {
                 const s = ternNoneR[2];
-                if (!h145r05IsTargetLocal(s) || h143r06DeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
+                if (!isScalarFieldTargetLocal(s) || lookupPrecedingDeclType(code, fnStart, fnOpen, usePos, s) !== 'Option<String>') return { ok: false, rep: '', hasTargetClone: false };
                 const condR = rhsR.slice(4, rhsR.indexOf(` { ${s}.clone() }`));
                 sources.set(s, 'Option<String>');
                 return { ok: true, rep: `(if ${condR} { ${s}.as_deref() } else { None })`, hasTargetClone: true };
@@ -15395,14 +15395,14 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             const sDeclM = [...beforeDecl.matchAll(new RegExp(`\\blet (?:mut )?${s}\\b`, 'g'))].pop();
             if (sDeclM !== undefined) {
                 const sDeclAbs = fnOpen + (sDeclM.index as number);
-                const sBlkOpen = h144r05EnclosingBlockOpen(code, sDeclAbs, fnOpen);
+                const sBlkOpen = findEnclosingBlockOpen(code, sDeclAbs, fnOpen);
                 if (sBlkOpen > blkOpen) { srcOk = false; break; }
             } else {
                 const afterPos = code.slice(pos, stmtEnd + lastDstUse);
                 const laterDecl = new RegExp(`\\blet (?:mut )?${s}\\b`).exec(afterPos);
                 if (laterDecl !== null) {
                     const sDeclAbs = pos + laterDecl.index;
-                    const sBlkOpen = h144r05EnclosingBlockOpen(code, sDeclAbs, fnOpen);
+                    const sBlkOpen = findEnclosingBlockOpen(code, sDeclAbs, fnOpen);
                     if (sBlkOpen > blkOpen) { srcOk = false; break; }
                 }
             }
@@ -15431,7 +15431,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
                     }
                     continue;
                 }
-                if (h143r06InFormatArg(liveSlice, sIdx) && /^\s*[,)]/.test(sAfter)) continue;
+                if (isInsideFormatArg(liveSlice, sIdx) && /^\s*[,)]/.test(sAfter)) continue;
                 srcOk = false; break;
             }
             if (!srcOk) break;
@@ -15449,8 +15449,8 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
         const [fnStart, fnOpen, fnClose] = b;
-        if (h143r06DeclType(code, fnStart, fnOpen, pos, src) !== 'String') continue;
-        const blkOpen = h144r05EnclosingBlockOpen(code, pos, fnOpen);
+        if (lookupPrecedingDeclType(code, fnStart, fnOpen, pos, src) !== 'String') continue;
+        const blkOpen = findEnclosingBlockOpen(code, pos, fnOpen);
         const blkClose = blkOpen > fnOpen ? balancedCloseIndex(code, blkOpen + 1) : fnClose;
         if (blkClose <= stmtEnd || blkClose > fnClose) continue;
         const rest = code.slice(stmtEnd, blkClose);
@@ -15464,7 +15464,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
             if (/&mut\s*$/.test(pre) || (/^\s*=(?!=)/.test(after) && !/[!<>=&|]\s*$/.test(pre))) { ok = false; break; }
             if (after.startsWith('.as_str()')) localEdits.push([abs, abs + dst.length + 9, dst]);
             else if (pre.endsWith('Value::from(') && after.startsWith(')')) continue;
-            else if (h143r06InFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
+            else if (isInsideFormatArg(rest, idx) && /^\s*[,)]/.test(after)) continue;
             else if (/^\s*[=!]=\s*"/.test(content.slice(abs + dst.length, abs + dst.length + 16))) continue;
             else { ok = false; break; }
         }
@@ -15482,7 +15482,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h145r05PaginationMethodTyping(content: string): string {
+function narrowPaginationMethodParams(content: string): string {
     const pagNames = 'fetch_paginated_call_dynamic|fetch_paginated_call_cursor|fetch_paginated_call_incremental|safe_deterministic_call';
     if (!new RegExp(`\\b(?:${pagNames})\\(`).test(content)) return content;
     const code = rustMaskCode(content, 5);
@@ -15510,7 +15510,7 @@ function h145r05PaginationMethodTyping(content: string): string {
                 } else { ok = false; break; }
             } else if (after.startsWith('.as_str()')) {
                 local.push([abs, abs + 15, 'Some(method)']);
-            } else if (h143r06InFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
+            } else if (isInsideFormatArg(body, idx) && /^\s*[,)]/.test(after)) {
                 continue;
             } else if (/(?:[([,={]|\breturn\s)\s*$/.test(pre) && /^\s*[,);\]}]/.test(after)) {
                 local.push([abs, abs + 6, 'Value::from(method)']);
@@ -15526,41 +15526,41 @@ function h145r05PaginationMethodTyping(content: string): string {
         .replace(new RegExp(`(\\bself\\.(?:${pagNames})\\()args\\.get\\(0\\)\\.cloned\\(\\)\\.unwrap_or\\(crate::Value::Null\\),`, 'g'), '$1args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),');
     return content;
 }
-function h145r05ReduceScalarFieldClones(content: string): string {
-    content = h145r05SelfScalarFields(content);
-    content = h145r05MarketAndClientFieldClones(content);
-    content = h145r05SimpleScalarBorrowsAndHoists(content);
-    content = h145r05AsyncAndGetArgScalars(content);
-    content = h145r05BorrowCopiedStringLocals(content);
-    content = h145r05PaginationMethodTyping(content);
+function reduceScalarFieldClones(content: string): string {
+    content = borrowSelfScalarFields(content);
+    content = reduceMarketAndClientFieldClones(content);
+    content = applySimpleScalarBorrowsAndHoists(content);
+    content = borrowAsyncAndGetArgScalars(content);
+    content = borrowCopiedStringLocals(content);
+    content = narrowPaginationMethodParams(content);
     return content;
 }
-function h145r05SelfTest(): string[] {
+function reduceScalarFieldClonesSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const sfIn = '    fn f(&self) {\n        let a = self.decimal_to_precision(&p, Value::Int(1), prec, &[self.precisionMode.clone(), self.paddingMode.clone()]);\n        let b = self.encode(self.password.clone());\n        m.insert("passphrase".to_string(), self.password.clone());\n        m.insert("hostname".to_string(), self.hostname.clone());\n    }\n';
-    const sfOut = h145r05SelfScalarFields(sfIn);
+    const sfOut = borrowSelfScalarFields(sfIn);
     ok(!sfOut.includes('.clone()') && sfOut.includes('Value::from(self.precisionMode.as_i64())') && sfOut.includes('Value::from(self.paddingMode.as_i64())') && sfOut.includes('self.encode(&self.password)') && sfOut.includes('Value::from(self.password.as_str())') && sfOut.includes('Value::from(self.hostname.as_str())'), 'selfScalarFields');
     const mfIn = '    fn f(&self, market: &crate::types::Market, client: &crate::pro::ws_client::ClientHandle) {\n        if (Value::from((market).market_type.clone()).as_str() == Some("swap")) {}\n        let x = Value::from((market).market_type.clone());\n        if let (Value::Dict(__d), Value::Str(__k)) = (&mut self.clients, &(client).url.clone()) {}\n    }\n    fn g(&self) {\n        let mut symbolResolved: Option<String> = None;\n        if cond {\n            let mut market: crate::types::Market = self.market("BTC/USDT").unwrap();\n            symbolResolved = Some((market).symbol.clone());\n            let h = format!("{}", Value::from((market).symbol.as_str()));\n        }\n    }\n';
-    const mfOut = h145r05MarketAndClientFieldClones(mfIn);
+    const mfOut = reduceMarketAndClientFieldClones(mfIn);
     ok(!mfOut.includes('.clone()') && mfOut.includes('Some((market).market_type.as_str())') && mfOut.includes('Value::from((market).market_type.as_str())') && mfOut.includes('&(client).url)') && mfOut.includes('symbolResolved = Some((market).symbol);') && mfOut.includes('Value::from(symbolResolved.as_deref())'), 'marketAndClientFieldClones');
     const saIn = '    fn f(&self) {\n        amount = (if (p.as_deref() == Some("Pay")) { neg(&amount) } else { amount.clone() });\n        let r = self.build(messageHash.clone().as_str());\n        m.insert("timestamp".to_string(), timestamp.clone());\n        m.insert("datetime".to_string(), self.iso8601(timestamp));\n    }\n';
-    const saOut = h145r05SimpleScalarBorrowsAndHoists(saIn);
+    const saOut = applySimpleScalarBorrowsAndHoists(saIn);
     ok(!saOut.includes('.clone()') && saOut.includes('if (p.as_deref() == Some("Pay")) { amount = neg(&amount); }') && saOut.includes('messageHash.as_str()') && saOut.includes('let __dt = self.iso8601(&timestamp);'), 'simpleScalarBorrowsAndHoists');
     const gaIn = '    pub async fn f(&mut self, optional_args: &[&Value]) -> Value {\n        let since = get_arg(optional_args, 1, Value::Null);\n        if (since != Value::Null) { req.insert("startTime".into(), since.clone()); }\n        return Value::Null;\n    }\n';
-    const gaOut = h145r05AsyncAndGetArgScalars(gaIn);
+    const gaOut = borrowAsyncAndGetArgScalars(gaIn);
     ok(!gaOut.includes('since.clone()') && gaOut.includes('let since: Option<i64> = optional_args.get(1).and_then(|__v| __v.as_i64());') && gaOut.includes('since.is_some()'), 'asyncAndGetArgScalars');
     const brIn = '    fn f(&self) {\n        let triggerPrice: Option<String> = self.safe_string_k_opt(&o, "tp", &[]);\n        let mut stopLossPrice: Option<String> = None;\n        if cond { stopLossPrice = triggerPrice.clone(); }\n        m.insert("triggerPrice".to_string(), triggerPrice.map(Value::from).unwrap_or(Value::Null));\n        m.insert("stopLossPrice".to_string(), stopLossPrice.map(Value::from).unwrap_or(Value::Null));\n    }\n';
-    const brOut = h145r05BorrowCopiedStringLocals(brIn);
+    const brOut = borrowCopiedStringLocals(brIn);
     ok(!brOut.includes('.clone()') && brOut.includes('let mut stopLossPrice: Option<&str> = None;') && brOut.includes('stopLossPrice = triggerPrice.as_deref();') && brOut.includes('Value::from(triggerPrice.as_deref())') && brOut.includes('Value::from(stopLossPrice)'), 'borrowCopiedStringLocals');
     const pgIn = '    fn fetch_paginated_call_dynamic(&mut self, mut method: Value, optional_args: &[&Value]) -> Value {\n        let x = self.handle_option_integer_and_params(params, method.clone(), Value::Str("a".into()), &[]);\n        if (method.as_str() == Some("fetchOHLCV")) { return Value::Int(0); }\n        return Value::Null;\n    }\n    fn g(&mut self) { self.fetch_paginated_call_dynamic(Value::Str("fetchTrades".into()), &[]); }\n';
-    const pgOut = h145r05PaginationMethodTyping(pgIn);
+    const pgOut = narrowPaginationMethodParams(pgIn);
     ok(!pgOut.includes('method.clone()') && pgOut.includes('method: &str,') && pgOut.includes('method == "fetchOHLCV"') && pgOut.includes('self.fetch_paginated_call_dynamic("fetchTrades",'), 'paginationMethodTyping');
     const negIn = '    fn f(&self) {\n        let params: Option<String> = None;\n        let mut copy: Option<String> = params.clone();\n        m.insert("p".to_string(), copy.map(Value::from).unwrap_or(Value::Null));\n    }\n';
-    ok(h145r05BorrowCopiedStringLocals(negIn) === negIn, 'negative: H145-R06 receiver untouched');
+    ok(borrowCopiedStringLocals(negIn) === negIn, 'negative: H145-R06 receiver untouched');
     return problems;
 }
-function h145r06CrossFileSpecs(): Array<{ struct: string, fn: string, argIdx: number, kind: 'dict' | 'list' | 'market' }> {
+function crossFileContainerParamSpecs(): Array<{ struct: string, fn: string, argIdx: number, kind: 'dict' | 'list' | 'market' }> {
     return [
         { struct: 'Backpack', fn: 'handle_stock_params', argIdx: 1, kind: 'dict' },
         { struct: 'Backpack', fn: 'stock_data_request', argIdx: 1, kind: 'dict' },
@@ -15580,7 +15580,7 @@ function h145r06CrossFileSpecs(): Array<{ struct: string, fn: string, argIdx: nu
         { struct: 'Pacifica', fn: 'handle_origin_and_single_address', argIdx: 1, kind: 'dict' },
     ];
 }
-function h145r06InLoopOrClosureSince(masked: string, declEnd: number, usePos: number): boolean {
+function isInLoopOrClosureSince(masked: string, declEnd: number, usePos: number): boolean {
     const slice = masked.slice(declEnd, usePos);
     const stack: number[] = [];
     for (let j = 0; j < slice.length; j++) {
@@ -15593,16 +15593,16 @@ function h145r06InLoopOrClosureSince(masked: string, declEnd: number, usePos: nu
         return /\b(?:loop|while|for)\b|(?<!\|)\|(?!\|)/.test(head);
     });
 }
-function h145r06DeclPos(masked: string, fnStart: number, fnOpen: number, pos: number, v: string): number {
+function findLocalDeclPosition(masked: string, fnStart: number, fnOpen: number, pos: number, v: string): number {
     const body = masked.slice(fnOpen + 1, pos);
     const re = new RegExp(`\\blet (?:mut )?(?:${v}\\b|\\([^)]*\\b${v}\\b[^)]*\\))`, 'g');
     let last = -1, m: RegExpExecArray | null;
     while ((m = re.exec(body)) !== null) last = fnOpen + 1 + m.index + m[0].length;
     return last >= 0 ? last : fnOpen + 1;
 }
-function h145r06LookupLocalType(masked: string, fnStart: number, fnOpen: number, pos: number, v: string): string | undefined {
+function lookupLocalTypeBeforePos(masked: string, fnStart: number, fnOpen: number, pos: number, v: string): string | undefined {
     if (v === 'self') return undefined;
-    const t = h143r06DeclType(masked, fnStart, fnOpen, pos, v);
+    const t = lookupPrecedingDeclType(masked, fnStart, fnOpen, pos, v);
     if (t !== undefined) return t;
     const body = masked.slice(fnOpen + 1, pos);
     const tup = [...body.matchAll(new RegExp(`\\blet \\((?:mut )?${v},\s*\w+\\):\s*\\(([^,)]+),`, 'g'))];
@@ -15615,9 +15615,9 @@ function h145r06LookupLocalType(masked: string, fnStart: number, fnOpen: number,
     if (/^(?:self\.safe_(?:dict|list|value)|self\.deep_extend|self\.extend|self\.omit|Value::|get_arg\()/.test(rhs)) return 'Value';
     return undefined;
 }
-function h145r06DropBodyPlan(content: string, masked: string, bindStart: number, bodyStart: number, bodyEnd: number, name: string, ptype: string): { ok: boolean, edits: H143R05Edit[], cloneDelta: number } {
+function planTightenedParamBodyEdits(content: string, masked: string, bindStart: number, bodyStart: number, bodyEnd: number, name: string, ptype: string): { ok: boolean, edits: TextSpanEdit[], cloneDelta: number } {
     if (ptype !== 'Option<&crate::types::Market>') {
-        const base = h144r03DropBodyPlan(content, masked, bindStart, bodyStart, bodyEnd, name, ptype);
+        const base = planBorrowedParamBodyEdits(content, masked, bindStart, bodyStart, bodyEnd, name, ptype);
         if (base.ok) return base;
     }
     const isDict = ptype === 'Option<&crate::value::Dict>';
@@ -15629,9 +15629,9 @@ function h145r06DropBodyPlan(content: string, masked: string, bindStart: number,
     const bodyMFull = masked.slice(bodyStart, bodyEnd);
     const bodyRFull = content.slice(bodyStart, bodyEnd);
     let scanEnd = bodyEnd;
-    const local: H143R05Edit[] = [];
+    const local: TextSpanEdit[] = [];
     if (isDict || isList) {
-        const sh = h144r03FindViewShadow(bodyRFull, bodyMFull, name, isDict ? 'dict' : 'list');
+        const sh = findContainerViewShadow(bodyRFull, bodyMFull, name, isDict ? 'dict' : 'list');
         if (sh !== null) {
             scanEnd = bodyStart + sh.shadowStart;
             local.push({ start: bodyStart + sh.methodStart, end: bodyStart + sh.methodEnd, text: sh.repl });
@@ -15639,7 +15639,7 @@ function h145r06DropBodyPlan(content: string, masked: string, bindStart: number,
     }
     const bodyM = masked.slice(bodyStart, scanEnd);
     const bodyR = content.slice(bodyStart, scanEnd);
-    if (h144r03HasShadow(bodyM, name)) return { ok: false, edits: [], cloneDelta: 0 };
+    if (bodyHasBoundShadow(bodyM, name)) return { ok: false, edits: [], cloneDelta: 0 };
     const toVal = isList ? `${name}.map_or(Value::Null, Value::from)` : `Value::from(${name})`;
     const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
     let cloneDelta = 0;
@@ -15744,29 +15744,29 @@ function h145r06DropBodyPlan(content: string, masked: string, bindStart: number,
     }
     return { ok: true, edits: [{ start: bindStart, end: bodyStart, text: '' }, ...local], cloneDelta };
 }
-function h145r06ConvertCallArg(content: string, masked: string, fnStart: number, fnOpen: number, callPos: number, arg: string, otherArgs: string, kind: 'dict' | 'list' | 'market' | 'opt_str' | 'opt_i64', takesMutSelf: boolean): { ok: boolean, text: string, cloneDelta: number, proven: boolean } {
+function convertTightenedCallArg(content: string, masked: string, fnStart: number, fnOpen: number, callPos: number, arg: string, otherArgs: string, kind: 'dict' | 'list' | 'market' | 'opt_str' | 'opt_i64', takesMutSelf: boolean): { ok: boolean, text: string, cloneDelta: number, proven: boolean } {
     const a = arg.trim();
     if (kind === 'dict' || kind === 'list') {
-        const base = h144r03ConvertCallArg(content, masked, fnStart, fnOpen, callPos, a, otherArgs, kind, takesMutSelf);
+        const base = convertBorrowedVenueCallArg(content, masked, fnStart, fnOpen, callPos, a, otherArgs, kind, takesMutSelf);
         if (base.ok) return base;
         const T = kind === 'dict' ? 'Dict' : 'List';
         const borrowedElsewhere = (v: string): boolean => new RegExp(`\\b${v}\\b`).test(otherArgs);
         const mMapOr = /^([A-Za-z_]\w*)\.map_or\(Value::Null, Value::(Dict|Arr)\)$/.exec(a);
         if (mMapOr && ((kind === 'dict' && mMapOr[2] === 'Dict') || (kind === 'list' && mMapOr[2] === 'Arr'))) {
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, mMapOr[1]);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, mMapOr[1]);
             if (ty === `Option<crate::value::${T}>` && !borrowedElsewhere(mMapOr[1])) {
                 return { ok: true, text: `${mMapOr[1]}.as_ref()`, cloneDelta: 0, proven: true };
             }
         }
         if (kind === 'dict' && /^Value::Dict\(std::sync::Arc::clone\(([A-Za-z_]\w*)\)\)$/.test(a)) {
             const v = /^Value::Dict\(std::sync::Arc::clone\(([A-Za-z_]\w*)\)\)$/.exec(a)![1];
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, v);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, v);
             if (ty === '&crate::value::Dict') return { ok: true, text: `Some(${v})`, cloneDelta: 0, proven: true };
             if (ty === 'crate::value::Dict' && !borrowedElsewhere(v)) return { ok: true, text: `Some(&${v})`, cloneDelta: 0, proven: true };
         }
         const mRef = /^&([A-Za-z_]\w*)$/.exec(a);
         if (mRef && !takesMutSelf) {
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, mRef[1]);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, mRef[1]);
             if (ty === `crate::value::${T}`) return { ok: true, text: `Some(&${mRef[1]})`, cloneDelta: 0, proven: true };
             if (ty === `Option<crate::value::${T}>`) return { ok: true, text: `${mRef[1]}.as_ref()`, cloneDelta: 0, proven: true };
         }
@@ -15774,7 +15774,7 @@ function h145r06ConvertCallArg(content: string, masked: string, fnStart: number,
             return { ok: true, text: `Some(&std::sync::Arc::new(${a.slice('Value::from('.length, -1)}))`, cloneDelta: 0, proven: true };
         }
         if (/^__ws_arg_\d+$/.test(a)) {
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, a);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, a);
             if (ty === `crate::value::${T}`) return { ok: true, text: `Some(&${a})`, cloneDelta: 0, proven: true };
             if (ty === 'Value') return { ok: true, text: `<crate::value::${T} as crate::value::EndpointBody>::from_body(${a}).as_ref()`, cloneDelta: 0, proven: false };
         }
@@ -15784,12 +15784,12 @@ function h145r06ConvertCallArg(content: string, masked: string, fnStart: number,
         if (a === 'Value::Null') return { ok: true, text: 'None', cloneDelta: 0, proven: false };
         const mRaw = /^\(([A-Za-z_]\w*)\)\.raw(\.clone\(\))?$/.exec(a);
         if (mRaw) {
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, mRaw[1]);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, mRaw[1]);
             if (ty === 'crate::types::Market') return { ok: true, text: `Some(&${mRaw[1]})`, cloneDelta: mRaw[2] ? -1 : 0, proven: true };
         }
         const mVf = /^(?:crate::)?Value::from\(([A-Za-z_]\w*)\.as_ref\(\)\)$/.exec(a);
         if (mVf) {
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, mVf[1]);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, mVf[1]);
             if (ty === 'Option<crate::types::Market>') return { ok: true, text: `${mVf[1]}.as_ref()`, cloneDelta: 0, proven: true };
         }
         return { ok: false, text: '', cloneDelta: 0, proven: false };
@@ -15797,7 +15797,7 @@ function h145r06ConvertCallArg(content: string, masked: string, fnStart: number,
     if (kind === 'opt_str') {
         if (a === 'Value::Null') return { ok: true, text: 'None', cloneDelta: 0, proven: false };
         const mMap = /^([A-Za-z_]\w*)\.map\(Value::from\)\.unwrap_or\(Value::Null\)$/.exec(a);
-        if (mMap && h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, mMap[1]) === 'Option<String>') {
+        if (mMap && lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, mMap[1]) === 'Option<String>') {
             return { ok: true, text: `${mMap[1]}.as_deref()`, cloneDelta: 0, proven: true };
         }
         return { ok: false, text: '', cloneDelta: 0, proven: false };
@@ -15806,7 +15806,7 @@ function h145r06ConvertCallArg(content: string, masked: string, fnStart: number,
         if (a === 'Value::Null') return { ok: true, text: 'None', cloneDelta: 0, proven: false };
         const mVf = /^Value::from\(([A-Za-z_]\w*)\)$/.exec(a);
         if (mVf) {
-            const ty = h145r06LookupLocalType(masked, fnStart, fnOpen, callPos, mVf[1]);
+            const ty = lookupLocalTypeBeforePos(masked, fnStart, fnOpen, callPos, mVf[1]);
             if (ty === 'i64') return { ok: true, text: `Some(${mVf[1]})`, cloneDelta: 0, proven: true };
             if (ty === 'Option<i64>') return { ok: true, text: mVf[1], cloneDelta: 0, proven: true };
         }
@@ -15814,7 +15814,7 @@ function h145r06ConvertCallArg(content: string, masked: string, fnStart: number,
     }
     return { ok: false, text: '', cloneDelta: 0, proven: false };
 }
-function h145r06DispatchArgExpr(argTrim: string, kind: 'dict' | 'list' | 'market' | 'opt_str' | 'opt_i64'): string {
+function formatDispatchArgExpr(argTrim: string, kind: 'dict' | 'list' | 'market' | 'opt_str' | 'opt_i64'): string {
     if (kind === 'dict') return `<crate::value::Dict as crate::value::EndpointBody>::from_body(${argTrim}).as_ref()`;
     if (kind === 'list') return `<crate::value::List as crate::value::EndpointBody>::from_body(${argTrim}).as_ref()`;
     if (kind === 'market') return `<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(${argTrim}).as_ref()`;
@@ -15823,21 +15823,21 @@ function h145r06DispatchArgExpr(argTrim: string, kind: 'dict' | 'list' | 'market
     if (kind === 'opt_str') return `args.get(${idx}).and_then(crate::Value::as_text).as_deref()`;
     return `args.get(${idx}).and_then(crate::Value::as_i64)`;
 }
-function h145r06TargetRustType(kind: 'dict' | 'list' | 'market' | 'opt_str' | 'opt_i64'): string {
+function targetContainerRustType(kind: 'dict' | 'list' | 'market' | 'opt_str' | 'opt_i64'): string {
     if (kind === 'dict') return 'Option<&crate::value::Dict>';
     if (kind === 'list') return 'Option<&crate::value::List>';
     if (kind === 'market') return 'Option<&crate::types::Market>';
     if (kind === 'opt_str') return 'Option<&str>';
     return 'Option<i64>';
 }
-function h145r06TightenVenueIntoParams(content: string): string {
+function tightenVenueIntoParams(content: string): string {
     if (!content.includes('use crate::Value;')) return content;
     if (content.includes('pub trait ExchangeBase') || content.includes('pub trait PredictionExchange') || !content.includes('pub struct ')) return content;
     const structM = /pub struct ([A-Za-z_]\w*)\s*\{/.exec(content);
     const structName = structM ? structM[1] : '';
     const parentM = /pub parent: crate::exchanges::[a-z0-9_]+::([A-Za-z_]\w*),/.exec(content);
     const parentStruct = parentM ? parentM[1] : '';
-    const crossSpecs = h145r06CrossFileSpecs();
+    const crossSpecs = crossFileContainerParamSpecs();
     const singleScalarSpecs: Array<{ struct: string, isPro: boolean, fn: string, argIdx: number, kind: 'market' | 'opt_str' | 'opt_i64' }> = [
         { struct: 'Aster', isPro: false, fn: 'sign_withdraw_payload', argIdx: 1, kind: 'opt_str' },
         { struct: 'Hyperliquid', isPro: false, fn: 'sign_l1_action', argIdx: 1, kind: 'opt_i64' },
@@ -15850,7 +15850,7 @@ function h145r06TightenVenueIntoParams(content: string): string {
             const masked = rustMaskCode(content, 5);
             const fnStarts = rustFnStarts(masked);
             const fnBounds = (pos: number): [number, number] | undefined => rustFnOpenAt(masked, fnStarts, pos);
-            const edits: H143R05Edit[] = [];
+            const edits: TextSpanEdit[] = [];
             for (const sp of specs) {
                 const callRe = new RegExp(`(?<![\\w.:])self\\.parent\\.${sp.fn}\\(`, 'g');
                 let cm: RegExpExecArray | null;
@@ -15858,20 +15858,20 @@ function h145r06TightenVenueIntoParams(content: string): string {
                     const open = cm.index + cm[0].length - 1;
                     const close = closeSingleDelim(masked, open, 40, 41, false, true);
                     if (close < 0) continue;
-                    const rawArgs = h144r03SplitArgs(content.slice(open + 1, close));
+                    const rawArgs = splitRustArgSpans(content.slice(open + 1, close));
                     if (sp.argIdx >= rawArgs.length) continue;
                     const ca = rawArgs[sp.argIdx];
                     const b = fnBounds(cm.index);
                     if (!b) continue;
                     const otherArgs = rawArgs.filter((_, i) => i !== sp.argIdx).map(x => x.text).join(',');
-                    const conv = h145r06ConvertCallArg(content, masked, b[0], b[1], cm.index, ca.text.trim(), otherArgs, sp.kind, false);
+                    const conv = convertTightenedCallArg(content, masked, b[0], b[1], cm.index, ca.text.trim(), otherArgs, sp.kind, false);
                     if (!conv.ok) continue;
                     const lead = ca.text.slice(0, ca.text.length - ca.text.trimStart().length);
                     edits.push({ start: open + 1 + ca.start, end: open + 1 + ca.end, text: lead + conv.text });
                 }
             }
-            if (edits.length > 0 && h144r03NoNewLong400(content, edits)) {
-                content = h143r05ApplyEdits(content, edits);
+            if (edits.length > 0 && editsAvoidLongLines(content, edits)) {
+                content = applyTextSpanEdits(content, edits);
             }
         }
     }
@@ -15882,13 +15882,13 @@ function h145r06TightenVenueIntoParams(content: string): string {
         const masked = rustMaskCode(content, 5);
         const fnStarts = rustFnStarts(masked);
         const fnBounds = (pos: number): [number, number] | undefined => rustFnOpenAt(masked, fnStarts, pos);
-        const allEdits: H143R05Edit[] = [];
+        const allEdits: TextSpanEdit[] = [];
         const claimed: Array<[number, number]> = [];
-        const claim = (edits: H143R05Edit[]): boolean => {
+        const claim = (edits: TextSpanEdit[]): boolean => {
             for (const e of edits) { if (claimed.some(([a, b]) => e.start < b && e.end > a)) return false; }
             const touchedLines = new Set(edits.map(e => content.lastIndexOf('\n', e.start) + 1));
             const lineEdits = [...allEdits.filter(e => touchedLines.has(content.lastIndexOf('\n', e.start) + 1)), ...edits];
-            if (!h144r03NoNewLong400(content, lineEdits)) return false;
+            if (!editsAvoidLongLines(content, lineEdits)) return false;
             for (const e of edits) { claimed.push([e.start, e.end]); allEdits.push(e); }
             return true;
         };
@@ -15900,14 +15900,14 @@ function h145r06TightenVenueIntoParams(content: string): string {
             if (skipFns.has(fname)) continue;
             if (retPart.includes('&')) continue;
             const crossMatch = !isProFile && !isPredictionFile ? crossSpecs.filter(sp => sp.struct === structName && sp.fn === fname) : [];
-            if (crossMatch.length === 0 && H144R03_CROSS_FILE_FNS.has(fname)) continue;
+            if (crossMatch.length === 0 && BORROWED_VENUE_CROSS_FILE_FNS.has(fname)) continue;
             if (crossMatch.length === 0 && fname === 'parse_balance_list' && PRO_BALANCE_LIST_STRUCTS.has(structName)) continue;
             if (new RegExp(`(?:Self::|parent\\.)${fname}\\(`).test(masked)) continue;
             const takesMutSelf = paramsStr.trimStart().startsWith('&mut self');
             const brace = dm.index + dm[0].length - 2;
-            const bodyEnd = h143r05ScopeEnd(masked, brace + 1);
+            const bodyEnd = findMaskedScopeEnd(masked, brace + 1);
             const paramsOffset = dm.index + dm[0].indexOf('(') + 1;
-            const params = h144r03SplitParams(paramsStr);
+            const params = splitRustParamSpans(paramsStr);
             const calls: Array<{ pos: number, open: number, close: number, isDispatch: boolean, args: Array<{ text: string, start: number, end: number }> }> = [];
             const callRe = new RegExp(`(?<![\\w.:])self\\.${fname}\\(`, 'g');
             let cm: RegExpExecArray | null, badCall = false;
@@ -15919,7 +15919,7 @@ function h145r06TightenVenueIntoParams(content: string): string {
                 const le = content.indexOf('\n', cm.index);
                 const line = content.slice(ls, le < 0 ? content.length : le);
                 const isDispatch = line.includes(`"${fname}" =>`);
-                const rawArgs = h144r03SplitArgs(content.slice(open + 1, close));
+                const rawArgs = splitRustArgSpans(content.slice(open + 1, close));
                 calls.push({ pos: cm.index, open, close, isDispatch, args: rawArgs.map(a => ({ text: a.text, start: open + 1 + a.start, end: open + 1 + a.end })) });
             }
             if (badCall) continue;
@@ -15955,17 +15955,17 @@ function h145r06TightenVenueIntoParams(content: string): string {
                     kinds = dOps ? ['dict'] : aOps ? ['list'] : ['dict', 'list'];
                 }
                 for (const kind of kinds) {
-                    const targetType = h145r06TargetRustType(kind);
-                    const bodyPlan = h145r06DropBodyPlan(content, masked, bindStart, bodyStart, bodyEnd, pname, targetType);
+                    const targetType = targetContainerRustType(kind);
+                    const bodyPlan = planTightenedParamBodyEdits(content, masked, bindStart, bodyStart, bodyEnd, pname, targetType);
                     if (!bodyPlan.ok) continue;
-                    const callEdits: H143R05Edit[] = [];
+                    const callEdits: TextSpanEdit[] = [];
                     let callOk = true, totalCloneDelta = bodyPlan.cloneDelta, provenCallers = 0, unprovenCallers = 0, nonDispatch = 0;
                     for (const c of calls) {
                         if (argIdx >= c.args.length) { callOk = false; break; }
                         const ca = c.args[argIdx];
                         const argTrim = ca.text.trim();
                         if (c.isDispatch) {
-                            const repl = h145r06DispatchArgExpr(argTrim, kind);
+                            const repl = formatDispatchArgExpr(argTrim, kind);
                             const ls = content.lastIndexOf('\n', ca.start) + 1;
                             const le = content.indexOf('\n', ca.end);
                             const lineLen = (le < 0 ? content.length : le) - ls;
@@ -15980,7 +15980,7 @@ function h145r06TightenVenueIntoParams(content: string): string {
                         const b = fnBounds(c.pos);
                         if (!b) { callOk = false; break; }
                         const otherArgs = c.args.filter((_, i) => i !== argIdx).map(x => x.text).join(',');
-                        const conv = h145r06ConvertCallArg(content, masked, b[0], b[1], c.pos, argTrim, otherArgs, kind, takesMutSelf);
+                        const conv = convertTightenedCallArg(content, masked, b[0], b[1], c.pos, argTrim, otherArgs, kind, takesMutSelf);
                         if (!conv.ok) { callOk = false; break; }
                         if (conv.proven) provenCallers++;
                         else if (argTrim !== 'Value::Null') unprovenCallers++;
@@ -15995,7 +15995,7 @@ function h145r06TightenVenueIntoParams(content: string): string {
                     }
                     const typeStart = paramsOffset + p.start + p.text.indexOf('impl Into<crate::Value>');
                     const typeEnd = typeStart + 'impl Into<crate::Value>'.length;
-                    const group: H143R05Edit[] = [
+                    const group: TextSpanEdit[] = [
                         { start: typeStart, end: typeEnd, text: targetType },
                         ...bodyPlan.edits,
                         ...callEdits,
@@ -16004,28 +16004,28 @@ function h145r06TightenVenueIntoParams(content: string): string {
                 }
             }
         }
-        const next = h143r05ApplyEdits(content, allEdits);
+        const next = applyTextSpanEdits(content, allEdits);
         if (next === content) break;
         content = next;
     }
     return content;
 }
-function h145r06DropSingleUseIntoLocals(content: string): string {
+function dropSingleUseIntoLocals(content: string): string {
     if (content.includes('let since: Value = since.into();')) {
         const deltaRe = /(pub async fn fetch_orders_with_method\(&mut self, method: &str, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, optional_args: &\[&Value\]\) -> Value \{\n)[ \t]*let since: Value = since\.into\(\);\n([\s\S]*?)if \(since != Value::Null\) \{\n([ \t]*)request\.insert\("start_time"\.into\(\), Value::from\(self\.number_to_string\(\(match \(&\(since\), &\(Value::Int\(1000\)\)\) \{[^\n]+\}\)\)\)\);\n([\s\S]*?)&\[&since, &Value::from\(limit\)\]/;
         content = content.replace(deltaRe, '$1$2if (since.is_some()) {\n$3request.insert("start_time".into(), Value::from(self.number_to_string(Value::from(since.map(|__x| __x * 1000)))));\n$4&[&Value::from(since), &Value::from(limit)]');
     }
     if (!content.includes('impl Into<crate::Value>') || !content.includes('.into();')) return content;
     const masked = rustMaskCode(content, 5);
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const declRe = /(?:^|\n)    pub (async )?fn ([A-Za-z_]\w*)\(([^\n)]+)\)([^\n{]*)\{\n/g;
     let dm: RegExpExecArray | null;
     while ((dm = declRe.exec(masked)) !== null) {
         const paramsStr = dm[3];
         if (!paramsStr.includes('impl Into<crate::Value>')) continue;
         const brace = dm.index + dm[0].length - 2;
-        const bodyEnd = h143r05ScopeEnd(masked, brace + 1);
-        for (const p of h144r03SplitParams(paramsStr)) {
+        const bodyEnd = findMaskedScopeEnd(masked, brace + 1);
+        for (const p of splitRustParamSpans(paramsStr)) {
             const pm = /^\s*([A-Za-z_]\w*):\s*impl Into<crate::Value>\s*$/.exec(p.text);
             if (!pm) continue;
             const name = pm[1];
@@ -16038,7 +16038,7 @@ function h145r06DropSingleUseIntoLocals(content: string): string {
             const bindStart = brace + 2 + bm.index;
             const bodyStart = bindStart + bm[0].length;
             const bodyM = masked.slice(bodyStart, bodyEnd);
-            if (h144r03HasShadow(bodyM, name)) continue;
+            if (bodyHasBoundShadow(bodyM, name)) continue;
             const uses = [...bodyM.matchAll(new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g'))];
             if (uses.length === 0) continue;
             const singleOk = uses.length === 1;
@@ -16058,7 +16058,7 @@ function h145r06DropSingleUseIntoLocals(content: string): string {
                 return stack.some(o => /\b(?:loop|while|for)\b|(?<!\|)\|(?!\|)/.test(bodyM.slice(bodyM.lastIndexOf('\n', o) + 1, o)));
             };
             if (uses.some(u => inLoopOrClosure(u.index as number))) continue;
-            const local: H143R05Edit[] = [];
+            const local: TextSpanEdit[] = [];
             let ok = true;
             for (const u of uses) {
                 const s = u.index as number, e = s + name.length, abs = bodyStart + s;
@@ -16075,13 +16075,13 @@ function h145r06DropSingleUseIntoLocals(content: string): string {
                 ok = false; break;
             }
             if (!ok) continue;
-            const group: H143R05Edit[] = [{ start: bindStart, end: bodyStart, text: '' }, ...local];
-            if (h144r03NoNewLong400(content, group)) allEdits.push(...group);
+            const group: TextSpanEdit[] = [{ start: bindStart, end: bodyStart, text: '' }, ...local];
+            if (editsAvoidLongLines(content, group)) allEdits.push(...group);
         }
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h145r06LendLoadOutcomes(content: string): string {
+function lendLoadOutcomesArgs(content: string): string {
     if (content.includes('load_outcomes')) {
         if (content.includes('pub trait PredictionBase')) {
             content = content.replace(
@@ -16112,7 +16112,7 @@ function h145r06LendLoadOutcomes(content: string): string {
     }
     return content;
 }
-function h145r06BorrowCaughtErrorAndRejectMoves(content: string): string {
+function borrowCaughtErrorAndRejectMoves(content: string): string {
     if (!/(?:\be|\berror)\.clone\(\)/.test(content)) return content;
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
@@ -16124,14 +16124,14 @@ function h145r06BorrowCaughtErrorAndRejectMoves(content: string): string {
         const name = m[1], pos = m.index + m[0].length - name.length - 9;
         const f = fnAt(pos);
         if (f === undefined) continue;
-        const ty = h143r06DeclType(masked, f[0], f[1], pos, name);
+        const ty = lookupPrecedingDeclType(masked, f[0], f[1], pos, name);
         if (ty === 'crate::error::CaughtError') {
             edits.push([pos, pos + name.length + 8, `&${name}`]);
             continue;
         }
-        if ((ty === 'crate::ExchangeError' || ty === 'Value') && h144r06OwnedDeclOk(masked, f[0], f[1], pos, name)) {
-            const declEnd = h145r06DeclPos(masked, f[0], f[1], pos, name);
-            if (h145r06InLoopOrClosureSince(masked, declEnd, pos)) continue;
+        if ((ty === 'crate::ExchangeError' || ty === 'Value') && isOwnedLocalDeclSafe(masked, f[0], f[1], pos, name)) {
+            const declEnd = findLocalDeclPosition(masked, f[0], f[1], pos, name);
+            if (isInLoopOrClosureSince(masked, declEnd, pos)) continue;
             const after = masked.slice(pos + name.length + 8, f[2]);
             if (!new RegExp(`(?<![\\w.])${name}\\b`).test(after)) {
                 edits.push([pos, pos + name.length + 8, name]);
@@ -16140,11 +16140,11 @@ function h145r06BorrowCaughtErrorAndRejectMoves(content: string): string {
     }
     return applySpanEdits(content, edits, true);
 }
-function h145r06HoistFromRawMarket(content: string): string {
+function hoistFromRawMarketFields(content: string): string {
     if (!content.includes('market.clone()')) return content;
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
-    const edits: H143R05Edit[] = [];
+    const edits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     for (let fi = 0; fi < fnStarts.length; fi++) {
         const fs = fnStarts[fi], open = masked.indexOf('{', fs);
@@ -16154,7 +16154,7 @@ function h145r06HoistFromRawMarket(content: string): string {
         const bodyM = masked.slice(open + 1, close);
         if (!bodyM.includes('market.clone()')) continue;
         const sig = masked.slice(fs, open);
-        if (/[(,]\s*market\s*:\s*Option<&crate::types::Market>/.test(sig) && !h144r03HasShadow(bodyM, 'market')) {
+        if (/[(,]\s*market\s*:\s*Option<&crate::types::Market>/.test(sig) && !bodyHasBoundShadow(bodyM, 'market')) {
             for (const cm of bodyM.matchAll(/(?<![\w.)\]])market\.clone\(\)/g)) {
                 const abs = open + 1 + (cm.index as number);
                 edits.push({ start: abs, end: abs + 14, text: 'market' });
@@ -16168,8 +16168,8 @@ function h145r06HoistFromRawMarket(content: string): string {
         if (getArgM === null && intoRawM === null && paramM === null) continue;
         const declEnd = getArgM !== null ? (getArgM.index as number) + getArgM[0].length : intoRawM !== null ? (intoRawM.index as number) + intoRawM[0].length : 0;
         const tailM = bodyM.slice(declEnd);
-        if (h144r03HasShadow(tailM, 'market')) continue;
-        const local: H143R05Edit[] = [];
+        if (bodyHasBoundShadow(tailM, 'market')) continue;
+        const local: TextSpanEdit[] = [];
         let ok = true;
         const fromRawPat = '<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref()';
         const useRe = /(?<![\w.:$])market(?![\w$])/g;
@@ -16212,7 +16212,7 @@ function h145r06HoistFromRawMarket(content: string): string {
             ok = false; break;
         }
         if (!ok || local.length === 0) continue;
-        const group: H143R05Edit[] = [];
+        const group: TextSpanEdit[] = [];
         if (getArgM !== null) {
             const absStart = open + 1 + (getArgM.index as number);
             group.push({ start: absStart, end: absStart + getArgM[0].length, text: `${getArgM[1]}let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(get_arg(optional_args, ${getArgM[3]}, Value::Null));\n` });
@@ -16227,11 +16227,11 @@ function h145r06HoistFromRawMarket(content: string): string {
             group.push({ start: nl, end: nl, text: '        let market: Option<crate::types::Market> = <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market);\n' });
         }
         group.push(...local);
-        if (h143r05LineGrowthOk(content, group, grown)) edits.push(...group);
+        if (editsRespectLineWidthLimit(content, group, grown)) edits.push(...group);
     }
-    return h143r05ApplyEdits(content, edits);
+    return applyTextSpanEdits(content, edits);
 }
-function h145r06BorrowFromBodyAndStdTraits(content: string): string {
+function borrowFromBodyAndStdTraits(content: string): string {
     if (!content.includes('.clone()')) return content;
     const targets = 'params|response|message|error|raw|e|request|outcomes|symbols|market|result|ticker|payload|data';
     const masked = rustMaskCode(content, 5);
@@ -16243,7 +16243,7 @@ function h145r06BorrowFromBodyAndStdTraits(content: string): string {
         const pos = m.index as number, name = m[1];
         const f = fnAt(pos);
         if (!f) continue;
-        const ty = h145r06LookupLocalType(masked, f[0], f[1], pos, name);
+        const ty = lookupLocalTypeBeforePos(masked, f[0], f[1], pos, name);
         if (ty === 'Value') {
             edits.push([pos, pos + m[0].length, `(if let Value::Dict(__d) = &${name} { Some(__d) } else { None })`]);
         } else if (ty === '&Value') {
@@ -16266,7 +16266,7 @@ function h145r06BorrowFromBodyAndStdTraits(content: string): string {
         const pos = (m.index as number) + m[0].length - name.length - 9;
         const f = fnAt(pos);
         if (!f) continue;
-        const ty = h145r06LookupLocalType(masked, f[0], f[1], pos, name);
+        const ty = lookupLocalTypeBeforePos(masked, f[0], f[1], pos, name);
         if (ty !== 'Value' && ty !== 'crate::value::Dict' && ty !== 'Option<crate::value::Dict>' && ty !== 'indexmap::IndexMap<String, Value>') continue;
         const restStart = (m.index as number) + m[0].length;
         const restM = masked.slice(restStart, closeParen);
@@ -16312,7 +16312,7 @@ function h145r06BorrowFromBodyAndStdTraits(content: string): string {
     );
     return content;
 }
-function h145r06KeepArcContainers(content: string): string {
+function keepArcContainerBindings(content: string): string {
     if (content.includes('Value::Map(request.clone())')) {
         content = content.replace(
             /let request: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone\((<Self as crate::exchange_generated::ExchangeBase>::sign\([^\n]+\))\);\n([ \t]*)if \(fetchData\.is_some\(\)\) \{\n([ \t]*)if let Some\(__d\) = &mut fetchData \{ std::sync::Arc::make_mut\(__d\)\.insert\("request"\.into\(\), Value::Map\(request\.clone\(\)\)\); \}\n([ \t]*)\}\n([ \t]*)self\.set_last_request\(Value::Map\(request\.clone\(\)\)\);/,
@@ -16344,7 +16344,7 @@ function h145r06KeepArcContainers(content: string): string {
     if (!/(?:payload|request|result)\.clone\(\)/.test(content)) return content;
     const masked = rustMaskCode(content, 5);
     const declRe = /^([ \t]*)let (mut )?(payload|request|result): indexmap::IndexMap<String, Value> = /gm;
-    const allEdits: H143R05Edit[] = [];
+    const allEdits: TextSpanEdit[] = [];
     const grown = new Map<number, number>();
     let dm: RegExpExecArray | null;
     while ((dm = declRe.exec(masked)) !== null) {
@@ -16358,11 +16358,11 @@ function h145r06KeepArcContainers(content: string): string {
             else if (c === ';' && depth === 0) { stmtEnd = i + 1; break; }
         }
         if (stmtEnd < 0) continue;
-        const scopeEnd = h143r05ScopeEnd(masked, stmtEnd);
+        const scopeEnd = findMaskedScopeEnd(masked, stmtEnd);
         const bodyM = masked.slice(stmtEnd, scopeEnd);
         if (!new RegExp(`std::sync::Arc::new\\(${name}\\.clone\\(\\)\\)`).test(bodyM)) continue;
-        if (h144r03HasShadow(bodyM, name)) continue;
-        const local: H143R05Edit[] = [];
+        if (bodyHasBoundShadow(bodyM, name)) continue;
+        const local: TextSpanEdit[] = [];
         let ok = true, needMut = false;
         const useRe = new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g');
         let u: RegExpExecArray | null;
@@ -16404,15 +16404,15 @@ function h145r06KeepArcContainers(content: string): string {
         }
         if (!ok || local.length === 0) continue;
         const rhsRaw = content.slice(rhsStart, stmtEnd - 1);
-        const group: H143R05Edit[] = [
+        const group: TextSpanEdit[] = [
             { start: dm.index, end: stmtEnd, text: `${ind}let ${needMut || mutKw ? 'mut ' : ''}${name}: crate::value::Dict = std::sync::Arc::new(${rhsRaw});` },
             ...local,
         ];
-        if (h143r05LineGrowthOk(content, group, grown)) allEdits.push(...group);
+        if (editsRespectLineWidthLimit(content, group, grown)) allEdits.push(...group);
     }
-    return h143r05ApplyEdits(content, allEdits);
+    return applyTextSpanEdits(content, allEdits);
 }
-function h145r06MovesAndParamsPromotion(content: string): string {
+function applyMovesAndParamsPromotion(content: string): string {
     const targets = 'params|response|message|error|raw|e|request|outcomes|symbols|market|result|ticker|payload|data';
     if (!new RegExp(`(?:${targets})\\.clone\\(\\)`).test(content)) return content;
     if (content.includes('requestBody = Some(payload.clone());')) {
@@ -16424,7 +16424,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
     if (content.includes('params.clone()') && content.includes('get_arg(optional_args,')) {
         const masked = rustMaskCode(content, 5);
         const declRe = /^([ \t]*)let (mut )?params = get_arg\(optional_args, (\d+), Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\)\);$/gm;
-        const allEdits: H143R05Edit[] = [];
+        const allEdits: TextSpanEdit[] = [];
         const grown = new Map<number, number>();
         const intoValCalleeRe = /^self\.(?:parent\.)?(?:handle_param_string2?|handle_option_(?:(?:string|bool|integer)_)?and_params2?|handle_trigger_prices_and_params|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)$/;
         const immediateCallee = (str: string, at: number): string => {
@@ -16445,11 +16445,11 @@ function h145r06MovesAndParamsPromotion(content: string): string {
         while ((m = declRe.exec(content)) !== null) {
             const [, ind, mutKw, idx] = m;
             const stmtEnd = m.index + m[0].length;
-            const end = h143r05ScopeEnd(masked, stmtEnd);
+            const end = findMaskedScopeEnd(masked, stmtEnd);
             const bodyM = masked.slice(stmtEnd, end);
-            if (!/(?<![\w.)\]])params\.clone\(\)/.test(bodyM) || h143r05HasShadow(bodyM, 'params')) continue;
+            if (!/(?<![\w.)\]])params\.clone\(\)/.test(bodyM) || bodyHasShadowedLocal(bodyM, 'params')) continue;
             const useRe = /(?<![\w.:$])params(?![\w$])/g;
-            const edits: H143R05Edit[] = [];
+            const edits: TextSpanEdit[] = [];
             let ok = true, u: RegExpExecArray | null;
             while (ok && (u = useRe.exec(bodyM)) !== null) {
                 const s = u.index, e = s + 6, abs = stmtEnd + s;
@@ -16515,10 +16515,10 @@ function h145r06MovesAndParamsPromotion(content: string): string {
                 ok = false; break;
             }
             if (!ok) continue;
-            const group: H143R05Edit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}params: crate::value::Dict = get_arg_dict(optional_args, ${idx});` }, ...edits];
-            if (h143r05LineGrowthOk(content, group, grown)) allEdits.push(...group);
+            const group: TextSpanEdit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}params: crate::value::Dict = get_arg_dict(optional_args, ${idx});` }, ...edits];
+            if (editsRespectLineWidthLimit(content, group, grown)) allEdits.push(...group);
         }
-        content = h143r05ApplyEdits(content, allEdits);
+        content = applyTextSpanEdits(content, allEdits);
     }
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
@@ -16534,7 +16534,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
         const le = masked.indexOf('\n', end);
         const lineM = masked.slice(ls, le < 0 ? masked.length : le);
         if (lineM.includes('__pro_message') || /(?<!\|)\|(?!\|)/.test(lineM)) continue;
-        const ty = h145r06LookupLocalType(masked, fs, open, pos, name);
+        const ty = lookupLocalTypeBeforePos(masked, fs, open, pos, name);
         const afterClone = masked.slice(end);
         if (ty === 'crate::value::Dict' || ty === 'crate::value::List') {
             if (/^\s*[,);\]}]/.test(afterClone) && (le - ls + 18) <= 398) {
@@ -16548,10 +16548,10 @@ function h145r06MovesAndParamsPromotion(content: string): string {
                 continue;
             }
         }
-        if (!h144r06OwnedDeclOk(masked, fs, open, pos, name)) continue;
+        if (!isOwnedLocalDeclSafe(masked, fs, open, pos, name)) continue;
         if (name === 'message' && /(?:fn handle_subject\(|fn handle_authenticate\()/.test(masked.slice(fs, open))) continue;
-        const declEnd = h145r06DeclPos(masked, fs, open, pos, name);
-        if (h145r06InLoopOrClosureSince(masked, declEnd, pos)) continue;
+        const declEnd = findLocalDeclPosition(masked, fs, open, pos, name);
+        if (isInLoopOrClosureSince(masked, declEnd, pos)) continue;
         const word = new RegExp(`(?<![\\w.])${name}\\b`);
         const sameLineUses = lineM.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length ?? 0;
         const afterLine = masked.slice(le < 0 ? masked.length : le, fnClose);
@@ -16570,7 +16570,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
                 continue;
             }
         }
-        const blockOpen = h144r05EnclosingBlockOpen(masked, pos, open);
+        const blockOpen = findEnclosingBlockOpen(masked, pos, open);
         if (blockOpen > open) {
             const blockClose = balancedCloseIndex(masked, blockOpen + 1);
             const armUses = masked.slice(blockOpen + 1, blockClose).match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length ?? 0;
@@ -16612,7 +16612,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
             if (litOpen <= open) continue;
             const litClose = balancedCloseIndex(m3, litOpen + 1);
             if (litClose < rowEnd || litClose >= fnClose) continue;
-            if (!h144r06OwnedDeclOk(m3, fs, open, litOpen, name)) continue;
+            if (!isOwnedLocalDeclSafe(m3, fs, open, litOpen, name)) continue;
             if (new RegExp(`(?<![\\w.])${name}\\b`).test(m3.slice(litClose, fnClose))) continue;
             const tailCode = m3.slice(rowEnd, litClose);
             const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
@@ -16652,50 +16652,50 @@ function h145r06MovesAndParamsPromotion(content: string): string {
     }
     return content;
 }
-function h145r06ReduceContainerClonesAndInto(content: string): string {
-    content = h145r06LendLoadOutcomes(content);
-    content = h145r06TightenVenueIntoParams(content);
-    content = h145r06DropSingleUseIntoLocals(content);
-    content = h145r06BorrowCaughtErrorAndRejectMoves(content);
-    content = h145r06HoistFromRawMarket(content);
-    content = h145r06BorrowFromBodyAndStdTraits(content);
-    content = h145r06KeepArcContainers(content);
-    content = h145r06MovesAndParamsPromotion(content);
+function reduceContainerClonesAndInto(content: string): string {
+    content = lendLoadOutcomesArgs(content);
+    content = tightenVenueIntoParams(content);
+    content = dropSingleUseIntoLocals(content);
+    content = borrowCaughtErrorAndRejectMoves(content);
+    content = hoistFromRawMarketFields(content);
+    content = borrowFromBodyAndStdTraits(content);
+    content = keepArcContainerBindings(content);
+    content = applyMovesAndParamsPromotion(content);
     return content;
 }
-function h145r06SelfTest(): string[] {
+function reduceContainerClonesAndIntoSelfTest(): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
     const loIn = "pub trait PredictionBase {\n    fn load_outcomes<'ccxt_rec>(&'ccxt_rec mut self, optional_args: &'ccxt_rec [Value]) {}\n}\n        self.load_outcomes(&[outcomes.clone()]).await;\n        self.load_outcomes(&[Value::from(orderOutcomes)]).await;\n";
-    const loOut = h145r06LendLoadOutcomes(loIn);
+    const loOut = lendLoadOutcomesArgs(loIn);
     ok(loOut.includes("optional_args: &'ccxt_rec [&'ccxt_rec Value]") && loOut.includes('self.load_outcomes(&[&outcomes]).await;') && loOut.includes('self.load_outcomes(&[&Value::from(orderOutcomes)]).await;'), 'lendLoadOutcomes');
     const errIn = '    pub fn f(&self, client: &crate::pro::ws_client::ClientHandle) {\n        let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(p);\n        client.reject(e.clone(), hash.as_str());\n        panic!("{}", e);\n    }\n';
-    const errOut = h145r06BorrowCaughtErrorAndRejectMoves(errIn);
+    const errOut = borrowCaughtErrorAndRejectMoves(errIn);
     ok(errOut.includes('client.reject(&e, hash.as_str());') && !errOut.includes('e.clone()'), 'borrowCaughtError');
     const exIn = '    pub fn f(&self, __ch: &crate::pro::ws_client::ClientHandle) {\n        let error: crate::ExchangeError = crate::exchange_errors::exchange_error("x");\n        __ch.reject(error.clone(), &h);\n    }\n';
-    const exOut = h145r06BorrowCaughtErrorAndRejectMoves(exIn);
+    const exOut = borrowCaughtErrorAndRejectMoves(exIn);
     ok(exOut.includes('__ch.reject(error, &h);') && !exOut.includes('error.clone()'), 'moveLastUseExchangeError');
     const mktIn = '    fn f(&self, optional_args: &[Value]) {\n        let market = get_arg(optional_args, 0, Value::Null);\n        while x { g(<Option<crate::types::Market> as crate::types::FromRaw>::from_raw(market.clone()).as_ref()); }\n        let s = self.safe_string_k_opt(market, "symbol", &[]);\n    }\n';
-    const mktOut = h145r06HoistFromRawMarket(mktIn);
+    const mktOut = hoistFromRawMarketFields(mktIn);
     ok(mktOut.includes('let market: Option<crate::types::Market> =') && mktOut.includes('g(market.as_ref());') && mktOut.includes('self.safe_string_k_opt(&market,'), 'hoistFromRawMarket');
     const fbIn = '    pub fn f(&self, mut message: Value) {\n        self.h(<crate::value::Dict as crate::value::EndpointBody>::from_body(message.clone()).as_ref());\n        let b = self.is_empty(message.clone());\n    }\n';
-    const fbOut = h145r06BorrowFromBodyAndStdTraits(fbIn);
+    const fbOut = borrowFromBodyAndStdTraits(fbIn);
     ok(fbOut.includes('(if let Value::Dict(__d) = &message { Some(__d) } else { None })') && fbOut.includes('self.is_empty(&message)'), 'borrowFromBodyAndStdTraits');
     const singleInto = '    pub fn try_resolve_usdc(&self, client: &crate::pro::ws_client::ClientHandle, h: &str, result: impl Into<crate::Value>) {\n        let result: Value = result.into();\n        client.resolve(result, h);\n    }\n';
-    const singleIntoOut = h145r06DropSingleUseIntoLocals(singleInto);
+    const singleIntoOut = dropSingleUseIntoLocals(singleInto);
     ok(!singleIntoOut.includes('result.into()') && singleIntoOut.includes('client.resolve(result, h);'), 'dropSingleUseIntoLocals');
     const exclIn = '    pub fn f(&self, mut request: Vec<Value>) {\n        if a { g(Value::from(request.clone())); } else { h(Value::from(request)); }\n    }\n';
-    const exclOut = h145r06MovesAndParamsPromotion(exclIn);
+    const exclOut = applyMovesAndParamsPromotion(exclIn);
     ok(exclOut.includes('g(Value::from(request))') && !exclOut.includes('request.clone()'), 'exclusiveBranchMove');
     const unionIn = 'use crate::Value;\npub struct Toobit {}\nimpl Toobit {\n    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {\n        let response: Value = response.into();\n        let balances = self.safe_list_k_or(&response, "balances", &response);\n        Default::default()\n    }\n}\n';
-    const unionOut = h145r06TightenVenueIntoParams(unionIn);
+    const unionOut = tightenVenueIntoParams(unionIn);
     ok(unionOut.includes('response: impl Into<crate::Value>'), 'keepDictOrListUnionParam');
     return problems;
 }
-// ==== RustTranspilerBuilder ====
-export class RustTranspilerBuilder {
+// ==== Rust Transpiler Driver ====
+export class NewTranspiler {
     transpiler!: Transpiler;
-    // ==== Config & Setup ====
+    // ==== Fields, Constructor & Config ====
     constructor() {
         this.setupTranspiler();
     }
@@ -16987,7 +16987,7 @@ export class RustTranspilerBuilder {
                 return full;
             });
     }
-    // ==== Generated Header & Regex Rules ====
+    // ==== Generated Header & Imports ====
     createGeneratedHeader(): string[] { return [ '// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:', '// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code', '', ]; }
     getRustRegexes(asyncMethodNames: Set<string>): any[] {
         const asyncPattern = Array.from(asyncMethodNames) .map(n => toSnakeCase(n)) .join('|');
@@ -17034,7 +17034,7 @@ export class RustTranspilerBuilder {
         ];
         return rules;
     }
-    splitArgs(s: string): string[] | null {
+    splitTopLevelArgs(s: string): string[] | null {
         const out: string[] = [];
         let depth = 0;
         let start = 0;
@@ -17071,7 +17071,7 @@ export class RustTranspilerBuilder {
             if (j >= content.length) { out += lead + content.slice(absStart); break; }
             const rawInside = content.slice(callStart, j);
             const inside = this.wrapFreeVariadicCalls(rawInside, fixedArities); // recurse
-            const args = this.splitArgs(inside);
+            const args = this.splitTopLevelArgs(inside);
             const fixed = fixedArities[name];
             const alreadyWrapped = args && args.length > 0 && args[args.length - 1].trim().startsWith('&[');
             if (alreadyWrapped) {
@@ -17610,7 +17610,7 @@ export class RustTranspilerBuilder {
             }
             if (depth !== 0) { out += content.slice(idx); break; }
             const inside = content.slice(callStart, j);
-            const args = this.splitArgs(inside) ?? [];
+            const args = this.splitTopLevelArgs(inside) ?? [];
             const recArgs = args.map(a => this.wrapSharedHelperCalls(a));
             const cloned = (a: string): string => { const t = a.trim(); if (/\.clone(?:_self)?\(\)\s*$/.test(t)) return a; if (/^&/.test(t)) return a; if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(t)) return `${a}.clone()`; return a; };
             if (!wrappable) {
@@ -17656,7 +17656,7 @@ export class RustTranspilerBuilder {
             let argEnd = j;
             while (k < j) {
                 const c = content[k];
-                if (c === '"') { k = RustTranspilerBuilder.skipRustStringLiteral(content, k); continue; }
+                if (c === '"') { k = NewTranspiler.skipRustStringLiteral(content, k); continue; }
                 if (c === '(' || c === '[' || c === '{') argDepth++; else if (c === ')' || c === ']' || c === '}') argDepth--; else if (c === ',' && argDepth === 0) { argEnd = k; break; }
                 k++;
             }
@@ -17733,11 +17733,11 @@ export class RustTranspilerBuilder {
             if (depth !== 0) { out += content.slice(i); break; }
             const inside = content.slice(parenStart, j);
             const insideRewritten = this.rewriteExchangeMethodCalls(inside);
-            const args = this.splitArgs(insideRewritten) ?? [];
+            const args = this.splitTopLevelArgs(insideRewritten) ?? [];
             const flat: string[] = [];
             for (const a of args) {
                 const t = a.trim();
-                if (t.startsWith('&[') && t.endsWith(']')) { const inner = t.slice(2, -1).trim(); if (inner) { const subs = this.splitArgs(inner) ?? []; for (const s of subs) flat.push(s.trim()); } } else if (t) { flat.push(t); }
+                if (t.startsWith('&[') && t.endsWith(']')) { const inner = t.slice(2, -1).trim(); if (inner) { const subs = this.splitTopLevelArgs(inner) ?? []; for (const s of subs) flat.push(s.trim()); } } else if (t) { flat.push(t); }
             }
             const refReceiver = receiver.startsWith('&mut ') ? receiver : (receiver.startsWith('&') ? `&mut ${receiver.slice(1)}` : `&mut ${receiver}`);
             out += content.slice(i, callStart) + `crate::live_dispatch::dispatch(${refReceiver}, "${method}", vec![${flat.join(', ')}])`;
@@ -17933,7 +17933,7 @@ export class RustTranspilerBuilder {
         }
         return src.length;
     }
-    private applyRewrites(content: string, rewrites: Array<{ start: number, end: number, text: string }>): string { return h143r05ApplyEdits(content, rewrites); }
+    private applyRewrites(content: string, rewrites: Array<{ start: number, end: number, text: string }>): string { return applyTextSpanEdits(content, rewrites); }
     private numericBoxF64Text(box: string, inner: string): string | undefined {
         if (box === 'Value::Float') { return `(${inner})`; }
         if (/^-?[0-9][0-9_]*$/.test(inner)) { return `((${inner}i64) as f64)`; }
@@ -18511,7 +18511,7 @@ export class RustTranspilerBuilder {
             const j = balancedCloseIndex(content, openParen + 1);
             if (j >= content.length) break;
             const inside = content.slice(openParen + 1, j);
-            const args = this.splitArgs(inside);
+            const args = this.splitTopLevelArgs(inside);
             if (!args) { continue; }
             const newArgs = transform(args).join(', ');
             out += content.slice(last, openParen + 1) + newArgs + ')';
@@ -18676,7 +18676,7 @@ export class RustTranspilerBuilder {
         const n = content.length;
         while (i < n) {
             const c = content[i];
-            if (c === '"') { i = RustTranspilerBuilder.skipRustStringLiteral(content, i); continue; }
+            if (c === '"') { i = NewTranspiler.skipRustStringLiteral(content, i); continue; }
             if (c === '\'' && (content[i + 1] === '\\' || content[i + 2] === '\'')) { i += 3; continue; }
             if (c === '/' && content[i + 1] === '/') { const nl = content.indexOf('\n', i + 2); i = nl === -1 ? n : nl + 1; headerStart = i; continue; }
             if (c === '/' && content[i + 1] === '*') { const close = content.indexOf('*/', i + 2); i = close === -1 ? n : close + 2; headerStart = i; continue; }
@@ -18747,7 +18747,7 @@ export class RustTranspilerBuilder {
             if (j >= content.length) { out += content.slice(absStart); break; }
             const rawInside = content.slice(callStart, j);
             const inside = this.autoCloneCallArgs(rawInside); // recurse first
-            const args = this.splitArgs(inside) ?? [];
+            const args = this.splitTopLevelArgs(inside) ?? [];
             const boolPrefix = /^!?(?:is_true|is_equal|is_greater_than|is_greater_than_or_equal|is_less_than|is_less_than_or_equal|is_array|is_object|is_string|is_number|is_bool|is_integer|is_function|is_instance|starts_with|ends_with|in_op)\(/;
             const cloned = args.map(a => { const t = a.trim(); if (boolPrefix.test(t)) return `Value::Bool(${t})`; return a; }).join(', ');
             out += content.slice(absStart, callStart) + cloned + ')';
@@ -18791,7 +18791,7 @@ export class RustTranspilerBuilder {
         let i = 0;
         while (i < n) {
             const c = content[i];
-            if (c === '"') { i = RustTranspilerBuilder.skipRustStringLiteral(content, i); continue; }
+            if (c === '"') { i = NewTranspiler.skipRustStringLiteral(content, i); continue; }
             if (c === '\'' && (content[i + 1] === '\\' || content[i + 2] === '\'')) { i += 3; continue; }
             if (c === '/' && content[i + 1] === '/') { const nl = content.indexOf('\n', i); i = nl < 0 ? n : nl + 1; continue; }
             if (c === '/' && content[i + 1] === '*') { const cl = content.indexOf('*/', i + 2); i = cl < 0 ? n : cl + 2; continue; }
@@ -18887,7 +18887,7 @@ export class RustTranspilerBuilder {
             const paramList = m[2].trim();
             if (!/optional_args\s*:\s*&\[Value\]\s*$/.test(paramList)) continue;
             const withoutSlice = paramList.replace(/,?\s*optional_args\s*:\s*&\[Value\]\s*$/, '');
-            const fixed = withoutSlice.trim() === '' ? 0 : this.splitArgs(withoutSlice)?.length ?? 0;
+            const fixed = withoutSlice.trim() === '' ? 0 : this.splitTopLevelArgs(withoutSlice)?.length ?? 0;
             out[name] = fixed;
         }
         return out;
@@ -19484,8 +19484,8 @@ ${arms.join('\n')}
         out.push(`}`);
         return out.join('\n');
     }
-    // ==== Exchange & Trait Emission ====
-    createRustExchange(className: string, rustResult: any, ws = false, isPrediction = false): string {
+    // ==== Base, WS & Exchange Transpilation ====
+    createExchange(className: string, rustResult: any, ws = false, isPrediction = false): string {
         const coreName = capitalize(className);
         const header = this.createGeneratedHeader().join('\n');
         let parentCore: string | null = null;
@@ -19721,7 +19721,7 @@ impl std::ops::DerefMut for ${coreName} {
             let rustContent: string;
             try {
                 result = this.transpiler.transpileRustByPath(tsPath);
-                rustContent = this.createRustExchange(exchangeName, result, ws, isPrediction);
+                rustContent = this.createExchange(exchangeName, result, ws, isPrediction);
                 rustContent = this.rewriteLiteralKeySafeCalls(rustContent);
                 rustContent = this.dropDeadFirstArgClones(rustContent);
                 rustContent = this.narrowBoolLocals(rustContent);
@@ -19996,7 +19996,7 @@ impl std::ops::DerefMut for ${coreName} {
         const sigRe = /^ {4}(?:override )?(?:async )?[A-Za-z_][A-Za-z0-9_]*\s*(?:<[^>(){};]*>\s*)?\([^;{]*\)\s*:\s*[^;{]+;\s*$/;
         return content .split('\n') .filter((line) => { return !sigRe.test(line) || line.indexOf('=>') !== -1 || line.indexOf(' = ') !== -1; }) .join('\n');
     }
-    // ==== Base Methods & Error Hierarchy ====
+    // --- Base Methods & Error Hierarchy ---
     transpileBaseMethods(baseFile: string, isWs = false, opts: { structName?: string, outFile?: string } = {}) {
         const structName = opts.structName ?? 'Exchange';
         const outFile = opts.outFile ?? BASE_METHODS_FILE;
@@ -20232,7 +20232,7 @@ impl std::ops::DerefMut for ${coreName} {
         overwriteFileAndFolder(ERRORS_FILE, content);
         log.bright.cyan(message, (ERRORS_FILE as any).yellow);
     }
-    // ==== Tests, Exchange Tests & WS Exchange Tests ====
+    // ==== Test Transpilation ====
     transpileBaseTests(outDir: string) {
         const baseFolder = './ts/src/test/base';
         if (!fs.existsSync(baseFolder)) return;
@@ -20254,7 +20254,7 @@ impl std::ops::DerefMut for ${coreName} {
                 content = this.wrapBoolValueArgs(content);
                 content = this.rewriteTryCatchAsync(content);
                 content = this.autoCloneCallArgs(content);
-                content = h141r07RewriteTestValueFieldAccess(content, 'base');
+                content = rewriteTestValueFieldAccess(content, 'base');
                 content = this.rewriteGetValueAssignments(content);
                 content = this.stripMutSelfFieldClones(content);
                 content = this.rewriteSelfFieldMutCloneCast(content);
@@ -20403,7 +20403,7 @@ impl std::ops::DerefMut for ${coreName} {
                 content = this.regexAll(content, this.getRustRegexes(asyncMethods));
                 content = this.wrapBoolValueArgs(content);
                 content = this.autoCloneCallArgs(content);
-                content = h141r07RewriteTestValueFieldAccess(content, 'base');
+                content = rewriteTestValueFieldAccess(content, 'base');
                 content = this.rewriteGetValueAssignments(content);
                 content = this.stripMutSelfFieldClones(content);
                 content = this.rewriteSelfFieldMutCloneCast(content);
@@ -20524,7 +20524,7 @@ impl std::ops::DerefMut for ${coreName} {
         content = this.wrapBoolValueArgs(content);
         content = this.rewriteTryCatchAsync(content);
         content = this.autoCloneCallArgs(content);
-        content = h141r07RewriteTestValueFieldAccess(content, 'exchange');
+        content = rewriteTestValueFieldAccess(content, 'exchange');
         content = this.rewriteGetValueAssignments(content);
         content = content.replace( /matches!\(\(&exchange\.markets\(\), &(\w+)(?:\.clone\(\))?\), \(Value::Dict\(__d\), Value::Str\(__k\)\) if __d\.contains_key\(__k\.as_ref\(\)\)\)/g, 'crate::tests_support::shared::market_exists(&exchange, &$1)', );
         content = this.rewriteSelfFieldMutCloneCast(content);
@@ -20756,7 +20756,7 @@ impl std::ops::DerefMut for ${coreName} {
             content = this.rewriteTryCatchAsync(content);
             content = this.rewriteExchangeMethodCalls(content);
             content = this.autoCloneCallArgs(content);
-            content = h141r07RewriteTestValueFieldAccess(content, 'exchange');
+            content = rewriteTestValueFieldAccess(content, 'exchange');
             content = this.rewriteGetValueAssignments(content);
             content = this.stripMutSelfFieldClones(content);
             content = this.rewriteSelfFieldMutCloneCast(content);
@@ -20773,7 +20773,7 @@ impl std::ops::DerefMut for ${coreName} {
             content = this.appendAwaitToAsyncCalls(content, asyncMethods);
             content = content.replace( /(\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)(?!\s*Value::Bool\()([^;\n]*(?:\|\||&&)[^;\n]*)(;)/g, '$1Value::Bool($2)$3', );
             content = content.replace( /\bself\.test_paradex\(\)\.await/g, 'Value::Null /* paradex broker-id skipped: starknetSign() not ported to Rust */', );
-            content = this.promoteSelfMutMethods(content, h140r07PushMutSeeds(content));
+            content = this.promoteSelfMutMethods(content, collectVecPushMutSeeds(content));
             content = content.replace( /\bcallExchangeMethodDynamically\(\s*exchange\.clone\(\)/g, 'callExchangeMethodDynamically(&mut exchange', );
             content = content.replace( /\bsetFetchResponse\(\s*exchange\.clone\(\)/g, 'setFetchResponse(&mut exchange', );
             content = content.replace( /\bsetFetchResponseByUrl\(\s*exchange\.clone\(\)/g, 'setFetchResponseByUrl(&mut exchange', );
@@ -20821,7 +20821,7 @@ impl std::ops::DerefMut for ${coreName} {
             log.magenta('→', (outFile as any).yellow);
         } catch (e: any) { log.red(`[rust] Error transpiling tests.ts:`, e.message ?? e); this.droppedTests.push({ kind: 'main', name: 'tests.ts', error: String(e.message ?? e) }); }
     }
-    // ==== WebSocket (Pro) & Main Entry ====
+    // --- WebSocket (Pro) & Main Entry ---
     async transpileWS(force = false) {
         const tsFolder = './ts/src/pro';
         const inputExchanges = process.argv.slice(2).filter(x => !x.startsWith('--'));
@@ -20902,6 +20902,7 @@ impl std::ops::DerefMut for ${coreName} {
             );
         }
     }
+    // ==== Post-Processing & Lowering Passes ====
     rustFnBodyReturnsBoolOrNull(body: string): boolean {
         const masked = this.maskStringsAndComments(body);
         const inner = masked.slice(1, masked.lastIndexOf('}'));
@@ -21286,8 +21287,8 @@ impl std::ops::DerefMut for ${coreName} {
                 if (args.length !== 2) continue;
                 const a = args[0].trim(); const b = args[1].trim();
                 if (!a.startsWith('&') || !b.startsWith('&') || helperRe.test(a + b)) continue;
-                this._x37Src = content;
-                const eq = this.x37Eq(a.slice(1).trim(), b.slice(1).trim(), masked, regionOf(start));
+                this._truthyPassSrc = content;
+                const eq = this.rustNativeEqualityRewrite(a.slice(1).trim(), b.slice(1).trim(), masked, regionOf(start));
                 if (eq !== undefined) rewrites.push({ start, end: close + 1, text: eq });
                 continue;
             }
@@ -21297,7 +21298,7 @@ impl std::ops::DerefMut for ${coreName} {
             let text: string | undefined;
             if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(e)) {
                 const t = identType(e, start);
-                if (t === 'bool') text = e; else if (t === 'Value' && this.x38BoolBoxedLocal(masked.slice(...regionOf(start)), e)) text = `${e}.as_bool() == Some(true)`;
+                if (t === 'bool') text = e; else if (t === 'Value' && this.isBoolBoxedLocal(masked.slice(...regionOf(start)), e)) text = `${e}.as_bool() == Some(true)`;
             } else if (/^self\.[A-Za-z_][A-Za-z0-9_]*$/.test(e)) {
             } else if (this.rustIsTopLevelBoolExpr(e)) {
                 text = `(${e})`;
@@ -21316,7 +21317,7 @@ impl std::ops::DerefMut for ${coreName} {
         for (const r of rewrites) { if (r.start < at) continue; out += content.slice(at, r.start) + r.text; at = r.end; }
         return out + content.slice(at);
     }
-    private x37Kind(e: string, masked: string, region: [number, number], depth = 0): Set<string> | undefined {
+    private rustExprValueKinds(e: string, masked: string, region: [number, number], depth = 0): Set<string> | undefined {
         e = this.stripOuterParens(e.trim()).trim();
         if (e === 'Value::Null') return new Set(['N']);
         if (/^Value::Str\("(?:[^"\\]|\\.)*"\.(?:into|to_string)\(\)\)$/.test(e)) return new Set(['S']);
@@ -21330,7 +21331,7 @@ impl std::ops::DerefMut for ${coreName} {
             if (dflt === '&[]') return new Set([own, 'N']);
             const dm = /^&\[(.*)\]$/.exec(dflt);
             if (dm === null || this.splitTopLevelCommas(dm[1]).length !== 1) return undefined;
-            const k = this.x37Kind(dm[1], masked, region, depth + 1);
+            const k = this.rustExprValueKinds(dm[1], masked, region, depth + 1);
             return k === undefined ? undefined : new Set([own, ...k]);
         }
         if (depth > 2 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(e)) return undefined;
@@ -21346,7 +21347,7 @@ impl std::ops::DerefMut for ${coreName} {
             let d = 0; let i = s;
             for (; i < body.length; i++) { const c = body[i]; if (c === '(' || c === '[' || c === '{') d++; else if (c === ')' || c === ']' || c === '}') { if (d === 0) break; d--; } else if (c === ';' && d === 0) break; }
             if (body[i] !== ';') return undefined;
-            const k = this.x37Kind(this._x37Src.slice(from + s, from + i), masked, region, depth + 1);
+            const k = this.rustExprValueKinds(this._truthyPassSrc.slice(from + s, from + i), masked, region, depth + 1);
             if (k === undefined) return undefined;
             writes++;
             for (const x of k) out.add(x);
@@ -21354,11 +21355,11 @@ impl std::ops::DerefMut for ${coreName} {
         if (decls !== 1 || writes === 0) return undefined;
         return out;
     }
-    private _x37Src = '';
-    private x37Eq(a: string, b: string, masked: string, region: [number, number]): string | undefined {
-        const ka = this.x37Kind(a, masked, region);
+    private _truthyPassSrc = '';
+    private rustNativeEqualityRewrite(a: string, b: string, masked: string, region: [number, number]): string | undefined {
+        const ka = this.rustExprValueKinds(a, masked, region);
         if (ka === undefined) return undefined;
-        const kb = this.x37Kind(b, masked, region);
+        const kb = this.rustExprValueKinds(b, masked, region);
         if (kb === undefined) return undefined;
         const kinds = new Set([...ka, ...kb]); kinds.delete('N');
         if (kinds.size !== 1) return undefined; // mixed scalar kinds coerce, or both sides are Null
@@ -21377,7 +21378,7 @@ impl std::ops::DerefMut for ${coreName} {
         if (la !== undefined) return `(${b}.${acc}() == Some(${la}))`;
         return `(${a}.${acc}() == ${b}.${acc}())`;
     }
-    x38BoolBoxedLocal(region: string, name: string): boolean {
+    isBoolBoxedLocal(region: string, name: string): boolean {
         const decls = [...region.matchAll(new RegExp(`\\blet (?:mut )?${name}\\b\\s*(?::\\s*Value\\s*)?=\\s*([^;]*);`, 'g'))];
         if (decls.length !== 1) return false;
         const rhs = decls[0][1].trim();
@@ -21403,7 +21404,7 @@ impl std::ops::DerefMut for ${coreName} {
 // ==== CLI & Self-Test ====
 function rustPassesSelfTest(): string[] {
     const problems: string[] = [];
-    const lists: Record<string, () => string[]> = { nativeContainerOpsSelfTest, arrOnlyVecPushSelfTest, rustTypedLocalsSelfTest, nativeBoolCalleeSelfTest, rustVecPushInlineSelfTest, h143r05: h143r05SelfTest, h144r03: h144r03SelfTest, h144r04: h144r04SelfTest, h144r05: h144r05SelfTest, h144r06: h144r06SelfTest, h145r02: h145r02SelfTest, h145r03: h145r03SelfTest, h145r04: h145r04SelfTest, h145r05: h145r05SelfTest, h145r06: h145r06SelfTest };
+    const lists: Record<string, () => string[]> = { nativeContainerOpsSelfTest, arrOnlyVecPushSelfTest, rustTypedLocalsSelfTest, nativeBoolCalleeSelfTest, rustVecPushInlineSelfTest, concreteParamAndValueLocals: concreteParamAndValueLocalsSelfTest, borrowedVenueParams: borrowedVenueParamsSelfTest, typeConcreteLocals: typeConcreteLocalsSelfTest, reduceScalarClones: reduceScalarClonesSelfTest, reduceContainerTempClones: reduceContainerTempClonesSelfTest, remainingTryAndDispatch: remainingTryAndDispatchSelfTest, typeGetAndIfLocals: typeGetAndIfLocalsSelfTest, typeValueAndSafeLocals: typeValueAndSafeLocalsSelfTest, reduceScalarFieldClones: reduceScalarFieldClonesSelfTest, reduceContainerClonesAndInto: reduceContainerClonesAndIntoSelfTest };
     for (const [name, fn] of Object.entries(lists)) for (const p of fn()) problems.push(`${name}: ${p}`);
     if (mapParamDispatchSelfTest() !== 0) problems.push('mapParamDispatchSelfTest');
     const ok = (cond: boolean, msg: string) => { if (!cond) problems.push(msg); };
@@ -21441,7 +21442,7 @@ function rustPassesSelfTest(): string[] {
     ok(rustStrParamCopyDrop(strCopy).includes('if (a.is_none()) {') && rustStrParamCopyDrop(strCopy).includes('return a.map(str::to_owned);') && !rustStrParamCopyDrop(strCopy).includes('a.into()'), 'rustStrParamCopyDrop: immutable str copy drops');
     const strKept = strCopy.replace('return a.as_str()', 'g(&mut a);\n    return a.as_str()');
     ok(rustStrParamCopyDrop(strKept) === strKept, 'rustStrParamCopyDrop: &mut use keeps the copy');
-    const fieldPush = RustTranspilerBuilder.prototype.rewriteInlineFieldAppends;
+    const fieldPush = NewTranspiler.prototype.rewriteInlineFieldAppends;
     ok(fieldPush('append_to_array(&mut get_value(&d, &Value::Str("bids".into())), f(x, y));') === 'append_to_array(get_value_mut(&mut d, &Value::Str("bids".into())), f(x, y));', 'rewriteInlineFieldAppends: field push hops through the container');
     ok(fieldPush('append_to_array(&mut get_value(&d, k), v);') === 'append_to_array(get_value_mut(&mut d, &Value::from(k)), v);', 'rewriteInlineFieldAppends: unboxed key');
     ok(fieldPush('append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);') === 'append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);', 'rewriteInlineFieldAppends: cache handle keeps the read form');
@@ -21464,7 +21465,7 @@ if (isMainEntry(import.meta.url)) {
     const testsOnly = process.argv.includes('--tests') || process.argv.includes('--test');
     const testsMain = process.argv.includes('--testsMain') || process.argv.includes('--testMain');
     const modFiles  = process.argv.includes('--modFiles');
-    const t = new RustTranspilerBuilder();
+    const t = new NewTranspiler();
     if (modFiles) {
         for (const folder of [ EXCHANGES_FOLDER, EXCHANGES_WS_FOLDER, PREDICTION_EXCHANGES_FOLDER ]) {
             if (!fs.existsSync(folder)) continue;
