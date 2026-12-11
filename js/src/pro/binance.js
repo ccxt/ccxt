@@ -2947,9 +2947,7 @@ export default class binance extends binanceRest {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
         const client = this.client(url);
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (accountType === marketType) {
             return;
         }
@@ -2998,9 +2996,7 @@ export default class binance extends binanceRest {
         //   }
         //
         const messageHash = this.safeString(message, 'id');
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         const result = this.safeDict(message, 'result', {});
         const subscriptionId = this.safeInteger(result, 'subscriptionId');
         if (subscriptionId === undefined) {
@@ -3756,9 +3752,7 @@ export default class binance extends binanceRest {
         //
         const wallet = this.safeString(this.options, 'wallet', 'wb'); // cw for cross wallet
         // each account is connected to a different endpoint
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         const messageHash = accountType + ':balance';
         if (this.balance[accountType] === undefined) {
             this.balance[accountType] = {};
@@ -3807,6 +3801,19 @@ export default class binance extends binanceRest {
         balance['datetime'] = this.iso8601(timestamp);
         this.balance[accountType] = this.safeBalance(balance);
         client.resolve(this.balance[accountType], messageHash);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */
+    getAccountTypeFromClient(client) {
+        const subscriptions = client.subscriptions;
+        const subscriptionsKeys = Object.keys(subscriptions);
+        return this.getAccountTypeFromSubscriptions(subscriptionsKeys);
     }
     getAccountTypeFromSubscriptions(subscriptions) {
         let accountType = '';
@@ -5326,9 +5333,7 @@ export default class binance extends binanceRest {
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (!(accountType in this.positionsByType)) {
             this.positionsByType[accountType] = new ArrayCacheBySymbolBySide();
         }
@@ -5945,9 +5950,7 @@ export default class binance extends binanceRest {
         //    }
         //
         const event = this.safeString(message, 'e');
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (event === 'eventStreamTerminated') {
             delete client.subscriptions[accountType];
             const error = new ExchangeError(this.id + ' user data event stream terminated ' + this.json(message));
@@ -5963,9 +5966,7 @@ export default class binance extends binanceRest {
         //    }
         //
         // drop the dead key so the next authenticate () fetches a fresh one
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (accountType !== '') {
             delete client.subscriptions[accountType];
             const options = this.safeDict(this.options, accountType, {});
