@@ -7773,12 +7773,12 @@
         ],
         "fetchOHLCV": [
             {
-                "description": "since & limit",
+                "description": "parse two candles",
                 "method": "fetchOHLCV",
                 "input": [
                     "BTC/USDT:USDT",
                     "1m",
-                    1750498380000,
+                    null,
                     2
                 ],
                 "httpResponse": {
@@ -7827,6 +7827,585 @@
                         103852.6,
                         0.5
                     ]
+                ]
+            },
+            {
+                "description": "since and until keep the earliest candle",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796372280000,
+                    1,
+                    {
+                        "until": 1796372400000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "limit=200&end=1796372400&start=1796372280": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372280000,
+                                    "c": "50406.8",
+                                    "h": "50488.2",
+                                    "l": "50367.5",
+                                    "o": "50367.5",
+                                    "v": "1.019",
+                                    "tr": "51426.2799"
+                                },
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372340000,
+                                    "c": "50484",
+                                    "h": "50498.6",
+                                    "l": "50406.4",
+                                    "o": "50406.8",
+                                    "v": "1.957",
+                                    "tr": "98769.8256"
+                                },
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372400000,
+                                    "c": "50517.4",
+                                    "h": "50522.3",
+                                    "l": "50363.5",
+                                    "o": "50484",
+                                    "v": "2.049",
+                                    "tr": "103384.2614"
+                                }
+                            ]
+                        },
+                        "timeCost": 4233
+                    }
+                },
+                "parsedResponse": [
+                    [
+                        1796372280000,
+                        50367.5,
+                        50488.2,
+                        50367.5,
+                        50406.8,
+                        1.019
+                    ]
+                ]
+            },
+            {
+                "description": "since inside a candle skips that candle",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796372280001,
+                    1,
+                    {
+                        "until": 1796372400000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "limit=200&end=1796372400&start=1796372281": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372280000,
+                                    "c": "50406.8",
+                                    "h": "50488.2",
+                                    "l": "50367.5",
+                                    "o": "50367.5",
+                                    "v": "1.019",
+                                    "tr": "51426.2799"
+                                },
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372340000,
+                                    "c": "50484",
+                                    "h": "50498.6",
+                                    "l": "50406.4",
+                                    "o": "50406.8",
+                                    "v": "1.957",
+                                    "tr": "98769.8256"
+                                },
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372400000,
+                                    "c": "50517.4",
+                                    "h": "50522.3",
+                                    "l": "50363.5",
+                                    "o": "50484",
+                                    "v": "2.049",
+                                    "tr": "103384.2614"
+                                }
+                            ]
+                        },
+                        "timeCost": 4233
+                    }
+                },
+                "parsedResponse": [
+                    [
+                        1796372340000,
+                        50406.8,
+                        50498.6,
+                        50406.4,
+                        50484.0,
+                        1.957
+                    ]
+                ]
+            },
+            {
+                "description": "until alone keeps the latest candle",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    null,
+                    1,
+                    {
+                        "until": 1796372400000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "limit=1&end=1796372400": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372400000,
+                                    "c": "50517.4",
+                                    "h": "50522.3",
+                                    "l": "50363.5",
+                                    "o": "50484",
+                                    "v": "2.049",
+                                    "tr": "103384.2614"
+                                }
+                            ]
+                        },
+                        "timeCost": 4445
+                    }
+                },
+                "parsedResponse": [
+                    [
+                        1796372400000,
+                        50484.0,
+                        50522.3,
+                        50363.5,
+                        50517.4,
+                        2.049
+                    ]
+                ]
+            },
+            {
+                "description": "since advances beyond an empty candle window",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796360280000,
+                    1,
+                    {
+                        "until": 1796372400000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "end=1796372279&start=1796360280": {
+                        "data": {
+                            "BTCUSDT": []
+                        }
+                    },
+                    "end=1796372400&start=1796372280": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372280000,
+                                    "c": "50406.8",
+                                    "h": "50488.2",
+                                    "l": "50367.5",
+                                    "o": "50367.5",
+                                    "v": "1.019",
+                                    "tr": "51426.2799"
+                                },
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372340000,
+                                    "c": "50484",
+                                    "h": "50498.6",
+                                    "l": "50406.4",
+                                    "o": "50406.8",
+                                    "v": "1.957",
+                                    "tr": "98769.8256"
+                                },
+                                {
+                                    "s": "BTCUSDT",
+                                    "i": "1",
+                                    "t": 1796372400000,
+                                    "c": "50517.4",
+                                    "h": "50522.3",
+                                    "l": "50363.5",
+                                    "o": "50484",
+                                    "v": "2.049",
+                                    "tr": "103384.2614"
+                                }
+                            ]
+                        },
+                        "timeCost": 4233
+                    }
+                },
+                "parsedResponse": [
+                    [
+                        1796372280000,
+                        50367.5,
+                        50488.2,
+                        50367.5,
+                        50406.8,
+                        1.019
+                    ]
+                ]
+            },
+            {
+                "description": "old since stops after ten windows by default",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1577836800000,
+                    1,
+                    {
+                        "until": 1578700800000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "start=1577836800": {
+                        "data": {
+                            "BTCUSDT": []
+                        }
+                    },
+                    "start=1577956800": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "t": "1577956800000",
+                                    "o": "1",
+                                    "h": "1",
+                                    "l": "1",
+                                    "c": "1",
+                                    "v": "1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": []
+            },
+            {
+                "description": "old since stops at paginationCalls",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1577836800000,
+                    1,
+                    {
+                        "until": 1578700800000,
+                        "paginationCalls": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "start=1577836800": {
+                        "data": {
+                            "BTCUSDT": []
+                        }
+                    },
+                    "start=1577860800": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "t": "1577860800000",
+                                    "o": "1",
+                                    "h": "1",
+                                    "l": "1",
+                                    "c": "1",
+                                    "v": "1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": []
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "trade range includes both boundaries before the final limit",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796383100448,
+                    2,
+                    {
+                        "until": 1796383100549
+                    }
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "i": "3292bdae-0345-5c3f-b6c7-7d81e70b92b0",
+                            "p": "51300.8",
+                            "S": "Sell",
+                            "v": "0.268",
+                            "s": "BTCUSDT",
+                            "T": 1796383100448
+                        },
+                        {
+                            "i": "841db1bd-6049-557a-b47e-0447af101509",
+                            "p": "51301.8",
+                            "S": "Buy",
+                            "v": "0.019",
+                            "s": "BTCUSDT",
+                            "T": 1796383100549
+                        },
+                        {
+                            "i": "a3d4491d-dfd2-555e-8df6-d7b47b5cd936",
+                            "p": "51301.8",
+                            "S": "Buy",
+                            "v": "0.019",
+                            "s": "BTCUSDT",
+                            "T": 1796383100687
+                        },
+                        {
+                            "i": "0633ff45-6567-51c0-be5f-7f662d425442",
+                            "p": "51283.6",
+                            "S": "Sell",
+                            "v": "0.321",
+                            "s": "BTCUSDT",
+                            "T": 1796383110435
+                        },
+                        {
+                            "i": "fedd62cd-926b-50d4-91ea-5af270da6f11",
+                            "p": "51296.5",
+                            "S": "Buy",
+                            "v": "0.321",
+                            "s": "BTCUSDT",
+                            "T": 1796383121936
+                        }
+                    ],
+                    "timeCost": 765
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "i": "3292bdae-0345-5c3f-b6c7-7d81e70b92b0",
+                            "p": "51300.8",
+                            "S": "Sell",
+                            "v": "0.268",
+                            "s": "BTCUSDT",
+                            "T": 1796383100448
+                        },
+                        "id": "3292bdae-0345-5c3f-b6c7-7d81e70b92b0",
+                        "timestamp": 1796383100448,
+                        "datetime": "2026-12-04T11:18:20.448Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "side": "sell",
+                        "price": 51300.8,
+                        "amount": 0.268,
+                        "cost": 13.7486144,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "i": "841db1bd-6049-557a-b47e-0447af101509",
+                            "p": "51301.8",
+                            "S": "Buy",
+                            "v": "0.019",
+                            "s": "BTCUSDT",
+                            "T": 1796383100549
+                        },
+                        "id": "841db1bd-6049-557a-b47e-0447af101509",
+                        "timestamp": 1796383100549,
+                        "datetime": "2026-12-04T11:18:20.549Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null,
+                        "side": "buy",
+                        "price": 51301.8,
+                        "amount": 0.019,
+                        "cost": 0.9747342,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "since keeps the earliest rate across pages",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796194800000,
+                    1,
+                    {
+                        "until": 1796209200000,
+                        "maxEntriesPerRequest": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "page=0": {
+                        "data": {
+                            "historyFunds": [
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "59703.59",
+                                    "fundingTime": 1796205600000,
+                                    "fundingTimestamp": 1796205600000
+                                },
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "60081.71",
+                                    "fundingTime": 1796202000000,
+                                    "fundingTimestamp": 1796202000000
+                                }
+                            ],
+                            "totalSize": 3
+                        },
+                        "timeCost": 2415
+                    },
+                    "page=1": {
+                        "data": {
+                            "historyFunds": [
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "60187.2",
+                                    "fundingTime": 1796198400000,
+                                    "fundingTimestamp": 1796198400000
+                                },
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "59891.53",
+                                    "fundingTime": 1796194800000,
+                                    "fundingTimestamp": 1796194800000
+                                }
+                            ],
+                            "totalSize": 5
+                        },
+                        "timeCost": 2967
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "rate": "0.00001250",
+                            "price": "59891.53",
+                            "fundingTime": 1796194800000,
+                            "fundingTimestamp": 1796194800000
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 1.25e-05,
+                        "timestamp": 1796194800000,
+                        "datetime": "2026-12-02T07:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "auto pagination stops at paginationCalls",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    1,
+                    {
+                        "until": 1796209200000,
+                        "paginate": true,
+                        "paginationCalls": 2,
+                        "maxEntriesPerRequest": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "page=0": {
+                        "data": {
+                            "historyFunds": [
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "59703.59",
+                                    "fundingTime": 1796205600000,
+                                    "fundingTimestamp": 1796205600000
+                                },
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "60081.71",
+                                    "fundingTime": 1796202000000,
+                                    "fundingTimestamp": 1796202000000
+                                }
+                            ],
+                            "totalSize": 3
+                        },
+                        "timeCost": 2415
+                    },
+                    "page=1": {
+                        "data": {
+                            "historyFunds": [
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "60187.2",
+                                    "fundingTime": 1796198400000,
+                                    "fundingTimestamp": 1796198400000
+                                },
+                                {
+                                    "symbol": "BTC-USDT",
+                                    "rate": "0.00001250",
+                                    "price": "59891.53",
+                                    "fundingTime": 1796194800000,
+                                    "fundingTimestamp": 1796194800000
+                                }
+                            ],
+                            "totalSize": 5
+                        },
+                        "timeCost": 2967
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "rate": "0.00001250",
+                            "price": "59703.59",
+                            "fundingTime": 1796205600000,
+                            "fundingTimestamp": 1796205600000
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 1.25e-05,
+                        "timestamp": 1796205600000,
+                        "datetime": "2026-12-02T10:00:00.000Z"
+                    }
                 ]
             }
         ],
