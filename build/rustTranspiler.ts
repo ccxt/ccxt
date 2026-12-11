@@ -4148,6 +4148,7 @@ function rustBorrowedParseRows (content: string): string {
     optFns.push ('parse_prediction_ticker');
     optFns.push ('parse_prediction_open_interest');
     optFns.push ('parse_open_interest');
+    optFns.push ('parse_long_short_ratio');
     optFns.push ('parse_conversion');
     optFns.push ('parse_deposit_withdraw_fee');
     const fns = optFns.join ('|');
@@ -7339,7 +7340,6 @@ const RUST_TYPED_DICT_PRODUCERS: Array<[string, 'dict' | 'opt' | 'built']> = [
     ['fetch_extended_account', 'built'],
     ['prepare_ws_stock_params', 'built'],
     ['parse_option', 'built'],
-    ['parse_long_short_ratio', 'built'],
     ['parse_funding_rate_row', 'built'], // bitfinex list-row parsers: one map return each
     ['parse_open_interest_row', 'built'],
     ['parse_liquidation_row', 'built'],
@@ -10964,6 +10964,7 @@ export class RustTranspilerBuilder {
             parse_currency:             ['currency'],
             parse_bid_ask:              ['bidask', 'price_key', 'amount_key', 'market'],
             parse_open_interest:        ['interest', 'market'],
+            parse_long_short_ratio:     ['info', 'market'],
             parse_liquidation:          ['liquidation', 'market'],
             parse_funding_rate_history: ['entry', 'market'],
             parse_margin_modification:  ['data', 'market'],

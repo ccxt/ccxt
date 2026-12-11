@@ -200,6 +200,517 @@
         }
     },
     "methods": {
+        "fetchLongShortRatioHistory": [
+            {
+                "description": "USDⓈ-M returns the earliest records in a bounded window",
+                "method": "fetchLongShortRatioHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    1796716800000,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "longAccount": "0.6708",
+                        "longShortRatio": "2.0377",
+                        "shortAccount": "0.3292",
+                        "timestamp": 1796716800000
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "longAccount": "0.6701",
+                        "longShortRatio": "2.0312",
+                        "shortAccount": "0.3299",
+                        "timestamp": 1796717100000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796716800000,
+                        "datetime": "2026-12-08T08:00:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "longAccount": "0.6708",
+                            "longShortRatio": "2.0377",
+                            "shortAccount": "0.3292",
+                            "timestamp": 1796716800000
+                        },
+                        "timeframe": null,
+                        "longShortRatio": 2.0377
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717100000,
+                        "datetime": "2026-12-08T08:05:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "longAccount": "0.6701",
+                            "longShortRatio": "2.0312",
+                            "shortAccount": "0.3299",
+                            "timestamp": 1796717100000
+                        },
+                        "timeframe": null,
+                        "longShortRatio": 2.0312
+                    }
+                ]
+            },
+            {
+                "description": "linear futures returns latest records with only an upper bound",
+                "method": "fetchLongShortRatioHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "longAccount": "0.6689",
+                        "longShortRatio": "2.0202",
+                        "shortAccount": "0.3311",
+                        "timestamp": 1796717700000
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "longAccount": "0.6721",
+                        "longShortRatio": "2.0497",
+                        "shortAccount": "0.3279",
+                        "timestamp": 1796718000000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717700000,
+                        "datetime": "2026-12-08T08:15:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "longAccount": "0.6689",
+                            "longShortRatio": "2.0202",
+                            "shortAccount": "0.3311",
+                            "timestamp": 1796717700000
+                        },
+                        "timeframe": null,
+                        "longShortRatio": 2.0202
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796718000000,
+                        "datetime": "2026-12-08T08:20:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "longAccount": "0.6721",
+                            "longShortRatio": "2.0497",
+                            "shortAccount": "0.3279",
+                            "timestamp": 1796718000000
+                        },
+                        "timeframe": null,
+                        "longShortRatio": 2.0497
+                    }
+                ]
+            },
+            {
+                "description": "inverse futures returns latest records with only an upper bound",
+                "method": "fetchLongShortRatioHistory",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "longAccount": "0.1784",
+                        "longShortRatio": "0.2178",
+                        "shortAccount": "0.8190",
+                        "pair": "BTCUSD",
+                        "timestamp": 1796717700000
+                    },
+                    {
+                        "longAccount": "0.1784",
+                        "longShortRatio": "0.2178",
+                        "shortAccount": "0.8191",
+                        "pair": "BTCUSD",
+                        "timestamp": 1796718000000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1796717700000,
+                        "datetime": "2026-12-08T08:15:00.000Z",
+                        "info": {
+                            "longAccount": "0.1784",
+                            "longShortRatio": "0.2178",
+                            "shortAccount": "0.8190",
+                            "pair": "BTCUSD",
+                            "timestamp": 1796717700000
+                        },
+                        "timeframe": null,
+                        "longShortRatio": 0.2178
+                    },
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1796718000000,
+                        "datetime": "2026-12-08T08:20:00.000Z",
+                        "info": {
+                            "longAccount": "0.1784",
+                            "longShortRatio": "0.2178",
+                            "shortAccount": "0.8191",
+                            "pair": "BTCUSD",
+                            "timestamp": 1796718000000
+                        },
+                        "timeframe": null,
+                        "longShortRatio": 0.2178
+                    }
+                ]
+            }
+        ],
+        "fetchOpenInterestHistory": [
+            {
+                "description": "USDⓈ-M returns the earliest records in a bounded window",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    1796716800000,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "sumOpenInterest": "111796.17300000",
+                        "sumOpenInterestValue": "5322019412.55378500",
+                        "CMCCirculatingSupply": "20119925.00000000",
+                        "timestamp": 1796716800000
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "sumOpenInterest": "111882.92200000",
+                        "sumOpenInterestValue": "5318521963.85957300",
+                        "CMCCirculatingSupply": "20119925.00000000",
+                        "timestamp": 1796717100000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796716800000,
+                        "datetime": "2026-12-08T08:00:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111796.17300000",
+                            "sumOpenInterestValue": "5322019412.55378500",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796716800000
+                        },
+                        "baseVolume": 111796.173,
+                        "quoteVolume": 5322019412.553785,
+                        "openInterestAmount": 111796.173,
+                        "openInterestValue": 5322019412.553785
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717100000,
+                        "datetime": "2026-12-08T08:05:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111882.92200000",
+                            "sumOpenInterestValue": "5318521963.85957300",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717100000
+                        },
+                        "baseVolume": 111882.922,
+                        "quoteVolume": 5318521963.859573,
+                        "openInterestAmount": 111882.922,
+                        "openInterestValue": 5318521963.859573
+                    }
+                ]
+            },
+            {
+                "description": "linear futures returns latest records with only an upper bound",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "sumOpenInterest": "111894.45300000",
+                        "sumOpenInterestValue": "5325956385.45351000",
+                        "CMCCirculatingSupply": "20119925.00000000",
+                        "timestamp": 1796717700000
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "sumOpenInterest": "111809.84900000",
+                        "sumOpenInterestValue": "5318850421.85450000",
+                        "CMCCirculatingSupply": "20119925.00000000",
+                        "timestamp": 1796718000000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717700000,
+                        "datetime": "2026-12-08T08:15:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111894.45300000",
+                            "sumOpenInterestValue": "5325956385.45351000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717700000
+                        },
+                        "baseVolume": 111894.453,
+                        "quoteVolume": 5325956385.45351,
+                        "openInterestAmount": 111894.453,
+                        "openInterestValue": 5325956385.45351
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796718000000,
+                        "datetime": "2026-12-08T08:20:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111809.84900000",
+                            "sumOpenInterestValue": "5318850421.85450000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796718000000
+                        },
+                        "baseVolume": 111809.849,
+                        "quoteVolume": 5318850421.8545,
+                        "openInterestAmount": 111809.849,
+                        "openInterestValue": 5318850421.8545
+                    }
+                ]
+            },
+            {
+                "description": "inverse futures returns latest records with only an upper bound",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "contractType": "PERPETUAL",
+                        "sumOpenInterest": "7683441.00000000",
+                        "sumOpenInterestValue": "16155.42846329",
+                        "pair": "BTCUSD",
+                        "timestamp": 1796717700000
+                    },
+                    {
+                        "contractType": "PERPETUAL",
+                        "sumOpenInterest": "7688163.00000000",
+                        "sumOpenInterestValue": "16170.08303607",
+                        "pair": "BTCUSD",
+                        "timestamp": 1796718000000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1796717700000,
+                        "datetime": "2026-12-08T08:15:00.000Z",
+                        "info": {
+                            "contractType": "PERPETUAL",
+                            "sumOpenInterest": "7683441.00000000",
+                            "sumOpenInterestValue": "16155.42846329",
+                            "pair": "BTCUSD",
+                            "timestamp": 1796717700000
+                        },
+                        "baseVolume": null,
+                        "quoteVolume": 16155.42846329,
+                        "openInterestAmount": 7683441.0,
+                        "openInterestValue": 16155.42846329
+                    },
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1796718000000,
+                        "datetime": "2026-12-08T08:20:00.000Z",
+                        "info": {
+                            "contractType": "PERPETUAL",
+                            "sumOpenInterest": "7688163.00000000",
+                            "sumOpenInterestValue": "16170.08303607",
+                            "pair": "BTCUSD",
+                            "timestamp": 1796718000000
+                        },
+                        "baseVolume": null,
+                        "quoteVolume": 16170.08303607,
+                        "openInterestAmount": 7688163.0,
+                        "openInterestValue": 16170.08303607
+                    }
+                ]
+            },
+            {
+                "description": "USDⓈ-M open interest uses disjoint pages and includes the final boundary",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    1796716800000,
+                    5,
+                    {
+                        "until": 1796718000000,
+                        "paginate": true,
+                        "paginationCalls": 3,
+                        "maxEntriesPerRequest": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "startTime=1796716800000&endTime=1796717399999": [
+                        {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111796.17300000",
+                            "sumOpenInterestValue": "5322019412.55378500",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796716800000
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111882.92200000",
+                            "sumOpenInterestValue": "5318521963.85957300",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717100000
+                        }
+                    ],
+                    "startTime=1796717400000&endTime=1796717999999": [
+                        {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111901.31600000",
+                            "sumOpenInterestValue": "5325417198.83480000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717400000
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111894.45300000",
+                            "sumOpenInterestValue": "5325956385.45351000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717700000
+                        }
+                    ],
+                    "startTime=1796718000000&endTime=1796718000000": [
+                        {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111809.84900000",
+                            "sumOpenInterestValue": "5318850421.85450000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796718000000
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796716800000,
+                        "datetime": "2026-12-08T08:00:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111796.17300000",
+                            "sumOpenInterestValue": "5322019412.55378500",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796716800000
+                        },
+                        "baseVolume": 111796.173,
+                        "quoteVolume": 5322019412.553785,
+                        "openInterestAmount": 111796.173,
+                        "openInterestValue": 5322019412.553785
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717100000,
+                        "datetime": "2026-12-08T08:05:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111882.92200000",
+                            "sumOpenInterestValue": "5318521963.85957300",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717100000
+                        },
+                        "baseVolume": 111882.922,
+                        "quoteVolume": 5318521963.859573,
+                        "openInterestAmount": 111882.922,
+                        "openInterestValue": 5318521963.859573
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717400000,
+                        "datetime": "2026-12-08T08:10:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111901.31600000",
+                            "sumOpenInterestValue": "5325417198.83480000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717400000
+                        },
+                        "baseVolume": 111901.316,
+                        "quoteVolume": 5325417198.8348,
+                        "openInterestAmount": 111901.316,
+                        "openInterestValue": 5325417198.8348
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796717700000,
+                        "datetime": "2026-12-08T08:15:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111894.45300000",
+                            "sumOpenInterestValue": "5325956385.45351000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796717700000
+                        },
+                        "baseVolume": 111894.453,
+                        "quoteVolume": 5325956385.45351,
+                        "openInterestAmount": 111894.453,
+                        "openInterestValue": 5325956385.45351
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796718000000,
+                        "datetime": "2026-12-08T08:20:00.000Z",
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "sumOpenInterest": "111809.84900000",
+                            "sumOpenInterestValue": "5318850421.85450000",
+                            "CMCCirculatingSupply": "20119925.00000000",
+                            "timestamp": 1796718000000
+                        },
+                        "baseVolume": 111809.849,
+                        "quoteVolume": 5318850421.8545,
+                        "openInterestAmount": 111809.849,
+                        "openInterestValue": 5318850421.8545
+                    }
+                ]
+            }
+        ],
         "fetchCurrencies": [
             {
                 "description": "default",
