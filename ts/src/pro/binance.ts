@@ -5995,7 +5995,7 @@ export default class binance extends binanceRest {
         //    }
         //
         // drop the dead key so the next authenticate () fetches a fresh one
-        const subscriptions: Dict = client.subscriptions;
+        const subscriptions = client.subscriptions;
         const subscriptionsKeys = Object.keys (subscriptions);
         const accountType = this.getAccountTypeFromSubscriptions (subscriptionsKeys);
         if (accountType !== '') {
