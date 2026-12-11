@@ -610,11 +610,14 @@ export default class bitflyer extends Exchange {
      * @method
      * @name bitflyer#fetchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://lightning.bitflyer.com/docs?lang=en#list-executions
+     * @see https://lightning.bitflyer.com/docs?lang=en#execution-history
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.after] exclusive lower execution ID
+     * @param {int} [params.before] exclusive upper execution ID
+     * @param {int} [params.count] native request size for a single page
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -625,10 +628,33 @@ export default class bitflyer extends Exchange {
         const request: Dict = {
             'product_code': market['id'],
         };
-        if (limit !== undefined) {
+        const after = this.safeString (params, 'after');
+        let before = this.safeString (params, 'before');
+        const nativeCount = this.safeInteger (params, 'count');
+        const pageSize = 100;
+        const bounded = this.valueIsDefined (since) && this.valueIsDefined (limit) && (after !== undefined) && (before !== undefined) && (nativeCount === undefined);
+        if (bounded) {
+            // BitFlyer serves the newest executions first. Read the bounded window before trimming from since.
+            request['count'] = pageSize;
+        } else if (limit !== undefined) {
             request['count'] = limit;
         }
-        const response = await this.publicGetGetexecutions (this.extend (request, params));
+        const query: Dict = this.extend (request, params);
+        let page: Dict[] = await this.publicGetGetexecutions (query);
+        let response = page;
+        let pageLength = page.length;
+        while (bounded && (pageLength === pageSize)) {
+            const last = this.safeDict (page, pageLength - 1);
+            const nextBefore = this.safeString (last, 'id');
+            if (!Precise.stringLt (after, nextBefore) || !Precise.stringLt (nextBefore, before)) {
+                break;
+            }
+            before = nextBefore;
+            query['before'] = before;
+            page = await this.publicGetGetexecutions (query);
+            response = this.arrayConcat (response, page);
+            pageLength = page.length;
+        }
         //
         //    [
         //     {
