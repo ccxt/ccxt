@@ -2557,7 +2557,7 @@ func (this *Modetrade) CreateOrderRequest(symbol string, typeVar string, side *s
 		request["trigger_price"] = this.PriceToPrecision(&symbol, triggerPrice)
 		request["algo_type"] = "STOP"
 	} else if hasStopLoss || hasTakeProfit {
-		request["algo_type"] = "TP_SL"
+		request["algo_type"] = "BRACKET"
 		var outterOrder map[string]any = map[string]any{
 			"symbol":       nil,
 			"reduce_only":  false,
@@ -2573,24 +2573,36 @@ func (this *Modetrade) CreateOrderRequest(symbol string, typeVar string, side *s
 			closeSide = "SELL"
 		}
 		if hasStopLoss {
-			var stopLossPrice *float64 = this.SafeNumber2(stopLoss, "triggerPrice", "price", stopLoss)
+			var stopLossScalar *float64 = this.SafeNumber(params, "stopLoss") // the shorthand form passes the trigger directly
+			var stopLossLimit *float64 = this.SafeNumber(stopLoss, "price")
+			var stopLossTrigger *float64 = this.SafeNumber(stopLoss, "triggerPrice", this.SafeNumber(stopLoss, "price", stopLossScalar))
 			var stopLossOrder map[string]any = map[string]any{
 				"side":          closeSide,
-				"algo_type":     "TP_SL",
-				"trigger_price": this.PriceToPrecision(&symbol, stopLossPrice),
-				"type":          "LIMIT",
+				"algo_type":     "STOP_LOSS",
+				"trigger_price": this.PriceToPrecision(&symbol, stopLossTrigger),
+				"type":          "CLOSE_POSITION",
 				"reduce_only":   true,
+			}
+			if stopLossLimit != nil {
+				stopLossOrder["type"] = "LIMIT"
+				stopLossOrder["price"] = this.PriceToPrecision(&symbol, stopLossLimit)
 			}
 			childOrders = append(childOrders, stopLossOrder)
 		}
 		if hasTakeProfit {
-			var takeProfitPrice *float64 = this.SafeNumber2(takeProfit, "triggerPrice", "price", takeProfit)
+			var takeProfitScalar *float64 = this.SafeNumber(params, "takeProfit")
+			var takeProfitLimit *float64 = this.SafeNumber(takeProfit, "price")
+			var takeProfitTrigger *float64 = this.SafeNumber(takeProfit, "triggerPrice", this.SafeNumber(takeProfit, "price", takeProfitScalar))
 			var takeProfitOrder map[string]any = map[string]any{
 				"side":          closeSide,
-				"algo_type":     "TP_SL",
-				"trigger_price": this.PriceToPrecision(&symbol, takeProfitPrice),
-				"type":          "LIMIT",
+				"algo_type":     "TAKE_PROFIT",
+				"trigger_price": this.PriceToPrecision(&symbol, takeProfitTrigger),
+				"type":          "CLOSE_POSITION",
 				"reduce_only":   true,
+			}
+			if takeProfitLimit != nil {
+				takeProfitOrder["type"] = "LIMIT"
+				takeProfitOrder["price"] = this.PriceToPrecision(&symbol, takeProfitLimit)
 			}
 			childOrders = append(childOrders, takeProfitOrder)
 		}
@@ -2673,8 +2685,24 @@ func (this *Modetrade) createOrderBody(ch chan AsyncResult[Order], symbol string
 	if data == nil {
 		data = map[string]any{}
 	}
-	data["timestamp"] = this.SafeInteger(response, "timestamp")
-	var order map[string]any = OrderToMap(this.ParseOrder(data, market))
+	var rows, _ = data["rows"].([]any)
+	var orderData map[string]any = data
+	if rows != nil {
+		// an order with an attached stop loss or take profit answers with
+		// one row per leg, the first one is the entry order being created
+		if 0 < len(rows) {
+			orderData, _ = rows[0].(map[string]any)
+		} else {
+			orderData = nil
+		}
+		if orderData == nil {
+			orderData = map[string]any{}
+		}
+	}
+	var parsedInput map[string]any = this.Extend(orderData, map[string]any{
+		"timestamp": this.SafeInteger(response, "timestamp"),
+	})
+	var order map[string]any = OrderToMap(this.ParseOrder(parsedInput, market))
 	order["type"] = typeVar
 
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
@@ -3350,11 +3378,11 @@ func (this *Modetrade) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes237019 []any = r1.Value
-		if retRes237019 == nil {
+		var retRes238919 []any = r1.Value
+		if retRes238919 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes237019)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes238919)}
 		}
 		return nil
 	}
@@ -3485,11 +3513,11 @@ func (this *Modetrade) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes245815 []any = OrdersToList(r1.Value)
-	if retRes245815 == nil {
+	var retRes247715 []any = OrdersToList(r1.Value)
+	if retRes247715 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes245815)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes247715)}
 	}
 	return nil
 }
@@ -3537,11 +3565,11 @@ func (this *Modetrade) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes248315 []any = OrdersToList(r1.Value)
-	if retRes248315 == nil {
+	var retRes250215 []any = OrdersToList(r1.Value)
+	if retRes250215 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes248315)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes250215)}
 	}
 	return nil
 }
@@ -3664,11 +3692,11 @@ func (this *Modetrade) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *s
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes255519 []any = r1.Value
-		if retRes255519 == nil {
+		var retRes257419 []any = r1.Value
+		if retRes257419 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes255519)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes257419)}
 		}
 		return nil
 	}
@@ -4102,11 +4130,11 @@ func (this *Modetrade) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opt
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes287415 []any = TransactionsToList(r.Value)
-	if retRes287415 == nil {
+	var retRes289315 []any = TransactionsToList(r.Value)
+	if retRes289315 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes287415)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes289315)}
 	}
 	return nil
 }
@@ -4146,11 +4174,11 @@ func (this *Modetrade) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes289215 []any = TransactionsToList(r.Value)
-	if retRes289215 == nil {
+	var retRes291115 []any = TransactionsToList(r.Value)
+	if retRes291115 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes289215)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes291115)}
 	}
 	return nil
 }

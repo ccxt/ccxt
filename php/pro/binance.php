@@ -11,6 +11,7 @@ use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\NetworkError;
 use ccxt\ChecksumError;
 use ccxt\Precise;
 use React\Async;
@@ -3108,9 +3109,7 @@ class binance extends \ccxt\async\binance {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
         $client = $this->client($url);
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         if ($accountType === $marketType) {
             return;
         }
@@ -3159,9 +3158,7 @@ class binance extends \ccxt\async\binance {
         //   }
         //
         $messageHash = $this->safe_string($message, 'id');
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         $result = $this->safe_dict($message, 'result', array());
         $subscriptionId = $this->safe_integer($result, 'subscriptionId');
         if ($subscriptionId === null) {
@@ -3946,9 +3943,7 @@ class binance extends \ccxt\async\binance {
         //
         $wallet = $this->safe_string($this->options, 'wallet', 'wb'); // cw for cross wallet
         // each account is connected to a different endpoint
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         $messageHash = $accountType . ':balance';
         if ($this->balance[$accountType] === null) {
             $this->balance[$accountType] = array();
@@ -3995,6 +3990,18 @@ class binance extends \ccxt\async\binance {
         $balance['datetime'] = $this->iso8601($timestamp);
         $this->balance[$accountType] = $this->safe_balance($balance);
         $client->resolve($this->balance[$accountType], $messageHash);
+    }
+
+    public function get_account_type_from_client(Client $client): string {
+        /**
+         * @ignore
+         * each user data stream $client holds exactly one account type among its $subscriptions, this returns it
+         * @param {Client} $client the websocket $client of the user data stream
+         * @return {string} the account type (spot, margin, linear, inverse or option) or an empty string
+         */
+        $subscriptions = $client->subscriptions;
+        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        return $this->get_account_type_from_subscriptions($subscriptionsKeys);
     }
 
     public function get_account_type_from_subscriptions(array $subscriptions): string {
@@ -5564,9 +5571,7 @@ class binance extends \ccxt\async\binance {
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         if (!(is_array($this->positionsByType) && array_key_exists($accountType ?? '', $this->positionsByType))) {
             $this->positionsByType[$accountType] = new ArrayCacheBySymbolBySide();
         }
@@ -6196,14 +6201,34 @@ class binance extends \ccxt\async\binance {
         //    }
         //
         $event = $this->safe_string($message, 'e');
-        $subscriptions = $client->subscriptions;
-        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
-        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        $accountType = $this->get_account_type_from_client($client);
         if ($event === 'eventStreamTerminated') {
             unset($client->subscriptions[$accountType]);
             $error = new ExchangeError($this->id . ' user data event stream terminated ' . $this->json($message));
             $client->reject($error, $accountType);
         }
+    }
+
+    public function handle_listen_key_expired(Client $client, array $message): void {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        $accountType = $this->get_account_type_from_client($client);
+        if ($accountType !== '') {
+            unset($client->subscriptions[$accountType]);
+            $options = $this->safe_dict($this->options, $accountType, array());
+            $this->options[$accountType] = $this->extend($options, array(
+                'listenKey' => null,
+                'lastAuthenticatedTime' => 0,
+            ));
+        }
+        $error = new NetworkError($this->id . ' user data stream listenKey expired ' . $this->json($message));
+        $client->reset($error);
     }
 
     public function handle_list_message(Client $client, array $message) {
@@ -6283,6 +6308,7 @@ class binance extends \ccxt\async\binance {
             'ALGO_UPDATE' => array($this, 'handle_order_update'),
             'forceOrder' => array($this, 'handle_liquidation'),
             'eventStreamTerminated' => array($this, 'handle_event_stream_terminated'),
+            'listenKeyExpired' => array($this, 'handle_listen_key_expired'),
             'externalLockUpdate' => array($this, 'handle_balance'),
         );
         $event = $this->safe_string($messageValue, 'e');
