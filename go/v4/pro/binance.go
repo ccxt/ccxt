@@ -3938,15 +3938,7 @@ func (this *Binance) ensureUserDataStreamWsSubscribeSignatureBody(ch chan ccxt.A
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
 	var client ccxt.ClientInterface = this.Client(url)
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	var subscriptionsKeys []string = nil
-	if subscriptions != nil {
-		subscriptionsKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
-			subscriptionsKeys = append(subscriptionsKeys, objectKey)
-		}
-	}
-	var accountType string = this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
+	var accountType string = this.GetAccountTypeFromClient(client)
 	if accountType == marketType {
 
 		return nil
@@ -4021,15 +4013,7 @@ func (this *Binance) HandleUserDataStreamSubscribe(client ccxt.ClientInterface, 
 	//   }
 	//
 	var messageHash *string = this.SafeString(message, "id")
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	var subscriptionsKeys []string = nil
-	if subscriptions != nil {
-		subscriptionsKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
-			subscriptionsKeys = append(subscriptionsKeys, objectKey)
-		}
-	}
-	var accountType string = this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
+	var accountType string = this.GetAccountTypeFromClient(client)
 	var result, _ = message["result"].(map[string]any)
 	var subscriptionId *int64 = this.SafeInteger(result, "subscriptionId")
 	if subscriptionId == nil {
@@ -4828,11 +4812,11 @@ func (this *Binance) fetchPositionWsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes355215 []any = ccxt.PositionsToList(r.Value)
-	if retRes355215 == nil {
+	var retRes354815 []any = ccxt.PositionsToList(r.Value)
+	if retRes354815 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(retRes355215)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(retRes354815)}
 	}
 	return nil
 }
@@ -5114,15 +5098,7 @@ func (this *Binance) HandleBalance(client ccxt.ClientInterface, message map[stri
 	//
 	var wallet string = *this.SafeString(this.Options, "wallet", "wb") // cw for cross wallet
 	// each account is connected to a different endpoint
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	var subscriptionsKeys []string = nil
-	if subscriptions != nil {
-		subscriptionsKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
-			subscriptionsKeys = append(subscriptionsKeys, objectKey)
-		}
-	}
-	var accountType string = this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
+	var accountType string = this.GetAccountTypeFromClient(client)
 	var messageHash string = accountType + ":balance"
 	if ccxt.SafeMapGet(this.Balance, accountType) == nil {
 		this.Balance.Store(accountType, map[string]any{})
@@ -5189,6 +5165,26 @@ func (this *Binance) HandleBalance(client ccxt.ClientInterface, message map[stri
 	}
 	this.Balance.Store(accountType, this.SafeBalance(balance))
 	client.Resolve(ccxt.SafeMapGet(this.Balance, accountType), messageHash)
+}
+
+/**
+ * @ignore
+ * @method
+ * @name binance#getAccountTypeFromClient
+ * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+ * @param {ccxt.Client} client the websocket client of the user data stream
+ * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+ */
+func (this *Binance) GetAccountTypeFromClient(client ccxt.ClientInterface) string {
+	var subscriptions map[string]any = client.SubscriptionsSnapshot()
+	var subscriptionsKeys []string = nil
+	if subscriptions != nil {
+		subscriptionsKeys = make([]string, 0, len(subscriptions))
+		for objectKey := range subscriptions {
+			subscriptionsKeys = append(subscriptionsKeys, objectKey)
+		}
+	}
+	return this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
 }
 func (this *Binance) GetAccountTypeFromSubscriptions(subscriptions []string) string {
 	var accountType string = ""
@@ -5512,13 +5508,13 @@ func (this *Binance) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id st
 	var payloadWithLimits map[string]any = this.Extend(payload, map[string]any{
 		"returnRateLimits": returnRateLimits,
 	})
-	var ternaryStr409522 string = "order.cancelReplace"
+	var ternaryStr410322 string = "order.cancelReplace"
 	if isSwap {
-		ternaryStr409522 = "order.modify"
+		ternaryStr410322 = "order.modify"
 	}
 	var message map[string]any = map[string]any{
 		"id":     messageHash,
-		"method": ternaryStr409522,
+		"method": ternaryStr410322,
 		"params": this.SignParams(this.Extend(payloadWithLimits, paramsReturnRateLimits)),
 	}
 	var subscription map[string]any = map[string]any{
@@ -6407,7 +6403,7 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 		}
 		var stockTimestamp *int64 = this.SafeInteger(order, "T")
 		var stockLastUpdateTimestamp *int64 = this.SafeInteger(order, "U", stockTimestamp)
-		var literal477635 map[string]any = map[string]any{
+		var literal478435 map[string]any = map[string]any{
 			"info":                order,
 			"symbol":              stockSymbol,
 			"id":                  this.SafeString(order, "i"),
@@ -6432,9 +6428,9 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 			"trades":              nil,
 		}
 		if stockRemaining != nil {
-			literal477635["remaining"] = *stockRemaining
+			literal478435["remaining"] = *stockRemaining
 		}
-		return ccxt.OrderToMap(this.SafeOrder(literal477635))
+		return ccxt.OrderToMap(this.SafeOrder(literal478435))
 	}
 	var executionType *string = this.SafeString(order, "x")
 	var marketId *string = this.SafeString(order, "s")
@@ -7070,15 +7066,7 @@ func (this *Binance) HandlePositions(client ccxt.ClientInterface, message map[st
 	//
 	// each account is connected to a different endpoint
 	// and has exactly one subscriptionhash which is the account type
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	var subscriptionsKeys []string = nil
-	if subscriptions != nil {
-		subscriptionsKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
-			subscriptionsKeys = append(subscriptionsKeys, objectKey)
-		}
-	}
-	var accountType string = this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
+	var accountType string = this.GetAccountTypeFromClient(client)
 	if !(this.PositionsByType.Get(accountType) != nil) {
 		this.PositionsByType.Store(accountType, ccxt.NewArrayCacheBySymbolBySide())
 	}
@@ -7203,7 +7191,7 @@ func (this *Binance) ParseWsOptionsPosition(position map[string]any, optionalArg
 			side = &sideStr2
 		}
 	}
-	var literal546534 map[string]any = map[string]any{
+	var literal547134 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      this.SafeSymbol(marketId, market, nil, "option"),
@@ -7229,9 +7217,9 @@ func (this *Binance) ParseWsOptionsPosition(position map[string]any, optionalArg
 		"marginRatio":                 nil,
 	}
 	if side != nil {
-		literal546534["side"] = *side
+		literal547134["side"] = *side
 	}
-	return ccxt.PositionToMap(this.SafePosition(literal546534))
+	return ccxt.PositionToMap(this.SafePosition(literal547134))
 }
 
 /**
@@ -7909,20 +7897,37 @@ func (this *Binance) HandleEventStreamTerminated(client ccxt.ClientInterface, me
 	//    }
 	//
 	var event *string = this.SafeString(message, "e")
-	var subscriptions map[string]any = client.SubscriptionsSnapshot()
-	var subscriptionsKeys []string = nil
-	if subscriptions != nil {
-		subscriptionsKeys = make([]string, 0, len(subscriptions))
-		for objectKey := range subscriptions {
-			subscriptionsKeys = append(subscriptionsKeys, objectKey)
-		}
-	}
-	var accountType string = this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
+	var accountType string = this.GetAccountTypeFromClient(client)
 	if event != nil && *event == "eventStreamTerminated" {
 		client.SubscriptionDel(accountType)
 		error := ccxt.ExchangeError(this.Id + " user data event stream terminated " + this.Json(message))
 		client.Reject(error, accountType)
 	}
+}
+func (this *Binance) HandleListenKeyExpired(client ccxt.ClientInterface, message map[string]any) {
+	//
+	//    {
+	//        "e": "listenKeyExpired",
+	//        "E": 1576653824250,
+	//        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+	//    }
+	//
+	// drop the dead key so the next authenticate () fetches a fresh one
+	var accountType string = this.GetAccountTypeFromClient(client)
+	if accountType != "" {
+		client.SubscriptionDel(accountType)
+		var options map[string]any
+		options, _ = ccxt.SafeMapGet(this.Options, accountType).(map[string]any)
+		if options == nil {
+			options = map[string]any{}
+		}
+		this.Options.Store(accountType, this.Extend(options, map[string]any{
+			"listenKey":             nil,
+			"lastAuthenticatedTime": 0,
+		}))
+	}
+	error := ccxt.NetworkError(this.Id + " user data stream listenKey expired " + this.Json(message))
+	client.Reset(error)
 }
 func (this *Binance) HandleListMessage(client ccxt.ClientInterface, message []any) {
 	// all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
@@ -8026,6 +8031,7 @@ func (this *Binance) HandleMessage(client ccxt.ClientInterface, message map[stri
 		"ALGO_UPDATE":             this.HandleOrderUpdate,
 		"forceOrder":              this.HandleLiquidation,
 		"eventStreamTerminated":   this.HandleEventStreamTerminated,
+		"listenKeyExpired":        this.HandleListenKeyExpired,
 		"externalLockUpdate":      this.HandleBalance,
 	}
 	var event *string = this.SafeString(messageValue, "e")

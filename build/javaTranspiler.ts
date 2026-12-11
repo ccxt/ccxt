@@ -5955,7 +5955,7 @@ function isTrueDeclTypes (masked: string, name: string, pos: number, breaks?: nu
 }
 // A Bool field of the TS MarketInterface only holds true/false/null, so `Boolean.TRUE.equals` equals isTrue. The receiver must be one local declared once as a Market (MarketInterf...
 function isMarketBoolKey (k: string): boolean {
-    return [ 'active', 'spot', 'margin', 'swap', 'future', 'option', 'index', 'stock', 'prediction', 'contract', 'linear', 'inverse', 'quanto', 'percentage', 'tierBased' ].includes (k);
+    return [ 'active', 'spot', 'margin', 'swap', 'future', 'option', 'index', 'cfd', 'tokenized', 'stock', 'prediction', 'contract', 'linear', 'inverse', 'quanto', 'percentage', 'tierBased' ].includes (k);
 }
 function isMarketBoolRead (e: string, ctx: CoreArgHelperCtx): boolean {
     const m = /^(?:([A-Za-z_]\w*)|\(\(Map<String, Object>\)([A-Za-z_]\w*)\))\.get\("(\w+)"\)$/.exec (e);

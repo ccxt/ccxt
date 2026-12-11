@@ -2296,8 +2296,8 @@ public class Modetrade extends ModetradeApi
         request.put("symbol", market.get("id"));
         request.put("side", orderSide);
         String triggerPrice = this.safeString2(parameters, "triggerPrice", "stopPrice");
-        Object stopLoss = this.safeValue(parameters, "stopLoss");
-        Object takeProfit = this.safeValue(parameters, "takeProfit");
+        Map<String, Object> stopLoss = this.safeDict(parameters, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(parameters, "takeProfit", null);
         Boolean hasStopLoss = !java.util.Objects.equals(stopLoss, null);
         Boolean hasTakeProfit = !java.util.Objects.equals(takeProfit, null);
         String algoType = this.safeString(parameters, "algoType");
@@ -2361,7 +2361,7 @@ public class Modetrade extends ModetradeApi
             request.put("algo_type", "STOP");
         } else if (Boolean.TRUE.equals(hasStopLoss) || Boolean.TRUE.equals(hasTakeProfit))
         {
-            request.put("algo_type", "TP_SL");
+            request.put("algo_type", "BRACKET");
             Map<String, Object> outterOrder = new HashMap<String, Object>() {{
                 put( "symbol", market.get("id") );
                 put( "reduce_only", false );
@@ -2376,24 +2376,38 @@ public class Modetrade extends ModetradeApi
             }
             if (Boolean.TRUE.equals(hasStopLoss))
             {
-                Double stopLossPrice = this.safeNumber2(stopLoss, "triggerPrice", "price", stopLoss);
+                Double stopLossScalar = this.safeNumber(parameters, "stopLoss", null); // the shorthand form passes the trigger directly
+                Double stopLossLimit = this.safeNumber(stopLoss, "price", null);
+                Double stopLossTrigger = this.safeNumber(stopLoss, "triggerPrice", this.safeNumber(stopLoss, "price", stopLossScalar));
                 Map<String, Object> stopLossOrder = new HashMap<String, Object>();
                 stopLossOrder.put("side", closeSide);
-                stopLossOrder.put("algo_type", "TP_SL");
-                stopLossOrder.put("trigger_price", this.priceToPrecision(symbol, stopLossPrice));
-                stopLossOrder.put("type", "LIMIT");
+                stopLossOrder.put("algo_type", "STOP_LOSS");
+                stopLossOrder.put("trigger_price", this.priceToPrecision(symbol, stopLossTrigger));
+                stopLossOrder.put("type", "CLOSE_POSITION");
                 stopLossOrder.put("reduce_only", true);
+                if (!java.util.Objects.equals(stopLossLimit, null))
+                {
+                    stopLossOrder.put("type", "LIMIT");
+                    stopLossOrder.put("price", this.priceToPrecision(symbol, stopLossLimit));
+                }
                 childOrders.add(stopLossOrder);
             }
             if (Boolean.TRUE.equals(hasTakeProfit))
             {
-                Double takeProfitPrice = this.safeNumber2(takeProfit, "triggerPrice", "price", takeProfit);
+                Double takeProfitScalar = this.safeNumber(parameters, "takeProfit", null);
+                Double takeProfitLimit = this.safeNumber(takeProfit, "price", null);
+                Double takeProfitTrigger = this.safeNumber(takeProfit, "triggerPrice", this.safeNumber(takeProfit, "price", takeProfitScalar));
                 Map<String, Object> takeProfitOrder = new HashMap<String, Object>();
                 takeProfitOrder.put("side", closeSide);
-                takeProfitOrder.put("algo_type", "TP_SL");
-                takeProfitOrder.put("trigger_price", this.priceToPrecision(symbol, takeProfitPrice));
-                takeProfitOrder.put("type", "LIMIT");
+                takeProfitOrder.put("algo_type", "TAKE_PROFIT");
+                takeProfitOrder.put("trigger_price", this.priceToPrecision(symbol, takeProfitTrigger));
+                takeProfitOrder.put("type", "CLOSE_POSITION");
                 takeProfitOrder.put("reduce_only", true);
+                if (!java.util.Objects.equals(takeProfitLimit, null))
+                {
+                    takeProfitOrder.put("type", "LIMIT");
+                    takeProfitOrder.put("price", this.priceToPrecision(symbol, takeProfitLimit));
+                }
                 childOrders.add(takeProfitOrder);
             }
             outterOrder.put("child_orders", childOrders);
@@ -2456,8 +2470,18 @@ public class Modetrade extends ModetradeApi
             response = (this.v1PrivatePostOrder(request)).join();
         }
         Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
-        data.put("timestamp", this.safeInteger(response, "timestamp"));
-        Map<String, Object> order = (Map<String, Object>) this.parseOrder(data, market);
+        List<Object> rows = this.safeList(data, "rows", null);
+        Map<String, Object> orderData = data;
+        if (!java.util.Objects.equals(rows, null))
+        {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict(rows, 0, new HashMap<String, Object>() {{}});
+        }
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("timestamp", this.safeInteger(response, "timestamp"));
+        Map<String, Object> parsedInput = this.extend(orderData, mapLiteral6);
+        Map<String, Object> order = (Map<String, Object>) this.parseOrder(parsedInput, market);
         order.put("type", type);
         return order;
 
@@ -2797,9 +2821,9 @@ public class Modetrade extends ModetradeApi
         //     }
         // }
         //
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(mapLiteral6, null)));
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("info", response);
+        return new ArrayList<Object>(Arrays.asList(this.safeOrder(mapLiteral7, null)));
 
     }
 
@@ -2857,9 +2881,9 @@ public class Modetrade extends ModetradeApi
         //     }
         // }
         //
-        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
-        mapLiteral7.put("info", response);
-        return new ArrayList<Object>(Arrays.asList(this.safeOrder(mapLiteral7, null)));
+        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+        mapLiteral8.put("info", response);
+        return new ArrayList<Object>(Arrays.asList(this.safeOrder(mapLiteral8, null)));
 
     }
 
@@ -3450,23 +3474,23 @@ public class Modetrade extends ModetradeApi
                 fee = hx4NewMap1;
             }
         }
-        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
-        mapLiteral8.put("id", this.safeString(item, "id"));
-        mapLiteral8.put("currency", code);
-        mapLiteral8.put("account", null);
-        mapLiteral8.put("referenceAccount", null);
-        mapLiteral8.put("referenceId", this.safeString(item, "tx_id"));
-        mapLiteral8.put("status", this.parseTransactionStatus(this.safeString(item, "trans_status")));
-        mapLiteral8.put("amount", amount);
-        mapLiteral8.put("before", null);
-        mapLiteral8.put("after", null);
-        mapLiteral8.put("fee", fee);
-        mapLiteral8.put("direction", direction);
-        mapLiteral8.put("timestamp", timestamp);
-        mapLiteral8.put("datetime", this.iso8601(timestamp));
-        mapLiteral8.put("type", this.parseLedgerEntryType(this.safeString2(item, "type", "side")));
-        mapLiteral8.put("info", item);
-        return this.safeLedgerEntry(mapLiteral8, currencyResolved);
+        HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+        mapLiteral9.put("id", this.safeString(item, "id"));
+        mapLiteral9.put("currency", code);
+        mapLiteral9.put("account", null);
+        mapLiteral9.put("referenceAccount", null);
+        mapLiteral9.put("referenceId", this.safeString(item, "tx_id"));
+        mapLiteral9.put("status", this.parseTransactionStatus(this.safeString(item, "trans_status")));
+        mapLiteral9.put("amount", amount);
+        mapLiteral9.put("before", null);
+        mapLiteral9.put("after", null);
+        mapLiteral9.put("fee", fee);
+        mapLiteral9.put("direction", direction);
+        mapLiteral9.put("timestamp", timestamp);
+        mapLiteral9.put("datetime", this.iso8601(timestamp));
+        mapLiteral9.put("type", this.parseLedgerEntryType(this.safeString2(item, "type", "side")));
+        mapLiteral9.put("info", item);
+        return this.safeLedgerEntry(mapLiteral9, currencyResolved);
     }
 
     public String parseLedgerEntryType(String type)
@@ -3972,35 +3996,35 @@ public class Modetrade extends ModetradeApi
         String unrealisedPnl = this.safeString(position, "unsettled_pnl");
         size = Precise.stringAbs(size);
         String notional = Precise.stringMul(size, markPrice);
-        HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
-        mapLiteral9.put("info", position);
-        mapLiteral9.put("id", null);
-        mapLiteral9.put("symbol", this.safeString(marketResolved, "symbol"));
-        mapLiteral9.put("timestamp", timestamp);
-        mapLiteral9.put("datetime", this.iso8601(timestamp));
-        mapLiteral9.put("lastUpdateTimestamp", null);
-        mapLiteral9.put("initialMargin", null);
-        mapLiteral9.put("initialMarginPercentage", null);
-        mapLiteral9.put("maintenanceMargin", null);
-        mapLiteral9.put("maintenanceMarginPercentage", null);
-        mapLiteral9.put("entryPrice", this.parseNumber(entryPrice));
-        mapLiteral9.put("notional", this.parseNumber(notional));
-        mapLiteral9.put("leverage", null);
-        mapLiteral9.put("unrealizedPnl", this.parseNumber(unrealisedPnl));
-        mapLiteral9.put("contracts", this.parseNumber(size));
-        mapLiteral9.put("contractSize", this.parseNumber(contractSize));
-        mapLiteral9.put("marginRatio", null);
-        mapLiteral9.put("liquidationPrice", this.safeNumber(position, "est_liq_price", null));
-        mapLiteral9.put("markPrice", this.parseNumber(markPrice));
-        mapLiteral9.put("lastPrice", null);
-        mapLiteral9.put("collateral", null);
-        mapLiteral9.put("marginMode", "cross");
-        mapLiteral9.put("side", side);
-        mapLiteral9.put("percentage", null);
-        mapLiteral9.put("hedged", null);
-        mapLiteral9.put("stopLossPrice", null);
-        mapLiteral9.put("takeProfitPrice", null);
-        return this.safePosition(mapLiteral9);
+        HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
+        mapLiteral10.put("info", position);
+        mapLiteral10.put("id", null);
+        mapLiteral10.put("symbol", this.safeString(marketResolved, "symbol"));
+        mapLiteral10.put("timestamp", timestamp);
+        mapLiteral10.put("datetime", this.iso8601(timestamp));
+        mapLiteral10.put("lastUpdateTimestamp", null);
+        mapLiteral10.put("initialMargin", null);
+        mapLiteral10.put("initialMarginPercentage", null);
+        mapLiteral10.put("maintenanceMargin", null);
+        mapLiteral10.put("maintenanceMarginPercentage", null);
+        mapLiteral10.put("entryPrice", this.parseNumber(entryPrice));
+        mapLiteral10.put("notional", this.parseNumber(notional));
+        mapLiteral10.put("leverage", null);
+        mapLiteral10.put("unrealizedPnl", this.parseNumber(unrealisedPnl));
+        mapLiteral10.put("contracts", this.parseNumber(size));
+        mapLiteral10.put("contractSize", this.parseNumber(contractSize));
+        mapLiteral10.put("marginRatio", null);
+        mapLiteral10.put("liquidationPrice", this.safeNumber(position, "est_liq_price", null));
+        mapLiteral10.put("markPrice", this.parseNumber(markPrice));
+        mapLiteral10.put("lastPrice", null);
+        mapLiteral10.put("collateral", null);
+        mapLiteral10.put("marginMode", "cross");
+        mapLiteral10.put("side", side);
+        mapLiteral10.put("percentage", null);
+        mapLiteral10.put("hedged", null);
+        mapLiteral10.put("stopLossPrice", null);
+        mapLiteral10.put("takeProfitPrice", null);
+        return this.safePosition(mapLiteral10);
     }
 
     /**

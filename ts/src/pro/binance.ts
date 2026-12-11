@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
-import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NotSupported } from '../base/errors.js';
+import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import type { Balances, Bool, Dict, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import { rsa } from '../base/functions/rsa.js';
@@ -2974,9 +2974,7 @@ export default class binance extends binanceRest {
             throw new ExchangeError (this.id + ' has no websocket url for this endpoint');
         }
         const client = this.client (url);
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys (subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions (subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient (client);
         if (accountType === marketType) {
             return;
         }
@@ -3025,9 +3023,7 @@ export default class binance extends binanceRest {
         //   }
         //
         const messageHash = this.safeString (message, 'id');
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys (subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions (subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient (client);
         const result = this.safeDict (message, 'result', {});
         const subscriptionId = this.safeInteger (result, 'subscriptionId');
         if (subscriptionId === undefined) {
@@ -3777,9 +3773,7 @@ export default class binance extends binanceRest {
         //
         const wallet = this.safeString (this.options, 'wallet', 'wb'); // cw for cross wallet
         // each account is connected to a different endpoint
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys (subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions (subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient (client);
         const messageHash = accountType + ':balance';
         if (this.balance[accountType] === undefined) {
             this.balance[accountType] = {};
@@ -3826,6 +3820,20 @@ export default class binance extends binanceRest {
         balance['datetime'] = this.iso8601 (timestamp);
         this.balance[accountType] = this.safeBalance (balance);
         client.resolve (this.balance[accountType], messageHash);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */
+    getAccountTypeFromClient (client: Client): string {
+        const subscriptions = client.subscriptions;
+        const subscriptionsKeys = Object.keys (subscriptions);
+        return this.getAccountTypeFromSubscriptions (subscriptionsKeys);
     }
 
     getAccountTypeFromSubscriptions (subscriptions: string[]): string {
@@ -5354,9 +5362,7 @@ export default class binance extends binanceRest {
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys (subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions (subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient (client);
         if (!(accountType in this.positionsByType)) {
             this.positionsByType[accountType] = new ArrayCacheBySymbolBySide ();
         }
@@ -5976,14 +5982,34 @@ export default class binance extends binanceRest {
         //    }
         //
         const event = this.safeString (message, 'e');
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys (subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions (subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient (client);
         if (event === 'eventStreamTerminated') {
             delete client.subscriptions[accountType];
             const error = new ExchangeError (this.id + ' user data event stream terminated ' + this.json (message));
             client.reject (error, accountType);
         }
+    }
+
+    handleListenKeyExpired (client: Client, message: Dict): void {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        const accountType = this.getAccountTypeFromClient (client);
+        if (accountType !== '') {
+            delete client.subscriptions[accountType];
+            const options = this.safeDict (this.options, accountType, {});
+            this.options[accountType] = this.extend (options, {
+                'listenKey': undefined,
+                'lastAuthenticatedTime': 0,
+            });
+        }
+        const error = new NetworkError (this.id + ' user data stream listenKey expired ' + this.json (message));
+        client.reset (error);
     }
 
     override handleListMessage (client: Client, message: List) {
@@ -6063,6 +6089,7 @@ export default class binance extends binanceRest {
             'ALGO_UPDATE': this.handleOrderUpdate,
             'forceOrder': this.handleLiquidation,
             'eventStreamTerminated': this.handleEventStreamTerminated,
+            'listenKeyExpired': this.handleListenKeyExpired,
             'externalLockUpdate': this.handleBalance,
         };
         let event = this.safeString (messageValue, 'e');
