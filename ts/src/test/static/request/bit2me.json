@@ -463,14 +463,128 @@
         ],
         "fetchOHLCV": [
             {
-                "description": "spot",
+                "description": "since only with a one-hour timeframe",
                 "method": "fetchOHLCV",
-                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=60&limit=3&startTime=1793600000000",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=60&limit=3&startTime=1793599999999&endTime=1793610800000",
                 "input": [
                     "BTC/EUR",
                     "1h",
                     1793600000000,
                     3
+                ],
+                "output": null
+            },
+            {
+                "description": "since only includes an aligned first candle and fills the limit",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=2&startTime=1796976119999&endTime=1796976240000",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1796976120000,
+                    2
+                ],
+                "output": null
+            },
+            {
+                "description": "since only after a candle fills the limit with later candles",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=2&startTime=1796976120000&endTime=1796976240001",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1796976120001,
+                    2
+                ],
+                "output": null
+            },
+            {
+                "description": "aligned since includes the first candle and limits from the start",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=2&startTime=1796976119999&endTime=1796976300000",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1796976120000,
+                    2,
+                    {
+                        "until": 1796976300000
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "aligned until excludes the final candle and limits from the end",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=2&startTime=1796976179999&endTime=1796976300000",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    null,
+                    2,
+                    {
+                        "until": 1796976300000
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "until just after a candle includes that candle",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=2&startTime=1796976180000&endTime=1796976300001",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    null,
+                    2,
+                    {
+                        "until": 1796976300001
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "since just after a candle excludes that candle",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=1&startTime=1796976120000&endTime=1796976300000",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1796976120001,
+                    1,
+                    {
+                        "until": 1796976300000
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "equal since and until produce an empty window",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=1&startTime=1796976119999&endTime=1796976120000",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1796976120000,
+                    1,
+                    {
+                        "until": 1796976120000
+                    }
+                ],
+                "output": null
+            },
+            {
+                "description": "manual next page starts at the next candle",
+                "method": "fetchOHLCV",
+                "url": "https://gateway.bit2me.com/v1/trading/candle?symbol=BTC%2FEUR&interval=1&limit=2&startTime=1796976239999&endTime=1796976360000",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1796976240000,
+                    2,
+                    {
+                        "until": 1796976360000
+                    }
                 ],
                 "output": null
             }

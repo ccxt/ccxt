@@ -906,10 +906,10 @@ export default class bit2me extends Exchange {
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [since] inclusive lower timestamp in ms
      * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] exclusive upper timestamp in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -918,8 +918,14 @@ export default class bit2me extends Exchange {
         const market = this.market (symbol);
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         const maxLimit = 1000;
+        const duration = this.parseTimeframe (timeframe) * 1000;
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit) as OHLCV[];
+            let firstCandle = since;
+            if (since !== undefined) {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = this.parseToInt (Math.ceil (since / duration)) * duration;
+            }
+            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit) as OHLCV[];
         }
         const requestLimit = (limit === undefined) ? maxLimit : Math.min (limit, maxLimit);
         const [ until, paramsUntil ] = this.handleParamInteger (paramsPaginate, 'until');
@@ -928,19 +934,20 @@ export default class bit2me extends Exchange {
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
             'limit': requestLimit,
         };
+        const window: Int = requestLimit * duration;
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if (since !== undefined) {
-            request['startTime'] = since;
+            request['startTime'] = Math.max (1, since - 1);
+            request['endTime'] = (until === undefined) ? this.sum (since, window) : until;
+        } else if (until !== undefined) {
+            const endTime = this.parseToInt (until);
+            request['startTime'] = endTime - window - 1;
+            request['endTime'] = endTime;
         } else {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            const duration: Int = this.parseTimeframe (timeframe) * 1000;
-            if (until !== undefined) {
-                request['startTime'] = until - requestLimit * duration;
-            } else {
-                request['startTime'] = this.milliseconds () - requestLimit * duration;
-            }
-        }
-        if (until !== undefined) {
-            request['endTime'] = until;
+            const now = this.milliseconds ();
+            request['startTime'] = now - window - 1;
+            request['endTime'] = now;
         }
         const response = await this.publicGetV1TradingCandle (this.extend (request, paramsUntil));
         //
