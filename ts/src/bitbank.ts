@@ -621,13 +621,15 @@ export default class bitbank extends Exchange {
         if (limit !== undefined) {
             windowMs = duration * 1000 * limit;
         }
-        const sinceResolved = (since === undefined) ? this.milliseconds () - windowMs : since;
+        const timestamp = (since === undefined) ? this.milliseconds () : since;
+        const sinceResolved = (since === undefined) ? timestamp - windowMs : since;
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let date = this.yyyymmdd (sinceResolved, '');
         const yearly = (timeframe === '4h') || (timeframe === '8h') || (timeframe === '12h') || (timeframe === '1d') || (timeframe === '1w');
+        const segmentTimestamp = (yearly) ? timestamp : sinceResolved;
+        let date = this.yyyymmdd (segmentTimestamp, '');
         if (yearly) {
             date = date.slice (0, 4);
         }
