@@ -57,6 +57,7 @@ Suggestions and contributions are always welcome! Make sure to read the [contrib
 - [Visuccxt](https://github.com/wnklb/Visuccxt) - #python
 - [DataSynchronizer](https://github.com/stockmlbot/DataSynchronizer)
 - [Trading-indicator](https://github.com/thanhnguyennguyen/trading-indicator) - fetch data with ccxt and generate indicators
+- [bytx](https://github.com/byttrade-org/bytx) - #python, #async, typed trading SDK on top of ccxt: orders sized in the base coin, client_id deduplication after timeouts, self-healing WebSocket order books, paper trading on the live book.
 
 ## Trading terminals
 
