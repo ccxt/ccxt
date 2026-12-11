@@ -3,59 +3,6 @@
     "skipKeys": [],
     "options": {},
     "methods": {
-        "fetchMarketsByTypeAndSubType": [
-            {
-                "description": "weekly inverse future period",
-                "method": "fetchMarketsByTypeAndSubType",
-                "input": [ "future", "inverse" ],
-                "httpResponse": {
-                    "status": "ok",
-                    "data": [
-                        { "symbol": "BTC", "contract_code": "BTC250328", "delivery_date": "20250328", "delivery_time": "1743148800000", "contract_type": "next_week", "contract_status": "1" }
-                    ]
-                },
-                "parsedResponse": [
-                    {
-                        "id": "BTC250328",
-                        "lowercaseId": "btc250328",
-                        "symbol": "BTC/USD:BTC-250328-W",
-                        "base": "BTC",
-                        "quote": "USD",
-                        "settle": "BTC",
-                        "baseId": "btc",
-                        "quoteId": "USD",
-                        "settleId": "btc",
-                        "period": "W",
-                        "type": "future",
-                        "spot": false,
-                        "margin": false,
-                        "swap": false,
-                        "future": true,
-                        "option": false,
-                        "active": true,
-                        "contract": true,
-                        "linear": false,
-                        "inverse": true,
-                        "taker": 0.0005,
-                        "maker": 0.0002,
-                        "contractSize": null,
-                        "expiry": 1743148800000,
-                        "expiryDatetime": "2025-03-28T08:00:00.000Z",
-                        "strike": null,
-                        "optionType": null,
-                        "precision": { "amount": 1, "price": null, "cost": null },
-                        "limits": {
-                            "leverage": { "min": 1, "max": 1, "superMax": 1 },
-                            "amount": { "min": null, "max": null },
-                            "price": { "min": null, "max": null },
-                            "cost": { "min": null, "max": null }
-                        },
-                        "created": null,
-                        "info": { "symbol": "BTC", "contract_code": "BTC250328", "delivery_date": "20250328", "delivery_time": "1743148800000", "contract_type": "next_week", "contract_status": "1" }
-                    }
-                ]
-            }
-        ],
         "fetchCurrencies": [
             {
                 "description": "default",

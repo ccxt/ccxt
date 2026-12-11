@@ -7871,40 +7871,40 @@ export class BaseExchange {
                 const contractLastPart = this.safeString (contractParts, contractPartsLength - 1, '');
                 const optionType = this.safeString (contractParts, contractPartsLength - 2, '');
                 let stalePeriod: string = '';
-                let suffixEnd = contractPartsLength;
                 if ((contractPartsLength === 3) && this.inArray (periodAfterDate, periods)) {
                     stalePeriod = periodAfterDate;
-                    suffixEnd = 2;
                 } else if ((contractPartsLength > 4) && this.inArray (contractLastPart, periods) && this.inArray (optionType, [ 'C', 'P' ])) {
                     stalePeriod = contractLastPart;
-                    suffixEnd = contractPartsLength - 1;
                 }
+                const lastContractIndex = contractPartsLength - 1;
                 let suffix: string = '';
-                for (let i = 2; i < suffixEnd; i++) {
-                    const suffixPart = this.safeString (contractParts, i, '');
-                    suffix = suffix + '-' + suffixPart;
+                for (let i = 2; i < contractPartsLength; i++) {
+                    if ((stalePeriod === '') || (i < lastContractIndex)) {
+                        const suffixPart = this.safeString (contractParts, i, '');
+                        suffix = suffix + '-' + suffixPart;
+                    }
                 }
                 if (stalePeriod !== '') {
                     const candidateWithoutPeriod = prefix + suffix;
-                    const marketWithoutPeriod = this.safeDict (markets, candidateWithoutPeriod);
+                    const marketWithoutPeriod = this.safeDict (markets, candidateWithoutPeriod, undefined);
                     if ((marketWithoutPeriod !== undefined) && (this.safeString (marketWithoutPeriod, 'period') === undefined)) {
                         aliasSymbol = candidateWithoutPeriod;
                     }
                     for (let i = 0; i < periods.length; i++) {
                         const period = periods[i];
                         const candidateWithPeriod = prefix + '-' + period + suffix;
-                        const marketWithPeriod = this.safeDict (markets, candidateWithPeriod);
+                        const marketWithPeriod = this.safeDict (markets, candidateWithPeriod, undefined);
                         if ((marketWithPeriod !== undefined) && (this.safeString (marketWithPeriod, 'period') === period)) {
-                            if ((aliasSymbol !== '') && (aliasSymbol !== candidateWithPeriod)) {
+                            if (aliasSymbol !== '') {
                                 throw new BadSymbol (this.id + ' market symbol ' + symbol + ' is ambiguous; use the current period suffix');
                             }
                             aliasSymbol = candidateWithPeriod;
                         }
                         const candidateWithTrailingPeriod = prefix + suffix + '-' + period;
                         if (candidateWithTrailingPeriod !== candidateWithPeriod) {
-                            const marketWithTrailingPeriod = this.safeDict (markets, candidateWithTrailingPeriod);
+                            const marketWithTrailingPeriod = this.safeDict (markets, candidateWithTrailingPeriod, undefined);
                             if ((marketWithTrailingPeriod !== undefined) && (this.safeString (marketWithTrailingPeriod, 'period') === period)) {
-                                if ((aliasSymbol !== '') && (aliasSymbol !== candidateWithTrailingPeriod)) {
+                                if (aliasSymbol !== '') {
                                     throw new BadSymbol (this.id + ' market symbol ' + symbol + ' is ambiguous; use the current period suffix');
                                 }
                                 aliasSymbol = candidateWithTrailingPeriod;
@@ -7915,10 +7915,10 @@ export class BaseExchange {
                     for (let i = 0; i < periods.length; i++) {
                         const period = periods[i];
                         let candidateSymbol = prefix + '-' + period + suffix;
-                        let candidate = this.safeDict (markets, candidateSymbol);
+                        let candidate = this.safeDict (markets, candidateSymbol, undefined);
                         if ((candidate === undefined) || (this.safeString (candidate, 'period') !== period)) {
                             candidateSymbol = prefix + suffix + '-' + period;
-                            candidate = this.safeDict (markets, candidateSymbol);
+                            candidate = this.safeDict (markets, candidateSymbol, undefined);
                         }
                         if ((candidate !== undefined) && (this.safeString (candidate, 'period') === period)) {
                             if (aliasSymbol !== '') {
