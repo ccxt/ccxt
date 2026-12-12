@@ -9938,8 +9938,32 @@ function overwriteFileAndFolder (path: string, content: string) {
         // channel receive when the awaited value is returned as is (e.g. a balance or an order book)
         content = content.replace (/(\br\d+) := <-future\.\(<-chan ccxt\.AsyncResult\[any\]\)/g, '$1 := <-future.(*ccxt.Future).Await()');
         content = goThreadSafeOptionsFormatted (content);  // very last: every pass above matches the plain `this.Options` spelling
+        content = goCacheHashmapReads (path, content);  // after every pass keyed on the `.(*ArrayCache).Hashmap` spelling
     }
     overwriteFile (path, content);
+}
+
+// A ws `cache.hashmap` read prints as `cache.(*ccxt.ArrayCache).Hashmap`. That assertion panics on the
+// *ArrayCacheBySymbolById that this.Orders / this.Positions hold, and even where it holds the read races
+// Append, which writes the symbol buckets in place on the cache owner. CacheHashmap(cache) accepts every
+// symbol keyed cache kind and returns a copy of the index (same map[string]map[string]any type) taken on
+// the owner, so the native reads the earlier passes built on the field keep compiling unchanged.
+function goCacheHashmapReads (path: string, content: string): string {
+    if (!/[\\/]pro[\\/][^\\/]+\.go$/.test (path)) {
+        return content;
+    }
+    return content.replace (/((?:this\.)?\w+)\.\(\*(ccxt\.)?ArrayCache\)\.Hashmap\b/g, (_m, cache, pkg) => (pkg || '') + 'CacheHashmap(' + cache + ')');
+}
+
+function goCacheHashmapReadsSelfTest (ok: SelfTestOk): void {
+    const pro = 'go/v4/pro/x.go';
+    ok (goCacheHashmapReads (pro, '\tif byKey := cachedOrders.(*ccxt.ArrayCache).Hashmap; symbol != nil {\n') === '\tif byKey := ccxt.CacheHashmap(cachedOrders); symbol != nil {\n', 'byKey');
+    ok (goCacheHashmapReads (pro, '\tvar c map[string]any = this.Positions.(*ccxt.ArrayCache).Hashmap[symbol]\n') === '\tvar c map[string]any = ccxt.CacheHashmap(this.Positions)[symbol]\n', 'this field');
+    ok (goCacheHashmapReads (pro, '\tfor k := range o.(*ArrayCache).Hashmap {\n') === '\tfor k := range CacheHashmap(o) {\n', 'unprefixed');
+    const rest = '\tx := c.(*ccxt.ArrayCache).Hashmap\n';
+    ok (goCacheHashmapReads ('go/v4/binance.go', rest) === rest, 'rest file untouched');
+    const other = '\tx := c.(*ccxt.ArrayCacheByTimestamp).Hashmap\n';
+    ok (goCacheHashmapReads (pro, other) === other, 'timestamp cache untouched');
 }
 
 // ---- thread-safe options and market tables ----
@@ -10922,7 +10946,9 @@ class NewTranspiler {
             [/([a-zA-Z0-9]+)\.Call\(this, /g, 'ccxt.CallDynamically($1, ', '.Call(this, '],
 
             [/;\s*\n/g, '\n'],  // Remove stray semicolons that leak from TS/CS syntax
-
+            
+            // `cache.hashmap` prints as `cache.(*ArrayCache).Hashmap` here so the native row/keys passes still recognise it;
+            // goCacheHashmapReads swaps every such read for CacheHashmap(cache) once those passes are done
             [/(stored|cached)?([Oo]rders)?\.Hashmap/g, '$1$2.(*ArrayCache).Hashmap'],
             // `const stored = new ArrayCache (limit)` prints as a short declaration; the ws regexes
             [/stored := NewArrayCache\(limit\)/g, 'var stored *ArrayCache = NewArrayCache(limit)'],
@@ -13310,7 +13336,7 @@ async function runMain () {
             [ 'promiseAll loop slots: ', goPromiseAllLoopSelfTest ], [ '', goOrderBookSetterCheck ], [ 'addElem retype: ', goTypedAddElemRetypeCheck ], [ 'join locals: ', goJoinStringLocalsCheck ], [ 'join native: ', goJoinNativeCheck ],
             goAsyncInt64ValueCheck, goAsyncStringValueCheck, goStringSliceIndexPtrCheck, [ 'string any locals: ', goStringAnyLocalsCheck ], [ 'typed recv locals: ', goTypedRecvLocalsCheck ], [ 'late bool ptr default args: ', goLateBoolPtrDefaultArgsCheck ], [ 'typed nil-fold locals: ', goTypedNilFoldLocalsCheck ], [ 'late native inop: ', goLateNativeInOpCheck ],
             [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
-            goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ],
+            goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go cache hashmap reads: ', goCacheHashmapReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ],
             [ 'h105-g04 safe dict map native: ', h105g04SelfTest, true ],
             [ 'late typed list row reads: ', goLateTypedListRowReadsCheck ],
             [ 'safe dict map containers: ', goSafeDictMapZeroSelfTest, true ],
