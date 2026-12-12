@@ -395,7 +395,7 @@ const BASE_METHOD_CS_RETURN: Record<string, string> = {
     safeMarketStructure: 'Dictionary<string, object>',
     safeCurrencyStructure: 'Dictionary<string, object>',
     safeBalance: 'Dictionary<string, object>',
-    parseOrderBook: 'Dictionary<string, object>',
+    parseOrderBook: 'ccxt.OrderBook',
     parseMarkets: 'IList<object>',
     parseCurrencies: 'Dictionary<string, object>',
     parseTickers: 'Dictionary<string, ccxt.Ticker>',
@@ -2253,9 +2253,16 @@ export class CSharpPrinter implements IRPrinter {
             const raw = this.printExpr(arg);
             return fh ? `${fh}(${raw})` : `ccxt.BaseExchange.FromTyped(${raw})`;
         }
-        // Safe* methods on Ticker struct (SafeValueN doesn't handle Ticker directly)
-        if (methodName.startsWith('safe') && argIdx === 0 && argType === 'ccxt.Ticker') {
-            return `ccxt.BaseExchange.FromTicker(${this.printExpr(arg)})`;
+        // Safe* methods on Ticker struct or typed List<Struct> (SafeValueN expects IDictionary / IList<object>)
+        if (methodName.startsWith('safe') && argIdx === 0) {
+            if (argType === 'ccxt.Ticker') {
+                return `ccxt.BaseExchange.FromTicker(${this.printExpr(arg)})`;
+            }
+            if (isStructListCsType(argType) !== null) {
+                const fh = BASE_FROM_HELPERS[argType];
+                const raw = this.printExpr(arg);
+                return fh ? `${fh}(${raw})` : `(${raw}).Select(_x => ccxt.BaseExchange.FromTyped(_x)).ToList()`;
+            }
         }
         // Safe* methods key argument (usually string or IList<object>, keep string/object clean)
         if (methodName === 'parseMarkets' || methodName === 'parseTrades' || methodName === 'parseOrders'
@@ -2747,7 +2754,7 @@ export class CSharpPrinter implements IRPrinter {
             return `${BASE_TO_HELPERS[tgt]}(${raw})`;
         }
         if (isStructCsType(tgt)) {
-            return `new ${tgt}(${raw})`;
+            return `(((object)(${raw})) switch { ${tgt} _st => _st, var _o => new ${tgt}(_o) })`;
         }
         const targetStructElem = isStructListCsType(tgt);
         if (targetStructElem !== null) {
