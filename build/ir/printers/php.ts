@@ -1209,6 +1209,9 @@ class PhpPrintContext {
 
         case 'newExpr': {
             const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            if (expr.targetExpr !== undefined) {
+                return `new ${this.printExpr(expr.targetExpr, level)}(${args})`;
+            }
             if (this.restExchangeMap.has(expr.className)) {
                 return `new \\ccxt\\async\\${this.restExchangeMap.get(expr.className)}(${args})`;
             }

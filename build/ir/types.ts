@@ -558,7 +558,7 @@ export type IRExpr =
     | (IRExprBase & { kind: 'superCall'; method: string; snakeMethod: string; args: IRExpr[]; calleeSig?: IRResolvedSig })
     | (IRExprBase & { kind: 'staticCall'; className: string; method: string; snakeMethod: string; args: IRExpr[]; calleeSig?: IRResolvedSig })
     | (IRExprBase & { kind: 'dynamicCall'; callee: IRExpr; args: IRExpr[] })
-    | (IRExprBase & { kind: 'newExpr'; className: string; args: IRExpr[]; restExchangeId?: string })
+    | (IRExprBase & { kind: 'newExpr'; className: string; targetExpr?: IRExpr; args: IRExpr[]; restExchangeId?: string })
     | (IRExprBase & { kind: 'awaitExpr'; expr: IRExpr })
     | (IRExprBase & { kind: 'ternary'; cond: IRExpr; thenExpr: IRExpr; elseExpr: IRExpr })
     | (IRExprBase & { kind: 'cast'; expr: IRExpr; targetType: IRType })

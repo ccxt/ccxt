@@ -1210,8 +1210,8 @@ class SourceLowerer {
             case 'paren': visitExpr(e.expr); break;
             case 'methodCall': visitExpr(e.receiver); e.args.forEach(visitExpr); break;
             case 'superCall':
-            case 'staticCall':
-            case 'newExpr': e.args.forEach(visitExpr); break;
+            case 'staticCall': e.args.forEach(visitExpr); break;
+            case 'newExpr': visitExpr(e.targetExpr); e.args.forEach(visitExpr); break;
             case 'dynamicCall': visitExpr(e.callee); e.args.forEach(visitExpr); break;
             case 'ternary': visitExpr(e.cond); visitExpr(e.thenExpr); visitExpr(e.elseExpr); break;
             case 'lambda':
@@ -2900,29 +2900,39 @@ class SourceLowerer {
     }
 
     private lowerNewExpression(node: any, env: FlowEnv, span: IRSourceSpan): IRExpr {
-        const className: string = node.expression.kind === SyntaxKind.Identifier
+        const isSimpleIdent = node.expression.kind === SyntaxKind.Identifier;
+        const className: string = isSimpleIdent
             ? node.expression.text
             : this.text.slice(this.tokenStart(node.expression), node.expression.end).trim();
+        const isLocalCtor = isSimpleIdent
+            && (env.has(className) || this.declaredTypes.has(className) || this.isLocalSymbol(node.expression));
+        const isDynamicTarget = !isSimpleIdent || isLocalCtor;
+        const targetExpr: IRExpr | undefined = isDynamicTarget
+            ? this.lowerExpr(node.expression, env)
+            : undefined;
         const args: IRExpr[] = (node.arguments ?? []).map((a: any) => this.lowerExpr(a, env));
 
-        if (this.errorImports.has(className)) {
-            this.referencedErrors.add(className);
-            this.instantiatedErrors.add(className);
+        if (!isDynamicTarget) {
+            if (this.errorImports.has(className)) {
+                this.referencedErrors.add(className);
+                this.instantiatedErrors.add(className);
+            }
+            if (this.wsInfraImports.has(className) || WS_INFRA_CLASSES.has(className)) {
+                this.referencedWsInfra.add(className);
+            }
+            if (className === 'Precise') {
+                this.usesPrecise = true;
+            }
         }
-        if (this.wsInfraImports.has(className) || WS_INFRA_CLASSES.has(className)) {
-            this.referencedWsInfra.add(className);
-        }
-        if (className === 'Precise') {
-            this.usesPrecise = true;
-        }
-        const restExchangeId = this.restExchangeImportMap.get(className);
+        const restExchangeId = !isDynamicTarget ? this.restExchangeImportMap.get(className) : undefined;
 
         return {
             kind: 'newExpr',
             className,
+            ...(targetExpr !== undefined ? { targetExpr } : {}),
             args,
             ...(restExchangeId ? { restExchangeId } : {}),
-            type: irClass(className),
+            type: !isDynamicTarget ? irClass(className) : this.typeFromNode(node),
             span,
         };
     }

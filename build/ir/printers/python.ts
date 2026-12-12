@@ -1078,9 +1078,12 @@ class PythonPrintContext {
         }
 
         case 'newExpr': {
+            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            if (expr.targetExpr !== undefined) {
+                return `${this.printExpr(expr.targetExpr, level)}(${args})`;
+            }
             const cls = expr.className === 'Error' ? 'Exception' : expr.className;
             this.recordEmittedTypeName(cls);
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
             return `${cls}(${args})`;
         }
 
