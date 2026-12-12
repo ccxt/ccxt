@@ -454,6 +454,18 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     parseNumber: '*float64',
     parseToNumeric: 'any',
     parseToInt: 'int64',
+    randNumber: 'int64',
+    nonce: 'int64',
+    sum: 'any',
+    isPostOnly: 'bool',
+    account: 'map[string]any',
+    marketSymbols: '[]string',
+    networkCodeToId: '*string',
+    networkIdToCode: '*string',
+    checkRequiredArgument: '',
+    extendExchangeOptions: '',
+    lockId: '',
+    unlockId: '',
     parsePrecision: '*string',
     priceToPrecision: '*string',
     amountToPrecision: '*string',
@@ -487,6 +499,22 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     parseFundingRateHistories: '[]any',
     parseLeverageTiers: 'map[string]any',
     parseADLRanks: '[]any',
+    parseMarkets: '[]any',
+    parseCurrencies: 'map[string]any',
+    parseADLRank: 'map[string]any',
+    parseConversion: 'Conversion',
+    parseConversions: '[]any',
+    parseFundingRate: 'FundingRate',
+    parseMarginModification: 'map[string]any',
+    parseOHLCV: 'OHLCV',
+    parseOpenInterest: 'OpenInterest',
+    parseOrder: 'Order',
+    parseOrderBookBidAsk: '[]any',
+    parsePosition: 'Position',
+    parseTicker: 'Ticker',
+    parseTrade: 'Trade',
+    parseTransaction: 'Transaction',
+    parseTransfer: 'TransferEntry',
     safeTicker: 'Ticker',
     safeOrder: 'Order',
     safeTrade: 'Trade',
@@ -1234,7 +1262,7 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
             return `&${code}`;
         }
         const tmp = ctx.nextTmp('ptr');
-        ctx.hoist(`${tmp} := ${code}`);
+        ctx.hoist(`var ${tmp} ${srcType} = ${code}`);
         return `&${tmp}`;
     }
     // Numeric conversions: int64 <-> float64 <-> int and pointers
