@@ -765,13 +765,13 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 if (field.kind === 'book_map' && keys.length === 1) {
                     const k = printExpr(ctx, keys[0]);
                     const bVal = (val.ty === 'Book' || val.ty === 'OptBook') ? val.code : coerce(val, 'OptBook');
-                    lines.push(`${pad}crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, ${toCacheKeyRef(k)}, ${bVal});`);
+                    lines.push(`${pad}{ let __key = ${toCacheKeyRef(k)}; let __book = ${bVal}; crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __key, __book); }`);
                     return;
                 }
                 if (field.kind === 'cache_map' && keys.length === 1) {
                     const k = printExpr(ctx, keys[0]);
                     const cVal = (val.ty === 'Cache' || val.ty === 'OptCache') ? val.code : coerce(val, 'OptCache');
-                    lines.push(`${pad}crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, ${toCacheKeyRef(k)}, ${cVal});`);
+                    lines.push(`${pad}{ let __key = ${toCacheKeyRef(k)}; let __cache = ${cVal}; crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __key, __cache); }`);
                     return;
                 }
                 if (field.kind === 'cache_shelf' && keys.length === 1) {
@@ -783,12 +783,13 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                     const k0 = printExpr(ctx, keys[0]);
                     const k1 = printExpr(ctx, keys[1]);
                     const cVal = (val.ty === 'Cache' || val.ty === 'OptCache') ? val.code : coerce(val, 'OptCache');
-                    lines.push(`${pad}crate::pro::cache::CacheShelves::put2(&mut self.${field.rustField}, ${toCacheKeyRef(k0)}, ${toCacheKeyRef(k1)}, ${cVal});`);
+                    lines.push(`${pad}{ let __k0 = ${toCacheKeyRef(k0)}; let __k1 = ${toCacheKeyRef(k1)}; let __cache = ${cVal}; crate::pro::cache::CacheShelves::put2(&mut self.${field.rustField}, __k0, __k1, __cache); }`);
                     return;
                 }
                 if (field.kind === 'dict' && keys.length === 1) {
                     const k = coerce(printExpr(ctx, keys[0]), 'String');
-                    lines.push(`${pad}std::sync::Arc::make_mut(&mut self.${field.rustField}).insert(${k}, ${coerce(val, 'Value')});`);
+                    const dest = ctx.localOptions && root.prop === 'options' ? '__options' : `self.${field.rustField}`;
+                    lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value')}; std::sync::Arc::make_mut(&mut ${dest}).insert(__key, __item); }`);
                     return;
                 }
                 if (field.kind === 'dict') {
@@ -853,18 +854,20 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
             // Direct single-key Dict write: `request['symbol'] = ...`
             if (rty === 'Dict' && keys.length === 1) {
                 const k = coerce(printExpr(ctx, keys[0]), 'String');
-                lines.push(`${pad}std::sync::Arc::make_mut(&mut ${rn}).insert(${k}, ${coerce(val, 'Value')});`);
+                // Evaluate the source operands before taking a mutable borrow of
+                // the container, e.g. result[k] = extend(result[k], patch).
+                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value')}; std::sync::Arc::make_mut(&mut ${rn}).insert(__key, __item); }`);
                 return;
             }
             if (rty === 'OptDict' && keys.length === 1) {
                 const k = coerce(printExpr(ctx, keys[0]), 'String');
-                lines.push(`${pad}if let Some(__d) = &mut ${rn} { std::sync::Arc::make_mut(__d).insert(${k}, ${coerce(val, 'Value')}); }`);
+                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value')}; if let Some(__d) = &mut ${rn} { std::sync::Arc::make_mut(__d).insert(__key, __item); } }`);
                 return;
             }
             // Direct single-index List write
             if (rty === 'List' && keys.length === 1) {
                 const i = coerce(printExpr(ctx, keys[0]), 'i64');
-                lines.push(`${pad}{ let __i = ${i}; let __v = std::sync::Arc::make_mut(&mut ${rn}); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = ${coerce(val, 'Value')}; } }`);
+                lines.push(`${pad}{ let __i = ${i}; let __item = ${coerce(val, 'Value')}; let __v = std::sync::Arc::make_mut(&mut ${rn}); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }`);
                 return;
             }
             // Multi-level Dict / OptDict / Value path

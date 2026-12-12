@@ -15,6 +15,9 @@ export interface RustMethodContext {
     readonly isDescribe: boolean;
     readonly isAsync: boolean;
     readonly mutatesThis: boolean;
+    readonly localOptions: boolean;
+    readonly mutatingMethods: ReadonlySet<string>;
+    readonly recursiveCalls: ReadonlySet<string>;
     readonly retTy: RustTy;
     readonly ownMethods: Map<string, IRMethod>;
     readonly ownMethodSigs: Map<string, NonUnifiedMethodSig>;

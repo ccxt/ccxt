@@ -9,6 +9,7 @@ import {
 } from '../../types.js';
 import {
     BASE_CALL_SPECS,
+    BASE_MUT_SELF_METHODS,
     SUPER_CALL_SPECS,
     CURRENCY_FIELDS,
     ERROR_CONSTRUCTORS,
@@ -20,7 +21,7 @@ import {
     type BaseArgKind,
     type BaseCallSpec,
 } from './contracts.js';
-import { lookupVarTy, type RustMethodContext } from './context.js';
+import { freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
 import {
     coerce,
     escapeRustString,
@@ -79,7 +80,7 @@ export function truthyExpr(e: TypedExpr): string {
     case 'Void':
         return `{ ${c}; false }`;
     case 'Value':
-        return `{ let __v = ${c}; !matches!(&__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(&__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }`;
+        return `{ let __v = &(${c}); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }`;
     default:
         return assertNever(ty, 'truthyExpr');
     }
@@ -347,7 +348,8 @@ function printDictHasKeyBool(ctx: RustMethodContext, target: IRExpr, key: IRExpr
                 return `self.${field.rustField}.has(${toCacheKeyRef(k)})`;
             }
             if (field.kind === 'dict') {
-                return `self.${field.rustField}.contains_key(${toStrArg(k)})`;
+                const dict = ctx.localOptions && target.prop === 'options' ? '__options' : `self.${field.rustField}`;
+                return `${dict}.contains_key(${toStrArg(k)})`;
             }
             if (field.kind === 'opt_dict') {
                 return `matches!(self.${field.rustField}.as_ref(), Some(__d) if __d.contains_key(${toStrArg(k)}))`;
@@ -934,7 +936,7 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
             switch (field.kind) {
             case 'value': return typed(`self.${field.rustField}.clone()`, 'Value');
             case 'opt_string': return typed(`self.${field.rustField}.clone()`, 'OptString');
-            case 'dict': return typed(`std::sync::Arc::clone(&self.${field.rustField})`, 'Dict');
+            case 'dict': return typed(ctx.localOptions && expr.prop === 'options' ? '__options.clone()' : `std::sync::Arc::clone(&self.${field.rustField})`, 'Dict');
             case 'opt_dict': return typed(`self.${field.rustField}.clone()`, 'OptDict');
             case 'list': return typed(`std::sync::Arc::clone(&self.${field.rustField})`, 'List');
             case 'book_map': return typed(`Value::from(&self.${field.rustField})`, 'Value');
@@ -995,7 +997,8 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
                 return typed(`Value::from(self.${field.rustField}.shelf_text(${toCacheKeyRef(k)}))`, 'Value');
             }
             if (field.kind === 'dict') {
-                return typed(`self.${field.rustField}.get(${toStrArg(k)}).cloned().unwrap_or(Value::Null)`, 'Value');
+                const dict = ctx.localOptions && targetExpr.prop === 'options' ? '__options' : `self.${field.rustField}`;
+                return typed(`${dict}.get(${toStrArg(k)}).cloned().unwrap_or(Value::Null)`, 'Value');
             }
             if (field.kind === 'opt_dict') {
                 return typed(`(if let Some(__d) = self.${field.rustField}.as_ref() { __d.get(${toStrArg(k)}).cloned().unwrap_or(Value::Null) } else { Value::Null })`, 'Value');
@@ -1820,6 +1823,7 @@ function convertTypedArgToBaseArg(arg: TypedExpr | undefined, kind: BaseArgKind,
     case 'extend_head': return toExtendHeadArg(a);
     case 'omit_source': return toOmitSourceArg(a);
     case 'encode_op': return toEncodeOperandArg(a);
+    case 'bytes': return coerce(a, 'Bytes');
     case 'err_msg': return toErrorMsgArg(a);
     case 'ws_hash_list':
         if (a.ty === 'List') return `&(${a.code})`;
@@ -1880,7 +1884,7 @@ function convertTypedArgToBaseArg(arg: TypedExpr | undefined, kind: BaseArgKind,
         bindings.push(`let ${t}: Option<crate::types::Currency> = ${coerce(a, 'OptCurrency')};`);
         return `${t}.as_ref()`;
     }
-    case 'bool': return coerce(a, 'bool');
+    case 'bool': return arg ? coerce(arg, 'bool') : 'false';
     case 'i64': return coerce(a, 'i64');
     case 'opt_i64': return arg ? coerce(a, 'OptI64') : 'None::<i64>';
     case 'f64': return coerce(a, 'f64');
@@ -1930,9 +1934,40 @@ function convertTypedArgToBaseArg(arg: TypedExpr | undefined, kind: BaseArgKind,
     }
 }
 
+function needsMutableReceiver(ctx: RustMethodContext, node: unknown): boolean {
+    if (!node || typeof node !== 'object') return false;
+    const e = node as IRExpr;
+    if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+        if (e.isImplicitApi || ctx.mutatingMethods.has(e.method) || BASE_MUT_SELF_METHODS.has(e.method)) return true;
+    }
+    return Object.entries(node).some(([key, value]) => key !== 'type' && key !== 'calleeSig' && needsMutableReceiver(ctx, value));
+}
+
+function ownCall(ctx: RustMethodContext, method: IRMethod, args: string[]): string {
+    const call = `self.${rustMethodIdent(method.name)}(${args.join(', ')})`;
+    if (!method.isAsync) return call;
+    return ctx.recursiveCalls.has(method.name) ? `Box::pin(${call}).await` : `${call}.await`;
+}
+
 function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'methodCall' }>, awaited: boolean): TypedExpr {
     const m = expr.method;
     const snake = rustMethodIdent(m);
+
+    // Rust borrows the receiver before the arguments. Finish any nested
+    // mutation first, keeping the arguments in their original source order.
+    if (!expr.isImplicitApi && expr.args.some(a => needsMutableReceiver(ctx, a))) {
+        const bindings: string[] = [];
+        const args = expr.args.map((a): IRExpr => {
+            if (a.kind === 'strLit' || a.kind === 'boolLit' || a.kind === 'intLit' || isNullLit(a)) return a;
+            const value = printExpr(ctx, a);
+            const name = freshTmp(ctx, '__arg');
+            bindings.push(`let ${name} = ${value.code};`);
+            ctx.vars.set(name, value.ty);
+            return { kind: 'varRef', name, type: a.type };
+        });
+        const call = printThisMethodCall(ctx, { ...expr, args }, awaited);
+        return typed(`{ ${bindings.join(' ')} ${call.code} }`, call.ty);
+    }
 
     // 0. Native typed safe_* / extend / deepExtend / omit
     const safeRes = tryPrintTypedSafeOrMergeCall(ctx, expr);
@@ -1991,7 +2026,7 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
                     callArgs.push(conv.expr);
                 }
             }
-            const call = `self.${snake}(${callArgs.join(', ')})${own.isAsync ? '.await' : ''}`;
+            const call = ownCall(ctx, own, callArgs);
             const wrapped = `crate::types::IntoRaw::into_raw(${call})`;
             return typed(bindings.length > 0 ? `{ ${bindings.join(' ')} ${wrapped} }` : wrapped, 'Value');
         }
@@ -2016,7 +2051,7 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
                 callArgs.push(defaultForParamTy(pty));
             }
         }
-        const call = `self.${snake}(${callArgs.join(', ')})${own.isAsync ? '.await' : ''}`;
+        const call = ownCall(ctx, own, callArgs);
         return typed(call, sig.retTy);
     }
 
@@ -2082,7 +2117,10 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
             callParts.push(`&[${rRefs.join(', ')}]`);
         }
         const isAsync = Boolean(spec.isAsync) || awaited;
-        let call = `self.${rustFn}(${callParts.join(', ')})${isAsync ? '.await' : ''}`;
+        let call = `self.${rustFn}(${callParts.join(', ')})`;
+        // delay only queues a timer and never suspends.
+        if (m === 'delay' && !ctx.isAsync) call = `futures::FutureExt::now_or_never(${call}).expect("queue timer")`;
+        else if (isAsync) call += '.await';
         if (spec.unwrapResult) {
             call = `match ${call} { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }`;
         }
@@ -2147,7 +2185,8 @@ function printStaticCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
                 refs.push(`&__p${i}`);
             }
         }
-        const call = `crate::precise::Precise::${expr.method}(${refs.join(', ')})`;
+        const method = expr.method === 'stringDiv' && args.length === 3 ? 'stringDivPrec' : expr.method;
+        const call = `crate::precise::Precise::${method}(${refs.join(', ')})`;
         const full = bindings.length > 0 ? `{ ${bindings.join(' ')} ${call} }` : call;
         if (expr.method === 'stringEq' || expr.method === 'stringEquals' || expr.method === 'stringGt' || expr.method === 'stringGe' || expr.method === 'stringLt' || expr.method === 'stringLe') {
             return typed(`(${full}).as_bool().unwrap_or(false)`, 'bool');

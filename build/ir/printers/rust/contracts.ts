@@ -1072,6 +1072,7 @@ export type BaseArgKind =
     | 'extend_head'   // impl ExtendHead
     | 'omit_source'   // impl OmitSource
     | 'encode_op'     // impl EncodeOperand
+    | 'bytes'         // impl Borrow<crate::value::Bytes>
     | 'err_msg'       // impl ToErrorMessage
     | 'ws_hash_list'  // impl WsHashList
     | 'in_array_needle' // impl InArrayNeedle
@@ -1256,6 +1257,10 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
 
     hash: { fixedArgs: ['into_val', 'str'], restKind: 'slice_val', retTy: 'String' },
     hmac: { fixedArgs: ['into_val', 'into_val', 'str'], restKind: 'slice_val', retTy: 'String' },
+    totp: { fixedArgs: ['str'], retTy: 'String' },
+    rsa: { fixedArgs: ['str', 'str', 'str'], retTy: 'String' },
+    eddsa: { fixedArgs: ['bytes', 'encode_op', 'str'], retTy: 'String' },
+    jwt: { fixedArgs: ['ref_map', 'encode_op', 'str', 'bool', 'opt_ref_map'], retTy: 'String' },
     ecdsa: { fixedArgs: ['str', 'str', 'str', 'opt_str'], retTy: 'Dict' },
     implodeParams: { fixedArgs: ['val', 'val'], retTy: 'String' },
     implodeHostname: { fixedArgs: ['val'], retTy: 'Value' },

@@ -44,18 +44,22 @@ export { escapeRustString, rustIdent, rustMethodIdent, rustSnakeCase, rustTypeNa
 // Call-graph pass to determine `&self` vs `&mut self` for own methods
 // ---------------------------------------------------------------------------
 
-function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean }): void {
+function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean; hasApi: boolean; writesOptions: boolean }): void {
     const walkExpr = (e: IRExpr | undefined): void => {
         if (!e) return;
         if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
             if (e.isImplicitApi) {
                 out.hasMutBase = true;
+                out.hasApi = true;
             } else {
                 out.own.add(e.method);
                 if (BASE_MUT_SELF_METHODS.has(e.method) || TYPED_UNIFIED_METHODS.has(e.method)) {
                     out.hasMutBase = true;
                 }
             }
+        }
+        if (e.kind === 'dictSet' && e.target.kind === 'propGet' && e.target.target.kind === 'thisRef' && e.target.prop === 'options') {
+            out.writesOptions = true;
         }
         if (e.kind === 'superCall' && BASE_MUT_SELF_METHODS.has(e.method)) {
             out.hasMutBase = true;
@@ -90,7 +94,13 @@ function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasM
         case 'tryStmt': s.tryBody.forEach(walkStmt); s.catchBody?.forEach(walkStmt); s.finallyBody?.forEach(walkStmt); break;
         case 'varDecl': walkExpr(s.init); break;
         case 'arrayDestructure': case 'objectDestructure': walkExpr(s.init); break;
-        case 'assign': case 'compoundAssign': walkExpr(s.target); walkExpr(s.value); break;
+        case 'assign': case 'compoundAssign': {
+            const t = s.target;
+            if (t.kind === 'dictGet' && t.target.kind === 'propGet' && t.target.target.kind === 'thisRef' && t.target.prop === 'options') {
+                out.writesOptions = true;
+            }
+            walkExpr(t); walkExpr(s.value); break;
+        }
         case 'returnStmt': walkExpr(s.value); break;
         case 'throwStmt': walkExpr(s.expr); break;
         case 'exprStmt': walkExpr(s.expr); break;
@@ -107,6 +117,7 @@ function defaultReturnForTy(ty: RustTy): string {
     case 'Dict': return 'crate::value::Dict::default()';
     case 'List': return 'crate::value::List::default()';
     case 'String': return 'String::new()';
+    case 'Currency': case 'Market': return `${rustTyToSyntax(ty)}::default()`;
     case 'i64': return '0i64';
     case 'f64': return '0.0f64';
     case 'bool': return 'false';
@@ -133,13 +144,15 @@ export class RustPrinter implements IRPrinter {
     private ownMethods = new Map<string, IRMethod>();
     private ownMethodSigs = new Map<string, NonUnifiedMethodSig>();
     private mutatingMethods = new Set<string>();
+    private localOptions = new Set<string>();
+    private recursiveCalls = new Map<string, Set<string>>();
 
     printModule(mod: IRModule, opts?: IRPrintOptions): string {
         this.indentUnit = opts?.indentUnit ?? '    ';
         this.isWs = mod.isWs;
         const cls = mod.classes[0];
         if (!cls) return '';
-        this.cls = cls;
+        this.cls = { ...cls, methods: [...cls.methods] };
         this.structName = rustTypeName(cls.name);
 
         // Abstract modules are named after the child, not its parent. Only
@@ -163,7 +176,7 @@ export class RustPrinter implements IRPrinter {
                 deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction),
             );
         }
-        this.mutatingMethods = this.computeMutatingMethods(cls);
+        this.mutatingMethods = this.computeMutatingMethods(this.cls);
 
         const lines: string[] = [];
         if (opts?.includeHeader ?? true) {
@@ -207,18 +220,58 @@ export class RustPrinter implements IRPrinter {
     private computeMutatingMethods(cls: IRClass): Set<string> {
         const mutating = new Set<string>();
         const callees = new Map<string, Set<string>>();
+        const shared = new Set<string>();
+        const writesOptions = new Set<string>();
+        const asyncMethods = new Set<string>();
+        this.recursiveCalls.clear();
+        this.localOptions.clear();
         for (const m of cls.methods) {
             const snake = rustMethodIdent(m.name);
             if (m.name === 'describe' || snake === 'handle_delta') continue;
             const slot = DERIVED_EXCHANGE_SLOTS[snake];
-            const info = { own: new Set<string>(), hasMutBase: false };
+            const info = { own: new Set<string>(), hasMutBase: false, hasApi: false, writesOptions: false };
             collectCalledThisMethods(m.body, info);
             callees.set(m.name, info.own);
-            if (slot && !slot.mutSelf) continue;
-            if (TYPED_UNIFIED_METHODS.has(m.name) || m.isAsync || m.mutatesThis || slot?.mutSelf || info.hasMutBase) {
+            if (info.writesOptions) writesOptions.add(m.name);
+            if (m.isAsync || info.hasApi) asyncMethods.add(m.name);
+            if (slot && !slot.mutSelf) {
+                shared.add(m.name);
+                continue;
+            }
+            if (TYPED_UNIFIED_METHODS.has(m.name) || BASE_MUT_SELF_METHODS.has(m.name) || m.isAsync || m.mutatesThis || slot?.mutSelf || info.hasMutBase) {
                 mutating.add(m.name);
             }
         }
+        // A non-async TS wrapper can still call an implicit REST endpoint.
+        // Mark its callers too, without modifying the shared IR module.
+        for (const name of asyncMethods) {
+            for (const [caller, called] of callees) {
+                if (called.has(name)) asyncMethods.add(caller);
+            }
+        }
+        cls.methods = cls.methods.map(m => {
+            if (m.isAsync || !asyncMethods.has(m.name)) return m;
+            const promoted = { ...m, isAsync: true };
+            this.ownMethods.set(m.name, promoted);
+            return promoted;
+        });
+        // Only back edges need a boxed future, including indirect recursion.
+        const active = new Set<string>();
+        const visited = new Set<string>();
+        const visit = (name: string): void => {
+            if (visited.has(name)) return;
+            visited.add(name);
+            active.add(name);
+            const back = new Set<string>();
+            for (const next of callees.get(name) ?? []) {
+                if (!asyncMethods.has(next)) continue;
+                if (active.has(next)) back.add(next);
+                else visit(next);
+            }
+            this.recursiveCalls.set(name, back);
+            active.delete(name);
+        };
+        for (const name of asyncMethods) visit(name);
         let changed = true;
         while (changed) {
             changed = false;
@@ -235,6 +288,17 @@ export class RustPrinter implements IRPrinter {
                     }
                 }
             }
+        }
+        // Parsers have a shared receiver in DerivedExchange. Their lookup
+        // helpers may populate optional memo tables but cannot mutate the
+        // caller's Exchange through a shared reference. Use copy-on-write
+        // options for those lookups rather than casting &self to &mut self.
+        for (const name of shared) {
+            for (const next of callees.get(name) ?? []) {
+                if (this.ownMethods.has(next) && !asyncMethods.has(next)) shared.add(next);
+            }
+            if (writesOptions.has(name)) this.localOptions.add(name);
+            mutating.delete(name);
         }
         return mutating;
     }
@@ -495,6 +559,7 @@ export class RustPrinter implements IRPrinter {
         const retSig = sig.retTy === 'Void' ? '' : ` -> ${rustTyToSyntax(sig.retTy)}`;
         const asyncKw = m.isAsync ? 'async ' : '';
         lines.push(`    pub ${asyncKw}fn ${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''})${retSig} {`);
+        if (ctx.localOptions) lines.push('        let mut __options = self.options.clone();');
         this.emitParamDefaults(ctx, lines, m, 2);
         printStmts(ctx, lines, m.body, 2);
         if (sig.retTy !== 'Void' && !this.endsWithReturn(m.body)) {
@@ -523,6 +588,9 @@ export class RustPrinter implements IRPrinter {
             isDescribe,
             isAsync: m.isAsync,
             mutatesThis,
+            localOptions: this.localOptions.has(m.name),
+            mutatingMethods: this.mutatingMethods,
+            recursiveCalls: this.recursiveCalls.get(m.name) ?? new Set(),
             retTy,
             ownMethods: this.ownMethods,
             ownMethodSigs: this.ownMethodSigs,
