@@ -3085,7 +3085,7 @@ export default class bitget extends Exchange {
         //
         const tiers: List = [];
         let minNotional = 0;
-        for (let i = 0; i < (info as List).length; i++) {
+        for (let i = 0; i < info.length; i++) {
             const item = this.safeDict (info, i, {});
             const minimumNotional = this.safeNumber2 (item, 'startUnit', 'minTierValue');
             if (minimumNotional !== undefined) {

@@ -5933,7 +5933,7 @@ export class BaseExchange {
     }
 
     parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): Num[][] {
-        const bidasksValue: any[] = this.toArray (bidasks);
+        const bidasksValue: any = this.toArray (bidasks);
         const result: Num[][] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.parseOrderBookBidAsk (bidasksValue[i], priceKey, amountKey, countOrIdKey));
@@ -5942,7 +5942,7 @@ export class BaseExchange {
     }
 
     parseOrderBookBidsAsksL3 (bidasks: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): any[][] {
-        const bidasksValue: any[] = this.toArray (bidasks);
+        const bidasksValue: any = this.toArray (bidasks);
         const result: any[][] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.parseOrderBookBidAskL3 (bidasksValue[i], priceKey, amountKey, countOrIdKey));

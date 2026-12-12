@@ -261,7 +261,7 @@ export default class luno extends lunoRest {
     }
 
     override parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) {
-        const bidasksValue: any[] = this.toArray (bidasks);
+        const bidasksValue: any = this.toArray (bidasks);
         const result: any[] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.customParseBidAsk (bidasksValue[i], priceKey, amountKey, thirdKey));

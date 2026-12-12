@@ -7984,7 +7984,7 @@ export default class okx extends Exchange {
         //    ]
         //
         const tiers: List = [];
-        for (let i = 0; i < (info as List).length; i++) {
+        for (let i = 0; i < info.length; i++) {
             const tier = this.safeDict (info, i);
             const marketId = this.safeString (tier, 'instId');
             tiers.push ({

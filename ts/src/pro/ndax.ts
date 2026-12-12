@@ -3,7 +3,7 @@
 
 import ndaxRest from '../ndax.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OrderBook, Trade, Ticker, OHLCV, Dict, int } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -312,7 +312,7 @@ export default class ndax extends ndaxRest {
                     stored = new ArrayCacheByTimestamp (limit);
                     this.ohlcvs[symbol][timeframe] = stored;
                 }
-                const length: number = (stored as List).length;
+                const length: number = stored.length;
                 const previous = this.safeValue (stored, length - 1);
                 const previousTimestamp = this.safeInteger (previous, 0);
                 if ((length > 0) && (previousTimestamp !== undefined) && (previousTimestamp === candleTimestamp)) {

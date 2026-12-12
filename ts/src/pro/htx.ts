@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import htxRest from '../htx.js';
 import { ExchangeError, InvalidNonce, ChecksumError, ArgumentsRequired, BadRequest, BadSymbol, AuthenticationError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Currency, Dict, Int, List, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int } from '../base/types.js';
+import type { Balances, Bool, Currency, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -607,7 +607,7 @@ export default class htx extends htxRest {
             } else {
                 orderbook.reset (snapshot);
                 // unroll the accumulated deltas
-                for (let i = 0; i < (messages as List).length; i++) {
+                for (let i = 0; i < messages.length; i++) {
                     const messageItem = this.safeDict (messages, i, {});
                     this.handleOrderBookMessage (client, messageItem);
                 }

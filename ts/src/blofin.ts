@@ -3298,7 +3298,7 @@ export default class blofin extends Exchange {
 
     override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
         const tiers: LeverageTier[] = [];
-        for (let i = 0; i < (info as List).length; i++) {
+        for (let i = 0; i < info.length; i++) {
             const tier = this.safeDict (info, i);
             const marketId = this.safeString (tier, 'symbol');
             tiers.push ({

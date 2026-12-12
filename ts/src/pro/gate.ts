@@ -699,7 +699,7 @@ export default class gate extends gateRest {
         if (nonce === undefined) {
             let cacheLength = 0;
             if (storedOrderBook !== undefined) {
-                const storedCacheLength = (storedOrderBook.cache as List).length;
+                const storedCacheLength = storedOrderBook.cache.length;
                 cacheLength = this.parseToInt (storedCacheLength);
             }
             const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 10));

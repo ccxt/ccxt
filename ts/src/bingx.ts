@@ -7359,7 +7359,7 @@ export default class bingx extends Exchange {
         //     ]
         //
         const tiers: LeverageTier[] = [];
-        for (let i = 0; i < (info as List).length; i++) {
+        for (let i = 0; i < info.length; i++) {
             const tier = this.safeDict (info, i);
             const tierString = this.safeString (tier, 'tier') as string;
             const tierParts = tierString.split (' ');

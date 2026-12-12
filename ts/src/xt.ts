@@ -4696,7 +4696,7 @@ export default class xt extends Exchange {
         //     }
         //
         const result: Dict = {};
-        for (let i = 0; i < (response as List).length; i++) {
+        for (let i = 0; i < response.length; i++) {
             const entry = this.safeDict (response, i);
             const marketId = this.safeString (entry, 'symbol');
             const market = this.safeMarket (marketId, undefined, '_', 'contract');

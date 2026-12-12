@@ -887,7 +887,7 @@ export default class bitvavo extends bitvavoRest {
         orderbook.reset (snapshot);
         // unroll the accumulated deltas
         const messages = orderbook.cache;
-        for (let i = 0; i < (messages as List).length; i++) {
+        for (let i = 0; i < messages.length; i++) {
             const messageItem = this.safeDict (messages, i, {});
             this.handleOrderBookMessage (client, messageItem, orderbook);
         }
