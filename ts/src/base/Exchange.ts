@@ -7020,8 +7020,10 @@ export class BaseExchange {
                 const prevLow = this.safeNumber (prevCandle, 3);
                 const highCandidate = (prevHigh === undefined) ? price : prevHigh;
                 const lowCandidate = (prevLow === undefined) ? price : prevLow;
-                ohlcvs[candle][i_high] = Math.max (highCandidate, price);
-                ohlcvs[candle][i_low] = Math.min (lowCandidate, price);
+                const high = (price > highCandidate) ? price : highCandidate;
+                const low = (price > lowCandidate) ? lowCandidate : price;
+                ohlcvs[candle][i_high] = high;
+                ohlcvs[candle][i_low] = low;
                 ohlcvs[candle][i_close] = price;
                 ohlcvs[candle][i_volume] = this.sum (this.safeValue (prevCandle, i_volume), trade['amount']);
                 ohlcvs[candle][i_count] = this.sum (this.safeValue (prevCandle, i_count), 1);
