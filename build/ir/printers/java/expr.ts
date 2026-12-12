@@ -17,6 +17,7 @@ import type { JavaPrintContext } from './context.js';
 import {
     BASE_CALL_PADS,
     BASE_FIELD_TYPES,
+    BASE_METHOD_RETURNS,
     JAVA_CRYPTO_ALGOS,
     JAVA_WS_CACHE_CLASSES,
     escapeJavaString,
@@ -26,27 +27,25 @@ import {
 
 export type PrintStmtListFn = (stmts: IRStmt[], level: number) => string[];
 
-const KNOWN_BASE_DTO_RETURNS: Record<string, string> = {
-    safeOrder: 'Order',
-    parseOrder: 'Order',
-    parseWsOrder: 'Order',
-    safeTrade: 'Trade',
-    parseTrade: 'Trade',
-    parseWsTrade: 'Trade',
-    safeTicker: 'Ticker',
-    parseTicker: 'Ticker',
-    safeBalance: 'Balances',
-    parseBalance: 'Balances',
-    safeMarketStructure: 'MarketInterface',
-    parseMarket: 'MarketInterface',
-    safeCurrencyStructure: 'io.github.ccxt.types.CurrencyInterface',
-    parseCurrency: 'io.github.ccxt.types.CurrencyInterface',
-    parseOrderBook: 'OrderBook',
-    orderBook: 'io.github.ccxt.ws.WsOrderBook',
-    client: 'Client',
-};
+const MAP_SUBTYPE_CLASSES = new Set([
+    'Map<String, Object>',
+    'Order',
+    'Trade',
+    'Ticker',
+    'Balances',
+    'MarketInterface',
+    'OrderBook',
+    'io.github.ccxt.types.CurrencyInterface',
+    'io.github.ccxt.ws.WsOrderBook',
+    'io.github.ccxt.ws.WsOrderBook.IndexedOrderBook',
+    'io.github.ccxt.ws.WsOrderBook.CountedOrderBook',
+]);
 
-/** Infer the Java static type of an emitted expression string (best-effort for cast avoidance). */
+const PRECISION_CONSTANTS = new Set([
+    'ROUND', 'TRUNCATE', 'DECIMAL_PLACES', 'SIGNIFICANT_DIGITS', 'TICK_SIZE', 'NO_PADDING', 'PAD_WITH_ZERO',
+]);
+
+/** Exact static Java type of the expression emitted by printExpr(ctx, e). */
 export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     switch (e.kind) {
     case 'strLit': return 'String';
@@ -55,15 +54,21 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     case 'boolLit': return 'boolean';
     case 'nullLit': return 'null';
     case 'arrayLit': {
+        const hasSpread = e.elements.some((el) => el.spread);
+        if (hasSpread) return 'List<Object>';
         const elem = e.type.kind === 'array' ? unwrapNullable(e.type.elem) : null;
         return elem && elem.kind === 'string' ? 'List<String>' : 'List<Object>';
     }
     case 'dictLit': return 'Map<String, Object>';
     case 'varRef': {
+        if (e.isErrorClass) return 'Class<?>';
+        if (e.cryptoAlgo && JAVA_CRYPTO_ALGOS.has(e.cryptoAlgo)) return 'String';
         const b = ctx.lookupVar(e.name);
         if (b) return b.javaType;
-        if (e.cryptoAlgo) return 'String';
-        return javaTypeOf(e.type);
+        if (JAVA_CRYPTO_ALGOS.has(e.name)) return 'String';
+        if (PRECISION_CONSTANTS.has(e.name)) return 'int';
+        if (ctx.mod.metadata.referencedErrors.includes(e.name)) return 'Class<?>';
+        return 'Object';
     }
     case 'thisRef': return ctx.className;
     case 'propGet': {
@@ -71,10 +76,36 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             if (e.isMethodRef) return 'String';
             return BASE_FIELD_TYPES[e.prop] ?? 'Object';
         }
-        if (e.prop === 'decimals' && exprJavaType(ctx, e.target) === 'Precise') return 'int';
-        if (e.prop === 'subscriptions' && exprJavaType(ctx, e.target) === 'Client') return 'Map<String, Object>';
-        return javaTypeOf(e.type);
+        const tt = exprJavaType(ctx, e.target);
+        if (e.prop === 'decimals' && tt === 'Precise') return 'int';
+        if (e.prop === 'subscriptions' && (tt === 'Client' || e.target.type.kind === 'struct')) return 'Map<String, Object>';
+        return 'Object';
     }
+    case 'propSet':
+    case 'dictSet':
+    case 'arrSet':
+    case 'arrPop':
+    case 'arrShift':
+    case 'dictDelete':
+    case 'jsonParse':
+    case 'dynamicCall':
+    case 'funcCall':
+    case 'lambda':
+        return 'Object';
+    case 'dictGet': {
+        const tt = exprJavaType(ctx, e.target);
+        if (tt === 'Map<String, io.github.ccxt.ws.WsOrderBook>') return 'io.github.ccxt.ws.WsOrderBook';
+        if (tt === 'Map<String, Map<String, Object>>') return 'Map<String, Object>';
+        if (tt === 'Map<String, Client>') return 'Client';
+        return 'Object';
+    }
+    case 'arrGet': {
+        const tt = exprJavaType(ctx, e.target);
+        if (tt === 'List<String>') return 'String';
+        return 'Object';
+    }
+    case 'strGet':
+        return 'Object';
     case 'strConcat':
     case 'strSlice':
     case 'strReplace':
@@ -88,6 +119,8 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     case 'toString':
     case 'jsonStringify':
         return 'String';
+    case 'bytesSlice':
+        return 'byte[]';
     case 'strLen':
     case 'arrLen':
     case 'dictLen':
@@ -95,6 +128,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     case 'strIndexOf':
     case 'arrIndexOf':
     case 'dateNow':
+        return 'long';
     case 'parseInt':
         return 'Long';
     case 'parseFloat':
@@ -109,44 +143,118 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     case 'compare':
     case 'logical':
     case 'truthy':
+    case 'arrPush':
         return 'boolean';
+    case 'arrReverse':
+        return 'void';
     case 'strSplit':
-        return 'List<String>';
     case 'dictKeys':
         return 'List<String>';
     case 'dictValues':
     case 'arrSlice':
     case 'arrConcat':
         return 'List<Object>';
+    case 'promiseAll':
+        return 'CompletableFuture<Object>';
+    case 'numAdd':
+        return unwrapNullable(e.type).kind === 'int' ? 'long' : 'double';
+    case 'arith': {
+        if (e.op === 'div' || e.op === 'pow') return 'double';
+        if (e.op === 'bitAnd' || e.op === 'bitOr' || e.op === 'bitXor' || e.op === 'bitNot' || e.op === 'shl' || e.op === 'shr' || e.op === 'ushr') return 'long';
+        return unwrapNullable(e.type).kind === 'int' ? 'long' : 'double';
+    }
+    case 'mathUnary':
+        return (e.op === 'floor' || e.op === 'ceil' || e.op === 'round' || e.op === 'trunc') ? 'long' : 'double';
+    case 'mathBinary':
+        return 'double';
+    case 'update':
+        return exprJavaType(ctx, e.operand);
     case 'methodCall': {
         if (e.receiver.kind === 'thisRef') {
             const own = ctx.ownMethods.get(e.method);
             if (own) return own.publicReturnType;
             if (e.isImplicitApi) return 'CompletableFuture<?>';
-            const knownDto = KNOWN_BASE_DTO_RETURNS[e.method];
-            if (knownDto) return knownDto;
+            const known = BASE_METHOD_RETURNS[e.method];
+            if (known) return known;
+            if (e.method === 'hash') return e.args.length === 2 ? 'String' : 'Object';
+            if (e.method === 'omit') {
+                return (e.args.length >= 2 && MAP_SUBTYPE_CLASSES.has(exprJavaType(ctx, e.args[0]))) ? 'Map<String, Object>' : 'Object';
+            }
+            if (e.method === 'omitZero') {
+                return (e.args.length >= 1 && exprJavaType(ctx, e.args[0]) === 'String') ? 'String' : 'Object';
+            }
+            if (e.method === 'sum') return 'Number';
+            if (e.method === 'watch' || e.method === 'watchMultiple') return 'CompletableFuture<Object>';
+            if (e.calleeSig && e.calleeSig.declaringClass
+                && e.calleeSig.declaringClass !== 'BaseExchange'
+                && e.calleeSig.declaringClass !== 'Exchange'
+                && e.calleeSig.declaringClass !== 'PredictionExchange') {
+                return javaTypeOf(e.calleeSig.returnType, e.calleeSig.rawReturnTypeName);
+            }
+            return 'Object';
         }
-        return javaTypeOf(e.type);
+        if (e.method === 'getLimit') return 'Long';
+        if (e.method === 'limit' && e.args.length === 0) return 'io.github.ccxt.ws.WsOrderBook';
+        if (e.method === 'reduce' && exprJavaType(ctx, e.receiver) === 'Precise') return 'Precise';
+        if (e.method === 'append' || e.method === 'resolve' || e.method === 'reject' || e.method === 'reset' || e.method === 'store' || e.method === 'storeArray') return 'void';
+        return 'Object';
+    }
+    case 'superCall': {
+        if (e.method === 'describe') return 'Map<String, Object>';
+        return BASE_METHOD_RETURNS[e.method] ?? 'Object';
+    }
+    case 'staticCall': {
+        if (e.className === 'Precise') {
+            return /^string(?:Gt|Ge|Lt|Le|Eq|Equals)$/.test(e.method) ? 'boolean' : 'String';
+        }
+        return 'Object';
+    }
+    case 'newExpr': {
+        if (e.targetExpr) return 'BaseExchange';
+        if (e.className === 'Precise') return 'Precise';
+        if (JAVA_WS_CACHE_CLASSES.has(e.className)) return javaTypeOf({ kind: 'class', name: e.className });
+        return e.className;
     }
     case 'awaitExpr': {
+        if (e.expr.kind === 'methodCall' && e.expr.receiver.kind === 'thisRef' && (e.expr.method === 'watch' || e.expr.method === 'watchMultiple')) {
+            const w = javaTypeOf(e.type);
+            return w === 'void' ? 'Object' : w;
+        }
         const inner = exprJavaType(ctx, e.expr);
         if (inner.startsWith('CompletableFuture<') && inner.endsWith('>')) {
             const un = inner.slice('CompletableFuture<'.length, -1);
             return un === '?' ? 'Object' : un;
         }
-        return javaTypeOf(e.type);
-    }
-    case 'newExpr': {
-        if (e.className === 'Precise') return 'Precise';
-        if (JAVA_WS_CACHE_CLASSES.has(e.className)) return javaTypeOf({ kind: 'class', name: e.className });
-        return e.className;
-    }
-    case 'staticCall':
-        if (e.className === 'Precise') return javaTypeOf(e.type);
         return 'Object';
-    default:
-        return javaTypeOf(e.type);
     }
+    case 'ternary': {
+        const lt = exprJavaType(ctx, e.thenExpr);
+        const rt = exprJavaType(ctx, e.elseExpr);
+        if (lt === rt) return lt;
+        if (lt === 'null') return rt;
+        if (rt === 'null') return lt;
+        return 'Object';
+    }
+    case 'nullishCoalesce': {
+        const lt = exprJavaType(ctx, e.left);
+        const rt = exprJavaType(ctx, e.right);
+        if (lt === rt) return lt;
+        return 'Object';
+    }
+    case 'cast':
+        return javaTypeOf(e.targetType);
+    case 'paren':
+        return exprJavaType(ctx, e.expr);
+    default:
+        return assertNever(e, 'exprJavaType');
+    }
+}
+
+function castExpr(s: string, src: string, targetType: string): string {
+    if (src === 'Object' || src === 'null') {
+        return `(${targetType}) (${s})`;
+    }
+    return `(${targetType}) (Object) (${s})`;
 }
 
 /** Coerce a printed Java expression to a required Java target type. */
@@ -155,35 +263,60 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         return printExpr(ctx, e, printStmtList);
     }
     if (e.kind === 'nullLit') {
+        if (targetType === 'int') return '0';
+        if (targetType === 'long') return '0L';
+        if (targetType === 'double') return '0.0';
+        if (targetType === 'boolean') return 'false';
+        if (targetType === 'Map<String, Object>') { ctx.addImport('java.util.Map'); return '(Map<String, Object>) null'; }
+        if (targetType === 'List<Object>') { ctx.addImport('java.util.List'); return '(List<Object>) null'; }
         return 'null';
     }
-    if (targetType === 'Long' || targetType === 'long') {
+    if (targetType === 'Long') {
         if (e.kind === 'intLit') return `${Math.trunc(e.value)}L`;
         if (e.kind === 'floatLit') return `${Math.trunc(e.value)}L`;
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
-        if (src === 'Long' || src === 'long') return s;
-        if (src === 'int') return `(long) (${s})`;
+        if (src === 'Long') return s;
+        if (src === 'long' || src === 'int') return `Long.valueOf(${s})`;
         ctx.useHelper('toLong');
-        return targetType === 'long' ? `_irToLong(${s}).longValue()` : `_irToLong(${s})`;
+        return `_irToLong(${s})`;
     }
-    if (targetType === 'Double' || targetType === 'double') {
+    if (targetType === 'long') {
+        if (e.kind === 'intLit') return `${Math.trunc(e.value)}L`;
+        if (e.kind === 'floatLit') return `${Math.trunc(e.value)}L`;
+        const s = printExpr(ctx, e, printStmtList);
+        const src = exprJavaType(ctx, e);
+        if (src === 'long') return s;
+        if (src === 'int') return `(long) (${s})`;
+        ctx.useHelper('toLongPrim');
+        return `_irToLongPrim(${s})`;
+    }
+    if (targetType === 'Double') {
         if (e.kind === 'intLit') return `${e.value}.0`;
         if (e.kind === 'floatLit') return formatFloat(e.value, e.raw);
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
-        if (src === 'Double' || src === 'double') return s;
-        if (src === 'Long' || src === 'long' || src === 'int') {
-            return targetType === 'double' ? `((Number) (${s})).doubleValue()` : `((${s}) == null ? null : ((Number) (${s})).doubleValue())`;
-        }
+        if (src === 'Double') return s;
+        if (src === 'double' || src === 'long' || src === 'int') return `Double.valueOf(${s})`;
         ctx.useHelper('toDouble');
-        return targetType === 'double' ? `_irToDouble(${s}).doubleValue()` : `_irToDouble(${s})`;
+        return `_irToDouble(${s})`;
+    }
+    if (targetType === 'double') {
+        if (e.kind === 'intLit') return `${e.value}.0`;
+        if (e.kind === 'floatLit') return formatFloat(e.value, e.raw);
+        const s = printExpr(ctx, e, printStmtList);
+        const src = exprJavaType(ctx, e);
+        if (src === 'double') return s;
+        if (src === 'long' || src === 'int') return `(double) (${s})`;
+        ctx.useHelper('toDoublePrim');
+        return `_irToDoublePrim(${s})`;
     }
     if (targetType === 'int') {
         if (e.kind === 'intLit') return `${Math.trunc(e.value)}`;
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'int') return s;
+        if (src === 'long' || src === 'double') return `(int) (${s})`;
         ctx.useHelper('toInt');
         return `_irToInt(${s})`;
     }
@@ -197,43 +330,41 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
             ctx.useHelper('truthy');
             return `_irTruthy(${s})`;
         }
-        return `(Boolean) (${s})`;
+        return castExpr(s, src, 'Boolean');
     }
     if (targetType === 'String') {
         if (e.kind === 'strLit') return escapeJavaString(e.value);
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'String') return s;
-        return `(String) (${s})`;
+        return castExpr(s, src, 'String');
     }
     if (targetType === 'byte[]') {
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'byte[]') return s;
-        return `(byte[]) (${s})`;
+        return castExpr(s, src, 'byte[]');
     }
     if (targetType === 'Map<String, Object>') {
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
-        if (src === 'Map<String, Object>' || src === 'Order' || src === 'Trade' || src === 'Ticker' || src === 'Balances' || src === 'MarketInterface' || src === 'io.github.ccxt.types.CurrencyInterface') {
-            return s;
-        }
+        if (MAP_SUBTYPE_CLASSES.has(src)) return s;
         ctx.addImport('java.util.Map');
-        return `(Map<String, Object>) (${s})`;
+        return castExpr(s, src, 'Map<String, Object>');
     }
     if (targetType === 'List<String>') {
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'List<String>') return s;
         ctx.addImport('java.util.List');
-        return `(List<String>) (${s})`;
+        return castExpr(s, src, 'List<String>');
     }
     if (targetType === 'List<Object>') {
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'List<Object>') return s;
         ctx.addImport('java.util.List');
-        return `(List<Object>) (${s})`;
+        return castExpr(s, src, 'List<Object>');
     }
     if (targetType === 'Order' || targetType === 'Trade' || targetType === 'Ticker' || targetType === 'Balances' || targetType === 'MarketInterface' || targetType === 'io.github.ccxt.types.CurrencyInterface') {
         const s = printExpr(ctx, e, printStmtList);
@@ -247,7 +378,7 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
     const src = exprJavaType(ctx, e);
     if (src === targetType) return s;
     ctx.registerTypeImports(targetType);
-    return `(${targetType}) (${s})`;
+    return castExpr(s, src, targetType);
 }
 
 export function formatFloat(value: number, raw?: string): string {
@@ -326,12 +457,14 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const hasSpread = e.entries.some((ent) => ent.spread);
         if (!hasSpread) {
             ctx.useHelper('map');
-            const args: string[] = [];
+            const pairs: string[] = [];
             for (const ent of e.entries) {
-                args.push(printExpr(ctx, ent.key, printStmtList));
-                args.push(printExpr(ctx, ent.value, printStmtList));
+                pairs.push(`${printExpr(ctx, ent.key, printStmtList)}, ${printExpr(ctx, ent.value, printStmtList)}`);
             }
-            return `_irMap(${args.join(', ')})`;
+            if (pairs.length > 4) {
+                return `_irMap(\n            ${pairs.join(',\n            ')}\n        )`;
+            }
+            return `_irMap(${pairs.join(', ')})`;
         }
         const parts: string[] = [];
         for (const ent of e.entries) {
@@ -345,14 +478,20 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         return `this.extend(${parts.join(', ')})`;
     }
     case 'varRef': {
+        if (e.isErrorClass) {
+            return `${e.name}.class`;
+        }
         if (e.cryptoAlgo && JAVA_CRYPTO_ALGOS.has(e.cryptoAlgo)) {
             return `${e.cryptoAlgo}()`;
         }
-        if (JAVA_CRYPTO_ALGOS.has(e.name) && !ctx.lookupVar(e.name)) {
-            return `${e.name}()`;
-        }
         const b = ctx.lookupVar(e.name);
         if (b) return b.javaName;
+        if (JAVA_CRYPTO_ALGOS.has(e.name)) {
+            return `${e.name}()`;
+        }
+        if (ctx.mod.metadata.referencedErrors.includes(e.name)) {
+            return `${e.name}.class`;
+        }
         return javaIdent(e.name);
     }
     case 'thisRef':
@@ -998,6 +1137,24 @@ function printMethodCall(
         const pad = BASE_CALL_PADS[e.method];
         if (pad) {
             const args = buildPaddedArgs(ctx, e.args, pad, printStmtList);
+            return `this.${e.method}(${args.join(', ')})`;
+        }
+        // Inherited REST exchange superclass method (e.g. pro calling REST helper like customParseBidAsk)
+        if (e.calleeSig && e.calleeSig.declaringClass
+            && e.calleeSig.declaringClass !== 'BaseExchange'
+            && e.calleeSig.declaringClass !== 'Exchange'
+            && e.calleeSig.declaringClass !== 'PredictionExchange'
+            && !e.calleeSig.params.some((p) => p.isRest)) {
+            const args: string[] = [];
+            for (let i = 0; i < e.calleeSig.params.length; i++) {
+                const p = e.calleeSig.params[i];
+                const pt = javaTypeOf(p.type, p.rawTypeName);
+                if (i < e.args.length) {
+                    args.push(coerceExpr(ctx, e.args[i], pt === 'void' ? 'Object' : pt, printStmtList));
+                } else {
+                    args.push('null');
+                }
+            }
             return `this.${e.method}(${args.join(', ')})`;
         }
         // Implicit API or other BaseExchange method (e.g. safeString, hmac, hash, extend, etc.)

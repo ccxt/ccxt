@@ -9,7 +9,9 @@ const HELPER_ORDER: readonly JavaHelperKind[] = [
     'eq',
     'cmp',
     'toLong',
+    'toLongPrim',
     'toDouble',
+    'toDoublePrim',
     'toInt',
     'get',
     'set',
@@ -85,6 +87,14 @@ function emitHelper(h: JavaHelperKind, i1: string): string[] {
             `${i2}return null;`,
             `${i1}}`,
         ];
+    case 'toLongPrim':
+        return [
+            `${i1}private static long _irToLongPrim(Object v) {`,
+            `${i2}if (v instanceof Number n) return n.longValue();`,
+            `${i2}if (v instanceof String s) return Long.parseLong(s);`,
+            `${i2}return 0L;`,
+            `${i1}}`,
+        ];
     case 'toDouble':
         return [
             `${i1}private static Double _irToDouble(Object v) {`,
@@ -93,6 +103,14 @@ function emitHelper(h: JavaHelperKind, i1: string): string[] {
             `${i2}if (v instanceof Number n) return n.doubleValue();`,
             `${i2}if (v instanceof String s) return Double.valueOf(s);`,
             `${i2}return null;`,
+            `${i1}}`,
+        ];
+    case 'toDoublePrim':
+        return [
+            `${i1}private static double _irToDoublePrim(Object v) {`,
+            `${i2}if (v instanceof Number n) return n.doubleValue();`,
+            `${i2}if (v instanceof String s) return Double.parseDouble(s);`,
+            `${i2}return 0.0;`,
             `${i1}}`,
         ];
     case 'toInt':
