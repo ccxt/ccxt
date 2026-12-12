@@ -19,6 +19,10 @@ import os from 'os';
 import { isMainEntry } from "./transpile.js";
 import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
 import { fileURLToPath } from 'url';
+import { createIRProgram, lowerSourceFile } from './ir/index.js';
+import { GoPrinter } from './ir/printers/go.js';
+
+const IR_GO_SLICE = new Set (['dydx', 'phemex']);
 
 // ===== struct returns for Go row builders =====
 // Struct returns for the Go row builders (parseTicker / safeTicker / ...), a post-print pass over every
@@ -12269,6 +12273,43 @@ ${caseStatements.join('\n')}
         if (exchangeFiles.length < totalExchangeFiles) { this.skippedUnchangedExchanges = true; }
 
         if (!exchangeFiles.length) { return {}; }
+
+        if (!this.isPrediction && ws !== 'prediction') {
+            const irAll = process.env.CCXT_IR_GO === 'all';
+            const irFiles: string[] = [];
+            const legacyFiles: string[] = [];
+            for (const file of exchangeFiles) {
+                const exchangeName = basename (file, pattern);
+                if (irAll || IR_GO_SLICE.has (exchangeName)) {
+                    irFiles.push (file);
+                } else {
+                    legacyFiles.push (file);
+                }
+            }
+            if (irFiles.length > 0) {
+                const irPaths = irFiles.map ((file: string) => resolve (jsFolder, file));
+                log.blue ('[go-ir] Transpiling [', irFiles.join (', '), ']');
+                const irCtx = createIRProgram (irPaths);
+                const goPrinter = new GoPrinter ();
+                for (let i = 0; i < irFiles.length; i++) {
+                    const file = irFiles[i];
+                    const sf = irCtx.program.getSourceFile (irPaths[i]);
+                    if (!sf) {
+                        throw new Error (`[go-ir] Source file not found in TS program: ${irPaths[i]}`);
+                    }
+                    const mod = lowerSourceFile (sf, irCtx.checker, { strict: false, isWs: ws === true });
+                    const goCode = goPrinter.printModule (mod);
+                    if (options.goFolder) {
+                        const outPath = `${options.goFolder}/${file.replace ('.ts', '.go')}`;
+                        assertNoForbiddenHelpers (goCode, 'go', GO_FORBIDDEN_HELPERS, outPath);
+                        checkCreateFolder (options.goFolder);
+                        overwriteFile (outPath, goCode);
+                    }
+                }
+            }
+            exchangeFiles = legacyFiles;
+            if (!exchangeFiles.length) { return {}; }
+        }
 
         // transpile using webworker
         const allFilesPath = exchangeFiles.map ((file: string) => `${jsFolder}/${file}` );
