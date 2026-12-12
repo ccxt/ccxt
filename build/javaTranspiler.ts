@@ -2477,13 +2477,19 @@ class NewTranspiler {
                 [/Object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange'],
                 [/throw new Exception/g, 'throw new RuntimeException'],
                 [/throw e/gm, 'throw new RuntimeException(e)'],
-                [/TestSharedMethods\.assertTimestampAndDatetime\(exchange, skippedProperties, method, orderbook\)/, '// testSharedMethods.assertTimestampAndDatetime (exchange, skippedProperties, method, orderbook)'], // tmp disabling timestamp check on the orderbook
                 [/void function/g, 'void'],
                 // Test files transpile TS `exchange.spawn(localFn, args)` where `localFn` is a top-level async function in the same file (transpiled as a method on the test class). Java's Exchang...
                 [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn(() -> { try { this.$2($3).join(); } catch(Exception _e) { throw new RuntimeException(_e); } })'],
                 [/exchange.jsonStringifyWithNull/g, 'exchange.json'],
                 [/(response instanceof java.util.Map)/, '(true)'], // in java this check does not really make sense
             ];
+            if (filename === 'test.orderBook') {
+                // extend reads entrySet once, which snapshots both sides and metadata under
+                // the Java WS frame lock. Use that same frame for every assertion and log.
+                const header = /\btestOrderBook\([^)]*\)\s*\{/;
+                if (!header.test(contentIndentend)) throw new Error('Missing Java order book validator');
+                contentIndentend = contentIndentend.replace(header, '$&\n        if (orderbook instanceof java.util.Map<?, ?>) orderbook = exchange.extend(null, orderbook);');
+            }
             if (filename.includes('fetch') || filename.includes('load') || filename.includes('create') || filename.includes('watch')) {
                 // Resolve cross-file static test calls. e.g. testTrade(exchange,...) is rewritten to TestTrade.testTrade(exchange,...). Skip names ending in "Helper": ccxt's TS test files declare...
                 contentIndentend = contentIndentend.replace( /test(\w+)\(exchange,/g, (match: string, name: string) => name.endsWith('Helper') ? match : `Test${name}.test${name}(exchange,` );
