@@ -17,6 +17,7 @@ import type { MethodInfo } from '../../../generateJavaWrappers.js';
 import { typedReturnTable } from '../../../javaTypedCore.js';
 import { CCXT_TYPE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
 import {
+    BASE_ASYNC_PARAM_OVERRIDES,
     BASE_OVERRIDE_SIGS,
     UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
@@ -138,32 +139,50 @@ export class JavaPrintContext {
     }
 
     resolveMethodSpec(m: IRMethod): JavaMethodSpec {
-        const baseSig = !m.isAsync ? BASE_OVERRIDE_SIGS[m.name] : undefined;
-        const typedInfo = m.isAsync ? this.typedTable.get(m.name) : undefined;
+        const effectiveAsync = m.isAsync || m.returnType.kind === 'promise';
+        const baseSig = !effectiveAsync ? BASE_OVERRIDE_SIGS[m.name] : undefined;
+        const asyncParamOverride = effectiveAsync ? BASE_ASYNC_PARAM_OVERRIDES[m.name] : undefined;
+        const typedInfo = effectiveAsync ? this.typedTable.get(m.name) : undefined;
 
         const paramNames: string[] = [];
         const paramTypes: string[] = [];
         const paramDefaults: Array<IRExpr | undefined> = [];
 
-        for (let i = 0; i < m.params.length; i++) {
-            const p = m.params[i];
-            paramNames.push(javaIdent(p.name));
-            paramDefaults.push(p.defaultValue);
-            let pType: string;
-            if (baseSig && i < baseSig.params.length) {
-                pType = baseSig.params[i];
-            } else {
-                pType = this.resolveParamType(m, p, i);
+        if (effectiveAsync && m.name === 'safeDeterministicCall' && m.params.length === 6) {
+            paramNames.push(javaIdent(m.params[0].name), 'methodEndpoint', 'methodTimeframeEndpoint');
+            paramTypes.push('Object', 'PagedEndpoint', 'TimeframeEndpoint');
+            paramDefaults.push(m.params[0].defaultValue, undefined, undefined);
+            for (let i = 1; i < m.params.length; i++) {
+                const p = m.params[i];
+                paramNames.push(javaIdent(p.name));
+                paramDefaults.push(p.defaultValue);
+                const pType = this.resolveParamType(m, p, i, effectiveAsync);
+                this.registerTypeImports(pType);
+                paramTypes.push(pType);
             }
-            this.registerTypeImports(pType);
-            paramTypes.push(pType);
+        } else {
+            for (let i = 0; i < m.params.length; i++) {
+                const p = m.params[i];
+                paramNames.push(javaIdent(p.name));
+                paramDefaults.push(p.defaultValue);
+                let pType: string;
+                if (baseSig && i < baseSig.params.length) {
+                    pType = baseSig.params[i];
+                } else if (asyncParamOverride && i < asyncParamOverride.length) {
+                    pType = asyncParamOverride[i];
+                } else {
+                    pType = this.resolveParamType(m, p, i, effectiveAsync);
+                }
+                this.registerTypeImports(pType);
+                paramTypes.push(pType);
+            }
         }
 
         let publicReturnType: string;
         let coreReturnType: string;
         let asyncConverter: string | undefined;
 
-        if (m.isAsync) {
+        if (effectiveAsync) {
             this.addImport('java.util.concurrent.CompletableFuture');
             if (typedInfo) {
                 publicReturnType = `CompletableFuture<${typedInfo.javaReturnType}>`;
@@ -188,8 +207,8 @@ export class JavaPrintContext {
                 } else {
                     asyncConverter = `.thenApply(${typedInfo.javaReturnType}::new)`;
                 }
-            } else if (m.isOverride && (m.baseDeclaringClass === 'BaseExchange' || m.baseDeclaringClass === 'Exchange')) {
-                // Unwrapped base async override (e.g. unWatchTrades, unWatchOrderBook, unWatchOHLCV)
+            } else if (m.isOverride && (m.baseDeclaringClass === 'BaseExchange' || m.baseDeclaringClass === 'Exchange' || m.baseDeclaringClass === 'PredictionExchange')) {
+                // Unwrapped base async override (e.g. unWatchTrades, unWatchOrderBook, unWatchOHLCV, fetchOutcome)
                 publicReturnType = 'CompletableFuture<Object>';
                 coreReturnType = 'Object';
             } else {
@@ -241,7 +260,7 @@ export class JavaPrintContext {
 
         return {
             name: m.name,
-            isAsync: m.isAsync,
+            isAsync: effectiveAsync,
             isStatic: m.isStatic,
             isOverride: m.isOverride,
             paramNames,
@@ -254,7 +273,7 @@ export class JavaPrintContext {
         };
     }
 
-    private resolveParamType(m: IRMethod, p: IRParam, index: number): string {
+    private resolveParamType(m: IRMethod, p: IRParam, index: number, effectiveAsync = m.isAsync): string {
         // If overriding a BaseExchange/Exchange method, prefer baseParamTypes when available
         if (m.isOverride && m.baseParams && index < m.baseParams.length) {
             const bp = m.baseParams[index];
@@ -268,7 +287,7 @@ export class JavaPrintContext {
         if (t === 'void') return 'Object';
         // Non-override sync helper methods: TS `number`/`Num` can hold ints or floats (e.g. priceKey=0, clientOrderId),
         // so keep as Object to avoid turning integer indices/IDs into Double (0.0).
-        if (!m.isAsync && !m.isOverride && t === 'Double') return 'Object';
+        if (!effectiveAsync && !m.isOverride && t === 'Double') return 'Object';
         return t;
     }
 
@@ -294,15 +313,21 @@ export class JavaPrintContext {
         this.scopes = [new Map()];
         this.methodUsedNames = new Set();
         this.tempCounter = 0;
-        for (let i = 0; i < params.length; i++) {
-            const tsName = params[i].name;
+        const tsByJavaName = new Map<string, IRParam>();
+        for (const p of params) {
+            tsByJavaName.set(javaIdent(p.name), p);
+        }
+        for (let i = 0; i < spec.paramNames.length; i++) {
             const jName = spec.paramNames[i];
             this.methodUsedNames.add(jName);
-            this.scopes[0].set(tsName, {
-                javaName: jName,
-                javaType: spec.paramTypes[i],
-                irType: params[i].type,
-            });
+            const irParam = tsByJavaName.get(jName);
+            if (irParam) {
+                this.scopes[0].set(irParam.name, {
+                    javaName: jName,
+                    javaType: spec.paramTypes[i],
+                    irType: irParam.type,
+                });
+            }
         }
     }
 

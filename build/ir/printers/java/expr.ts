@@ -23,6 +23,7 @@ import {
     JAVA_WS_CACHE_CLASSES,
     UNIFIED_TYPED_MAP_CLASSES,
     UNIFIED_TYPED_MAP_RETURNS,
+    capitalizeJava,
     escapeJavaString,
     javaIdent,
     javaTypeOf,
@@ -298,6 +299,10 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
                 return 'Number';
             }
             if (e.method === 'watch' || e.method === 'watchMultiple') return 'CompletableFuture<Object>';
+            if (ctx.typedTable.has(e.method)) return 'CompletableFuture<?>';
+            if (e.calleeSig && (e.calleeSig.isAsync || e.calleeSig.returnType.kind === 'promise')) {
+                return 'CompletableFuture<?>';
+            }
             if (e.calleeSig && e.calleeSig.declaringClass
                 && e.calleeSig.declaringClass !== 'BaseExchange'
                 && e.calleeSig.declaringClass !== 'Exchange'
@@ -313,11 +318,12 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         if (e.method === 'getLimit') return 'Long';
         if (e.method === 'limit' && e.args.length === 0) return 'io.github.ccxt.ws.WsOrderBook';
         if (e.method === 'reduce' && exprJavaType(ctx, e.receiver) === 'Precise') return 'Precise';
+        if ((e.method === 'describe' || e.method === 'describeData') && e.args.length === 0) return 'Map<String, Object>';
         if (e.method === 'append' || e.method === 'resolve' || e.method === 'reject' || e.method === 'reset' || e.method === 'store' || e.method === 'storeArray') return 'void';
         return 'Object';
     }
     case 'superCall': {
-        if (e.method === 'describe') return 'Map<String, Object>';
+        if (e.method === 'describe' || e.method === 'describeData') return 'Map<String, Object>';
         return BASE_METHOD_RETURNS[e.method] ?? 'Object';
     }
     case 'staticCall': {
@@ -330,6 +336,8 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         if (e.targetExpr) return 'BaseExchange';
         if (e.className === 'Precise') return 'Precise';
         if (JAVA_WS_CACHE_CLASSES.has(e.className)) return javaTypeOf({ kind: 'class', name: e.className });
+        const restImp = ctx.mod.metadata.restExchangeImports?.find((r) => r.localName === e.className);
+        if (restImp) return `io.github.ccxt.exchanges.${capitalizeJava(restImp.exchangeId)}`;
         return e.className;
     }
     case 'awaitExpr': {
@@ -508,7 +516,7 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         ctx.addImport('java.util.List');
         return castExpr(s, src, 'List<String>');
     }
-    if (targetType === 'List<Object>') {
+    if (targetType === 'List<Object>' || targetType === 'List<?>') {
         if (e.kind === 'arrayLit' && !e.elements.some((el) => el.spread)) {
             ctx.addImport('java.util.ArrayList');
             ctx.addImport('java.util.Arrays');
@@ -518,9 +526,19 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         }
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
+        if (targetType === 'List<?>' && (src.startsWith('List<') || src.startsWith('Pair<'))) return s;
         if (src === 'List<Object>' || src.startsWith('Pair<')) return s;
         ctx.addImport('java.util.List');
-        return castExpr(s, src, 'List<Object>');
+        return castExpr(s, src, targetType);
+    }
+    if (targetType.startsWith('Pair<')) {
+        const pairArgs = parsePairTypeArgs(targetType);
+        if (pairArgs && e.kind === 'arrayLit' && e.elements.length === 2 && !e.elements[0].spread && !e.elements[1].spread) {
+            ctx.registerTypeImports(targetType);
+            const first = coerceExpr(ctx, e.elements[0].expr, pairArgs[0], printStmtList);
+            const second = coerceExpr(ctx, e.elements[1].expr, pairArgs[1], printStmtList);
+            return `new Pair<>(${first}, ${second})`;
+        }
     }
     if (targetType === 'io.github.ccxt.ws.ArrayCache') {
         const s = printExpr(ctx, e, printStmtList);
@@ -1002,7 +1020,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         if (tt === 'List<String>') {
             return `(${t}).add(${coerceExpr(ctx, e.item, 'String', printStmtList)})`;
         }
-        if (tt.startsWith('List<')) {
+        if (tt.startsWith('List<') && tt !== 'List<?>') {
             return `(${t}).add(${item})`;
         }
         ctx.addImport('java.util.List');
@@ -1012,7 +1030,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const t = printExpr(ctx, e.target, printStmtList);
         const tt = exprJavaType(ctx, e.target);
         const ref = ensureRepeatable(ctx, e.target, tt, t, '_a');
-        if (tt.startsWith('List<')) {
+        if (tt.startsWith('List<') && tt !== 'List<?>') {
             return `(${ref}).remove((${ref}).size() - 1)`;
         }
         ctx.addImport('java.util.List');
@@ -1021,7 +1039,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'arrShift': {
         const t = printExpr(ctx, e.target, printStmtList);
         const tt = exprJavaType(ctx, e.target);
-        if (tt.startsWith('List<')) return `(${t}).remove(0)`;
+        if (tt.startsWith('List<') && tt !== 'List<?>') return `(${t}).remove(0)`;
         ctx.addImport('java.util.List');
         return `((List<Object>) (${t})).remove(0)`;
     }
@@ -1161,7 +1179,15 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'methodCall':
         return printMethodCall(ctx, e, printStmtList);
     case 'superCall': {
-        const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
+        if (ctx.isWs && e.method === 'describeData') {
+            const parentWs = ctx.mod.metadata.superClass;
+            const parentClass = capitalizeJava(parentWs && !parentWs.endsWith('Rest') ? parentWs : 'binance');
+            return `new io.github.ccxt.exchanges.pro.${parentClass}().describeData()`;
+        }
+        const pad = BASE_CALL_PADS[e.method];
+        const args = pad
+            ? buildPaddedArgs(ctx, e.args, pad, printStmtList)
+            : e.args.map((a) => printExpr(ctx, a, printStmtList));
         return `super.${e.method}(${args.join(', ')})`;
     }
     case 'staticCall': {
@@ -1190,6 +1216,11 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         if (e.className === 'Precise') {
             const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
             return `new Precise(${args.join(', ')})`;
+        }
+        const restImp = ctx.mod.metadata.restExchangeImports?.find((r) => r.localName === e.className);
+        if (restImp) {
+            const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
+            return `new io.github.ccxt.exchanges.${capitalizeJava(restImp.exchangeId)}(${args.join(', ')})`;
         }
         const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
         return `new ${e.className}(${args.join(', ')})`;
@@ -1711,6 +1742,7 @@ function printMethodCall(
         // this.fetchPaginatedCallDynamic('method', symbol, since, limit, params, maxEntries, removeRepeated)
         if (e.method === 'fetchPaginatedCallDynamic' && e.args.length >= 1 && e.args[0].kind === 'strLit') {
             const methodName = e.args[0].value;
+            if (!e.args[4]) ctx.addImport('java.util.HashMap');
             const mapped: string[] = [
                 escapeJavaString(methodName),
                 `${self}::${methodName}`,
@@ -1722,6 +1754,97 @@ function printMethodCall(
                 e.args[6] ? coerceExpr(ctx, e.args[6], 'Boolean', printStmtList) : 'true',
             ];
             return `${self}.fetchPaginatedCallDynamic(${mapped.join(', ')})`;
+        }
+        // this.fetchPaginatedCallIncremental('method', symbol, since, limit, params, pageKey, maxEntries)
+        if (e.method === 'fetchPaginatedCallIncremental' && e.args.length >= 1 && e.args[0].kind === 'strLit') {
+            const methodName = e.args[0].value;
+            if (!e.args[4]) ctx.addImport('java.util.HashMap');
+            const mapped: string[] = [
+                escapeJavaString(methodName),
+                `${self}::${methodName}`,
+                e.args[1] ? coerceExpr(ctx, e.args[1], 'String', printStmtList) : 'null',
+                e.args[2] ? coerceExpr(ctx, e.args[2], 'Long', printStmtList) : 'null',
+                e.args[3] ? coerceExpr(ctx, e.args[3], 'Long', printStmtList) : 'null',
+                e.args[4] ? coerceExpr(ctx, e.args[4], 'Map<String, Object>', printStmtList) : 'new HashMap<String, Object>()',
+                e.args[5] ? coerceExpr(ctx, e.args[5], 'String', printStmtList) : '"page"',
+                e.args[6] ? coerceExpr(ctx, e.args[6], 'Long', printStmtList) : 'null',
+            ];
+            return `${self}.fetchPaginatedCallIncremental(${mapped.join(', ')})`;
+        }
+        // this.fetchPaginatedCallDeterministic('method', symbol, since, limit, timeframe, params, maxEntries)
+        if (e.method === 'fetchPaginatedCallDeterministic' && e.args.length >= 1 && e.args[0].kind === 'strLit') {
+            const methodName = e.args[0].value;
+            const targetSpec = ctx.ownMethods.get(methodName);
+            const takesTimeframe = targetSpec
+                ? targetSpec.paramNames[1] === 'timeframe'
+                : (/OHLCV$/.test(methodName) || methodName === 'fetchOpenInterestHistory');
+            const ref = `${self}::${methodName}`;
+            if (!e.args[5]) ctx.addImport('java.util.HashMap');
+            const mapped: string[] = [
+                escapeJavaString(methodName),
+                takesTimeframe ? 'null' : ref,
+                takesTimeframe ? ref : 'null',
+                e.args[1] ? coerceExpr(ctx, e.args[1], 'String', printStmtList) : 'null',
+                e.args[2] ? coerceExpr(ctx, e.args[2], 'Long', printStmtList) : 'null',
+                e.args[3] ? coerceExpr(ctx, e.args[3], 'Long', printStmtList) : 'null',
+                e.args[4] ? coerceExpr(ctx, e.args[4], 'String', printStmtList) : '"1m"',
+                e.args[5] ? coerceExpr(ctx, e.args[5], 'Map<String, Object>', printStmtList) : 'new HashMap<String, Object>()',
+                e.args[6] ? coerceExpr(ctx, e.args[6], 'Long', printStmtList) : 'null',
+            ];
+            return `${self}.fetchPaginatedCallDeterministic(${mapped.join(', ')})`;
+        }
+        // this.fetchPaginatedCallCursor('method', symbol, since, limit, params, cursorReceived, cursorSent, cursorIncrement, maxEntries)
+        if (e.method === 'fetchPaginatedCallCursor' && e.args.length >= 1 && e.args[0].kind === 'strLit') {
+            const methodName = e.args[0].value;
+            const targetSpec = ctx.ownMethods.get(methodName);
+            const slot = (methodName === 'getLeverageTiersPaginated' || methodName === 'fetchPositions') ? 2 : (methodName === 'fetchOpenInterestHistory' ? 1 : 0);
+            const expectedArity = [4, 5, 2][slot];
+            const fits = methodName !== 'fetchAccounts'
+                && targetSpec !== undefined
+                && targetSpec.paramNames.length === expectedArity
+                && (slot !== 1 || targetSpec.paramNames[1] === 'timeframe');
+            const ref = `${self}::${methodName}`;
+            const ep0 = (fits && slot === 0) ? ref : 'null';
+            const ep1 = (fits && slot === 1) ? ref : 'null';
+            const ep2 = (fits && slot === 2) ? ref : 'null';
+            let witness = '';
+            if (fits && (!e.args[1] || e.args[1].kind === 'nullLit')) {
+                const p0Type = targetSpec?.paramTypes[0];
+                if (p0Type === 'List<String>') {
+                    ctx.addImport('java.util.List');
+                    witness = '<List<String>>';
+                } else {
+                    witness = '<String>';
+                }
+            }
+            if (!e.args[4]) ctx.addImport('java.util.HashMap');
+            const mapped: string[] = [
+                escapeJavaString(methodName),
+                ep0,
+                ep1,
+                ep2,
+                e.args[1] ? printExpr(ctx, e.args[1], printStmtList) : 'null',
+                e.args[2] ? coerceExpr(ctx, e.args[2], 'Long', printStmtList) : 'null',
+                e.args[3] ? coerceExpr(ctx, e.args[3], 'Long', printStmtList) : 'null',
+                e.args[4] ? coerceExpr(ctx, e.args[4], 'Map<String, Object>', printStmtList) : 'new HashMap<String, Object>()',
+                e.args[5] ? coerceExpr(ctx, e.args[5], 'String', printStmtList) : 'null',
+                e.args[6] ? coerceExpr(ctx, e.args[6], 'String', printStmtList) : 'null',
+                e.args[7] ? coerceExpr(ctx, e.args[7], 'Long', printStmtList) : 'null',
+                e.args[8] ? coerceExpr(ctx, e.args[8], 'Long', printStmtList) : 'null',
+            ];
+            return `${self}.${witness}fetchPaginatedCallCursor(${mapped.join(', ')})`;
+        }
+        // this.fetchWebEndpoint('method', 'endpointMethod', returnAsJson, startRegex, endRegex)
+        if (e.method === 'fetchWebEndpoint' && e.args.length >= 2 && e.args[1].kind === 'strLit') {
+            const endpointName = e.args[1].value;
+            const mapped: string[] = [
+                printExpr(ctx, e.args[0], printStmtList),
+                `${self}::${endpointName}`,
+                e.args[2] ? printExpr(ctx, e.args[2], printStmtList) : 'false',
+                e.args[3] ? coerceExpr(ctx, e.args[3], 'String', printStmtList) : 'null',
+                e.args[4] ? coerceExpr(ctx, e.args[4], 'String', printStmtList) : 'null',
+            ];
+            return `${self}.fetchWebEndpoint(${mapped.join(', ')})`;
         }
         // this.watch / this.watchMultiple with optional explicit type witness
         if (e.method === 'watch' || e.method === 'watchMultiple') {

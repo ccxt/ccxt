@@ -23,6 +23,7 @@ import {
 import {
     JAVA_WS_CACHE_CLASSES,
     UNIFIED_TYPED_MAP_CLASSES,
+    capitalizeJava,
     escapeJavaString,
     javaTypeOf,
     parsePairTypeArgs,
@@ -310,6 +311,10 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         }
         if (init.kind === 'newExpr' && init.className === 'Precise') {
             return 'Precise';
+        }
+        if (init.kind === 'newExpr' && !init.targetExpr) {
+            const restImp = ctx.mod.metadata.restExchangeImports?.find((r) => r.localName === init.className);
+            if (restImp) return `io.github.ccxt.exchanges.${capitalizeJava(restImp.exchangeId)}`;
         }
     }
     const base = ctx.localVarJavaType(varType, rawTypeName, init);
@@ -645,7 +650,19 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             out.push(`${ind}return null;`);
         } else {
             ctx.pushPreludeFrame();
-            const val = coerceExpr(ctx, s.value, retType, printBody);
+            let val: string;
+            const valType = exprJavaType(ctx, s.value);
+            if (ctx.inAsyncCore && (valType.startsWith('CompletableFuture<') || s.value.type.kind === 'promise')) {
+                const raw = printExpr(ctx, s.value, printBody);
+                if (valType.startsWith('CompletableFuture<')) {
+                    val = `(${raw}).join()`;
+                } else {
+                    ctx.addImport('java.util.concurrent.CompletableFuture');
+                    val = `((CompletableFuture<?>) (${raw})).join()`;
+                }
+            } else {
+                val = coerceExpr(ctx, s.value, retType, printBody);
+            }
             flushPrelude(ctx.popPreludeFrame(), ind, out);
             out.push(`${ind}return ${val};`);
         }
