@@ -142,20 +142,28 @@ const GO_SYNC_MAP_FIELDS = new Set<string>([
     'currencies_by_id',
     'balance',
     'fundingRates',
-    'fees',
 ]);
 
 // BaseExchange SyncMap[V] typed WS cache fields (accessed via .Get / .Store / .ToMap / .Delete)
+// Note: Orders, MyTrades, Positions are plain WsArrayCache fields on BaseExchange, NOT SyncMap.
 const GO_TYPED_SYNC_MAP_FIELDS: Record<string, string> = {
     tickers: 'Ticker',
     orderbooks: 'OrderBookInterface',
-    trades: '*WsArrayCache',
-    ohlcvs: 'map[string]*WsArrayCacheByTimestamp',
-    myTrades: '*WsArrayCacheBySymbolById',
-    orders: '*WsArrayCacheBySymbolById',
-    positions: '*WsArrayCacheBySymbolBySide',
+    trades: 'WsArrayCache',
+    ohlcvs: 'map[string]any',
     bidsasks: 'Ticker',
+    positionsByType: 'WsArrayCache',
 };
+
+// BaseExchange plain WsArrayCache fields
+const GO_WS_CACHE_FIELDS = new Set<string>([
+    'orders',
+    'myTrades',
+    'positions',
+    'triggerOrders',
+    'liquidations',
+    'myLiquidations',
+]);
 
 // Methods on BaseExchange whose Go interface signature uses concrete params instead of optionalArgs ...any
 const GO_CONCRETE_PARAM_METHODS: Record<string, { params: Array<{ name: string; goType: string }>; ret: string }> = {
@@ -383,12 +391,12 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     safeBool: '*bool',
     safeBool2: '*bool',
     safeBoolN: '*bool',
-    safeDict: 'map[string]any',
-    safeDict2: 'map[string]any',
-    safeDictN: 'map[string]any',
-    safeList: '[]any',
-    safeList2: '[]any',
-    safeListN: '[]any',
+    safeDict: 'any',
+    safeDict2: 'any',
+    safeDictN: 'any',
+    safeList: 'any',
+    safeList2: 'any',
+    safeListN: 'any',
     safeValue: 'any',
     safeValue2: 'any',
     safeValueN: 'any',
@@ -404,7 +412,7 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     safeCurrency: 'map[string]any',
     safeCurrencyStructure: 'map[string]any',
     safeCurrencyCode: '*string',
-    currencyId: '*string',
+    currencyId: 'any',
     // Common utilities
     extend: 'map[string]any',
     deepExtend: 'map[string]any',
@@ -417,8 +425,9 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     sortBy: '[]any',
     sortBy2: '[]any',
     arrayConcat: '[]any',
-    extractParams: '[]string',
+    extractParams: '[]any',
     implodeParams: 'string',
+    implodeHostname: 'string',
     urlencode: 'string',
     urlencodeWithArrayRepeat: 'string',
     rawencode: 'string',
@@ -427,8 +436,9 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     uuid: 'string',
     uuid16: 'string',
     uuid22: 'string',
+    uuid5: 'string',
     hmac: 'string',
-    hash: 'string',
+    hash: 'any',
     jwt: 'string',
     stringToBase64: 'string',
     base64ToBinary: '[]byte',
@@ -437,7 +447,7 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     binaryToBase16: 'string',
     stringToBinary: '[]byte',
     binaryToString: 'string',
-    encode: '[]byte',
+    encode: 'string',
     decode: 'string',
     // Numbers / precision / time
     numberToString: '*string',
@@ -445,10 +455,10 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     parseToNumeric: 'any',
     parseToInt: 'int64',
     parsePrecision: '*string',
-    priceToPrecision: 'string',
-    amountToPrecision: 'string',
-    costToPrecision: 'string',
-    currencyToPrecision: 'string',
+    priceToPrecision: '*string',
+    amountToPrecision: '*string',
+    costToPrecision: '*string',
+    currencyToPrecision: '*string',
     decimalToPrecision: 'string',
     milliseconds: 'int64',
     seconds: 'int64',
@@ -461,9 +471,9 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     findTimeframe: '*string',
     roundTimeframe: 'int64',
     // Parsers / filters
-    parseBalance: 'Balances',
+    parseBalance: 'map[string]any',
     safeBalance: 'any',
-    parseOrderBook: 'OrderBook',
+    parseOrderBook: 'map[string]any',
     parseBidsAsks: '[][]float64',
     parseTrades: '[]any',
     parseOrders: '[]any',
@@ -486,7 +496,10 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     filterBySymbol: '[]any',
     filterBySymbolSinceLimit: '[]any',
     filterBySinceLimit: '[]any',
-    filterByArray: 'map[string]any',
+    filterByArray: 'any',
+    filterByArrayPositions: '[]any',
+    filterByArrayADLRanks: '[]any',
+    filterByArrayTickers: 'map[string]any',
     filterByValueSinceLimit: '[]any',
     // WS helpers
     orderBook: 'OrderBookInterface',
@@ -495,8 +508,10 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     handleDelta: '',
     handleDeltas: '',
     handleOrderBookMessage: '',
-    checkRequiredCredentials: '',
-    checkAddress: '',
+    cleanUnsubscription: '',
+    cleanCache: '',
+    checkRequiredCredentials: 'bool',
+    checkAddress: '*string',
     throwBroadlyMatchedException: '',
     throwExactlyMatchedException: '',
     // Async base methods (value type inside AsyncResult[T])
@@ -508,12 +523,16 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
     fetchPaginatedCallDeterministic: '[]any',
     fetch: 'any',
     // Dydx / crypto helpers
-    signDydxTx: 'string',
-    encodeDydxTxForSimulation: 'string',
-    retrieveDydxCredentials: 'map[string]any',
+    signDydxTx: 'any',
+    encodeDydxTxForSimulation: 'any',
+    encodeDydxTxRaw: 'any',
+    retrieveDydxCredentials: 'any',
+    toDydxLong: 'any',
+    ethEncodeStructuredData: '[]uint8',
+    loadDydxProtos: 'bool',
     cosmosSign: 'string',
     eddsa: 'string',
-    ecdsa: 'any',
+    ecdsa: 'map[string]any',
     keccak: 'string',
     // String helpers
     capitalize: 'string',
@@ -525,13 +544,14 @@ const BASE_METHOD_GO_RET: Record<string, string> = {
 
 // Tuple-returning BaseExchange methods -> Go return element types
 const BASE_TUPLE_METHODS: Record<string, string[]> = {
-    handleMarketTypeAndParams: ['string', 'map[string]any'],
+    handleMarketTypeAndParams: ['*string', 'map[string]any'],
     handleSubTypeAndParams: ['*string', 'map[string]any'],
     handleMarginModeAndParams: ['*string', 'map[string]any'],
     handleOptionAndParams: ['any', 'map[string]any'],
     handleOptionAndParams2: ['any', 'map[string]any'],
     handleOptionStringAndParams: ['*string', 'map[string]any'],
-    handleOptionIntegerAndParams: ['*int64', 'map[string]any'],
+    handleOptionStringAndParams2: ['*string', 'map[string]any'],
+    handleOptionIntegerAndParams: ['int64', 'map[string]any'],
     handleOptionBoolAndParams: ['bool', 'map[string]any'],
     handleParamString: ['*string', 'map[string]any'],
     handleParamString2: ['*string', 'map[string]any'],
@@ -546,6 +566,7 @@ const BASE_TUPLE_METHODS: Record<string, string[]> = {
     handleMaxEntriesPerRequestUids: ['*int64', 'map[string]any'],
     handleProductTypeAndParams: ['*string', 'map[string]any'],
     handleDirectionAndParams: ['*string', 'map[string]any'],
+    encodeDydxTxForSigning: ['string', 'map[string]any'],
 };
 
 // Known Go typed-wrapper methods that live in exchange_typed_interface.go / exchange_wrappers.go
@@ -779,6 +800,7 @@ class GoEmitCtx {
     pendingStmts: string[] = [];
     currentIndent = '\t';
     inTryDepth = 0;
+    tryReturnStack: Array<{ returnedVar: string; valVar?: string; tupleVars?: string[] }> = [];
 
     constructor(mod: IRModule, cls: IRClass) {
         this.isWs = mod.isWs;
@@ -811,6 +833,7 @@ class GoEmitCtx {
         this.pendingStmts = [];
         this.currentIndent = '\t';
         this.inTryDepth = 0;
+        this.tryReturnStack = [];
     }
 
     pushScope(): void {
@@ -866,7 +889,7 @@ class GoEmitCtx {
         }
         const out = this.pendingStmts.map((line) => {
             if (line === '') return '';
-            return line.startsWith('\t') ? line : `${indent}${line}`;
+            return `${indent}${line}`;
         });
         this.pendingStmts = [];
         return out;
@@ -940,13 +963,16 @@ class GoEmitCtx {
         }
         case 'class': {
             if (t.name === 'Client') return this.q('ClientInterface');
-            if (t.name === 'OrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
+            if (t.name === 'OrderBook') {
+                if (this.isWs) return this.q('OrderBookInterface');
+                return structAsMap ? 'map[string]any' : this.q('OrderBook');
+            }
+            if (t.name === 'WsOrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
                 return this.q('OrderBookInterface');
             }
-            if (t.name === 'ArrayCache') return `*${this.q('WsArrayCache')}`;
-            if (t.name === 'ArrayCacheByTimestamp') return `*${this.q('WsArrayCacheByTimestamp')}`;
-            if (t.name === 'ArrayCacheBySymbolById') return `*${this.q('WsArrayCacheBySymbolById')}`;
-            if (t.name === 'ArrayCacheBySymbolBySide') return `*${this.q('WsArrayCacheBySymbolBySide')}`;
+            if (t.name === 'ArrayCache' || t.name === 'ArrayCacheByTimestamp' || t.name === 'ArrayCacheBySymbolById' || t.name === 'ArrayCacheBySymbolBySide') {
+                return this.q('WsArrayCache');
+            }
             if (t.name === 'Precise') return `*${this.q('PreciseStruct')}`;
             if (t.name === 'OrderBookSide' || t.name === 'Bids' || t.name === 'Asks') return this.q('IOrderBookSide');
             return 'any';
@@ -1345,6 +1371,14 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
         ctx.hoist(`}`);
         return tmp;
     }
+    // *sync.Map -> map[string]any
+    if (srcType === '*sync.Map' && dstU === 'map[string]any') {
+        return `${p}SafeMapToMap(${code})`;
+    }
+    // map[string]T -> map[string]any (e.g. map[string]Ticker -> map[string]any)
+    if (srcU === 'map[string]Ticker' && dstU === 'map[string]any') {
+        return `${p}TickerMapToMap(${code})`;
+    }
     // []any -> []string / []map[string]any
     if (srcU === '[]any' && dstU === '[]string') {
         const tmp = ctx.nextTmp('strs');
@@ -1387,6 +1421,9 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
         }
         if (dstType === 'int64') {
             return `this.ParseToInt(${code})`;
+        }
+        if (dstType === 'int') {
+            return `int(this.ParseToInt(${code}))`;
         }
         if (dstType === '*int64') {
             const tmp = ctx.nextTmp('ip');
@@ -1611,15 +1648,15 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         return emitDictLit(ctx, expr);
     case 'varRef': {
         if (expr.cryptoAlgo) {
-            return { code: escapeGoString(expr.cryptoAlgo), goType: 'string' };
+            return { code: `${p}${capitalize(expr.cryptoAlgo)}`, goType: 'func() string' };
         }
         if (expr.isErrorClass) {
-            return { code: `${p}${expr.name}Family`, goType: 'any' };
+            return { code: `${p}${expr.name}`, goType: 'func(...any) error' };
         }
         if (expr.isClassOrConst) {
             if (expr.name === 'Precise') return { code: `${p}Precise`, goType: `*${p}PreciseStruct` };
             if (expr.name === 'TICK_SIZE' || expr.name === 'DECIMAL_PLACES' || expr.name === 'SIGNIFICANT_DIGITS' || expr.name === 'TRUNCATE' || expr.name === 'ROUND' || expr.name === 'ROUND_UP' || expr.name === 'ROUND_DOWN' || expr.name === 'NO_PADDING' || expr.name === 'PAD_WITH_ZERO') {
-                return { code: `${p}${expr.name}`, goType: 'int64' };
+                return { code: `${p}${expr.name}`, goType: 'int' };
             }
             return { code: `${p}${expr.name}`, goType: 'any' };
         }
@@ -1636,6 +1673,9 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         if (expr.target.kind === 'thisRef') {
             if (expr.isMethodRef) {
                 return { code: `this.${capitalize(expr.prop)}`, goType: 'any' };
+            }
+            if (GO_WS_CACHE_FIELDS.has(expr.prop)) {
+                return { code: `this.${capitalize(expr.prop)}`, goType: ctx.q('WsArrayCache') };
             }
             const syncInfo = isSyncMapProp(expr);
             if (syncInfo) {
@@ -1656,7 +1696,7 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
             if (expr.prop === 'exceptions') return { code: 'this.Exceptions', goType: 'map[string]any' };
             if (expr.prop === 'timeframes') return { code: 'this.Timeframes', goType: 'map[string]any' };
             if (expr.prop === 'has') return { code: 'this.Has', goType: 'map[string]any' };
-            if (expr.prop === 'precisionMode') return { code: 'this.PrecisionMode', goType: 'int64' };
+            if (expr.prop === 'precisionMode') return { code: 'this.PrecisionMode', goType: 'int' };
             if (expr.prop === 'newUpdates') return { code: 'this.NewUpdates', goType: 'bool' };
             if (expr.prop === 'rateLimit') return { code: 'this.RateLimit', goType: 'float64' };
             if (expr.prop === 'lastRestRequestTimestamp') return { code: 'this.LastRestRequestTimestamp', goType: 'int64' };
@@ -1686,8 +1726,12 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         return { code: `${tgt.code}.${capitalize(expr.prop)}`, goType: ctx.irTypeToGo(expr.type, { structAsMap: true }) };
     }
     case 'propSet': {
-        const val = emitExpr(ctx, expr.value);
         if (expr.target.kind === 'thisRef') {
+            const val = emitExpr(ctx, expr.value);
+            if (GO_WS_CACHE_FIELDS.has(expr.prop)) {
+                const dstT = ctx.q('WsArrayCache');
+                return { code: `this.${capitalize(expr.prop)} = ${coerceGoExpr(ctx, val.code, val.goType, dstT)}`, goType: '' };
+            }
             const syncInfo = isSyncMapProp({ kind: 'propGet', target: expr.target, prop: expr.prop, type: expr.value.type });
             if (syncInfo) {
                 const field = capitalize(expr.prop);
@@ -1700,6 +1744,26 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         }
         const tgt = emitExpr(ctx, expr.target);
         const tgtU = stripPkgPrefix(tgt.goType);
+        // ClientInterface.subscriptions = ...
+        if (tgtU === 'ClientInterface' && expr.prop === 'subscriptions') {
+            if (expr.value.kind === 'methodCall' && expr.value.receiver.kind === 'thisRef' && expr.value.method === 'omit' && expr.value.args.length >= 2) {
+                const keyRes = emitExpr(ctx, expr.value.args[1]);
+                if (keyRes.goType.startsWith('[]')) {
+                    ctx.hoist(`for _, subKey := range ${keyRes.code} {`);
+                    ctx.hoist(`\t${tgt.code}.SubscriptionDel(subKey)`);
+                    ctx.hoist(`}`);
+                    return { code: '', goType: '' };
+                }
+                return { code: `${tgt.code}.SubscriptionDel(${keyRes.code})`, goType: '' };
+            }
+            const val = emitExpr(ctx, expr.value);
+            const mapCode = val.goType.startsWith('map[') ? val.code : coerceGoExpr(ctx, val.code, val.goType, 'map[string]any');
+            ctx.hoist(`for subK, subV := range ${mapCode} {`);
+            ctx.hoist(`\t${tgt.code}.SubscriptionSet(subK, subV)`);
+            ctx.hoist(`}`);
+            return { code: '', goType: '' };
+        }
+        const val = emitExpr(ctx, expr.value);
         if (tgtU === 'ClientInterface' && expr.prop === 'lastPong') {
             return { code: `${tgt.code}.SetLastPong(${val.code})`, goType: '' };
         }
@@ -1731,8 +1795,8 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         if (aU.startsWith('[]')) {
             return { code: `int64(len(${a.code}))`, goType: 'int64' };
         }
-        if (aU === '*WsArrayCache' || aU === '*WsArrayCacheByTimestamp' || aU === '*WsArrayCacheBySymbolById' || aU === '*WsArrayCacheBySymbolBySide') {
-            return { code: `int64(${a.code}.Len())`, goType: 'int64' };
+        if (aU === 'WsArrayCache' || aU === 'ArrayCacheInterface') {
+            return { code: `int64(len(${a.code}.ToArray()))`, goType: 'int64' };
         }
         if (a.goType === 'any') {
             const tmp = ctx.nextTmp('arr');
@@ -1778,8 +1842,8 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         const arr = emitExpr(ctx, expr.target);
         const idx = emitIntVal(ctx, expr.index);
         const arrU = stripPkgPrefix(arr.goType);
-        if (arrU === '*WsArrayCache' || arrU === '*WsArrayCacheByTimestamp' || arrU === '*WsArrayCacheBySymbolById' || arrU === '*WsArrayCacheBySymbolBySide') {
-            return { code: `${arr.code}.Get(int(${idx}))`, goType: 'any' };
+        if (arrU === 'WsArrayCache' || arrU === 'ArrayCacheInterface') {
+            return { code: `${arr.code}.ToArray()[${idx}]`, goType: 'any' };
         }
         if (arrU.startsWith('[]')) {
             const elemType = arr.goType.slice(2);
@@ -1973,7 +2037,7 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         const arr = emitExpr(ctx, expr.target);
         const item = emitExpr(ctx, expr.item);
         const arrU = stripPkgPrefix(arr.goType);
-        if (arrU === '*WsArrayCache' || arrU === '*WsArrayCacheByTimestamp' || arrU === '*WsArrayCacheBySymbolById' || arrU === '*WsArrayCacheBySymbolBySide') {
+        if (arrU === 'WsArrayCache' || arrU === 'ArrayCacheInterface') {
             return { code: `${arr.code}.Append(${item.code})`, goType: '' };
         }
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
@@ -2321,12 +2385,9 @@ function emitDictGet(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictGet' }>)
             const k = expr.key.value;
             if (k === 'asks') return { code: `${tgt.code}.GetAsks()`, goType: ctx.q('IOrderBookSide') };
             if (k === 'bids') return { code: `${tgt.code}.GetBids()`, goType: ctx.q('IOrderBookSide') };
-            if (k === 'nonce') return { code: `${tgt.code}.GetNonce()`, goType: '*int64' };
-            if (k === 'timestamp') return { code: `${tgt.code}.GetTimestamp()`, goType: '*int64' };
-            if (k === 'datetime') return { code: `${tgt.code}.GetDatetime()`, goType: '*string' };
-            if (k === 'symbol') return { code: `${tgt.code}.GetSymbol()`, goType: '*string' };
+            if (k === 'nonce') return { code: `${tgt.code}.GetNonce()`, goType: 'any' };
         }
-        return { code: `this.SafeValue(${tgt.code}, ${keyCode})`, goType: 'any' };
+        return { code: `${tgt.code}.GetValue(${keyCode}, nil)`, goType: 'any' };
     }
     for (const conv of Object.values(GO_STRUCT_CONVS)) {
         if (conv.goType === tgtU && conv.toMap) {
@@ -2367,13 +2428,12 @@ function emitDictSet(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictSet' }>)
             const symKey = emitStringVal(ctx, expr.target.key);
             const tfKey = emitStringVal(ctx, expr.key);
             const val = emitExpr(ctx, expr.value);
-            const valCoerced = coerceGoExpr(ctx, val.code, val.goType, `*${p}WsArrayCacheByTimestamp`);
             const tmp = ctx.nextTmp('ohlcvMap');
             ctx.hoist(`${tmp} := this.Ohlcvs.Get(${symKey})`);
             ctx.hoist(`if ${tmp} == nil {`);
-            ctx.hoist(`\t${tmp} = map[string]*${p}WsArrayCacheByTimestamp{}`);
+            ctx.hoist(`\t${tmp} = map[string]any{}`);
             ctx.hoist(`}`);
-            ctx.hoist(`${tmp}[${tfKey}] = ${valCoerced}`);
+            ctx.hoist(`${tmp}[${tfKey}] = ${val.code}`);
             return { code: `this.Ohlcvs.Store(${symKey}, ${tmp})`, goType: '' };
         }
     }
@@ -2688,6 +2748,13 @@ function emitTypeCheck(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'typeCheck'
     }
     case 'instanceOf': {
         const cls = expr.className ?? 'any';
+        const p = ctx.pkgPrefix;
+        if (CCXT_ERROR_NAMES.has(cls) || cls.endsWith('Error')) {
+            const errTmp = ctx.nextTmp('errVal');
+            ctx.hoist(`${errTmp}, _ := (${t.code}).(*${p}Error)`);
+            const check = `${errTmp} != nil && ${p}${cls}Family[${errTmp}.Type]`;
+            return { code: expr.negated ? `!(${check})` : `(${check})`, goType: 'bool' };
+        }
         const goCls = ctx.irTypeToGo({ kind: 'class', name: cls });
         const tmp = ctx.nextTmp('isInst');
         ctx.hoist(`_, ${tmp} := (${t.code}).(${goCls})`);
@@ -3035,6 +3102,36 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
     if (expr.receiver.kind === 'thisRef') {
         const mName = expr.method;
 
+        // 1a-0. Standalone package crypto functions (lowered as this.<fn> or funcCall)
+        if (mName === 'ecdsa' || mName === 'jwt' || mName === 'rsa' || mName === 'eddsa' || mName === 'crc32') {
+            const args = expr.args.map((a) => emitExpr(ctx, a).code);
+            const retT = BASE_METHOD_GO_RET[mName] ?? ctx.irTypeToGo(expr.type, { structAsMap: true });
+            return { code: `${p}${capitalize(mName)}(${args.join(', ')})`, goType: ctx.q(retT) };
+        }
+        // 1a-1. this.hash(message, algo, digest?) -> HashString / HashBinary / Hash
+        if (mName === 'hash') {
+            const rArgs = expr.args.map((a) => emitExpr(ctx, a));
+            const digestArg = expr.args[2];
+            const msgCode = rArgs[0]?.code ?? 'nil';
+            const algoCode = rArgs[1] ? coerceGoExpr(ctx, rArgs[1].code, rArgs[1].goType, 'func() string') : `${p}Sha256`;
+            if (digestArg && digestArg.kind === 'strLit') {
+                if (digestArg.value === 'binary') {
+                    return { code: `this.HashBinary(${msgCode}, ${algoCode})`, goType: '[]byte' };
+                }
+                return { code: `this.HashString(${msgCode}, ${algoCode}, ${escapeGoString(digestArg.value)})`, goType: 'string' };
+            }
+            const rest = rArgs.slice(2).map((r) => r.code);
+            return { code: `this.Hash(${[msgCode, algoCode, ...rest].join(', ')})`, goType: 'any' };
+        }
+        // 1a-2. this.watch / this.watchMultiple (no Async suffix on BaseExchange)
+        if (mName === 'watch' || mName === 'watchMultiple') {
+            const args = expr.args.map((a) => emitExpr(ctx, a).code);
+            return {
+                code: `this.${capitalize(mName)}(${args.join(', ')})`,
+                goType: `<-chan ${p}AsyncResult[any]`,
+            };
+        }
+
         // 1a. Implicit API endpoint call
         if (expr.isImplicitApi) {
             const goName = capitalize(mName);
@@ -3092,16 +3189,43 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             };
         }
 
-        // 1e. Special BaseExchange async methods
+        // 1e. Inherited exchange method (e.g. Pro calling REST parent method with known calleeSig)
+        if (expr.calleeSig && expr.calleeSig.declaringClass && expr.calleeSig.declaringClass !== 'BaseExchange' && expr.calleeSig.declaringClass !== 'Exchange' && !Object.prototype.hasOwnProperty.call(BASE_METHOD_GO_RET, mName)) {
+            const cs = expr.calleeSig;
+            const isAsync = cs.isAsync || expr.type.kind === 'promise';
+            const firstOptIdx = cs.params.findIndex((cp) => cp.isOptional || cp.hasDefault);
+            const reqCount = firstOptIdx === -1 ? cs.params.length : firstOptIdx;
+            const callArgs: string[] = [];
+            for (let i = 0; i < expr.args.length; i++) {
+                const r = emitExpr(ctx, expr.args[i]);
+                if (i < reqCount) {
+                    const dstT = ctx.irTypeToGo(cs.params[i].type, { structAsMap: true });
+                    callArgs.push(coerceGoExpr(ctx, r.code, r.goType, dstT));
+                } else {
+                    callArgs.push(r.code);
+                }
+            }
+            const goMethod = isAsync ? `${capitalize(mName)}Async` : capitalize(mName);
+            const callCode = `this.${goMethod}(${callArgs.join(', ')})`;
+            const rawRet = isAsync && expr.type.kind === 'promise' ? expr.type.inner : expr.type;
+            const retGo = Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, mName)
+                ? ctx.q(GO_METHOD_RETURN_OVERRIDES[mName])
+                : ctx.irTypeToGo(rawRet, { structAsMap: !isAsync });
+            if (isAsync) {
+                return { code: callCode, goType: `<-chan ${p}AsyncResult[${retGo || 'any'}]` };
+            }
+            return { code: callCode, goType: retGo };
+        }
+
+        // 1f. Special BaseExchange async methods
         const isAsyncBase = (
             mName === 'loadMarkets'
-            || mName === 'watch'
-            || mName === 'watchMultiple'
             || mName === 'fetchPaginatedCallDynamic'
             || mName === 'fetchPaginatedCallCursor'
             || mName === 'fetchPaginatedCallDeterministic'
             || mName === 'fetch'
             || mName === 'throttle'
+            || mName === 'loadDydxProtos'
             || Boolean(expr.calleeSig?.isAsync)
             || expr.type.kind === 'promise'
         );
@@ -3140,7 +3264,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
 
     if (recvU === 'ClientInterface') {
         if (mName === 'resolve') {
-            return { code: `${recv.code}.Resolve(${args.map((a) => a.code).join(', ')})`, goType: 'any' };
+            const resolvedArgs = args.map((a) => (a.goType === '*sync.Map' ? `${p}SafeMapToMap(${a.code})` : a.code));
+            return { code: `${recv.code}.Resolve(${resolvedArgs.join(', ')})`, goType: 'any' };
         }
         if (mName === 'reject') {
             return { code: `${recv.code}.Reject(${args.map((a) => a.code).join(', ')})`, goType: '' };
@@ -3173,7 +3298,7 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             return { code: `${recv.code}.Update(${args.map((a) => a.code).join(', ')})`, goType: '' };
         }
         if (mName === 'cache') {
-            return { code: `${recv.code}.Cache()`, goType: '[]any' };
+            return { code: `${recv.code}.GetCache()`, goType: '[]any' };
         }
         return { code: `${recv.code}.${capitalize(mName)}(${args.map((a) => a.code).join(', ')})`, goType: ctx.irTypeToGo(expr.type, { structAsMap: true }) };
     }
@@ -3188,9 +3313,14 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         return { code: `${recv.code}.${capitalize(mName)}(${args.map((a) => a.code).join(', ')})`, goType: ctx.irTypeToGo(expr.type, { structAsMap: true }) };
     }
 
-    if (recvU.startsWith('*WsArrayCache')) {
+    if (recvU === 'WsArrayCache' || recvU === 'ArrayCacheInterface') {
         if (mName === 'append') {
             return { code: `${recv.code}.Append(${args.map((a) => a.code).join(', ')})`, goType: '' };
+        }
+        if (mName === 'getLimit') {
+            const a0 = args[0]?.code ?? 'nil';
+            const a1 = args[1] ? coerceGoExpr(ctx, args[1].code, args[1].goType, '*int64') : 'nil';
+            return { code: `${recv.code}.GetLimit(${a0}, ${a1})`, goType: '*int64' };
         }
         return { code: `${recv.code}.${capitalize(mName)}(${args.map((a) => a.code).join(', ')})`, goType: ctx.irTypeToGo(expr.type, { structAsMap: true }) };
     }
@@ -3237,74 +3367,252 @@ function emitArgsForSig(ctx: GoEmitCtx, args: IRExpr[], sig: GoMethodSig): strin
 }
 
 function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string[] {
-    // Methods with strict typed first parameter(s) on BaseExchange
+    const p = ctx.pkgPrefix;
+    // Handle this.exceptions['exact'] / this.exceptions['broad'] for Throw*MatchedException
+    if (mName === 'throwExactlyMatchedException' || mName === 'throwBroadlyMatchedException') {
+        const a0 = args[0];
+        let mapArg: string;
+        if (a0 && a0.kind === 'dictGet' && a0.target.kind === 'propGet' && a0.target.target.kind === 'thisRef' && a0.target.prop === 'exceptions' && a0.key.kind === 'strLit') {
+            if (a0.key.value === 'exact') mapArg = 'this.ExceptionsExact';
+            else if (a0.key.value === 'broad') mapArg = 'this.ExceptionsBroad';
+            else mapArg = emitExpr(ctx, a0).code;
+        } else if (a0 && a0.kind === 'dictGet' && a0.target.kind === 'dictGet' && a0.target.target.kind === 'propGet' && a0.target.target.target.kind === 'thisRef' && a0.target.target.prop === 'exceptions' && a0.target.key.kind === 'strLit' && a0.target.key.value === 'ws' && a0.key.kind === 'strLit') {
+            if (a0.key.value === 'exact') mapArg = 'this.ExceptionsWsExact';
+            else if (a0.key.value === 'broad') mapArg = 'this.ExceptionsWsBroad';
+            else mapArg = emitExpr(ctx, a0).code;
+        } else {
+            mapArg = a0 ? emitExpr(ctx, a0).code : 'nil';
+        }
+        const r1 = args[1] ? emitExpr(ctx, args[1]) : { code: 'nil', goType: '*string' };
+        const r2 = args[2] ? emitExpr(ctx, args[2]) : { code: 'nil', goType: 'any' };
+        return [mapArg, coerceGoExpr(ctx, r1.code, r1.goType, '*string'), r2.code];
+    }
+
     const res = args.map((a) => emitExpr(ctx, a));
-    if (mName === 'market' || mName === 'currency') {
+    const argAt = (i: number, dstType: string, def: string): string => {
+        if (i < res.length) {
+            return coerceGoExpr(ctx, res[i].code, res[i].goType, dstType);
+        }
+        return def;
+    };
+
+    // Fixed-arity BaseExchange methods (exact Go signatures in exchange_generated.go / exchange_market_type.go / exchange_options.go)
+    if (mName === 'parseOHLCVs') {
+        return [
+            argAt(0, '[]any', 'nil'),
+            argAt(1, 'any', 'nil'),
+            argAt(2, 'string', '"1m"'),
+            argAt(3, '*int64', 'nil'),
+            argAt(4, '*int64', 'nil'),
+            argAt(5, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'filterBySymbolSinceLimit') {
+        return [
+            argAt(0, 'any', 'nil'),
+            argAt(1, '*string', 'nil'),
+            argAt(2, '*int64', 'nil'),
+            argAt(3, '*int64', 'nil'),
+            argAt(4, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'filterBySinceLimit') {
+        return [
+            argAt(0, 'any', 'nil'),
+            argAt(1, '*int64', 'nil'),
+            argAt(2, '*int64', 'nil'),
+            argAt(3, 'any', '"timestamp"'),
+            argAt(4, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'filterByValueSinceLimit') {
+        return [
+            argAt(0, 'any', 'nil'),
+            argAt(1, 'any', 'nil'),
+            argAt(2, '*string', 'nil'),
+            argAt(3, '*int64', 'nil'),
+            argAt(4, '*int64', 'nil'),
+            argAt(5, 'string', '"timestamp"'),
+            argAt(6, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'filterByLimit') {
+        return [
+            argAt(0, '[]any', 'nil'),
+            argAt(1, '*int64', 'nil'),
+            argAt(2, 'any', '"timestamp"'),
+            argAt(3, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'filterByArray') {
+        let objCode = res[0] ? res[0].code : 'nil';
+        if (res[0] && stripPkgPrefix(res[0].goType) === 'map[string]Ticker') {
+            objCode = `${p}TickerMapToMap(${objCode})`;
+        }
+        return [
+            objCode,
+            argAt(1, 'string', '""'),
+            argAt(2, 'any', 'nil'),
+            argAt(3, 'bool', 'true'),
+        ];
+    }
+    if (mName === 'filterByArrayPositions' || mName === 'filterByArrayADLRanks' || mName === 'filterByArrayTickers') {
+        const out = [argAt(0, 'any', 'nil'), argAt(1, 'string', '""')];
+        for (let i = 2; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    if (mName === 'filterBy') {
+        return [argAt(0, 'any', 'nil'), argAt(1, 'string', '""'), argAt(2, 'any', 'nil')];
+    }
+    if (mName === 'marketSymbols') {
+        return [
+            argAt(0, 'any', 'nil'),
+            argAt(1, 'any', 'nil'),
+            argAt(2, 'bool', 'true'),
+            argAt(3, 'bool', 'false'),
+            argAt(4, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'checkRequiredCredentials') {
+        return [argAt(0, 'bool', 'true')];
+    }
+    if (mName === 'checkRequiredArgument') {
+        const out = [argAt(0, 'string', '""'), argAt(1, '*string', 'nil'), argAt(2, 'string', '""')];
+        for (let i = 3; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    if (mName === 'cleanUnsubscription') {
+        const c0 = res[0] ? (stripPkgPrefix(res[0].goType) === '*Client' ? res[0].code : `${p}AsClient(${res[0].code})`) : 'nil';
+        return [
+            c0,
+            argAt(1, '*string', 'nil'),
+            argAt(2, '*string', 'nil'),
+            argAt(3, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'loadMarkets') {
+        return [argAt(0, 'bool', 'false'), argAt(1, 'map[string]any', 'map[string]any{}')];
+    }
+    if (mName === 'fetchPaginatedCallDynamic') {
+        return [
+            argAt(0, 'string', '""'),
+            argAt(1, 'any', 'nil'),
+            argAt(2, '*int64', 'nil'),
+            argAt(3, '*int64', 'nil'),
+            argAt(4, 'map[string]any', 'map[string]any{}'),
+            argAt(5, 'any', 'nil'),
+            argAt(6, 'bool', 'true'),
+        ];
+    }
+    if (mName === 'handleOptionIntegerAndParams') {
+        return [
+            argAt(0, 'any', 'nil'),
+            argAt(1, 'string', '""'),
+            argAt(2, 'string', '""'),
+            argAt(3, 'int64', '0'),
+        ];
+    }
+    if (mName === 'handleOptionBoolAndParams') {
+        return [
+            argAt(0, 'any', 'nil'),
+            argAt(1, 'string', '""'),
+            argAt(2, 'string', '""'),
+            argAt(3, 'bool', 'false'),
+        ];
+    }
+    if (mName === 'handleOptionStringAndParams') {
+        const out = [argAt(0, 'any', 'nil'), argAt(1, 'any', '""'), argAt(2, 'string', '""')];
+        for (let i = 3; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    if (mName === 'handleUntilOption') {
+        const out = [argAt(0, 'string', '""'), argAt(1, 'map[string]any', 'map[string]any{}'), argAt(2, 'map[string]any', 'map[string]any{}')];
+        for (let i = 3; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    if (mName === 'handleNetworkCodeAndParams') {
+        return [argAt(0, 'map[string]any', 'map[string]any{}')];
+    }
+    if (mName === 'handleParamString' || mName === 'handleParamString2' || mName === 'handleParamInteger' || mName === 'handleParamInteger2') {
+        const out = [argAt(0, 'map[string]any', 'map[string]any{}')];
+        for (let i = 1; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    if (mName === 'handleParamBool') {
+        return [argAt(0, 'map[string]any', 'map[string]any{}'), argAt(1, 'any', '""'), argAt(2, '*bool', 'nil')];
+    }
+    if (mName === 'handleSubTypeAndParams' || mName === 'handleMarginModeAndParams') {
+        const out = [argAt(0, 'string', '""')];
+        for (let i = 1; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    if (mName === 'handleDeltas') {
+        return [argAt(0, ctx.q('IOrderBookSide'), 'nil'), argAt(1, '[]any', 'nil')];
+    }
+    if (mName === 'isPostOnly') {
+        const out = [argAt(0, 'bool', 'false'), argAt(1, 'bool', 'false')];
+        for (let i = 2; i < res.length; i++) out.push(res[i].code);
+        return out;
+    }
+    // *string first param methods
+    if (mName === 'market' || mName === 'currency' || mName === 'marketId' || mName === 'currencyId' || mName === 'symbol'
+        || mName === 'safeCurrencyCode' || mName === 'priceToPrecision' || mName === 'amountToPrecision' || mName === 'costToPrecision'
+        || mName === 'currencyToPrecision' || mName === 'parsePrecision' || mName === 'findTimeframe' || mName === 'networkCodeToId') {
         if (res.length > 0) {
             return [coerceGoExpr(ctx, res[0].code, res[0].goType, '*string'), ...res.slice(1).map((r) => r.code)];
         }
     }
-    if (mName === 'safeMarket') {
-        const out: string[] = [];
-        if (res.length > 0) out.push(coerceGoExpr(ctx, res[0].code, res[0].goType, '*string'));
-        if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, 'map[string]any'));
-        for (let i = 2; i < res.length; i++) out.push(res[i].code);
-        return out;
-    }
-    if (mName === 'safeSymbol') {
-        const out: string[] = [];
-        if (res.length > 0) out.push(coerceGoExpr(ctx, res[0].code, res[0].goType, '*string'));
-        if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, 'map[string]any'));
-        for (let i = 2; i < res.length; i++) out.push(res[i].code);
-        return out;
-    }
-    if (mName === 'safeCurrency') {
-        const out: string[] = [];
-        if (res.length > 0) out.push(coerceGoExpr(ctx, res[0].code, res[0].goType, '*string'));
-        if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, 'map[string]any'));
-        return out;
-    }
-    if (mName === 'safeCurrencyCode') {
-        const out: string[] = [];
-        if (res.length > 0) out.push(coerceGoExpr(ctx, res[0].code, res[0].goType, '*string'));
-        if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, 'map[string]any'));
-        return out;
-    }
-    if (mName === 'loadMarkets' && res.length === 0) {
-        return ['false', 'map[string]any{}'];
-    }
-    if (mName === 'implodeParams' || mName === 'extractParams') {
+    if (mName === 'yyyymmdd' || mName === 'yymmdd') {
         if (res.length > 0) {
-            const out = [coerceGoExpr(ctx, res[0].code, res[0].goType, 'string')];
-            if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, 'map[string]any'));
-            return out;
+            return [coerceGoExpr(ctx, res[0].code, res[0].goType, '*int64'), ...res.slice(1).map((r) => r.code)];
         }
     }
-    if (mName === 'urlencode' || mName === 'rawencode' || mName === 'keysort' || mName === 'safeBalance' || mName === 'parseBalance') {
+    // []any first param methods
+    if (mName === 'parseMarkets' || mName === 'parseADLRanks') {
+        if (res.length > 0) {
+            return [coerceGoExpr(ctx, res[0].code, res[0].goType, '[]any'), ...res.slice(1).map((r) => r.code)];
+        }
+    }
+    // map[string]any first param methods
+    if (mName === 'safeBalance' || mName === 'parseBalance' || mName === 'safeCurrencyStructure' || mName === 'safeTicker' || mName === 'safeOrder' || mName === 'safeTrade' || mName === 'safePosition' || mName === 'safeLedgerEntry' || mName === 'omitDict') {
         if (res.length > 0) {
             return [coerceGoExpr(ctx, res[0].code, res[0].goType, 'map[string]any'), ...res.slice(1).map((r) => r.code)];
         }
     }
-    if (mName === 'checkAddress') {
-        if (res.length > 0) {
-            return [coerceGoExpr(ctx, res[0].code, res[0].goType, 'string')];
-        }
-    }
-    if (mName === 'parseTimeframe') {
-        if (res.length > 0) {
-            return [coerceGoExpr(ctx, res[0].code, res[0].goType, 'string')];
-        }
-    }
-    if (mName === 'safeTicker' || mName === 'safeOrder' || mName === 'safeTrade' || mName === 'safePosition' || mName === 'safeLedgerEntry' || mName === 'safeOpenInterest') {
+    // Safe*N methods expecting keys as []any
+    if (mName === 'safeIntegerN' || mName === 'safeFloatN' || mName === 'safeTimestampN' || mName === 'safeStringLowerN' || mName === 'safeStringUpperN' || mName === 'safeIntegerProductN' || mName === 'safeStringList') {
         const out: string[] = [];
-        if (res.length > 0) out.push(coerceGoExpr(ctx, res[0].code, res[0].goType, 'map[string]any'));
-        for (let i = 1; i < res.length; i++) out.push(res[i].code);
+        if (res.length > 0) out.push(res[0].code);
+        if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, '[]any'));
+        for (let i = 2; i < res.length; i++) {
+            if (mName === 'safeFloatN') out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'float64'));
+            else if (mName === 'safeTimestampN' || (mName === 'safeIntegerProductN' && i >= 3)) out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'int64'));
+            else if (mName === 'safeStringLowerN' || mName === 'safeStringUpperN') out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'string'));
+            else out.push(res[i].code);
+        }
         return out;
     }
-    if (mName === 'client') {
-        if (res.length > 0) {
-            return [coerceGoExpr(ctx, res[0].code, res[0].goType, 'string')];
-        }
+    // SafeFloat / SafeFloat2 / SafeTimestamp2 / SafeIntegerProduct2 / SafeBoolN typed variadic default
+    if (mName === 'safeFloat' || mName === 'safeFloat2') {
+        const defIdx = mName === 'safeFloat' ? 2 : 3;
+        return res.map((r, i) => (i >= defIdx ? coerceGoExpr(ctx, r.code, r.goType, 'float64') : r.code));
+    }
+    if (mName === 'safeTimestamp2' || mName === 'safeIntegerProduct2') {
+        const defIdx = mName === 'safeTimestamp2' ? 3 : 4;
+        return res.map((r, i) => (i >= defIdx ? coerceGoExpr(ctx, r.code, r.goType, 'int64') : r.code));
+    }
+    if (mName === 'safeBoolN') {
+        return res.map((r, i) => (i >= 2 ? coerceGoExpr(ctx, r.code, r.goType, 'bool') : r.code));
+    }
+    if (mName === 'decimalToPrecision') {
+        return res.map((r, i) => {
+            if (i === 1) return coerceGoExpr(ctx, r.code, r.goType, 'int64');
+            if (i >= 3) return coerceGoExpr(ctx, r.code, r.goType, 'int');
+            return r.code;
+        });
+    }
+    if (mName === 'hmac') {
+        return res.map((r, i) => (i === 2 ? coerceGoExpr(ctx, r.code, r.goType, 'func() string') : r.code));
     }
     if (mName === 'filterTickersBySymbol') {
         const out: string[] = [];
@@ -3381,20 +3689,20 @@ function emitNewExpr(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'newExpr' }>)
         return { code: `${p}NewPrecise(${args.map((a) => a.code).join(', ')})`, goType: `*${p}PreciseStruct` };
     }
     if (cls === 'ArrayCache') {
-        const a = args.map((x) => coerceGoExpr(ctx, x.code, x.goType, 'int64'));
-        return { code: `${p}NewWsArrayCache(${a.join(', ')})`, goType: `*${p}WsArrayCache` };
+        const a = args.map((x) => x.code);
+        return { code: `${p}NewArrayCache(${a.join(', ')})`, goType: `${p}WsArrayCache` };
     }
     if (cls === 'ArrayCacheByTimestamp') {
-        const a = args.map((x) => coerceGoExpr(ctx, x.code, x.goType, 'int64'));
-        return { code: `${p}NewWsArrayCacheByTimestamp(${a.join(', ')})`, goType: `*${p}WsArrayCacheByTimestamp` };
+        const a = args.map((x) => x.code);
+        return { code: `${p}NewArrayCacheByTimestamp(${a.join(', ')})`, goType: `${p}WsArrayCache` };
     }
     if (cls === 'ArrayCacheBySymbolById') {
-        const a = args.map((x) => coerceGoExpr(ctx, x.code, x.goType, 'int64'));
-        return { code: `${p}NewWsArrayCacheBySymbolById(${a.join(', ')})`, goType: `*${p}WsArrayCacheBySymbolById` };
+        const a = args.map((x) => x.code);
+        return { code: `${p}NewArrayCacheBySymbolById(${a.join(', ')})`, goType: `${p}WsArrayCache` };
     }
     if (cls === 'ArrayCacheBySymbolBySide') {
-        const a = args.map((x) => coerceGoExpr(ctx, x.code, x.goType, 'int64'));
-        return { code: `${p}NewWsArrayCacheBySymbolBySide(${a.join(', ')})`, goType: `*${p}WsArrayCacheBySymbolBySide` };
+        const a = args.map((x) => x.code);
+        return { code: `${p}NewArrayCacheBySymbolBySide(${a.join(', ')})`, goType: `${p}WsArrayCache` };
     }
     if (cls === 'OrderBook') {
         return { code: `${p}NewOrderBook(${args.map((a) => a.code).join(', ')})`, goType: `${p}OrderBookInterface` };
@@ -3537,8 +3845,6 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             }
         } else if (!finalType || finalType === 'any') {
             finalType = initRes.goType || 'any';
-        } else if (initRes.goType === '*sync.Map') {
-            finalType = '*sync.Map';
         } else if (initRes.goType.startsWith('<-chan ')) {
             finalType = initRes.goType;
         } else if (stmt.varType.kind === 'dict' && initRes.goType.startsWith('map[string]')) {
@@ -3548,8 +3854,17 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         } else if (isGoScalarPointer(initRes.goType) && initRes.goType.slice(1) === finalType && stmt.isConst) {
             // Preserve pointer type when RHS is SafeString/SafeInteger/etc. unless explicitly non-null TS type with non-null default
             finalType = initRes.goType;
-        } else if (stripPkgPrefix(initRes.goType).startsWith('*WsArrayCache') || stripPkgPrefix(initRes.goType) === 'OrderBookInterface' || stripPkgPrefix(initRes.goType) === 'ClientInterface' || stripPkgPrefix(initRes.goType) === '*PreciseStruct') {
+        } else if (stripPkgPrefix(initRes.goType) === 'WsArrayCache' || stripPkgPrefix(initRes.goType) === 'ArrayCacheInterface' || stripPkgPrefix(initRes.goType) === 'OrderBookInterface' || stripPkgPrefix(initRes.goType) === 'ClientInterface' || stripPkgPrefix(initRes.goType) === '*PreciseStruct') {
             finalType = initRes.goType;
+        }
+        // If initializing a WsArrayCache local from await this.watch(...), use ArrayCacheInterface + AsArrayCache
+        if (stmt.init.kind === 'awaitExpr' && stripPkgPrefix(finalType) === 'WsArrayCache' && initRes.goType === 'any') {
+            const p = ctx.pkgPrefix;
+            finalType = `${p}ArrayCacheInterface`;
+            ctx.declareVar(stmt.name, finalType);
+            out.push(`${indent}var ${goName} ${finalType} = ${p}AsArrayCache(${initRes.code})${trailSuffix}`);
+            out.push(`${indent}_ = ${goName}`);
+            return out;
         }
 
         const coerced = coerceGoExpr(ctx, initRes.code, initRes.goType, finalType);
@@ -3727,18 +4042,23 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     }
     case 'returnStmt': {
         const p = ctx.pkgPrefix;
+        const tryFrame = ctx.tryReturnStack.length > 0 ? ctx.tryReturnStack[ctx.tryReturnStack.length - 1] : undefined;
         if (ctx.inAsyncBody) {
             const innerT = ctx.currentRetGoType || 'any';
             if (!stmt.value) {
                 out.push(`${indent}ch <- ${p}AsyncResult[${innerT}]{Value: ${goZeroValue(innerT)}}`);
-                out.push(`${indent}return nil`);
-                return out;
+            } else {
+                const val = emitExpr(ctx, stmt.value);
+                const coerced = coerceGoExpr(ctx, val.code, val.goType, innerT);
+                out.push(...ctx.drainPending(indent));
+                out.push(`${indent}ch <- ${p}AsyncResult[${innerT}]{Value: ${coerced}}`);
             }
-            const val = emitExpr(ctx, stmt.value);
-            const coerced = coerceGoExpr(ctx, val.code, val.goType, innerT);
-            out.push(...ctx.drainPending(indent));
-            out.push(`${indent}ch <- ${p}AsyncResult[${innerT}]{Value: ${coerced}}`);
-            out.push(`${indent}return nil`);
+            if (tryFrame) {
+                out.push(`${indent}${tryFrame.returnedVar} = true`);
+                out.push(`${indent}return`);
+            } else {
+                out.push(`${indent}return nil`);
+            }
             return out;
         }
         // Sync method return
@@ -3755,10 +4075,26 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                 }
             }
             out.push(...ctx.drainPending(indent));
-            out.push(`${indent}return ${parts.join(', ')}${trailSuffix}`);
+            if (tryFrame && tryFrame.tupleVars) {
+                for (let i = 0; i < tryFrame.tupleVars.length; i++) {
+                    out.push(`${indent}${tryFrame.tupleVars[i]} = ${parts[i]}`);
+                }
+                out.push(`${indent}${tryFrame.returnedVar} = true`);
+                out.push(`${indent}return`);
+            } else {
+                out.push(`${indent}return ${parts.join(', ')}${trailSuffix}`);
+            }
             return out;
         }
         if (!stmt.value) {
+            if (tryFrame) {
+                if (tryFrame.valVar && ctx.currentRetGoType) {
+                    out.push(`${indent}${tryFrame.valVar} = ${goZeroValue(ctx.currentRetGoType)}`);
+                }
+                out.push(`${indent}${tryFrame.returnedVar} = true`);
+                out.push(`${indent}return`);
+                return out;
+            }
             if (ctx.currentRetGoType) {
                 out.push(`${indent}return ${goZeroValue(ctx.currentRetGoType)}${trailSuffix}`);
             } else {
@@ -3773,13 +4109,22 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             if (val.code && stmt.value.kind !== 'nullLit') {
                 out.push(`${indent}${val.code}`);
             }
+            if (tryFrame) {
+                out.push(`${indent}${tryFrame.returnedVar} = true`);
+            }
             out.push(`${indent}return`);
             return out;
         }
         const val = emitExpr(ctx, stmt.value);
         const coerced = coerceGoExpr(ctx, val.code, val.goType, ctx.currentRetGoType);
         out.push(...ctx.drainPending(indent));
-        out.push(`${indent}return ${coerced}${trailSuffix}`);
+        if (tryFrame && tryFrame.valVar) {
+            out.push(`${indent}${tryFrame.valVar} = ${coerced}`);
+            out.push(`${indent}${tryFrame.returnedVar} = true`);
+            out.push(`${indent}return`);
+        } else {
+            out.push(`${indent}return ${coerced}${trailSuffix}`);
+        }
         return out;
     }
     case 'throwStmt': {
@@ -3960,7 +4305,27 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     }
     case 'tryStmt': {
         const errVar = ctx.nextTmp('caughtErr');
+        const hasRet = blockHasReturn(stmt.tryBody);
+        let frame: { returnedVar: string; valVar?: string; tupleVars?: string[] } | undefined;
         out.push(`${indent}var ${errVar} any`);
+        if (hasRet) {
+            const returnedVar = ctx.nextTmp('tryReturned');
+            out.push(`${indent}var ${returnedVar} bool`);
+            if (!ctx.inAsyncBody && ctx.currentTupleRetTypes) {
+                const tupleVars = ctx.currentTupleRetTypes.map((t, i) => {
+                    const v = ctx.nextTmp(`tryRet${i}`);
+                    out.push(`${indent}var ${v} ${t}`);
+                    return v;
+                });
+                frame = { returnedVar, tupleVars };
+            } else if (!ctx.inAsyncBody && ctx.currentRetGoType) {
+                const valVar = ctx.nextTmp('tryRet');
+                out.push(`${indent}var ${valVar} ${ctx.currentRetGoType}`);
+                frame = { returnedVar, valVar };
+            } else {
+                frame = { returnedVar };
+            }
+        }
         out.push(`${indent}func() {`);
         out.push(`${indent}\tdefer func() {`);
         out.push(`${indent}\t\tif rec := recover(); rec != nil {`);
@@ -3969,7 +4334,9 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         out.push(`${indent}\t}()`);
         ctx.pushScope();
         ctx.inTryDepth++;
+        if (frame) ctx.tryReturnStack.push(frame);
         out.push(...emitStmtBlock(ctx, stmt.tryBody, `${indent}\t`));
+        if (frame) ctx.tryReturnStack.pop();
         ctx.inTryDepth--;
         ctx.popScope();
         out.push(`${indent}}()`);
@@ -3990,6 +4357,30 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             out.push(...emitStmtBlock(ctx, stmt.finallyBody, indent));
             ctx.popScope();
         }
+        if (frame) {
+            out.push(`${indent}if ${frame.returnedVar} {`);
+            const outerFrame = ctx.tryReturnStack.length > 0 ? ctx.tryReturnStack[ctx.tryReturnStack.length - 1] : undefined;
+            if (outerFrame) {
+                if (frame.tupleVars && outerFrame.tupleVars) {
+                    for (let i = 0; i < frame.tupleVars.length; i++) {
+                        out.push(`${indent}\t${outerFrame.tupleVars[i]} = ${frame.tupleVars[i]}`);
+                    }
+                } else if (frame.valVar && outerFrame.valVar) {
+                    out.push(`${indent}\t${outerFrame.valVar} = ${frame.valVar}`);
+                }
+                out.push(`${indent}\t${outerFrame.returnedVar} = true`);
+                out.push(`${indent}\treturn`);
+            } else if (ctx.inAsyncBody) {
+                out.push(`${indent}\treturn nil`);
+            } else if (frame.tupleVars) {
+                out.push(`${indent}\treturn ${frame.tupleVars.join(', ')}`);
+            } else if (frame.valVar) {
+                out.push(`${indent}\treturn ${frame.valVar}`);
+            } else {
+                out.push(`${indent}\treturn`);
+            }
+            out.push(`${indent}}`);
+        }
         return out;
     }
     case 'breakStmt':
@@ -4006,6 +4397,35 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     default:
         return assertNever(stmt, 'emitStmt');
     }
+}
+
+function blockHasReturn(stmts: IRStmt[]): boolean {
+    for (const s of stmts) {
+        switch (s.kind) {
+        case 'returnStmt':
+            return true;
+        case 'ifStmt':
+            if (blockHasReturn(s.thenBody) || (s.elseBody && blockHasReturn(s.elseBody))) return true;
+            break;
+        case 'whileStmt':
+        case 'forRange':
+        case 'forOf':
+        case 'forIn':
+        case 'forLoop':
+        case 'blockStmt':
+            if (blockHasReturn(s.body)) return true;
+            break;
+        case 'switchStmt':
+            if (s.cases.some((c) => blockHasReturn(c.body))) return true;
+            break;
+        case 'tryStmt':
+            if (blockHasReturn(s.tryBody) || (s.catchBody && blockHasReturn(s.catchBody)) || (s.finallyBody && blockHasReturn(s.finallyBody))) return true;
+            break;
+        default:
+            break;
+        }
+    }
+    return false;
 }
 
 function emitElseChain(ctx: GoEmitCtx, elseBody: IRStmt[], indent: string): string[] {
