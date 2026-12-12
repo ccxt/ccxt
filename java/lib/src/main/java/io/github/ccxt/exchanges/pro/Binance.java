@@ -877,6 +877,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
@@ -916,6 +917,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> parameters)
@@ -951,17 +953,15 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             }
             streamHash = (streamHash + ("::" + String.join(",", (List<String>)symbolsNormalized)));
         }
-        Pair<String, Map<String, Object>> watchOrderBookRateOptionparamsRateVariable = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "watchOrderBookRate", "100");
-        String watchOrderBookRateOption = watchOrderBookRateOptionparamsRateVariable.first();
-        Map<String, Object> paramsRate = watchOrderBookRateOptionparamsRateVariable.second();
-        String watchOrderBookRate = watchOrderBookRateOption;
+        String rateSuffix = this.getOrderBookRateSuffix(parameters, type);
+        Map<String, Object> paramsRate = this.omit(parameters, "watchOrderBookRate");
         Pair<Boolean, Map<String, Object>> rpiparamsRpiVariable = this.handleOptionBoolAndParams(paramsRate, "watchOrderBookForSymbols", "rpi", false);
         Boolean rpi = rpiparamsRpiVariable.first();
         Map<String, Object> paramsRpi = rpiparamsRpiVariable.second();
         if (Boolean.TRUE.equals(rpi) && java.util.Objects.equals(type, "linear"))
         {
             name = "rpiDepth";
-            watchOrderBookRate = this.numberToString(500);
+            rateSuffix = "@500ms";
         }
         List<String> subParams = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -973,11 +973,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             messageHashes.add(("orderbook::" + symbol));
             subscribeHashes.add(("orderbook::" + symbol));
             String subscriptionHash = ((this.safeString(market, "lowercaseId", "") + "@") + name);
-            if (java.util.Objects.equals(watchOrderBookRate, null))
-            {
-                throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() watchOrderBookRate is required")) ;
-            }
-            String symbolHash = (((subscriptionHash + "@") + watchOrderBookRate) + "ms");
+            String symbolHash = (subscriptionHash + rateSuffix);
             subParams.add(symbolHash);
         }
         Integer messageHashesLength = messageHashes.size();
@@ -1002,6 +998,30 @@ public class Binance extends io.github.ccxt.exchanges.Binance
     }
 
     /**
+     * @ignore
+     * @method
+     * @name binance#getOrderBookRateSuffix
+     * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} marketType spot, linear, inverse or option
+     * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+     */
+    public String getOrderBookRateSuffix(Map<String, Object> parameters, String marketType)
+    {
+        String rate = this.safeString(this.options, "watchOrderBookRate");
+        if (parameters.containsKey("watchOrderBookRate"))
+        {
+            rate = this.safeString(parameters, "watchOrderBookRate");
+        }
+        Boolean isFutures = (java.util.Objects.equals(marketType, "linear")) || (java.util.Objects.equals(marketType, "inverse"));
+        if ((java.util.Objects.equals(rate, null)) || (Boolean.TRUE.equals(isFutures) && (java.util.Objects.equals(rate, "250"))))
+        {
+            return "";
+        }
+        return (("@" + rate) + "ms");
+    }
+
+    /**
      * @method
      * @name binance#unWatchOrderBookForSymbols
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -1017,6 +1037,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string[]} symbols unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> parameters)
@@ -1047,7 +1068,8 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         {
             streamHash = (streamHash + ("::" + String.join(",", (List<String>)symbolsNormalized)));
         }
-        String watchOrderBookRate = this.safeString(this.options, "watchOrderBookRate", "100");
+        String rateSuffix = this.getOrderBookRateSuffix(parameters, type);
+        Map<String, Object> paramsRate = this.omit(parameters, "watchOrderBookRate");
         List<String> subParams = new ArrayList<String>(Arrays.asList());
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -1058,7 +1080,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             subMessageHashes.add(("orderbook::" + symbol));
             messageHashes.add(("unsubscribe:orderbook:" + symbol));
             String subscriptionHash = ((this.safeString(market, "lowercaseId", "") + "@") + name);
-            String symbolHash = (((subscriptionHash + "@") + watchOrderBookRate) + "ms");
+            String symbolHash = (subscriptionHash + rateSuffix);
             subParams.add(symbolHash);
         }
         Integer messageHashesLength = subMessageHashes.size();
@@ -1076,7 +1098,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         subscription.put("subMessageHashes", subMessageHashes);
         subscription.put("messageHashes", messageHashes);
         subscription.put("topic", "orderbook");
-        return (this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription)).join();
+        return (this.watchMultiple(url, messageHashes, this.extend(request, paramsRate), messageHashes, subscription)).join();
 
     }
 
@@ -1096,6 +1118,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string} symbol unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters)
