@@ -12,6 +12,7 @@ import {
     BASE_MUT_SELF_METHODS,
     SUPER_CALL_SPECS,
     CURRENCY_FIELDS,
+    DERIVED_EXCHANGE_SLOTS,
     ERROR_CONSTRUCTORS,
     EXCHANGE_FIELDS,
     MARKET_FIELDS,
@@ -1944,6 +1945,7 @@ function needsMutableReceiver(ctx: RustMethodContext, node: unknown): boolean {
     const e = node as IRExpr;
     if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
         if (e.isImplicitApi || ctx.mutatingMethods.has(e.method) || BASE_MUT_SELF_METHODS.has(e.method)) return true;
+        if (ctx.parentExchangeId && e.calleeSig?.declaringClass === ctx.parentExchangeId) return true;
     }
     return Object.entries(node).some(([key, value]) => key !== 'type' && key !== 'calleeSig' && needsMutableReceiver(ctx, value));
 }
@@ -2063,7 +2065,10 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
     // 3. Inherited REST or Pro method. Base runtime calls must still go
     // through this receiver so its virtual slots can override the default.
     const declClass = expr.calleeSig?.declaringClass;
-    if (ctx.parentExchangeId && declClass && declClass !== 'Exchange' && declClass !== 'BaseExchange') {
+    // On Pro -> Pro -> REST the parent does not own the REST parser.
+    // The base trait forwards its native signature through derived_parent.
+    const virtualParent = ctx.parentIsWs && DERIVED_EXCHANGE_SLOTS[snake] && BASE_CALL_SPECS[m];
+    if (!virtualParent && ctx.parentExchangeId && declClass && declClass !== 'Exchange' && declClass !== 'BaseExchange') {
         if (m === 'market') {
             return typed(`self.parent.market(${toStrArg(args[0])}).expect("market")`, 'Market');
         }
@@ -2111,7 +2116,12 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
         }
         if (spec.restKind === 'slice_val') {
             const rest = args.slice(spec.fixedArgs.length).map((x) => coerce(x, 'Value'));
-            callParts.push(`&[${rest.join(', ')}]`);
+            if (m === 'delay') {
+                bindings.push(`let __scheduled = [${rest.join(', ')}];`);
+                callParts.push('&__scheduled');
+            } else {
+                callParts.push(`&[${rest.join(', ')}]`);
+            }
         } else if (spec.restKind === 'slice_ref_val') {
             const rest = args.slice(spec.fixedArgs.length);
             const rRefs: string[] = [];

@@ -44,7 +44,7 @@ export { escapeRustString, rustIdent, rustMethodIdent, rustSnakeCase, rustTypeNa
 // Call-graph pass to determine `&self` vs `&mut self` for own methods
 // ---------------------------------------------------------------------------
 
-function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean; hasApi: boolean; writesOptions: boolean }): void {
+function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean; hasApi: boolean; writesOptions: boolean }, parentId: string): void {
     const walkExpr = (e: IRExpr | undefined): void => {
         if (!e) return;
         if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
@@ -53,7 +53,8 @@ function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasM
                 out.hasApi = true;
             } else {
                 out.own.add(e.method);
-                if (BASE_MUT_SELF_METHODS.has(e.method) || TYPED_UNIFIED_METHODS.has(e.method)) {
+                if (e.method === 'watch' || e.method === 'watchMultiple') out.hasApi = true;
+                if (BASE_MUT_SELF_METHODS.has(e.method) || TYPED_UNIFIED_METHODS.has(e.method) || (parentId && e.calleeSig?.declaringClass === parentId)) {
                     out.hasMutBase = true;
                 }
             }
@@ -230,7 +231,7 @@ export class RustPrinter implements IRPrinter {
             if (m.name === 'describe' || snake === 'handle_delta') continue;
             const slot = DERIVED_EXCHANGE_SLOTS[snake];
             const info = { own: new Set<string>(), hasMutBase: false, hasApi: false, writesOptions: false };
-            collectCalledThisMethods(m.body, info);
+            collectCalledThisMethods(m.body, info, this.parentExchangeId);
             callees.set(m.name, info.own);
             if (info.writesOptions) writesOptions.add(m.name);
             if (m.isAsync || info.hasApi) asyncMethods.add(m.name);
