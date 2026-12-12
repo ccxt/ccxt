@@ -103,7 +103,7 @@ const GO_STRUCT_CONVS: Record<string, GoStructConv> = {
     Conversion: { goType: 'Conversion', fromMap: 'ConversionFromMap', toMap: 'ConversionToMap', listFromList: 'ConversionsFromList', listToList: 'ConversionsToList', newFn: 'NewConversion' },
     Currency: { goType: 'Currency', fromMap: 'CurrencyFromMap', toMap: 'CurrencyToMap', newFn: 'NewCurrency' },
     CurrencyInterface: { goType: 'Currency', fromMap: 'CurrencyFromMap', toMap: 'CurrencyToMap', newFn: 'NewCurrency' },
-    Currencies: { goType: 'Currencies', newFn: 'NewCurrencies' },
+    Currencies: { goType: 'Currencies', fromMap: 'CurrenciesFromMap', newFn: 'NewCurrencies' },
     DepositAddress: { goType: 'DepositAddress', fromMap: 'DepositAddressFromMap', toMap: 'DepositAddressToMap', newFn: 'NewDepositAddress' },
     FundingHistory: { goType: 'FundingHistory', fromMap: 'FundingHistoryFromMap', toMap: 'FundingHistoryToMap', listFromList: 'FundingHistoriesFromList', listToList: 'FundingHistoriesToList', newFn: 'NewFundingHistory' },
     FundingRate: { goType: 'FundingRate', fromMap: 'FundingRateFromMap', toMap: 'FundingRateToMap', newFn: 'NewFundingRate' },
@@ -702,6 +702,7 @@ function isGoNumericType(goType: string): boolean {
 }
 
 function isGoNillableType(goType: string): boolean {
+    const u = stripPkgPrefix(goType);
     return (
         goType === 'any'
         || goType.startsWith('*')
@@ -710,6 +711,8 @@ function isGoNillableType(goType: string): boolean {
         || goType.startsWith('<-chan')
         || goType.startsWith('chan ')
         || goType.endsWith('Interface')
+        || u === 'WsArrayCache'
+        || u === 'IOrderBookSide'
     );
 }
 
@@ -717,7 +720,7 @@ function goZeroValue(goType: string): string {
     if (goType === 'string') return '""';
     if (goType === 'int64' || goType === 'int' || goType === 'float64') return '0';
     if (goType === 'bool') return 'false';
-    if (goType === 'any' || goType.startsWith('*') || goType.startsWith('[]') || goType.startsWith('map[') || goType.endsWith('Interface')) {
+    if (isGoNillableType(goType)) {
         return 'nil';
     }
     return `${goType}{}`;
@@ -1351,16 +1354,13 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
     }
     if (srcU === 'map[string]any' || srcU === 'any') {
         for (const conv of Object.values(GO_STRUCT_CONVS)) {
-            if (conv.goType === dstU && conv.fromMap) {
-                if (srcU === 'map[string]any') {
+            if (conv.goType === dstU) {
+                if (conv.fromMap) {
                     return `${p}${conv.fromMap}(${code})`;
                 }
                 if (conv.newFn) {
                     return `${p}${conv.newFn}(${code})`;
                 }
-                const tmp = ctx.nextTmp('m');
-                ctx.hoist(`${tmp}, _ := ${code}.(map[string]any)`);
-                return `${p}${conv.fromMap}(${tmp})`;
             }
         }
     }
@@ -1626,7 +1626,7 @@ function truthyOfRendered(ctx: GoEmitCtx, code: string, goType: string): string 
         ctx.hoist(`${tmp} := ${code}`);
         return `${tmp} != nil && *${tmp} != 0`;
     }
-    if (goType.startsWith('map[') || goType.startsWith('[]') || goType.startsWith('*') || goType.endsWith('Interface')) {
+    if (isGoNillableType(goType) && goType !== 'any') {
         return `${code} != nil`;
     }
     if (goType === 'any') {
@@ -2248,34 +2248,31 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
 
 function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }>): GoExprResult {
     const elemGoType = expr.type.kind === 'array' ? ctx.irTypeToGo(expr.type.elem, { structAsMap: true }) : 'any';
-    const useTypedSlice = expr.elements.length > 0 && (elemGoType === 'string' || elemGoType === 'int64' || elemGoType === 'float64') && expr.elements.every((el) => !el.spread);
-    const sliceType = useTypedSlice ? `[]${elemGoType}` : '[]any';
-    const targetElemType = useTypedSlice ? elemGoType : 'any';
     if (expr.elements.length === 0) {
-        return { code: `${sliceType}{}`, goType: sliceType };
+        return { code: '[]any{}', goType: '[]any' };
     }
     const hasSpread = expr.elements.some((el) => el.spread);
     if (hasSpread) {
         const tmp = ctx.nextTmp('arr');
-        ctx.hoist(`${tmp} := ${sliceType}{}`);
+        ctx.hoist(`${tmp} := []any{}`);
         for (const el of expr.elements) {
             const r = emitExpr(ctx, el.expr);
             if (el.spread) {
-                const spreadCode = coerceGoExpr(ctx, r.code, r.goType, sliceType);
+                const spreadCode = coerceGoExpr(ctx, r.code, r.goType, '[]any');
                 ctx.hoist(`${tmp} = append(${tmp}, ${spreadCode}...)`);
             } else {
-                const itemCode = coerceGoExpr(ctx, r.code, r.goType, targetElemType);
-                ctx.hoist(`${tmp} = append(${tmp}, ${itemCode})`);
+                ctx.hoist(`${tmp} = append(${tmp}, ${r.code})`);
             }
         }
-        return { code: tmp, goType: sliceType };
+        return { code: tmp, goType: '[]any' };
     }
-    const parts: string[] = [];
-    for (const el of expr.elements) {
-        const r = emitExpr(ctx, el.expr);
-        parts.push(coerceGoExpr(ctx, r.code, r.goType, targetElemType));
-    }
-    return { code: `${sliceType}{${parts.join(', ')}}`, goType: sliceType };
+    const rendered = expr.elements.map((el) => emitExpr(ctx, el.expr));
+    const isHomogeneousPrimitive = (
+        (elemGoType === 'string' || elemGoType === 'int64' || elemGoType === 'float64')
+        && rendered.every((r) => r.goType === elemGoType)
+    );
+    const sliceType = isHomogeneousPrimitive ? `[]${elemGoType}` : '[]any';
+    return { code: `${sliceType}{${rendered.map((r) => r.code).join(', ')}}`, goType: sliceType };
 }
 
 function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>): GoExprResult {
@@ -2738,11 +2735,7 @@ function emitTypeCheck(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'typeCheck'
             return { code: expr.negated ? 'true' : 'false', goType: 'bool' };
         }
         const tmp = ctx.nextTmp('isArr');
-        ctx.hoist(`var ${tmp} bool`);
-        ctx.hoist(`switch (${t.code}).(type) {`);
-        ctx.hoist(`case []any, []string, []int64, []float64, []map[string]any:`);
-        ctx.hoist(`\t${tmp} = true`);
-        ctx.hoist(`}`);
+        ctx.hoist(`_, ${tmp} := (${t.code}).([]any)`);
         return { code: `${neg}${tmp}`, goType: 'bool' };
     }
     case 'isString': {
@@ -2900,48 +2893,25 @@ function emitCompare(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'compare' }>)
             const rv = coerceGoExpr(ctx, r.code, r.goType, dst);
             return { code: `${lv} ${isEq ? '==' : '!='} ${rv}`, goType: 'bool' };
         }
-        // any vs concrete scalar (safe against pointer-in-any and non-comparable map/slice)
-        if (l.goType === 'any' && (r.goType === 'string' || r.goType === '*string')) {
-            const rStr = r.goType === '*string' ? `*${wrapIfComplex(r.code)}` : r.code;
-            const tmp = ctx.nextTmp('eq');
-            ctx.hoist(`var ${tmp} bool`);
-            ctx.hoist(`switch v := (${l.code}).(type) {`);
-            ctx.hoist(`case string:`);
-            ctx.hoist(`\t${tmp} = v == ${rStr}`);
-            ctx.hoist(`case *string:`);
-            ctx.hoist(`\t${tmp} = v != nil && *v == ${rStr}`);
-            ctx.hoist(`}`);
-            return { code: isEq ? tmp : `!${tmp}`, goType: 'bool' };
+        // any vs concrete scalar: DeepExtend normalizes map values via derefScalar,
+        // and Go compares interface-vs-concrete directly without panicking.
+        if (l.goType === 'any' && r.goType === '*string') {
+            const rs = isSimpleIdentOrField(r.code) ? r.code : (() => { const t = ctx.nextTmp('s'); ctx.hoist(`${t} := ${r.code}`); return t; })();
+            return {
+                code: isEq
+                    ? `((${rs} == nil && ${l.code} == nil) || (${rs} != nil && ${l.code} == *${rs}))`
+                    : `((${rs} == nil && ${l.code} != nil) || (${rs} != nil && ${l.code} != *${rs}))`,
+                goType: 'bool',
+            };
         }
-        if (r.goType === 'any' && (l.goType === 'string' || l.goType === '*string')) {
-            const lStr = l.goType === '*string' ? `*${wrapIfComplex(l.code)}` : l.code;
-            const tmp = ctx.nextTmp('eq');
-            ctx.hoist(`var ${tmp} bool`);
-            ctx.hoist(`switch v := (${r.code}).(type) {`);
-            ctx.hoist(`case string:`);
-            ctx.hoist(`\t${tmp} = v == ${lStr}`);
-            ctx.hoist(`case *string:`);
-            ctx.hoist(`\t${tmp} = v != nil && *v == ${lStr}`);
-            ctx.hoist(`}`);
-            return { code: isEq ? tmp : `!${tmp}`, goType: 'bool' };
-        }
-        if (l.goType === 'any' && isGoNumericType(r.goType)) {
-            const rF = coerceGoExpr(ctx, r.code, r.goType, 'float64');
-            const tmp = ctx.nextTmp('eq');
-            ctx.hoist(`var ${tmp} bool`);
-            ctx.hoist(`switch v := (${l.code}).(type) {`);
-            ctx.hoist(`case int:`);
-            ctx.hoist(`\t${tmp} = float64(v) == ${rF}`);
-            ctx.hoist(`case int64:`);
-            ctx.hoist(`\t${tmp} = float64(v) == ${rF}`);
-            ctx.hoist(`case *int64:`);
-            ctx.hoist(`\t${tmp} = v != nil && float64(*v) == ${rF}`);
-            ctx.hoist(`case float64:`);
-            ctx.hoist(`\t${tmp} = v == ${rF}`);
-            ctx.hoist(`case *float64:`);
-            ctx.hoist(`\t${tmp} = v != nil && *v == ${rF}`);
-            ctx.hoist(`}`);
-            return { code: isEq ? tmp : `!${tmp}`, goType: 'bool' };
+        if (r.goType === 'any' && l.goType === '*string') {
+            const ls = isSimpleIdentOrField(l.code) ? l.code : (() => { const t = ctx.nextTmp('s'); ctx.hoist(`${t} := ${l.code}`); return t; })();
+            return {
+                code: isEq
+                    ? `((${ls} == nil && ${r.code} == nil) || (${ls} != nil && ${r.code} == *${ls}))`
+                    : `((${ls} == nil && ${r.code} != nil) || (${ls} != nil && ${r.code} != *${ls}))`,
+                goType: 'bool',
+            };
         }
         return { code: `${l.code} ${isEq ? '==' : '!='} ${r.code}`, goType: 'bool' };
     }
@@ -3624,7 +3594,10 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
         }
     }
     // map[string]any first param methods
-    if (mName === 'safeBalance' || mName === 'parseBalance' || mName === 'safeCurrencyStructure' || mName === 'safeTicker' || mName === 'safeOrder' || mName === 'safeTrade' || mName === 'safePosition' || mName === 'safeLedgerEntry' || mName === 'omitDict') {
+    if (mName === 'safeBalance' || mName === 'parseBalance' || mName === 'safeCurrencyStructure' || mName === 'safeTicker' || mName === 'safeOrder' || mName === 'safeTrade' || mName === 'safePosition' || mName === 'safeLedgerEntry' || mName === 'omitDict'
+        || mName === 'parseOrder' || mName === 'parseTicker' || mName === 'parseDepositAddress' || mName === 'parseTransaction' || mName === 'parseTransfer' || mName === 'parseAccount' || mName === 'parseLedgerEntry' || mName === 'parsePosition'
+        || mName === 'parseBorrowInterest' || mName === 'parseIsolatedBorrowRate' || mName === 'parseADLRank' || mName === 'parseTradingViewOHLCV' || mName === 'parseLastPrice' || mName === 'parseFundingRate' || mName === 'parseLongShortRatio'
+        || mName === 'parseIncome' || mName === 'parseGreeks' || mName === 'parseOption' || mName === 'parseMarginMode' || mName === 'parseLeverage' || mName === 'parseMarginModification') {
         if (res.length > 0) {
             return [coerceGoExpr(ctx, res[0].code, res[0].goType, 'map[string]any'), ...res.slice(1).map((r) => r.code)];
         }
