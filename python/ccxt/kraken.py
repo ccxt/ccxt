@@ -3541,7 +3541,7 @@ class kraken(Exchange, ImplicitAPI):
             raise ExchangeNotAvailable(self.id + ' ' + str(code) + ' ' + reason)
         if response is None:
             return None
-        if self.safe_string(body, 0) == '{':
+        if body.startswith('{'):
             message = self.id + ' ' + body
             errors = self.safe_list(response, 'error')
             if errors is not None:
