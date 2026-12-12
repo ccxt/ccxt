@@ -2099,7 +2099,9 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
             return { code: `${arr.code}.Append(${item.code})`, goType: '' };
         }
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
-        const itemCode = coerceGoExpr(ctx, item.code, item.goType, elemType);
+        const itemCode = elemType === 'any'
+            ? unwrapStructOrSliceForAny(ctx, item)
+            : coerceGoExpr(ctx, item.code, item.goType, elemType);
         return { code: `${arr.code} = append(${arr.code}, ${itemCode})`, goType: arr.goType };
     }
     case 'arrPop': {
@@ -2274,7 +2276,7 @@ function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }
                 const spreadCode = coerceGoExpr(ctx, r.code, r.goType, '[]any');
                 ctx.hoist(`${tmp} = append(${tmp}, ${spreadCode}...)`);
             } else {
-                ctx.hoist(`${tmp} = append(${tmp}, ${r.code})`);
+                ctx.hoist(`${tmp} = append(${tmp}, ${unwrapStructOrSliceForAny(ctx, r)})`);
             }
         }
         return { code: tmp, goType: '[]any' };
@@ -2285,7 +2287,10 @@ function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }
         && rendered.every((r) => r.goType === elemGoType)
     );
     const sliceType = isHomogeneousPrimitive ? `[]${elemGoType}` : '[]any';
-    return { code: `${sliceType}{${rendered.map((r) => r.code).join(', ')}}`, goType: sliceType };
+    const items = sliceType === '[]any'
+        ? rendered.map((r) => unwrapStructOrSliceForAny(ctx, r))
+        : rendered.map((r) => r.code);
+    return { code: `${sliceType}{${items.join(', ')}}`, goType: sliceType };
 }
 
 function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>): GoExprResult {
