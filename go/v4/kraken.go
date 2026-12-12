@@ -5109,7 +5109,7 @@ func (this *Kraken) HandleErrors(code int64, reason string, url string, method s
 	if response == nil {
 		return nil
 	}
-	if this.SafeString(body, 0) != nil && *this.SafeString(body, 0) == "{" {
+	if strings.HasPrefix(body, "{") {
 		var message string = this.Id + " " + body
 		var errors []any
 		if responseMap, ok := response.(map[string]any); ok {
