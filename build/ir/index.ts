@@ -6,14 +6,17 @@ export * from './program.js';
 export * from './lower.js';
 export { PythonPrinter, type IRClassMethodPrintOptions } from './printers/python.js';
 export { PhpPrinter } from './printers/php.js';
+export { JavaPrinter } from './printers/java.js';
 
 import type { IRPrinter, IRTargetLang } from './printer.js';
 import { PythonPrinter } from './printers/python.js';
 import { PhpPrinter } from './printers/php.js';
+import { JavaPrinter } from './printers/java.js';
 
 export const REGISTERED_IR_PRINTERS: Partial<Record<IRTargetLang, () => IRPrinter>> = {
     python: () => new PythonPrinter(),
     php: () => new PhpPrinter(),
+    java: () => new JavaPrinter(),
 };
 
 export function createIRPrinter(lang: IRTargetLang): IRPrinter {

@@ -1,0 +1,436 @@
+// Pure exhaustive-switch Java statement printer for the Typed IR.
+// Uses assertNever on IRStmt.
+
+import {
+    assertNever,
+    unwrapNullable,
+    type IRExpr,
+    type IRStmt,
+    type IRType,
+} from '../../types.js';
+import type { JavaPrintContext } from './context.js';
+import {
+    coerceExpr,
+    exprJavaType,
+    printCondition,
+    printExpr,
+} from './expr.js';
+import {
+    BASE_FIELD_TYPES,
+    JAVA_WS_CACHE_CLASSES,
+    escapeJavaString,
+    javaTypeOf,
+} from './types.js';
+
+export function printStmtList(ctx: JavaPrintContext, stmts: IRStmt[], level: number): string[] {
+    const out: string[] = [];
+    for (const s of stmts) {
+        out.push(...printStmt(ctx, s, level));
+    }
+    return out;
+}
+
+export function definitelyExits(stmts: IRStmt[]): boolean {
+    for (const s of stmts) {
+        switch (s.kind) {
+        case 'returnStmt':
+        case 'throwStmt':
+            return true;
+        case 'ifStmt':
+            if (s.elseBody && definitelyExits(s.thenBody) && definitelyExits(s.elseBody)) {
+                return true;
+            }
+            break;
+        case 'blockStmt':
+            if (definitelyExits(s.body)) return true;
+            break;
+        case 'tryStmt':
+            if (s.finallyBody && definitelyExits(s.finallyBody)) return true;
+            if (s.catchBody && definitelyExits(s.tryBody) && definitelyExits(s.catchBody)) return true;
+            break;
+        default:
+            break;
+        }
+    }
+    return false;
+}
+
+function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr): string {
+    if (init) {
+        if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef') {
+            if (init.method === 'orderBook') return 'io.github.ccxt.ws.WsOrderBook';
+            if (init.method === 'client') return 'Client';
+        }
+        if (init.kind === 'newExpr' && JAVA_WS_CACHE_CLASSES.has(init.className)) {
+            return javaTypeOf({ kind: 'class', name: init.className });
+        }
+        if (init.kind === 'newExpr' && init.className === 'Precise') {
+            return 'Precise';
+        }
+    }
+    return ctx.localVarJavaType(varType, rawTypeName, init);
+}
+
+export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): string[] {
+    const ind = ctx.ind(level);
+    const out: string[] = [];
+    ctx.emitLeadingComments(s.comments, ind, out);
+    const printBody = (body: IRStmt[], lvl: number) => printStmtList(ctx, body, lvl);
+
+    switch (s.kind) {
+    case 'commentStmt':
+        return out;
+
+    case 'varDecl': {
+        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init);
+        // Print init BEFORE declaring var so shadowing (e.g. `const market = this.safeMarket(id, market)`) sees outer binding.
+        const initStr = s.init !== undefined
+            ? coerceExpr(ctx, s.init, jType, printBody)
+            : defaultZeroForType(jType);
+        const binding = ctx.declareVar(s.name, jType, s.varType);
+        out.push(`${ind}${jType} ${binding.javaName} = ${initStr};`);
+        return out;
+    }
+
+    case 'arrayDestructure': {
+        const tmp = ctx.freshTemp('_arr');
+        const initStr = printExpr(ctx, s.init, printBody);
+        out.push(`${ind}Object ${tmp} = ${initStr};`);
+        ctx.useHelper('get');
+        for (let i = 0; i < s.targets.length; i++) {
+            const target = s.targets[i];
+            if (!target) continue;
+            const rawRead = `_irGet(${tmp}, ${i})`;
+            const existing = !s.isConst ? ctx.lookupVar(target.name) : undefined;
+            if (existing) {
+                const val = coerceRawToType(ctx, rawRead, existing.javaType);
+                out.push(`${ind}${existing.javaName} = ${val};`);
+            } else {
+                const jType = ctx.localVarJavaType(target.type, undefined, undefined);
+                const val = coerceRawToType(ctx, rawRead, jType);
+                const binding = ctx.declareVar(target.name, jType, target.type);
+                out.push(`${ind}${jType} ${binding.javaName} = ${val};`);
+            }
+        }
+        return out;
+    }
+
+    case 'objectDestructure': {
+        const tmp = ctx.freshTemp('_obj');
+        const initStr = printExpr(ctx, s.init, printBody);
+        out.push(`${ind}Object ${tmp} = ${initStr};`);
+        ctx.useHelper('get');
+        for (const target of s.targets) {
+            const rawRead = `_irGet(${tmp}, ${escapeJavaString(target.key)})`;
+            const existing = !s.isConst ? ctx.lookupVar(target.name) : undefined;
+            if (existing) {
+                const val = coerceRawToType(ctx, rawRead, existing.javaType);
+                out.push(`${ind}${existing.javaName} = ${val};`);
+            } else {
+                const jType = ctx.localVarJavaType(target.type, undefined, undefined);
+                const val = coerceRawToType(ctx, rawRead, jType);
+                const binding = ctx.declareVar(target.name, jType, target.type);
+                out.push(`${ind}${jType} ${binding.javaName} = ${val};`);
+            }
+        }
+        return out;
+    }
+
+    case 'assign': {
+        out.push(`${ind}${printAssign(ctx, s.target, s.value, printBody)};`);
+        return out;
+    }
+
+    case 'compoundAssign': {
+        out.push(`${ind}${printCompoundAssign(ctx, s.op, s.target, s.value, printBody)};`);
+        return out;
+    }
+
+    case 'exprStmt': {
+        out.push(`${ind}${printExprStmt(ctx, s.expr, printBody)};`);
+        return out;
+    }
+
+    case 'returnStmt': {
+        const retType = ctx.currentMethod?.coreReturnType ?? 'Object';
+        if (retType === 'void') {
+            if (s.value && s.value.kind !== 'nullLit') {
+                out.push(`${ind}${printExprStmt(ctx, s.value, printBody)};`);
+            }
+            out.push(`${ind}return;`);
+        } else if (!s.value) {
+            out.push(`${ind}return null;`);
+        } else {
+            const val = coerceExpr(ctx, s.value, retType, printBody);
+            out.push(`${ind}return ${val};`);
+        }
+        return out;
+    }
+
+    case 'throwStmt': {
+        const exprStr = printExpr(ctx, s.expr, printBody);
+        const jt = exprJavaType(ctx, s.expr);
+        if (jt === 'Throwable' || jt === 'Exception' || jt === 'Object') {
+            out.push(`${ind}throw (${exprStr} instanceof RuntimeException ? (RuntimeException) (${exprStr}) : new RuntimeException((Throwable) (${exprStr})));`);
+        } else {
+            out.push(`${ind}throw ${exprStr};`);
+        }
+        return out;
+    }
+
+    case 'ifStmt': {
+        const cond = printCondition(ctx, s.cond, printBody);
+        out.push(`${ind}if (${cond}) {`);
+        ctx.pushScope();
+        out.push(...printStmtList(ctx, s.thenBody, level + 1));
+        ctx.popScope();
+        if (s.elseBody && s.elseBody.length > 0) {
+            if (s.elseBody.length === 1 && s.elseBody[0].kind === 'ifStmt' && !s.elseBody[0].comments?.leading?.length) {
+                const nested = printStmt(ctx, s.elseBody[0], level);
+                const firstLine = nested[0].trimStart();
+                out.push(`${ind}} else ${firstLine}`);
+                out.push(...nested.slice(1));
+            } else {
+                out.push(`${ind}} else {`);
+                ctx.pushScope();
+                out.push(...printStmtList(ctx, s.elseBody, level + 1));
+                ctx.popScope();
+                out.push(`${ind}}`);
+            }
+        } else {
+            out.push(`${ind}}`);
+        }
+        return out;
+    }
+
+    case 'forRange': {
+        ctx.pushScope();
+        const startStr = coerceExpr(ctx, s.start, 'int', printBody);
+        const endStr = coerceExpr(ctx, s.end, 'int', printBody);
+        const stepStr = coerceExpr(ctx, s.step, 'int', printBody);
+        const binding = ctx.declareVar(s.varName, 'int', { kind: 'int' });
+        const cmpOp = s.direction === 'up' ? (s.inclusive ? '<=' : '<') : (s.inclusive ? '>=' : '>');
+        const update = s.direction === 'up'
+            ? (stepStr === '1' ? `${binding.javaName}++` : `${binding.javaName} += ${stepStr}`)
+            : (stepStr === '1' ? `${binding.javaName}--` : `${binding.javaName} -= ${stepStr}`);
+        out.push(`${ind}for (int ${binding.javaName} = ${startStr}; ${binding.javaName} ${cmpOp} ${endStr}; ${update}) {`);
+        out.push(...printStmtList(ctx, s.body, level + 1));
+        ctx.popScope();
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    case 'forLoop': {
+        ctx.pushScope();
+        let initPart = '';
+        if (s.init) {
+            const initLines = printStmt(ctx, s.init, 0);
+            initPart = initLines.map((l) => l.trim()).join(' ').replace(/;$/, '');
+        }
+        const condPart = s.cond ? printCondition(ctx, s.cond, printBody) : '';
+        const updatePart = s.update ? printExpr(ctx, s.update, printBody) : '';
+        out.push(`${ind}for (${initPart}; ${condPart}; ${updatePart}) {`);
+        out.push(...printStmtList(ctx, s.body, level + 1));
+        ctx.popScope();
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    case 'forOf': {
+        ctx.pushScope();
+        ctx.addImport('java.util.List');
+        const iterStr = printExpr(ctx, s.iterable, printBody);
+        const iterType = exprJavaType(ctx, s.iterable);
+        const rawVar = ctx.freshTemp('_item');
+        const jType = ctx.localVarJavaType(s.varType, undefined, undefined);
+        const binding = ctx.declareVar(s.varName, jType, s.varType);
+        const listExpr = iterType.startsWith('List<') ? iterStr : `(List<?>) (${iterStr})`;
+        if (jType === 'Object' || (iterType === 'List<String>' && jType === 'String')) {
+            out.push(`${ind}for (${jType} ${binding.javaName} : ${listExpr}) {`);
+        } else {
+            out.push(`${ind}for (Object ${rawVar} : ${listExpr}) {`);
+            out.push(`${ctx.ind(level + 1)}${jType} ${binding.javaName} = ${coerceRawToType(ctx, rawVar, jType)};`);
+        }
+        out.push(...printStmtList(ctx, s.body, level + 1));
+        ctx.popScope();
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    case 'forIn': {
+        ctx.pushScope();
+        ctx.addImport('java.util.Map');
+        const objStr = printExpr(ctx, s.object, printBody);
+        const objType = exprJavaType(ctx, s.object);
+        const rawKey = ctx.freshTemp('_k');
+        const binding = ctx.declareVar(s.varName, 'String', { kind: 'string' });
+        const mapExpr = objType.startsWith('Map<') ? objStr : `((Map<?, ?>) (${objStr}))`;
+        out.push(`${ind}for (Object ${rawKey} : (${mapExpr}).keySet()) {`);
+        out.push(`${ctx.ind(level + 1)}String ${binding.javaName} = String.valueOf(${rawKey});`);
+        out.push(...printStmtList(ctx, s.body, level + 1));
+        ctx.popScope();
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    case 'whileStmt': {
+        const cond = printCondition(ctx, s.cond, printBody);
+        out.push(`${ind}while (${cond}) {`);
+        ctx.pushScope();
+        out.push(...printStmtList(ctx, s.body, level + 1));
+        ctx.popScope();
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    case 'switchStmt': {
+        const discrTmp = ctx.freshTemp('_sw');
+        out.push(`${ind}Object ${discrTmp} = ${printExpr(ctx, s.discr, printBody)};`);
+        ctx.useHelper('eq');
+        let first = true;
+        for (const c of s.cases) {
+            ctx.emitLeadingComments(c.comments, ind, out);
+            if (c.test) {
+                const kw = first ? 'if' : '} else if';
+                first = false;
+                out.push(`${ind}${kw} (_irEq(${discrTmp}, ${printExpr(ctx, c.test, printBody)})) {`);
+            } else {
+                out.push(first ? `${ind}{` : `${ind}} else {`);
+                first = false;
+            }
+            ctx.pushScope();
+            const bodyNoBreak = c.body.filter((st) => st.kind !== 'breakStmt');
+            out.push(...printStmtList(ctx, bodyNoBreak, level + 1));
+            ctx.popScope();
+        }
+        if (!first) {
+            out.push(`${ind}}`);
+        }
+        return out;
+    }
+
+    case 'tryStmt': {
+        out.push(`${ind}try {`);
+        ctx.pushScope();
+        out.push(...printStmtList(ctx, s.tryBody, level + 1));
+        ctx.popScope();
+        if (s.catchBody) {
+            const rawEx = ctx.freshTemp('_ex');
+            out.push(`${ind}} catch (Throwable ${rawEx}) {`);
+            ctx.pushScope();
+            if (s.catchVar) {
+                const binding = ctx.declareVar(s.catchVar, 'Throwable', { kind: 'any' });
+                out.push(`${ctx.ind(level + 1)}Throwable ${binding.javaName} = (${rawEx} instanceof java.util.concurrent.CompletionException && ${rawEx}.getCause() != null) ? ${rawEx}.getCause() : ${rawEx};`);
+            }
+            out.push(...printStmtList(ctx, s.catchBody, level + 1));
+            ctx.popScope();
+        }
+        if (s.finallyBody) {
+            out.push(`${ind}} finally {`);
+            ctx.pushScope();
+            out.push(...printStmtList(ctx, s.finallyBody, level + 1));
+            ctx.popScope();
+        }
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    case 'breakStmt':
+        out.push(`${ind}break;`);
+        return out;
+
+    case 'continueStmt':
+        out.push(`${ind}continue;`);
+        return out;
+
+    case 'blockStmt': {
+        out.push(`${ind}{`);
+        ctx.pushScope();
+        out.push(...printStmtList(ctx, s.body, level + 1));
+        ctx.popScope();
+        out.push(`${ind}}`);
+        return out;
+    }
+
+    default:
+        return assertNever(s, 'printStmt');
+    }
+}
+
+function defaultZeroForType(jType: string): string {
+    if (jType === 'int') return '0';
+    if (jType === 'long') return '0L';
+    if (jType === 'double') return '0.0';
+    if (jType === 'boolean') return 'false';
+    return 'null';
+}
+
+function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, jType: string): string {
+    if (jType === 'Object') return rawExpr;
+    if (jType === 'Long') { ctx.useHelper('toLong'); return `_irToLong(${rawExpr})`; }
+    if (jType === 'Double') { ctx.useHelper('toDouble'); return `_irToDouble(${rawExpr})`; }
+    if (jType === 'int') { ctx.useHelper('toInt'); return `_irToInt(${rawExpr})`; }
+    if (jType === 'Boolean') return `(Boolean) (${rawExpr})`;
+    if (jType === 'boolean') { ctx.useHelper('truthy'); return `_irTruthy(${rawExpr})`; }
+    ctx.registerTypeImports(jType);
+    return `(${jType}) (${rawExpr})`;
+}
+
+function printAssign(ctx: JavaPrintContext, target: IRExpr, value: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {
+    if (target.kind === 'varRef') {
+        const b = ctx.lookupVar(target.name);
+        if (b) {
+            return `${b.javaName} = ${coerceExpr(ctx, value, b.javaType, printBody)}`;
+        }
+    }
+    if (target.kind === 'propGet') {
+        return printExpr(ctx, { kind: 'propSet', target: target.target, prop: target.prop, value, type: value.type }, printBody);
+    }
+    if (target.kind === 'dictGet') {
+        return printExpr(ctx, { kind: 'dictSet', target: target.target, key: target.key, value, type: value.type }, printBody);
+    }
+    if (target.kind === 'arrGet') {
+        return printExpr(ctx, { kind: 'arrSet', target: target.target, index: target.index, value, type: value.type }, printBody);
+    }
+    return `${printExpr(ctx, target, printBody)} = ${printExpr(ctx, value, printBody)}`;
+}
+
+function printCompoundAssign(
+    ctx: JavaPrintContext,
+    op: 'numAdd' | 'strConcat' | 'sub' | 'mul' | 'div' | 'mod',
+    target: IRExpr,
+    value: IRExpr,
+    printBody: (stmts: IRStmt[], lvl: number) => string[],
+): string {
+    if (target.kind === 'propGet' && target.prop === 'decimals' && exprJavaType(ctx, target.target) === 'Precise') {
+        const recv = printExpr(ctx, target.target, printBody);
+        const rhs = coerceExpr(ctx, value, 'int', printBody);
+        const jOp = op === 'numAdd' ? '+=' : op === 'sub' ? '-=' : op === 'mul' ? '*=' : op === 'div' ? '/=' : '%=';
+        return `${recv}.decimals ${jOp} ${rhs}`;
+    }
+    if (op === 'strConcat') {
+        const synthetic: IRExpr = { kind: 'strConcat', left: target, right: value, type: { kind: 'string' } };
+        return printAssign(ctx, target, synthetic, printBody);
+    }
+    const synthetic: IRExpr = op === 'numAdd'
+        ? { kind: 'numAdd', left: target, right: value, type: target.type }
+        : { kind: 'arith', op, left: target, right: value, type: target.type };
+    return printAssign(ctx, target, synthetic, printBody);
+}
+
+function printExprStmt(ctx: JavaPrintContext, e: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {
+    if (e.kind === 'paren') return printExprStmt(ctx, e.expr, printBody);
+    const s = printExpr(ctx, e, printBody);
+    // Java allows assignments, method calls, new expressions, and inc/dec as statements.
+    if (
+        e.kind === 'methodCall' || e.kind === 'superCall' || e.kind === 'staticCall' || e.kind === 'funcCall'
+        || e.kind === 'dynamicCall' || e.kind === 'newExpr' || e.kind === 'awaitExpr'
+        || e.kind === 'propSet' || e.kind === 'dictSet' || e.kind === 'arrSet'
+        || e.kind === 'arrPush' || e.kind === 'arrPop' || e.kind === 'arrShift' || e.kind === 'arrReverse'
+        || e.kind === 'dictDelete' || e.kind === 'update'
+    ) {
+        return s;
+    }
+    // Fallback for expression statements that Java forbids standalone (e.g. ternary/logical).
+    return `Object ${ctx.freshTemp('_unused')} = ${s}`;
+}

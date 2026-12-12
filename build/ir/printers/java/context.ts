@@ -1,0 +1,375 @@
+// Shared printing context for the pure exhaustive-switch Java Typed IR printer.
+// Tracks lexical scopes, variable Java types, required imports, and emitted private helpers.
+
+import { indentOf, splitCommentLines } from '../../printer.js';
+import {
+    type IRClass,
+    type IRComment,
+    type IRComments,
+    type IRExpr,
+    type IRMethod,
+    type IRModule,
+    type IRParam,
+    type IRType,
+    unwrapNullable,
+} from '../../types.js';
+import type { MethodInfo } from '../../../generateJavaWrappers.js';
+import { typedReturnTable } from '../../../javaTypedCore.js';
+import { CCXT_TYPE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
+import {
+    BASE_OVERRIDE_SIGS,
+    capitalizeJava,
+    javaIdent,
+    javaTypeOf,
+} from './types.js';
+
+export interface JavaVarBinding {
+    javaName: string;
+    javaType: string;
+    irType: IRType;
+}
+
+export interface JavaMethodSpec {
+    name: string;
+    isAsync: boolean;
+    isStatic: boolean;
+    isOverride: boolean;
+    paramNames: string[];
+    paramTypes: string[];
+    paramDefaults: Array<IRExpr | undefined>;
+    /** Public return type (e.g. CompletableFuture<Order> for async, Order / Map<String, Object> / void for sync). */
+    publicReturnType: string;
+    /** Core return type (for async methods: Object or void; for sync: same as publicReturnType). */
+    coreReturnType: string;
+    /** TypedSurface MethodInfo when this async method is a typed surface method. */
+    typedInfo?: MethodInfo;
+    /** Optional .thenApply(...) suffix for async wrapper. */
+    asyncConverter?: string;
+}
+
+export type JavaHelperKind =
+    | 'map'
+    | 'truthy'
+    | 'eq'
+    | 'cmp'
+    | 'toLong'
+    | 'toDouble'
+    | 'toInt'
+    | 'get'
+    | 'set'
+    | 'sliceStr'
+    | 'sliceList'
+    | 'padStart'
+    | 'padEnd'
+    | 'concatList'
+    | 'wrap';
+
+export class JavaPrintContext {
+    readonly mod: IRModule;
+    readonly unit: string;
+    readonly isWs: boolean;
+    readonly isPrediction: boolean;
+    readonly className: string;
+    readonly typedTable: Map<string, MethodInfo>;
+    readonly ownMethods = new Map<string, JavaMethodSpec>();
+    readonly neededImports = new Set<string>();
+    readonly usedHelpers = new Set<JavaHelperKind>();
+
+    private scopes: Array<Map<string, JavaVarBinding>> = [];
+    private methodUsedNames = new Set<string>();
+    private tempCounter = 0;
+    currentMethod: JavaMethodSpec | null = null;
+    inAsyncCore = false;
+
+    constructor(mod: IRModule, unit = '    ') {
+        this.mod = mod;
+        this.unit = unit;
+        this.isWs = mod.isWs;
+        this.isPrediction = mod.isPrediction;
+        this.className = capitalizeJava(mod.metadata.className ?? mod.classes[0]?.name ?? 'Exchange');
+        this.typedTable = typedReturnTable(this.isPrediction ? 'prediction' : this.isWs ? 'ws' : 'rest');
+    }
+
+    ind(level: number): string {
+        return indentOf(level, this.unit);
+    }
+
+    useHelper(h: JavaHelperKind): void {
+        this.usedHelpers.add(h);
+    }
+
+    addImport(fqn: string): void {
+        this.neededImports.add(fqn);
+    }
+
+    /** Record any allow-listed simple Java/CCXT type names appearing in a type string. */
+    registerTypeImports(javaType: string): void {
+        const tokens = javaType.match(/\b[A-Z][A-Za-z0-9_]*\b/g);
+        if (!tokens) return;
+        for (const tok of tokens) {
+            if (JAVA_UTIL_IMPORTS[tok]) {
+                this.neededImports.add(JAVA_UTIL_IMPORTS[tok]);
+            } else if (CCXT_TYPE_IMPORTS[tok]) {
+                this.neededImports.add(CCXT_TYPE_IMPORTS[tok]);
+            }
+        }
+    }
+
+    /** Pre-compute exact Java method specs for all methods on the class. */
+    analyzeClass(cls: IRClass): void {
+        this.ownMethods.clear();
+        for (const m of cls.methods) {
+            const spec = this.resolveMethodSpec(m);
+            this.ownMethods.set(m.name, spec);
+        }
+    }
+
+    resolveMethodSpec(m: IRMethod): JavaMethodSpec {
+        const baseSig = !m.isAsync ? BASE_OVERRIDE_SIGS[m.name] : undefined;
+        const typedInfo = m.isAsync ? this.typedTable.get(m.name) : undefined;
+
+        const paramNames: string[] = [];
+        const paramTypes: string[] = [];
+        const paramDefaults: Array<IRExpr | undefined> = [];
+
+        for (let i = 0; i < m.params.length; i++) {
+            const p = m.params[i];
+            paramNames.push(javaIdent(p.name));
+            paramDefaults.push(p.defaultValue);
+            let pType: string;
+            if (baseSig && i < baseSig.params.length) {
+                pType = baseSig.params[i];
+            } else {
+                pType = this.resolveParamType(m, p, i);
+            }
+            this.registerTypeImports(pType);
+            paramTypes.push(pType);
+        }
+
+        let publicReturnType: string;
+        let coreReturnType: string;
+        let asyncConverter: string | undefined;
+
+        if (m.isAsync) {
+            this.addImport('java.util.concurrent.CompletableFuture');
+            if (typedInfo) {
+                publicReturnType = `CompletableFuture<${typedInfo.javaReturnType}>`;
+                this.registerTypeImports(typedInfo.javaReturnType);
+                coreReturnType = 'Object';
+                if (typedInfo.isArray && typedInfo.elementType) {
+                    this.addImport('java.util.stream.Collectors');
+                    this.registerTypeImports(typedInfo.elementType);
+                    asyncConverter = `.thenApply(res -> res == null ? null : ((List<?>) res).stream().map(${typedInfo.elementType}::new).collect(Collectors.toList()))`;
+                } else if (typedInfo.javaReturnType === 'Long') {
+                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.longValue() : null)';
+                } else if (typedInfo.javaReturnType === 'Double') {
+                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null)';
+                } else if (typedInfo.javaReturnType === 'String') {
+                    asyncConverter = '.thenApply(res -> (String) res)';
+                } else if (typedInfo.javaReturnType === 'Boolean') {
+                    asyncConverter = '.thenApply(res -> (Boolean) res)';
+                } else if (typedInfo.javaReturnType === 'Map<String, Object>') {
+                    asyncConverter = '.thenApply(res -> (Map<String, Object>) res)';
+                } else if (typedInfo.javaReturnType === 'List<Object>') {
+                    asyncConverter = '.thenApply(res -> (List<Object>) res)';
+                } else {
+                    asyncConverter = `.thenApply(${typedInfo.javaReturnType}::new)`;
+                }
+            } else if (m.isOverride && (m.baseDeclaringClass === 'BaseExchange' || m.baseDeclaringClass === 'Exchange')) {
+                // Unwrapped base async override (e.g. unWatchTrades, unWatchOrderBook, unWatchOHLCV)
+                publicReturnType = 'CompletableFuture<Object>';
+                coreReturnType = 'Object';
+            } else {
+                const inner = m.returnType.kind === 'promise' ? m.returnType.inner : m.returnType;
+                const innerJava = javaTypeOf(inner);
+                if (innerJava === 'void') {
+                    publicReturnType = 'CompletableFuture<Object>';
+                    coreReturnType = 'Object';
+                } else if (innerJava === 'Long') {
+                    publicReturnType = 'CompletableFuture<Long>';
+                    coreReturnType = 'Object';
+                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.longValue() : null)';
+                } else if (innerJava === 'Double') {
+                    publicReturnType = 'CompletableFuture<Double>';
+                    coreReturnType = 'Object';
+                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null)';
+                } else if (innerJava === 'String') {
+                    publicReturnType = 'CompletableFuture<String>';
+                    coreReturnType = 'Object';
+                    asyncConverter = '.thenApply(res -> (String) res)';
+                } else if (innerJava === 'Boolean') {
+                    publicReturnType = 'CompletableFuture<Boolean>';
+                    coreReturnType = 'Object';
+                    asyncConverter = '.thenApply(res -> (Boolean) res)';
+                } else if (innerJava === 'Map<String, Object>') {
+                    this.addImport('java.util.Map');
+                    publicReturnType = 'CompletableFuture<Map<String, Object>>';
+                    coreReturnType = 'Object';
+                    asyncConverter = '.thenApply(res -> (Map<String, Object>) res)';
+                } else if (innerJava === 'List<Object>') {
+                    this.addImport('java.util.List');
+                    publicReturnType = 'CompletableFuture<List<Object>>';
+                    coreReturnType = 'Object';
+                    asyncConverter = '.thenApply(res -> (List<Object>) res)';
+                } else {
+                    publicReturnType = 'CompletableFuture<Object>';
+                    coreReturnType = 'Object';
+                }
+            }
+        } else {
+            if (baseSig) {
+                publicReturnType = baseSig.returnType;
+            } else {
+                publicReturnType = this.resolveSyncReturnType(m);
+            }
+            this.registerTypeImports(publicReturnType);
+            coreReturnType = publicReturnType;
+        }
+
+        return {
+            name: m.name,
+            isAsync: m.isAsync,
+            isStatic: m.isStatic,
+            isOverride: m.isOverride,
+            paramNames,
+            paramTypes,
+            paramDefaults,
+            publicReturnType,
+            coreReturnType,
+            typedInfo,
+            asyncConverter,
+        };
+    }
+
+    private resolveParamType(m: IRMethod, p: IRParam, index: number): string {
+        // If overriding a BaseExchange/Exchange method, prefer baseParamTypes when available
+        if (m.isOverride && m.baseParams && index < m.baseParams.length) {
+            const bp = m.baseParams[index];
+            const bt = javaTypeOf(bp.type, bp.rawTypeName);
+            if (bt !== 'Object' || p.type.kind === 'any') {
+                return bt;
+            }
+        }
+        // Handle special WS/REST params where TS says `any` or `number` (e.g. fromEn scale, priceKey, amountKey)
+        const t = javaTypeOf(p.type, p.rawTypeName);
+        if (t === 'void') return 'Object';
+        return t;
+    }
+
+    private resolveSyncReturnType(m: IRMethod): string {
+        const raw = m.rawReturnTypeName;
+        if (raw === 'void') return 'void';
+        const t = javaTypeOf(m.returnType, raw);
+        return t;
+    }
+
+    // -----------------------------------------------------------------------
+    // Scope & temp variable management
+    // -----------------------------------------------------------------------
+
+    beginMethod(spec: JavaMethodSpec, params: IRParam[]): void {
+        this.currentMethod = spec;
+        this.scopes = [new Map()];
+        this.methodUsedNames = new Set();
+        this.tempCounter = 0;
+        for (let i = 0; i < params.length; i++) {
+            const tsName = params[i].name;
+            const jName = spec.paramNames[i];
+            this.methodUsedNames.add(jName);
+            this.scopes[0].set(tsName, {
+                javaName: jName,
+                javaType: spec.paramTypes[i],
+                irType: params[i].type,
+            });
+        }
+    }
+
+    endMethod(): void {
+        this.currentMethod = null;
+        this.scopes = [];
+        this.methodUsedNames.clear();
+    }
+
+    pushScope(): void {
+        this.scopes.push(new Map());
+    }
+
+    popScope(): void {
+        if (this.scopes.length > 1) {
+            this.scopes.pop();
+        }
+    }
+
+    declareVar(tsName: string, javaType: string, irType: IRType): JavaVarBinding {
+        let jName = javaIdent(tsName);
+        if (this.methodUsedNames.has(jName)) {
+            let idx = 2;
+            while (this.methodUsedNames.has(`${jName}${idx}`)) idx++;
+            jName = `${jName}${idx}`;
+        }
+        this.methodUsedNames.add(jName);
+        this.registerTypeImports(javaType);
+        const binding: JavaVarBinding = { javaName: jName, javaType, irType };
+        this.scopes[this.scopes.length - 1].set(tsName, binding);
+        return binding;
+    }
+
+    lookupVar(tsName: string): JavaVarBinding | undefined {
+        for (let i = this.scopes.length - 1; i >= 0; i--) {
+            const b = this.scopes[i].get(tsName);
+            if (b) return b;
+        }
+        return undefined;
+    }
+
+    freshTemp(prefix = '_t'): string {
+        let name = `${prefix}${this.tempCounter++}`;
+        while (this.methodUsedNames.has(name)) {
+            name = `${prefix}${this.tempCounter++}`;
+        }
+        this.methodUsedNames.add(name);
+        return name;
+    }
+
+    /** Determine the Java type for a local variable declaration. */
+    localVarJavaType(varType: IRType, rawTypeName: string | undefined, init?: IRExpr): string {
+        if (rawTypeName) {
+            const t = javaTypeOf(varType, rawTypeName);
+            if (t !== 'void') return t;
+        }
+        if (varType.kind === 'promise') {
+            this.addImport('java.util.concurrent.CompletableFuture');
+            return 'CompletableFuture<?>';
+        }
+        const u = unwrapNullable(varType);
+        if (u.kind === 'null' || u.kind === 'any') {
+            return 'Object';
+        }
+        if (init && init.kind === 'newExpr' && init.className === 'Precise') {
+            return 'Precise';
+        }
+        const t = javaTypeOf(varType);
+        return t === 'void' ? 'Object' : t;
+    }
+
+    // -----------------------------------------------------------------------
+    // Comments
+    // -----------------------------------------------------------------------
+
+    formatComment(comment: IRComment, indent: string): string[] {
+        const lines = splitCommentLines(comment);
+        return lines.map((line) => {
+            if (line.startsWith('*')) {
+                return `${indent} ${line}`;
+            }
+            return `${indent}${line}`;
+        });
+    }
+
+    emitLeadingComments(comments: IRComments | undefined, indent: string, out: string[]): void {
+        if (!comments?.leading) return;
+        for (const c of comments.leading) {
+            out.push(...this.formatComment(c, indent));
+        }
+    }
+}
