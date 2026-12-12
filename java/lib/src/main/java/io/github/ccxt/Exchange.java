@@ -11,6 +11,7 @@ import java.util.Arrays;
 import io.github.ccxt.types.OpenInterest;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.ws.WsOrderBook;
 import io.github.ccxt.types.Position;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Tickers;
@@ -46,77 +47,85 @@ public class Exchange extends BaseExchange implements TypedSurface {
         super(userConfig);
     }
 
-    /**
-     * Load order book snapshot from REST and merge with cached deltas.
-     * Matches TS Exchange.loadOrderBook(). Hand-written (void, WS-snapshot friendly)
-     * instead of using the transpiled CompletableFuture version.
-     */
-    @SuppressWarnings("unchecked")
+    /** Capture before scheduling REST. A resubscription can reuse the same book
+     * but always installs a new delta buffer. Ignore late success and failure alike. */
+    protected final class OrderBookSync {
+        private final Client client;
+        private final String symbol;
+        private final WsOrderBook book;
+        private List<Object> cache;
+
+        public OrderBookSync(Client client, String symbol) {
+            this.client = client;
+            this.symbol = symbol;
+            this.book = symbol == null ? null : orderbooks.get(symbol);
+            this.cache = book == null ? null : book.cache;
+        }
+
+        public void commit(Runnable action) {
+            client.runFrame(() -> {
+                if (book != null && clients.get(client.url) == client
+                        && orderbooks.get(symbol) == book && book.cache == cache) {
+                    try {
+                        action.run();
+                    } finally {
+                        // Replay may itself swap buffers before throwing. Its error
+                        // handler still owns that buffer until a new subscription.
+                        cache = book.cache;
+                    }
+                }
+            });
+        }
+    }
+
+    /** Bind the subscription before the worker starts, even if it is scheduled late. */
+    protected void spawnOrderBook(Client client, Object messageHash, String symbol, Object limit, Object params) {
+        var sync = new OrderBookSync(client, symbol);
+        spawn(() -> loadOrderBook(sync, messageHash, limit, params));
+    }
+
     public void loadOrderBook(Client client, Object messageHash, String symbol, Object limit, Object params) {
+        loadOrderBook(new OrderBookSync(client, symbol), messageHash, limit, params);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadOrderBook(OrderBookSync sync, Object messageHash, Object limit, Object params) {
+        Client client = sync.client;
+        if (sync.book == null) {
+            client.reject(new ExchangeError(this.id + " loadOrderBook() orderbook is not initiated"), messageHash);
+            return;
+        }
         try {
-            if (symbol == null || !this.orderbooks.containsKey(symbol)) {
-                client.reject(new ExchangeError(this.id + " loadOrderBook() orderbook is not initiated"), messageHash);
-                return;
-            }
             int maxRetries = ((Number) this.handleOption("watchOrderBook", "snapshotMaxRetries", 3)).intValue();
-            int tries = 0;
-            Exception error = null;
-            try {
-                io.github.ccxt.ws.WsOrderBook stored = this.orderbooks.get(symbol);
-                final Long limitLong;
-                if (limit == null) {
-                    limitLong = null;
-                } else if (limit instanceof Long l) {
-                    limitLong = l;
-                } else if (limit instanceof Number n) {
-                    limitLong = Long.valueOf(n.longValue());
-                } else {
-                    throw new ClassCastException("ccxt: expected a number, got " + limit.getClass().getName());
-                }
-                final java.util.Map<String, Object> providedParams;
-                if (params == null) {
-                    providedParams = null;
-                } else if (params instanceof java.util.Map<?, ?> m) {
-                    providedParams = (java.util.Map<String, Object>) m;
-                } else {
-                    throw new ClassCastException("ccxt: expected a dictionary, got " + params.getClass().getName());
-                }
-                while (tries < maxRetries) {
-                    java.util.List<Object> cache = stored == null ? null : stored.cache;
-                    java.util.Map<String, Object> callParams = providedParams != null ? providedParams : new java.util.HashMap<String, Object>();
-                    Object orderBook = this.fetchRestOrderBookSafe(symbol, limitLong, callParams).join();
-                    Long index = this.getCacheIndex(orderBook, cache);
-                    if (index != null && index >= 0L) {
-                        stored.reset(orderBook);
-                        int idx = index.intValue();
-                        this.handleBookDeltas(stored, cache.subList(idx, cache.size()));
-                        if (stored != null) {
-                            stored.cache.clear();
-                        }
-                        client.resolve(stored, messageHash);
+            Long depth = limit == null ? null : ((Number) limit).longValue();
+            for (int attempt = 0; attempt < maxRetries; attempt++) {
+                Map<String, Object> callParams = params == null ? new HashMap<>() : (Map<String, Object>) params;
+                Object snapshot = this.fetchRestOrderBookSafe(sync.symbol, depth, callParams).join();
+                // Only retry a current subscription whose snapshot predates the buffer.
+                boolean[] retry = { false };
+                sync.commit(() -> {
+                    Long index = this.getCacheIndex(snapshot, sync.cache);
+                    if (index == null || index < 0L) {
+                        retry[0] = true;
                         return;
                     }
-                    tries++;
-                }
-                error = new ExchangeError(this.id + " nonce is behind the cache after " + maxRetries + " tries.");
-            } catch (Exception e) {
-                error = e;
+                    sync.book.reset(snapshot);
+                    this.handleBookDeltas(sync.book, sync.cache.subList(index.intValue(), sync.cache.size()));
+                    sync.cache.clear();
+                    client.resolve(sync.book, messageHash);
+                });
+                if (!retry[0]) return;
             }
-            // a failed synchronization must not recurse into another attempt with the
-            // same broken state - previously the catch invoked loadOrderBook again,
-            // recursing endlessly when the snapshot request kept failing, see
-            // https://github.com/ccxt/ccxt/pull/24224 and https://github.com/ccxt/ccxt/issues/14567
-            // instead, reject the watcher, close and drop the connection and the cached
-            // orderbook, so the next watchOrderBook() call resubscribes cleanly
-            client.reject(error, messageHash);
-            if (client.error == null) {
-                client.error = error; // onClose must not treat this as a server disconnect
-            }
-            client.close();
-            this.clients.remove(client.url, client);
-            this.orderbooks.put(symbol, this.orderBook());
-        } catch (Exception e) {
-            client.reject(e, messageHash);
+            throw new ExchangeError(this.id + " nonce is behind the cache after " + maxRetries + " tries.");
+        } catch (Exception error) {
+            // Drop only the failed subscription. Never recurse with broken state (#24224).
+            sync.commit(() -> {
+                client.reject(error, messageHash);
+                if (client.error == null) client.error = error;
+                this.orderbooks.put(sync.symbol, this.orderBook());
+                this.clients.remove(client.url, client);
+                client.close();
+            });
         }
     }
 
