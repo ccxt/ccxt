@@ -1258,7 +1258,7 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
     }
     // Value scalar -> pointer scalar (hoist addressable temp if not addressable)
     if (isGoScalarPointer(dstType) && dstType.slice(1) === srcType) {
-        if (isSimpleIdentOrField(code) && !code.startsWith('this.')) {
+        if (/^[a-z_][A-Za-z0-9_]*$/.test(code) && code !== 'true' && code !== 'false' && code !== 'nil' && code !== 'iota') {
             return `&${code}`;
         }
         const tmp = ctx.nextTmp('ptr');
@@ -1317,6 +1317,9 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
         ctx.hoist(`\t${tmp} = &v`);
         ctx.hoist(`}`);
         return tmp;
+    }
+    if ((srcType === '*string' || srcType === 'string') && dstType === '*float64') {
+        return `this.ParseNumber(${code})`;
     }
     // Struct <-> map[string]any conversions
     const p = ctx.pkgPrefix;
@@ -4802,7 +4805,14 @@ function emitTypedWrapper(ctx: GoEmitCtx, m: IRMethod, sig: GoMethodSig): string
         out.push(`\t}`);
         for (const op of optParams) {
             const field = `opts.${optionFieldName(op.tsName)}`;
-            if (sig.isConcreteParams) {
+            if (sig.isConcreteParams && op.goType === 'map[string]any') {
+                const argVar = `${op.goName}Arg`;
+                out.push(`\t${argVar} := map[string]any{}`);
+                out.push(`\tif ${field} != nil {`);
+                out.push(`\t\t${argVar} = *${field}`);
+                out.push(`\t}`);
+                callArgs.push(argVar);
+            } else if (sig.isConcreteParams) {
                 // Concrete async params expect typed pointers/values directly from opts struct
                 callArgs.push(adaptOptFieldToConcrete(field, op.goType));
             } else {
