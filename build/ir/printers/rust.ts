@@ -1,0 +1,549 @@
+// Thin modular orchestrator for the shared CCXT TS6 Typed IR -> Rust printer.
+// Delegates type coercion, contracts, context, expressions, and statements to ./rust/*.
+
+import {
+    assertNever,
+    type IRClass,
+    type IRExpr,
+    type IRMethod,
+    type IRModule,
+    type IRStmt,
+} from '../types.js';
+import {
+    type IRPrinter,
+    type IRPrintOptions,
+} from '../printer.js';
+import {
+    BASE_MUT_SELF_METHODS,
+    DERIVED_EXCHANGE_SLOTS,
+    TYPED_UNIFIED_METHODS,
+    buildTypedParamSpec,
+    deriveNonUnifiedSig,
+    dynArgExtract,
+    formatRustParamDecl,
+    tsReturnToRustResultType,
+    type NonUnifiedMethodSig,
+} from './rust/contracts.js';
+import type { RustMethodContext } from './rust/context.js';
+import { isNullLit, printExpr } from './rust/expr.js';
+import { printStmts } from './rust/stmt.js';
+import {
+    coerce,
+    isOptionalTy,
+    rustIdent,
+    rustMethodIdent,
+    rustTypeName,
+    rustTyToSyntax,
+    typed,
+    type RustTy,
+} from './rust/types.js';
+
+export { escapeRustString, rustIdent, rustMethodIdent, rustSnakeCase, rustTypeName } from './rust/types.js';
+
+// ---------------------------------------------------------------------------
+// Call-graph pass to determine `&self` vs `&mut self` for own methods
+// ---------------------------------------------------------------------------
+
+function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean }): void {
+    const walkExpr = (e: IRExpr | undefined): void => {
+        if (!e) return;
+        if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+            if (e.isImplicitApi) {
+                out.hasMutBase = true;
+            } else {
+                out.own.add(e.method);
+                if (BASE_MUT_SELF_METHODS.has(e.method) || TYPED_UNIFIED_METHODS.has(e.method)) {
+                    out.hasMutBase = true;
+                }
+            }
+        }
+        if (e.kind === 'superCall' && BASE_MUT_SELF_METHODS.has(e.method)) {
+            out.hasMutBase = true;
+        }
+        for (const v of Object.values(e)) {
+            if (!v || typeof v !== 'object') continue;
+            if (Array.isArray(v)) {
+                for (const item of v) {
+                    if (item && typeof item === 'object') {
+                        if ('kind' in item) walkExpr(item as IRExpr);
+                        if ('expr' in item) walkExpr((item as { expr?: IRExpr }).expr);
+                        if ('key' in item) walkExpr((item as { key?: IRExpr }).key);
+                        if ('value' in item) walkExpr((item as { value?: IRExpr }).value);
+                    }
+                }
+            } else if ('kind' in v) {
+                walkExpr(v as IRExpr);
+            }
+        }
+    };
+    const walkStmt = (s: IRStmt | undefined): void => {
+        if (!s) return;
+        switch (s.kind) {
+        case 'blockStmt': s.body.forEach(walkStmt); break;
+        case 'ifStmt': walkExpr(s.cond); s.thenBody.forEach(walkStmt); s.elseBody?.forEach(walkStmt); break;
+        case 'whileStmt': walkExpr(s.cond); s.body.forEach(walkStmt); break;
+        case 'forLoop': walkStmt(s.init); walkExpr(s.cond); walkExpr(s.update); s.body.forEach(walkStmt); break;
+        case 'forRange': walkExpr(s.start); walkExpr(s.end); walkExpr(s.step); s.body.forEach(walkStmt); break;
+        case 'forOf': walkExpr(s.iterable); s.body.forEach(walkStmt); break;
+        case 'forIn': walkExpr(s.object); s.body.forEach(walkStmt); break;
+        case 'switchStmt': walkExpr(s.discr); s.cases.forEach((c) => { walkExpr(c.test); c.body.forEach(walkStmt); }); break;
+        case 'tryStmt': s.tryBody.forEach(walkStmt); s.catchBody?.forEach(walkStmt); s.finallyBody?.forEach(walkStmt); break;
+        case 'varDecl': walkExpr(s.init); break;
+        case 'arrayDestructure': case 'objectDestructure': walkExpr(s.init); break;
+        case 'assign': case 'compoundAssign': walkExpr(s.target); walkExpr(s.value); break;
+        case 'returnStmt': walkExpr(s.value); break;
+        case 'throwStmt': walkExpr(s.expr); break;
+        case 'exprStmt': walkExpr(s.expr); break;
+        case 'breakStmt': case 'continueStmt': case 'commentStmt': break;
+        default: assertNever(s, 'collectCalledThisMethods');
+        }
+    };
+    stmts.forEach(walkStmt);
+}
+
+function defaultReturnForTy(ty: RustTy): string {
+    if (isOptionalTy(ty)) return 'None';
+    switch (ty) {
+    case 'Dict': return 'crate::value::Dict::default()';
+    case 'List': return 'crate::value::List::default()';
+    case 'String': return 'String::new()';
+    case 'i64': return '0i64';
+    case 'f64': return '0.0f64';
+    case 'bool': return 'false';
+    case 'Void': return '()';
+    default: return 'Value::Null';
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RustPrinter
+// ---------------------------------------------------------------------------
+
+export class RustPrinter implements IRPrinter {
+    readonly lang = 'rust' as const;
+
+    private indentUnit = '    ';
+    private cls!: IRClass;
+    private isWs = false;
+    private structName = '';
+    private parentExchangeId = '';
+    private parentStructName = '';
+    private ownMethods = new Map<string, IRMethod>();
+    private ownMethodSigs = new Map<string, NonUnifiedMethodSig>();
+    private mutatingMethods = new Set<string>();
+
+    printModule(mod: IRModule, opts?: IRPrintOptions): string {
+        this.indentUnit = opts?.indentUnit ?? '    ';
+        this.isWs = mod.isWs;
+        const cls = mod.classes[0];
+        if (!cls) return '';
+        this.cls = cls;
+        this.structName = rustTypeName(cls.name);
+
+        let parentId = '';
+        if (cls.superClass && cls.superClass !== 'Exchange' && cls.superClass !== 'BaseExchange') {
+            const imp = mod.imports.find((im) => im.defaultImport === cls.superClass);
+            if (imp && imp.moduleSpecifier) {
+                const m = imp.moduleSpecifier.match(/\/([a-zA-Z0-9_]+)\.(?:js|ts)$/);;
+                parentId = m ? m[1] : cls.superClass.replace(/Rest$/, '');
+            } else {
+                parentId = cls.superClass.replace(/Rest$/, '');
+            }
+        }
+        this.parentExchangeId = parentId;
+        this.parentStructName = this.parentExchangeId ? rustTypeName(this.parentExchangeId) : '';
+
+        this.ownMethods = new Map();
+        this.ownMethodSigs = new Map();
+        for (const m of cls.methods) {
+            this.ownMethods.set(m.name, m);
+            this.ownMethodSigs.set(
+                m.name,
+                deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs),
+            );
+        }
+        this.mutatingMethods = this.computeMutatingMethods(cls);
+
+        const lines: string[] = [];
+        if (opts?.includeHeader ?? true) {
+            lines.push('// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:');
+            lines.push('// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code');
+            lines.push('');
+        }
+        lines.push('#![allow(unused, non_snake_case, clippy::all)]');
+        lines.push('use crate::Value;');
+        lines.push('use crate::runtime::*;');
+        lines.push('use crate::exchange_generated::ExchangeBase;');
+        lines.push('use crate::exchange::ExchangeRuntime;');
+        lines.push('use crate::exchange::CallDynamicChecked;');
+        if (this.isWs) {
+            lines.push('use crate::pro::*;');
+            lines.push('use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};');
+            lines.push('use crate::pro::order_book::BookSlot;');
+        }
+        lines.push('');
+
+        this.emitStructAndCtor(lines);
+        this.emitDerivedExchangeImpl(lines);
+        this.emitExchangeBaseImpl(lines);
+        this.emitDerefImpls(lines);
+        this.emitMethodsImpl(lines);
+
+        return lines.join('\n') + '\n';
+    }
+
+    private computeMutatingMethods(cls: IRClass): Set<string> {
+        const mutating = new Set<string>();
+        const callees = new Map<string, Set<string>>();
+        for (const m of cls.methods) {
+            const snake = rustMethodIdent(m.name);
+            if (m.name === 'describe' || snake === 'handle_delta') continue;
+            const slot = DERIVED_EXCHANGE_SLOTS[snake];
+            const info = { own: new Set<string>(), hasMutBase: false };
+            collectCalledThisMethods(m.body, info);
+            callees.set(m.name, info.own);
+            if (slot && !slot.mutSelf) continue;
+            if (TYPED_UNIFIED_METHODS.has(m.name) || m.isAsync || m.mutatesThis || slot?.mutSelf || info.hasMutBase) {
+                mutating.add(m.name);
+            }
+        }
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const [name, called] of callees.entries()) {
+                if (mutating.has(name)) continue;
+                const snake = rustMethodIdent(name);
+                const slot = DERIVED_EXCHANGE_SLOTS[snake];
+                if (slot && !slot.mutSelf) continue;
+                for (const c of called) {
+                    if (mutating.has(c)) {
+                        mutating.add(name);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+        }
+        return mutating;
+    }
+
+    private emitStructAndCtor(lines: string[]): void {
+        const name = this.structName;
+        if (this.isWs && this.parentExchangeId) {
+            const parentPath = `crate::exchanges::${this.parentExchangeId}::${this.parentStructName}`;
+            lines.push(`pub struct ${name} {`);
+            lines.push(`    pub parent: ${parentPath},`);
+            lines.push('}');
+            lines.push('');
+            lines.push(`impl ${name} {`);
+            lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
+            lines.push('        let config: crate::Config = config.into();');
+            lines.push(`        let mut s = Self { parent: ${parentPath}::new(config) };`);
+            lines.push('        s.init();');
+            lines.push('        s');
+            lines.push('    }');
+        } else {
+            lines.push(`pub struct ${name} {`);
+            lines.push('    pub exchange: crate::exchange::Exchange,');
+            lines.push('}');
+            lines.push('');
+            lines.push(`impl ${name} {`);
+            lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
+            lines.push('        let config: crate::Config = config.into();');
+            lines.push('        let mut s = Self { exchange: crate::exchange::Exchange::new(config.into_option()) };');
+            lines.push('        s.init();');
+            lines.push('        s');
+            lines.push('    }');
+        }
+        lines.push('');
+        lines.push('    pub fn with_config(config: crate::Config) -> Self {');
+        lines.push('        Self::new(config)');
+        lines.push('    }');
+        lines.push('');
+        lines.push('    pub fn init(&mut self) {');
+        lines.push(`        let described = ${name}::describe(self);`);
+        lines.push('        self.initialize_properties(described);');
+        lines.push('        let user_config = [std::mem::take(&mut self.userConfig)];');
+        lines.push('        <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);');
+        lines.push('        let [user_config] = user_config;');
+        lines.push('        self.userConfig = user_config;');
+        lines.push('    }');
+        lines.push('');
+        lines.push('    #[inline]');
+        lines.push('    pub fn bind(&mut self) {}');
+        lines.push('}');
+        lines.push('');
+    }
+
+    private emitDerivedExchangeImpl(lines: string[]): void {
+        const name = this.structName;
+        lines.push(`impl crate::exchange::DerivedExchange for ${name} {`);
+        if (this.isWs && this.parentExchangeId) {
+            lines.push('    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }');
+            lines.push('    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }');
+        }
+        for (const m of this.cls.methods) {
+            const snake = rustMethodIdent(m.name);
+            const slot = DERIVED_EXCHANGE_SLOTS[snake];
+            if (!slot) continue;
+            const selfRef = slot.mutSelf ? '&mut self' : '&self';
+            const paramsPart = slot.paramsSig ? `, ${slot.paramsSig}` : '';
+            lines.push(`    fn ${slot.rustName}(${selfRef}${paramsPart}) -> ${slot.retType} {`);
+            const isUnified = TYPED_UNIFIED_METHODS.has(m.name);
+            if (isUnified) {
+                const callArgs = slot.traitArgs.slice(0, m.params.length).map((a) => a.code);
+                const call = `${name}::${snake}(self${callArgs.length ? ', ' + callArgs.join(', ') : ''})`;
+                lines.push(`        ${slot.wrapReturn(call, 'Value')}`);
+                lines.push('    }');
+                continue;
+            }
+            const sig = this.ownMethodSigs.get(m.name)!;
+            const callArgs: string[] = [];
+            for (let i = 0; i < sig.paramTys.length; i++) {
+                const targetTy = sig.paramTys[i];
+                if (i < slot.traitArgs.length) {
+                    const ta = slot.traitArgs[i];
+                    callArgs.push(coerce(typed(ta.code, ta.ty), targetTy));
+                } else {
+                    callArgs.push(defaultReturnForTy(targetTy));
+                }
+            }
+            const call = `${name}::${snake}(self${callArgs.length ? ', ' + callArgs.join(', ') : ''})`;
+            lines.push(`        ${slot.wrapReturn(call, sig.retTy)}`);
+            lines.push('    }');
+        }
+        lines.push('}');
+        lines.push('');
+    }
+
+    private emitExchangeBaseImpl(lines: string[]): void {
+        const name = this.structName;
+        lines.push(`impl crate::exchange_generated::ExchangeBase for ${name} {`);
+        lines.push(`    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])`);
+        lines.push(`        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>`);
+        lines.push('    {');
+        lines.push('        Box::pin(async move {');
+        lines.push('            match method {');
+        for (const m of this.cls.methods) {
+            if (m.name === 'describe') continue;
+            const snake = rustMethodIdent(m.name);
+            const isUnified = TYPED_UNIFIED_METHODS.has(m.name);
+            if (isUnified) {
+                const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
+                const dynArgs = specs.map((s, idx) => s.fromDynArg(idx));
+                const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
+                lines.push(`                "${snake}" => crate::types::IntoRaw::into_raw(${call}),`);
+            } else if (snake === 'handle_delta') {
+                lines.push(`                "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).cloned().unwrap_or(crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },`);
+            } else {
+                const sig = this.ownMethodSigs.get(m.name)!;
+                const dynArgs = sig.paramTys.map((pty, idx) => dynArgExtract(pty, idx, false));
+                const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
+                if (sig.retTy === 'Void') {
+                    lines.push(`                "${snake}" => { ${call}; crate::Value::Null },`);
+                } else {
+                    lines.push(`                "${snake}" => ${coerce(typed(call, sig.retTy), 'Value')},`);
+                }
+            }
+        }
+        if (this.isWs && this.parentExchangeId) {
+            lines.push('                _ => self.parent.call_dynamic(method, args).await,');
+        } else {
+            lines.push('                _ => self.call_dynamic_base(method, args).await,');
+        }
+        lines.push('            }');
+        lines.push('        })');
+        lines.push('    }');
+        if (this.ownMethods.has('handleDelta')) {
+            lines.push('    fn handle_delta(&self, bookside: &mut crate::pro::order_book::Side, delta: Value) {');
+            lines.push(`        ${name}::handle_delta(self, bookside, delta);`);
+            lines.push('    }');
+        }
+        lines.push('}');
+        lines.push('');
+    }
+
+    private emitDerefImpls(lines: string[]): void {
+        const name = this.structName;
+        const field = this.isWs && this.parentExchangeId ? 'self.parent' : 'self.exchange';
+        lines.push(`impl std::ops::Deref for ${name} {`);
+        lines.push('    type Target = crate::exchange::Exchange;');
+        lines.push(`    fn deref(&self) -> &Self::Target { &${field} }`);
+        lines.push('}');
+        lines.push('');
+        lines.push(`impl std::ops::DerefMut for ${name} {`);
+        lines.push(`    fn deref_mut(&mut self) -> &mut Self::Target { &mut ${field} }`);
+        lines.push('}');
+        lines.push('');
+    }
+
+    private emitMethodsImpl(lines: string[]): void {
+        const name = this.structName;
+        lines.push(`impl ${name} {`);
+        if (this.isWs) {
+            this.emitDispatchWsHandler(lines);
+        }
+        for (const m of this.cls.methods) {
+            this.emitMethod(lines, m);
+        }
+        lines.push('}');
+        lines.push('');
+    }
+
+    private emitDispatchWsHandler(lines: string[]): void {
+        lines.push('    pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {');
+        lines.push('        let __n = match __name.strict() { Some(s) => s, None => return };');
+        lines.push('        match __n {');
+        for (const m of this.cls.methods) {
+            if (m.name === 'describe') continue;
+            const snake = rustMethodIdent(m.name);
+            if (m.isAsync) {
+                lines.push(`            "${snake}" => crate::exchange_stubs::enqueue_spawn("${snake}", args.iter().copied().cloned().collect::<Vec<_>>()),`);
+            } else if (snake === 'handle_delta') {
+                lines.push(`            "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },`);
+            } else {
+                const sig = this.ownMethodSigs.get(m.name)!;
+                const dynArgs = sig.paramTys.map((pty, idx) => dynArgExtract(pty, idx, true));
+                lines.push(`            "${snake}" => { self.${snake}(${dynArgs.join(', ')}); },`);
+            }
+        }
+        lines.push('            _ => {}');
+        lines.push('        }');
+        lines.push('    }');
+        lines.push('');
+    }
+
+    private emitMethod(lines: string[], m: IRMethod): void {
+        const snake = rustMethodIdent(m.name);
+        const isDescribe = m.name === 'describe';
+        const isUnified = TYPED_UNIFIED_METHODS.has(m.name);
+        const isHandleDelta = snake === 'handle_delta';
+        const mutatesThis = this.mutatingMethods.has(m.name);
+        const sig = this.ownMethodSigs.get(m.name)!;
+
+        if (isDescribe) {
+            const ctx = this.makeCtx(m, false, true, false, 'Dict', new Map());
+            lines.push('    pub fn describe(&self) -> crate::value::Dict {');
+            printStmts(ctx, lines, m.body, 2);
+            lines.push('    }');
+            lines.push('');
+            return;
+        }
+
+        if (isUnified) {
+            const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
+            const retInner = tsReturnToRustResultType(m.rawReturnTypeName ?? m.baseRawReturnTypeName, m.returnType);
+            const paramsSig = specs.map((s) => `${s.rustName}: ${s.rustSigType}`).join(', ');
+            const asyncKw = m.isAsync ? 'async ' : '';
+            const paramMap = new Map<string, RustTy>();
+            for (let i = 0; i < m.params.length; i++) {
+                paramMap.set(m.params[i].name, specs[i].bodyTy);
+            }
+            const ctx = this.makeCtx(m, true, false, true, 'Value', paramMap);
+            lines.push(`    pub ${asyncKw}fn ${snake}(&mut self${paramsSig ? ', ' + paramsSig : ''}) -> crate::Result<${retInner}> {`);
+            for (const s of specs) {
+                if (s.prologueBind) {
+                    lines.push(`        ${s.prologueBind}`);
+                }
+            }
+            if (m.isAsync) {
+                lines.push('        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {');
+            } else {
+                lines.push('        Ok(crate::types::FromRaw::from_raw(futures::FutureExt::now_or_never(crate::runtime::call_typed(async move {');
+            }
+            this.emitParamDefaults(ctx, lines, m, 3);
+            printStmts(ctx, lines, m.body, 3);
+            if (!this.endsWithReturn(m.body)) {
+                lines.push('            Value::Null');
+            }
+            if (m.isAsync) {
+                lines.push('        }).await?))');
+            } else {
+                lines.push('        })).expect("sync method must not suspend")?))');
+            }
+            lines.push('    }');
+            lines.push('');
+            return;
+        }
+
+        if (isHandleDelta) {
+            const p0 = m.params[0]?.name ?? 'bookside';
+            const p1 = m.params[1]?.name ?? 'delta';
+            const paramMap = new Map<string, RustTy>([[p0, 'SideRef'], [p1, 'Value']]);
+            const ctx = this.makeCtx(m, false, false, false, 'Void', paramMap);
+            lines.push(`    pub fn handle_delta(&self, ${rustIdent(p0)}: &mut crate::pro::order_book::Side, mut ${rustIdent(p1)}: Value) {`);
+            printStmts(ctx, lines, m.body, 2);
+            lines.push('    }');
+            lines.push('');
+            return;
+        }
+
+        const paramMap = new Map<string, RustTy>();
+        for (let i = 0; i < m.params.length; i++) {
+            paramMap.set(m.params[i].name, sig.paramTys[i]);
+        }
+        const ctx = this.makeCtx(m, false, false, mutatesThis, sig.retTy, paramMap);
+        const selfSig = mutatesThis ? '&mut self' : '&self';
+        const paramsSig = m.params.map((p, i) => formatRustParamDecl(p.name, sig.paramTys[i])).join(', ');
+        const retSig = sig.retTy === 'Void' ? '' : ` -> ${rustTyToSyntax(sig.retTy)}`;
+        const asyncKw = m.isAsync ? 'async ' : '';
+        lines.push(`    pub ${asyncKw}fn ${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''})${retSig} {`);
+        this.emitParamDefaults(ctx, lines, m, 2);
+        printStmts(ctx, lines, m.body, 2);
+        if (sig.retTy !== 'Void' && !this.endsWithReturn(m.body)) {
+            lines.push(`        ${defaultReturnForTy(sig.retTy)}`);
+        }
+        lines.push('    }');
+        lines.push('');
+    }
+
+    private makeCtx(
+        m: IRMethod,
+        isTypedUnified: boolean,
+        isDescribe: boolean,
+        mutatesThis: boolean,
+        retTy: RustTy,
+        params: Map<string, RustTy>,
+    ): RustMethodContext {
+        return {
+            method: m,
+            isWs: this.isWs,
+            parentExchangeId: this.parentExchangeId,
+            isTypedUnified,
+            isDescribe,
+            isAsync: m.isAsync,
+            mutatesThis,
+            retTy,
+            ownMethods: this.ownMethods,
+            ownMethodSigs: this.ownMethodSigs,
+            indentUnit: this.indentUnit,
+            vars: new Map(),
+            params,
+            tmpCounter: 0,
+            inTrySync: false,
+            inTryAsync: false,
+        };
+    }
+
+    private emitParamDefaults(ctx: RustMethodContext, lines: string[], m: IRMethod, level: number): void {
+        const pad = this.indentUnit.repeat(level);
+        for (const p of m.params) {
+            if (!p.defaultValue || isNullLit(p.defaultValue)) continue;
+            const ty = ctx.params.get(p.name) ?? 'Value';
+            const rn = rustIdent(p.name);
+            if (ty === 'Value') {
+                const def = coerce(printExpr(ctx, p.defaultValue), 'Value');
+                lines.push(`${pad}if matches!(&${rn}, Value::Null) { ${rn} = ${def}; }`);
+            } else if (isOptionalTy(ty)) {
+                const def = coerce(printExpr(ctx, p.defaultValue), ty);
+                lines.push(`${pad}if ${rn}.is_none() { ${rn} = ${def}; }`);
+            }
+        }
+    }
+
+    private endsWithReturn(stmts: IRStmt[]): boolean {
+        if (stmts.length === 0) return false;
+        const last = stmts[stmts.length - 1];
+        return last.kind === 'returnStmt' || last.kind === 'throwStmt';
+    }
+}
