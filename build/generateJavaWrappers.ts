@@ -11,10 +11,9 @@
  * Usage: tsx build/generateJavaWrappers.ts
  */
 
-import Transpiler from "ast-transpiler";
 import * as fs from 'fs';
 import { fileURLToPath } from 'node:url';
-import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
+import ts from 'typescript6';
 import { typedReturnTable } from './javaTypedCore.js';
 import type { JavaTier } from './javaTypedCore.js';
 import { applyJavaImports, nativeTypedList } from './javaUtilImports.js';
@@ -218,55 +217,69 @@ const WATCH_ZERO_ARG_WHITELIST = new Set([
 ]);
 
 export function parseMethodsFromTS(sourceFile: string = TS_BASE_FILE): MethodInfo[] {
-    const transpiler = new Transpiler({ verbose: false, csharp: { parser: { ELEMENT_ACCESS_WRAPPER_OPEN: "getValue(", ELEMENT_ACCESS_WRAPPER_CLOSE: ")" } } });
-    const strippedBaseFile = writeOverloadStrippedFile (sourceFile);
-    const baseFile: any = transpiler.transpileJavaByPath(strippedBaseFile);
-    removeOverloadStrippedFile (strippedBaseFile, sourceFile);
-    const methodsTypes = restoreParamsBagInitializers (baseFile.methodsTypes || []);
-
+    const sourceText = fs.readFileSync(sourceFile, 'utf8');
+    const sf = ts.createSourceFile(sourceFile, sourceText, ts.ScriptTarget.Latest, true);
     const methods: MethodInfo[] = [];
 
-    for (const m of methodsTypes) {
-        if (!m.async) continue;
-        if (!shouldCreateWrapper(m.name)) continue;
+    for (const stmt of sf.statements) {
+        if (!ts.isClassDeclaration(stmt)) continue;
+        for (const member of stmt.members) {
+            if (!ts.isMethodDeclaration(member) || member.body === undefined || !ts.isIdentifier(member.name)) continue;
+            if (!member.modifiers?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) continue;
+            const methodName = member.name.text;
+            if (!shouldCreateWrapper(methodName)) continue;
 
-        const ret = tsReturnTypeToJava(m.name, m.returnType);
-        if (!ret) continue;
+            const rawReturnType = member.type ? member.type.getText(sf).trim() : '';
+            const ret = tsReturnTypeToJava(methodName, rawReturnType);
+            if (!ret) continue;
 
-        const requiredParams: ParamInfo[] = [];
-        const optionalParams: ParamInfo[] = [];
+            const requiredParams: ParamInfo[] = [];
+            const optionalParams: ParamInfo[] = [];
 
-        for (const p of m.parameters) {
-            const isOptional = p.optional || p.initializer !== undefined;
-            const isParams = p.name === 'params';
-            const javaType = tsTypeToJavaType(p.type, false);
-
-            if (isParams) {
-                optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
-            } else if (isOptional) {
-                let defaultValue: string | null = null;
-                if (p.initializer && p.initializer !== 'undefined' && p.initializer !== '{}') {
-                    defaultValue = p.initializer.replace(/'/g, '"');
+            for (const p of member.parameters) {
+                const paramName = ts.isIdentifier(p.name) ? p.name.text : p.name.getText(sf);
+                const isOptional = Boolean(p.questionToken || p.initializer);
+                const isParams = paramName === 'params';
+                let rawParamType = p.type?.getText(sf).trim();
+                if (!p.type && p.initializer) {
+                    if (ts.isStringLiteral(p.initializer) || ts.isNoSubstitutionTemplateLiteral(p.initializer)) {
+                        rawParamType = 'StringLiteral';
+                    } else if (ts.isNumericLiteral(p.initializer)) {
+                        rawParamType = 'NumericLiteral';
+                    } else if (p.initializer.kind === ts.SyntaxKind.TrueKeyword || p.initializer.kind === ts.SyntaxKind.FalseKeyword) {
+                        rawParamType = 'BooleanLiteral';
+                    }
                 }
-                optionalParams.push({ name: safeName(p.name), javaType, isOptional: true, defaultValue });
-            } else {
-                requiredParams.push({ name: safeName(p.name), javaType, isOptional: false, defaultValue: null });
+                const javaType = tsTypeToJavaType(rawParamType, false);
+                const rawInit = p.initializer ? p.initializer.getText(sf).trim() : undefined;
+
+                if (isParams) {
+                    optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
+                } else if (isOptional) {
+                    let defaultValue: string | null = null;
+                    if (rawInit && rawInit !== 'undefined' && rawInit !== '{}') {
+                        defaultValue = rawInit.replace(/'/g, '"');
+                    }
+                    optionalParams.push({ name: safeName(paramName), javaType, isOptional: true, defaultValue });
+                } else {
+                    requiredParams.push({ name: safeName(paramName), javaType, isOptional: false, defaultValue: null });
+                }
             }
-        }
 
-        if (!optionalParams.some(p => p.name === 'params')) {
-            optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
-        }
+            if (!optionalParams.some(p => p.name === 'params')) {
+                optionalParams.push({ name: 'params', javaType: 'Map<String, Object>', isOptional: true, defaultValue: 'null' });
+            }
 
-        methods.push({
-            name: m.name,
-            javaReturnType: ret.javaType,
-            isArray: ret.isArray,
-            elementType: ret.elementType,
-            requiredParams,
-            optionalParams,
-            isWatch: m.name.startsWith('watch'),
-        });
+            methods.push({
+                name: methodName,
+                javaReturnType: ret.javaType,
+                isArray: ret.isArray,
+                elementType: ret.elementType,
+                requiredParams,
+                optionalParams,
+                isWatch: methodName.startsWith('watch'),
+            });
+        }
     }
 
     return methods;
