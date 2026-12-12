@@ -9,6 +9,7 @@ export { PhpPrinter } from './printers/php.js';
 export { JavaPrinter } from './printers/java.js';
 export { GoPrinter } from './printers/go.js';
 export { CSharpPrinter } from './printers/csharp.js';
+export { RustPrinter } from './printers/rust.js';
 
 import type { IRPrinter, IRTargetLang } from './printer.js';
 import { PythonPrinter } from './printers/python.js';
@@ -16,6 +17,7 @@ import { PhpPrinter } from './printers/php.js';
 import { JavaPrinter } from './printers/java.js';
 import { GoPrinter } from './printers/go.js';
 import { CSharpPrinter } from './printers/csharp.js';
+import { RustPrinter } from './printers/rust.js';
 
 export const REGISTERED_IR_PRINTERS: Partial<Record<IRTargetLang, () => IRPrinter>> = {
     python: () => new PythonPrinter(),
@@ -23,6 +25,7 @@ export const REGISTERED_IR_PRINTERS: Partial<Record<IRTargetLang, () => IRPrinte
     java: () => new JavaPrinter(),
     go: () => new GoPrinter(),
     csharp: () => new CSharpPrinter(),
+    rust: () => new RustPrinter(),
 };
 
 export function createIRPrinter(lang: IRTargetLang): IRPrinter {
