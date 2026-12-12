@@ -524,7 +524,9 @@ export default class binance extends binanceRest {
         const cache: ArrayCache = this.liquidations;
         cache.append (liquidation);
         client.resolve ([ liquidation ], 'liquidations');
-        client.resolve ([ liquidation ], 'liquidations::' + symbol);
+        if (symbol !== undefined) {
+            client.resolve ([ liquidation ], 'liquidations::' + symbol);
+        }
     }
 
     parseWsLiquidation (liquidation: Dict, market: Market = undefined): Liquidation {
@@ -5807,7 +5809,9 @@ export default class binance extends binanceRest {
             const myTrades = this.myTrades;
             myTrades.append (trade);
             client.resolve (this.myTrades, messageHash);
-            client.resolve (this.myTrades, 'myTrades:' + symbol);
+            if (symbol !== undefined) {
+                client.resolve (this.myTrades, 'myTrades:' + symbol);
+            }
         }
     }
 

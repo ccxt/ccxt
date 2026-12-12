@@ -754,7 +754,7 @@ export default class bithumb extends bithumbRest {
                 return true;
             }
             if (errorCode !== '0000') {
-                const msg = this.safeString (message, 'resmsg');
+                const msg = this.safeString (message, 'resmsg', '');
                 throw new ExchangeError (this.id + ' ' + msg);
             }
             return true;

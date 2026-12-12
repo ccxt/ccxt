@@ -2128,7 +2128,7 @@ export default class gemini extends Exchange {
         const result = this.safeString (response, 'result');
         if (result === 'error') {
             const reasonInner = this.safeString (response, 'reason');
-            const message = this.safeString (response, 'message');
+            const message = this.safeString (response, 'message', '');
             const feedback = this.id + ' ' + message;
             this.throwExactlyMatchedException (this.exceptions['exact'], reasonInner, feedback);
             this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);

@@ -1041,8 +1041,10 @@ export default class modetrade extends modetradeRest {
         }
         trades.append (trade);
         client.resolve (trades, messageHash);
-        const symbolSpecificMessageHash = messageHash + ':' + symbol;
-        client.resolve (trades, symbolSpecificMessageHash);
+        if (symbol !== undefined) {
+            const symbolSpecificMessageHash = messageHash + ':' + symbol;
+            client.resolve (trades, symbolSpecificMessageHash);
+        }
     }
 
     /**

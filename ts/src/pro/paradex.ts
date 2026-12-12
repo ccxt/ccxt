@@ -1981,12 +1981,16 @@ export default class paradex extends paradexRest {
         const data: Dict = this.safeDict (params, 'data', {});
         const fundingRate = this.parseFundingRateWs (data);
         const symbol = this.safeString (fundingRate, 'symbol');
-        this.fundingRates[(symbol as string)] = fundingRate;
+        if (symbol !== undefined) {
+            this.fundingRates[(symbol as string)] = fundingRate;
+        }
         // watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
         // watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
         client.resolve (fundingRate, 'funding_data');
-        client.resolve (fundingRate, 'funding_data.' + symbol);
-        client.resolve (fundingRate, 'fundingRate:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve (fundingRate, 'funding_data.' + symbol);
+            client.resolve (fundingRate, 'fundingRate:' + symbol);
+        }
     }
 
     parseFundingRateWs (contract: Dict, market: Market = undefined): FundingRate {

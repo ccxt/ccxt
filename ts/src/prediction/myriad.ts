@@ -1056,7 +1056,8 @@ export default class myriad extends Exchange {
         const chains = this.safeDict (this.options, 'chains', {});
         const chainConfig = this.safeDict (chains, networkId);
         if (chainConfig === undefined) {
-            throw new NotSupported (this.id + ' createOrder() has no on-chain config for network ' + networkId);
+            const networkIdStr = this.safeString (info, 'networkId', '');
+            throw new NotSupported (this.id + ' createOrder() has no on-chain config for network ' + networkIdStr);
         }
         const rpcUrl = this.safeString2 (params, 'rpcUrl', 'rpc', this.safeString (chainConfig, 'rpcUrl'));
         const predictionMarket = this.safeString (chainConfig, 'predictionMarket');
@@ -2104,13 +2105,15 @@ export default class myriad extends Exchange {
         const takerFee = this.safeNumber (buyFees, 'fee', 0.01);
         const makerFee = this.safeNumber (sellFees, 'fee', 0);
         const outcomes: any[] = [];
+        const networkIdStr = this.safeString (raw, 'networkId', '');
+        const marketIdStr = this.safeString (raw, 'id', '');
         for (let i = 0; i < rawOutcomes.length; i++) {
             const outcome = this.safeDict (rawOutcomes, i, {});
             const outcomeId = this.safeString (outcome, 'outcomeId', this.safeString (outcome, 'id', i.toString ()));
             const outcomeLabel = this.safeString (outcome, 'label', this.safeString (outcome, 'title', outcomeId));
             const price = this.safeNumber (outcome, 'price');
             const outcomeHandle = this.slugToOutcomeSymbol (eventSlug, slug, outcomeLabel);
-            const outcomeCompositeId = networkId + ':' + marketId + '/' + outcomeId;
+            const outcomeCompositeId = networkIdStr + ':' + marketIdStr + '/' + outcomeId;
             let winnerRaw: Bool = undefined;
             let settleFractionRaw: Num = undefined;
             if (hasResolution) {

@@ -3480,7 +3480,7 @@ export default class binance extends Exchange {
         }
         const fetchMargins = this.safeBool (this.options, 'fetchMargins', false);
         for (let i = 0; i < fetchMarkets.length; i++) {
-            const marketType = this.safeString (fetchMarkets, i);
+            const marketType = this.safeString (fetchMarkets, i, '');
             if (marketType === 'spot') {
                 promisesRaw.push (this.publicGetExchangeInfo (params));
                 if ((fetchMargins) && this.checkRequiredCredentials (false) && (!isDemoEnv)) {

@@ -605,6 +605,7 @@ export default class kalshi extends Exchange {
         const outcomes: any[] = [];
         let resolvedOutcome: Str = undefined;
         const resultText: string = this.safeStringLower (raw, 'result', '');
+        const tickerStr = this.safeString (raw, 'ticker', '');
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
             const label = outcomeLabels[oi];
             const outcomeHandle = this.slugToOutcomeSymbol (eventTicker, subtitleOrTicker, label);
@@ -625,7 +626,7 @@ export default class kalshi extends Exchange {
             if (oi > 0) {
                 outcomeSuffix = '-NO';
             }
-            const outcomeId = ticker + outcomeSuffix;
+            const outcomeId = tickerStr + outcomeSuffix;
             outcomes.push ({
                 'id': outcomeId,
                 'outcomeId': outcomeId,

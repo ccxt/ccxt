@@ -311,7 +311,7 @@ export default class bitbns extends Exchange {
             // INR markets don't need a _INR prefix
             let uppercaseId: Str = baseId;
             if (usdt) {
-                uppercaseId = (baseId + '_' + quoteId);
+                uppercaseId = (baseId + '_USDT');
             }
             result.push ({
                 'id': id,

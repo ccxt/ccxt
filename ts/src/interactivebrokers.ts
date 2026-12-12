@@ -3490,7 +3490,7 @@ export default class interactivebrokers extends Exchange {
                 //
                 //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
                 //
-                const text = this.safeString (current, 'text');
+                const text = this.safeString (current, 'text', '');
                 throw new InvalidOrder (errorPrefix + 'rejected: ' + text);
             }
             const first = this.safeDict (current, 0, {});

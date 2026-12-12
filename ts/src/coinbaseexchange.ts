@@ -2276,7 +2276,7 @@ export default class coinbaseexchange extends Exchange {
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 400) || (code === 404)) {
             if (body.startsWith ('{')) {
-                const message = this.safeString (response, 'message');
+                const message = this.safeString (response, 'message', '');
                 const feedback = this.id + ' ' + message;
                 this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
                 this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);

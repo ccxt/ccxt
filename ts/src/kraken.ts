@@ -933,7 +933,7 @@ export default class kraken extends Exchange {
             // if ID contains .M, .S or .F, then it can't contain X or Z prefix. in such case, ID equals to ALTNAME
             const parts = currencyId.split ('.');
             const firstPart = this.safeString (parts, 0);
-            const secondPart = this.safeString (parts, 1);
+            const secondPart = this.safeString (parts, 1, '');
             return super.safeCurrencyCode (firstPart, currency) + '.' + secondPart;
         }
         return super.safeCurrencyCode (currencyId, currency);
