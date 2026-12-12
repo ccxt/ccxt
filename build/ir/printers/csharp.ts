@@ -542,7 +542,7 @@ function unwrapTaskType(csType: string): string {
     return m ? m[1] : csType;
 }
 
-function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: boolean; rawTypeName?: string }): string {
+function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: boolean; rawTypeName?: string; isWs?: boolean }): string {
     const nullableValue = opts?.nullableValue ?? false;
     switch (t.kind) {
     case 'string':
@@ -592,7 +592,10 @@ function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: b
     }
     case 'class': {
         if (t.name === 'Client') return 'WebSocketClient';
-        if (t.name === 'OrderBook' || t.name === 'IOrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
+        if (t.name === 'OrderBook') {
+            return opts?.isWs ? 'ccxt.pro.IOrderBook' : 'ccxt.OrderBook';
+        }
+        if (t.name === 'IOrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
             return 'ccxt.pro.IOrderBook';
         }
         if (t.name === 'OrderBookSide' || t.name === 'IOrderBookSide') {
@@ -606,7 +609,7 @@ function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: b
         return 'object';
     }
     case 'promise': {
-        const innerCs = irTypeToCSharp(t.inner, { nullableValue: true });
+        const innerCs = irTypeToCSharp(t.inner, { nullableValue: true, isWs: opts?.isWs });
         return innerCs === 'void' ? 'Task' : `Task<${innerCs}>`;
     }
     case 'union': {
@@ -711,6 +714,10 @@ export class CSharpPrinter implements IRPrinter {
         return `${prefix}${this.tempCounter}`;
     }
 
+    private irType(t: IRType, opts?: { nullableValue?: boolean; asParam?: boolean; rawTypeName?: string }): string {
+        return irTypeToCSharp(t, { ...opts, isWs: this.isWs });
+    }
+
     private resolveMethodSignature(m: IRMethod): {
         csName: string;
         returnCs: string;
@@ -730,7 +737,7 @@ export class CSharpPrinter implements IRPrinter {
                     paramDefaults.push(pc.defaultVal);
                 } else {
                     const p = m.params[i];
-                    const pt = irTypeToCSharp(p.type, { asParam: true, nullableValue: p.isOptional || p.defaultValue !== undefined, rawTypeName: p.rawTypeName });
+                    const pt = this.irType(p.type, { asParam: true, nullableValue: p.isOptional || p.defaultValue !== undefined, rawTypeName: p.rawTypeName });
                     paramTypes.push(pt);
                     paramDefaults.push(p.isOptional || p.defaultValue !== undefined ? 'null' : undefined);
                 }
@@ -750,7 +757,7 @@ export class CSharpPrinter implements IRPrinter {
         const paramDefaults: Array<string | undefined> = [];
         for (const p of m.params) {
             const isOpt = p.isOptional || p.defaultValue !== undefined;
-            let pt = irTypeToCSharp(p.type, { asParam: true, nullableValue: isOpt, rawTypeName: p.rawTypeName });
+            let pt = this.irType(p.type, { asParam: true, nullableValue: isOpt, rawTypeName: p.rawTypeName });
             // If a default value is null/undefined or a non-compile-time constant (like {}), use nullable/reference default = null
             let defVal: string | undefined;
             if (isOpt) {
@@ -784,7 +791,7 @@ export class CSharpPrinter implements IRPrinter {
         if (isAsync && retType.kind === 'promise') {
             retType = retType.inner;
         }
-        let innerCs = irTypeToCSharp(retType, { nullableValue: true, rawTypeName: m.rawReturnTypeName });
+        let innerCs = this.irType(retType, { nullableValue: true, rawTypeName: m.rawReturnTypeName });
         // Preserve exact struct returns for own helpers returning Ticker / Order / Trade / Balances
         if (m.rawReturnTypeName === 'Balances' || (retType.kind === 'struct' && retType.name === 'Balances')) {
             innerCs = 'Dictionary<string, object>';
@@ -861,7 +868,7 @@ export class CSharpPrinter implements IRPrinter {
 
         // Class properties (if any)
         for (const prop of cls.properties) {
-            const propType = irTypeToCSharp(prop.type, { nullableValue: true, rawTypeName: prop.rawTypeName });
+            const propType = this.irType(prop.type, { nullableValue: true, rawTypeName: prop.rawTypeName });
             const init = prop.initializer ? ` = ${this.printExpr(prop.initializer, propType)}` : '';
             lines.push(`${this.indentUnit}public ${propType} ${csharpIdent(prop.name)}${init};`);
         }
@@ -1016,7 +1023,7 @@ export class CSharpPrinter implements IRPrinter {
         case 'varDecl': {
             const csName = csharpIdent(stmt.name);
             if (stmt.init === undefined || stmt.init.kind === 'nullLit') {
-                let declType = irTypeToCSharp(stmt.varType, { nullableValue: true, asParam: true, rawTypeName: stmt.rawTypeName });
+                let declType = this.irType(stmt.varType, { nullableValue: true, asParam: true, rawTypeName: stmt.rawTypeName });
                 if (isStructCsType(declType)) {
                     declType = 'object';
                 }
@@ -1092,7 +1099,7 @@ export class CSharpPrinter implements IRPrinter {
                         const coerced = this.coerceRaw(itemExpr, elemSrcType, existingType);
                         lines.push(`${ind}${csName} = ${coerced};`);
                     } else {
-                        let declType = irTypeToCSharp(tgt.type, { nullableValue: true, asParam: true });
+                        let declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
                         if (elemSrcType !== 'object' && declType === 'object') {
                             declType = elemSrcType;
                         }
@@ -1114,7 +1121,7 @@ export class CSharpPrinter implements IRPrinter {
                         const coerced = this.coerceRaw(itemExpr, 'object', existingType);
                         lines.push(`${ind}${csName} = ${coerced};`);
                     } else {
-                        const declType = irTypeToCSharp(tgt.type, { nullableValue: true, asParam: true });
+                        const declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
                         const coerced = this.coerceRaw(itemExpr, 'object', declType);
                         this.defineVar(csName, declType);
                         lines.push(`${ind}${declType} ${csName} = ${coerced};`);
@@ -1136,7 +1143,7 @@ export class CSharpPrinter implements IRPrinter {
                     const coerced = this.coerceRaw(itemExpr, 'object', existingType);
                     lines.push(`${ind}${csName} = ${coerced};`);
                 } else {
-                    const declType = irTypeToCSharp(tgt.type, { nullableValue: true, asParam: true });
+                    const declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
                     const coerced = this.coerceRaw(itemExpr, 'object', declType);
                     this.defineVar(csName, declType);
                     lines.push(`${ind}${declType} ${csName} = ${coerced};`);
@@ -1262,7 +1269,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'forOf': {
             const v = csharpIdent(stmt.varName);
-            const vType = irTypeToCSharp(stmt.varType, { nullableValue: true });
+            const vType = this.irType(stmt.varType, { nullableValue: true });
             const iterCode = this.coerceExpr(stmt.iterable, 'IList<object>');
             this.pushScope();
             this.defineVar(v, vType === 'object' ? 'object' : vType);
@@ -1925,7 +1932,7 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.targetType.kind === 'struct' && (srcT === `ccxt.${expr.targetType.name}` || srcT === expr.targetType.name)) {
                 return this.printExpr(expr.expr);
             }
-            if (expr.targetType.kind === 'struct' && isDictCsType(srcT) && irTypeToCSharp(expr.targetType, { nullableValue: true }) === 'IDictionary<string, object>') {
+            if (expr.targetType.kind === 'struct' && isDictCsType(srcT) && this.irType(expr.targetType, { nullableValue: true }) === 'IDictionary<string, object>') {
                 return this.printExpr(expr.expr);
             }
             if (expr.targetType.kind === 'dict' && (srcT === 'IDictionary<string, object>' || srcT === 'Dictionary<string, object>')) {
@@ -1934,7 +1941,7 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.targetType.kind === 'dict' && expr.targetType.value.kind === 'struct' && expr.targetType.value.name === 'Balance') {
                 return this.printExpr(expr.expr);
             }
-            const targetT = irTypeToCSharp(expr.targetType, { nullableValue: true });
+            const targetT = this.irType(expr.targetType, { nullableValue: true });
             return this.coerceExpr(expr.expr, targetT, srcT);
         }
         case 'paren':
@@ -1946,7 +1953,7 @@ export class CSharpPrinter implements IRPrinter {
                 const bodyLines: string[] = [];
                 this.pushScope();
                 for (const p of expr.params) {
-                    this.defineVar(csharpIdent(p.name), irTypeToCSharp(p.type, { nullableValue: true }));
+                    this.defineVar(csharpIdent(p.name), this.irType(p.type, { nullableValue: true }));
                 }
                 for (const s of expr.body) {
                     this.printStmt(s, 0, bodyLines);
@@ -2564,14 +2571,14 @@ export class CSharpPrinter implements IRPrinter {
             if (fromScope !== undefined) {
                 return fromScope;
             }
-            return irTypeToCSharp(expr.type, { nullableValue: true });
+            return this.irType(expr.type, { nullableValue: true });
         }
         case 'thisRef':
             return this.className || 'Exchange';
         case 'propGet': {
             if (expr.target.kind === 'thisRef') {
                 if (expr.isMethodRef) return 'Delegate';
-                return THIS_FIELD_CS_TYPES[expr.prop] ?? irTypeToCSharp(expr.type, { nullableValue: true });
+                return THIS_FIELD_CS_TYPES[expr.prop] ?? this.irType(expr.type, { nullableValue: true });
             }
             const tgtT = this.inferExprCsType(expr.target);
             if (tgtT === 'WebSocketClient') {
@@ -2584,7 +2591,7 @@ export class CSharpPrinter implements IRPrinter {
                 return 'object';
             }
             if (tgtT === 'Exception' && expr.prop === 'message') return 'string';
-            return irTypeToCSharp(expr.type, { nullableValue: true });
+            return this.irType(expr.type, { nullableValue: true });
         }
         case 'propSet':
             return this.inferExprCsType(expr.value);
@@ -2704,19 +2711,19 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.method === 'getLimit' && recvT.includes('ArrayCache')) return 'Int64?';
             if (expr.method === 'reduce' && recvT === 'Precise') return 'Precise';
             if (expr.method === 'toString' && recvT === 'Precise') return 'string';
-            return irTypeToCSharp(expr.type, { nullableValue: true });
+            return this.irType(expr.type, { nullableValue: true });
         }
         case 'superCall': {
             const baseContract = BASE_METHOD_CONTRACTS[expr.method];
             if (baseContract !== undefined) return baseContract.returnType;
-            return BASE_METHOD_CS_RETURN[expr.method] ?? irTypeToCSharp(expr.type, { nullableValue: true });
+            return BASE_METHOD_CS_RETURN[expr.method] ?? this.irType(expr.type, { nullableValue: true });
         }
         case 'staticCall': {
             if (expr.className === 'Precise') return 'string';
-            return irTypeToCSharp(expr.type, { nullableValue: true });
+            return this.irType(expr.type, { nullableValue: true });
         }
         case 'funcCall':
-            return irTypeToCSharp(expr.type, { nullableValue: true });
+            return this.irType(expr.type, { nullableValue: true });
         case 'newExpr': {
             const cls = expr.className;
             if (cls === 'ArrayCache' || cls === 'ArrayCacheByTimestamp' || cls === 'ArrayCacheBySymbolById' || cls === 'ArrayCacheBySymbolBySide') {
@@ -2752,13 +2759,13 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.targetType.kind === 'struct' && (srcT === `ccxt.${expr.targetType.name}` || srcT === expr.targetType.name)) {
                 return srcT;
             }
-            if (expr.targetType.kind === 'struct' && isDictCsType(srcT) && irTypeToCSharp(expr.targetType, { nullableValue: true }) === 'IDictionary<string, object>') {
+            if (expr.targetType.kind === 'struct' && isDictCsType(srcT) && this.irType(expr.targetType, { nullableValue: true }) === 'IDictionary<string, object>') {
                 return srcT;
             }
             if (expr.targetType.kind === 'dict' && isDictCsType(srcT)) {
                 return srcT;
             }
-            return irTypeToCSharp(expr.targetType, { nullableValue: true });
+            return this.irType(expr.targetType, { nullableValue: true });
         }
         case 'paren':
             return this.inferExprCsType(expr.expr);
@@ -2784,7 +2791,7 @@ export class CSharpPrinter implements IRPrinter {
             return initCsType;
         }
         // Mutable `let` variables that may be assigned null or other numeric types: use nullable value type
-        const fromIr = irTypeToCSharp(varType, { nullableValue: !isConst || isNullableType(varType), rawTypeName });
+        const fromIr = this.irType(varType, { nullableValue: !isConst || isNullableType(varType), rawTypeName });
         if (!isConst) {
             if (fromIr === 'Int64' && (initCsType === 'Int64?' || isNullableType(varType))) return 'Int64?';
             if (fromIr === 'double' && (initCsType === 'double?' || isNullableType(varType))) return 'double?';
