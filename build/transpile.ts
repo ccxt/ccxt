@@ -10,7 +10,6 @@ import { promisify } from 'util'
 import errors from "../ts/src/base/errors.js"
 import { unCamelCase } from "../ts/src/base/functions.js"
 import Exchange from '../ts/src/base/Exchange.js'
-import PredictionExchange from '../ts/src/base/PredictionExchange.js'
 import { basename, join, resolve } from 'path'
 import { createFolderRecursively, replaceInFile, overwriteFile, writeFile, checkCreateFolder } from './fsLocal.js'
 import errorHierarchy from '../ts/src/base/errorHierarchy.js'
@@ -232,71 +231,6 @@ class Transpiler {
     // true while transpiling the prediction-market exchanges (ts/src/prediction/),
     // which live in their own namespace/subfolder in every language
     isPrediction = false;
-    // Awaiting async-PHP methods are always emitted as a hybrid pair instead of one method
-    // whose whole body sits inside `Async\async(function () use (...) { ... })()`:
-    //
-    //     public function fetch_time($params = array()): PromiseInterface {
-    //         return Async\async(self::do_fetch_time(...))($params);
-    //     }
-    //     private function do_fetch_time($params) {
-    //         $response = Async\await($this->publicGetTime($params));
-    //         ...
-    //     }
-    //
-    // Naming: `do_<method>` + `private` (not `_impl` / leading underscore). PSR-12 forbids
-    // underscore prefixes as a visibility marker; CCXT PHP is snake_case; `do_*` is the
-    // usual "public facade, do the work" helper shape in PHP frameworks. `private` keeps
-    // the body non-overridable; the phpInnerAsyncLayerMethods collapse targets are `protected`
-    // instead, because a subclass body calls them directly.
-    //
-    // Async\async() stays on the public edge, so public signatures still return
-    // PromiseInterface and Promise\all() still overlaps; only the closure, its `use (...)`
-    // capture list and one indentation level go away. `self::` (not `$this->`) is required:
-    // a subclass override that does `Async\await(parent::fetch_time($params))` would
-    // otherwise late-bind straight back into its own do_* body and recurse forever.
-    //
-    // set by transpileJavaScriptToPHP() whenever it leaves an awaiting body flat; read back
-    // immediately by transpileJavaScriptToPythonAndPHP() so the caller splits exactly the
-    // same set of methods that previously got a nested closure
-    phpAsyncBodyWasFlattened = false;
-
-    baseMethodsList!: any[];
-
-    defineImplicitMethodsList () {
-        // use PredictionExchange (extends Exchange) so the prediction base methods
-        // (checkEvents, safeOutcome, safePredictionOrder, ...) are recognised and their calls
-        // get snake_cased in prediction exchange files, instead of being treated as implicit-api
-        const exchange: any = new PredictionExchange();
-        let all = Object.getOwnPropertyNames(exchange);
-        let proto = Object.getPrototypeOf(exchange);
-        while (proto && proto !== Object.prototype) {
-            all = all.concat (Object.getOwnPropertyNames(proto));
-            proto = Object.getPrototypeOf(proto);
-        }
-        this.baseMethodsList = [ ... all.filter(m => 'function' === typeof exchange[m])];
-    }
-
-    trimmedUnCamelCase(word: string) {
-        if (!this.baseMethodsList) {
-            this.defineImplicitMethodsList ();
-        }
-        // we only need base methods
-        let found = false;
-        for (const methodName of this.baseMethodsList) {
-            if (word.toLowerCase ().replace(' ','') === 'this.' + methodName.toLowerCase () + '(') {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            return word;
-        }
-        // remove JS space between method name and (
-        word = word.replace ('(', '').replace (' ', '');
-        // unCamelCase needs to have an input of plain word, so, remove and re-add the parentheses
-        const uncameled = unCamelCase (word) + '(';
-        return uncameled;
-    }
 
     getPreTranspilationRegexes () {
         // here are regexes for common language functions, which might have uniform behavior across all other langs, except JS. so, we apply JS-specific modification, during pre-transpilation process
@@ -304,293 +238,6 @@ class Transpiler {
         return [
             [ /exchange.jsonStringifyWithNull/g, 'JSON.stringify' ],
         ];
-    }
-
-    getCommonRegexes (): any[] {
-
-        return [
-            [ /(?<!assert|equals|verify)(\s\(?)(rsa|ecdsa|eddsa|jwt|totp|inflate)\s/g, '$1this.$2' ],
-            [ /errorHierarchy/g, 'error_hierarchy'],
-            [ /\.featuresGenerator/g, '.features_generator'],
-            [ /\.featuresMapper/g, '.features_mapper'],
-            [ /\.safeValue2/g, '.safe_value_2'],
-            [ /\.safeInteger2/g, '.safe_integer_2'],
-            [ /\.safeString2/g, '.safe_string_2'],
-            [ /safeString \(/g, 'safe_string('],
-            [ /safeInteger \(/g, 'safe_integer('],
-            [ /inArray \(/g, 'in_array('],
-            [ /\.safeFloat2/g, '.safe_float_2'],
-            [ /\.safeDict2/g, '.safe_dict_2'],
-            [ /\.safeList2/g, '.safe_list_2'],
-            [ /\.safeIntegerProduct2/g, '.safe_integer_product_2'],
-            [ /\.safeNumberOmitZero/g, '.safe_number_omit_zero'],
-            [ /\.exceptionMessage/g, '.exception_message'],
-            [ /\.fetchOHLCVS/g, '.fetch_ohlcvs'],
-            [ /\.fetchOHLCVWs/g, '.fetch_ohlcvws'],
-            [ /\.parseOHLCVS/g, '.parse_ohlcvs'],
-            [ /\.buildOHLCVC/g, '.build_ohlcvc'],
-            [ /\.intToBase16/g, '.int_to_base16'],
-            [ /\.parseDate/g, '.parse_date'],
-            [ /\.urlencodeBase64/g, '.urlencode_base64'],
-            [ /\.parseOrderStatusByType /g, '.parse_order_status_by_type'],
-            [ /\.parseOrderStatus /g, '.parse_order_status'],
-            [ /\.handleTriggerPrices /g, '.handle_trigger_prices'],
-            [ /\.customParseBidAsk /g, '.custom_parse_bid_ask'],
-            [ /\.customParseOrderBook /g, '.custom_parse_order_book'],
-            [ /\.createOrderRequest /g, '.create_order_request'],
-            [ /\.editOrderRequest /g, '.edit_order_request'],
-            [ /\.cancelOrderRequest /g, '.cancel_order_request'],
-            [ /\.createAuthToken /g, '.create_auth_token'],
-            [ /\.parsePositionRisk /g, '.parse_position_risk'],
-            [ /\.parseTimeInForce /g, '.parse_time_in_force'],
-            [ /\.parseTradingFees /g, '.parse_trading_fees'],
-            [ /\.describeData /g, '.describe_data'],
-            [ /\.removeRepeatedElementsFromArray/g, '.remove_repeated_elements_from_array'],
-            [ /\.prioritizedNetworkAliases /g, '.prioritized_network_aliases'],
-            [ /\.initThrottler /g, '.init_throttler'],
-            [ /\.randNumber /g, '.rand_number'],
-            [ /\'use strict\';?\s+/g, '' ],
-            [ /\.call\s*\(this, /g, '(' ],
-            [ /this\.[a-zA-Z0-9_]+ \(/g, this.trimmedUnCamelCase.bind(this) ],
-            [ /super\.[a-zA-Z0-9_]+ \(/g, this.trimmedUnCamelCase.bind(this) ],
-            [ /\ssha(1|256|384|512)([,)])/g, ' \'sha$1\'$2'], // from js imports to this
-            [ /\s(md5|secp256k1|ed25519|keccak)([,)])/g, ' \'$1\'$2'], // from js imports to this
-
-        ].concat(this.getTypescriptRemovalRegexes())
-    }
-
-    getPythonRegexes () {
-
-        return [
-            // dict transpilation should be done at first
-            [ /[\(]typeof ([^\s\)]+) === 'object'[\)] && !Array\.isArray \(\1\)/g, 'isinstance($1, dict)' ],
-            [ /Array\.isArray\s*\(([^\)]+)\)/g, 'isinstance($1, list)' ],
-            [ /Number\.isInteger\s*\(([^\)]+)\)/g, 'isinstance($1, int)' ],
-            [ /([^\(\s]+)\s+instanceof\s+String/g, 'isinstance($1, str)' ],
-            [ /([^\(\s]+)\s+instanceof\s+([^\)\s]+)/g, 'isinstance($1, $2)' ],
-
-            // convert javascript primitive types to python ones
-            [ /(^\s+(?:let|const|var)\s+\w+:\s+)string/mg, '$1str' ],
-            [ /(^\s+(?:let|const|var)\s+\w+:\s+)Dict/mg, '$1dict' ], // remove from now
-            // [ /(^\s+(?:let|const|var)\s+\w+:\s+)Int/mg, '$1int' ], // remove from now
-            // [ /(^\s+(?:let|const|var)\s+\w+:\s+)Number/mg, '$1float' ], // remove from now
-            [ /(^\s+(?:let|const|var)\s+\w+:\s+)any/mg, '$1Any' ], // remove from now
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'undefined\'/g, '$1[$2] is None' ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'undefined\'/g, '$1[$2] is not None' ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'undefined\'/g, '$1 is None' ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'undefined\'/g, '$1 is not None' ],
-            [ /typeof\s+(.+?)\s+\=\=\=?\s+\'undefined\'/g, '$1 is None' ],
-            [ /typeof\s+(.+?)\s+\!\=\=?\s+\'undefined\'/g, '$1 is not None' ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'number\'/g, "isinstance($1[$2], numbers.Real)" ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'number\'/g, "(not isinstance($1[$2], numbers.Real))" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'number\'/g, "isinstance($1, numbers.Real)" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'boolean\'/g, "isinstance($1, bool)" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'number\'/g, "(not isinstance($1, numbers.Real))" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'boolean\'/g, "(not isinstance($1, bool))" ],
-
-            [ /([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+undefined/g, '$1[$2] is None' ],
-            [ /([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+undefined/g, '$1[$2] is not None' ],
-            [ /([^\s]+)\s+\=\=\=?\s+undefined/g, '$1 is None' ],
-            [ /([^\s]+)\s+\!\=\=?\s+undefined/g, '$1 is not None' ],
-            [ /(.+?)\s+\=\=\=?\s+undefined/g, '$1 is None' ],
-            [ /(.+?)\s+\!\=\=?\s+undefined/g, '$1 is not None' ],
-
-            // same shapes as the `undefined` rules above, but for JS `null`;
-            // these must run before the blanket `null` -> `None` rule further below,
-            // otherwise they would emit `x == None` / `x != None` (PEP8 E711)
-            [ /([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+null/g, '$1[$2] is None' ],
-            [ /([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+null/g, '$1[$2] is not None' ],
-            [ /([^\s]+)\s+\=\=\=?\s+null/g, '$1 is None' ],
-            [ /([^\s]+)\s+\!\=\=?\s+null/g, '$1 is not None' ],
-            [ /(.+?)\s+\=\=\=?\s+null/g, '$1 is None' ],
-            [ /(.+?)\s+\!\=\=?\s+null/g, '$1 is not None' ],
-            //
-            // too broad, have to rewrite these cause they don't work
-            //
-            // [ /([^\s]+)\s+\=\=\=?\s+true/g, 'isinstance($1, bool) and ($1 is True)' ],
-            // [ /([^\s]+)\s+\!\=\=?\s+true/g, 'isinstance($1, bool) and ($1 is not True)' ],
-            // [ /([^\s]+)\s+\=\=\=?\s+false/g, 'isinstance($1, bool) and ($1 is False)' ],
-            // [ /([^\s]+)\s+\!\=\=?\s+false/g, 'isinstance($1, bool) and ($1 is not False)' ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'string\'/g, 'isinstance($1[$2], str)' ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'string\'/g, 'not isinstance($1[$2], str)' ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'string\'/g, 'isinstance($1, str)' ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'string\'/g, 'not isinstance($1, str)' ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'object\'/g, 'isinstance($1[$2], dict)' ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'object\'/g, 'not isinstance($1[$2], dict)' ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'object\'/g, 'isinstance($1, dict)' ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'object\'/g, 'not isinstance($1, dict)' ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'function\'/g, 'callable($1)' ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'function\'/g, 'not callable($1)' ],
-
-            [ /undefined/g, 'None' ],
-            [ /\=\=\=?/g, '==' ],
-            [ /\!\=\=?/g, '!=' ],
-            [ /this\.stringToBinary\s*\((.*)\)/g, '$1' ],
-            [ /\.shift\s*\(\)/g, '.pop(0)' ],
-            // beware of .reverse() in python, because opposed to JS, python does in-place, so 
-            // only cases like `x = x.reverse ()` should be transpiled, which will resul as 
-            // `x.reverse()` in python. otherwise, if transpiling `x = y.reverse()`, then the
-            // left side `x = `will be removed and only `y.reverse()` will end up in python
-            [ /\s+(\w+)\s\=\s(.*?)\.reverse\s\(/g, '$2.reverse(' ], 
-            [ /Number\.MAX_SAFE_INTEGER/g, 'float(\'inf\')'],
-            [ /function\s*(\w+\s*\([^)]+\))\s*{/g, 'def $1:'],
-            // [ /\.replaceAll\s*\(([^)]+)\)/g, '.replace($1)' ], // still not a part of the standard
-            [ /replaceAll\s*/g, 'replace'],
-            [ /assert\s*\((.+)\);/g, 'assert $1'],
-            [ /Promise\.all\s*\(([^\)]+)\)/g, 'asyncio.gather(*$1)' ],
-            [ /Precise\.stringAdd\s/g, 'Precise.string_add' ],
-            [ /Precise\.stringMul\s/g, 'Precise.string_mul' ],
-            [ /Precise\.stringDiv\s/g, 'Precise.string_div' ],
-            [ /Precise\.stringSub\s/g, 'Precise.string_sub' ],
-            [ /Precise\.stringAbs\s/g, 'Precise.string_abs' ],
-            [ /Precise\.stringNeg\s/g, 'Precise.string_neg' ],
-            [ /Precise\.stringMod\s/g, 'Precise.string_mod' ],
-            [ /Precise\.stringEquals\s/g, 'Precise.string_equals' ],
-            [ /Precise\.stringEq\s/g, 'Precise.string_eq' ],
-            [ /Precise\.stringMin\s/g, 'Precise.string_min' ],
-            [ /Precise\.stringMax\s/g, 'Precise.string_max' ],
-            [ /Precise\.stringGt\s/g, 'Precise.string_gt' ],
-            [ /Precise\.stringGe\s/g, 'Precise.string_ge' ],
-            [ /Precise\.stringLt\s/g, 'Precise.string_lt' ],
-            [ /Precise\.stringLe\s/g, 'Precise.string_le' ],
-            [ /Precise\.stringOr\s/g, 'Precise.string_or' ],
-            [ /\.padEnd\s/g, '.ljust'],
-            [ /\.padStart\s/g, '.rjust' ],
-
-            // [ /this\.urlencode\s/g, '_urlencode.urlencode ' ], // use self.urlencode instead
-            [ /([a-zA-Z0-9_]+) in this(:?[^.])/g, 'hasattr(self, $1)$2' ],
-            // [ /this\[[a-zA-Z0-9_]+\]/g, 'getattr(self, $1)' ],
-            [ /this\[([a-zA-Z0-9_]+)\] = (.*?);/g, 'setattr(self, $1, $2)' ],
-            [ /this\./g, 'self.' ],
-            [ /([^a-zA-Z\'])this([^a-zA-Z])/g, '$1self$2' ],
-            // a skipped destructure slot (`const [ , x ] = ..`) binds `_` in Python
-            [ /(?:let|const|var)\s\[[^\]\n]*\]/g, (m: string) => m.replace (/\[\s*,/, '[ _,').replace (/,\s*(?=,)/g, ', _') ],
-            // single-slot tuple destructure `const [ x ] = self.f (...)` / `[ x ] = await this.f (...)`: the generic
-            // rule below drops the brackets and binds the whole tuple to x, so pick slot 0 explicitly.
-            // only declarations or a bare statement-start `[ x ] =` (never `obj[k] = v`) and only method-call right sides
-            [ /(^|[^a-zA-Z0-9_$\]\)])((?:let|const|var)\s+)\[\s*(\w+)\s*\]\s*=\s*await\s+(self\.\w+\s*\([^;]*\))\s*;/g, '$1$2$3 = (await $4)[0];' ],
-            [ /(^|[^a-zA-Z0-9_$\]\)])((?:let|const|var)\s+)\[\s*(\w+)\s*\]\s*=\s*(self\.\w+\s*\([^;]*\))\s*;/g, '$1$2$3 = $4[0];' ],
-            [ /^(\s*)\[\s*(\w+)\s*\]\s*=\s*await\s+(self\.\w+\s*\([^;]*\))\s*;/gm, '$1$2 = (await $3)[0];' ],
-            [ /^(\s*)\[\s*(\w+)\s*\]\s*=\s*(self\.\w+\s*\([^;]*\))\s*;/gm, '$1$2 = $3[0];' ],
-            [ /\[\s*([^\]]+)\s\]\s=/g, '$1 =' ],
-            [ /((?:let|const|var) \w+\: )([0-9a-zA-Z]+)\[\]\[\]/g, '$1list[list[$2]]' ],  // typed variables with double list type (must precede the single-list rule)
-            [ /((?:let|const|var) \w+\: )([0-9a-zA-Z]+)\[\]/g, '$1list[$2]' ],  // typed variable with list type
-            [ /(^|[^a-zA-Z0-9_])(?:let|const|var)\s\[\s*([^\]]+)\s\]/g, '$1$2' ],
-            [ /(^|[^a-zA-Z0-9_])(?:let|const|var)\s\{\s*([^\}]+)\s\}\s\=\s([^\;]+)/g, '$1$2 = (lambda $2: ($2))(**$3)' ],
-            [ /(^|[^a-zA-Z0-9_])(?:let|const|var)\s/g, '$1' ],
-            // every `Object.keys (x).length` must become `len(x)` — including the bare
-            // form assigned to a variable and later compared (`queryLength > 0`),
-            // otherwise the emitted code compares a dict to an int at runtime
-            [ /Object\.keys\s*\((.*)\)\.length/g, 'len($1)' ],
-            [ /Object\.keys\s*\((.*)\)/g, 'list($1.keys())' ],
-            [ /Object\.values\s*\((.*)\)/g, 'list($1.values())' ],
-            [ /\[([^\]]+)\]\.join\s*\(([^\)]+)\)/g, "$2.join([$1])" ],
-            [ /hash\s*\(([^,]+)\, \'(sha[0-9])\'/g, "hash($1, '$2'" ],
-            [ /hmac\s*\(([^,]+)\, ([^,]+)\, \'(md5)\'/g, 'hmac($1, $2, hashlib.$3' ],
-            [ /hmac\s*\(([^,]+)\, ([^,]+)\, \'(sha[0-9]+)\'/g, 'hmac($1, $2, hashlib.$3' ],
-            [ /throw new ([\S]+) \((.*)\)/g, 'raise $1($2)'],
-            [ /throw ([\S]+)/g, 'raise $1'],
-            // python has no `new`; strip it from any remaining constructor call (e.g. client.reject (new ExchangeError (...)))
-            [ /(?<![.\w])new ([A-Z][A-Za-z0-9_]*) \(/g, '$1 (' ],
-            [ /try {/g, 'try:'],
-            [ /\}\s+catch \(([\S]+)\) {/g, 'except Exception as $1:'],
-            [ /([\s\(])extend(\s)/g, '$1self.extend$2' ],
-            [ /\} else if/g, 'elif' ],
-            [ /else if/g, 'elif' ],
-            [ /if\s+\((.*)\)\s+\{/g, 'if $1:' ],
-            [ /if\s+\((.*)\)\s*[\n]/g, "if $1:\n" ],
-            [ /\}\s*else\s*\{/g, 'else:' ],
-            [ /else\s*[\n]/g, "else:\n" ],
-            // `<=` is inclusive and range() stops before its end: print `end + 1`
-            [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+\<=\s*(\w+(?:\.(?!length\b)\w+)*)\s*\;[^\)]+\)\s*{/g, 'for $1 in range($2, $3 + 1):'],
-            [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+(?:\<=|\>=|<|>)\s*(.*)\.length\s*\;[^\)]+\)\s*{/g, 'for $1 in range($2, len($3)):'],
-            [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+(?:\<=|\>=|<|>)\s*(.*)\s*\;[^\)]+\)\s*{/g, 'for $1 in range($2, $3):'],
-            [ /\s\|\|\s/g, ' or ' ],
-            [ /\s\&\&\s/g, ' and ' ],
-            [ /(?<!['"])\!([^\s\='"])/g, 'not $1'],
-            [ /\.push\s*\(([\s\S]+?)\);/g, '.append($1);' ],
-            [ /^(\s*}\s*$)+/gm, '' ],
-            [ /\;(\s+?\/\/.+?)/g, '$1' ],
-            [ /\;$/gm, '' ],
-            [ /\.toUpperCase\s*/g, '.upper' ],
-            [ /\.toLowerCase\s*/g, '.lower' ],
-            [ /\.startsWith\s*/g, '.startswith' ],
-            [ /\.endsWith\s*/g, '.endswith' ],
-            [ /\.trim\s*/g, '.strip' ],
-            [ /(\b)String(\b)/g, '$1str$2'],
-            [ /JSON\.stringify\s*/g, 'json.dumps' ],
-            [ /JSON\.parse\s*/g, "json.loads" ],
-            // [ /([^\(\s]+)\.includes\s+\(([^\)]+)\)/g, '$2 in $1' ],
-            // [ /\'%([^\']+)\'\.sprintf\s*\(([^\)]+)\)/g, "'{:$1}'.format($2)" ],
-            [ /([^\s]+)\.toFixed\s*\(([0-9]+)\)/g, "format($1, '.$2f')" ],
-            [ /([^\s]+)\.toFixed\s*\(([^\)]+)\)/g, "format($1, '.' + str($2) + 'f')" ],
-            [ /parseFloat\s*/g, 'float'],
-            [ /parseInt\s*/g, 'int'],
-            [ /self\[([^\]+]+)\]/g, 'getattr(self, $1)' ],
-            [ /Math\.floor\s*\(([^\)]+)\)/g, 'int(math.floor($1))' ],
-            [ /Math\.abs\s*\(([^\)]+)\)/g, 'abs($1)' ],
-            [ /Math\.pow\s*\(([^\)]+)\)/g, 'math.pow($1)' ],
-            [ /Math\.round\s*\(([^\)]+)\)/g, 'int(round($1))' ],
-            [ /Math\.ceil\s*\(([^\)]+)\)/g, 'int(math.ceil($1))' ],
-            [ /Math\.log/g, 'math.log' ],
-            [ /([a-zA-Z0-9_\.]*\((?:[^()]|\([^()]*\))+\)|[^\s]+)\s+\?\s*([^\:]+)\s+\:\s*([^\n]+)/g, '$2 if $1 else $3'],
-            [ /([^\s]+)\.slice \(([^\,\)]+)\,\s?([^\)]+)\)/g, '$1[$2:$3]' ],
-            [ /([^\s]+)\.slice \(([^\)\:]+)\)/g, '$1[$2:]' ],
-            [ /([^\s(:]+)\.length/g, 'len($1)' ],
-            [ /(^|\s)\/\//g, '$1#' ],
-            [ /([^\n\s]) #/g, '$1  #' ],   // PEP8 E261
-            [ /\.indexOf/g, '.find'],
-            [ /(\s|\()true/g, '$1True'],
-            [ /(\s|\()false/g, '$1False'],
-            [ /([^\s]+\s*\(\))\.toString\s+\(\)/g, 'str($1)' ],
-            [ /([^\s]+)\.toString \(\)/g, 'str($1)' ],
-            [ /([^\s]+)\.join\s*\(\s*([^\)\[\]]+?)\s*\)/g, '$2.join($1)' ],
-            [ /Math\.(max|min)\s/g, '$1' ],
-            [ / = new /g, ' = ' ], // python does not have a 'new' keyword
-            [ /console\.log\s/g, 'print' ],
-            [ /process\.exit\s+/g, 'sys.exit' ],
-            [ /(while \(.*\)) {/, '$1\:' ], // While loops replace bracket with :
-            [ /([^:+=\/\*\s-]+) \(/g, '$1(' ], // PEP8 E225 remove whitespaces before left ( round bracket
-            [ /\sand\(/g, ' and (' ],
-            [ /\sor\(/g, ' or (' ],
-            [ /\snot\(/g, ' not (' ],
-            [ /\[ /g, '[' ],              // PEP8 E201 remove whitespaces after left [ square bracket
-            [ /\{ /g, '{' ],              // PEP8 E201 remove whitespaces after left { bracket
-            [ /(?<=[^\s#]) \]/g, ']' ],    // PEP8 E202 remove whitespaces before right ] square bracket
-            [ /(?<=[^\s#]) \}/g, '}' ],    // PEP8 E202 remove whitespaces before right } bracket
-            [ /([^a-z\_])(elif|if|or|else)\(/g, '$1$2 \(' ], // a correction for PEP8 E225 side-effect for compound and ternary conditionals
-            [ /\!\=\sTrue/g, 'is not True' ], // a correction for PEP8 E712, it likes "is not True", not "!= True"
-            [ /\=\=\sTrue/g, 'is True' ], // a correction for PEP8 E712, it likes "is True", not "== True"
-            [ /\!\=\sFalse/g, 'is not False' ], // a correction for PEP8 E712, it likes "is not False", not "!= False"
-            [ /\=\=\sFalse/g, 'is False' ], // a correction for PEP8 E712, it likes "is False", not "== False"
-            [ /\sdelete\s/g, ' del ' ],
-            [ /(?<!#.+)null/, 'None' ],
-            [ /.market_or_None/g, '.market_or_null'],
-            [ /\/\*\*/, '\"\"\"' ], // Doc strings
-            [ / \*\//, '\"\"\"' ], // Doc strings
-            [ /\[([^\[\]]*)\]\{@link (.*)\}/g, '`$1 <$2>`' ], // docstring item with link
-            [ /\s+\* @method/g, '' ], // docstring @method
-            [ /(\s+) \* @description (.*)/g, '$1$2' ], // docstring description
-            [ /\s+\* @name .*/g, '' ], // docstring @name
-            [ /(\s+)  \* @see( .*)/g, '$1$2' ], // docstring @see
-            [ /(\s+ \* @(param|returns) {[^}]*)string(\[\])?([^}]*}.*)/g, '$1str$3$4' ], // docstring type conversion
-            [ /(\s+ \* @(param|returns) {[^}]*)object(\[\])?([^}]*}.*)/g, '$1dict$3$4' ], // docstring type conversion
-            [ /(\s+) \* @returns ([^\{])/g, '$1:returns: $2' ], // docstring return
-            [ /(\s+) \* @returns \{(.+)\}/g, '$1:returns $2:' ], // docstring return
-            [ /(\s+ \* @param \{[\]\[\|a-zA-Z]+\} )([a-zA-Z0-9_-]+)\.([a-zA-Z0-9_-]+) (.*)/g, '$1$2[\'$3\'] $4' ], // docstring params.anything
-            [ /(\s+) \* @([a-z]+) \{([\]\[a-zA-Z\|]+)\} ([a-zA-Z0-9_\-\.\[\]\']+)/g, '$1:$2 $3 $4:' ], // docstring param
-        ]
-    }
-
-    getPython2Regexes () {
-        return [
-            [ /await\s+asyncio\.gather\(\*(.+)\)/g, '$1' ], // remove line entirely
-            [ /(\s)await(\s)/g, '$1' ]
-        ]
     }
 
     getPHPSyncRegexes () {
@@ -603,229 +250,6 @@ class Transpiler {
             // and a non greedy match for the calls not picked up by the previous regex
             [ /\\?\b(?:React\\)?Async\\await\((.+?)\);/gs, '$1;' ],
             [ /\byield(?: from)?\s+/g, '' ], // delete yield from
-        ]
-    }
-
-    getPHPRegexes () {
-        return [
-            //
-            // Curly-braces are used for both dictionaries in the code as well as for the url-imploded params.
-            // For example: https://github.com/ccxt/ccxt/wiki/Manual#implicit-api-methods
-            //
-            // There's a conflict between the curly braces that have to be converted from dictionaries to PHP-arrays and
-            // the curly braces used for url-imploded params that should not be touched.
-            //
-            // The transpiler takes all non-spaced strings in curly braces {likeThis} and converts them to ~likeThis~.
-            // That is done to avoid changing the curly braces into the array() in PHP.
-            // This way we protect the url-imploded params from being touched by the regexes that will follow.
-            // That conversion is done first-thing, at the very early stage of transpilation.
-            // The regexes are applied in the order they're listed, top-down.
-            //
-            // A dictionary in curly braces will never have those curly braces attached to the contents of the dictionary.
-            // There will always be a space like { 'a': b, 'c': d }.
-            // Hence, the remaining non-converted curly-brace dictionaries will have to be converted to arrays in PHP.
-            // That is done in the middle of the transpilation process.
-            //
-            // The last step is to convert those "saved embedded/imploded url-params substitutions" from ~likeThis~ back to {likeThis}.
-            // That is done at the very last regex steps.
-            // All of that is a workaround for PHP-arrays vs dictionaries vs url-imploded params in other langs.
-            //
-            [ /\{([\]\[\|a-zA-Z0-9_-]+?)\}/g, '~$1~' ], // resolve the "arrays vs url params" conflict (both are in {}-brackets)
-            [ /\[([^\]\[]*)\]\{(@link .*)\}/g, '~$2 $1~' ], // docstring item with link
-            [ /\s+\* @method/g, '' ], // docstring @method
-            [ /(\s+)\* @description (.*)/g, '$1\* $2' ], // docstring description
-            [ /\s+\* @name .*/g, '' ], // docstring @name
-            [ /(\s+)\* @returns/g, '$1\* @return' ], // docstring return
-            [ /\!Array\.isArray\s*\(([^\)]+)\)/g, "(gettype($1) !== 'array' || array_keys($1) !== array_keys(array_keys($1)))" ],
-            [ /Array\.isArray\s*\(([^\)]+)\)/g, "(gettype($1) === 'array' && array_keys($1) === array_keys(array_keys($1)))" ],
-            [ /Number\.isInteger\s*\(([^\)]+)\)/g, "is_int($1)" ],
-            [ /([^\(\s]+)\s+instanceof\s+String/g, 'is_string($1)' ],
-            // we want to remove type hinting variable lines
-            [ /^\s+(?:let|const|var)\s+\w+:\s+[^;=\n]+;[^\n]*\n/mg, '' ],
-            [ /(^|[^a-zA-Z0-9_])(let|const|var)(\s+\w+):\s+[^=;\n]+?(\s+=\s+\S)/g, '$1$2$3$4' ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'undefined\'/g, '$1[$2] === null' ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'undefined\'/g, '$1[$2] !== null' ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'undefined\'/g, '$1 === null' ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'undefined\'/g, '$1 !== null' ],
-            [ /typeof\s+(.+?)\s+\=\=\=?\s+\'undefined\'/g, '$1 === null' ],
-            [ /typeof\s+(.+?)\s+\!\=\=?\s+\'undefined\'/g, '$1 !== null' ],
-
-            [ /([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+undefined/g, '$1[$2] === null' ],
-            [ /([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+undefined/g, '$1[$2] !== null' ],
-            [ /([^\s]+)\s+\=\=\=?\s+undefined/g, '$1 === null' ],
-            [ /([^\s]+)\s+\!\=\=?\s+undefined/g, '$1 !== null' ],
-            [ /(.+?)\s+\=\=\=?\s+undefined/g, '$1 === null' ],
-            [ /(.+?)\s+\!\=\=?\s+undefined/g, '$1 !== null' ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'string\'/g, "gettype($1[$2]) === 'string'" ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'string\'/g, "gettype($1[$2]) !== 'string'" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'string\'/g, "gettype($1) === 'string'" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'string\'/g, "gettype($1) !== 'string'" ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'object\'/g, "gettype($1[$2]) === 'array'" ],
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'object\'/g, "gettype($1[$2]) !== 'array'" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'object\'/g, "gettype($1) === 'array'" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'object\'/g, "gettype($1) !== 'array'" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'function\'/g, "is_callable($1)" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'boolean\'/g, "is_bool($1)" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'function\'/g, "!is_callable($1)" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'boolean\'/g, "!is_bool($1)" ],
-
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\=\=\=?\s+\'number\'/g, "(is_float($1[$2]) || is_int($1[$2]))" ], // same as above but for number
-            [ /typeof\s+([^\s\[]+)(?:\s|\[(.+?)\])\s+\!\=\=?\s+\'number\'/g, "!(is_float($1[$2]) || is_int($1[$2]))" ],
-            [ /typeof\s+([^\s]+)\s+\=\=\=?\s+\'number\'/g, "(is_float($1) || is_int($1))" ],
-            [ /typeof\s+([^\s]+)\s+\!\=\=?\s+\'number\'/g, "!(is_float($1) || is_int($1))" ],
-
-            [ /undefined/g, 'null' ],
-            [ /\} else if/g, '} elseif' ],
-            [ /this\.stringToBinary\s*\((.*)\)/g, '$1' ],
-            [ /this\.string_to_base64/g, 'base64_encode' ],
-            [ /this\.binary_to_base16/g, 'bin2hex' ],
-            [ /this\.base64_to_binary/g, 'base64_decode' ],
-            [ /this\.base64_to_string/g, 'base64_decode' ],
-            [ /Promise\.all\s*\(([^\)]+)\)/g, 'Promise\\all($1)' ],
-            // deepExtend is commented for PHP because it does not overwrite linear arrays
-            // a proper \ccxt\Exchange::deep_extend() base method is implemented instead
-            // [ /this\.deepExtend\s/g, 'array_replace_recursive'],
-            [ /(\w+)\.shift\s*\(\)/g, 'array_shift($1)' ],
-            [ /(\w+)\.reverse\s*\(\)/g, 'array_reverse($1)' ], // see comment in python .reverse()
-            [ /(\w+)\.pop\s*\(\)/g, 'array_pop($1)' ],
-            [ /Number\.MAX_SAFE_INTEGER/g, 'PHP_INT_MAX' ],
-            [ /Precise\.stringAdd\s/g, 'Precise::string_add' ],
-            [ /Precise\.stringDiv\s/g, 'Precise::string_div' ],
-            [ /Precise\.stringMul\s/g, 'Precise::string_mul' ],
-            [ /Precise\.stringSub\s/g, 'Precise::string_sub' ],
-            [ /Precise\.stringAbs\s/g, 'Precise::string_abs' ],
-            [ /Precise\.stringNeg\s/g, 'Precise::string_neg' ],
-            [ /Precise\.stringMod\s/g, 'Precise::string_mod' ],
-            [ /Precise\.stringEquals\s/g, 'Precise::string_equals' ],
-            [ /Precise\.stringEq\s/g, 'Precise::string_eq' ],
-            [ /Precise\.stringMin\s/g, 'Precise::string_min' ],
-            [ /Precise\.stringMax\s/g, 'Precise::string_max' ],
-            [ /Precise\.stringGt\s/g, 'Precise::string_gt' ],
-            [ /Precise\.stringGe\s/g, 'Precise::string_ge' ],
-            [ /Precise\.stringLt\s/g, 'Precise::string_lt' ],
-            [ /Precise\.stringLe\s/g, 'Precise::string_le' ],
-            [ /Precise\.stringOr\s/g, 'Precise::string_or' ],
-            [ /(\w+)\.padEnd\s*\(([^,]+),\s*([^)]+)\)/g, 'str_pad($1, $2, $3, STR_PAD_RIGHT)' ],
-            [ /(\w+)\.padStart\s*\(([^,]+),\s*([^)]+)\)/g, 'str_pad($1, $2, $3, STR_PAD_LEFT)' ],
-
-            [ /([a-zA-Z0-9_]+) in this(:?[^.])/g, 'property_exists($this, $1)$2' ],
-            [ /\(this,/g, '($this,' ],
-            [ /this\./g, '$this->' ],
-            [ / this;/g, ' $this;' ],
-            [ /([^'])this_\./g, '$1$this_->' ],
-            [ /([^'])\{\}/g, '$1array()' ],
-            [ /([^'])\[\s*\](?!')/g, '$1array()' ],
-
-        // add {}-array syntax conversions up to 20 levels deep on the same line
-        ].concat ([ ... Array (20) ].map (x => [ /\{([^\n\}]+)\}/g, 'array($1)' ] )).concat ([
-            [ /\[\s*([^\]]+)\s\]\s=/g, 'list($1) =' ],
-            [ /(^|[^a-zA-Z0-9_])(?:let|const|var)\s\[\s*([^\]]+)\s\]/g, '$1list($2)' ],
-            [ /(^|[^a-zA-Z0-9_])(?:let|const|var)\s\{\s*([^\}]+)\s\}/g, '$1array_values(list($2))' ],
-            [ /(^|[^a-zA-Z0-9_])(?:let|const|var)\s/g, '$1' ],
-            // every `Object.keys (x).length` must become `count($x)`, see the python note above
-            [ /Object\.keys\s*\((.*)\)\.length/g, 'count($1)' ],
-            [ /Object\.keys\s*\((.*)\)/g, 'is_array($1) ? array_keys($1) : array()' ],
-            [ /Object\.values\s*\((.*)\)/g, 'is_array($1) ? array_values($1) : array()' ],
-            [ /([^\s]+\s*\(\))\.toString \(\)/g, '(string) $1' ],
-            [ /([^\s]+)\.toString \(\)/g, '(string) $1' ],
-            [ /throw new Error \((.*)\)/g, 'throw new \\Exception($1)' ],
-            [ /throw new ([\S]+) \((.*)\)/g, 'throw new $1($2)' ],
-            [ /throw ([\S]+)\;/g, 'throw $$$1;' ],
-            [ '([^a-z]+) (' + Object.keys (errors).join ('|') + ')([^\\s])', "$1 '\\\\ccxt\\\\$2'$3" ],
-            [ /\}\s+catch \(([\S]+)\) {/g, '} catch (Exception $$$1) {' ],
-            [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+(\<=|\>=|<|>)\s*(.*)\.length\s*\;([^\)]+)\)\s*{/g, 'for ($1 = $2; $1 $3 count($4);$5) {' ],
-            [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+(\<=|\>=|<|>)\s*(.*)\s*\;([^\)]+)\)\s*{/g, 'for ($1 = $2; $1 $3 $4;$5) {' ],
-            [ /([^\s]+)\.length\;/g, 'count($1);' ],
-            [ /\.push\s*\(([\s\S]+?)\)\;/g, '[] = $1;' ],
-            [ /\sawait\s+([^;]+);/g, ' Async\\await($1);' ],
-            [ /([\S])\: /g, '$1 => ' ],
-            [/\$this->ws\./g, '$this->ws->'], // ws method fix
-
-
-        // add {}-array syntax conversions up to 20 levels deep
-        ]).concat ([ ... Array (20) ].map (x => [ /\{([^\{]+?)\}([^\s])/g, 'array($1)$2' ])).concat ([
-
-            [ /\[\s*([^\]]+?)\s*\]\.join\s*\(\s*([^\)]+?)\s*\)/g, "implode($2, array($1))" ],
-
-        // add []-array syntax conversions up to 20 levels deep. The inner alternation
-        // also allows a single level of nested brackets inside the literal so that
-        // string-index accesses survive, e.g. [ $currency['code'] ] -> array( $currency['code'] ).
-        ]).concat ([ ... Array (20) ].map (x => [ /\[(\s(?:[^\[\]]|\[[^\[\]]*\])+?\s)\]/g, 'array($1)' ])).concat ([
-
-            [ /(\b)String(\b)/g, "$1'strval'$2"],
-            [ /JSON\.stringify\s*\(/g, 'json_encode(' ],
-            [ /JSON\.stringify/g, 'json_encode' ],
-            [ /JSON\.parse\s+\(([^\)]+)\)/g, 'json_decode($1, $$as_associative_array = true)' ],
-            // [ /\'([^\']+)\'\.sprintf\s*\(([^\)]+)\)/g, "sprintf ('$1', $2)" ],
-            [ /([^\s]+)\.toFixed\s*\(([0-9]+)\)/g, "sprintf('%.$2f', $1)" ],
-            [ /([^\s]+)\.toFixed\s*\(([^\)]+)\)/g, "sprintf('%.' . $2 . 'f', $1)" ],
-            [ /parseFloat\s/g, 'floatval'],
-            [ /parseInt\s/g, 'intval'],
-            [ / \+ (?!\d)/g, ' . ' ],
-            [ / \+\= (?!\d)/g, ' .= ' ],
-            [ /([^\s\(!]+(?:\s*\(.+\))?)\.toUpperCase\s*\(\)/g, 'strtoupper($1)' ],
-            [ /([^\s\(!]+(?:\s*\(.+\))?)\.toLowerCase\s*\(\)/g, 'strtolower($1)' ],
-            [ /([^\s\(!]+(?:\s*\(.+\))?)\.trim\s*\(\)/g, 'trim($1)' ],
-            [ /([^\s\(!]+(?:\s*\(.+\))?)\.replaceAll\s*\(([^)]+)\)/g, 'str_replace($2, $1)' ],
-            [ /([^\s\(!]+(?:\s*\(.+\))?)\.replace\s*\(([^)]+)\)/g, 'str_replace($2, $1)' ],
-            [ /this\[([^\]+]+)\]/g, '$$this->$$$1' ],
-            [ /([^\s\(!]+).slice \(([^\)\:,]+)\)/g, 'mb_substr($1, $2)' ],
-            [ /([^\s\(!]+).slice \(([^\,\)]+)\,\s*([^\)]+)\)/g, 'mb_substr($1, $2, $3 - $2)' ],
-            [ /([^\s\(!]+).split \(('[^']*'|[^\,]+?)\)/g, 'explode($2, $1)' ],
-            [ /([^\s\(!]+).startsWith \(('[^']*'|[^\,]+?)\)/g, 'str_starts_with($1, $2)' ],
-            [ /([^\s\(!]+).endsWith \(('[^']*'|[^\,]+?)\)/g, 'str_ends_with($1, $2)' ],
-            [ /([^\s\(!]+)\.length/g, 'strlen($1)' ],
-            [ /Math\.floor\s*\(([^\)]+)\)/g, '(int) floor($1)' ],
-            [ /Math\.abs\s*\(([^\)]+)\)/g, 'abs($1)' ],
-            [ /Math\.round\s*\(([^\)]+)\)/g, '(int) round($1)' ],
-            [ /Math\.ceil\s*\(([^\)]+)\)/g, '(int) ceil($1)' ],
-            [ /Math\.pow\s*\(([^\)]+)\)/g, 'pow($1)' ],
-            [ /Math\.log/g, 'log' ],
-            [ /([^\(\s]+)\s+%\s+([^\s\,\;\)]+)/g, 'fmod($1, $2)' ],
-            [ /\(([^\s\(!]+)\.indexOf\s*\(([^\)]+)\)\s*\>\=\s*0\)/g, '(mb_strpos($1, $2) !== false)' ],
-            [ /([^\s\(!]+)\.indexOf\s*\(([^\)]+)\)\s*\>\=\s*0/g, 'mb_strpos($1, $2) !== false' ],
-            [ /([^\s\(!]+)\.indexOf\s*\(([^\)]+)\)\s*\<\s*0/g, 'mb_strpos($1, $2) === false' ],
-            [ /([^\s\(!]+)\.indexOf\s*\(([^\)]+)\)/g, 'mb_strpos($1, $2)' ],
-            // the `?? ''` on the key preserves the pre-php-8.5 implicit null-to-'' offset
-            // coercion - unified code checks `key in obj` with nullable keys (silent in js),
-            // and php 8.5 deprecates a literal null key in array_key_exists
-            // [^\)\n] - never cross a line: legit (x in y) expressions are single-line, and a
-            // paren inside a preceding comment must not arm this rule across the boundary
-            [ /\(([^\s\(]+)\sin\s([^\)\n]+)\)/g, '(is_array($2) && array_key_exists($1 ?? \'\', $2))' ],
-            [ /([^\s]+)\.join\s*\(\s*([^\)]+?)\s*\)/g, 'implode($2, $1)' ],
-            [ 'new ccxt\\.', 'new \\ccxt\\' ], // a special case for test_exchange_datetime_functions.php (and for other files, maybe)
-            [ /Math\.(max|min)\s*\(/g, '$1(' ],
-            [ /console\.log/g, 'var_dump'],
-            [ /process\.exit/g, 'exit'],
-            [ /super\./g, 'parent::'],
-            // PSR-12 / no_spaces_after_function_name: drop the space before "(" in
-            // constructor calls, e.g. new ArrayCache ($limit) -> new ArrayCache($limit).
-            // Placed after the "throw new ..." handlers above so it does not stop them
-            // from matching; the class name may be namespaced (e.g. new \ccxt\BadRequest()).
-            [ /new ([\\A-Za-z_][\\A-Za-z0-9_]*) \(/g, 'new $1(' ],
-            [ /\sdelete\s([^\n]+)\;/g, ' unset($1);' ],
-            [ /\~([\]\[\|@\.\s+\:\/#()\-a-zA-Z0-9_-]+?)\~/g, '{$1}' ], // resolve the "arrays vs url params" conflict (both are in {}-brackets)
-            [ /(\s+ \* @(param|return) {[^}]*)array\(\)([^}]*}.*)/g, '$1[]$3' ], // docstring type conversion
-            [ /(\s+ \* @(param|return) {[^}]*)object([^}]*}.*)/g, '$1array$3' ], // docstring type conversion
-            // a method call directly on a $this property, e.g. this.orders.append (x): since
-            // "orders" is not a tracked local variable, variablePropertiesRegexes never turns
-            // the trailing ".append" into "->append", so do it here. "$this->" already exists
-            // (this. was rewritten above) and this runs after the specific .slice/.split/...
-            // conversions, so it only catches leftover property method calls. Transpiled
-            // concatenation always uses " . " with spaces, so the spaceless "." here is always
-            // member access, never a concat. Also drops the space before "(".
-            [ /(\$this->[A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*\(/g, '$1->$2(' ],
-        ])
-    }
-
-    getTypescriptRemovalRegexes() {
-        return [
-            [ /(?<![a-zA-Z0-9_]\s)(?<![a-zA-Z0-9_])\((\w+)\sas\s\w+\)/g, '$1'], // remove parens around a cast like "(x as any)" -> "x"; but NOT when it's a call arg, in either the spaced "foo (x as string)" or unspaced "foo(x as string)" form (the latter is produced by trimmedUnCamelCase collapsing base-method calls, e.g. capitalize(side as string)) — both keep their parens and let the next rule drop just the " as T"
-            [ /\sas (\w+<[^<>]*(?:<[^<>]*>[^<>]*)*>|(?:Dictionary<)?(?:[A-Z]\w*|(?:any|number|string|boolean|bigint|unknown|object|never|void|symbol)\b)(?:\[])?>?)/g, ''], // remove any "as any" or "as number" or "as trade[]" or a generic cast such as "as Endpoint<Dict | List>" (the generic arm must run first, otherwise "as Foo" matches and strands "<T>")
-            [ /(^|[^a-zA-Z0-9_])((?:let|const)\s+\w+):[^=\n]+(\s+=.*$)/gm, '$1$2$3'], // remove variable type
         ]
     }
 
@@ -1018,405 +442,10 @@ class Transpiler {
 
     // ========================================================================
 
-    transpileJavaScriptToPython3 ({ js, className, removeEmptyLines }: any) {
-
-        // transpile JS → Python 3
-        let python3Body = this.regexAll (js, this.getPythonRegexes ())
-
-        if (removeEmptyLines) {
-            python3Body = python3Body.replace (/$\s*$/gm, '')
-        }
-
-        // handle empty lines inside pydocs
-        python3Body = python3Body.replace(/         \*/g, '')
-
-        const strippedPython3BodyWithoutComments = python3Body.replace (/^[\s]+#.+$/gm, '')
-
-        if (!strippedPython3BodyWithoutComments.match(/[^\s]/)) {
-            python3Body += '\n        pass'
-        }
-
-        python3Body = python3Body.replace (/\'([абвгдеёжзийклмнопрстуфхцчшщъыьэюя服务端忙碌]+)\'/gm, "u'$1'")
-
-        // special case for Python OrderedDicts
-        let orderedDictRegex = /\.ordered\s+\(\{([^\}]+)\}\)/g
-        let orderedDictMatches: RegExpExecArray | null | undefined = undefined
-        while (orderedDictMatches = orderedDictRegex.exec (python3Body)) {
-            let replaced = orderedDictMatches[1].replace (/^(\s+)([^\:]+)\:\s*([^\,]+)\,$/gm, '$1($2, $3),')
-            python3Body = python3Body.replace (orderedDictRegex, '\.ordered([' + replaced + '])')
-        }
-
-        // snake case function names
-        python3Body = python3Body.replace (/def (\w+)/g, (match, group1) => 'def ' + unCamelCase (group1))
-
-        // special case for Python super
-        if (className) {
-            python3Body = python3Body.replace (/super\./g, 'super(' + className + ', self).')
-        }
-
-        return python3Body
-    }
-
-    // ------------------------------------------------------------------------
-
-    transpilePython3ToPython2 (py: string) {
-
-        // remove await from Python sync body (transpile Python async → Python sync)
-        let python2Body = this.regexAll (py, this.getPython2Regexes ())
-
-        return python2Body
-    }
-
-    // ------------------------------------------------------------------------
-
     transpileAsyncPHPToSyncPHP (php: string) {
 
         // remove yield from php body
         return this.regexAll (php, this.getPHPSyncRegexes ())
-    }
-
-    // ------------------------------------------------------------------------
-
-    // Emitted PHP (CI regen), e.g. do_request / do_fetch2:
-    //   -Async\await($this->fetch2(...)) / Async\await($this->fetch(...))
-    //   +$this->do_fetch2(...) / $this->do_fetch(...)
-    static phpInnerAsyncLayerMethods = [ 'fetch2', 'fetch' ]
-
-    phpCollapseInnerAsyncLayers (phpBody: string) {
-        for (const name of Transpiler.phpInnerAsyncLayerMethods) {
-            const opener = 'Async\\await($this->' + name + '('
-            let index = phpBody.indexOf (opener)
-            while (index > -1) {
-                // walk from the callee's "(" to its matching ")", then require the await's own ")"
-                let depth = 0
-                let cursor = index + opener.length - 1
-                while (cursor < phpBody.length) {
-                    const char = phpBody[cursor]
-                    if (char === '(') {
-                        depth++
-                    } else if (char === ')') {
-                        depth--
-                        if (depth === 0) {
-                            break
-                        }
-                    }
-                    cursor++
-                }
-                if (depth !== 0 || phpBody[cursor + 1] !== ')') {
-                    index = phpBody.indexOf (opener, index + 1)
-                    continue
-                }
-                const args = phpBody.slice (index + opener.length, cursor)
-                const replacement = '$this->do_' + name + '(' + args + ')'
-                phpBody = phpBody.slice (0, index) + replacement + phpBody.slice (cursor + 2)
-                index = phpBody.indexOf (opener, index + replacement.length)
-            }
-        }
-        return phpBody
-    }
-
-    transpileJavaScriptToPHP ({ js, variables, arrayVariables }: any, async = false) {
-
-        // match all local variables (let, const or var)
-        let localVariablesRegex = /(?:^|[^a-zA-Z0-9_])(?:let|const|var)\s+(?:\[([^\]]+)\]|([a-zA-Z0-9_]+))/g // local variables
-
-        let allVariables = (variables || []).map ((x:any) => x); // clone the array
-        // process the variables created in destructuring assignments as well
-        let localVariablesMatches
-        while (localVariablesMatches = localVariablesRegex.exec (js)) {
-            if (localVariablesMatches[1]) {
-                // this is a destructuring assignment like
-                // let [ a, b, c ] = 'a-b-c'.split ('-')
-                // a skipped slot (`[ , x ]`) is empty and names no variable
-                let matches = localVariablesMatches[1].split (',').map ((x: string) => x.trim ()).filter ((x: string) => x !== '')
-                matches.forEach (x => allVariables.push (x.trim ())) // trim each variable name
-            } else {
-                // this is a single variable assignment
-                allVariables.push (localVariablesMatches[2].trim ()) // add it to the list of local variables
-            }
-        }
-
-        // match all variables instantiated in the catch()-block of a try-catch clause
-        let catchClauseRegex = /catch \(([^)]+)\)/g
-        let catchClauseMatches
-        while (catchClauseMatches = catchClauseRegex.exec (js)) {
-            allVariables.push (catchClauseMatches[1])
-        }
-
-        // match all variables instantiated as function parameters
-        let functionParamRegex = /function\s*(\w+)\s*\(([^)]+)\)/g
-        js = js.replace (functionParamRegex, (match: any, group1: any, group2: any) => 'function ' + unCamelCase (group1) + '(' + group2 + ')')
-        let functionParamVariables
-        while (functionParamVariables = functionParamRegex.exec (js)) {
-            const match = functionParamVariables[2]
-            const tokens = match.split (', ')
-            allVariables = allVariables.concat (tokens)
-        }
-
-        allVariables = allVariables.map ((error:any) => this.regexAll (error, this.getCommonRegexes ()))
-
-        // `.length` on a name declared as an array (`x: T[]` param or local) is count(), never strlen()
-        const arrayNames = (arrayVariables || []).concat ([ ... js.matchAll (/(?:let|const|var)\s+(\w+)\s*:\s*[\w<>]+\[\]\s*=/g) ].map ((m: any) => m[1]))
-        for (const name of arrayNames) {
-            js = js.replace (new RegExp ('(?<![\\w$.])' + name + '\\.length\\b', 'g'), 'count(' + name + ')')
-        }
-
-        // append $ to all variables in the method (PHP syntax demands $ at the beginning of a variable name)
-        // some exchange/base methods use a parameter named like a php language construct
-        // (e.g. filterBySinceLimit (array, ...), coinsph). For those we must NOT prefix the
-        // construct call form "array(" -> "$array(", otherwise array() literals inside the
-        // method get corrupted; we still prefix the variable in every other position.
-        const phpConstructNames = [ 'array', 'list', 'isset', 'empty', 'unset', 'print', 'eval', 'exit', 'die', 'echo' ]
-        let phpVariablesRegexes = allVariables.map ((x:any) => {
-            const noCallLookahead = (phpConstructNames.indexOf (x) !== -1) ? '(?!\\()' : ''
-            return [ "(^|[^$$a-zA-Z0-9\\.\\>'\"_/])" + x + noCallLookahead + "([^a-zA-Z0-9'_/])", '$1$$' + x + '$2' ]
-        })
-
-        // support for php syntax for object-pointer dereference
-        // convert all $variable.property to $variable->property
-        let variablePropertiesRegexes = allVariables.map ((x:any) => [ "(^|[^a-zA-Z0-9\\.\\>'\"_])" + x + '\\.', '$1' + x + '->' ])
-
-        // transpile JS → PHP
-        const phpRegexes = this.getPHPRegexes ()
-        // PSR-12 / no_spaces_after_function_name: drop the space before "(" in object
-        // ("->") and static ("::") method calls, e.g. implicit api calls like
-        // $this->publicGetFooBar (), local-variable calls like $client->resolve () and
-        // dynamic calls like $this->$method (). It runs last because local-variable
-        // calls only get their "->" from variablePropertiesRegexes above; control
-        // structures never follow "->"/"::" so collapsing the space here is safe.
-        const noSpaceBeforeCallParen = [ /(->|::)(\$?[A-Za-z_][A-Za-z0-9_]*) \(/g, '$1$2(' ]
-        // same idea for dynamic constructor calls, e.g. new $broad[$broadKey] ($error);
-        // the variable only gets its "$" from phpVariablesRegexes below, so handle it here.
-        const noSpaceBeforeDynamicNewParen = [ /new (\$[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])*) \(/g, 'new $1(' ]
-        let phpBody = this.regexAll (js, phpRegexes)
-        // string literals are data, the variable rules must never turn '&signature=' into '&$signature='
-        const { masked: phpCode, literals } = this.maskPhpStringLiterals (phpBody)
-        phpBody = this.unmaskPhpStringLiterals (this.regexAll (phpCode, phpVariablesRegexes.concat (variablePropertiesRegexes)), literals)
-        phpBody = this.regexAll (phpBody, [ noSpaceBeforeCallParen, noSpaceBeforeDynamicNewParen ])
-        // indent async php — awaiting bodies stay flat here on purpose: the caller
-        // (transpileMethodsToAllLanguages) emits a thin public stub
-        // `return Async\async(self::do_<name>(...))($args);` and re-homes this flat
-        // body into `private function do_<name> (...)`. Async\async() stays on the
-        // public edge, so the method still returns a PromiseInterface and Promise\all
-        // still overlaps, but the `function () use (...)` closure and its extra
-        // indentation level disappear from every awaiting method.
-        if (async) {
-            this.phpAsyncBodyWasFlattened = false
-        }
-        if (async && js.indexOf (' await ') > -1) {
-            this.phpAsyncBodyWasFlattened = true
-            // the flat body runs inside the public stub's fiber already, so sequential awaits
-            // on the base HTTP chain call the sibling do_* directly instead of opening another one
-            phpBody = this.phpCollapseInnerAsyncLayers (phpBody)
-        }
-        phpBody = phpBody.replaceAll(/parent::\$market/g, 'parent::market')
-        return phpBody
-    }
-
-    // ------------------------------------------------------------------------
-
-    findCommentStart (line: string) {
-        // returns the index of the first comment marker sitting outside of any
-        // string literal or minus one, quote state is tracked per line so that
-        // protocol separators and protocol relative joins inside strings like
-        // https:// or a bare '//' never register as comment starts
-        let quote = ''
-        for (let i = 0; i < line.length; i++) {
-            const c = line[i]
-            if (quote !== '') {
-                if (c === '\\') {
-                    i++
-                } else if (c === quote) {
-                    quote = ''
-                }
-            } else if (c === "'" || c === '"' || c === '`') {
-                quote = c
-            } else if (c === '/' && line[i + 1] === '/' && line[i - 1] !== ':') {
-                // the colon guard keeps bare protocol separators inside jsdoc
-                // blocks like https:// out of the match, those lines feed the
-                // docstring and link conversion passes and must stay visible
-                return i
-            }
-        }
-        return -1
-    }
-
-    maskStringSpaceParens (js: string) {
-        // a space before a left paren inside a string literal is data, not
-        // code style - the PEP8 E225 collapse and its siblings must not
-        // rewrite it (see #30286). quote state is tracked per line exactly
-        // like findCommentStart; every ' (' inside a single- or double-quoted
-        // literal is swapped for a regex-inert token before the transforms
-        // and restored verbatim afterwards. backticks stay out of the quote
-        // set so jsdoc code spans remain visible to the method-conversion
-        // rules. runs after maskComments, so line-comment bodies are already
-        // inert and cannot desync the state.
-        //
-        // the per-line quote-state reset is DELIBERATE: cross-line scanning
-        // is exactly what let stray apostrophes desync the earlier span
-        // design, and multi-line string content (jsdoc-derived docstring
-        // prose) is knowingly left to the long-standing collapse - see the
-        // coverage notes in the commit message. do not "fix" this into a
-        // multi-line scanner.
-        const lines = js.split ('\n')
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i]
-            if (line.indexOf (' (') < 0) {
-                continue
-            }
-            let quote = ''
-            let out = ''
-            for (let j = 0; j < line.length; j++) {
-                const c = line[j]
-                if (quote !== '') {
-                    if (c === '\\') {
-                        out += c + (line[j + 1] ?? '')
-                        j++
-                        continue
-                    }
-                    if (c === quote) {
-                        quote = ''
-                        out += c
-                        continue
-                    }
-                    if (c === ' ' && line[j + 1] === '(') {
-                        out += '\x02'
-                        continue
-                    }
-                    out += c
-                } else {
-                    if (c === "'" || c === '"') {
-                        quote = c
-                    }
-                    out += c
-                }
-            }
-            lines[i] = out
-        }
-        return lines.join ('\n')
-    }
-
-    unmaskStringSpaceParens (body: string) {
-        return body.replace (/\x02/g, ' ')
-    }
-
-    maskPhpStringLiterals (body: string) {
-        // swaps the contents of every quoted literal that closes on its own line for a
-        // regex-inert token; docstring lines and text after a // marker are left as is
-        const literals: string[] = []
-        const lines = body.split ('\n')
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i]
-            if (/^\s*\/?\*/.test (line) || (line.indexOf ("'") < 0 && line.indexOf ('"') < 0)) {
-                continue
-            }
-            let out = ''
-            let j = 0
-            while (j < line.length) {
-                const c = line[j]
-                if (c === '/' && line[j + 1] === '/') {
-                    break
-                }
-                if (c !== "'" && c !== '"') {
-                    out += c
-                    j++
-                    continue
-                }
-                let k = j + 1
-                while (k < line.length && line[k] !== c) {
-                    k += (line[k] === '\\') ? 2 : 1
-                }
-                if (k >= line.length) {
-                    break
-                }
-                const content = line.slice (j + 1, k)
-                if (content.length > 0) {
-                    literals.push (content)
-                    out += c + '\x03' + (literals.length - 1).toString () + '\x03' + c
-                } else {
-                    out += c + c
-                }
-                j = k + 1
-            }
-            lines[i] = out + line.slice (j)
-        }
-        return { masked: lines.join ('\n'), literals }
-    }
-
-    unmaskPhpStringLiterals (body: string, literals: string[]) {
-        return body.replace (/\x03(\d+)\x03/g, (match: string, index: string) => literals[parseInt (index)])
-    }
-
-    maskComments (js: string) {
-        // comment text is documentation, not code to translate, so the body of
-        // every comment is replaced by a regex-inert token before any transform
-        // runs and restored verbatim afterwards, the marker itself stays visible
-        // for the language specific marker conversion rules
-        const masks: string[] = []
-        const lines = js.split ('\n')
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i]
-            const start = this.findCommentStart (line)
-            if (start < 0) {
-                continue
-            }
-            let textStart = start + 2
-            if (line[textStart] === ' ') {
-                textStart++
-            }
-            const text = line.slice (textStart)
-            if (text.length === 0) {
-                continue
-            }
-            masks.push (text)
-            lines[i] = line.slice (0, textStart) + '\x01' + (masks.length - 1).toString () + '\x01'
-        }
-        return { masked: lines.join ('\n'), masks }
-    }
-
-    unmaskComments (body: string, masks: string[]) {
-        return body.replace (/\x01(\d+)\x01/g, (match: string, index: string) => masks[parseInt (index)])
-    }
-
-    transpileJavaScriptToPythonAndPHP (args:any) {
-
-        // protect comment bodies from every code transform below
-        const { masked, masks } = this.maskComments (args.js)
-        // protect data spaces inside string literals from the style rules
-        args.js = this.maskStringSpaceParens (masked)
-
-        // apply common regexes once before branching to language-specific paths
-        args.js = this.regexAll (args.js, this.getCommonRegexes ())
-
-        // transpile JS → Python 3
-        let python3Body = ''
-        let python2Body = ''
-
-        if (this.buildPython) {
-            python3Body = this.transpileJavaScriptToPython3 (args)
-            // remove await from Python sync body (transpile Python async → Python sync)
-            python2Body = this.transpilePython3ToPython2 (python3Body)
-        }
-
-        let phpAsyncBody  = ''
-        let phpBody = ''
-        let phpAsyncBodyIsFlatAwait = false
-
-        if (this.buildPHP) {
-            // transpile JS → Async PHP
-            phpAsyncBody = this.transpileJavaScriptToPHP (args, true)
-            // read the flag before the sync pass below clobbers nothing but keeps intent obvious
-            phpAsyncBodyIsFlatAwait = this.phpAsyncBodyWasFlattened
-            // transpile JS -> Sync PHP
-            phpBody = this.transpileAsyncPHPToSyncPHP (this.transpileJavaScriptToPHP (args, false))
-        }
-
-        python3Body = this.unmaskStringSpaceParens (this.unmaskComments (python3Body, masks))
-        python2Body = this.unmaskStringSpaceParens (this.unmaskComments (python2Body, masks))
-        phpBody = this.unmaskStringSpaceParens (this.unmaskComments (phpBody, masks))
-        phpAsyncBody = this.unmaskStringSpaceParens (this.unmaskComments (phpAsyncBody, masks))
-
-        return { python3Body, python2Body, phpBody, phpAsyncBody, phpAsyncBodyIsFlatAwait }
     }
 
     //-----------------------------------------------------------------------------
@@ -1484,10 +513,6 @@ class Transpiler {
     }
 
     // ------------------------------------------------------------------------
-
-    getExchangeClassDeclarationMatches (contents: string) {
-        return contents.match (/^export default\s*class\s+([\S]+)\s+extends\s+([\S]+)\s+{([\s\S]+?)^};*/m)
-    }
 
     getClassDeclarationMatches (contents: string) {
         return contents.match (/^export \s*(?:default)?\s*class\s+([\S]+)(?:\s+extends\s+([\S]+))?\s+{([\s\S]+?)^};*/m)
@@ -1906,21 +931,29 @@ class Transpiler {
 
     transpileErrorHierarchy () {
 
-        const errorHierarchyFilename = './js/src/base/errorHierarchy.js'
-        const errorHierarchyPath = __dirname + '/.' + errorHierarchyFilename
-
-        let js = fs.readFileSync (errorHierarchyPath, 'utf8')
-
-        js = this.regexAll (js, [
-            // [ /export { [^\;]+\s*\}\n/s, '' ], // new esm
-            [ /\s*export default(.*?);/g, '' ],
-            // [ /module\.exports = [^\;]+\;\n/s, '' ], // old commonjs
-        ]).trim ()
-
         const message = 'Transpiling error hierachy →'
         const root = errorHierarchy['BaseError']
 
-        const { python3Body } = this.transpileJavaScriptToPythonAndPHP ({ js })
+        function formatPyDict (obj: Record<string, any>, indent = 0): string {
+            const entries = Object.entries (obj)
+            if (entries.length === 0) {
+                return '{}'
+            }
+            const pad = '    '.repeat (indent + 1)
+            const closePad = '    '.repeat (indent)
+            const lines = entries.map (([ k, v ]) => `${pad}'${k}': ${formatPyDict (v, indent + 1)},`)
+            return `{\n${lines.join ('\n')}\n${closePad}}`
+        }
+
+        const pythonHeader = [
+            '# ----------------------------------------------------------------------------',
+            '',
+            '# PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:',
+            '# https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code',
+            '# EDIT THE CORRESPONDENT .ts FILE INSTEAD',
+            '',
+        ].join ('\n')
+        const python3Body = pythonHeader + '\nerror_hierarchy = ' + formatPyDict (errorHierarchy)
 
         // a helper to generate a list of exception class declarations
         // properly derived from corresponding parent classes according
@@ -2006,27 +1039,19 @@ class Transpiler {
     //-------------------------------------------------------------------------
 
     transpileCryptoTests () {
-        const jsFile = './ts/src/test/base/test.cryptography.ts' // using ts version to avoid formatting issues
+        const tsFile = './ts/src/test/base/test.cryptography.ts'
         const pyFile = './python/ccxt/test/base/test_cryptography.py'
         const phpFile = './php/test/base/test_cryptography.php'
-        log.magenta ('Transpiling from', jsFile.yellow)
-        let js = fs.readFileSync (jsFile).toString ()
+        log.magenta ('Transpiling from', tsFile.yellow)
 
-        js = this.regexAll (js, [
-            [ /\'use strict\';?\s+/g, '' ],
-            [ /[^\n]+from[^\n]+\n/g, '' ],
-            [ /^export default[^\n]+\n/g, '' ],
-            [/^const\s+{.*}\s+=.*$/gm, ''],
-            [ /function equals \([\S\s]+?return true;?\n}\n/g, '' ],
-            [ /(export default .*)/g, '' ],
-            [ /testCryptography/g, 'test_cryptography' ],
-        ])
-
-        let { python2Body, phpBody } = this.transpileJavaScriptToPythonAndPHP ({ js, removeEmptyLines: false })
-
-        python2Body = this.regexAll (python2Body, [
-            [ /function (\w+)\(\) \{/g, 'def $1():' ],
-        ])
+        const absTsFile = path.resolve (tsFile)
+        const irCtx = createIRProgram ([ absTsFile ])
+        const sf = irCtx.program.getSourceFile (absTsFile)
+        if (!sf) {
+            throw new Error (`[ir] SourceFile not found in TS6 program: ${absTsFile}`)
+        }
+        const rawMod = lowerSourceFile (sf, irCtx.checker, { strict: false })
+        const mod = { ...rawMod, functions: rawMod.functions.filter ((fn) => fn.name !== 'equals') }
 
         const pythonHeader = [
             "",
@@ -2049,6 +1074,7 @@ class Transpiler {
             "",
             "def equals(a, b):",
             "    return a == b",
+            "",
             "",
         ].join ("\n")
 
@@ -2085,20 +1111,22 @@ class Transpiler {
             "function rsa(...$arg) {",
             "    return Exchange::rsa(...$arg);",
             "}",
+            "",
+            "",
         ].join ("\n")
 
-        const python = this.getPythonPreamble (4) + pythonHeader + python2Body + '\n'
-        const php = this.getPHPPreamble (true, 3) + phpHeader + phpBody
-
         if (this.buildPython) {
+            const pythonBody = this.irPythonPrinter.printModule (mod, { async: false, includeHeader: false, includeImports: false })
+            const python = this.getPythonPreamble (4) + pythonHeader + pythonBody
             log.magenta ('→', pyFile.yellow)
             overwriteSafe (pyFile, python)
         }
 
         if (this.buildPHP) {
+            const phpBody = this.irPhpPrinter.printModule (mod, { async: false, includeHeader: false, includeImports: false })
+            const php = this.getPHPPreamble (true, 3) + phpHeader + phpBody
             log.magenta ('→', phpFile.yellow)
             overwriteSafe (phpFile, php)
-
         }
     }
 

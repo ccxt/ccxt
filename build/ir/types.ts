@@ -237,6 +237,8 @@ export interface IRMethod {
     returnType: IRType;
     rawReturnTypeName?: string;
     hasExplicitReturnType?: boolean;
+    baseDeclaringClass?: string;
+    baseParams?: IRCalleeParamInfo[];
     baseParamTypes?: Array<IRType | undefined>;
     baseReturnType?: IRType;
     isAsync: boolean;
@@ -557,6 +559,7 @@ export type IRExpr =
     | (IRExprBase & { kind: 'methodCall'; receiver: IRExpr; method: string; snakeMethod: string; isImplicitApi: boolean; args: IRExpr[]; calleeSig?: IRResolvedSig })
     | (IRExprBase & { kind: 'superCall'; method: string; snakeMethod: string; args: IRExpr[]; calleeSig?: IRResolvedSig })
     | (IRExprBase & { kind: 'staticCall'; className: string; method: string; snakeMethod: string; args: IRExpr[]; calleeSig?: IRResolvedSig })
+    | (IRExprBase & { kind: 'funcCall'; name: string; snakeName: string; args: IRExpr[]; calleeSig?: IRResolvedSig })
     | (IRExprBase & { kind: 'dynamicCall'; callee: IRExpr; args: IRExpr[] })
     | (IRExprBase & { kind: 'newExpr'; className: string; targetExpr?: IRExpr; args: IRExpr[]; restExchangeId?: string })
     | (IRExprBase & { kind: 'awaitExpr'; expr: IRExpr })

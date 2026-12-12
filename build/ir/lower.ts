@@ -250,6 +250,7 @@ class SourceLowerer {
     private declaredTypes = new Map<string, IRType>();
     private booleanGuards = new Map<string, { varName: string; thenType: IRType }>();
     private currentBaseTypes: ts.BaseType[] = [];
+    private classDepth = 0;
 
     private readonly stats: IRLowerStats = {
         stmtCount: 0,
@@ -896,6 +897,7 @@ class SourceLowerer {
         let constructorDecl: IRMethod | undefined;
         const methods: IRMethod[] = [];
 
+        this.classDepth++;
         for (const member of node.members) {
             if (this.minStartPos >= 0 && member.getStart(this.sf) < this.minStartPos) {
                 continue;
@@ -915,6 +917,7 @@ class SourceLowerer {
                 methods.push(this.lowerMethodLike(member, mName, node));
             }
         }
+        this.classDepth--;
 
         this.currentBaseTypes = prevBaseTypes;
 
@@ -1004,11 +1007,15 @@ class SourceLowerer {
         }
 
         // Resolve overridden base-class signature for PHP contravariance & Go/Java/C#/Rust override compatibility
+        let baseDeclaringClass: string | undefined;
+        let baseParams: IRCalleeParamInfo[] | undefined;
         let baseParamTypes: Array<IRType | undefined> | undefined;
         let baseReturnType: IRType | undefined;
         if (classNode !== undefined && name !== 'constructor' && this.currentBaseTypes.length > 0) {
             const baseSig = this.resolveBaseMethodSignature(name, classNode);
             if (baseSig !== undefined) {
+                baseDeclaringClass = baseSig.declaringClass;
+                baseParams = baseSig.params;
                 baseParamTypes = baseSig.paramTypes;
                 baseReturnType = baseSig.returnType;
             }
@@ -1031,6 +1038,8 @@ class SourceLowerer {
             returnType,
             ...(rawReturnTypeName ? { rawReturnTypeName } : {}),
             ...(node.type ? { hasExplicitReturnType: true } : {}),
+            ...(baseDeclaringClass ? { baseDeclaringClass } : {}),
+            ...(baseParams ? { baseParams } : {}),
             ...(baseParamTypes ? { baseParamTypes } : {}),
             ...(baseReturnType ? { baseReturnType } : {}),
             isAsync,
@@ -1073,7 +1082,7 @@ class SourceLowerer {
     private resolveBaseMethodSignature(
         methodName: string,
         locationNode: Node,
-    ): { paramTypes: Array<IRType | undefined>; returnType: IRType } | undefined {
+    ): { declaringClass?: string; params: IRCalleeParamInfo[]; paramTypes: Array<IRType | undefined>; returnType: IRType } | undefined {
         for (const bt of this.currentBaseTypes) {
             try {
                 const prop = bt.getProperty(methodName);
@@ -1082,15 +1091,28 @@ class SourceLowerer {
                 const sigs = propType.getCallSignatures();
                 if (sigs.length === 0) continue;
                 const sig = sigs[0];
-                const paramTypes = sig.getParameters().map((pSym) => {
+                const propDecl = (prop.valueDeclaration ?? prop.declarations?.[0]) as any;
+                const sigDecl = sig.getDeclaration() as any;
+                const declNode = sigDecl ?? propDecl;
+                const declaringClass = declNode?.parent?.kind === SyntaxKind.ClassDeclaration
+                    ? declNode.parent.name?.text
+                    : undefined;
+                const params: IRCalleeParamInfo[] = sig.getParameters().map((pSym) => {
                     const pDecl = pSym.valueDeclaration as ts.ParameterDeclaration | undefined;
-                    if (pDecl?.type) {
-                        return this.convertTsType(this.checker.getTypeFromTypeNode(pDecl.type), new Set());
-                    }
-                    return this.convertTsType(this.checker.getTypeOfSymbolAtLocation(pSym, locationNode), new Set());
+                    const pType = pDecl?.type
+                        ? this.convertTsType(this.checker.getTypeFromTypeNode(pDecl.type), new Set())
+                        : this.convertTsType(this.checker.getTypeOfSymbolAtLocation(pSym, locationNode), new Set());
+                    return {
+                        name: pSym.name,
+                        type: pType,
+                        isOptional: Boolean(pDecl?.questionToken || pDecl?.initializer || (pSym.flags & ts.SymbolFlags.Optional)),
+                        isRest: Boolean(pDecl?.dotDotDotToken),
+                        hasDefault: Boolean(pDecl?.initializer),
+                    };
                 });
+                const paramTypes = params.map((p) => p.type);
                 const returnType = this.convertTsType(this.checker.getReturnTypeOfSignature(sig), new Set());
-                return { paramTypes, returnType };
+                return { declaringClass, params, paramTypes, returnType };
             } catch {
                 // try next base class
             }
@@ -1210,7 +1232,8 @@ class SourceLowerer {
             case 'paren': visitExpr(e.expr); break;
             case 'methodCall': visitExpr(e.receiver); e.args.forEach(visitExpr); break;
             case 'superCall':
-            case 'staticCall': e.args.forEach(visitExpr); break;
+            case 'staticCall':
+            case 'funcCall': e.args.forEach(visitExpr); break;
             case 'newExpr': visitExpr(e.targetExpr); e.args.forEach(visitExpr); break;
             case 'dynamicCall': visitExpr(e.callee); e.args.forEach(visitExpr); break;
             case 'ternary': visitExpr(e.cond); visitExpr(e.thenExpr); visitExpr(e.elseExpr); break;
@@ -2581,7 +2604,7 @@ class SourceLowerer {
         const args: IRExpr[] = (node.arguments ?? []).map((a: any) => this.lowerExpr(a, env));
         const retType = this.refineCallReturnType(node, this.typeFromNode(node));
 
-        // Global function calls: parseInt, parseFloat, ecdsa/eddsa/rsa/jwt/totp/inflate, dynamic call
+        // Global function calls: parseInt, parseFloat, ecdsa/eddsa/rsa/jwt/totp/inflate, free function call, dynamic call
         if (callee.kind === SyntaxKind.Identifier) {
             const fnName: string = callee.text;
             if (fnName === 'parseInt') {
@@ -2590,7 +2613,8 @@ class SourceLowerer {
             if (fnName === 'parseFloat') {
                 return { kind: 'parseFloat', arg: args[0], type: IR_FLOAT, span };
             }
-            if (this.cryptoFnImports.has(fnName) || CRYPTO_HELPER_FUNCTIONS.has(fnName)) {
+            const calleeSig = this.resolveCalleeSignature(node);
+            if (this.classDepth > 0 && (this.cryptoFnImports.has(fnName) || CRYPTO_HELPER_FUNCTIONS.has(fnName))) {
                 return {
                     kind: 'methodCall',
                     receiver: { kind: 'thisRef', type: irClass('Exchange'), span },
@@ -2598,6 +2622,19 @@ class SourceLowerer {
                     snakeMethod: irUnCamelCase(fnName),
                     isImplicitApi: false,
                     args,
+                    ...(calleeSig ? { calleeSig } : {}),
+                    type: retType,
+                    span,
+                };
+            }
+            const isLocalFn = env.has(fnName) || this.declaredTypes.has(fnName) || this.isLocalSymbol(callee);
+            if (!isLocalFn) {
+                return {
+                    kind: 'funcCall',
+                    name: fnName,
+                    snakeName: irUnCamelCase(fnName),
+                    args,
+                    ...(calleeSig ? { calleeSig } : {}),
                     type: retType,
                     span,
                 };
@@ -2647,23 +2684,27 @@ class SourceLowerer {
                 }
                 if (objName === 'Precise') {
                     this.usesPrecise = true;
+                    const calleeSig = this.resolveCalleeSignature(node);
                     return {
                         kind: 'staticCall',
                         className: 'Precise',
                         method,
                         snakeMethod: irUnCamelCase(method),
                         args,
+                        ...(calleeSig ? { calleeSig } : {}),
                         type: retType,
                         span,
                     };
                 }
                 if (/^[A-Z]/.test(objName) && !env.has(objName)) {
+                    const calleeSig = this.resolveCalleeSignature(node);
                     return {
                         kind: 'staticCall',
                         className: objName,
                         method,
                         snakeMethod: irUnCamelCase(method),
                         args,
+                        ...(calleeSig ? { calleeSig } : {}),
                         type: retType,
                         span,
                     };
@@ -2691,7 +2732,7 @@ class SourceLowerer {
             if (isImplicitApi) {
                 this.implicitApiMethods.add(method);
             }
-            const calleeSig = isImplicitApi ? undefined : this.resolveCalleeSignature(node);
+            const calleeSig = this.resolveCalleeSignature(node);
             let finalRetType = retType;
             if (receiver.kind === 'thisRef' && finalRetType.kind === 'any' && ARRAY_PRODUCING_BASE_METHODS.has(method)) {
                 finalRetType = irArray(irAny());

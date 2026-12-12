@@ -93,10 +93,11 @@ export class PhpPrinter implements IRPrinter {
     printModule(mod: IRModule, opts: IRPrintOptions = {}): string {
         const asyncMode = opts.async ?? true;
         const includeHeader = opts.includeHeader ?? true;
+        const includeImports = opts.includeImports ?? includeHeader;
         const unit = opts.indentUnit ?? '    ';
-        const skipParamRet = opts.skipParameterizedReturnTypes ?? false;
-        const ctx = new PhpPrintContext(mod, asyncMode, unit, opts.namespace, skipParamRet);
-        return ctx.printModule(includeHeader);
+        const skipParameterizedReturnTypes = opts.skipParameterizedReturnTypes ?? false;
+        const ctx = new PhpPrintContext(mod, asyncMode, unit, opts.namespace, skipParameterizedReturnTypes);
+        return ctx.printModule(includeHeader, includeImports);
     }
 
     printClassMethods(mod: IRModule, className: string, opts: IRClassMethodPrintOptions = {}): string[] {
@@ -171,7 +172,7 @@ class PhpPrintContext {
         return out;
     }
 
-    printModule(includeHeader: boolean): string {
+    printModule(includeHeader: boolean, includeImports = true): string {
         const namespace = this.resolveNamespace();
 
         // Print body first so `use` imports match exactly what was emitted
@@ -197,10 +198,12 @@ class PhpPrintContext {
             lines.push('');
         }
 
-        const useLines = this.buildUseLines(namespace);
-        if (useLines.length > 0) {
-            lines.push(...useLines);
-            lines.push('');
+        if (includeImports) {
+            const useLines = this.buildUseLines(namespace);
+            if (useLines.length > 0) {
+                lines.push(...useLines);
+                lines.push('');
+            }
         }
 
         lines.push(bodyParts.join('\n\n'));
@@ -315,7 +318,7 @@ class PhpPrintContext {
         const ind = this.ind(level);
         const phpName = fn.name === 'constructor' ? '__construct' : fn.snakeName;
         const isOverride = fn.isOverride || fn.baseParamTypes !== undefined;
-        const paramStr = fn.params.map((p) => this.printParam(p, isOverride)).join(', ');
+        const paramStr = fn.params.map((p, idx) => this.printParam(p, isOverride, fn.baseParamTypes?.[idx])).join(', ');
         const visibility = isMethod ? `${fn.visibility} ` : '';
         const staticKw = isMethod && fn.isStatic ? 'static ' : '';
         const nonJsDoc = (fn.comments?.leading ?? [])
@@ -378,13 +381,20 @@ class PhpPrintContext {
         return lines;
     }
 
-    private printParam(p: IRParam, isOverride: boolean): string {
+    private printParam(p: IRParam, isOverride: boolean, baseParamType?: IRType): string {
         const variadic = p.isRest ? '...' : '';
         const isUntypedParamsBag = p.name === 'params' && p.defaultValue?.kind === 'dictLit';
         const isNarrowedOverrideParams = p.name === 'params' && p.defaultValue === undefined && isOverride;
-        const hint = (!p.hasExplicitType || isUntypedParamsBag || isNarrowedOverrideParams)
+        let hint = (!p.hasExplicitType || isUntypedParamsBag || isNarrowedOverrideParams)
             ? undefined
             : this.formatParamTypeHint(p);
+        if (hint !== undefined && isOverride && baseParamType !== undefined) {
+            if (baseParamType.kind === 'any' || baseParamType.kind === 'union') {
+                hint = 'mixed';
+            } else if (baseParamType.kind === 'nullable') {
+                hint = this.makePhpNullable(hint);
+            }
+        }
         const typed = hint ? `${hint} ${variadic}$${p.name}` : `${variadic}$${p.name}`;
         if (p.defaultValue !== undefined) {
             return `${typed} = ${this.printExpr(p.defaultValue, 0)}`;
@@ -1200,6 +1210,11 @@ class PhpPrintContext {
             const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
             const mName = expr.className === 'Precise' ? expr.snakeMethod : expr.method;
             return `${expr.className}::${mName}(${args})`;
+        }
+
+        case 'funcCall': {
+            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            return `${expr.snakeName}(${args})`;
         }
 
         case 'dynamicCall': {

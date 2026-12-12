@@ -9,6 +9,8 @@ export interface IRPrintOptions {
     async?: boolean;
     /** Include CCXT generated-file banner header (default true). */
     includeHeader?: boolean;
+    /** Include module-level import/use statements (default matches includeHeader). */
+    includeImports?: boolean;
     /** Override exchange class namespace / package when needed. */
     namespace?: string;
     /** Indentation unit (default 4 spaces). */

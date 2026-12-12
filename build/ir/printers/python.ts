@@ -77,10 +77,11 @@ export class PythonPrinter implements IRPrinter {
     printModule(mod: IRModule, opts: IRPrintOptions = {}): string {
         const asyncMode = opts.async ?? true;
         const includeHeader = opts.includeHeader ?? true;
+        const includeImports = opts.includeImports ?? includeHeader;
         const unit = opts.indentUnit ?? '    ';
-        const skipParamRet = opts.skipParameterizedReturnTypes ?? false;
-        const ctx = new PythonPrintContext(mod, asyncMode, unit, skipParamRet);
-        return ctx.printModule(includeHeader);
+        const skipParameterizedReturnTypes = opts.skipParameterizedReturnTypes ?? false;
+        const ctx = new PythonPrintContext(mod, asyncMode, unit, skipParameterizedReturnTypes);
+        return ctx.printModule(includeHeader, includeImports);
     }
 
     printClassMethods(mod: IRModule, className: string, opts: IRClassMethodPrintOptions = {}): string[] {
@@ -171,7 +172,7 @@ class PythonPrintContext {
         return out;
     }
 
-    printModule(includeHeader: boolean): string {
+    printModule(includeHeader: boolean, includeImports = true): string {
         // Print body first so imports reflect exactly what was emitted
         const bodyParts: string[] = [];
         for (const cls of this.mod.classes) {
@@ -193,11 +194,13 @@ class PythonPrintContext {
             lines.push('');
         }
 
-        const importLines = this.buildImportLines();
-        if (importLines.length > 0) {
-            lines.push(...importLines);
-            lines.push('');
-            lines.push('');
+        if (includeImports) {
+            const importLines = this.buildImportLines();
+            if (importLines.length > 0) {
+                lines.push(...importLines);
+                lines.push('');
+                lines.push('');
+            }
         }
 
         lines.push(bodyParts.join('\n\n'));
@@ -1070,6 +1073,26 @@ class PythonPrintContext {
             const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
             const mName = expr.className === 'Precise' ? expr.snakeMethod : expr.method;
             return `${expr.className}.${mName}(${args})`;
+        }
+
+        case 'funcCall': {
+            if (expr.name === 'assert') {
+                if (expr.args.length === 1) {
+                    return `assert ${this.printExpr(expr.args[0], level)}`;
+                }
+                if (expr.args.length >= 2) {
+                    return `assert ${this.printExpr(expr.args[0], level)}, ${this.printExpr(expr.args[1], level)}`;
+                }
+            }
+            const isHmac = expr.name === 'hmac';
+            const args = expr.args.map((a) => {
+                if (isHmac && a.kind === 'varRef' && a.cryptoAlgo !== undefined && HASHLIB_ALGOS.has(a.cryptoAlgo)) {
+                    this.usedHashlib = true;
+                    return `hashlib.${a.cryptoAlgo}`;
+                }
+                return this.printExpr(a, level);
+            }).join(', ');
+            return `${expr.snakeName}(${args})`;
         }
 
         case 'dynamicCall': {
