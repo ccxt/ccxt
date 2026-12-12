@@ -16234,7 +16234,7 @@ function wsWatchedTupleCacheSlot (csharp, declaration, printed) {
 
 // ---- H105-C01: Pro/WebSocket toArray elimination via typed OHLCV tuples, generic watch wrappers, and typed futures ----
 const H105C01_OHLCV_TUPLE = '(string, string, ccxt.pro.ArrayCacheByTimestamp)';
-const H105C01_FILTERS = new Set ([ 'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterBySymbolsSinceLimit', 'filterByCurrencySinceLimit' ]);
+const H105C01_FILTERS = new Set ([ 'getCacheRead', 'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterBySymbolsSinceLimit', 'filterByCurrencySinceLimit' ]);
 const h105c01FileCache = new WeakMap ();
 
 function h105c01IsProExchangeFile (source) {

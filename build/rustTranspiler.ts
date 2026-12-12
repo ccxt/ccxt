@@ -3436,6 +3436,40 @@ function rustTypedIndexBy (content: string): string {
     return content;
 }
 // `parseOrderBook` always builds a book map: the base returns `Dict`, an override returns `Some(..)` through the `DerivedExchange` slot (`None` = not overridden). `.into_dict()` d...
+function rustCacheReadResult(content: string): string {
+    // Cache reads flow through both native dictionaries and dynamic arguments.
+    content = content.replace(
+        'fn get_cache_read_rows(&self, mut read: Value) -> Value {',
+        'fn get_cache_read_rows(&self, read: impl Into<Value>) -> Value {\n        let read: Value = read.into();'
+    );
+    const signature = 'fn get_cache_read(&self, mut cache: Value, optional_args: &[Value]) -> Value {';
+    const start = content.indexOf(signature);
+    if (start >= 0) {
+        const end = balancedCloseIndex(content, start + signature.length);
+        const body = content.slice(start + signature.length, end);
+        const tail = '\n    Value::Null\n';
+        if (body.endsWith(tail) && body.includes('return Value::Map({')) {
+            const typed = body.slice(0, -tail.length)
+                .replace('cache.get_limit(symbol.as_str(), limit)', 'crate::value::cache_get_limit(&mut cache, symbol.as_str(), limit)')
+                .replace('return Value::Map({', 'return std::sync::Arc::new({');
+            content = content.slice(0, start) + signature.replace('-> Value', '-> crate::value::Dict') + typed + content.slice(end);
+        }
+    }
+    const call = 'self.get_cache_read(';
+    const calls = [...content.matchAll(/\bself\.get_cache_read\(/g)];
+    for (const match of calls.reverse()) {
+        const start = match.index!;
+        const end = balancedCloseIndex(content, start + call.length) + 1;
+        const before = content.slice(content.lastIndexOf('\n', start) + 1, start);
+        if (content.startsWith('.into_dict()', end)) {
+            content = content.slice(0, end) + content.slice(end + '.into_dict()'.length);
+        } else if (!before.endsWith('Value::Dict(') && !before.endsWith(': crate::value::Dict = ')) {
+            content = content.slice(0, start) + 'Value::Dict(' + content.slice(start, end) + ')' + content.slice(end);
+        }
+    }
+    return content;
+}
+
 function rustTypedParseOrderBook (content: string): string {
     const sig = /\n    (pub )?fn parse_order_book\(&self, orderbook: impl Into<crate::Value>, mut symbol: Value, optional_args: &\[Value\]\) -> Value \{\n/g;
     let m: RegExpExecArray | null;
@@ -8184,6 +8218,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h145r04TypeValueAndSafeLocals,
     h145r05ReduceScalarFieldClones,
     h145r06ReduceContainerClonesAndInto,
+    rustCacheReadResult,
     splitLongRustLines,
     h145r02SplitLongStringLines,
 ];

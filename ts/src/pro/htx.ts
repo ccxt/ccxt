@@ -273,11 +273,9 @@ export default class htx extends htxRest {
         const isLinearMarket: boolean = (market['linear'] === true);
         const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
         const trades: ArrayCache = await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+        const cacheRead = this.getCacheRead (trades, symbolValue, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -374,11 +372,9 @@ export default class htx extends htxRest {
         const isLinearMarket: boolean = (market['linear'] === true);
         const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
         const ohlcv: ArrayCacheByTimestamp = await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
+        const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**
@@ -943,11 +939,9 @@ export default class htx extends htxRest {
         if (trades === undefined) {
             throw new ArgumentsRequired (this.id + ' watchMyTrades() trades is required');
         }
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
+        const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     getOrderChannelAndMessageHash (type: Str, subType: Str, market: Market = undefined, params: Dict = {}): [string, string] {
@@ -1075,11 +1069,9 @@ export default class htx extends htxRest {
             'isV5': isV5Linear,
         };
         const orders: ArrayCacheBySymbolById = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySinceLimit (orders, since, limitResolved, 'timestamp', true);
+        const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     handleOrder (client: Client, message: Dict) {

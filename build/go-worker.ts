@@ -40,6 +40,28 @@ function transformLeadingComment (comment: string): string {
     return comment;
 }
 
+// A cache read accepts the same cache interface and optional symbol as getLimit.
+export function installGoCacheReadTypes (printer: any) {
+    const isCacheRead = (call: any): boolean => (
+        call?.kind === SyntaxKind.CallExpression &&
+        call.expression?.kind === SyntaxKind.PropertyAccessExpression &&
+        call.expression.expression.kind === SyntaxKind.ThisKeyword &&
+        call.expression.name.text === 'getCacheRead' &&
+        call.arguments.length === 3
+    );
+    const symbolSlot = printer.goTernaryJoinStrPtrArgSlot.bind (printer);
+    printer.goTernaryJoinStrPtrArgSlot = (call: any, index: number) =>
+        (index === 1 && isCacheRead (call)) || symbolSlot (call, index);
+    const localType = printer.goDeclaredLocalTypeIfSafe.bind (printer);
+    printer.goDeclaredLocalTypeIfSafe = (decl: any, type: string, read: any, skip: any) => {
+        if (type !== 'ArrayCacheInterface') {
+            return localType (decl, type, read, skip);
+        }
+        return localType (decl, type, (node: any) =>
+            (isCacheRead (node.parent) && node.parent.arguments[0] === node) || read (node), skip);
+    };
+}
+
 // `if (market['spot'])` on a local written only by `this.market (...)` / `this.safeMarket (...)`: both
 // return MarketTyped rows (plain values) and the flag is a MarketInterface boolean, so `== true` is EvalTruthy
 const GO_MARKET_BOOL_FLAGS = [ 'spot', 'swap', 'future', 'option', 'contract' ];
@@ -126,6 +148,7 @@ export default async ({ transpilerConfig, configKey, file, files, roots }: GoWor
         installFmGo5GP08(cachedTranspiler.goTranspiler);  // FM-GO5
         installFmGo5OG02(cachedTranspiler.goTranspiler);  // FM-GO5
         installCcxtGoMarketBoolReads(cachedTranspiler.goTranspiler);
+        installGoCacheReadTypes(cachedTranspiler.goTranspiler);
         installH144G02(cachedTranspiler.goTranspiler);
         installH144G05(cachedTranspiler.goTranspiler);
         installH144G06(cachedTranspiler.goTranspiler);

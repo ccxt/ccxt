@@ -706,11 +706,9 @@ export default class hitbtc extends hitbtcRest {
         }
         const name = 'trades';
         const trades: ArrayCache = await this.subscribePublic (name, 'trades', [ symbol ], this.deepExtend (request, params));
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbol, limit);
-        }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp');
+        const cacheRead = this.getCacheRead (trades, symbol, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp');
     }
 
     /**
@@ -860,11 +858,9 @@ export default class hitbtc extends hitbtcRest {
             'params': subscribeParams,
         };
         const ohlcv: ArrayCacheByTimestamp = await this.subscribePublic (name, name, [ symbol ], this.deepExtend (request, params));
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbol, limit);
-        }
-        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0);
+        const cacheRead = this.getCacheRead (ohlcv, symbol, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0);
     }
 
     /**
@@ -1006,11 +1002,9 @@ export default class hitbtc extends hitbtcRest {
             'future': 'futures_subscribe',
         });
         const orders: ArrayCacheBySymbolById = await this.subscribePrivate (name, symbol, paramsMarketType);
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (symbol, limit);
-        }
-        return this.filterBySinceLimit (orders, since, limitResolved, 'timestamp');
+        const cacheRead = this.getCacheRead (orders, symbol, limit);
+        const limitResolved = this.safeInteger (cacheRead, 'limit');
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp');
     }
 
     handleOrder (client: Client, message: Dict): Dict {
