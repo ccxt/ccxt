@@ -2587,12 +2587,18 @@ export default class binance extends binanceRest {
         }
         const url = this.getWsUrl (rawMarketType, this.getFutureWsCategory (channel)) + '/' + this.stream (rawMarketType, streamHash);
         const requestId = this.requestId (url);
-        const methodKey = 'method';
-        const requestMethod = isUnsubscribe ? 'UNSUBSCRIBE' : 'SUBSCRIBE';
-        const request: Dict = {};
-        request[methodKey] = requestMethod;
-        request['params'] = subscriptionArgs;
-        request['id'] = requestId;
+        let request: Dict = {
+            'method': 'SUBSCRIBE',
+            'params': subscriptionArgs,
+            'id': requestId,
+        };
+        if (isUnsubscribe) {
+            request = {
+                'method': 'UNSUBSCRIBE',
+                'params': subscriptionArgs,
+                'id': requestId,
+            };
+        }
         let hashes = messageHashes;
         let subscription: Dict = {
             'id': requestId,
@@ -4102,11 +4108,19 @@ export default class binance extends binanceRest {
         }
         const [ returnRateLimits, paramsReturnRateLimits ] = this.handleOptionBoolAndParams (params, 'editOrderWs', 'returnRateLimits', false);
         const payloadWithLimits: Dict = this.extend (payload, { 'returnRateLimits': returnRateLimits });
-        const methodKey = 'method';
-        const requestMethod = (isSwap) ? 'order.modify' : 'order.cancelReplace';
-        const message: Dict = { 'id': messageHash };
-        message[methodKey] = requestMethod;
-        message['params'] = this.signParams (this.extend (payloadWithLimits, paramsReturnRateLimits));
+        const signedParams = this.signParams (this.extend (payloadWithLimits, paramsReturnRateLimits));
+        let message: Dict = {
+            'id': messageHash,
+            'method': 'order.cancelReplace',
+            'params': signedParams,
+        };
+        if (isSwap) {
+            message = {
+                'id': messageHash,
+                'method': 'order.modify',
+                'params': signedParams,
+            };
+        }
         const subscription: Dict = {
             'method': this.handleEditOrderWs,
         };
