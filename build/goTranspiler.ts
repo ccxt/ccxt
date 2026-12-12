@@ -19,6 +19,10 @@ import os from 'os';
 import { isMainEntry } from "./transpile.js";
 import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
 import { fileURLToPath } from 'url';
+import { createIRProgram, lowerSourceFile } from './ir/index.js';
+import { GoPrinter } from './ir/printers/go.js';
+
+const IR_GO_SLICE = new Set (['dydx', 'phemex']);
 
 // ===== struct returns for Go row builders =====
 // Struct returns for the Go row builders (parseTicker / safeTicker / ...), a post-print pass over every
@@ -11860,6 +11864,21 @@ ${constStatements.join('\n')}
 
     // transpiles a base file with every virtual base method wrapped as a callInternal dispatch
     transpileVirtualBaseFile (file: string): any {
+        // Exclude IR-routed exchange files from legacy ast-transpiler's regex ts/src tree scan
+        // (they are emitted by GoPrinter with full TS6 types, not ast-transpiler).
+        const goT: any = this.transpiler.goTranspiler;
+        const tsSrcRoot = resolve ('./ts/src');
+        if (typeof goT.goTsSrcTreeBuild === 'function' && goT.goTsSrcTreeCache && !goT.goTsSrcTreeCache.has (tsSrcRoot)) {
+            const tree = goT.goTsSrcTreeBuild (tsSrcRoot);
+            const skip = new Set<string> ();
+            for (const id of IR_GO_SLICE) {
+                skip.add (`${id}.ts`);
+                skip.add (`pro/${id}.ts`);
+            }
+            const fileText = new Map ([ ...tree.fileText ].filter (([ k ]: [ string, any ]) => !skip.has (k)));
+            const callIndex = new Map ([ ...tree.callIndex ].map (([ k, v ]: [ string, any[] ]) => [ k, v.filter ((s: any) => !skip.has (s.file)) ]));
+            goT.goTsSrcTreeCache.set (tsSrcRoot, { ...tree, fileText, callIndex });
+        }
         const allVirtual = Object.keys(VIRTUAL_BASE_METHODS);
         this.transpiler.goTranspiler.wrapCallMethods = allVirtual;
         this.transpiler.goTranspiler.syncWrapCallMethods = allVirtual.filter (elem => !VIRTUAL_BASE_METHODS[elem]);
@@ -12269,6 +12288,70 @@ ${caseStatements.join('\n')}
         if (exchangeFiles.length < totalExchangeFiles) { this.skippedUnchangedExchanges = true; }
 
         if (!exchangeFiles.length) { return {}; }
+
+        if (!this.isPrediction && ws !== 'prediction') {
+            const irAll = process.env.CCXT_IR_GO === 'all';
+            const irFiles: string[] = [];
+            const legacyFiles: string[] = [];
+            for (const file of exchangeFiles) {
+                const exchangeName = basename (file, pattern);
+                if (irAll || IR_GO_SLICE.has (exchangeName)) {
+                    irFiles.push (file);
+                } else {
+                    legacyFiles.push (file);
+                }
+            }
+            if (irFiles.length > 0) {
+                const irPaths = irFiles.map ((file: string) => resolve (jsFolder, file));
+                log.blue ('[go-ir] Transpiling [', irFiles.join (', '), ']');
+                const irCtx = createIRProgram (irPaths);
+                const goPrinter = new GoPrinter ();
+                for (let i = 0; i < irFiles.length; i++) {
+                    const file = irFiles[i];
+                    const sf = irCtx.program.getSourceFile (irPaths[i]);
+                    if (!sf) {
+                        throw new Error (`[go-ir] Source file not found in TS program: ${irPaths[i]}`);
+                    }
+                    const mod = lowerSourceFile (sf, irCtx.checker, { strict: false, isWs: ws === true });
+                    // Register option structs for IR-routed modules so shared exchange_wrapper_structs.go stays complete
+                    const irCls = mod.classes[0];
+                    if (irCls) {
+                        for (const m of irCls.methods) {
+                            if (!m.isAsync || !this.shouldCreateWrapper (m.name, ws === true)) { continue; }
+                            const irParams = m.params.map ((p: any) => {
+                                let typeName = p.rawTypeName;
+                                if (!typeName) {
+                                    const inner = p.type?.kind === 'nullable' ? p.type.inner : p.type;
+                                    if (inner?.kind === 'string') { typeName = 'string'; }
+                                    else if (inner?.kind === 'int') { typeName = 'int'; }
+                                    else if (inner?.kind === 'float') { typeName = 'number'; }
+                                    else if (inner?.kind === 'bool') { typeName = 'boolean'; }
+                                    else if (inner?.kind === 'dict') { typeName = 'Dict'; }
+                                    else if (inner?.kind === 'array') { typeName = inner.elem?.kind === 'string' ? 'Strings' : 'List'; }
+                                    else { typeName = 'any'; }
+                                }
+                                return {
+                                    'name': p.name,
+                                    'type': typeName,
+                                    'optional': p.isOptional,
+                                    'initializer': p.defaultValue !== undefined ? true : undefined,
+                                };
+                            });
+                            this.createOptionsStruct (m.name, irParams, ws);
+                        }
+                    }
+                    const goCode = goPrinter.printModule (mod);
+                    if (options.goFolder) {
+                        const outPath = `${options.goFolder}/${file.replace ('.ts', '.go')}`;
+                        assertNoForbiddenHelpers (goCode, 'go', GO_FORBIDDEN_HELPERS, outPath);
+                        checkCreateFolder (options.goFolder);
+                        overwriteFile (outPath, goCode);
+                    }
+                }
+            }
+            exchangeFiles = legacyFiles;
+            if (!exchangeFiles.length) { return {}; }
+        }
 
         // transpile using webworker
         const allFilesPath = exchangeFiles.map ((file: string) => `${jsFolder}/${file}` );
