@@ -391,30 +391,34 @@ export class RustPrinter implements IRPrinter {
         lines.push(`    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])`);
         lines.push(`        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>`);
         lines.push('    {');
-        lines.push('        Box::pin(async move {');
-        lines.push('            match method {');
+        // Select the asynchronous operation before constructing its future.
+        // One large async match reserves the largest venue method's frame at
+        // every nested dispatch (e.g. fetchOHLCV -> loadMarkets -> fetchMarkets).
+        const syncArms: string[] = [];
+        const asyncArms: string[] = [];
         for (const m of this.cls.methods) {
             if (m.name === 'describe') continue;
             const snake = rustMethodIdent(m.name);
             const isUnified = TYPED_UNIFIED_METHODS.has(m.name);
+            let body: string;
             if (isUnified) {
                 const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
                 const dynArgs = specs.map((s, idx) => s.fromDynArg(idx));
                 const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
-                lines.push(`                "${snake}" => crate::types::IntoRaw::into_raw(${call}),`);
+                body = `crate::types::IntoRaw::into_raw(${call})`;
             } else if (snake === 'handle_delta') {
-                lines.push(`                "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).cloned().unwrap_or(crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },`);
+                body = '{ self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).cloned().unwrap_or(crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null }';
             } else {
                 const sig = this.ownMethodSigs.get(m.name)!;
                 const dynArgs = sig.paramTys.map((pty, idx) => dynArgExtract(pty, idx, false));
                 const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
-                if (sig.retTy === 'Void') {
-                    lines.push(`                "${snake}" => { ${call}; crate::Value::Null },`);
-                } else {
-                    lines.push(`                "${snake}" => ${coerce(typed(call, sig.retTy), 'Value')},`);
-                }
+                body = sig.retTy === 'Void' ? `{ ${call}; crate::Value::Null }` : coerce(typed(call, sig.retTy), 'Value');
             }
+            if (m.isAsync) asyncArms.push(`            "${snake}" => return Box::pin(async move { ${body} }),`);
+            else syncArms.push(`                "${snake}" => ${body},`);
         }
+        if (asyncArms.length) lines.push('        match method {', ...asyncArms, '            _ => {}', '        }');
+        lines.push('        Box::pin(async move {', '            match method {', ...syncArms);
         if (this.parentExchangeId) {
             lines.push('                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,');
         } else if (this.isPrediction) {
