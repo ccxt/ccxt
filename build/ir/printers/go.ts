@@ -852,6 +852,17 @@ class GoEmitCtx {
     currentIndent = '\t';
     inTryDepth = 0;
     tryReturnStack: Array<{ returnedVar: string; valVar?: string; tupleVars?: string[] }> = [];
+    exprDepth = 1;
+
+    withExprDepth<T>(depth: number, fn: () => T): T {
+        const prev = this.exprDepth;
+        this.exprDepth = depth;
+        try {
+            return fn();
+        } finally {
+            this.exprDepth = prev;
+        }
+    }
 
     constructor(mod: IRModule, cls: IRClass) {
         this.isWs = mod.isWs;
@@ -885,6 +896,7 @@ class GoEmitCtx {
         this.currentIndent = '\t';
         this.inTryDepth = 0;
         this.tryReturnStack = [];
+        this.exprDepth = 1;
     }
 
     pushScope(): void {
@@ -1275,6 +1287,25 @@ function stripOuterParens(code: string): string {
     return cur;
 }
 
+function wrapParen(code: string): string {
+    return `(${stripOuterParens(code)})`;
+}
+
+function formatGoBinOp(ctx: GoEmitCtx, op: string, prec: 4 | 5, left: string, right: string): string {
+    // Mirror go/printer binaryExpr cutoff rule so emitted Go is gofmt-clean natively.
+    let maxProblem = 0;
+    const rTrim = right.trimStart();
+    if (op === '/' && rTrim.startsWith('*')) {
+        maxProblem = 5;
+    } else if ((op === '+' && rTrim.startsWith('+')) || (op === '-' && rTrim.startsWith('-'))) {
+        maxProblem = 4;
+    } else if (op === '&' && (rTrim.startsWith('&') || rTrim.startsWith('^'))) {
+        maxProblem = 5;
+    }
+    const cutoff = maxProblem > 0 ? maxProblem + 1 : (ctx.exprDepth <= 1 ? 6 : 4);
+    return prec < cutoff ? `${left} ${op} ${right}` : `${left}${op}${right}`;
+}
+
 function needsDeref(goType: string): boolean {
     return isGoScalarPointer(goType);
 }
@@ -1550,10 +1581,11 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
 }
 
 function wrapIfComplex(code: string): string {
-    if (isSimpleIdentOrField(code) || /^[A-Za-z_][A-Za-z0-9_.]*\([^()]*\)$/.test(code)) {
-        return code;
+    const inner = stripOuterParens(code);
+    if (isSimpleIdentOrField(inner) || /^[A-Za-z_][A-Za-z0-9_.]*\([^()]*\)$/.test(inner)) {
+        return inner;
     }
-    return `(${code})`;
+    return `(${inner})`;
 }
 
 function emitStringVal(ctx: GoEmitCtx, expr: IRExpr): string {
@@ -1857,9 +1889,10 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         return { code: `${tgt.code}.${capitalize(expr.prop)} = ${val.code}`, goType: val.goType };
     }
     case 'strConcat': {
-        const l = emitStringVal(ctx, expr.left);
-        const r = emitStringVal(ctx, expr.right);
-        return { code: `${l} + ${r}`, goType: 'string' };
+        const leftDepth = expr.left.kind === 'strConcat' ? ctx.exprDepth : ctx.exprDepth + 1;
+        const l = ctx.withExprDepth(leftDepth, () => emitStringVal(ctx, expr.left));
+        const r = ctx.withExprDepth(ctx.exprDepth + 1, () => emitStringVal(ctx, expr.right));
+        return { code: formatGoBinOp(ctx, '+', 4, l, r), goType: 'string' };
     }
     case 'numAdd':
         return emitNumAdd(ctx, expr.left, expr.right, expr.type);
@@ -1917,8 +1950,8 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
     case 'dictGet':
         return emitDictGet(ctx, expr);
     case 'arrGet': {
-        const arr = emitExpr(ctx, expr.target);
-        const idx = emitIntVal(ctx, expr.index);
+        const arr = ctx.withExprDepth(1, () => emitExpr(ctx, expr.target));
+        const idx = ctx.withExprDepth(ctx.exprDepth + 1, () => emitIntVal(ctx, expr.index));
         const arrU = stripPkgPrefix(arr.goType);
         if (arrU === 'WsArrayCache' || arrU === 'ArrayCacheInterface') {
             return { code: `${arr.code}.ToArray()[${idx}]`, goType: 'any' };
@@ -1932,15 +1965,15 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         return { code: `${tmp}[${idx}]`, goType: 'any' };
     }
     case 'strGet': {
-        const s = emitStringVal(ctx, expr.target);
-        const idx = emitIntVal(ctx, expr.index);
+        const s = ctx.withExprDepth(1, () => emitStringVal(ctx, expr.target));
+        const idx = ctx.withExprDepth(ctx.exprDepth + 1, () => emitIntVal(ctx, expr.index));
         return { code: `string(${s}[${idx}])`, goType: 'string' };
     }
     case 'dictSet':
         return emitDictSet(ctx, expr);
     case 'arrSet': {
-        const arr = emitExpr(ctx, expr.target);
-        const idx = emitIntVal(ctx, expr.index);
+        const arr = ctx.withExprDepth(1, () => emitExpr(ctx, expr.target));
+        const idx = ctx.withExprDepth(ctx.exprDepth + 1, () => emitIntVal(ctx, expr.index));
         const val = emitExpr(ctx, expr.value);
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
         const coerced = coerceGoExpr(ctx, val.code, val.goType, elemType);
@@ -1948,15 +1981,13 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
     }
     case 'strIncludes': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const q = emitStringVal(ctx, expr.search);
+        const [s, q] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search)]);
         return { code: `strings.Contains(${s}, ${q})`, goType: 'bool' };
     }
     case 'arrIncludes': {
         ctx.imports.useStd('slices');
-        const arr = emitExpr(ctx, expr.target);
+        const [arr, item] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitExpr(ctx, expr.target), emitExpr(ctx, expr.item)]);
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
-        const item = emitExpr(ctx, expr.item);
         const arrCode = arr.goType.startsWith('[]') ? arr.code : coerceGoExpr(ctx, arr.code, arr.goType, '[]any');
         const itemCode = coerceGoExpr(ctx, item.code, item.goType, elemType);
         return { code: `slices.Contains(${arrCode}, ${itemCode})`, goType: 'bool' };
@@ -1965,23 +1996,20 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         return emitDictHasKey(ctx, expr);
     case 'strIndexOf': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const q = emitStringVal(ctx, expr.search);
+        const [s, q] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search)]);
         return { code: `int64(strings.Index(${s}, ${q}))`, goType: 'int64' };
     }
     case 'arrIndexOf': {
         ctx.imports.useStd('slices');
-        const arr = emitExpr(ctx, expr.target);
+        const [arr, item] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitExpr(ctx, expr.target), emitExpr(ctx, expr.item)]);
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
-        const item = emitExpr(ctx, expr.item);
         const arrCode = arr.goType.startsWith('[]') ? arr.code : coerceGoExpr(ctx, arr.code, arr.goType, '[]any');
         const itemCode = coerceGoExpr(ctx, item.code, item.goType, elemType);
         return { code: `int64(slices.Index(${arrCode}, ${itemCode}))`, goType: 'int64' };
     }
     case 'strSplit': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const sep = emitStringVal(ctx, expr.sep);
+        const [s, sep] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.sep)]);
         return { code: `strings.Split(${s}, ${sep})`, goType: '[]string' };
     }
     case 'arrJoin': {
@@ -2008,16 +2036,12 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
     }
     case 'strReplace': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const oldS = emitStringVal(ctx, expr.search);
-        const newS = emitStringVal(ctx, expr.replacement);
+        const [s, oldS, newS] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search), emitStringVal(ctx, expr.replacement)]);
         return { code: `strings.Replace(${s}, ${oldS}, ${newS}, 1)`, goType: 'string' };
     }
     case 'strReplaceAll': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const oldS = emitStringVal(ctx, expr.search);
-        const newS = emitStringVal(ctx, expr.replacement);
+        const [s, oldS, newS] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.search), emitStringVal(ctx, expr.replacement)]);
         return { code: `strings.ReplaceAll(${s}, ${oldS}, ${newS})`, goType: 'string' };
     }
     case 'strTrim': {
@@ -2037,14 +2061,12 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
     }
     case 'strStartsWith': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const pre = emitStringVal(ctx, expr.prefix);
+        const [s, pre] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.prefix)]);
         return { code: `strings.HasPrefix(${s}, ${pre})`, goType: 'bool' };
     }
     case 'strEndsWith': {
         ctx.imports.useStd('strings');
-        const s = emitStringVal(ctx, expr.target);
-        const suf = emitStringVal(ctx, expr.suffix);
+        const [s, suf] = ctx.withExprDepth(ctx.exprDepth + 1, () => [emitStringVal(ctx, expr.target), emitStringVal(ctx, expr.suffix)]);
         return { code: `strings.HasSuffix(${s}, ${suf})`, goType: 'bool' };
     }
     case 'strPadStart': {
@@ -2113,11 +2135,12 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
     }
     case 'arrPush': {
         const arr = emitExpr(ctx, expr.target);
-        const item = emitExpr(ctx, expr.item);
         const arrU = stripPkgPrefix(arr.goType);
         if (arrU === 'WsArrayCache' || arrU === 'ArrayCacheInterface') {
+            const item = emitExpr(ctx, expr.item);
             return { code: `${arr.code}.Append(${item.code})`, goType: '' };
         }
+        const item = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, expr.item));
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
         const itemCode = elemType === 'any'
             ? unwrapStructOrSliceForAny(ctx, item)
@@ -2267,8 +2290,9 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         return { code: coerceGoExpr(ctx, inner.code, inner.goType, targetGo), goType: targetGo };
     }
     case 'paren': {
-        const inner = emitExpr(ctx, expr.expr);
-        return { code: `(${inner.code})`, goType: inner.goType };
+        const innerDepth = expr.expr.kind === 'paren' ? ctx.exprDepth : Math.max(1, ctx.exprDepth - 1);
+        const inner = ctx.withExprDepth(innerDepth, () => emitExpr(ctx, expr.expr));
+        return { code: wrapParen(inner.code), goType: inner.goType };
     }
     case 'lambda':
         return emitLambda(ctx, expr);
@@ -2301,7 +2325,7 @@ function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }
         }
         return { code: tmp, goType: '[]any' };
     }
-    const rendered = expr.elements.map((el) => emitExpr(ctx, el.expr));
+    const rendered = ctx.withExprDepth(1, () => expr.elements.map((el) => emitExpr(ctx, el.expr)));
     const isHomogeneousPrimitive = (
         (elemGoType === 'string' || elemGoType === 'int64' || elemGoType === 'float64')
         && rendered.every((r) => r.goType === elemGoType)
@@ -2328,7 +2352,7 @@ function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>)
             keyText = emitStringVal(ctx, entry.key);
         }
         ctx.currentIndent = entryIndent;
-        const val = emitExpr(ctx, entry.value);
+        const val = ctx.withExprDepth(1, () => emitExpr(ctx, entry.value));
         ctx.currentIndent = prevIndent;
         const leadingComments = formatLeadingComments(entry.comments);
         const trailingComment = formatTrailingComment(entry.comments);
@@ -2340,17 +2364,18 @@ function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>)
 }
 
 function emitNumAdd(ctx: GoEmitCtx, left: IRExpr, right: IRExpr, resType: IRType): GoExprResult {
-    const l = emitExpr(ctx, left);
-    const r = emitExpr(ctx, right);
+    const sameLeftPrec = left.kind === 'numAdd' || (left.kind === 'arith' && (left.op === 'sub' || left.op === 'bitOr' || left.op === 'bitXor'));
+    const l = ctx.withExprDepth(sameLeftPrec ? ctx.exprDepth : ctx.exprDepth + 1, () => emitExpr(ctx, left));
+    const r = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, right));
     const isFloat = l.goType === 'float64' || l.goType === '*float64' || r.goType === 'float64' || r.goType === '*float64' || resType.kind === 'float';
     if (isFloat) {
         const lc = coerceGoExpr(ctx, l.code, l.goType, 'float64');
         const rc = coerceGoExpr(ctx, r.code, r.goType, 'float64');
-        return { code: `${lc} + ${rc}`, goType: 'float64' };
+        return { code: formatGoBinOp(ctx, '+', 4, lc, rc), goType: 'float64' };
     }
     const lc = coerceGoExpr(ctx, l.code, l.goType, 'int64');
     const rc = coerceGoExpr(ctx, r.code, r.goType, 'int64');
-    return { code: `${lc} + ${rc}`, goType: 'int64' };
+    return { code: formatGoBinOp(ctx, '+', 4, lc, rc), goType: 'int64' };
 }
 
 function emitSliceOp(ctx: GoEmitCtx, target: IRExpr, start: IRExpr, end: IRExpr | undefined, mode: 'string' | 'array' | 'bytes'): GoExprResult {
@@ -2449,8 +2474,8 @@ function emitDictGet(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictGet' }>)
             return { code: `${owner.code}.FutureGet(${k.code})`, goType: 'any' };
         }
     }
-    const tgt = emitExpr(ctx, expr.target);
-    const keyCode = emitStringVal(ctx, expr.key);
+    const tgt = ctx.withExprDepth(1, () => emitExpr(ctx, expr.target));
+    const keyCode = ctx.withExprDepth(ctx.exprDepth + 1, () => emitStringVal(ctx, expr.key));
     if (tgt.goType === '*sync.Map') {
         return { code: `${p}SafeMapGet(${tgt.code}, ${keyCode})`, goType: 'any' };
     }
@@ -2522,8 +2547,8 @@ function emitDictSet(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictSet' }>)
             return { code: `this.Ohlcvs.Store(${symKey}, ${tmp})`, goType: '' };
         }
     }
-    const tgt = emitExpr(ctx, expr.target);
-    const keyCode = emitStringVal(ctx, expr.key);
+    const tgt = ctx.withExprDepth(1, () => emitExpr(ctx, expr.target));
+    const keyCode = ctx.withExprDepth(ctx.exprDepth + 1, () => emitStringVal(ctx, expr.key));
     const val = emitExpr(ctx, expr.value);
     if (tgt.goType === '*sync.Map') {
         return { code: `${p}SafeMapStore(${tgt.code}, ${keyCode}, ${val.code})`, goType: '' };
@@ -2571,8 +2596,8 @@ function emitDictHasKey(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictHasKe
             return { code: `${owner.code}.FutureHas(${k.code})`, goType: 'bool' };
         }
     }
-    const tgt = emitExpr(ctx, expr.target);
-    const keyCode = emitStringVal(ctx, expr.key);
+    const tgt = ctx.withExprDepth(1, () => emitExpr(ctx, expr.target));
+    const keyCode = ctx.withExprDepth(ctx.exprDepth + 1, () => emitStringVal(ctx, expr.key));
     if (tgt.goType === '*sync.Map') {
         const tmp = ctx.nextTmp('ok');
         ctx.hoist(`_, ${tmp} := ${p}SafeMapLoad(${tgt.code}, ${keyCode})`);
@@ -2658,8 +2683,8 @@ function emitDictDelete(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictDelet
             return { code: `${owner.code}.SubscriptionDel(${k.code})`, goType: '' };
         }
     }
-    const tgt = emitExpr(ctx, expr.target);
-    const keyCode = emitStringVal(ctx, expr.key);
+    const tgt = ctx.withExprDepth(1, () => emitExpr(ctx, expr.target));
+    const keyCode = ctx.withExprDepth(ctx.exprDepth + 1, () => emitStringVal(ctx, expr.key));
     if (tgt.goType === '*sync.Map') {
         return { code: `${p}SafeMapDelete(${tgt.code}, ${keyCode})`, goType: '' };
     }
@@ -2731,12 +2756,12 @@ function emitMathUnary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'mathUnary'
 function emitMathBinary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'mathBinary' }>): GoExprResult {
     if (expr.op === 'pow') {
         ctx.imports.useStd('math');
-        const l = emitFloatVal(ctx, expr.left);
-        const r = emitFloatVal(ctx, expr.right);
+        const l = ctx.withExprDepth(ctx.exprDepth + 1, () => emitFloatVal(ctx, expr.left));
+        const r = ctx.withExprDepth(ctx.exprDepth + 1, () => emitFloatVal(ctx, expr.right));
         return { code: `math.Pow(${l}, ${r})`, goType: 'float64' };
     }
-    const l = emitExpr(ctx, expr.left);
-    const r = emitExpr(ctx, expr.right);
+    const l = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, expr.left));
+    const r = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, expr.right));
     const isFloat = l.goType === 'float64' || l.goType === '*float64' || r.goType === 'float64' || r.goType === '*float64';
     const fn = expr.op === 'min' ? 'min' : 'max';
     if (isFloat) {
@@ -2870,8 +2895,8 @@ function emitCompare(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'compare' }>)
         }
     }
 
-    const l = emitExpr(ctx, expr.left);
-    const r = emitExpr(ctx, expr.right);
+    const l = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, expr.left));
+    const r = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, expr.right));
 
     if (expr.op === 'eq' || expr.op === 'neq') {
         const isEq = expr.op === 'eq';
@@ -2987,34 +3012,40 @@ function emitArith(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arith' }>): Go
         return { code: `math.Pow(${lv}, ${rv})`, goType: 'float64' };
     }
     if (expr.op === 'div') {
-        const lv = emitFloatVal(ctx, expr.left);
-        const rv = emitFloatVal(ctx, rightExpr);
-        return { code: `${lv} / ${rv}`, goType: 'float64' };
+        const sameLeft = expr.left.kind === 'arith' && (expr.left.op === 'mul' || expr.left.op === 'div' || expr.left.op === 'mod');
+        const lv = ctx.withExprDepth(sameLeft ? ctx.exprDepth : ctx.exprDepth + 1, () => emitFloatVal(ctx, expr.left));
+        const rv = ctx.withExprDepth(ctx.exprDepth + 1, () => emitFloatVal(ctx, rightExpr));
+        return { code: formatGoBinOp(ctx, '/', 5, lv, rv), goType: 'float64' };
     }
     if (expr.op === 'bitAnd' || expr.op === 'bitOr' || expr.op === 'bitXor' || expr.op === 'shl' || expr.op === 'shr' || expr.op === 'ushr') {
-        const lv = emitIntVal(ctx, expr.left);
-        const rv = emitIntVal(ctx, rightExpr);
-        if (expr.op === 'bitAnd') return { code: `${lv} & ${rv}`, goType: 'int64' };
-        if (expr.op === 'bitOr') return { code: `${lv} | ${rv}`, goType: 'int64' };
-        if (expr.op === 'bitXor') return { code: `${lv} ^ ${rv}`, goType: 'int64' };
-        if (expr.op === 'shl') return { code: `${lv} << uint(${rv})`, goType: 'int64' };
-        if (expr.op === 'shr') return { code: `${lv} >> uint(${rv})`, goType: 'int64' };
-        return { code: `int64(uint64(${lv}) >> uint(${rv}))`, goType: 'int64' };
+        const prec: 4 | 5 = (expr.op === 'bitOr' || expr.op === 'bitXor') ? 4 : 5;
+        const lv = ctx.withExprDepth(ctx.exprDepth + 1, () => emitIntVal(ctx, expr.left));
+        const rv = ctx.withExprDepth(ctx.exprDepth + 1, () => emitIntVal(ctx, rightExpr));
+        if (expr.op === 'bitAnd') return { code: formatGoBinOp(ctx, '&', 5, lv, rv), goType: 'int64' };
+        if (expr.op === 'bitOr') return { code: formatGoBinOp(ctx, '|', 4, lv, rv), goType: 'int64' };
+        if (expr.op === 'bitXor') return { code: formatGoBinOp(ctx, '^', 4, lv, rv), goType: 'int64' };
+        if (expr.op === 'shl') return { code: formatGoBinOp(ctx, '<<', prec, lv, `uint(${rv})`), goType: 'int64' };
+        if (expr.op === 'shr') return { code: formatGoBinOp(ctx, '>>', prec, lv, `uint(${rv})`), goType: 'int64' };
+        return { code: `int64(${formatGoBinOp(ctx, '>>', 5, `uint64(${lv})`, `uint(${rv})`)})`, goType: 'int64' };
     }
-    const l = emitExpr(ctx, expr.left);
-    const r = emitExpr(ctx, rightExpr);
+    const opPrec: 4 | 5 = expr.op === 'sub' ? 4 : 5;
+    const sameLeftPrec = opPrec === 4
+        ? (expr.left.kind === 'numAdd' || (expr.left.kind === 'arith' && (expr.left.op === 'sub' || expr.left.op === 'bitOr' || expr.left.op === 'bitXor')))
+        : (expr.left.kind === 'arith' && (expr.left.op === 'mul' || expr.left.op === 'div' || expr.left.op === 'mod'));
+    const l = ctx.withExprDepth(sameLeftPrec ? ctx.exprDepth : ctx.exprDepth + 1, () => emitExpr(ctx, expr.left));
+    const r = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, rightExpr));
     const isFloat = l.goType === 'float64' || l.goType === '*float64' || r.goType === 'float64' || r.goType === '*float64';
     if (expr.op === 'mod') {
         if (isFloat) {
             ctx.imports.useStd('math');
             return { code: `math.Mod(${coerceGoExpr(ctx, l.code, l.goType, 'float64')}, ${coerceGoExpr(ctx, r.code, r.goType, 'float64')})`, goType: 'float64' };
         }
-        return { code: `${coerceGoExpr(ctx, l.code, l.goType, 'int64')} % ${coerceGoExpr(ctx, r.code, r.goType, 'int64')}`, goType: 'int64' };
+        return { code: formatGoBinOp(ctx, '%', 5, coerceGoExpr(ctx, l.code, l.goType, 'int64'), coerceGoExpr(ctx, r.code, r.goType, 'int64')), goType: 'int64' };
     }
     const numType = isFloat ? 'float64' : 'int64';
     const opStr = expr.op === 'sub' ? '-' : '*';
     return {
-        code: `${coerceGoExpr(ctx, l.code, l.goType, numType)} ${opStr} ${coerceGoExpr(ctx, r.code, r.goType, numType)}`,
+        code: formatGoBinOp(ctx, opStr, opPrec, coerceGoExpr(ctx, l.code, l.goType, numType), coerceGoExpr(ctx, r.code, r.goType, numType)),
         goType: numType,
     };
 }
@@ -3035,16 +3066,16 @@ function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>)
         const lNorm = stripOuterParens(leftCond);
         const rNorm = stripOuterParens(rightCond);
         if (lNorm === rNorm && !lNorm.includes('(') && !lNorm.includes('<-')) {
-            return { code: leftCond, goType: 'bool' };
+            return { code: lNorm, goType: 'bool' };
         }
         const op = expr.op === 'and' ? '&&' : '||';
-        return { code: `(${leftCond}) ${op} (${rightCond})`, goType: 'bool' };
+        return { code: `(${lNorm}) ${op} (${rNorm})`, goType: 'bool' };
     }
     // Short-circuit safely when RHS required hoisted statements
     const tmp = ctx.nextTmp('cond');
     if (expr.op === 'and') {
         ctx.hoist(`${tmp} := false`);
-        ctx.hoist(`if ${leftCond} {`);
+        ctx.hoist(`if ${stripOuterParens(leftCond)} {`);
         for (const line of rightHoisted) {
             ctx.hoist(`\t${line}`);
         }
@@ -3101,7 +3132,7 @@ function emitTernary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'ternary' }>)
 
     const tmp = ctx.nextTmp('tern');
     ctx.hoist(`var ${tmp} ${resType}`);
-    ctx.hoist(`if ${cond} {`);
+    ctx.hoist(`if ${stripOuterParens(cond)} {`);
     for (const line of [...thenHoisted, ...thenCoerceHoisted]) {
         ctx.hoist(`\t${line}`);
     }
@@ -3167,13 +3198,14 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
 
         // 1a-0. Standalone package crypto functions (lowered as this.<fn> or funcCall)
         if (mName === 'ecdsa' || mName === 'jwt' || mName === 'rsa' || mName === 'eddsa' || mName === 'crc32') {
-            const args = expr.args.map((a) => emitExpr(ctx, a).code);
+            const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+            const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a).code));
             const retT = BASE_METHOD_GO_RET[mName] ?? ctx.irTypeToGo(expr.type, { structAsMap: true });
             return { code: `${p}${capitalize(mName)}(${args.join(', ')})`, goType: ctx.q(retT) };
         }
         // 1a-1. this.hash(message, algo, digest?) -> HashString / HashBinary / Hash
         if (mName === 'hash') {
-            const rArgs = expr.args.map((a) => emitExpr(ctx, a));
+            const rArgs = ctx.withExprDepth(ctx.exprDepth + 1, () => expr.args.map((a) => emitExpr(ctx, a)));
             const digestArg = expr.args[2];
             const msgCode = rArgs[0]?.code ?? 'nil';
             const algoCode = rArgs[1] ? coerceGoExpr(ctx, rArgs[1].code, rArgs[1].goType, 'func() string') : `${p}Sha256`;
@@ -3188,7 +3220,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         }
         // 1a-2. this.watch / this.watchMultiple (no Async suffix on BaseExchange)
         if (mName === 'watch' || mName === 'watchMultiple') {
-            const args = expr.args.map((a) => emitExpr(ctx, a).code);
+            const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+            const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a).code));
             return {
                 code: `this.${capitalize(mName)}(${args.join(', ')})`,
                 goType: `<-chan ${p}AsyncResult[any]`,
@@ -3198,7 +3231,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         // 1a. Implicit API endpoint call
         if (expr.isImplicitApi) {
             const goName = capitalize(mName);
-            const args = expr.args.map((a) => emitExpr(ctx, a).code);
+            const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+            const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a).code));
             const innerRaw = expr.type.kind === 'promise' ? expr.type.inner : expr.type;
             const innerGo = innerRaw.kind === 'array' ? '[]any' : 'map[string]any';
             return {
@@ -3225,16 +3259,19 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         // 1c. Concrete-param BaseExchange async methods (e.g. from Pro calling REST or base)
         const concrete = GO_CONCRETE_PARAM_METHODS[mName];
         if (concrete) {
+            const argDepth = concrete.params.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
             const args: string[] = [];
-            for (let i = 0; i < concrete.params.length; i++) {
-                const dstType = ctx.q(concrete.params[i].goType);
-                if (i < expr.args.length) {
-                    const r = emitExpr(ctx, expr.args[i]);
-                    args.push(coerceGoExpr(ctx, r.code, r.goType, dstType));
-                } else {
-                    args.push(dstType === 'map[string]any' ? 'map[string]any{}' : goZeroValue(dstType));
+            ctx.withExprDepth(argDepth, () => {
+                for (let i = 0; i < concrete.params.length; i++) {
+                    const dstType = ctx.q(concrete.params[i].goType);
+                    if (i < expr.args.length) {
+                        const r = emitExpr(ctx, expr.args[i]);
+                        args.push(coerceGoExpr(ctx, r.code, r.goType, dstType));
+                    } else {
+                        args.push(dstType === 'map[string]any' ? 'map[string]any{}' : goZeroValue(dstType));
+                    }
                 }
-            }
+            });
             const inner = ctx.q(concrete.ret);
             return {
                 code: `this.${capitalize(mName)}Async(${args.join(', ')})`,
@@ -3259,15 +3296,18 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             const firstOptIdx = cs.params.findIndex((cp) => cp.isOptional || cp.hasDefault);
             const reqCount = firstOptIdx === -1 ? cs.params.length : firstOptIdx;
             const callArgs: string[] = [];
-            for (let i = 0; i < expr.args.length; i++) {
-                const r = emitExpr(ctx, expr.args[i]);
-                if (i < reqCount) {
-                    const dstT = ctx.irTypeToGo(cs.params[i].type, { structAsMap: true });
-                    callArgs.push(coerceGoExpr(ctx, r.code, r.goType, dstT));
-                } else {
-                    callArgs.push(r.code);
+            const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+            ctx.withExprDepth(argDepth, () => {
+                for (let i = 0; i < expr.args.length; i++) {
+                    const r = emitExpr(ctx, expr.args[i]);
+                    if (i < reqCount) {
+                        const dstT = ctx.irTypeToGo(cs.params[i].type, { structAsMap: true });
+                        callArgs.push(coerceGoExpr(ctx, r.code, r.goType, dstT));
+                    } else {
+                        callArgs.push(r.code);
+                    }
                 }
-            }
+            });
             const goMethod = isAsync ? `${capitalize(mName)}Async` : capitalize(mName);
             const callCode = `this.${goMethod}(${callArgs.join(', ')})`;
             const rawRet = isAsync && expr.type.kind === 'promise' ? expr.type.inner : expr.type;
@@ -3323,7 +3363,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
     const recv = emitExpr(ctx, expr.receiver);
     const recvU = stripPkgPrefix(recv.goType);
     const mName = expr.method;
-    const args = expr.args.map((a) => emitExpr(ctx, a));
+    const nonThisArgDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const args = ctx.withExprDepth(nonThisArgDepth, () => expr.args.map((a) => emitExpr(ctx, a)));
 
     if (recvU === 'ClientInterface') {
         if (mName === 'resolve') {
@@ -3406,27 +3447,31 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
 
 function emitArgsForSig(ctx: GoEmitCtx, args: IRExpr[], sig: GoMethodSig): string[] {
     const out: string[] = [];
-    if (sig.isConcreteParams) {
-        for (let i = 0; i < sig.params.length; i++) {
-            const pPlan = sig.params[i];
-            if (i < args.length) {
-                const r = emitExpr(ctx, args[i]);
-                out.push(coerceGoExpr(ctx, r.code, r.goType, pPlan.goType));
+    const emittedCount = sig.isConcreteParams ? sig.params.length : args.length;
+    const argDepth = emittedCount > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    return ctx.withExprDepth(argDepth, () => {
+        if (sig.isConcreteParams) {
+            for (let i = 0; i < sig.params.length; i++) {
+                const pPlan = sig.params[i];
+                if (i < args.length) {
+                    const r = emitExpr(ctx, args[i]);
+                    out.push(coerceGoExpr(ctx, r.code, r.goType, pPlan.goType));
+                } else {
+                    out.push(pPlan.goType === 'map[string]any' ? 'map[string]any{}' : goZeroValue(pPlan.goType));
+                }
+            }
+            return out;
+        }
+        for (let i = 0; i < args.length; i++) {
+            const r = emitExpr(ctx, args[i]);
+            if (i < sig.requiredCount) {
+                out.push(coerceGoExpr(ctx, r.code, r.goType, sig.params[i].goType));
             } else {
-                out.push(pPlan.goType === 'map[string]any' ? 'map[string]any{}' : goZeroValue(pPlan.goType));
+                out.push(r.code);
             }
         }
         return out;
-    }
-    for (let i = 0; i < args.length; i++) {
-        const r = emitExpr(ctx, args[i]);
-        if (i < sig.requiredCount) {
-            out.push(coerceGoExpr(ctx, r.code, r.goType, sig.params[i].goType));
-        } else {
-            out.push(r.code);
-        }
-    }
-    return out;
+    });
 }
 
 function unwrapStructOrSliceForAny(ctx: GoEmitCtx, r: GoExprResult): string {
@@ -3469,7 +3514,19 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
         return [mapArg, coerceGoExpr(ctx, r1.code, r1.goType, '*string'), r2.code];
     }
 
-    const res = args.map((a) => emitExpr(ctx, a));
+    const fixedMultiArgBase = (
+        mName === 'parseOHLCVs' || mName === 'filterBySymbolSinceLimit' || mName === 'filterBySinceLimit'
+        || mName === 'filterByValueSinceLimit' || mName === 'filterByLimit' || mName === 'filterByArray'
+        || mName === 'filterByArrayPositions' || mName === 'filterByArrayADLRanks' || mName === 'filterByArrayTickers'
+        || mName === 'filterBy' || mName === 'marketSymbols' || mName === 'checkRequiredArgument'
+        || mName === 'cleanUnsubscription' || mName === 'loadMarkets' || mName === 'fetchPaginatedCallDynamic'
+        || mName === 'handleOptionIntegerAndParams' || mName === 'handleOptionBoolAndParams' || mName === 'handleOptionStringAndParams'
+        || mName === 'handleUntilOption' || mName === 'handleParamString' || mName === 'handleParamString2'
+        || mName === 'handleParamInteger' || mName === 'handleParamInteger2' || mName === 'handleParamBool'
+        || mName === 'handleSubTypeAndParams' || mName === 'handleMarginModeAndParams' || mName === 'handleDeltas'
+    );
+    const baseArgDepth = (args.length > 1 || fixedMultiArgBase) ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const res = ctx.withExprDepth(baseArgDepth, () => args.map((a) => emitExpr(ctx, a)));
     const argAt = (i: number, dstType: string, def: string): string => {
         if (i < res.length) {
             return coerceGoExpr(ctx, res[i].code, res[i].goType, dstType);
@@ -3722,7 +3779,8 @@ function emitSuperCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'superCall'
     const recv = ctx.isWs ? 'this.base' : 'this.Exchange';
     const isAsync = Boolean(expr.calleeSig?.isAsync) || expr.type.kind === 'promise';
     const goMethod = isAsync ? `${capitalize(expr.method)}Async` : capitalize(expr.method);
-    const args = expr.args.map((a) => emitExpr(ctx, a).code);
+    const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a).code));
     const callCode = `${recv}.${goMethod}(${args.join(', ')})`;
     if (expr.method === 'describe') {
         return { code: callCode, goType: 'map[string]any' };
@@ -3739,7 +3797,8 @@ function emitSuperCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'superCall'
 
 function emitStaticCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'staticCall' }>): GoExprResult {
     const p = ctx.pkgPrefix;
-    const args = expr.args.map((a) => emitExpr(ctx, a));
+    const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a)));
     if (expr.className === 'Precise') {
         const goMethod = capitalize(expr.method);
         const callCode = `${p}Precise.${goMethod}(${args.map((a) => a.code).join(', ')})`;
@@ -3756,7 +3815,8 @@ function emitStaticCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'staticCal
 
 function emitFuncCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'funcCall' }>): GoExprResult {
     const p = ctx.pkgPrefix;
-    const args = expr.args.map((a) => emitExpr(ctx, a).code);
+    const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a).code));
     return {
         code: `${p}${capitalize(expr.name)}(${args.join(', ')})`,
         goType: ctx.irTypeToGo(expr.type, { structAsMap: true }),
@@ -3765,7 +3825,8 @@ function emitFuncCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'funcCall' }
 
 function emitDynamicCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dynamicCall' }>): GoExprResult {
     const callee = emitExpr(ctx, expr.callee);
-    const args = expr.args.map((a) => emitExpr(ctx, a).code);
+    const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a).code));
     return {
         code: `${callee.code}(${args.join(', ')})`,
         goType: ctx.irTypeToGo(expr.type, { structAsMap: true }),
@@ -3774,7 +3835,8 @@ function emitDynamicCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dynamicC
 
 function emitNewExpr(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'newExpr' }>): GoExprResult {
     const p = ctx.pkgPrefix;
-    const args = expr.args.map((a) => emitExpr(ctx, a));
+    const argDepth = expr.args.length > 1 ? ctx.exprDepth + 1 : ctx.exprDepth;
+    const args = ctx.withExprDepth(argDepth, () => expr.args.map((a) => emitExpr(ctx, a)));
     const cls = expr.className;
     if (CCXT_ERROR_NAMES.has(cls) || cls.endsWith('Error')) {
         return { code: `${p}${cls}(${args.map((a) => a.code).join(', ')})`, goType: 'error' };
@@ -4267,7 +4329,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         return out;
     }
     case 'ifStmt': {
-        const cond = emitBoolCond(ctx, stmt.cond);
+        const cond = stripOuterParens(emitBoolCond(ctx, stmt.cond));
         out.push(...ctx.drainPending(indent));
         out.push(`${indent}if ${cond} {${trailSuffix}`);
         ctx.pushScope();
@@ -4279,7 +4341,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                 const elseIf = stmt.elseBody[0];
                 const saved = ctx.pendingStmts;
                 ctx.pendingStmts = [];
-                const elseCond = emitBoolCond(ctx, elseIf.cond);
+                const elseCond = stripOuterParens(emitBoolCond(ctx, elseIf.cond));
                 const hoisted = ctx.pendingStmts;
                 ctx.pendingStmts = saved;
                 if (hoisted.length === 0) {
@@ -4341,7 +4403,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         }
         let condPart = '';
         if (stmt.cond) {
-            condPart = emitBoolCond(ctx, stmt.cond);
+            condPart = stripOuterParens(emitBoolCond(ctx, stmt.cond));
             out.push(...ctx.drainPending(indent));
         }
         let updPart = '';
@@ -4390,7 +4452,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     case 'whileStmt': {
         const saved = ctx.pendingStmts;
         ctx.pendingStmts = [];
-        const cond = emitBoolCond(ctx, stmt.cond);
+        const cond = stripOuterParens(emitBoolCond(ctx, stmt.cond));
         const hoisted = ctx.pendingStmts;
         ctx.pendingStmts = saved;
         if (hoisted.length === 0) {
@@ -4567,7 +4629,7 @@ function emitElseChain(ctx: GoEmitCtx, elseBody: IRStmt[], indent: string): stri
         const elseIf = elseBody[0];
         const saved = ctx.pendingStmts;
         ctx.pendingStmts = [];
-        const elseCond = emitBoolCond(ctx, elseIf.cond);
+        const elseCond = stripOuterParens(emitBoolCond(ctx, elseIf.cond));
         const hoisted = ctx.pendingStmts;
         ctx.pendingStmts = saved;
         if (hoisted.length === 0) {
