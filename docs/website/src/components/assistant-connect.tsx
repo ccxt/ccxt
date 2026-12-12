@@ -60,7 +60,8 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
     <section className="mt-20 w-full max-w-2xl">
       <h2 className="text-center text-2xl font-semibold tracking-tight">{t('mcpTitle')}</h2>
       <p className="mt-2 text-center text-sm text-fd-muted-foreground">{t('mcpSubtitle')}</p>
-      <div className="mt-6 rounded-lg border bg-fd-card p-1.5">
+      {/* data-docs-*: fixed ids for the analytics events, see src/instrumentation-client.ts */}
+      <div data-docs-section="assistant" className="mt-6 rounded-lg border bg-fd-card p-1.5">
         <div
           aria-label="Assistant"
           className="flex items-center gap-1 overflow-x-auto px-1 pt-0.5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -70,6 +71,7 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
             <button
               key={x.id}
               type="button"
+              data-docs-tab={x.id}
               aria-pressed={i === active}
               onClick={() => setActive(i)}
               className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -83,26 +85,26 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
         {tab.id === 'claude' && (
           <>
             <Hint>{t('mcpClaudeSteps')}</Hint>
-            <CommandLine cmd={MARKETPLACE} prompt="" />
+            <CommandLine cmd={MARKETPLACE} prompt="" item="claude_marketplace" />
           </>
         )}
         {tab.id === 'claude-code' && (
           <>
-            <CommandLine cmd={`claude plugin install ccxt --marketplace ${MARKETPLACE}`} />
+            <CommandLine cmd={`claude plugin install ccxt --marketplace ${MARKETPLACE}`} item="claude_code_plugin" />
             <Hint>{t('mcpClaudeCodeHint')}</Hint>
           </>
         )}
         {tab.id === 'chatgpt' && (
           <>
             <Hint>{t('mcpChatgptSteps')}</Hint>
-            <CommandLine cmd={MCP_URL} prompt="" />
+            <CommandLine cmd={MCP_URL} prompt="" item="chatgpt_mcp_url" />
           </>
         )}
         {tab.id === 'codex' && (
           <>
-            <CommandLine cmd={`codex plugin marketplace add ${MARKETPLACE}`} />
+            <CommandLine cmd={`codex plugin marketplace add ${MARKETPLACE}`} item="codex_marketplace" />
             <div className="mt-1.5">
-              <CommandLine cmd="codex plugin add ccxt@ccxt" />
+              <CommandLine cmd="codex plugin add ccxt@ccxt" item="codex_plugin" />
             </div>
             <Hint>{t('mcpCodexHint')}</Hint>
           </>
@@ -110,17 +112,19 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
         {tab.id === 'other' && (
           <>
             <Hint>{t('mcpOtherSteps')}</Hint>
-            <CommandLine cmd={MCP_URL} prompt="" />
+            <CommandLine cmd={MCP_URL} prompt="" item="other_mcp_url" />
           </>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2.5 pt-2 pb-1 text-xs">
           {tab.id === 'claude' && (
-            <a href={CLAUDE_ADD} target="_blank" rel="noreferrer" className="font-medium text-fd-primary underline-offset-2 hover:underline">
+            <a href={CLAUDE_ADD} target="_blank" rel="noreferrer" data-docs-cta="claude_add_connector" className="font-medium text-fd-primary underline-offset-2 hover:underline">
               {t('mcpClaudeConnector')}
             </a>
           )}
           <Link
             href={`${prefix}/docs/mcp#${tab.anchor}`}
+            data-docs-cta="assistant_steps"
+            data-docs-item={tab.id}
             className="text-fd-muted-foreground underline decoration-dotted underline-offset-2 hover:text-fd-foreground"
           >
             {t('mcpSteps')}
@@ -129,7 +133,7 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
       </div>
       <p className="mt-4 text-center text-xs text-fd-muted-foreground">
         {t('mcpTrading')}{' '}
-        <Link href={`${prefix}/docs/mcp#local-server`} className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">
+        <Link href={`${prefix}/docs/mcp#local-server`} data-docs-cta="assistant_local_setup" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">
           {t('mcpTradingLink')}
         </Link>
       </p>

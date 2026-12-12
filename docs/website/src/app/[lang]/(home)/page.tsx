@@ -122,6 +122,8 @@ export default async function HomePage(props: PageProps<'/[lang]'>) {
           <Link
             key={c.href}
             href={`${prefix}${c.href}`}
+            data-docs-cta="card"
+            data-docs-item={c.key}
             className="rounded-lg border p-4 transition-colors hover:bg-fd-accent"
           >
             <h2 className="mb-1 font-semibold">{t[`${c.key}Title`] ?? (homeStrings.en as Record<string, string>)[`${c.key}Title`]}</h2>
