@@ -116,7 +116,7 @@ export const BASE_OVERRIDE_SIGS: Record<string, JavaMethodSig> = {
     describe: { params: [], returnType: 'Map<String, Object>' },
     nonce: { params: [], returnType: 'Long' },
     setSandboxMode: { params: ['Boolean'], returnType: 'void' },
-    sign: { params: ['String', 'List<String>', 'String', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    sign: { params: ['String', 'List<String>', 'String', 'Object'], returnType: 'Map<String, Object>' },
     handleErrors: {
         params: ['Long', 'String', 'String', 'String', 'Map<String, Object>', 'String', 'Object', 'Map<String, Object>', 'String'],
         returnType: 'Boolean',
@@ -249,10 +249,10 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     safePosition: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
     safeOpenInterest: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
     safeLedgerEntry: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
-    safeDict: { arity: 3, defaults: { 2: '(Map<String, Object>) null' }, paramTypes: { 2: 'Map<String, Object>' } },
-    safeDict2: { arity: 4, defaults: { 3: '(Map<String, Object>) null' }, paramTypes: { 3: 'Map<String, Object>' } },
-    safeList: { arity: 3, defaults: { 2: '(List<Object>) null' }, paramTypes: { 2: 'List<Object>' } },
-    safeList2: { arity: 4, defaults: { 3: '(List<Object>) null' }, paramTypes: { 3: 'List<Object>' } },
+    safeDict: { arity: 3, defaults: { 2: '(Map<String, Object>) null' } },
+    safeDict2: { arity: 4, defaults: { 3: '(Map<String, Object>) null' } },
+    safeList: { arity: 3, defaults: { 2: '(List<Object>) null' } },
+    safeList2: { arity: 4, defaults: { 3: '(List<Object>) null' } },
     safeListN: { arity: 3, defaults: { 2: 'null' } },
     safeBool: { arity: 3, defaults: { 2: 'null' } },
     safeBool2: { arity: 4, defaults: { 3: 'null' } },
@@ -286,8 +286,8 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     parseADLRank: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
     parseMarketLeverageTiers: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
     parseConversions: { arity: 7, defaults: { 1: 'null', 2: '"fromCurrency"', 3: '"toCurrency"', 4: 'null', 5: 'null', 6: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'String', 2: 'String', 3: 'String', 4: 'Long', 5: 'Long', 6: 'Map<String, Object>' } },
-    parseOrderBook: { arity: 8, defaults: { 2: 'null', 3: '"bids"', 4: '"asks"', 5: '0', 6: '1', 7: 'null' }, paramTypes: { 2: 'Long' } },
-    parseOrderBookBidAsk: { arity: 4, defaults: { 1: '0', 2: '1', 3: 'null' } },
+    parseOrderBook: { arity: 8, defaults: { 2: 'null', 3: 'null', 4: 'null', 5: 'null', 6: 'null', 7: 'null' }, paramTypes: { 2: 'Long' } },
+    parseOrderBookBidAsk: { arity: 4, defaults: { 1: 'null', 2: 'null', 3: 'null' } },
     parseLeverageTiers: { arity: 3, defaults: { 1: 'null', 2: '"symbol"' }, paramTypes: { 1: 'List<String>', 2: 'String' } },
     parseFundingRateHistories: { arity: 4, defaults: { 1: 'null', 2: 'null', 3: 'null' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long' } },
     filterBySinceLimit: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: '"timestamp"', 4: 'false' }, paramTypes: { 1: 'Long', 2: 'Long' } },
@@ -441,8 +441,8 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
     parseOpenInterests: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'List<Object>', 1: 'List<String>' } },
     parseOpenInterestsHistory: { arity: 4, defaults: { 1: 'null', 2: 'null', 3: 'null' }, paramTypes: { 0: 'List<Object>', 1: 'Map<String, Object>', 2: 'Long', 3: 'Long' } },
     parseOptionChain: { arity: 3, defaults: { 1: 'null', 2: 'null' }, paramTypes: { 1: 'String', 2: 'String' } },
-    parseOrderBookBidsAsks: { arity: 4, defaults: { 1: '0', 2: '1', 3: '2' } },
-    parseOrderBookL3: { arity: 8, defaults: { 2: 'null', 3: '"bids"', 4: '"asks"', 5: '0', 6: '1', 7: '2' }, paramTypes: { 1: 'String', 2: 'Long' } },
+    parseOrderBookBidsAsks: { arity: 4, defaults: { 1: 'null', 2: 'null', 3: 'null' } },
+    parseOrderBookL3: { arity: 8, defaults: { 2: 'null', 3: 'null', 4: 'null', 5: 'null', 6: 'null', 7: 'null' }, paramTypes: { 1: 'String', 2: 'Long' } },
     parseTradingViewOHLCV: { arity: 5, defaults: { 1: 'null', 2: '"1m"', 3: 'null', 4: 'null' }, paramTypes: { 1: 'Map<String, Object>', 2: 'String', 3: 'Long', 4: 'Long' } },
     parseWsTrades: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
     reduceFeesByCurrency: { arity: 1, defaults: {}, paramTypes: { 0: 'List<Object>' } },
@@ -511,7 +511,6 @@ export const BASE_METHOD_RETURNS: Record<string, string> = {
     safeFloat: 'Double', safeFloat2: 'Double', safeFloatN: 'Double',
     safeNumber: 'Double', safeNumber2: 'Double', safeNumberN: 'Double',
     safeBool: 'Boolean', safeBool2: 'Boolean', safeBoolN: 'Boolean',
-    safeDict: 'Map<String, Object>', safeDict2: 'Map<String, Object>',
     safeMarket: 'Map<String, Object>', safeCurrency: 'Map<String, Object>',
     safePosition: 'Map<String, Object>', safeOpenInterest: 'Map<String, Object>',
     safeLedgerEntry: 'Map<String, Object>',
@@ -776,6 +775,7 @@ export const BASE_FIELD_TYPES: Record<string, string> = {
 
 /** Map an IRType + optional rawTypeName to a Java reference type. */
 export function javaTypeOf(t: IRType, rawTypeName?: string): string {
+    if (rawTypeName === 'any' || rawTypeName === 'unknown') return 'Object';
     if (rawTypeName === 'Strings' || rawTypeName === 'string[]') return 'List<String>';
     if (rawTypeName === 'OrderBookSide') return 'io.github.ccxt.ws.OrderBookSide';
     if (rawTypeName === 'WsOrderBook') return 'io.github.ccxt.ws.WsOrderBook';

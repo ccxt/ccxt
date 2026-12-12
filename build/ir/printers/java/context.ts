@@ -62,6 +62,7 @@ export class JavaPrintContext {
     readonly ownMethods = new Map<string, JavaMethodSpec>();
     readonly wsDynamicHandlers = new Set<string>();
     readonly typeCheckedVars = new Set<string>();
+    readonly varAssignedKinds = new Map<string, Set<string>>();
     readonly neededImports = new Set<string>();
 
     private scopes: Array<Map<string, JavaVarBinding>> = [];
@@ -333,8 +334,10 @@ export class JavaPrintContext {
         this.scopes = [new Map()];
         this.methodUsedNames = new Set();
         this.typeCheckedVars.clear();
+        this.varAssignedKinds.clear();
         if (body) {
             collectTypeCheckedVars(body, this.typeCheckedVars);
+            collectVarAssignedKinds(body, this.varAssignedKinds);
         }
         this.tempCounter = 0;
         const tsByJavaName = new Map<string, IRParam>();
@@ -360,6 +363,7 @@ export class JavaPrintContext {
         this.scopes = [];
         this.methodUsedNames.clear();
         this.typeCheckedVars.clear();
+        this.varAssignedKinds.clear();
     }
 
     pushScope(): void {
@@ -522,5 +526,112 @@ function collectTypeCheckedVars(node: unknown, out: Set<string>): void {
     for (const [k, v] of Object.entries(rec)) {
         if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
         collectTypeCheckedVars(v, out);
+    }
+}
+
+function recordTypeKinds(t: unknown, kinds: Set<string>): void {
+    if (!t || typeof t !== 'object') return;
+    const rec = t as Record<string, unknown>;
+    const k = rec.kind as string | undefined;
+    if (k === 'nullable') {
+        recordTypeKinds(rec.inner, kinds);
+        return;
+    }
+    if (k === 'union' && Array.isArray(rec.members)) {
+        for (const m of rec.members) recordTypeKinds(m, kinds);
+        return;
+    }
+    if (k === 'array' || k === 'tuple') kinds.add('array');
+    else if (k === 'dict') kinds.add('dict');
+    else if (k === 'float') kinds.add('float');
+    else if (k === 'int') kinds.add('int');
+    else if (k === 'string') kinds.add('string');
+    else if (k === 'bool') kinds.add('bool');
+}
+
+function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
+    if (!val || typeof val !== 'object') return;
+    let cur = val as Record<string, unknown>;
+    while (cur.kind === 'paren' && cur.expr && typeof cur.expr === 'object') {
+        cur = cur.expr as Record<string, unknown>;
+    }
+    const k = cur.kind as string | undefined;
+    if (k === 'arrayLit') {
+        kinds.add('array');
+    } else if (k === 'dictLit') {
+        kinds.add('dict');
+    } else if (k === 'floatLit') {
+        kinds.add('float');
+    } else if (k === 'strLit') {
+        kinds.add('string');
+    } else if (k === 'boolLit') {
+        kinds.add('bool');
+    } else if (k === 'arith' && (cur.op === 'div' || cur.op === 'pow')) {
+        kinds.add('float');
+    } else if (k === 'methodCall') {
+        const recv = cur.receiver as Record<string, unknown> | undefined;
+        const method = cur.method as string | undefined;
+        if (recv?.kind === 'thisRef' && method) {
+            if (method === 'arraySlice' || method === 'arrayConcat' || method === 'toArray') {
+                kinds.add('array');
+            } else if (
+                method === 'parseNumber'
+                || method === 'safeNumber' || method === 'safeNumber2' || method === 'safeNumberN'
+                || method === 'safeFloat' || method === 'safeFloat2' || method === 'safeFloatN'
+            ) {
+                kinds.add('float');
+            } else if (method === 'sum') {
+                const args = (cur.args as unknown[]) ?? [];
+                const allInt = args.length > 0 && args.every((a) => {
+                    if (!a || typeof a !== 'object') return false;
+                    const ar = a as Record<string, unknown>;
+                    if (ar.kind === 'intLit') return true;
+                    const at = ar.type as Record<string, unknown> | undefined;
+                    if (!at) return false;
+                    const inner = at.kind === 'nullable' ? (at.inner as Record<string, unknown> | undefined) : at;
+                    return inner?.kind === 'int';
+                });
+                if (!allInt) kinds.add('float');
+            }
+        }
+    }
+    recordTypeKinds(cur.type, kinds);
+}
+
+function collectVarAssignedKinds(node: unknown, out: Map<string, Set<string>>): void {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+        for (const item of node) collectVarAssignedKinds(item, out);
+        return;
+    }
+    const rec = node as Record<string, unknown>;
+    if (rec.kind === 'assign') {
+        let tgt = rec.target as Record<string, unknown> | undefined;
+        while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
+        if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
+            let kinds = out.get(tgt.name);
+            if (!kinds) {
+                kinds = new Set<string>();
+                out.set(tgt.name, kinds);
+            }
+            addAssignedExprKinds(rec.value, kinds);
+        }
+    } else if (rec.kind === 'compoundAssign') {
+        let tgt = rec.target as Record<string, unknown> | undefined;
+        while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
+        if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
+            let kinds = out.get(tgt.name);
+            if (!kinds) {
+                kinds = new Set<string>();
+                out.set(tgt.name, kinds);
+            }
+            if (rec.op === 'div') kinds.add('float');
+            else if (rec.op === 'strConcat') kinds.add('string');
+            else addAssignedExprKinds(rec.value, kinds);
+        }
+    }
+    for (const [k, v] of Object.entries(rec)) {
+        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
+        collectVarAssignedKinds(v, out);
     }
 }

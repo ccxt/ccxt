@@ -170,6 +170,9 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         if (e.prop === 'futures' && (tt === 'Client' || e.target.type.kind === 'struct')) return 'Map<String, io.github.ccxt.ws.Future>';
         if (e.prop === 'url' && tt === 'Client') return 'String';
         if ((e.prop === 'lastPong' || e.prop === 'keepAlive') && tt === 'Client') return 'long';
+        if (e.prop === 'hashmap' && (tt === 'io.github.ccxt.ws.ArrayCache' || tt.startsWith('io.github.ccxt.ws.ArrayCache.'))) {
+            return 'Map<String, Object>';
+        }
         return 'Object';
     }
     case 'propSet':
@@ -285,6 +288,16 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             if (e.isImplicitApi) return 'CompletableFuture<?>';
             const known = BASE_METHOD_RETURNS[e.method];
             if (known) return known;
+            if (e.method === 'safeDict' || e.method === 'safeDict2') {
+                const defIdx = e.method === 'safeDict' ? 2 : 3;
+                if (e.args.length <= defIdx || e.args[defIdx].kind === 'nullLit') return 'Map<String, Object>';
+                const defType = exprJavaType(ctx, e.args[defIdx]);
+                return MAP_SUBTYPE_CLASSES.has(defType) ? 'Map<String, Object>' : 'Object';
+            }
+            if (e.method === 'safeValue' && e.args.length === 2) {
+                const valType = extractMapValueType(exprJavaType(ctx, e.args[0]));
+                if (valType && valType !== 'Object') return valType;
+            }
             if (e.method === 'hash') return e.args.length === 2 ? 'String' : 'Object';
             if (e.method === 'omit') {
                 return (e.args.length >= 2 && MAP_SUBTYPE_CLASSES.has(exprJavaType(ctx, e.args[0]))) ? 'Map<String, Object>' : 'Object';
@@ -405,7 +418,7 @@ function castExpr(s: string, src: string, targetType: string): string {
     return `(${targetType}) (Object) (${s})`;
 }
 
-function extractMapValueType(mapType: string): string | undefined {
+export function extractMapValueType(mapType: string): string | undefined {
     if (mapType.startsWith('Map<String, ') && mapType.endsWith('>')) {
         return mapType.slice('Map<String, '.length, -1);
     }
@@ -456,7 +469,8 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
             return `((${v}) == null ? null : Long.valueOf((${v}).longValue()))`;
         }
         if (src === 'String') return `${ctx.thisRefExpr()}.parseToInt(${s})`;
-        return `(Long) (${s})`;
+        const v = ensureRepeatable(ctx, e, src, s, '_num');
+        return `((${v}) == null ? null : Long.valueOf(((Number) (${v})).longValue()))`;
     }
     if (targetType === 'long') {
         if (e.kind === 'intLit') return `${Math.trunc(e.value)}L`;
@@ -485,7 +499,16 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
             return `((${v}) == null ? null : Double.valueOf((${v}).doubleValue()))`;
         }
         if (src === 'String') return `${ctx.thisRefExpr()}.parseNumber(${s})`;
-        return `(Double) (${s})`;
+        const v = ensureRepeatable(ctx, e, src, s, '_num');
+        return `((${v}) == null ? null : Double.valueOf(((Number) (${v})).doubleValue()))`;
+    }
+    if (targetType === 'Number') {
+        if (e.kind === 'intLit') return `${Math.trunc(e.value)}L`;
+        if (e.kind === 'floatLit') return formatFloat(e.value, e.raw);
+        const s = printExpr(ctx, e, printStmtList);
+        const src = exprJavaType(ctx, e);
+        if (isNumericJavaType(src)) return s;
+        return `(Number) (${s})`;
     }
     if (targetType === 'double') {
         if (e.kind === 'intLit') return `${e.value}.0`;
@@ -656,6 +679,10 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
         const v = ensureRepeatable(ctx, e, 'Double', s, '_d');
         return `((${v}) != null && (${v}).doubleValue() != 0.0 && !Double.isNaN((${v}).doubleValue()))`;
     }
+    if (jt === 'Number') {
+        const v = ensureRepeatable(ctx, e, 'Number', s, '_n');
+        return `((${v}) != null && (${v}).doubleValue() != 0.0 && !Double.isNaN((${v}).doubleValue()))`;
+    }
     if (
         MAP_SUBTYPE_CLASSES.has(jt)
         || jt.startsWith('Map<')
@@ -808,8 +835,17 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         }
         const targetStr = printExpr(ctx, e.target, printStmtList);
         const targetType = exprJavaType(ctx, e.target);
-        if (targetType === 'Precise' || targetType === 'Client' || targetType === 'io.github.ccxt.ws.WsOrderBook') {
+        if (
+            targetType === 'Precise'
+            || targetType === 'Client'
+            || targetType === 'io.github.ccxt.ws.WsOrderBook'
+            || targetType.startsWith('io.github.ccxt.ws.WsOrderBook.')
+        ) {
             return `${targetStr}.${e.prop}`;
+        }
+        if (e.prop === 'hashmap' && (targetType === 'io.github.ccxt.ws.ArrayCache' || targetType.startsWith('io.github.ccxt.ws.ArrayCache.'))) {
+            const ref = ensureRepeatable(ctx, e.target, targetType, targetStr, '_c');
+            return `((${ref}) == null ? null : (${ref}).hashmap)`;
         }
         if (e.prop === 'subscriptions' && e.target.type.kind === 'struct') {
             return `((Client) (${targetStr})).subscriptions`;
@@ -818,6 +854,14 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const keyLit = escapeJavaString(e.prop);
         if (MAP_SUBTYPE_CLASSES.has(targetType) || targetType.startsWith('Map<')) {
             return `((${ref}) == null ? null : (${ref}).get(${keyLit}))`;
+        }
+        if (e.prop === 'hashmap' && targetType === 'Object') {
+            ctx.addImport('java.util.Map');
+            return `((${ref}) instanceof io.github.ccxt.ws.ArrayCache ? ((io.github.ccxt.ws.ArrayCache) (${ref})).hashmap : ((${ref}) == null ? null : ((Map<?, ?>) (${ref})).get(${keyLit})))`;
+        }
+        if ((e.prop === 'subscriptions' || e.prop === 'futures' || e.prop === 'rejections') && targetType === 'Object') {
+            ctx.addImport('java.util.Map');
+            return `((${ref}) instanceof Client ? ((Client) (${ref})).${e.prop} : ((${ref}) == null ? null : ((Map<?, ?>) (${ref})).get(${keyLit})))`;
         }
         ctx.addImport('java.util.Map');
         return `((${ref}) == null ? null : ((Map<?, ?>) (${ref})).get(${keyLit}))`;
@@ -2018,6 +2062,29 @@ function printMethodCall(
                 const s1 = a1 === 'int' ? printExpr(ctx, e.args[1], printStmtList) : coerceExpr(ctx, e.args[1], 'Long', printStmtList);
                 return `${self}.sum(${s0}, ${s1})`;
             }
+        }
+        // this.safeDict/safeDict2/safeList/safeList2: avoid casting non-Map/non-List fallback arg before the call
+        if (e.method === 'safeDict' || e.method === 'safeDict2' || e.method === 'safeList' || e.method === 'safeList2') {
+            const isDict = e.method === 'safeDict' || e.method === 'safeDict2';
+            const defIdx = (e.method === 'safeDict' || e.method === 'safeList') ? 2 : 3;
+            const outArgs: string[] = [];
+            for (let i = 0; i < defIdx; i++) {
+                outArgs.push(i < e.args.length ? printExpr(ctx, e.args[i], printStmtList) : 'null');
+            }
+            if (e.args.length <= defIdx || e.args[defIdx].kind === 'nullLit') {
+                if (isDict) {
+                    ctx.addImport('java.util.Map');
+                    outArgs.push('(Map<String, Object>) null');
+                } else {
+                    ctx.addImport('java.util.List');
+                    outArgs.push('(List<Object>) null');
+                }
+            } else if (!isDict && e.args[defIdx].kind === 'arrayLit') {
+                outArgs.push(coerceExpr(ctx, e.args[defIdx], 'List<Object>', printStmtList));
+            } else {
+                outArgs.push(printExpr(ctx, e.args[defIdx], printStmtList));
+            }
+            return `${self}.${e.method}(${outArgs.join(', ')})`;
         }
         // this.safeTimestampN(obj, keys, ...defaultValue) takes List<Object> for keys (varargs defaultValue)
         if (e.method === 'safeTimestampN' && e.args.length >= 2) {

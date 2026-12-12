@@ -15,6 +15,7 @@ import {
     coerceExpr,
     coerceMapKey,
     exprJavaType,
+    extractMapValueType,
     isIntegralJavaType,
     isNumericJavaType,
     isSimpleRepeatable,
@@ -303,7 +304,7 @@ export function definitelyExits(stmts: IRStmt[]): boolean {
     return false;
 }
 
-function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr, varName?: string): string {
+function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr, varName?: string, isConst?: boolean): string {
     if (init) {
         if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef') {
             if (init.method === 'orderBook') return 'io.github.ccxt.ws.WsOrderBook';
@@ -316,6 +317,13 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
                 return (init.args.length === 1 && exprJavaType(ctx, init.args[0]) === 'String') ? 'String' : 'Object';
             }
             if (init.method === 'spawn') return 'io.github.ccxt.ws.Future';
+            if (init.method === 'safeValue' && init.args.length === 2 && (!rawTypeName || rawTypeName === 'any')) {
+                const valType = extractMapValueType(exprJavaType(ctx, init.args[0]));
+                if (valType && valType !== 'Object') return valType;
+            }
+            if (init.method === 'omit' && exprJavaType(ctx, init) === 'Object') {
+                return 'Object';
+            }
             const own = ctx.ownMethods.get(init.method);
             if (own && own.publicReturnType === 'Object' && unwrapNullable(varType).kind === 'int' && !rawTypeName) {
                 return 'Object';
@@ -336,6 +344,30 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         }
     }
     const base = ctx.localVarJavaType(varType, rawTypeName, init);
+    if (!isConst && varName) {
+        const assigned = ctx.varAssignedKinds.get(varName);
+        if (assigned && assigned.size > 0) {
+            if (base === 'Map<String, Object>' && (assigned.has('array') || assigned.has('string') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if ((base === 'List<Object>' || base === 'List<String>') && (assigned.has('dict') || assigned.has('string') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if (base === 'String' && (assigned.has('dict') || assigned.has('array') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if (base === 'Boolean' && (assigned.has('dict') || assigned.has('array') || assigned.has('string') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if (base === 'Long') {
+                if (assigned.has('dict') || assigned.has('array') || assigned.has('string') || assigned.has('bool')) return 'Object';
+                if (!rawTypeName && assigned.has('float')) return 'Number';
+            }
+            if (base === 'Double' && (assigned.has('dict') || assigned.has('array') || assigned.has('string') || assigned.has('bool'))) {
+                return 'Object';
+            }
+        }
+    }
     if (
         !rawTypeName
         && varName
@@ -351,6 +383,8 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         }
         const initT = exprJavaType(ctx, init);
         if (initT === 'Long' || initT === 'long' || initT === 'int') {
+            const assigned = !isConst && varName ? ctx.varAssignedKinds.get(varName) : undefined;
+            if (assigned?.has('float')) return 'Number';
             return 'Long';
         }
         if (initT === 'Number' || initT === 'Object') {
@@ -485,7 +519,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         return out;
 
     case 'varDecl': {
-        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init, s.name);
+        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init, s.name, s.isConst);
         // Direct population for `Map<String, Object> x = { ... };` avoids a redundant temp map.
         if (
             jType === 'Map<String, Object>'
@@ -570,7 +604,9 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                 out.push(`${ind}${existing.javaName} = ${val};`);
             } else {
                 let jType = ctx.localVarJavaType(target.type, undefined, undefined);
-                if (pairMethod === 'handleOptionIntegerAndParams' || pairMethod === 'handleOptionIntegerAndParams2') {
+                if (pairMethod === 'handleOptionAndParams' || pairMethod === 'handleOptionAndParams2') {
+                    jType = i === 0 ? 'Object' : i === 1 ? 'Map<String, Object>' : jType;
+                } else if (pairMethod === 'handleOptionIntegerAndParams' || pairMethod === 'handleOptionIntegerAndParams2') {
                     jType = i === 0 ? 'Long' : i === 1 ? 'Map<String, Object>' : jType;
                 } else if (pairMethod === 'handleOptionStringAndParams' || pairMethod === 'handleOptionStringAndParams2') {
                     jType = i === 0 ? 'String' : i === 1 ? 'Map<String, Object>' : jType;
@@ -967,14 +1003,18 @@ function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, rawType: string
         if (rawType === 'Integer' || rawType === 'Double' || rawType === 'Number') {
             return `((${rawExpr}) == null ? null : Long.valueOf((${rawExpr}).longValue()))`;
         }
-        return `(Long) (${rawExpr})`;
+        return `((${rawExpr}) == null ? null : Long.valueOf(((Number) (${rawExpr})).longValue()))`;
     }
     if (jType === 'Double') {
         if (rawType === 'double' || rawType === 'long' || rawType === 'int') return `Double.valueOf(${rawExpr})`;
         if (rawType === 'Long' || rawType === 'Integer' || rawType === 'Number') {
             return `((${rawExpr}) == null ? null : Double.valueOf((${rawExpr}).doubleValue()))`;
         }
-        return `(Double) (${rawExpr})`;
+        return `((${rawExpr}) == null ? null : Double.valueOf(((Number) (${rawExpr})).doubleValue()))`;
+    }
+    if (jType === 'Number') {
+        if (isNumericJavaType(rawType)) return rawExpr;
+        return `(Number) (${rawExpr})`;
     }
     if (jType === 'int') {
         if (rawType === 'long' || rawType === 'double') return `(int) (${rawExpr})`;
