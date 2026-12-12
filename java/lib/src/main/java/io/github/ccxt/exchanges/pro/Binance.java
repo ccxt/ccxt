@@ -1236,10 +1236,11 @@ public class Binance extends io.github.ccxt.exchanges.Binance
 
     public CompletableFuture<Void> fetchOrderBookSnapshot(Client client, Object message, Object subscription)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(client, message, subscription));
+        var sync = new OrderBookSync(client, this.safeString(subscription, "symbol", ""));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(sync, client, message, subscription));
     }
 
-    private Void fetchOrderBookSnapshotCore(Client client, Object message, Object subscription)
+    private Void fetchOrderBookSnapshotCore(OrderBookSync sync, Client client, Object message, Object subscription)
     {
 
         String symbol = this.safeString(subscription, "symbol", "");
@@ -1254,71 +1255,75 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             // todo: this is a synch blocking call - make it async
             // default 100, max 1000, valid limits 5, 10, 20, 50, 100, 500, 1000
             Object snapshot = (this.fetchRestOrderBookSafe(symbol, limit, parameters)).join();
-            if (java.util.Objects.equals(this.safeValue(this.orderbooks, symbol), null))
-            {
-                // if the orderbook is dropped before the snapshot is received
-                return null;
-            }
-            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
-            orderbook.reset(snapshot);
-            // unroll the accumulated deltas
-            List<Object> messages = ((List<Object>)(orderbook == null ? null : orderbook.get("cache")));
-            orderbook.put("cache", new ArrayList<Object>(Arrays.asList()));
-            for (var i = 0; i < (messages == null ? 0 : messages.size()); i++)
-            {
-                Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>() {{}});
-                Long U = this.safeInteger(messageItem, "U");
-                Long u = this.safeInteger(messageItem, "u");
-                if ((java.util.Objects.equals(U, null)) || (java.util.Objects.equals(u, null)))
+            sync.commit(() -> {
+                if (java.util.Objects.equals(this.safeValue(this.orderbooks, symbol), null))
                 {
-                    continue;
+                    // if the orderbook is dropped before the snapshot is received
+                    return;
                 }
-                Long pu = this.safeInteger(messageItem, "pu");
-                Long snapshotNonce = this.safeInteger(orderbook, "nonce");
-                if (java.util.Objects.equals(snapshotNonce, null))
+                io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
+                orderbook.reset(snapshot);
+                // unroll the accumulated deltas
+                List<Object> messages = ((List<Object>)(orderbook == null ? null : orderbook.get("cache")));
+                orderbook.put("cache", new ArrayList<Object>(Arrays.asList()));
+                for (var i = 0; i < (messages == null ? 0 : messages.size()); i++)
                 {
-                    // every comparison against an undefined nonce is false, only pu === undefined matches
-                    if ((java.util.Objects.equals(type, "linear")) && (java.util.Objects.equals(pu, null)))
-                    {
-                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
-                    }
-                    continue;
-                }
-                if (java.util.Objects.equals(type, "linear"))
-                {
-                    // 4. Drop any event where u is < lastUpdateId in the snapshot
-                    if ((snapshotNonce != null && (u == null || u < snapshotNonce)))
+                    Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>() {{}});
+                    Long U = this.safeInteger(messageItem, "U");
+                    Long u = this.safeInteger(messageItem, "u");
+                    if ((java.util.Objects.equals(U, null)) || (java.util.Objects.equals(u, null)))
                     {
                         continue;
                     }
-                    // 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
-                    if (((U == null || (snapshotNonce != null && U <= snapshotNonce))) && ((snapshotNonce == null || (u != null && u >= snapshotNonce))) || (java.util.Objects.equals(pu, snapshotNonce)))
+                    Long pu = this.safeInteger(messageItem, "pu");
+                    Long snapshotNonce = this.safeInteger(orderbook, "nonce");
+                    if (java.util.Objects.equals(snapshotNonce, null))
                     {
-                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
-                    }
-                } else
-                {
-                    // 4. Drop any event where u is <= lastUpdateId in the snapshot
-                    if ((u == null || (snapshotNonce != null && u <= snapshotNonce)))
-                    {
+                        // every comparison against an undefined nonce is false, only pu === undefined matches
+                        if ((java.util.Objects.equals(type, "linear")) && (java.util.Objects.equals(pu, null)))
+                        {
+                            this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        }
                         continue;
                     }
-                    // 5. The first processed event should have U <= lastUpdateId+1 AND u >= lastUpdateId+1
-                    if ((((snapshotNonce != null && ((U - 1L)) <= snapshotNonce))) && ((snapshotNonce == null || ((u - 1L)) >= snapshotNonce)))
+                    if (java.util.Objects.equals(type, "linear"))
                     {
-                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        // 4. Drop any event where u is < lastUpdateId in the snapshot
+                        if ((snapshotNonce != null && (u == null || u < snapshotNonce)))
+                        {
+                            continue;
+                        }
+                        // 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
+                        if (((U == null || (snapshotNonce != null && U <= snapshotNonce))) && ((snapshotNonce == null || (u != null && u >= snapshotNonce))) || (java.util.Objects.equals(pu, snapshotNonce)))
+                        {
+                            this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        }
+                    } else
+                    {
+                        // 4. Drop any event where u is <= lastUpdateId in the snapshot
+                        if ((u == null || (snapshotNonce != null && u <= snapshotNonce)))
+                        {
+                            continue;
+                        }
+                        // 5. The first processed event should have U <= lastUpdateId+1 AND u >= lastUpdateId+1
+                        if ((((snapshotNonce != null && ((U - 1L)) <= snapshotNonce))) && ((snapshotNonce == null || ((u - 1L)) >= snapshotNonce)))
+                        {
+                            this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        }
                     }
                 }
-            }
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                this.orderbooks.put(symbol, orderbook);
-            }
-            client.resolve(orderbook, messageHash);
+                if (!java.util.Objects.equals(symbol, null))
+                {
+                    this.orderbooks.put(symbol, orderbook);
+                }
+                client.resolve(orderbook, messageHash);
+            });
         } catch(Exception e)
         {
-            client.subscriptions.remove(messageHash);
-            client.reject(e, messageHash);
+            sync.commit(() -> {
+                client.subscriptions.remove(messageHash);
+                client.reject(e, messageHash);
+            });
         }
         return null;
 

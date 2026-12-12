@@ -891,7 +891,7 @@ public class Gate extends io.github.ccxt.exchanges.Gate
                 // max limit is 100
                 Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
                 Long limit = this.safeInteger(subscription, "limit");
-                this.spawn(this::loadOrderBook, client, messageHash, symbol, limit, new HashMap<String, Object>() {{}}); // needed for c#, number of args needs to match
+                this.spawnOrderBook(client, messageHash, symbol, limit, new HashMap<String, Object>() {{}}); // needed for c#, number of args needs to match
             }
             ((List<Object>)((List<Object>)(storedOrderBook == null ? null : storedOrderBook.get("cache")))).add(delta);
             return;

@@ -1549,7 +1549,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
                 Long snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 25));
                 if (java.util.Objects.equals(cacheLength, snapshotDelay))
                 {
-                    this.spawn(this::loadOrderBook, client, messageHash, symbol, (Long) null, new HashMap<String, Object>() {{}});
+                    this.spawnOrderBook(client, messageHash, symbol, (Long) null, new HashMap<String, Object>() {{}});
                 }
                 ((List<Object>)((List<Object>)(orderbook == null ? null : orderbook.get("cache")))).add(data);
                 return;

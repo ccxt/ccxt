@@ -18,6 +18,7 @@ import java.util.Map;
 public class TestOrderBook extends BaseTest {
     public static void testOrderBook(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object orderbook, Object symbol)
     {
+        if (orderbook instanceof Map<?, ?>) orderbook = exchange.extend(null, orderbook);
         // prediction-market structures are keyed by an outcome handle, not a `symbol`
         if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
