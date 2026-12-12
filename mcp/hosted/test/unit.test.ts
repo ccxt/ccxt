@@ -219,3 +219,12 @@ test ('unit: the reachability script checks the same default allowlist the serve
     assert.ok (match !== null);
     assert.deepEqual (JSON.parse (match![1].replace (/'/g, '"')), DEFAULT_EXCHANGES);
 });
+
+test ('unit: .env.example starts a machine on the same default allowlist the server serves', () => {
+    // the deploy README has the machine's .env start from this file, so a list that lags here
+    // leaves a new exchange off production even though the code default has it
+    const example = fs.readFileSync (new URL ('../.env.example', import.meta.url), 'utf8');
+    const match = /^EXCHANGES=(.*)$/m.exec (example);
+    assert.ok (match !== null, '.env.example has no EXCHANGES line');
+    assert.deepEqual (match![1].trim ().split (','), DEFAULT_EXCHANGES);
+});
