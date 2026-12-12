@@ -54,7 +54,6 @@
     "ts/src/okx.ts": 10,
     "ts/src/onetrading.ts": 5,
     "ts/src/paradex.ts": 8,
-    "ts/src/phemex.ts": 1,
     "ts/src/poloniex.ts": 2,
     "ts/src/polymarket.ts": 1,
     "ts/src/prediction/binance.ts": 1,
