@@ -721,10 +721,11 @@ const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     safeBoolN: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'val' },
     safeDict: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'val' },
     safeDict2: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    safeDictN: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'val' },
+    safeDictN: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'opt_dict' },
     safeList: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'val' },
     safeList2: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    safeListN: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'val' },
+    safeListN: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'opt_list' },
+    safeStringList: { fixedArgs: ['ref_val', 'val'], ret: 'opt_list' },
     // ---- safe structured helpers ----
     safeMarket: { fixedArgs: ['opt_str', 'opt_market'], restKind: 'slice_val', ret: 'from_ref' },
     safeSymbol: { fixedArgs: ['opt_str', 'opt_market'], restKind: 'slice_val', ret: 'val' },
@@ -1122,12 +1123,77 @@ interface MethodContext {
     locals: Set<string>;
     /** Local variables holding a native `crate::precise::Precise` instance. */
     preciseLocals: Set<string>;
+    /** Local variables / params holding a WS `Client` handle Value. */
+    clientLocals: Set<string>;
     /** Counter for unique temporary variable names. */
     tmpCounter: number;
     /** Inside a catch_unwind closure (try body): return/break/continue not allowed directly -> use helper flag if needed. */
     inTryBody: boolean;
     /** Current catch error variable name if inside a catch block. */
     catchVar?: string;
+}
+
+/** ExchangeBase / ExchangeRuntime methods whose Rust signature takes `&mut self`. */
+const BASE_MUT_SELF_METHODS = new Set<string>([
+    'afterConstruct', 'applyConfig', 'buildImplicitApi', 'call', 'callDynamicChecked',
+    'callMethod', 'cleanCache', 'cleanRestData', 'cleanWsData', 'client', 'delay',
+    'enableDemoTrading', 'fetch', 'fetch2', 'fetchPaginatedCallCursor',
+    'fetchPaginatedCallDeterministic', 'fetchPaginatedCallDynamic', 'fetchPaginatedCallIncremental',
+    'handleErrors', 'incrementingNonce', 'loadAccounts', 'loadMarkets', 'loadTimeDifference',
+    'loadTradingLimits', 'parseCurrencies', 'parseCurrency', 'request', 'safeDeterministicCall',
+    'setMarkets', 'setMarketsFromExchange', 'setSandboxMode', 'sign', 'signIn',
+    'unWatch', 'watch', 'watchMultiple',
+]);
+
+function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean }): void {
+    const walkExpr = (e: IRExpr | undefined): void => {
+        if (!e) return;
+        if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+            if (e.isImplicitApi || BASE_MUT_SELF_METHODS.has(e.method)) {
+                out.hasMutBase = true;
+            } else {
+                out.own.add(e.method);
+            }
+        }
+        for (const v of Object.values(e)) {
+            if (!v || typeof v !== 'object') continue;
+            if (Array.isArray(v)) {
+                for (const item of v) {
+                    if (item && typeof item === 'object') {
+                        if ('kind' in item) walkExpr(item as IRExpr);
+                        if ('expr' in item) walkExpr((item as { expr?: IRExpr }).expr);
+                        if ('key' in item) walkExpr((item as { key?: IRExpr }).key);
+                        if ('value' in item) walkExpr((item as { value?: IRExpr }).value);
+                    }
+                }
+            } else if ('kind' in v) {
+                walkExpr(v as IRExpr);
+            }
+        }
+    };
+    const walkStmt = (s: IRStmt | undefined): void => {
+        if (!s) return;
+        switch (s.kind) {
+        case 'blockStmt': s.body.forEach(walkStmt); break;
+        case 'ifStmt': walkExpr(s.cond); s.thenBody.forEach(walkStmt); s.elseBody?.forEach(walkStmt); break;
+        case 'whileStmt': walkExpr(s.cond); s.body.forEach(walkStmt); break;
+        case 'forLoop': walkStmt(s.init); walkExpr(s.cond); walkExpr(s.update); s.body.forEach(walkStmt); break;
+        case 'forRange': walkExpr(s.start); walkExpr(s.end); walkExpr(s.step); s.body.forEach(walkStmt); break;
+        case 'forOf': walkExpr(s.iterable); s.body.forEach(walkStmt); break;
+        case 'forIn': walkExpr(s.object); s.body.forEach(walkStmt); break;
+        case 'switchStmt': walkExpr(s.discr); s.cases.forEach((c) => { walkExpr(c.test); c.body.forEach(walkStmt); }); break;
+        case 'tryStmt': s.tryBody.forEach(walkStmt); s.catchBody?.forEach(walkStmt); s.finallyBody?.forEach(walkStmt); break;
+        case 'varDecl': walkExpr(s.init); break;
+        case 'arrayDestructure': case 'objectDestructure': walkExpr(s.init); break;
+        case 'assign': case 'compoundAssign': walkExpr(s.target); walkExpr(s.value); break;
+        case 'returnStmt': walkExpr(s.value); break;
+        case 'throwStmt': walkExpr(s.expr); break;
+        case 'exprStmt': walkExpr(s.expr); break;
+        case 'breakStmt': case 'continueStmt': case 'commentStmt': break;
+        default: assertNever(s, 'collectCalledThisMethods');
+        }
+    };
+    stmts.forEach(walkStmt);
 }
 
 export class RustPrinter implements IRPrinter {
@@ -1141,6 +1207,7 @@ export class RustPrinter implements IRPrinter {
     private parentExchangeId = '';
     private parentStructName = '';
     private ownMethods = new Map<string, IRMethod>();
+    private mutatingMethods = new Set<string>();
     private ctx!: MethodContext;
 
     printModule(mod: IRModule, opts?: IRPrintOptions): string {
@@ -1153,14 +1220,23 @@ export class RustPrinter implements IRPrinter {
         }
         this.cls = cls;
         this.structName = rustTypeName(cls.name);
-        this.parentExchangeId = cls.superClass && cls.superClass !== 'Exchange' && cls.superClass !== 'BaseExchange'
-            ? cls.superClass
-            : '';
+        let parentId = '';
+        if (cls.superClass && cls.superClass !== 'Exchange' && cls.superClass !== 'BaseExchange') {
+            const imp = mod.imports.find((im) => im.defaultImport === cls.superClass);
+            if (imp && imp.moduleSpecifier) {
+                const m = imp.moduleSpecifier.match(/\/([a-zA-Z0-9_]+)\.(?:js|ts)$/);;
+                parentId = m ? m[1] : cls.superClass.replace(/Rest$/, '');
+            } else {
+                parentId = cls.superClass.replace(/Rest$/, '');
+            }
+        }
+        this.parentExchangeId = parentId;
         this.parentStructName = this.parentExchangeId ? rustTypeName(this.parentExchangeId) : '';
         this.ownMethods = new Map();
         for (const m of cls.methods) {
             this.ownMethods.set(m.name, m);
         }
+        this.mutatingMethods = this.computeMutatingMethods(cls);
 
         const lines: string[] = [];
         const includeHeader = opts?.includeHeader ?? true;
@@ -1201,6 +1277,44 @@ export class RustPrinter implements IRPrinter {
 
     private isTypedUnifiedMethod(m: IRMethod): boolean {
         return TYPED_UNIFIED_METHODS.has(m.name);
+    }
+
+    private computeMutatingMethods(cls: IRClass): Set<string> {
+        const mutating = new Set<string>();
+        const callees = new Map<string, Set<string>>();
+        for (const m of cls.methods) {
+            const snake = rustMethodIdent(m.name);
+            if (m.name === 'describe' || snake === 'handle_delta') continue;
+            const slot = DERIVED_EXCHANGE_SLOTS[snake];
+            const info = { own: new Set<string>(), hasMutBase: false };
+            collectCalledThisMethods(m.body, info);
+            callees.set(m.name, info.own);
+            if (slot && !slot.mutSelf) {
+                // DerivedExchange slot signature explicitly requires `&self`
+                continue;
+            }
+            if (this.isTypedUnifiedMethod(m) || m.isAsync || m.mutatesThis || slot?.mutSelf || info.hasMutBase) {
+                mutating.add(m.name);
+            }
+        }
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const [name, called] of callees.entries()) {
+                if (mutating.has(name)) continue;
+                const snake = rustMethodIdent(name);
+                const slot = DERIVED_EXCHANGE_SLOTS[snake];
+                if (slot && !slot.mutSelf) continue;
+                for (const c of called) {
+                    if (mutating.has(c)) {
+                        mutating.add(name);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+        }
+        return mutating;
     }
 
     private emitStructAndCtor(lines: string[]): void {
@@ -1379,7 +1493,15 @@ export class RustPrinter implements IRPrinter {
         const isDescribe = m.name === 'describe';
         const isUnified = this.isTypedUnifiedMethod(m);
         const isHandleDelta = snake === 'handle_delta';
-        const mutatesThis = isUnified || m.isAsync || Boolean(m.mutatesThis) || Boolean(DERIVED_EXCHANGE_SLOTS[snake]?.mutSelf);
+        const mutatesThis = this.mutatingMethods.has(m.name);
+
+        const clientLocals = new Set<string>();
+        for (const p of m.params) {
+            const pt = unwrapNullable(p.type);
+            if ((pt.kind === 'class' && pt.name === 'Client') || (this.isWs && p.name === 'client')) {
+                clientLocals.add(p.name);
+            }
+        }
 
         this.ctx = {
             method: m,
@@ -1389,6 +1511,7 @@ export class RustPrinter implements IRPrinter {
             mutatesThis,
             locals: new Set(m.params.map((p) => p.name)),
             preciseLocals: new Set(),
+            clientLocals,
             tmpCounter: 0,
             inTryBody: false,
         };
@@ -1509,6 +1632,13 @@ export class RustPrinter implements IRPrinter {
                 const arg = stmt.init.args[0] ? this.printExpr(stmt.init.args[0]) : 'Value::Str("0".into())';
                 lines.push(`${pad}let mut ${rn} = crate::precise::Precise::new(${arg});`);
                 return;
+            }
+            const initType = stmt.init ? unwrapNullable(stmt.init.type) : undefined;
+            if (
+                (initType?.kind === 'class' && initType.name === 'Client')
+                || (stmt.init?.kind === 'methodCall' && stmt.init.receiver.kind === 'thisRef' && stmt.init.method === 'client')
+            ) {
+                this.ctx.clientLocals.add(stmt.name);
             }
             const initExpr = stmt.init ? this.printExpr(stmt.init) : 'Value::Null';
             lines.push(`${pad}let mut ${rn}: Value = ${initExpr};`);
@@ -1910,13 +2040,22 @@ export class RustPrinter implements IRPrinter {
                     }
                 }
             }
-            // Handle `client.subscriptions[key] = val`
-            if (root.kind === 'varRef' && keys.length === 2 && keys[0].kind === 'strLit' && keys[0].value === 'subscriptions') {
-                const recvType = unwrapNullable(root.type);
-                if (recvType.kind === 'class' && recvType.name === 'Client') {
-                    lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&${rustIdent(root.name)}); __c.add_subscription(${this.printExpr(keys[1])}, ${this.printExpr(value)}); }`);
+            // Handle `client.subscriptions = ...` (sync live ClientHandle registry)
+            if (root.kind === 'varRef' && keys.length === 1 && keys[0].kind === 'strLit' && keys[0].value === 'subscriptions' && this.isClientExpr(root)) {
+                const recv = rustIdent(root.name);
+                if (value.kind === 'methodCall' && value.receiver.kind === 'thisRef' && value.method === 'omit' && value.args.length >= 2) {
+                    const keyExpr = this.printExpr(value.args[1]);
+                    lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&${recv}); let __k = ${keyExpr}; match &__k { Value::Arr(__ks) => { for __ki in __ks.iter() { __c.remove_subscription(__ki.as_str()); } }, _ => { __c.remove_subscription(__k.as_str()); } } }`);
                     return;
                 }
+                const valStr = this.printExpr(value);
+                lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&${recv}); let __new = ${valStr}; if let Value::Dict(__nd) = &__new { let __old = __c.subscriptions.clone(); for __ok in __old.keys() { if !__nd.contains_key(__ok) { __c.remove_subscription(__ok.as_str()); } } for (__nk, __nv) in __nd.iter() { if __old.get(__nk) != Some(__nv) { __c.add_subscription(__nk.as_str(), __nv.clone()); } } } }`);
+                return;
+            }
+            // Handle `client.subscriptions[key] = val`
+            if (root.kind === 'varRef' && keys.length === 2 && keys[0].kind === 'strLit' && keys[0].value === 'subscriptions' && this.isClientExpr(root)) {
+                lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&${rustIdent(root.name)}); __c.add_subscription(${this.printExpr(keys[1])}, ${this.printExpr(value)}); }`);
+                return;
             }
             // Handle `orderbook['nonce'] = val` / `orderbook['timestamp'] = val` / `orderbook['datetime'] = val` / `orderbook['symbol'] = val`
             if (root.kind === 'varRef' && keys.length === 1 && keys[0].kind === 'strLit') {
@@ -2497,6 +2636,13 @@ export class RustPrinter implements IRPrinter {
     // Property / dict access, arithmetic, math, Promise.all
     // -----------------------------------------------------------------------
 
+    private isClientExpr(expr: IRExpr): boolean {
+        const t = unwrapNullable(expr.type);
+        if (t.kind === 'class' && t.name === 'Client') return true;
+        if (expr.kind === 'varRef' && this.ctx.clientLocals.has(expr.name)) return true;
+        return false;
+    }
+
     private printPropGet(expr: Extract<IRExpr, { kind: 'propGet' }>): string {
         if (expr.target.kind === 'thisRef') {
             if (expr.isMethodRef || this.ownMethods.has(expr.prop)) {
@@ -2525,7 +2671,7 @@ export class RustPrinter implements IRPrinter {
         }
         // Handle `client.url`, `client.subscriptions`, `client.futures`, `client.rejections`
         const recvType = unwrapNullable(expr.target.type);
-        if (recvType.kind === 'class' && recvType.name === 'Client') {
+        if (this.isClientExpr(expr.target)) {
             const recv = this.printExpr(expr.target);
             if (expr.prop === 'url') {
                 return `crate::pro::ws_client::ClientHandle::from_value(&${recv}).url().map(Value::from).unwrap_or(Value::Null)`;
@@ -2683,7 +2829,7 @@ export class RustPrinter implements IRPrinter {
         const args = expr.args.map((a) => this.printExpr(a));
 
         // Client methods: resolve, reject, future, reusableFuture, send, reset
-        if (recvType.kind === 'class' && recvType.name === 'Client') {
+        if (this.isClientExpr(expr.receiver)) {
             if (m === 'resolve') {
                 const val = args[0] ?? 'Value::Null';
                 const hash = args[1] ?? 'Value::Null';
