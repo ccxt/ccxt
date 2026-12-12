@@ -945,6 +945,7 @@ export default class predictfun extends Exchange {
         if (status !== undefined) {
             resolved = (status === 'RESOLVED') || (status === 'SETTLED');
         }
+        const eventSlug = (slug !== undefined) ? this.shortenSlug (slug) : undefined;
         return {
             // the venue addresses a category by its slug - GET /v1/categories/{slug} - and
             // fetchEvents () already reads params.eventId as one. publishing the numeric category
@@ -952,7 +953,7 @@ export default class predictfun extends Exchange {
             // own id; the numeric id stays reachable under info
             'id': slug,
             'slug': slug,
-            'event': (slug !== undefined) ? this.shortenSlug (slug) : undefined,
+            'event': eventSlug,
             'title': title,
             'description': this.safeString (rawTopic, 'description'),
             'markets': marketsList,
@@ -2006,6 +2007,7 @@ export default class predictfun extends Exchange {
         const salt = this.safeString (paramsWarnOnMarketOrderWithoutPrice, 'salt', this.numberToString (nonce));
         const taker = '0x0000000000000000000000000000000000000000';
         const [ takerOption, paramsTaker ] = this.handleOptionAndParams (paramsWarnOnMarketOrderWithoutPrice, 'createOrder', 'taker', taker);
+        const sideValue = isBuy ? 0 : 1;
         const contractOrder: Dict = {
             'salt': salt,
             'maker': this.walletAddress,
@@ -2017,7 +2019,7 @@ export default class predictfun extends Exchange {
             'expiration': expiration,
             'nonce': this.safeString (paramsTaker, 'nonce', '0'),
             'feeRateBps': feeRateBps,
-            'side': isBuy ? 0 : 1,
+            'side': sideValue,
             'signatureType': 0, // EOA
         };
         const signed = this.signPredictfunOrder (contractOrder, isNegRisk, isYieldBearing);

@@ -387,8 +387,9 @@ export default class polymarket extends Exchange {
         //     }
         //
         const cancelOnly = this.safeBool (response, 'cancel_only', false);
+        const status = (cancelOnly) ? 'maintenance' : 'ok';
         return {
-            'status': (cancelOnly) ? 'maintenance' : 'ok',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,

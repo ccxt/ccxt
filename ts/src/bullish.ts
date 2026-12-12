@@ -2009,7 +2009,8 @@ export default class bullish extends Exchange {
         //     }
         //
         const marketId = this.safeString (order, 'symbol');
-        const marketResolved: Market = this.safeMarket ((market === undefined) ? marketId : undefined, market);
+        const marketIdArg = (market === undefined) ? marketId : undefined;
+        const marketResolved: Market = this.safeMarket (marketIdArg, market);
         const symbol = this.safeSymbol (marketId, marketResolved);
         const id = this.safeString (order, 'orderId');
         const timestamp = this.safeInteger (order, 'createdAtTimestamp');

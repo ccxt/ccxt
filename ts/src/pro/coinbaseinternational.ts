@@ -1331,9 +1331,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         if (isPrivate) {
             await this.authenticate ();
         }
+        const requestMethod = isPrivate ? 'private/unsubscribe' : 'public/unsubscribe';
         const request: Dict = {
             'jsonrpc': '2.0',
-            'method': isPrivate ? 'private/unsubscribe' : 'public/unsubscribe',
+            'method': requestMethod,
             'params': {
                 'channels': [ channel ],
             },

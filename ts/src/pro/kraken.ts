@@ -1074,7 +1074,8 @@ export default class kraken extends krakenRest {
             // carry fewer levels than the subscription and must not cap the book
             const limit = this.parseToInt (this.safeInteger (subscription, 'limit', 10));
             const asksLength: int = a.length;
-            const depth = this.parseToInt ((asksLength > limit) ? asksLength : limit);
+            const depthValue = (asksLength > limit) ? asksLength : limit;
+            const depth = this.parseToInt (depthValue);
             const depths = this.safeDict (this.options, 'wsOrderBookDepths', {});
             const storedDepth = this.safeInteger (depths, symbol);
             if (!(symbol in this.orderbooks) || (storedDepth !== depth)) {

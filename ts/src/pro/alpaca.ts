@@ -612,6 +612,7 @@ export default class alpaca extends alpacaRest {
             // might be limit or stop-limit
             type = 'limit';
         }
+        const takerOrMaker = (type === 'market') ? 'taker' : 'maker';
         return this.safeTrade ({
             'id': this.safeString (trade, 'i'),
             'info': trade,
@@ -621,7 +622,7 @@ export default class alpaca extends alpacaRest {
             'order': this.safeString (trade, 'id'),
             'type': type,
             'side': this.safeString (trade, 'side'),
-            'takerOrMaker': (type === 'market') ? 'taker' : 'maker',
+            'takerOrMaker': takerOrMaker,
             'price': this.safeString (trade, 'filled_avg_price'),
             'amount': this.safeString (trade, 'filled_qty'),
             'cost': undefined,

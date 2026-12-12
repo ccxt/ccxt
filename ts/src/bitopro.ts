@@ -379,11 +379,12 @@ export default class bitopro extends Exchange {
         const deposit = this.safeBool (rawCurrency, 'deposit');
         const withdraw = this.safeBool (rawCurrency, 'withdraw');
         const isFiat = this.inArray (code, fiatCurrencies);
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': currencyId,
             'code': code,
             'info': rawCurrency,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'name': undefined,
             'active': ((deposit === true) && (withdraw === true)),
             'deposit': deposit,

@@ -568,10 +568,11 @@ export default class binance extends Exchange {
         if (status !== undefined) {
             resolved = (status === 'RESOLVED') || (status === 'SETTLED');
         }
+        const eventSlug = (slug !== undefined) ? this.shortenSlug (slug) : undefined;
         return {
             'id': topicId,
             'slug': slug,
-            'event': (slug !== undefined) ? this.shortenSlug (slug) : undefined,
+            'event': eventSlug,
             'title': title,
             'description': this.safeString (rawTopic, 'description'),
             'markets': marketsList,

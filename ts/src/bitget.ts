@@ -2870,12 +2870,13 @@ export default class bitget extends Exchange {
         }
         const active = (withdraw === true) && (deposit === true);
         const isFiat = this.inArray (code, fiatCurrencies);
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'info': entry,
             'id': id,
             'code': code,
             'networks': networks,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'name': undefined,
             'active': active,
             'deposit': deposit,
@@ -10219,10 +10220,11 @@ export default class bitget extends Exchange {
         if (isCrossMarginMode) {
             shortLevKey = 'crossedMarginLeverage';
         }
+        const marginModeValue = isCrossMarginMode ? 'cross' : 'isolated';
         return {
             'info': leverage,
             'symbol': this.safeString (market, 'symbol'),
-            'marginMode': isCrossMarginMode ? 'cross' : 'isolated',
+            'marginMode': marginModeValue,
             'longLeverage': this.safeInteger (leverage, longLevKey),
             'shortLeverage': this.safeInteger (leverage, shortLevKey),
         } as Leverage;

@@ -4467,9 +4467,10 @@ export default class digifinex extends Exchange {
                 depositWithdrawInfo.push (entry);
                 const networkId = this.safeString (entry, 'chain');
                 const withdrawFee = this.safeNumber (entry, 'min_withdraw_fee');
+                const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
                 const withdrawResult: Dict = {
                     'fee': withdrawFee,
-                    'percentage': (withdrawFee !== undefined) ? false : undefined,
+                    'percentage': withdrawPercentage,
                 };
                 const depositResult: Dict = {
                     'fee': undefined,
@@ -4584,10 +4585,11 @@ export default class digifinex extends Exchange {
         //
         const marketId = this.safeString (data, 'instrument_id');
         const rawType = this.safeInteger (data, 'type');
+        const changeType = (rawType === 1) ? 'add' : 'reduce';
         return {
             'info': data,
             'symbol': this.safeSymbol (marketId, market, undefined, 'swap'),
-            'type': (rawType === 1) ? 'add' : 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': this.safeNumber (data, 'amount'),
             'total': undefined,

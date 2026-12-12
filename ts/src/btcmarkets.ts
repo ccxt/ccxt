@@ -967,12 +967,13 @@ export default class btcmarkets extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const sideValue = (side === 'buy') ? 'Bid' : 'Ask';
         const request: Dict = {
             'marketId': market['id'],
             // 'price': this.priceToPrecision (symbol, price),
             'amount': this.amountToPrecision (symbol, amount),
             // 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side': (side === 'buy') ? 'Bid' : 'Ask',
+            'side': sideValue,
             // 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
             // 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
             // 'timeInForce': 'GTC', // GTC, FOK, IOC

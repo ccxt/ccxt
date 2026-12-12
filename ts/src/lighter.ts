@@ -1139,8 +1139,9 @@ export default class lighter extends Exchange {
         //     }
         //
         const status = this.safeString (response, 'status');
+        const statusValue = (status === '200') ? 'ok' : 'error';
         return {
-            'status': (status === '200') ? 'ok' : 'error', // if there's no Errors, status = 'ok'
+            'status': statusValue, // if there's no Errors, status = 'ok'
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -1292,6 +1293,8 @@ export default class lighter extends Exchange {
             const amountPrecision = (amountDecimals === undefined) ? undefined : this.parseNumber (this.parsePrecision (amountDecimals));
             const pricePrecision = (priceDecimals === undefined) ? undefined : this.parseNumber (this.parsePrecision (priceDecimals));
             const quoteMultiplier = this.safeNumber (market, 'quote_multiplier');
+            const linear = (type === 'swap') ? true : undefined;
+            const inverse = (type === 'swap') ? false : undefined;
             result.push ({
                 'id': id,
                 'symbol': symbol,
@@ -1309,8 +1312,8 @@ export default class lighter extends Exchange {
                 'option': false,
                 'active': this.safeString (market, 'status') === 'active',
                 'contract': type === 'swap',
-                'linear': (type === 'swap') ? true : undefined,
-                'inverse': (type === 'swap') ? false : undefined,
+                'linear': linear,
+                'inverse': inverse,
                 'taker': this.safeNumber (market, 'taker_fee'),
                 'maker': this.safeNumber (market, 'maker_fee'),
                 'contractSize': quoteMultiplier,
@@ -2198,9 +2201,10 @@ export default class lighter extends Exchange {
         //     }
         //
         const accountType = this.safeString (account, 'account_type');
+        const accountTypeValue = (accountType === '0') ? 'main' : 'subaccount';
         return {
             'id': this.safeString (account, 'account_index'),
-            'type': (accountType === '0') ? 'main' : 'subaccount',
+            'type': accountTypeValue,
             'code': undefined,
             'info': account,
         };
@@ -3216,10 +3220,11 @@ export default class lighter extends Exchange {
         if ((leverageNum === undefined) || (leverageNum <= 0)) {
             throw new BadRequest (this.id + ' modifyLeverageAndMarginMode() requires leverage > 0');
         }
+        const marginModeId = (marginMode === 'cross') ? 0 : 1;
         const signRaw: Dict = {
             'market_index': this.parseToInt (market['id']),
             'initial_margin_fraction': this.parseToInt (10000 / leverageNum),
-            'margin_mode': (marginMode === 'cross') ? 0 : 1, // 0: CROSS, 1: ISOLATED
+            'margin_mode': marginModeId, // 0: CROSS, 1: ISOLATED
             'nonce': nonce,
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,

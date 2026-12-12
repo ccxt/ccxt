@@ -1778,9 +1778,11 @@ export class BaseExchange {
             if (!this.shouldValidateServerSsl ()) {
                 connectionOptions['rejectUnauthorized'] = false;
             }
+            const logFn = (this.log !== undefined) ? this.log.bind (this) : this.log;
+            const pingFn = ((this as any).ping !== undefined) ? (this as any).ping.bind (this) : (this as any).ping;
             const options = this.deepExtend (this.streaming, {
-                'log': (this.log !== undefined) ? this.log.bind (this) : this.log,
-                'ping': ((this as any).ping !== undefined) ? (this as any).ping.bind (this) : (this as any).ping,
+                'log': logFn,
+                'ping': pingFn,
                 'throttle': wsThrottler.throttle.bind (wsThrottler),
                 'verbose': this.verbose,
                 'throttler': wsThrottler,
@@ -2252,16 +2254,21 @@ export class BaseExchange {
         const receiverSubAccountId = this.safeNumber (params, 'receiverSubAccountId', 0);
         const tokenId = this.safeNumber (params, 'tokenId', 0);
         const timestampSeconds = this.safeNumber (params, 'timestampSeconds', 0);
+        const zkAccountIdArg = (zkAccountId === undefined) ? 0 : zkAccountId;
+        const subAccountIdArg = (subAccountId === undefined) ? 0 : subAccountId;
+        const receiverSubAccountIdArg = (receiverSubAccountId === undefined) ? 0 : receiverSubAccountId;
+        const tokenIdArg = (tokenId === undefined) ? 0 : tokenId;
+        const timestampSecondsArg = (timestampSeconds === undefined) ? 0 : timestampSeconds;
         const tx_builder = new zklink.TransferBuilder (
-            (zkAccountId === undefined) ? 0 : zkAccountId,
+            zkAccountIdArg,
             this.safeString (params, 'receiverAddress', ''),
-            (subAccountId === undefined) ? 0 : subAccountId,
-            (receiverSubAccountId === undefined) ? 0 : receiverSubAccountId,
-            (tokenId === undefined) ? 0 : tokenId,
+            subAccountIdArg,
+            receiverSubAccountIdArg,
+            tokenIdArg,
             this.safeString (params, 'fee', '0'),
             this.safeString (params, 'amount', '0'),
             this.parseToInt (nonce),
-            (timestampSeconds === undefined) ? 0 : timestampSeconds
+            timestampSecondsArg
         );
         const contractor = zklink.newTransfer (tx_builder);
         // const signer = ZkLinkSigner.ethSig(seed);
@@ -5709,8 +5716,9 @@ export class BaseExchange {
         const closes = this.safeList (ohlcvs, close, []);
         const volumes = this.safeList (ohlcvs, volume, []);
         for (let i = 0; i < timestamps.length; i++) {
+            const timestampValue = ms ? this.safeInteger (timestamps, i) : this.safeTimestamp (timestamps, i);
             result.push ([
-                ms ? this.safeInteger (timestamps, i) : this.safeTimestamp (timestamps, i),
+                timestampValue,
                 this.safeValue (opens, i),
                 this.safeValue (highs, i),
                 this.safeValue (lows, i),
@@ -7010,8 +7018,10 @@ export class BaseExchange {
                 const prevCandle = this.safeList (ohlcvs, candle);
                 const prevHigh = this.safeNumber (prevCandle, 2);
                 const prevLow = this.safeNumber (prevCandle, 3);
-                ohlcvs[candle][i_high] = Math.max ((prevHigh === undefined) ? price : prevHigh, price);
-                ohlcvs[candle][i_low] = Math.min ((prevLow === undefined) ? price : prevLow, price);
+                const highCandidate = (prevHigh === undefined) ? price : prevHigh;
+                const lowCandidate = (prevLow === undefined) ? price : prevLow;
+                ohlcvs[candle][i_high] = Math.max (highCandidate, price);
+                ohlcvs[candle][i_low] = Math.min (lowCandidate, price);
                 ohlcvs[candle][i_close] = price;
                 ohlcvs[candle][i_volume] = this.sum (this.safeValue (prevCandle, i_volume), trade['amount']);
                 ohlcvs[candle][i_count] = this.sum (this.safeValue (prevCandle, i_count), 1);
@@ -9153,7 +9163,8 @@ export class BaseExchange {
                 break; // go turns a break inside try into a panic that only ends the iteration
             }
         }
-        return this.filterBySinceLimit (this.sortCursorPaginatedResult (result), since, limit, (method === 'fetchOHLCV') ? 0 : 'timestamp');
+        const key = (method === 'fetchOHLCV') ? 0 : 'timestamp';
+        return this.filterBySinceLimit (this.sortCursorPaginatedResult (result), since, limit, key);
     }
 
     sortCursorPaginatedResult (result: any[]): any[] {

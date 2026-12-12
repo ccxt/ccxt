@@ -372,11 +372,12 @@ export default class hyperliquid extends hyperliquidRest {
         const symbol: string = this.safeString (market, 'symbol', '');
         const messageHash = 'bidask:' + symbol;
         const url = this.urls['api']['ws']['public'];
+        const coin = (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'];
         const request: Dict = {
             'method': 'subscribe',
             'subscription': {
                 'type': 'bbo',
-                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
+                'coin': coin,
             },
         };
         const message = this.extend (request, params);
@@ -411,12 +412,13 @@ export default class hyperliquid extends hyperliquidRest {
         const url = this.urls['api']['ws']['public'];
         const nonce = this.incrementingNonce ();
         const id = this.numberToString (nonce);
+        const coin = (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'];
         const request: Dict = {
             'id': id,
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'bbo',
-                'coin': (this.safeBool (market, 'swap', false)) ? market['baseName'] : market['id'],
+                'coin': coin,
             },
         };
         const message = this.extend (request, params);

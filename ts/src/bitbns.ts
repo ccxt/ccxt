@@ -864,10 +864,11 @@ export default class bitbns extends Exchange {
         if (market['quoteId'] === 'USDT') {
             quoteSide = 'usdtListOpen';
         }
+        const side = (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders');
         const request: Dict = {
             'symbol': market['uppercaseId'],
             'page': 0,
-            'side': (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders'),
+            'side': side,
         };
         const response = await this.v2PostGetordersnew (this.extend (request, paramsOmitted));
         //

@@ -3609,9 +3609,10 @@ export default class poloniex extends Exchange {
         const depositWithdrawFee = this.depositWithdrawFee (info);
         const networkId = this.safeString (fee, 'blockchain');
         const withdrawFee = this.safeNumber (fee, 'withdrawalFee');
+        const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
         const withdrawResult: Dict = {
             'fee': withdrawFee,
-            'percentage': (withdrawFee !== undefined) ? false : undefined,
+            'percentage': withdrawPercentage,
         };
         const depositResult: Dict = {
             'fee': undefined,

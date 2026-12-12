@@ -625,11 +625,12 @@ export default class backpack extends Exchange {
             deposit = false;
             withdraw = false;
         }
+        const assetType = (stock) ? 'stock' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': currencyId,
             'code': code,
             'precision': undefined,
-            'type': (stock) ? 'stock' : 'crypto',
+            'type': assetType,
             'name': this.safeString (rawCurrency, 'displayName'),
             'active': active,
             'deposit': deposit,
@@ -710,7 +711,8 @@ export default class backpack extends Exchange {
             }
             const baseId = this.safeString (rawMarket, 'baseSymbol');
             const security = this.safeDict (securityById, baseId);
-            const market = this.parseMarket ((security === undefined) ? rawMarket : this.extend (rawMarket, { 'security': security }));
+            const marketData = (security === undefined) ? rawMarket : this.extend (rawMarket, { 'security': security });
+            const market = this.parseMarket (marketData);
             if (market !== undefined) {
                 const marketId = this.safeString (market, 'id');
                 if ((marketId === undefined) || (marketId in marketIds)) {
@@ -943,6 +945,7 @@ export default class backpack extends Exchange {
         const orderBookState = this.safeString (market, 'orderBookState');
         // RFQ active means listed, not currently in session; an explicit order book state takes precedence.
         const active = (rfq && (orderBookState === undefined)) ? ((id !== undefined) || (this.safeString (security, 'asset') !== undefined)) : (orderBookState === 'Open');
+        const executionModel = (rfq) ? 'rfq' : undefined;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -956,7 +959,7 @@ export default class backpack extends Exchange {
             'spot': type === 'spot',
             'margin': (type === 'spot') && !stock && !rfq,
             'stock': stock,
-            'executionModel': (rfq) ? 'rfq' : undefined,
+            'executionModel': executionModel,
             'swap': type === 'swap',
             'future': false,
             'option': false,
@@ -1117,15 +1120,17 @@ export default class backpack extends Exchange {
         const cost = this.safeNumber (order, 'cost');
         const fee = this.safeDict (order, 'fee');
         const timestamp = this.safeInteger (order, 'timestamp');
+        const fromAmount = (fromIsBase) ? filled : cost;
+        const toAmount = (fromIsBase) ? cost : filled;
         return {
             'info': this.safeDict (order, 'info'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'id': this.safeString (order, 'id'),
             'fromCurrency': this.safeCurrencyCode (fromCode),
-            'fromAmount': (fromIsBase) ? filled : cost,
+            'fromAmount': fromAmount,
             'toCurrency': this.safeCurrencyCode (toCode),
-            'toAmount': (fromIsBase) ? cost : filled,
+            'toAmount': toAmount,
             'price': this.safeNumber2 (order, 'average', 'price'),
             'fee': this.safeNumber (fee, 'cost'),
         } as Conversion;
@@ -1204,15 +1209,17 @@ export default class backpack extends Exchange {
         const baseAmount = this.parseNumber (amountString);
         const fromCurrency = this.safeCurrencyCode (fromCode);
         const toCurrency = this.safeCurrencyCode (toCode);
+        const fromAmount = (fromIsBase) ? baseAmount : quoteAmount;
+        const toAmount = (fromIsBase) ? quoteAmount : baseAmount;
         return {
             'info': quote,
             'timestamp': this.safeInteger (quote, 'publishedAt'),
             'datetime': this.iso8601 (this.safeInteger (quote, 'publishedAt')),
             'id': undefined,
             'fromCurrency': fromCurrency,
-            'fromAmount': (fromIsBase) ? baseAmount : quoteAmount,
+            'fromAmount': fromAmount,
             'toCurrency': toCurrency,
-            'toAmount': (fromIsBase) ? quoteAmount : baseAmount,
+            'toAmount': toAmount,
             'price': this.safeNumber (quote, 'price'),
             'fee': undefined,
         } as Conversion;

@@ -425,8 +425,9 @@ export default class interactivebrokers extends interactivebrokersRest {
         for (let i = 0; i < marketSymbols.length; i++) {
             subHashes.push (topic + '::' + marketSymbols[i]);
         }
+        const cacheTopic = (topic === 'bidask') ? 'bidsasks' : 'ticker';
         const subscription: Dict = {
-            'topic': (topic === 'bidask') ? 'bidsasks' : 'ticker', // the cache names of cleanCache
+            'topic': cacheTopic, // the cache names of cleanCache
             'symbols': marketSymbols,
         };
         await this.ibkrUnsubscribe (client, subHashes, undefined, subscription);

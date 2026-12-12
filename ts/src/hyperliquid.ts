@@ -420,8 +420,9 @@ export default class hyperliquid extends Exchange {
         //     }
         //
         const status = this.safeString (response, 'specialStatuses');
+        const statusValue = (status === undefined) ? 'ok' : 'maintenance';
         return {
-            'status': (status === undefined) ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': this.safeInteger (response, 'time'),
             'eta': undefined,
             'url': undefined,
@@ -1172,8 +1173,9 @@ export default class hyperliquid extends Exchange {
         const [ isUnifiedEnabled, paramsValue ] = await this.isUnifiedEnabled ('fetchBalance', userAddress, shouldRefresh, paramsMarginMode);
         const dex = this.safeString (paramsValue, 'dex');
         const isSpot = ((type === 'spot') || (isUnifiedEnabled === true)) && (dex === undefined);
+        const requestType = (isSpot) ? 'spotClearinghouseState' : 'clearinghouseState';
         const request: Dict = {
-            'type': (isSpot) ? 'spotClearinghouseState' : 'clearinghouseState',
+            'type': requestType,
             'user': userAddress,
         };
         const response = await this.publicPostInfo (this.extend (request, paramsValue));
@@ -1264,9 +1266,10 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const coin = (this.safeBool (market, 'swap', false)) ? this.safeString (market, 'baseName') : market['id'];
         const request: Dict = {
             'type': 'l2Book',
-            'coin': (this.safeBool (market, 'swap', false)) ? this.safeString (market, 'baseName') : market['id'],
+            'coin': coin,
         };
         const response = await this.publicPostInfo (this.extend (request, params));
         //
@@ -1997,8 +2000,9 @@ export default class hyperliquid extends Exchange {
     async approveBuilderFee (builder: string, maxFeeRate: string) {
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
@@ -2136,8 +2140,9 @@ export default class hyperliquid extends Exchange {
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         const type = this.safeString (paramsPublicAddress, 'type', 'userSetAbstraction');
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'user': userAddress,
             'abstraction': abstraction,
             'nonce': nonce,
@@ -2182,8 +2187,9 @@ export default class hyperliquid extends Exchange {
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         const type = this.safeString (paramsPublicAddress, 'type', 'userDexAbstraction');
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'user': userAddress,
             'enabled': enabled,
             'nonce': nonce,
@@ -4815,8 +4821,9 @@ export default class hyperliquid extends Exchange {
             }
             const strAmountFinal = strAmount; // java req
             const toPerp = (toAccount === 'perp') || (toAccount === 'swap');
+            const hyperliquidChain = isSandboxMode ? 'Testnet' : 'Mainnet';
             const transferPayload: Dict = {
-                'hyperliquidChain': isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChain,
                 'amount': strAmountFinal,
                 'toPerp': toPerp,
                 'nonce': nonce,
@@ -4877,8 +4884,9 @@ export default class hyperliquid extends Exchange {
             const defaultDex = ((transferType === 'swap') || (transferType === 'perp')) ? '' : 'spot';
             const sourceDex = this.safeString (paramsSendAsset, 'sourceDex', defaultDex);
             const destinationDex = this.safeString (paramsSendAsset, 'destinationDex', defaultDex);
+            const hyperliquidChainValue = isSandboxMode ? 'Testnet' : 'Mainnet';
             const sendAssetPayload: Dict = {
-                'hyperliquidChain': isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChainValue,
                 'destination': masterAddress,
                 'sourceDex': sourceDex,
                 'destinationDex': destinationDex,
@@ -5020,8 +5028,9 @@ export default class hyperliquid extends Exchange {
             sig = this.signL1Action (action, nonce);
         } else {
             const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
+            const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
             const payload: Dict = {
-                'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChain,
                 'destination': address,
                 'amount': this.numberToString (amount),
                 'time': nonce,
@@ -5668,10 +5677,11 @@ export default class hyperliquid extends Exchange {
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         // the name is always part of the signed message, it is empty for the unnamed API wallet
+        const agentNameValue = (agentName === undefined) ? '' : agentName;
         const payload: Dict = {
             'hyperliquidChain': hyperliquidChain,
             'agentAddress': agentAddress,
-            'agentName': (agentName === undefined) ? '' : agentName,
+            'agentName': agentNameValue,
             'nonce': nonce,
         };
         const sig = this.buildApproveAgentSig (payload);

@@ -524,7 +524,8 @@ export default class gate extends gateRest {
         const [ intervalOption, paramsInterval ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'interval', interval);
         const messageType = this.getTypeByMarket (market);
         const limitParam = this.safeInteger (paramsInterval, 'limit');
-        let limit = this.parseToInt ((this.safeBool (market, 'spot', false)) ? 50 : 100); // max 100 atm
+        const defaultLimit = (this.safeBool (market, 'spot', false)) ? 50 : 100;
+        let limit = this.parseToInt (defaultLimit); // max 100 atm
         if (messageType === 'options') {
             limit = this.parseToInt (50); // max 50 for options
         }
@@ -1243,12 +1244,13 @@ export default class gate extends gateRest {
         // an unsupported timeframe falls back to the caller's key, matching
         // the previous no-op cleanup instead of an undefined cache key
         const cacheTimeframe = this.findTimeframe (interval);
+        const resolvedTimeframe = (cacheTimeframe !== undefined) ? cacheTimeframe : timeframe;
         const subscription: Dict = {
             'id': requestId.toString (),
             'topic': 'ohlcv',
             'unsubscribe': true,
             'symbols': [ symbolValue ],
-            'symbolsAndTimeframes': [ [ symbolValue, (cacheTimeframe !== undefined) ? cacheTimeframe : timeframe ] ],
+            'symbolsAndTimeframes': [ [ symbolValue, resolvedTimeframe ] ],
             'messageHashes': [ messageHash ],
             'subMessageHashes': [ subMessageHash ],
         };

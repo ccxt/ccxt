@@ -575,9 +575,10 @@ export default class zaif extends Exchange {
             throw new ExchangeError (this.id + ' createOrder() allows limit orders only');
         }
         const market = this.market (symbol);
+        const action = (side === 'buy') ? 'bid' : 'ask';
         const request: Dict = {
             'currency_pair': market['id'],
-            'action': (side === 'buy') ? 'bid' : 'ask',
+            'action': action,
             'amount': amount,
             'price': price,
         };

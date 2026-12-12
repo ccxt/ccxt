@@ -701,6 +701,8 @@ export default class bitstamp extends Exchange {
             }
             const isSpot = (type === 'spot');
             const settle = (settleId !== undefined && settleId !== '') ? this.safeCurrencyCode (settleId) : undefined;
+            const linear = isSpot ? undefined : true;
+            const inverse = isSpot ? undefined : false;
             result.push ({
                 'id': this.safeString (market, 'market_symbol'),
                 'symbol': symbol,
@@ -719,8 +721,8 @@ export default class bitstamp extends Exchange {
                 'option': false,
                 'active': (this.safeString (market, 'trading') === 'Enabled'),
                 'contract': !isSpot,
-                'linear': isSpot ? undefined : true,
-                'inverse': isSpot ? undefined : false,
+                'linear': linear,
+                'inverse': inverse,
                 'contractSize': undefined,
                 'expiry': undefined,
                 'expiryDatetime': undefined,

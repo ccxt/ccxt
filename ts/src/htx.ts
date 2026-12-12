@@ -6405,8 +6405,9 @@ export default class htx extends Exchange {
         if (timeout === undefined) {
             throw new ExchangeError (this.id + ' cancelAllOrdersAfter() missing timeout');
         }
+        const timeoutSeconds = (timeout > 0) ? this.parseToInt (timeout / 1000) : 0;
         const request: Dict = {
-            'timeout': (timeout > 0) ? this.parseToInt (timeout / 1000) : 0,
+            'timeout': timeoutSeconds,
         };
         const response = await this.v2PrivatePostAlgoOrdersCancelAllAfter (this.extend (request, params));
         //

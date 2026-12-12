@@ -563,6 +563,7 @@ export default class deribit extends Exchange {
         if (idDate === undefined) {
             throw new ExchangeError (this.id + ' createExpiredOptionMarket() could not convert the expiry');
         }
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
             'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
@@ -585,7 +586,7 @@ export default class deribit extends Exchange {
             'contractSize': undefined,
             'expiry': this.parse8601 (datetime),
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber (strike),
             'precision': {
                 'amount': undefined,
@@ -743,8 +744,9 @@ export default class deribit extends Exchange {
         const result = this.safeDict (response, 'result');
         const locked = this.safeString (result, 'locked');
         const updateTime = this.safeIntegerProduct (response, 'usIn', 0.001, this.milliseconds ());
+        const status = (locked === 'false') ? 'ok' : 'maintenance';
         return {
-            'status': (locked === 'false') ? 'ok' : 'maintenance',
+            'status': status,
             'updated': updateTime,
             'eta': undefined,
             'url': undefined,

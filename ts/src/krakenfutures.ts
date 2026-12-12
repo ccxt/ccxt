@@ -1269,6 +1269,7 @@ export default class krakenfutures extends Exchange {
                 'rate': feeRate,
             };
         }
+        const amountValue = linear ? amount : undefined;
         return this.safeTrade ({
             'info': trade,
             'id': id,
@@ -1280,7 +1281,7 @@ export default class krakenfutures extends Exchange {
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': price,
-            'amount': linear ? amount : undefined,
+            'amount': amountValue,
             'cost': cost,
             'fee': fee,
         });
@@ -1711,8 +1712,9 @@ export default class krakenfutures extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const timeoutSeconds = ((timeout as number) > 0) ? (this.parseToInt ((timeout as number) / 1000)) : 0;
         const request: Dict = {
-            'timeout': ((timeout as number) > 0) ? (this.parseToInt ((timeout as number) / 1000)) : 0,
+            'timeout': timeoutSeconds,
         };
         const response = await this.privatePostCancelallordersafter (this.extend (request, params));
         //

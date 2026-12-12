@@ -792,9 +792,11 @@ export default class coinbase extends Exchange {
         const typeV3 = this.safeString (account, 'name');
         const typeV2 = this.safeString (account, 'type');
         const parts = (typeV3 as string).split (' ');
+        const accountId = this.safeString2 (account, 'id', 'uuid');
+        const accountType = (active !== undefined) ? this.safeStringLower (parts, 1) : typeV2;
         return {
-            'id': this.safeString2 (account, 'id', 'uuid'),
-            'type': (active !== undefined) ? this.safeStringLower (parts, 1) : typeV2,
+            'id': accountId,
+            'type': accountType,
             'code': this.safeCurrencyCode (currencyId),
             'info': account,
         };
@@ -1360,6 +1362,8 @@ export default class coinbase extends Exchange {
                 side = 'buy';
             }
         }
+        const sideValue = (side === 'unknown_order_side') ? undefined : side;
+        const takerOrMakerValue = (takerOrMaker === 'unknown_liquidity_indicator') ? undefined : takerOrMaker;
         return this.safeTrade ({
             'info': trade,
             'id': this.safeString2 (trade, 'id', 'trade_id'),
@@ -1368,8 +1372,8 @@ export default class coinbase extends Exchange {
             'datetime': datetime,
             'symbol': symbol,
             'type': undefined,
-            'side': (side === 'unknown_order_side') ? undefined : side,
-            'takerOrMaker': (takerOrMaker === 'unknown_liquidity_indicator') ? undefined : takerOrMaker,
+            'side': sideValue,
+            'takerOrMaker': takerOrMakerValue,
             'price': priceString,
             'amount': amountString,
             'cost': cost,
@@ -1898,6 +1902,8 @@ export default class coinbase extends Exchange {
         // CDE charges a fixed USD fee per side per contract, not a rate; 0.0002 approximates it for nano contracts
         const taker = (takerFeeRate !== undefined && takerFeeRate !== null && takerFeeRate !== 0) ? takerFeeRate : this.parseNumber ('0.0002');
         const maker = (makerFeeRate !== undefined && makerFeeRate !== null && makerFeeRate !== 0) ? makerFeeRate : this.parseNumber ('0.0002');
+        const expiry = (isSwap) ? undefined : expireTimestamp;
+        const expiryDatetime = (isSwap) ? undefined : expireDateTime;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -1920,8 +1926,8 @@ export default class coinbase extends Exchange {
             'taker': taker,
             'maker': maker,
             'contractSize': contractSize,
-            'expiry': (isSwap) ? undefined : expireTimestamp,
-            'expiryDatetime': (isSwap) ? undefined : expireDateTime,
+            'expiry': expiry,
+            'expiryDatetime': expiryDatetime,
             'strike': undefined,
             'optionType': undefined,
             'precision': {

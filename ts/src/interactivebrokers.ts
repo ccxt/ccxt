@@ -2574,6 +2574,8 @@ export default class interactivebrokers extends Exchange {
         } else if (isFuture) {
             marketType = 'future';
         }
+        const linear = isContract ? true : undefined;
+        const inverse = isContract ? false : undefined;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -2591,8 +2593,8 @@ export default class interactivebrokers extends Exchange {
             'option': false,
             'active': true,
             'contract': isContract,
-            'linear': isContract ? true : undefined,
-            'inverse': isContract ? false : undefined,
+            'linear': linear,
+            'inverse': inverse,
             'contractSize': this.parseNumber (contractSize),
             'expiry': expiry,
             'expiryDatetime': this.iso8601 (expiry),

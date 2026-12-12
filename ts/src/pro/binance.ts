@@ -2587,8 +2587,9 @@ export default class binance extends binanceRest {
         }
         const url = this.getWsUrl (rawMarketType, this.getFutureWsCategory (channel)) + '/' + this.stream (rawMarketType, streamHash);
         const requestId = this.requestId (url);
+        const requestMethod = isUnsubscribe ? 'UNSUBSCRIBE' : 'SUBSCRIBE';
         const request: Dict = {
-            'method': isUnsubscribe ? 'UNSUBSCRIBE' : 'SUBSCRIBE',
+            'method': requestMethod,
             'params': subscriptionArgs,
             'id': requestId,
         };
@@ -4101,9 +4102,10 @@ export default class binance extends binanceRest {
         }
         const [ returnRateLimits, paramsReturnRateLimits ] = this.handleOptionBoolAndParams (params, 'editOrderWs', 'returnRateLimits', false);
         const payloadWithLimits: Dict = this.extend (payload, { 'returnRateLimits': returnRateLimits });
+        const requestMethod = (isSwap) ? 'order.modify' : 'order.cancelReplace';
         const message: Dict = {
             'id': messageHash,
-            'method': (isSwap) ? 'order.modify' : 'order.cancelReplace',
+            'method': requestMethod,
             'params': this.signParams (this.extend (payloadWithLimits, paramsReturnRateLimits)),
         };
         const subscription: Dict = {

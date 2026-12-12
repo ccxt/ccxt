@@ -700,9 +700,10 @@ export default class foxbit extends Exchange {
         }
         const market = this.market (symbol);
         const defaultLimit = 20;
+        const depth = (limit === undefined) ? defaultLimit : limit;
         const request: Dict = {
             'market': market['id'],
-            'depth': (limit === undefined) ? defaultLimit : limit,
+            'depth': depth,
         };
         const response = await this.v3PublicGetMarketsMarketOrderbook (this.extend (request, params));
         //  {

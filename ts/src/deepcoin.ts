@@ -546,6 +546,7 @@ export default class deepcoin extends Exchange {
         const state = this.safeString (market, 'state');
         const isMargin = spot && (Precise.stringGt (maxLeverage, '1'));
         const isInverse = swap ? (isLinear !== true) : undefined;
+        const contractSize = swap ? this.safeNumber (market, 'ctVal') : undefined;
         return this.extend (fees, {
             'id': id,
             'symbol': symbol,
@@ -565,7 +566,7 @@ export default class deepcoin extends Exchange {
             'contract': swap,
             'linear': isLinear,
             'inverse': isInverse,
-            'contractSize': swap ? this.safeNumber (market, 'ctVal') : undefined,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -2506,6 +2507,7 @@ export default class deepcoin extends Exchange {
                 'currency': this.safeCurrencyCode (feeCurrencyId),
             };
         }
+        const postOnly = (orderType !== undefined && orderType !== '') ? (orderType === 'post_only') : undefined;
         return this.safeOrder ({
             'id': this.safeString (order, 'ordId'),
             'clientOrderId': this.safeString (order, 'clOrdId'),
@@ -2530,7 +2532,7 @@ export default class deepcoin extends Exchange {
             'trades': undefined,
             'fee': fee,
             'reduceOnly': undefined,
-            'postOnly': (orderType !== undefined && orderType !== '') ? (orderType === 'post_only') : undefined,
+            'postOnly': postOnly,
             'info': order,
         }, marketResolved);
     }

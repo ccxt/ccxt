@@ -633,6 +633,9 @@ export default class coinbaseinternational extends Exchange {
             const strikeString: string = this.safeString (market, 'strike', '');
             symbol = symbol + '-' + strikeString + '-' + optionTypeLetter;
         }
+        const taker = this.safeNumber (market, 'taker_commission');
+        const maker = this.safeNumber (market, 'maker_commission');
+        const contractSize = isSpot ? undefined : this.safeNumber (market, 'contract_size');
         const marketStructure = {
             'id': instrumentName,
             'lowercaseId': lowercaseId,
@@ -653,9 +656,9 @@ export default class coinbaseinternational extends Exchange {
             'contract': !isSpot,
             'linear': linear,
             'inverse': inverse,
-            'taker': this.safeNumber (market, 'taker_commission'),
-            'maker': this.safeNumber (market, 'maker_commission'),
-            'contractSize': isSpot ? undefined : this.safeNumber (market, 'contract_size'),
+            'taker': taker,
+            'maker': maker,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': this.iso8601 (expiry),
             'strike': strike,

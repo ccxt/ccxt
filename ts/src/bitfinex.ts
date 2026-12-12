@@ -672,6 +672,12 @@ export default class bitfinex extends Exchange {
         }
         const minOrderSizeString = this.safeString (market, 3);
         const maxOrderSizeString = this.safeString (market, 4);
+        const margin = spot && this.inArray (id, marginIds);
+        const linear = swap ? true : undefined;
+        const inverse = swap ? false : undefined;
+        const maker = this.safeNumber (this.fees['trading'], 'maker');
+        const taker = this.safeNumber (this.fees['trading'], 'taker');
+        const contractSize = swap ? this.parseNumber ('1') : undefined;
         return {
             'id': 't' + id,
             'symbol': symbol,
@@ -683,17 +689,17 @@ export default class bitfinex extends Exchange {
             'settleId': settleId,
             'type': type,
             'spot': spot,
-            'margin': (spot && this.inArray (id, marginIds)),
+            'margin': margin,
             'swap': swap,
             'future': false,
             'option': false,
             'active': true,
             'contract': !spot,
-            'linear': swap ? true : undefined,
-            'inverse': swap ? false : undefined,
-            'maker': this.safeNumber (this.fees['trading'], 'maker'),
-            'taker': this.safeNumber (this.fees['trading'], 'taker'),
-            'contractSize': swap ? this.parseNumber ('1') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'maker': maker,
+            'taker': taker,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -3050,21 +3056,29 @@ export default class bitfinex extends Exchange {
         const meta = this.safeString (positionList, 19);
         const tradePrice = this.safeString (meta, 'trade_price');
         const tradeAmount = this.safeString (meta, 'trade_amount');
+        const positionId = this.safeString (positionList, 11);
+        const symbol = this.safeSymbol (marketId, market);
+        const notional = this.parseNumber (amount);
+        const liquidationPrice = this.safeNumber (positionList, 8);
+        const entryPrice = this.safeNumber (positionList, 3);
+        const unrealizedPnl = this.safeNumber (positionList, 6);
+        const percentage = this.safeNumber (positionList, 7);
+        const side = Precise.stringGt (amount, '0') ? 'long' : 'short';
         return this.safePosition ({
             'info': positionList,
-            'id': this.safeString (positionList, 11),
-            'symbol': this.safeSymbol (marketId, market),
-            'notional': this.parseNumber (amount),
+            'id': positionId,
+            'symbol': symbol,
+            'notional': notional,
             'marginMode': 'isolated',  // derivatives use isolated, margin uses cross, https://support.bitfinex.com/hc/en-us/articles/360035475374-Derivatives-Trading-on-Bitfinex
-            'liquidationPrice': this.safeNumber (positionList, 8),
-            'entryPrice': this.safeNumber (positionList, 3),
-            'unrealizedPnl': this.safeNumber (positionList, 6),
-            'percentage': this.safeNumber (positionList, 7),
+            'liquidationPrice': liquidationPrice,
+            'entryPrice': entryPrice,
+            'unrealizedPnl': unrealizedPnl,
+            'percentage': percentage,
             'contracts': undefined,
             'contractSize': undefined,
             'markPrice': undefined,
             'lastPrice': undefined,
-            'side': Precise.stringGt (amount, '0') ? 'long' : 'short',
+            'side': side,
             'hedged': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),

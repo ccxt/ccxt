@@ -3159,6 +3159,7 @@ export default class woofipro extends Exchange {
         //
         const timestamp = this.safeInteger (data, 'timestamp');
         const success = this.safeBool (data, 'success', false);
+        const status = (success) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': this.safeString (market, 'symbol'),
@@ -3167,7 +3168,7 @@ export default class woofipro extends Exchange {
             'amount': undefined,
             'total': undefined,
             'code': this.safeString (market, 'settle'),
-            'status': (success) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         } as MarginModification;

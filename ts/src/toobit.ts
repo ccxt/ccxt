@@ -1051,6 +1051,7 @@ export default class toobit extends Exchange {
         if (isContract) {
             symbol = base + '/' + quote + ':' + settle;
         }
+        const marketType = isContract ? 'swap' : 'spot';
         const result: Dict = {
             'id': id,
             'symbol': symbol,
@@ -1060,7 +1061,7 @@ export default class toobit extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': isContract ? 'swap' : 'spot',
+            'type': marketType,
             'spot': !isContract,
             'margin': false,
             'swap': isContract,

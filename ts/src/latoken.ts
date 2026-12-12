@@ -654,12 +654,13 @@ export default class latoken extends Exchange {
                 };
             }
         }
+        const currencyTypeValue = isCrypto ? 'crypto' : 'other';
         return this.safeCurrencyStructure ({
             'id': id,
             'code': code,
             'info': currency,
             'name': this.safeString (currency, 'name'),
-            'type': isCrypto ? 'crypto' : 'other',
+            'type': currencyTypeValue,
             'active': this.safeString (currency, 'status') === 'CURRENCY_STATUS_ACTIVE',
             'deposit': undefined,
             'withdraw': undefined,

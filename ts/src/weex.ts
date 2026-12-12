@@ -1077,6 +1077,7 @@ export default class weex extends Exchange {
         if (id === undefined) {
             throw new ExchangeError (this.id + ' method() missing id');
         }
+        const marketType = isSpot ? 'spot' : 'swap';
         return this.safeMarketStructure ({
             'id': id,
             'lowercaseId': id.toLowerCase (),
@@ -1088,7 +1089,7 @@ export default class weex extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': isSpot ? 'spot' : 'swap',
+            'type': marketType,
             'spot': isSpot,
             'margin': false,
             'swap': !isSpot,

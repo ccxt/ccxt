@@ -737,14 +737,16 @@ export default class mudrex extends Exchange {
         if ((type === 'market') && (price === undefined)) {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for market orders');
         }
+        const orderType = (side === 'buy') ? 'LONG' : 'SHORT';
+        const triggerType = (type === 'market') ? 'MARKET' : 'LIMIT';
         const request: Dict = {
             'asset_id': market['id'],
             'is_symbol': 1,
             'leverage': this.numberToString (lev),
             'quantity': this.amountToPrecision (symbol, amount),
             'order_price': this.priceToPrecision (symbol, price),
-            'order_type': (side === 'buy') ? 'LONG' : 'SHORT',
-            'trigger_type': (type === 'market') ? 'MARKET' : 'LIMIT',
+            'order_type': orderType,
+            'trigger_type': triggerType,
             'reduce_only': this.safeBool (params, 'reduceOnly', false),
         };
         // mudrex only supports take-profit / stop-loss orders attached to the position-opening order

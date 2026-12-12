@@ -2340,7 +2340,8 @@ export default class bithumb extends Exchange {
         let response: any = undefined;
         if (generation === 2) {
             const twap = this.safeBool (paramsGeneration, 'twap', false);
-            const orders = await this.fetchOrders (symbol, since, limit, this.extend (paramsGeneration, { 'state': twap ? 'progress' : 'wait' }));
+            const state = twap ? 'progress' : 'wait';
+            const orders = await this.fetchOrders (symbol, since, limit, this.extend (paramsGeneration, { 'state': state }));
             return this.filterBySinceLimit (orders, since, limit) as Order[];
         } else {
             if (symbol === undefined) {
