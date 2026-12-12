@@ -11864,6 +11864,21 @@ ${constStatements.join('\n')}
 
     // transpiles a base file with every virtual base method wrapped as a callInternal dispatch
     transpileVirtualBaseFile (file: string): any {
+        // Exclude IR-routed exchange files from legacy ast-transpiler's regex ts/src tree scan
+        // (they are emitted by GoPrinter with full TS6 types, not ast-transpiler).
+        const goT: any = this.transpiler.goTranspiler;
+        const tsSrcRoot = resolve ('./ts/src');
+        if (typeof goT.goTsSrcTreeBuild === 'function' && goT.goTsSrcTreeCache && !goT.goTsSrcTreeCache.has (tsSrcRoot)) {
+            const tree = goT.goTsSrcTreeBuild (tsSrcRoot);
+            const skip = new Set<string> ();
+            for (const id of IR_GO_SLICE) {
+                skip.add (`${id}.ts`);
+                skip.add (`pro/${id}.ts`);
+            }
+            const fileText = new Map ([ ...tree.fileText ].filter (([ k ]: [ string, any ]) => !skip.has (k)));
+            const callIndex = new Map ([ ...tree.callIndex ].map (([ k, v ]: [ string, any[] ]) => [ k, v.filter ((s: any) => !skip.has (s.file)) ]));
+            goT.goTsSrcTreeCache.set (tsSrcRoot, { ...tree, fileText, callIndex });
+        }
         const allVirtual = Object.keys(VIRTUAL_BASE_METHODS);
         this.transpiler.goTranspiler.wrapCallMethods = allVirtual;
         this.transpiler.goTranspiler.syncWrapCallMethods = allVirtual.filter (elem => !VIRTUAL_BASE_METHODS[elem]);
