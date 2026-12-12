@@ -26,7 +26,7 @@ import {
 } from './rust/contracts.js';
 import type { RustMethodContext } from './rust/context.js';
 import { isNullLit, printExpr } from './rust/expr.js';
-import { printStmts } from './rust/stmt.js';
+import { printStmts, readsIndexedRow } from './rust/stmt.js';
 import {
     coerce,
     isOptionalTy,
@@ -172,10 +172,13 @@ export class RustPrinter implements IRPrinter {
         this.ownMethodSigs = new Map();
         for (const m of cls.methods) {
             this.ownMethods.set(m.name, m);
-            this.ownMethodSigs.set(
-                m.name,
-                deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction),
-            );
+            const sig = deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction);
+            // Some venues declare a dictionary but parse positional rows. Keep
+            // the virtual slot's input intact until the parser reads the row.
+            if (m.name === 'parseMarket' && sig.paramTys[0] === 'Dict' && readsIndexedRow(m.body, m.params[0].name)) {
+                sig.paramTys[0] = 'Value';
+            }
+            this.ownMethodSigs.set(m.name, sig);
         }
         this.mutatingMethods = this.computeMutatingMethods(this.cls);
 
@@ -597,6 +600,7 @@ export class RustPrinter implements IRPrinter {
             ownMethodSigs: this.ownMethodSigs,
             indentUnit: this.indentUnit,
             vars: new Map(),
+            cacheRows: new Map(),
             params,
             tmpCounter: 0,
             inTrySync: false,

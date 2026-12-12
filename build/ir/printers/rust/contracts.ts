@@ -387,6 +387,10 @@ export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; 
         }
         return ty;
     });
+    // The WS loader accepts only integer indices. REST snapshot parsers
+    // return plain records, never the live shared order-book marker.
+    if (methodName === 'getCacheIndex') return { paramTys, retTy: 'i64' };
+    if (methodName === 'parseOrderBook') return { paramTys, retTy: 'Dict' };
     // Prediction venues annotate this override Promise<any>, but the base
     // and its super shim both return the optional market, not a Result.
     const retTy = methodName === 'fetchOutcome' ? 'OptMarket' : irTypeToRustTy(returnType, rawReturnTypeName);

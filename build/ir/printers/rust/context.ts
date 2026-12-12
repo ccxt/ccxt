@@ -25,6 +25,8 @@ export interface RustMethodContext {
 
     /** Declared local variables & parameters -> their concrete RustTy. */
     vars: Map<string, RustTy>;
+    /** Write-through target for a row obtained from a shared WS cache. */
+    cacheRows: Map<string, { cache: string; symbol: string }>;
     /** Parameter names -> their concrete RustTy in the body. */
     params: Map<string, RustTy>;
     /** Counter for fresh temporary names. */

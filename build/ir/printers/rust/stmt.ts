@@ -10,7 +10,7 @@ import {
     type IRType,
 } from '../../types.js';
 import { indentOf, splitCommentLines } from '../../printer.js';
-import { EXCHANGE_FIELDS } from './contracts.js';
+import { BASE_CALL_SPECS, EXCHANGE_FIELDS } from './contracts.js';
 import { freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
 import { isNullLit, printBoolExpr, printExpr, printThrowExpr } from './expr.js';
 import {
@@ -54,11 +54,16 @@ function printComments(ctx: RustMethodContext, lines: string[], comments: IRComm
 export function printStmts(ctx: RustMethodContext, lines: string[], stmts: IRStmt[], level: number): void {
     // A shadowing declaration must not change the type of later outer reads.
     const outer = ctx.vars;
-    if (stmts !== ctx.method.body) ctx.vars = new Map(outer);
+    const outerRows = ctx.cacheRows;
+    if (stmts !== ctx.method.body) {
+        ctx.vars = new Map(outer);
+        ctx.cacheRows = new Map(outerRows);
+    }
     for (const stmt of stmts) {
         printStmt(ctx, lines, stmt, level);
     }
     ctx.vars = outer;
+    ctx.cacheRows = outerRows;
 }
 
 const EXPLICIT_NON_NULL_RAW = new Set(['string', 'number', 'int', 'boolean', 'Dict', 'List', 'object']);
@@ -81,6 +86,15 @@ function everyNode(value: unknown, test: (node: LocalNode, parent?: LocalNode) =
         if (!everyNode(child, test, parent)) return false;
     }
     return true;
+}
+
+export function readsIndexedRow(body: IRStmt[], name: string): boolean {
+    return !everyNode(body, node => {
+        if (node.kind === 'arrGet') return node.target.kind !== 'varRef' || node.target.name !== name;
+        if (node.kind !== 'methodCall' || !node.method.startsWith('safe')) return true;
+        const [row, key] = node.args;
+        return !(row?.kind === 'varRef' && row.name === name && key?.kind === 'intLit');
+    });
 }
 
 function bindsName(node: LocalNode, name: string): boolean {
@@ -162,6 +176,15 @@ function inferCallLocal(ctx: RustMethodContext, decl: VarDecl): RustTy {
     return onlyBool && compared ? 'OptBool' : 'Value';
 }
 
+function integralWrite(ctx: RustMethodContext, rhs: IRExpr): boolean {
+    if (rhs.kind === 'varRef') return unwrapOptionalTy(lookupVarTy(ctx, rhs.name)) === 'i64';
+    if (rhs.kind === 'paren' || rhs.kind === 'cast') return integralWrite(ctx, rhs.expr);
+    if (rhs.kind === 'numAdd' || (rhs.kind === 'arith' && ['sub', 'mul', 'mod'].includes(rhs.op))) {
+        return integralWrite(ctx, rhs.left) && !!rhs.right && integralWrite(ctx, rhs.right);
+    }
+    return unwrapNullable(rhs.type).kind === 'int';
+}
+
 // Reconcile writes with the initializer. TS permits batch requests to replace
 // a map with a list, and some numeric API fields must remain decimal strings.
 function reconcileWrites(ctx: RustMethodContext, stmt: VarDecl, initial: RustTy): RustTy {
@@ -172,11 +195,18 @@ function reconcileWrites(ctx: RustMethodContext, stmt: VarDecl, initial: RustTy)
     if (!['string', 'number', 'Dict', 'List'].includes(start)) return initial;
     const transport = ['sign', 'request', 'fetch2'].includes(ctx.method.name);
     let result = initial;
+    let receivesEndpoint = false;
+    let parsedAsRows = false;
     everyNode(ctx.method.body, node => {
+        if (start === 'Dict' && node.kind === 'methodCall' && node.method.startsWith('parse')
+            && BASE_CALL_SPECS[node.method]?.fixedArgs[0] === 'into_val'
+            && node.args[0]?.kind === 'varRef' && node.args[0].name === stmt.name) parsedAsRows = true;
         if (node.kind !== 'assign' && node.kind !== 'compoundAssign') return true;
         if (node.target.kind !== 'varRef' || node.target.name !== stmt.name) return true;
         const rhs = node.value;
         if (isNullLit(rhs)) return true;
+        if (rhs.kind === 'awaitExpr' && rhs.expr.kind === 'methodCall' && rhs.expr.isImplicitApi) receivesEndpoint = true;
+        if (start === 'number' && integralWrite(ctx, rhs)) return true;
         const ty = rhs.kind === 'varRef' ? lookupVarTy(ctx, rhs.name)
             : rhs.kind === 'methodCall' && rhs.method === 'sum' && rhs.args.some(arg =>
                 unwrapNullable(arg.type).kind === 'float' || (arg.kind === 'methodCall' && arg.method.startsWith('safeNumber'))) ? 'f64'
@@ -193,7 +223,9 @@ function reconcileWrites(ctx: RustMethodContext, stmt: VarDecl, initial: RustTy)
         }
         return true;
     });
-    return result;
+    // Unlike ordinary Dict reads, a row parser accepts both list and map
+    // responses. EndpointBody<Dict> would discard a top-level array.
+    return receivesEndpoint && parsedAsRows ? 'Value' : result;
 }
 
 function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: TypedExpr | null): RustTy {
@@ -212,6 +244,12 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
     const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
+    if (stmt.varType.kind === 'promise' && stmt.init?.kind === 'methodCall' && stmt.init.method === 'safeValue') {
+        return makeOptionalTy(declTy);
+    }
+    if (stmt.init?.kind === 'awaitExpr' && stmt.init.expr.kind === 'methodCall' && stmt.init.expr.method === 'fetchRestOrderBookSafe') {
+        return 'Dict';
+    }
     if (declTy === 'OptBook' && initExpr?.ty === 'Dict') return 'Dict';
     if (stmt.init?.kind === 'methodCall') {
         // parseToNumeric intentionally returns integer or float according to
@@ -248,7 +286,7 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
             if (declTy === 'f64' && ownedInitTy === 'OptI64') {
                 return 'OptI64';
             }
-            if (declTy === 'OptF64' && ownedInitTy === 'OptI64' && !stmt.isMutated) {
+            if (declTy === 'OptF64' && ownedInitTy === 'OptI64') {
                 return 'OptI64';
             }
         }
@@ -305,6 +343,17 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         const rn = rustIdent(stmt.name);
         const initExpr = stmt.init && !isNullLit(stmt.init) ? printExpr(ctx, stmt.init) : null;
         const ty = reconcileWrites(ctx, stmt, resolveVarDeclTy(ctx, stmt, initExpr));
+        ctx.cacheRows.delete(stmt.name);
+        if (stmt.isConst && stmt.init?.kind === 'methodCall' && stmt.init.method === 'safeDict') {
+            const [source, symbol] = stmt.init.args;
+            if (source?.kind === 'propGet' && source.prop === 'hashmap' && symbol?.kind === 'varRef'
+                && (source.target.kind === 'varRef' || (source.target.kind === 'propGet' && source.target.target.kind === 'thisRef'))) {
+                const cache = printExpr(ctx, source.target);
+                if (cache.ty === 'Cache' || cache.ty === 'OptCache') {
+                    ctx.cacheRows.set(stmt.name, { cache: cache.code, symbol: toOptStrArg(printExpr(ctx, symbol)) });
+                }
+            }
+        }
         ctx.vars.set(stmt.name, ty);
         const rhs = initExpr ? coerce(initExpr, ty) : defaultInitForTy(ty);
         const mutKw = (stmt.isMutated || !isCopyTy(ty)) ? 'mut ' : '';
@@ -672,7 +721,9 @@ function collectAccessChain(expr: IRExpr): { root: IRExpr; keys: IRExpr[] } | nu
     const keys: IRExpr[] = [];
     let cur: IRExpr = expr;
     while (true) {
-        if (cur.kind === 'dictGet') {
+        if (cur.kind === 'paren' || cur.kind === 'cast') {
+            cur = cur.expr;
+        } else if (cur.kind === 'dictGet') {
             keys.unshift(cur.key);
             cur = cur.target;
         } else if (cur.kind === 'arrGet') {
@@ -730,6 +781,14 @@ function emitValueMutatePath(ctx: RustMethodContext, lines: string[], rootMutExp
 
 function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, value: IRExpr, level: number): void {
     const pad = ind(ctx, level);
+    // Fire-and-forget spawn queues a callback. A consumed spawn instead needs
+    // the resolved payload; the runtime queue returns only a null sentinel.
+    if (ctx.isAsync && value.kind === 'methodCall' && value.method === 'spawn' && value.receiver.kind === 'thisRef') {
+        const [ref, ...args] = value.args;
+        if (ref?.kind === 'propGet' && ref.target.kind === 'thisRef' && ctx.ownMethods.get(ref.prop)?.isAsync) {
+            value = { ...value, method: ref.prop, args, calleeSig: undefined };
+        }
+    }
     // 1. Direct local variable assignment
     if (target.kind === 'varRef') {
         const rn = rustIdent(target.name);
@@ -890,6 +949,13 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
             const rn = rustIdent(root.name);
             const rty = lookupVarTy(ctx, root.name);
             const val = printExpr(ctx, value);
+            // Typed records keep their wire representation in `raw`. Rebuild
+            // projected fields as well, so future native reads see the write.
+            if ((rty === 'Currency' || rty === 'Market') && keys.length === 1) {
+                const key = coerce(printExpr(ctx, keys[0]), 'String');
+                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value')}; if let Value::Dict(__d) = &mut ${rn}.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } ${rn} = crate::types::${rty}::from_value(${rn}.raw); }`);
+                return;
+            }
             // Direct OrderBook metadata write: `orderbook['nonce'] = val`, `orderbook['timestamp'] = val`, etc.
             if ((rty === 'Book' || rty === 'OptBook') && keys.length === 1 && keys[0].kind === 'strLit') {
                 lines.push(`${pad}${rn}.set_book_meta(${escapeRustString(keys[0].value)}, ${coerce(val, 'Value')});`);
@@ -900,7 +966,9 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 const k = coerce(printExpr(ctx, keys[0]), 'String');
                 // Evaluate the source operands before taking a mutable borrow of
                 // the container, e.g. result[k] = extend(result[k], patch).
-                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value')}; std::sync::Arc::make_mut(&mut ${rn}).insert(__key, __item); }`);
+                const row = ctx.cacheRows.get(root.name);
+                const writeThrough = row ? ` (${row.cache}).put_hashmap(${row.symbol}, Some(__key.as_str()), __item.clone());` : '';
+                lines.push(`${pad}{ let __key = ${k}; let __item = ${coerce(val, 'Value')};${writeThrough} std::sync::Arc::make_mut(&mut ${rn}).insert(__key, __item); }`);
                 return;
             }
             if (rty === 'OptDict' && keys.length === 1) {

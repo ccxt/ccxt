@@ -951,6 +951,11 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
     }
 
     const target = printExpr(ctx, expr.target);
+    if ((target.ty === 'Book' || target.ty === 'OptBook') && expr.prop === 'cache') {
+        // The property is a handle to the live buffer. Take a snapshot before
+        // TS clears the book's cache and replays the buffered messages.
+        return typed(`(${target.code}).cache_items()`, 'List');
+    }
     if (target.ty === 'Precise') {
         if (expr.prop === 'decimals') return typed(`(${target.code}).decimals`, 'i64');
         if (expr.prop === 'integer') return typed(`(${target.code}).integer.clone()`, 'String');
@@ -1284,7 +1289,7 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
     }
 
     // Book / OptBook methods: limit(), reset(snapshot)
-    if (recv.ty === 'Book' || recv.ty === 'OptBook' || (recvIR.kind === 'class' && (recvIR.name === 'OrderBook' || recvIR.name === 'WsOrderBook' || recvIR.name === 'IndexedOrderBook' || recvIR.name === 'CountedOrderBook'))) {
+    if (recv.ty === 'Book' || recv.ty === 'OptBook' || (m === 'limit' && recv.ty === 'Value' && (ctx.isWs || ctx.isPrediction)) || (recvIR.kind === 'class' && (recvIR.name === 'OrderBook' || recvIR.name === 'WsOrderBook' || recvIR.name === 'IndexedOrderBook' || recvIR.name === 'CountedOrderBook'))) {
         if (m === 'limit') {
             if (recv.ty === 'Book') {
                 return typed(`{ let mut __b = ${recv.code}; __b.limit() }`, 'Book');
@@ -2310,6 +2315,8 @@ function printAwaitExpr(ctx: RustMethodContext, inner: IRExpr): TypedExpr {
         return printPromiseAll(ctx, inner.arg);
     }
     const e = printExpr(ctx, inner);
+    // A cached payload of an already awaited spawn is not a WS flight.
+    if (e.ty !== 'Value' && e.ty !== 'Flight') return e;
     if (e.ty === 'Flight') {
         return typed(`crate::pro::ws_client::ws_await_flight(${e.code}).await`, 'Value');
     }
