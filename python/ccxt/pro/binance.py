@@ -13,6 +13,7 @@ from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import NetworkError
 from ccxt.base.errors import ChecksumError
 from ccxt.base.precise import Precise
 
@@ -2701,9 +2702,7 @@ class binance(ccxt.async_support.binance):
         if url is None:
             raise ExchangeError(self.id + ' has no websocket url for self endpoint')
         client = self.client(url)
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         if accountType == marketType:
             return
         # the subscriptions flag is raised before the subscribe request is confirmed,
@@ -2748,9 +2747,7 @@ class binance(ccxt.async_support.binance):
         #   }
         #
         messageHash = self.safe_string(message, 'id')
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         result = self.safe_dict(message, 'result', {})
         subscriptionId = self.safe_integer(result, 'subscriptionId')
         if subscriptionId is None:
@@ -3422,9 +3419,7 @@ class binance(ccxt.async_support.binance):
         #
         wallet = self.safe_string(self.options, 'wallet', 'wb')  # cw for cross wallet
         # each account is connected to a different endpoint
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         messageHash = accountType + ':balance'
         if self.balance[accountType] is None:
             self.balance[accountType] = {}
@@ -3464,6 +3459,17 @@ class binance(ccxt.async_support.binance):
         balance['datetime'] = self.iso8601(timestamp)
         self.balance[accountType] = self.safe_balance(balance)
         client.resolve(self.balance[accountType], messageHash)
+
+    def get_account_type_from_client(self, client: Client) -> str:
+        """
+ @ignore
+        each user data stream client holds exactly one account type among its subscriptions, self returns it
+        :param Client client: the websocket client of the user data stream
+        :returns str: the account type(spot, margin, linear, inverse or option) or an empty string
+        """
+        subscriptions = client.subscriptions
+        subscriptionsKeys = list(subscriptions.keys())
+        return self.get_account_type_from_subscriptions(subscriptionsKeys)
 
     def get_account_type_from_subscriptions(self, subscriptions: list[str]) -> str:
         accountType = ''
@@ -4869,9 +4875,7 @@ class binance(ccxt.async_support.binance):
         #
         # each account is connected to a different endpoint
         # and has exactly one subscriptionhash which is the account type
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         if not (accountType in self.positionsByType):
             self.positionsByType[accountType] = ArrayCacheBySymbolBySide()
         cache = self.positionsByType[accountType]
@@ -5418,13 +5422,31 @@ class binance(ccxt.async_support.binance):
         #    }
         #
         event = self.safe_string(message, 'e')
-        subscriptions = client.subscriptions
-        subscriptionsKeys = list(subscriptions.keys())
-        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        accountType = self.get_account_type_from_client(client)
         if event == 'eventStreamTerminated':
             del client.subscriptions[accountType]
             error = ExchangeError(self.id + ' user data event stream terminated ' + self.json(message))
             client.reject(error, accountType)
+
+    def handle_listen_key_expired(self, client: Client, message: dict) -> None:
+        #
+        #    {
+        #        "e": "listenKeyExpired",
+        #        "E": 1576653824250,
+        #        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        #    }
+        #
+        # drop the dead key so the next authenticate () fetches a fresh one
+        accountType = self.get_account_type_from_client(client)
+        if accountType != '':
+            del client.subscriptions[accountType]
+            options = self.safe_dict(self.options, accountType, {})
+            self.options[accountType] = self.extend(options, {
+                'listenKey': None,
+                'lastAuthenticatedTime': 0,
+            })
+        error = NetworkError(self.id + ' user data stream listenKey expired ' + self.json(message))
+        client.reset(error)
 
     def handle_list_message(self, client: Client, message: list):
         # all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
@@ -5499,6 +5521,7 @@ class binance(ccxt.async_support.binance):
             'ALGO_UPDATE': self.handle_order_update,
             'forceOrder': self.handle_liquidation,
             'eventStreamTerminated': self.handle_event_stream_terminated,
+            'listenKeyExpired': self.handle_listen_key_expired,
             'externalLockUpdate': self.handle_balance,
         }
         event = self.safe_string(messageValue, 'e')

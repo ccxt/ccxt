@@ -75,6 +75,8 @@ public partial class testMainClass : BaseTest
         bool? swap = ((bool?)(market != null && market.ContainsKey("swap") ? market["swap"] : null));
         bool? future = ((bool?)(market != null && market.ContainsKey("future") ? market["future"] : null));
         bool? option = ((bool?)(market != null && market.ContainsKey("option") ? market["option"] : null));
+        bool? cfd = exchange.safeBool(market, "cfd"); // todo mandatory
+        bool isCfd = ((cfd != null)) && (cfd == true);
         bool? index = exchange.safeBool(market, "index"); // todo: unify
         bool isIndex = ((index != null)) && (index == true);
         bool? linear = ((bool?)(market != null && market.ContainsKey("linear") ? market["linear"] : null));
@@ -133,13 +135,15 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "maker", "-100");
         testSharedMethods.assertLess(exchange, skippedProperties, method, market, "maker", "100");
         // validate type ('prediction' for prediction-market exchanges)
-        List<object> validTypes = new List<object>() {"spot", "margin", "swap", "future", "option", "index", "prediction", "other"};
+        List<object> validTypes = new List<object>() {"spot", "margin", "swap", "future", "option", "index", "prediction", "cfd", "other"};
         testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "type", validTypes);
+        List<object> validProducts = new List<object>() {"crypto", "forex", "stock", "etf", "bond", "commodity", "fiat", "other", null};
+        testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "product", validProducts);
         // validate subTypes
         List<object> validSubTypes = new List<object>() {"linear", "inverse", "quanto", null};
         testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "subType", validSubTypes);
         // check if 'type' is consistent
-        List<object> checkedTypes = new List<object>() {"spot", "swap", "future", "option"};
+        List<object> checkedTypes = new List<object>() {"spot", "swap", "future", "option"}; // todo: cfd
         for (int i = 0; i < (checkedTypes?.Count ?? 0); i++)
         {
             string? type = ((string)checkedTypes[i]);
@@ -176,14 +180,14 @@ public partial class testMainClass : BaseTest
         if (isPrediction)
         {
             // prediction markets trade outcome shares — neither spot nor a derivative contract
-            assert(((spot != true)) && ((contract != true)) && ((future != true)) && ((swap != true)) && ((option != true)), ("for prediction market, none of spot/contract/future/swap/option should be set" + (logText)));
+            assert(((spot != true)) && ((contract != true)) && ((future != true)) && ((swap != true)) && ((option != true)) && ((cfd != true)), ("for prediction market, none of spot/contract/future/swap/option/cfd should be set" + (logText)));
         } else if ((spot == true))
         {
-            assert(((contract != true)) && ((linear == null)) && ((inverse == null)) && ((option != true)) && ((swap != true)) && ((future != true)), ("for spot market, none of contract/linear/inverse/option/swap/future should be set" + (logText)));
+            assert(((contract != true)) && ((linear == null)) && ((inverse == null)) && ((option != true)) && ((swap != true)) && ((future != true)) && ((cfd != true)), ("for spot market, none of contract/linear/inverse/option/swap/future should be set" + (logText)));
         } else
         {
             // if not spot, any of the below should be true
-            assert(((contract == true)) && (((future == true)) || ((swap == true)) || ((option == true)) || (isIndex)), ("for non-spot markets, any of (future/swap/option/index) should be set" + (logText)));
+            assert(((contract == true)) && (((future == true)) || ((swap == true)) || ((option == true)) || isIndex || isCfd), ("for non-spot markets, any of (future/swap/option/index/cfd) should be set" + (logText)));
         }
         string? contractSize = exchange.safeString(market, "contractSize");
         // contract fields

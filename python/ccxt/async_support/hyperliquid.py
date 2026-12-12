@@ -3590,6 +3590,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market',
         }
         return self.safe_string(statuses, status, status)

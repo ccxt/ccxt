@@ -94,6 +94,7 @@ func (this *Bitfinex) Describe() map[string]any {
 			"fetchOptionChain":               false,
 			"fetchOrder":                     true,
 			"fetchOrderBook":                 true,
+			"fetchL3OrderBook":               true,
 			"fetchOrderBooks":                false,
 			"fetchOrderTrades":               true,
 			"fetchPosition":                  false,
@@ -607,7 +608,7 @@ func (this *Bitfinex) Describe() map[string]any {
 		"precisionMode": SIGNIFICANT_DIGITS,
 		"options": map[string]any{
 			"fetchOrderBook": map[string]any{
-				"precision": "R0",
+				"precision": "P0",
 			},
 			"fetchCurrencies": map[string]any{
 				"defaultPrecision": 8,
@@ -1002,7 +1003,7 @@ func (this *Bitfinex) ParseMarket(pairObj any) map[string]any {
 	}
 	var minOrderSizeString *string = this.SafeString(market, 3)
 	var maxOrderSizeString *string = this.SafeString(market, 4)
-	var literal67315 map[string]any = map[string]any{
+	var literal67415 map[string]any = map[string]any{
 		"id":             "t" + *id,
 		"symbol":         symbol,
 		"base":           base,
@@ -1051,21 +1052,21 @@ func (this *Bitfinex) ParseMarket(pairObj any) map[string]any {
 		"info":    market,
 	}
 	if swap {
-		literal67315["linear"] = true
+		literal67415["linear"] = true
 	} else {
-		literal67315["linear"] = nil
+		literal67415["linear"] = nil
 	}
 	if swap {
-		literal67315["inverse"] = false
+		literal67415["inverse"] = false
 	} else {
-		literal67315["inverse"] = nil
+		literal67415["inverse"] = nil
 	}
 	if swap {
-		literal67315["contractSize"] = this.ParseNumber("1")
+		literal67415["contractSize"] = this.ParseNumber("1")
 	} else {
-		literal67315["contractSize"] = nil
+		literal67415["contractSize"] = nil
 	}
-	return literal67315
+	return literal67415
 }
 
 /**
@@ -1624,6 +1625,39 @@ func (this *Bitfinex) ConvertDerivativesId(currency map[string]any, typeVar stri
 
 /**
  * @method
+ * @name bitfinex#fetchL3OrderBook
+ * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+ * @see https://docs.bitfinex.com/reference/rest-public-book
+ * @param {string} symbol unified market symbol
+ * @param {int} [limit] max number of orders to return, default is undefined
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+ */
+func (this *Bitfinex) FetchL3OrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBookL3] {
+	ch := make(chan AsyncResult[OrderBookL3], 1)
+	go this.fetchL3OrderBookBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Bitfinex) fetchL3OrderBookBody(ch chan AsyncResult[OrderBookL3], symbol string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
+	_ = limit
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+
+	r := <-this.FetchOrderBookHelperAsync("R0", symbol, limit, this.Omit(params, "precision"))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var orderbook map[string]any = r.Value
+
+	ch <- AsyncResult[OrderBookL3]{Value: OrderBookL3FromMap(orderbook)}
+	return nil
+}
+
+/**
+ * @method
  * @name bitfinex#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -1644,6 +1678,29 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
+	precision, paramsWithoutPrecision := this.HandleOptionAndParams(params, "fetchOrderBook", "precision", "P0")
+
+	r := <-this.FetchOrderBookHelperAsync(precision, symbol, limit, paramsWithoutPrecision)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var orderbook map[string]any = r.Value
+
+	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(orderbook)}
+	return nil
+}
+func (this *Bitfinex) FetchOrderBookHelperAsync(precision any, symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
+	go this.fetchOrderBookHelperBody(ch, precision, symbol, optionalArgs...)
+	return ch
+}
+func (this *Bitfinex) fetchOrderBookHelperBody(ch chan AsyncResult[map[string]any], precision any, symbol string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
+	_ = limit
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
 	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -1651,13 +1708,12 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 			panic(r.Err)
 		}
 	}
-	var precision *string
-	precision, _ = this.HandleOptionStringAndParams(map[string]any{}, "fetchOrderBook", "precision", "R0")
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol":    market["id"],
 		"precision": precision,
 	}
+	var isL3 bool = (this.SafeString(request, "precision") != nil && *this.SafeString(request, "precision") == "R0") // go transpiler fix
 	if limit != nil {
 		request["len"] = *limit
 	}
@@ -1668,17 +1724,16 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 		panic(orderbookRecv.Err)
 	}
 	var orderbook []any = orderbookRecv.Value
-	var timestamp int64 = this.Milliseconds()
 	var bids []any = []any{}
 	var asks []any = []any{}
 	var result map[string]any = map[string]any{
 		"symbol":    market["symbol"],
-		"timestamp": timestamp,
-		"datetime":  this.Iso8601(timestamp),
+		"timestamp": nil,
+		"datetime":  nil,
 		"nonce":     nil,
 	}
 	var priceIndex int
-	if this.SafeString(fullRequest, "precision") != nil && *this.SafeString(fullRequest, "precision") == "R0" {
+	if isL3 {
 		priceIndex = 1
 	} else {
 		priceIndex = 0
@@ -1689,16 +1744,22 @@ func (this *Bitfinex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 		var price *float64 = this.SafeNumber(order, priceIndex)
 		var signedAmount *string = this.SafeString(order, 2)
 		var amount *string = Precise.StringAbs(signedAmount)
-		if Precise.StringGt(signedAmount, "0") {
-			bids = append(bids, []any{price, this.ParseNumber(amount)})
+		var line []any
+		if isL3 {
+			line = []any{price, this.ParseNumber(amount), this.SafeString(order, 0)}
 		} else {
-			asks = append(asks, []any{price, this.ParseNumber(amount)})
+			line = []any{price, this.ParseNumber(amount)}
+		}
+		if Precise.StringGt(signedAmount, "0") {
+			bids = append(bids, line)
+		} else {
+			asks = append(asks, line)
 		}
 	}
 	result["bids"] = this.SortBy(bids, 0, true)
 	result["asks"] = this.SortBy(asks, 0)
 
-	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(result)}
+	ch <- AsyncResult[map[string]any]{Value: result}
 	return nil
 }
 func (this *Bitfinex) ParseTickerList(ticker []any, optionalArgs ...any) Ticker {
@@ -1796,7 +1857,7 @@ func (this *Bitfinex) ParseTickerList(ticker []any, optionalArgs ...any) Ticker 
 		high = this.SafeString(ticker, 9-minusIndex)
 		low = this.SafeString(ticker, 10-minusIndex)
 	}
-	var literal129632 map[string]any = map[string]any{
+	var literal131832 map[string]any = map[string]any{
 		"symbol":        nil,
 		"timestamp":     nil,
 		"datetime":      nil,
@@ -1819,36 +1880,36 @@ func (this *Bitfinex) ParseTickerList(ticker []any, optionalArgs ...any) Ticker 
 		"info":          ticker,
 	}
 	if symbol != nil {
-		literal129632["symbol"] = *symbol
+		literal131832["symbol"] = *symbol
 	}
 	if high != nil {
-		literal129632["high"] = *high
+		literal131832["high"] = *high
 	}
 	if low != nil {
-		literal129632["low"] = *low
+		literal131832["low"] = *low
 	}
 	if bid != nil {
-		literal129632["bid"] = *bid
+		literal131832["bid"] = *bid
 	}
 	if ask != nil {
-		literal129632["ask"] = *ask
+		literal131832["ask"] = *ask
 	}
 	if last != nil {
-		literal129632["close"] = *last
+		literal131832["close"] = *last
 	}
 	if last != nil {
-		literal129632["last"] = *last
+		literal131832["last"] = *last
 	}
 	if change != nil {
-		literal129632["change"] = *change
+		literal131832["change"] = *change
 	}
 	if percentage != nil {
-		literal129632["percentage"] = *percentage
+		literal131832["percentage"] = *percentage
 	}
 	if volume != nil {
-		literal129632["baseVolume"] = *volume
+		literal131832["baseVolume"] = *volume
 	}
-	return this.SafeTicker(literal129632, marketResolved)
+	return this.SafeTicker(literal131832, marketResolved)
 }
 
 /**
@@ -1934,11 +1995,11 @@ func (this *Bitfinex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	//
 	var results []any = []any{}
 	for i := 0; i < len(tickers); i++ {
-		tickersList138348, _ := tickers[i].([]any)
-		if tickersList138348 == nil {
-			tickersList138348 = []any{}
+		tickersList140548, _ := tickers[i].([]any)
+		if tickersList140548 == nil {
+			tickersList140548 = []any{}
 		}
-		results = append(results, TickerToMap(this.ParseTickerList(tickersList138348)))
+		results = append(results, TickerToMap(this.ParseTickerList(tickersList140548)))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(results, "symbol", symbolsNormalized))}
@@ -2087,7 +2148,7 @@ func (this *Bitfinex) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 		typeVar = this.SafeString(SafeMapGet(this.Options, "exchangeTypes"), orderType)
 	}
-	var literal147631 map[string]any = map[string]any{
+	var literal149831 map[string]any = map[string]any{
 		"id":           id,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -2103,12 +2164,12 @@ func (this *Bitfinex) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         tradeList,
 	}
 	if orderId != nil {
-		literal147631["order"] = *orderId
+		literal149831["order"] = *orderId
 	}
 	if typeVar != nil {
-		literal147631["type"] = *typeVar
+		literal149831["type"] = *typeVar
 	}
-	return this.SafeTrade(literal147631, market)
+	return this.SafeTrade(literal149831, market)
 }
 
 /**
@@ -2149,11 +2210,11 @@ func (this *Bitfinex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes151219 []any = r1.Value
-		if retRes151219 == nil {
+		var retRes153419 []any = r1.Value
+		if retRes153419 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes151219)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes153419)}
 		}
 		return nil
 	}
@@ -2249,11 +2310,11 @@ func (this *Bitfinex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes156819 []any = r1.Value
-		if retRes156819 == nil {
+		var retRes159019 []any = r1.Value
+		if retRes159019 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes156819)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes159019)}
 		}
 		return nil
 	}
@@ -2394,7 +2455,7 @@ func (this *Bitfinex) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 	}
 	var average *string = this.SafeString(orderList, 17)
 	var clientOrderId *string = this.SafeString(orderList, 2)
-	var literal170231 map[string]any = map[string]any{
+	var literal172431 map[string]any = map[string]any{
 		"info":               orderList,
 		"id":                 id,
 		"clientOrderId":      clientOrderId,
@@ -2418,12 +2479,12 @@ func (this *Bitfinex) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 		"trades":             nil,
 	}
 	if triggerPrice != nil {
-		literal170231["triggerPrice"] = *triggerPrice
+		literal172431["triggerPrice"] = *triggerPrice
 	}
 	if status != nil {
-		literal170231["status"] = *status
+		literal172431["status"] = *status
 	}
-	return this.SafeOrder(literal170231, market)
+	return this.SafeOrder(literal172431, market)
 }
 func (this *Bitfinex) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -3205,11 +3266,11 @@ func (this *Bitfinex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes227119 []any = r1.Value
-		if retRes227119 == nil {
+		var retRes229319 []any = r1.Value
+		if retRes229319 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes227119)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes229319)}
 		}
 		return nil
 	}
@@ -4228,9 +4289,9 @@ func (this *Bitfinex) ParsePosition(position map[string]any, optionalArgs ...any
 	var meta *string = this.SafeString(positionList, 19)
 	var tradePrice *string = this.SafeString(meta, "trade_price")
 	var tradeAmount *string = this.SafeString(meta, "trade_amount")
-	var ternaryStr304420 string = "short"
+	var ternaryStr306620 string = "short"
 	if Precise.StringGt(amount, "0") {
-		ternaryStr304420 = "long"
+		ternaryStr306620 = "long"
 	}
 	return this.SafePosition(map[string]any{
 		"info":                        positionList,
@@ -4246,7 +4307,7 @@ func (this *Bitfinex) ParsePosition(position map[string]any, optionalArgs ...any
 		"contractSize":                nil,
 		"markPrice":                   nil,
 		"lastPrice":                   nil,
-		"side":                        ternaryStr304420,
+		"side":                        ternaryStr306620,
 		"hedged":                      nil,
 		"timestamp":                   timestamp,
 		"datetime":                    this.Iso8601(timestamp),
@@ -4511,11 +4572,11 @@ func (this *Bitfinex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes322419 []any = r1.Value
-		if retRes322419 == nil {
+		var retRes324619 []any = r1.Value
+		if retRes324619 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes322419)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes324619)}
 		}
 		return nil
 	}
@@ -4702,11 +4763,11 @@ func (this *Bitfinex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes334919 []any = r1.Value
-		if retRes334919 == nil {
+		var retRes337119 []any = r1.Value
+		if retRes337119 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes334919)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes337119)}
 		}
 		return nil
 	}
@@ -5078,11 +5139,11 @@ func (this *Bitfinex) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes363519 []any = r1.Value
-		if retRes363519 == nil {
+		var retRes365719 []any = r1.Value
+		if retRes365719 == nil {
 			ch <- AsyncResult[[]OpenInterest]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes363519)}
+			ch <- AsyncResult[[]OpenInterest]{Value: OpenInterestsFromList(retRes365719)}
 		}
 		return nil
 	}
@@ -5267,11 +5328,11 @@ func (this *Bitfinex) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes378019 []any = r1.Value
-		if retRes378019 == nil {
+		var retRes380219 []any = r1.Value
+		if retRes380219 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes378019)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes380219)}
 		}
 		return nil
 	}
@@ -5827,6 +5888,31 @@ func (this *Bitfinex) Transfer(code string, amount float64, fromAccount string, 
 		return TransferEntry{}, r.Err
 	}
 	var res TransferEntry = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name bitfinex#fetchL3OrderBook
+ * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+ * @see https://docs.bitfinex.com/reference/rest-public-book
+ * @param {string} symbol unified market symbol
+ * @param {int} [limit] max number of orders to return, default is undefined
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+ */
+func (this *Bitfinex) FetchL3OrderBook(symbol string, options ...FetchL3OrderBookOptions) (OrderBookL3, error) {
+
+	opts := FetchL3OrderBookOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchL3OrderBookAsync(symbol, opts.Limit, opts.Params)
+	if r.Err != nil {
+		return OrderBookL3{}, r.Err
+	}
+	var res OrderBookL3 = r.Value
 	return res, nil
 }
 

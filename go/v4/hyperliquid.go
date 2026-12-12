@@ -5204,6 +5204,8 @@ func (this *Hyperliquid) ParseOrderType(status *string) *string {
 	var statuses map[string]any = map[string]any{
 		"stop limit":           "limit",
 		"stop market":          "market",
+		"take profit limit":    "limit",
+		"take profit market":   "market",
 		"trailing stop market": "market",
 	}
 	return this.SafeString(statuses, status, status)
@@ -5716,11 +5718,11 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[[]Position], opt
 	}
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		dataDict428655, _ := data[i].(map[string]any)
-		if dataDict428655 == nil {
-			dataDict428655 = map[string]any{}
+		dataDict428855, _ := data[i].(map[string]any)
+		if dataDict428855 == nil {
+			dataDict428855 = map[string]any{}
 		}
-		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict428655))
+		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict428855))
 		result = append(result, parsedPosition)
 	}
 
@@ -6447,12 +6449,12 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		}
 		var strAmountFinal *string = strAmount // java req
 		var toPerp bool = (toAccount == "perp") || (toAccount == "swap")
-		var ternaryStr481636 string = "Mainnet"
+		var ternaryStr481836 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr481636 = "Testnet"
+			ternaryStr481836 = "Testnet"
 		}
 		var transferPayload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr481636,
+			"hyperliquidChain": ternaryStr481836,
 			"amount":           strAmountFinal,
 			"toPerp":           toPerp,
 			"nonce":            nonce,
@@ -6530,12 +6532,12 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		}
 		var sourceDex *string = this.SafeString(paramsSendAsset, "sourceDex", defaultDex)
 		var destinationDex *string = this.SafeString(paramsSendAsset, "destinationDex", defaultDex)
-		var ternaryStr487836 string = "Mainnet"
+		var ternaryStr488036 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr487836 = "Testnet"
+			ternaryStr488036 = "Testnet"
 		}
 		var sendAssetPayload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr487836,
+			"hyperliquidChain": ternaryStr488036,
 			"destination":      masterAddress,
 			"sourceDex":        sourceDex,
 			"destinationDex":   destinationDex,
@@ -6711,12 +6713,12 @@ func (this *Hyperliquid) withdrawBody(ch chan AsyncResult[Transaction], code str
 		sig = this.SignL1Action(action, nonce)
 	} else {
 		var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-		var ternaryStr502136 string = "Mainnet"
+		var ternaryStr502336 string = "Mainnet"
 		if isSandboxMode != nil && *isSandboxMode {
-			ternaryStr502136 = "Testnet"
+			ternaryStr502336 = "Testnet"
 		}
 		var payload map[string]any = map[string]any{
-			"hyperliquidChain": ternaryStr502136,
+			"hyperliquidChain": ternaryStr502336,
 			"destination":      address,
 			"amount":           this.NumberToString(amount),
 			"time":             nonce,
@@ -8466,11 +8468,11 @@ func (this *Hyperliquid) fetchAccountsBody(ch chan AsyncResult[[]Account], optio
 	var rows []any = this.InfoList(response)
 	var result []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		rowsDict620844, _ := rows[i].(map[string]any)
-		if rowsDict620844 == nil {
-			rowsDict620844 = map[string]any{}
+		rowsDict621044, _ := rows[i].(map[string]any)
+		if rowsDict621044 == nil {
+			rowsDict621044 = map[string]any{}
 		}
-		result = append(result, this.ParseAccount(rowsDict620844))
+		result = append(result, this.ParseAccount(rowsDict621044))
 	}
 
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(result)}
@@ -8993,16 +8995,16 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 		jsonText := this.Json(params)
 		requestBody = &jsonText
 	}
-	var literal659615 map[string]any = map[string]any{
+	var literal659815 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal659615["body"] = *requestBody
+		literal659815["body"] = *requestBody
 	}
-	return literal659615
+	return literal659815
 }
 func (this *Hyperliquid) CalculateRateLimiterCost(api []string, method string, path string, params any, optionalArgs ...any) any {
 	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})

@@ -9316,6 +9316,7 @@ function h141C05SingleStructTo (name: string): string | undefined {
         case 'ToMarginMode': return 'MarginMode';
         case 'ToOpenInterests': return 'OpenInterests';
         case 'ToOrderBook': return 'OrderBook';
+        case 'ToOrderBookL3': return 'OrderBookL3';
         case 'ToPositionModeInfo': return 'PositionModeInfo';
         case 'ToPredictionOrderBook': return 'PredictionOrderBook';
         case 'ToPredictionTickers': return 'PredictionTickers';

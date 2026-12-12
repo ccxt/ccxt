@@ -882,11 +882,11 @@ impl crate::exchange::DerivedExchange for Modetrade {
                                                         let mut i: i64 = 0;
                             let mut __for_first_7: bool = true;
                             while { if !__for_first_7 { i += 1; } __for_first_7 = false; i < (ordersList.len() as i64) } {
-                            let __ws_arg_38 = self.safe_dict(&ordersList, Value::Int(i), &[Value::Map({
+                            let __ws_arg_39 = self.safe_dict(&ordersList, Value::Int(i), &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-                            std::sync::Arc::make_mut(&mut taggedOrders).push(self.extend(__ws_arg_38, &[Value::Map({
+                            std::sync::Arc::make_mut(&mut taggedOrders).push(self.extend(__ws_arg_39, &[Value::Map({
                                 let mut m = indexmap::IndexMap::new();
                                     m.insert("order_tag".to_string(), Value::from(brokerId.as_str()));
                                 m
@@ -3295,7 +3295,7 @@ impl Modetrade {
             request.insert("trigger_price".into(), Value::from(self.price_to_precision(symbol, triggerPrice.map(Value::from).unwrap_or(Value::Null))));
             request.insert("algo_type".into(), Value::Str("STOP".into()));
         }  else if hasStopLoss || hasTakeProfit {
-            request.insert("algo_type".into(), Value::Str("TP_SL".into()));
+            request.insert("algo_type".into(), Value::Str("BRACKET".into()));
             let mut outterOrder: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -3310,29 +3310,41 @@ impl Modetrade {
                 closeSide = "SELL".to_string();
             }
             if hasStopLoss {
-                let stopLossPrice: Value = self.safe_number2(stopLoss.clone(), Value::Str("triggerPrice".into()), Value::Str("price".into()), &[stopLoss]);
-                let stopLossOrder: indexmap::IndexMap<String, Value> = ({
+                let stopLossScalar: Option<f64> = self.safe_number_k(&params, "stopLoss", &[]).as_f64(); // the shorthand form passes the trigger directly
+                let stopLossLimit: Option<f64> = self.safe_number_k(&stopLoss, "price", &[]).as_f64();
+                let stopLossTrigger: Option<f64> = self.safe_number_k(&stopLoss, "triggerPrice", &[self.safe_number(&stopLoss, Value::Str("price".into()), &[Value::from(stopLossScalar)])]).as_f64();
+                let mut stopLossOrder: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("side".to_string(), Value::from(closeSide.as_str()));
-                        m.insert("algo_type".to_string(), Value::Str("TP_SL".into()));
-                        m.insert("trigger_price".to_string(), Value::from(self.price_to_precision(symbol, stopLossPrice)));
-                        m.insert("type".to_string(), Value::Str("LIMIT".into()));
+                        m.insert("algo_type".to_string(), Value::Str("STOP_LOSS".into()));
+                        m.insert("trigger_price".to_string(), Value::from(self.price_to_precision(symbol, stopLossTrigger)));
+                        m.insert("type".to_string(), Value::Str("CLOSE_POSITION".into()));
                         m.insert("reduce_only".to_string(), Value::Bool(true));
                     m
                 });
+                if (stopLossLimit.is_some()) {
+                    stopLossOrder.insert("type".into(), Value::Str("LIMIT".into()));
+                    stopLossOrder.insert("price".into(), Value::from(self.price_to_precision(symbol, stopLossLimit)));
+                }
                 std::sync::Arc::make_mut(&mut childOrders).push(Value::Map(stopLossOrder));
             }
             if hasTakeProfit {
-                let takeProfitPrice: Value = self.safe_number2(takeProfit.clone(), Value::Str("triggerPrice".into()), Value::Str("price".into()), &[takeProfit]);
-                let takeProfitOrder: indexmap::IndexMap<String, Value> = ({
+                let takeProfitScalar: Option<f64> = self.safe_number_k(&params, "takeProfit", &[]).as_f64();
+                let takeProfitLimit: Option<f64> = self.safe_number_k(&takeProfit, "price", &[]).as_f64();
+                let takeProfitTrigger: Option<f64> = self.safe_number_k(&takeProfit, "triggerPrice", &[self.safe_number(&takeProfit, Value::Str("price".into()), &[Value::from(takeProfitScalar)])]).as_f64();
+                let mut takeProfitOrder: indexmap::IndexMap<String, Value> = ({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("side".to_string(), Value::from(closeSide));
-                        m.insert("algo_type".to_string(), Value::Str("TP_SL".into()));
-                        m.insert("trigger_price".to_string(), Value::from(self.price_to_precision(symbol, takeProfitPrice)));
-                        m.insert("type".to_string(), Value::Str("LIMIT".into()));
+                        m.insert("algo_type".to_string(), Value::Str("TAKE_PROFIT".into()));
+                        m.insert("trigger_price".to_string(), Value::from(self.price_to_precision(symbol, takeProfitTrigger)));
+                        m.insert("type".to_string(), Value::Str("CLOSE_POSITION".into()));
                         m.insert("reduce_only".to_string(), Value::Bool(true));
                     m
                 });
+                if (takeProfitLimit.is_some()) {
+                    takeProfitOrder.insert("type".into(), Value::Str("LIMIT".into()));
+                    takeProfitOrder.insert("price".into(), Value::from(self.price_to_precision(symbol, takeProfitLimit)));
+                }
                 std::sync::Arc::make_mut(&mut childOrders).push(Value::Map(takeProfitOrder));
             }
             outterOrder.insert("child_orders".into(), Value::Arr(childOrders));
@@ -3394,12 +3406,21 @@ impl Modetrade {
         }  else {
             response = self.v1_private_post_order(&[&Value::Dict(request)]).await;
         }
-        let mut data: indexmap::IndexMap<String, Value> = self.safe_dict_k(&response, "data", &[Value::Map({
-            let m = indexmap::IndexMap::new();
+        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
+        let rows: Option<crate::value::List> = self.safe_list_k_o(&data, "rows");
+        let mut orderData: crate::value::Dict = data;
+        if (rows.is_some()) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = self.safe_dict_or(&rows, Value::Int(0), &Value::Null);
+        }
+        let __ws_arg_9 = self.safe_integer_k(&response, "timestamp", &[]);
+        let parsedInput: crate::value::Dict = self.extend_t(&orderData, &[Value::Map({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("timestamp".to_string(), __ws_arg_9);
             m
-        })]).as_map().cloned().unwrap_or_default();
-        data.insert("timestamp".into(), self.safe_integer_k(&response, "timestamp", &[]));
-        let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(Value::Map(data)).as_ref(), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
+        })]);
+        let mut order: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&parsedInput), Some(&market)).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
         order.insert("type".into(), type_var);
         return Value::Map(order);
         Value::Null
@@ -3458,8 +3479,8 @@ impl Modetrade {
                 m.insert("orders".to_string(), Value::from(ordersRequests));
             m
         });
-        let __ws_arg_9 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.v1_private_post_batch_order(&[&__ws_arg_9]).await.unwrap_or_default();
+        let __ws_arg_10 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.v1_private_post_batch_order(&[&__ws_arg_10]).await.unwrap_or_default();
         //
         //     {
         //         "success": true,
@@ -3545,8 +3566,8 @@ impl Modetrade {
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["stopPrice", "triggerPrice", "takeProfitPrice", "stopLossPrice", "trailingTriggerPrice", "trailingAmount", "trailingPercent"], &[]);
         let mut response: Option<crate::value::Dict> = None;
         if isConditional {
-            let __ws_arg_10 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.v1_private_put_algo_order(&[&__ws_arg_10]).await;
+            let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.v1_private_put_algo_order(&[&__ws_arg_11]).await;
         }  else {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
             if (side != Value::Null) {
@@ -3572,8 +3593,8 @@ impl Modetrade {
             }
             // request['side'] = side.toUpperCase ();
             // request['symbol'] = market['id'];
-            let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsOrder]);
-            response = self.v1_private_put_order(&[&__ws_arg_11]).await;
+            let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsOrder]);
+            response = self.v1_private_put_order(&[&__ws_arg_12]).await;
         }
         //
         // {
@@ -3643,22 +3664,22 @@ impl Modetrade {
         if trigger {
             if isByClientOrder {
                 request.insert("client_order_id".into(), Value::from(clientOrderIdExchangeSpecific.as_deref()));
-                let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsClientOrder]);
-                response = self.v1_private_delete_algo_client_order(&[&__ws_arg_12]).await;
+                let __ws_arg_13 = self.extend(Value::Map(request), &[&paramsClientOrder]);
+                response = self.v1_private_delete_algo_client_order(&[&__ws_arg_13]).await;
             }  else {
                 request.insert("order_id".into(), Value::from(id));
-                let __ws_arg_13 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.v1_private_delete_algo_order(&[&__ws_arg_13]).await;
+                let __ws_arg_14 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.v1_private_delete_algo_order(&[&__ws_arg_14]).await;
             }
         }  else {
             if isByClientOrder {
                 request.insert("client_order_id".into(), Value::from(clientOrderIdExchangeSpecific.as_deref()));
-                let __ws_arg_14 = self.extend(Value::Map(request), &[&paramsClientOrder]);
-                response = self.v1_private_delete_client_order(&[&__ws_arg_14]).await;
+                let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsClientOrder]);
+                response = self.v1_private_delete_client_order(&[&__ws_arg_15]).await;
             }  else {
                 request.insert("order_id".into(), Value::from(id));
-                let __ws_arg_15 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.v1_private_delete_order(&[&__ws_arg_15]).await;
+                let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.v1_private_delete_order(&[&__ws_arg_16]).await;
             }
         }
         //
@@ -3687,12 +3708,12 @@ impl Modetrade {
             extendParams.insert("id".into(), Value::from(id));
         }
         if trigger {
-            let __ws_arg_16 = <Self as crate::exchange::DerivedExchange>::parse_order(self, response.as_ref(), None).map_or(Value::Null, Value::Dict);
-            return self.extend(__ws_arg_16, &[Value::Map(extendParams)]);
+            let __ws_arg_17 = <Self as crate::exchange::DerivedExchange>::parse_order(self, response.as_ref(), None).map_or(Value::Null, Value::Dict);
+            return self.extend(__ws_arg_17, &[Value::Map(extendParams)]);
         }
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
-        let __ws_arg_17 = <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&data), None).map_or(Value::Null, Value::Dict);
-        return self.extend(__ws_arg_17, &[Value::Map(extendParams)]);
+        let __ws_arg_18 = <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&data), None).map_or(Value::Null, Value::Dict);
+        return self.extend(__ws_arg_18, &[Value::Map(extendParams)]);
         Value::Null
         }).await?))
     }
@@ -3733,12 +3754,12 @@ impl Modetrade {
         let mut response: Option<crate::value::Dict> = None;
         if (clientOrderIds.is_some()) {
             request.insert("client_order_ids".into(), Value::Str(clientOrderIds.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
-            let __ws_arg_18 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.v1_private_delete_client_batch_order(&[&__ws_arg_18]).await;
+            let __ws_arg_19 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.v1_private_delete_client_batch_order(&[&__ws_arg_19]).await;
         }  else {
             request.insert("order_ids".into(), Value::Str(ids.as_array().map(|__a| __a.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(",")).unwrap_or_default().into()));
-            let __ws_arg_19 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.v1_private_delete_batch_order(&[&__ws_arg_19]).await;
+            let __ws_arg_20 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.v1_private_delete_batch_order(&[&__ws_arg_20]).await;
         }
         return Value::from(vec![Value::Dict(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -3783,11 +3804,11 @@ impl Modetrade {
         }
         let mut response: Value = Value::Null;
         if (trigger == Some(true)) {
-            let __ws_arg_20 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.v1_private_delete_algo_orders(&[&__ws_arg_20]).await;
-        }  else {
             let __ws_arg_21 = self.extend(Value::Map(request), &[&paramsOmitted]);
-            response = self.call_method(Value::Str("v1_private_delete_orders".into()), &[&__ws_arg_21]).await;
+            response = self.v1_private_delete_algo_orders(&[&__ws_arg_21]).await;
+        }  else {
+            let __ws_arg_22 = self.extend(Value::Map(request), &[&paramsOmitted]);
+            response = self.call_method(Value::Str("v1_private_delete_orders".into()), &[&__ws_arg_22]).await;
         }
         return Value::from(vec![Value::Dict(self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -3840,22 +3861,22 @@ impl Modetrade {
         if trigger {
             if (clientOrderId.is_some()) && (clientOrderId.as_deref() != Some("")) {
                 request.insert("client_order_id".into(), Value::from(clientOrderId.as_deref()));
-                let __ws_arg_22 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.v1_private_get_algo_client_order_client_order_id(&[&__ws_arg_22]).await;
+                let __ws_arg_23 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.v1_private_get_algo_client_order_client_order_id(&[&__ws_arg_23]).await;
             }  else {
                 request.insert("oid".into(), id);
-                let __ws_arg_23 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.v1_private_get_algo_order_oid(&[&__ws_arg_23]).await;
+                let __ws_arg_24 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.v1_private_get_algo_order_oid(&[&__ws_arg_24]).await;
             }
         }  else {
             if (clientOrderId.is_some()) && (clientOrderId.as_deref() != Some("")) {
                 request.insert("client_order_id".into(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
-                let __ws_arg_24 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.v1_private_get_client_order_client_order_id(&[&__ws_arg_24]).await;
+                let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.v1_private_get_client_order_client_order_id(&[&__ws_arg_25]).await;
             }  else {
                 request.insert("oid".into(), id);
-                let __ws_arg_25 = self.extend(Value::Map(request), &[&paramsOmitted]);
-                response = self.v1_private_get_order_oid(&[&__ws_arg_25]).await;
+                let __ws_arg_26 = self.extend(Value::Map(request), &[&paramsOmitted]);
+                response = self.v1_private_get_order_oid(&[&__ws_arg_26]).await;
             }
         }
         //
@@ -3886,11 +3907,11 @@ impl Modetrade {
         // }
         //
         let orders: crate::value::Dict = self.safe_dict_k_or(&response, "data", Value::from(&response));
-        let __ws_arg_26 = self.extend(Value::Map({
+        let __ws_arg_27 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[&orders]);
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_26).as_ref(), market.as_ref());
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_27).as_ref(), market.as_ref());
         None
         }).await?))
     }
@@ -3959,11 +3980,11 @@ impl Modetrade {
         let paramsUntil: crate::value::Dict = __until1;
         let mut response: Option<crate::value::Dict> = None;
         if isTrigger {
-            let __ws_arg_27 = self.extend(&requestUntil, &[&paramsUntil]);
-            response = self.v1_private_get_algo_orders(&[&__ws_arg_27]).await;
+            let __ws_arg_28 = self.extend(&requestUntil, &[&paramsUntil]);
+            response = self.v1_private_get_algo_orders(&[&__ws_arg_28]).await;
         }  else {
-            let __ws_arg_28 = self.extend(requestUntil, &[&paramsUntil]);
-            response = self.v1_private_get_orders(&[&__ws_arg_28]).await;
+            let __ws_arg_29 = self.extend(requestUntil, &[&paramsUntil]);
+            response = self.v1_private_get_orders(&[&__ws_arg_29]).await;
         }
         //
         //     {
@@ -4127,8 +4148,8 @@ impl Modetrade {
                 m.insert("oid".to_string(), id);
             m
         });
-        let __ws_arg_29 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.v1_private_get_order_oid_trades(&[&__ws_arg_29]).await.unwrap_or_default();
+        let __ws_arg_30 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.v1_private_get_order_oid_trades(&[&__ws_arg_30]).await.unwrap_or_default();
         //
         // {
         //     "success": true,
@@ -4209,8 +4230,8 @@ impl Modetrade {
         let (__until0, __until1) = self.handle_until_option(Value::Str("end_t".into()), std::sync::Arc::new(request), &paramsPaginate, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_30 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::Dict = self.v1_private_get_trades(&[&__ws_arg_30]).await.unwrap_or_default();
+        let __ws_arg_31 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::Dict = self.v1_private_get_trades(&[&__ws_arg_31]).await.unwrap_or_default();
         //
         // {
         //     "success": true,
@@ -4316,8 +4337,8 @@ impl Modetrade {
         if (transactionType.is_some()) {
             request.insert("type".into(), transactionType.map(Value::from).unwrap_or(Value::Null));
         }
-        let __ws_arg_31 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.v1_private_get_asset_history(&[&__ws_arg_31]).await.unwrap_or_default();
+        let __ws_arg_32 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.v1_private_get_asset_history(&[&__ws_arg_32]).await.unwrap_or_default();
         //
         // {
         //     "success": true,
@@ -4438,8 +4459,8 @@ impl Modetrade {
                 m.insert("side".to_string(), Value::Str("DEPOSIT".into()));
             m
         });
-        let __ws_arg_32 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_deposits_withdrawals(code.as_str(), since, limit, __ws_arg_32).await);
+        let __ws_arg_33 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_deposits_withdrawals(code.as_str(), since, limit, __ws_arg_33).await);
         Value::Null
         }).await?))
     }
@@ -4470,8 +4491,8 @@ impl Modetrade {
                 m.insert("side".to_string(), Value::Str("WITHDRAW".into()));
             m
         });
-        let __ws_arg_33 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_deposits_withdrawals(code.as_str(), since, limit, __ws_arg_33).await);
+        let __ws_arg_34 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_deposits_withdrawals(code.as_str(), since, limit, __ws_arg_34).await);
         Value::Null
         }).await?))
     }
@@ -4501,8 +4522,8 @@ impl Modetrade {
             let m = indexmap::IndexMap::new();
             m
         });
-        let __ws_arg_34 = self.extend(Value::Map(request), &[&params]);
-        let rows: crate::value::List = self.get_asset_history_rows(code.as_str(), since, limit, &[&__ws_arg_34]).await;
+        let __ws_arg_35 = self.extend(Value::Map(request), &[&params]);
+        let rows: crate::value::List = self.get_asset_history_rows(code.as_str(), since, limit, &[&__ws_arg_35]).await;
         let mut currency: Option<crate::types::Currency> = None;
         if (code != Value::Null) {
             currency = Some(self.currency(code.as_str()));
@@ -4665,8 +4686,8 @@ impl Modetrade {
             m
         });
         let paramsOmitted: crate::value::Dict = self.omit_t(params, Value::Str("chainId".into()), &[]);
-        let __ws_arg_35 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.v1_private_post_withdraw_request(&[&__ws_arg_35]).await.unwrap_or_default();
+        let __ws_arg_36 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.v1_private_post_withdraw_request(&[&__ws_arg_36]).await.unwrap_or_default();
         //
         //     {
         //         "success": true,
@@ -4773,8 +4794,8 @@ impl Modetrade {
                 m.insert("leverage".to_string(), leverage);
             m
         });
-        let __ws_arg_36 = self.extend(Value::Map(request), &[&params]);
-        return self.v1_private_post_client_leverage(&[&__ws_arg_36]).await;
+        let __ws_arg_37 = self.extend(Value::Map(request), &[&params]);
+        return self.v1_private_post_client_leverage(&[&__ws_arg_37]).await;
         Value::Null
         }).await?))
     }
@@ -4809,8 +4830,8 @@ impl Modetrade {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_37 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.v1_private_get_position_symbol(&[&__ws_arg_37]).await.unwrap_or_default();
+        let __ws_arg_38 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.v1_private_get_position_symbol(&[&__ws_arg_38]).await.unwrap_or_default();
         //
         // {
         //     "success": true,

@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitfinex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Liquidation, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Liquidation, MarginModification, Market, Num, Order, OrderBook, OrderBookL3, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -91,6 +91,7 @@ class bitfinex(Exchange, ImplicitAPI):
                 'fetchIndexOHLCV': False,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
+                'fetchL3OrderBook': True,
                 'fetchLedger': True,
                 'fetchLeverage': False,
                 'fetchLeverageTiers': False,
@@ -341,7 +342,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'precisionMode': SIGNIFICANT_DIGITS,
             'options': {
                 'fetchOrderBook': {
-                    'precision': 'R0',  # P0, P1, P2, P3, P4, R0
+                    'precision': 'P0',  # P0, P1, P2, P3, P4, R0
                 },
                 'fetchCurrencies': {
                     'defaultPrecision': 8,  # default currency precision
@@ -1127,6 +1128,20 @@ class bitfinex(Exchange, ImplicitAPI):
             return self.safe_string(underlying, 1, transferId)
         return transferId
 
+    async def fetch_l3_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBookL3:
+        """
+        fetches level 3 information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+
+        https://docs.bitfinex.com/reference/rest-public-book
+
+        :param str symbol: unified market symbol
+        :param int [limit]: max number of orders to return, default is None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
+        """
+        orderbook = await self.fetch_order_book_helper('R0', symbol, limit, self.omit(params, 'precision'))
+        return orderbook
+
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
@@ -1138,38 +1153,43 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
+        precision, paramsWithoutPrecision = self.handle_option_and_params(params, 'fetchOrderBook', 'precision', 'P0')
+        orderbook = await self.fetch_order_book_helper(precision, symbol, limit, paramsWithoutPrecision)
+        return orderbook
+
+    async def fetch_order_book_helper(self, precision: str, symbol: str, limit: Int = None, params: dict = {}) -> dict:
         if self.markets is None:
             await self.load_markets()
-        precision = self.handle_option('fetchOrderBook', 'precision', 'R0')
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
             'precision': precision,
         }
+        isL3 = (self.safe_string(request, 'precision') == 'R0')  # go transpiler fix
         if limit is not None:
             request['len'] = limit
         fullRequest = self.extend(request, params)
         orderbook = await self.publicGetBookSymbolPrecision(fullRequest)
-        timestamp = self.milliseconds()
         bids = []
         asks = []
         result = {
             'symbol': market['symbol'],
-            'timestamp': timestamp,
-            'datetime': self.iso8601(timestamp),
+            'timestamp': None,
+            'datetime': None,
             'nonce': None,
         }
-        priceIndex = 1 if (self.safe_string(fullRequest, 'precision') == 'R0') else 0
+        priceIndex = 1 if isL3 else 0
         orders = self.to_array(orderbook)
         for i in range(0, len(orders)):
             order = orders[i]
             price = self.safe_number(order, priceIndex)
             signedAmount = self.safe_string(order, 2)
             amount = Precise.string_abs(signedAmount)
+            line = [price, self.parse_number(amount), self.safe_string(order, 0)] if isL3 else [price, self.parse_number(amount)]
             if Precise.string_gt(signedAmount, '0'):
-                bids.append([price, self.parse_number(amount)])
+                bids.append(line)
             else:
-                asks.append([price, self.parse_number(amount)])
+                asks.append(line)
         result['bids'] = self.sort_by(bids, 0, True)
         result['asks'] = self.sort_by(asks, 0)
         return result

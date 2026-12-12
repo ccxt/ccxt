@@ -84,6 +84,7 @@ class bitfinex extends Exchange {
                 'fetchIndexOHLCV' => false,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
+                'fetchL3OrderBook' => true,
                 'fetchLedger' => true,
                 'fetchLeverage' => false,
                 'fetchLeverageTiers' => false,
@@ -334,7 +335,7 @@ class bitfinex extends Exchange {
             'precisionMode' => SIGNIFICANT_DIGITS,
             'options' => array(
                 'fetchOrderBook' => array(
-                    'precision' => 'R0', // P0, P1, P2, P3, P4, R0
+                    'precision' => 'P0', // P0, P1, P2, P3, P4, R0
                 ),
                 'fetchCurrencies' => array(
                     'defaultPrecision' => 8, // default currency precision
@@ -1179,55 +1180,84 @@ class bitfinex extends Exchange {
         return $transferId;
     }
 
+    public function fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_l3_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()) {
+        /**
+         * fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
+         * @see https://docs.bitfinex.com/reference/rest-public-book
+         *
+         * @param {string} $symbol unified market $symbol
+         * @param {int} [$limit] max number of orders to return, default is null
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         */
+        $orderbook = Async\await($this->fetch_order_book_helper('R0', $symbol, $limit, $this->omit($params, 'precision')));
+        return $orderbook;
+    }
+
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order_book(...))($symbol, $limit, $params);
     }
 
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
-         * fetches information on open $orders with bid (buy) and ask (sell) prices, volumes and other data
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
          * @see https://docs.bitfinex.com/reference/rest-public-book
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $order book for
-         * @param {int} [$limit] the maximum $amount of $order book entries to return, bitfinex only allows 1, 25, or 100
+         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return, bitfinex only allows 1, 25, or 100
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-book-structure $order book structure~
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
+        list($precision, $paramsWithoutPrecision) = $this->handle_option_and_params($params, 'fetchOrderBook', 'precision', 'P0');
+        $orderbook = Async\await($this->fetch_order_book_helper($precision, $symbol, $limit, $paramsWithoutPrecision));
+        return $orderbook;
+    }
+
+    public function fetch_order_book_helper(string $precision, string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_order_book_helper(...))($precision, $symbol, $limit, $params);
+    }
+
+    private function do_fetch_order_book_helper(string $precision, string $symbol, ?int $limit = null, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $precision = $this->handle_option('fetchOrderBook', 'precision', 'R0');
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
             'precision' => $precision,
         );
+        $isL3 = ($this->safe_string($request, 'precision') === 'R0'); // go transpiler fix
         if ($limit !== null) {
             $request['len'] = $limit;
         }
         $fullRequest = $this->extend($request, $params);
         $orderbook = Async\await($this->publicGetBookSymbolPrecision($fullRequest));
-        $timestamp = $this->milliseconds();
         $bids = array();
         $asks = array();
         $result = array(
             'symbol' => $market['symbol'],
-            'timestamp' => $timestamp,
-            'datetime' => $this->iso8601($timestamp),
+            'timestamp' => null,
+            'datetime' => null,
             'nonce' => null,
         );
-        $priceIndex = ($this->safe_string($fullRequest, 'precision') === 'R0') ? 1 : 0;
+        $priceIndex = $isL3 ? 1 : 0;
         $orders = $this->to_array($orderbook);
         for ($i = 0; $i < count($orders); $i++) {
             $order = $orders[$i];
             $price = $this->safe_number($order, $priceIndex);
             $signedAmount = $this->safe_string($order, 2);
             $amount = Precise::string_abs($signedAmount);
+            $line = $isL3 ? array( $price, $this->parse_number($amount), $this->safe_string($order, 0) ) : array( $price, $this->parse_number($amount) );
             if (Precise::string_gt($signedAmount, '0')) {
-                $bids[] = array( $price, $this->parse_number($amount) );
+                $bids[] = $line;
             } else {
-                $asks[] = array( $price, $this->parse_number($amount) );
+                $asks[] = $line;
             }
         }
         $result['bids'] = $this->sort_by($bids, 0, true);

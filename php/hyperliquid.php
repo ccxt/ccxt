@@ -3863,6 +3863,8 @@ class hyperliquid extends Exchange {
         $statuses = array(
             'stop limit' => 'limit',
             'stop market' => 'market',
+            'take profit limit' => 'limit',
+            'take profit market' => 'market',
             'trailing stop market' => 'market',
         );
         return $this->safe_string($statuses, $status, $status);

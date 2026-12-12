@@ -1737,7 +1737,7 @@ class modetrade(Exchange, ImplicitAPI):
             request['trigger_price'] = self.price_to_precision(symbol, triggerPrice)
             request['algo_type'] = 'STOP'
         elif hasStopLoss or hasTakeProfit:
-            request['algo_type'] = 'TP_SL'
+            request['algo_type'] = 'BRACKET'
             outterOrder = {
                 'symbol': market['id'],
                 'reduce_only': False,
@@ -1749,24 +1749,34 @@ class modetrade(Exchange, ImplicitAPI):
             if orderSide == 'BUY':
                 closeSide = 'SELL'
             if hasStopLoss:
-                stopLossPrice = self.safe_number_2(stopLoss, 'triggerPrice', 'price', stopLoss)
+                stopLossScalar = self.safe_number(params, 'stopLoss')  # the shorthand form passes the trigger directly
+                stopLossLimit = self.safe_number(stopLoss, 'price')
+                stopLossTrigger = self.safe_number(stopLoss, 'triggerPrice', self.safe_number(stopLoss, 'price', stopLossScalar))
                 stopLossOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': self.price_to_precision(symbol, stopLossPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': self.price_to_precision(symbol, stopLossTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': True,
                 }
+                if stopLossLimit is not None:
+                    stopLossOrder['type'] = 'LIMIT'
+                    stopLossOrder['price'] = self.price_to_precision(symbol, stopLossLimit)
                 childOrders.append(stopLossOrder)
             if hasTakeProfit:
-                takeProfitPrice = self.safe_number_2(takeProfit, 'triggerPrice', 'price', takeProfit)
+                takeProfitScalar = self.safe_number(params, 'takeProfit')
+                takeProfitLimit = self.safe_number(takeProfit, 'price')
+                takeProfitTrigger = self.safe_number(takeProfit, 'triggerPrice', self.safe_number(takeProfit, 'price', takeProfitScalar))
                 takeProfitOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': self.price_to_precision(symbol, takeProfitPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': self.price_to_precision(symbol, takeProfitTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': True,
                 }
+                if takeProfitLimit is not None:
+                    takeProfitOrder['type'] = 'LIMIT'
+                    takeProfitOrder['price'] = self.price_to_precision(symbol, takeProfitLimit)
                 childOrders.append(takeProfitOrder)
             outterOrder['child_orders'] = childOrders
             request['child_orders'] = [outterOrder]
@@ -1841,8 +1851,14 @@ class modetrade(Exchange, ImplicitAPI):
             # }
             #
         data = self.safe_dict(response, 'data', {})
-        data['timestamp'] = self.safe_integer(response, 'timestamp')
-        order = self.parse_order(data, market)
+        rows = self.safe_list(data, 'rows')
+        orderData = data
+        if rows is not None:
+            # an order with an attached stop loss or take profit answers with
+            # one row per leg, the first one is the entry order being created
+            orderData = self.safe_dict(rows, 0, {})
+        parsedInput = self.extend(orderData, {'timestamp': self.safe_integer(response, 'timestamp')})
+        order = self.parse_order(parsedInput, market)
         order['type'] = type
         return order
 

@@ -85,6 +85,7 @@ public partial class bitfinex : Exchange
                 { "fetchOptionChain", false },
                 { "fetchOrder", true },
                 { "fetchOrderBook", true },
+                { "fetchL3OrderBook", true },
                 { "fetchOrderBooks", false },
                 { "fetchOrderTrades", true },
                 { "fetchPosition", false },
@@ -598,7 +599,7 @@ public partial class bitfinex : Exchange
             { "precisionMode", SIGNIFICANT_DIGITS },
             { "options", new Dictionary<string, object>() {
                 { "fetchOrderBook", new Dictionary<string, object>() {
-                    { "precision", "R0" },
+                    { "precision", "P0" },
                 } },
                 { "fetchCurrencies", new Dictionary<string, object>() {
                     { "defaultPrecision", 8 },
@@ -1430,6 +1431,23 @@ public partial class bitfinex : Exchange
 
     /**
      * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    public async override Task<ccxt.OrderBookL3> FetchL3OrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        Dictionary<string, object> orderbook = await this.fetchOrderBookHelper("R0", symbol, limit, this.omit(parameters, "precision"));
+        return new ccxt.OrderBookL3(orderbook);
+    }
+
+    /**
+     * @method
      * @name bitfinex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -1441,32 +1459,41 @@ public partial class bitfinex : Exchange
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
+        IList<object> precisionparamsWithoutPrecisionVariable = (IList<object>)this.handleOptionAndParams(parameters, "fetchOrderBook", "precision", "P0");
+        var precision = precisionparamsWithoutPrecisionVariable[0];
+        IDictionary<string, object> paramsWithoutPrecision = ((IDictionary<string, object>)precisionparamsWithoutPrecisionVariable[1]);
+        Dictionary<string, object> orderbook = await this.fetchOrderBookHelper(precision, symbol, limit, paramsWithoutPrecision);
+        return new ccxt.OrderBook(orderbook);
+    }
+
+    public async virtual Task<Dictionary<string, object>> fetchOrderBookHelper(object precision, object symbol, Int64? limit = null, object parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        string precision = ((string)this.handleOption("fetchOrderBook", "precision", "R0"));
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "precision", precision },
         };
+        bool isL3 = ((this.safeString(request, "precision") == "R0")); // go transpiler fix
         if ((limit != null))
         {
             request["len"] = limit;
         }
         Dictionary<string, object> fullRequest = this.extend(request, parameters);
         List<object> orderbook = await this.publicGetBookSymbolPrecision(fullRequest);
-        Int64 timestamp = this.milliseconds();
         List<object> bids = new List<object>() {};
         List<object> asks = new List<object>() {};
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
-            { "timestamp", timestamp },
-            { "datetime", this.iso8601(timestamp) },
+            { "timestamp", null },
+            { "datetime", null },
             { "nonce", null },
         };
-        int priceIndex = ((this.safeString(fullRequest, "precision") == "R0")) ? 1 : 0;
+        int priceIndex = isL3 ? 1 : 0;
         List<object> orders = orderbook;
         for (int i = 0; i < (orders?.Count ?? 0); i++)
         {
@@ -1474,17 +1501,18 @@ public partial class bitfinex : Exchange
             double? price = this.safeNumber(order, priceIndex);
             string? signedAmount = this.safeString(order, 2);
             string? amount = Precise.stringAbs(signedAmount);
+            List<object> line = isL3 ? new List<object>() {price, this.parseNumber(amount), this.safeString(order, 0)} : new List<object>() {price, this.parseNumber(amount)};
             if (Precise.stringGt(signedAmount, "0"))
             {
-                bids.Add(new List<object>() {price, this.parseNumber(amount)});
+                bids.Add(line);
             } else
             {
-                asks.Add(new List<object>() {price, this.parseNumber(amount)});
+                asks.Add(line);
             }
         }
         result["bids"] = this.sortBy(bids, 0, true);
         result["asks"] = this.sortBy(asks, 0);
-        return new ccxt.OrderBook(result);
+        return result;
     }
 
     public virtual object parseTickerList(IList<object> ticker, IDictionary<string, object>? market = null)

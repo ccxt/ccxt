@@ -187539,7 +187539,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.96');
+_define_property(BaseExchange, "ccxtVersion", '4.5.97');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -234834,6 +234834,7 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
                 'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
+                'fetchL3OrderBook': true,
                 'fetchOrderBooks': false,
                 'fetchOrderTrades': true,
                 'fetchPosition': false,
@@ -235353,7 +235354,7 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
             'precisionMode': (/* inlined export .SIGNIFICANT_DIGITS */3),
             'options': {
                 'fetchOrderBook': {
-                    'precision': 'R0'
+                    'precision': 'P0'
                 },
                 'fetchCurrencies': {
                     'defaultPrecision': 8
@@ -236170,6 +236171,19 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
     }
     /**
      * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */ async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        const orderbook = await this.fetchOrderBookHelper('R0', symbol, limit, this.omit(params, 'precision'));
+        return orderbook;
+    }
+    /**
+     * @method
      * @name bitfinex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -236178,46 +236192,52 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async fetchOrderBook(symbol, limit = undefined, params = {}) {
+        const [precision, paramsWithoutPrecision] = this.handleOptionAndParams(params, 'fetchOrderBook', 'precision', 'P0');
+        const orderbook = await this.fetchOrderBookHelper(precision, symbol, limit, paramsWithoutPrecision);
+        return orderbook;
+    }
+    async fetchOrderBookHelper(precision, symbol, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const precision = this.handleOption('fetchOrderBook', 'precision', 'R0');
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
             'precision': precision
         };
+        const isL3 = this.safeString(request, 'precision') === 'R0'; // go transpiler fix
         if (limit !== undefined) {
             request['len'] = limit;
         }
         const fullRequest = this.extend(request, params);
         const orderbook = await this.publicGetBookSymbolPrecision(fullRequest);
-        const timestamp = this.milliseconds();
         const bids = [];
         const asks = [];
         const result = {
             'symbol': market['symbol'],
-            'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
+            'timestamp': undefined,
+            'datetime': undefined,
             'nonce': undefined
         };
-        const priceIndex = this.safeString(fullRequest, 'precision') === 'R0' ? 1 : 0;
+        const priceIndex = isL3 ? 1 : 0;
         const orders = this.toArray(orderbook);
         for(let i = 0; i < orders.length; i++){
             const order = orders[i];
             const price = this.safeNumber(order, priceIndex);
             const signedAmount = this.safeString(order, 2);
             const amount = _base_Precise_js__rspack_import_3/* .Precise.stringAbs */.Y.stringAbs(signedAmount);
+            const line = isL3 ? [
+                price,
+                this.parseNumber(amount),
+                this.safeString(order, 0)
+            ] : [
+                price,
+                this.parseNumber(amount)
+            ];
             if (_base_Precise_js__rspack_import_3/* .Precise.stringGt */.Y.stringGt(signedAmount, '0')) {
-                bids.push([
-                    price,
-                    this.parseNumber(amount)
-                ]);
+                bids.push(line);
             } else {
-                asks.push([
-                    price,
-                    this.parseNumber(amount)
-                ]);
+                asks.push(line);
             }
         }
         result['bids'] = this.sortBy(bids, 0, true);
@@ -406515,6 +406535,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market'
         };
         return this.safeString(statuses, status, status);
@@ -459581,7 +459603,7 @@ class modetrade extends _abstract_modetrade_js__rspack_import_0/* ["default"] */
             request['trigger_price'] = this.priceToPrecision(symbol, triggerPrice);
             request['algo_type'] = 'STOP';
         } else if (hasStopLoss || hasTakeProfit) {
-            request['algo_type'] = 'TP_SL';
+            request['algo_type'] = 'BRACKET';
             const outterOrder = {
                 'symbol': market['id'],
                 'reduce_only': false,
@@ -459594,25 +459616,37 @@ class modetrade extends _abstract_modetrade_js__rspack_import_0/* ["default"] */
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeNumber2(stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossScalar = this.safeNumber(params, 'stopLoss'); // the shorthand form passes the trigger directly
+                const stopLossLimit = this.safeNumber(stopLoss, 'price');
+                const stopLossTrigger = this.safeNumber(stopLoss, 'triggerPrice', this.safeNumber(stopLoss, 'price', stopLossScalar));
                 const stopLossOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision(symbol, stopLossPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': this.priceToPrecision(symbol, stopLossTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true
                 };
+                if (stopLossLimit !== undefined) {
+                    stopLossOrder['type'] = 'LIMIT';
+                    stopLossOrder['price'] = this.priceToPrecision(symbol, stopLossLimit);
+                }
                 childOrders.push(stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeNumber2(takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitScalar = this.safeNumber(params, 'takeProfit');
+                const takeProfitLimit = this.safeNumber(takeProfit, 'price');
+                const takeProfitTrigger = this.safeNumber(takeProfit, 'triggerPrice', this.safeNumber(takeProfit, 'price', takeProfitScalar));
                 const takeProfitOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision(symbol, takeProfitPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': this.priceToPrecision(symbol, takeProfitTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true
                 };
+                if (takeProfitLimit !== undefined) {
+                    takeProfitOrder['type'] = 'LIMIT';
+                    takeProfitOrder['price'] = this.priceToPrecision(symbol, takeProfitLimit);
+                }
                 childOrders.push(takeProfitOrder);
             }
             outterOrder['child_orders'] = childOrders;
@@ -459704,8 +459738,17 @@ class modetrade extends _abstract_modetrade_js__rspack_import_0/* ["default"] */
         //
         }
         const data = this.safeDict(response, 'data', {});
-        data['timestamp'] = this.safeInteger(response, 'timestamp');
-        const order = this.parseOrder(data, market);
+        const rows = this.safeList(data, 'rows');
+        let orderData = data;
+        if (rows !== undefined) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict(rows, 0, {});
+        }
+        const parsedInput = this.extend(orderData, {
+            'timestamp': this.safeInteger(response, 'timestamp')
+        });
+        const order = this.parseOrder(parsedInput, market);
         order['type'] = type;
         return order;
     }
@@ -544403,9 +544446,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
         const client = this.client(url);
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (accountType === marketType) {
             return;
         }
@@ -544453,9 +544494,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         //   }
         //
         const messageHash = this.safeString(message, 'id');
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         const result = this.safeDict(message, 'result', {});
         const subscriptionId = this.safeInteger(result, 'subscriptionId');
         if (subscriptionId === undefined) {
@@ -545219,9 +545258,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         //
         const wallet = this.safeString(this.options, 'wallet', 'wb'); // cw for cross wallet
         // each account is connected to a different endpoint
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         const messageHash = accountType + ':balance';
         if (this.balance[accountType] === undefined) {
             this.balance[accountType] = {};
@@ -545268,6 +545305,18 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         balance['datetime'] = this.iso8601(timestamp);
         this.balance[accountType] = this.safeBalance(balance);
         client.resolve(this.balance[accountType], messageHash);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */ getAccountTypeFromClient(client) {
+        const subscriptions = client.subscriptions;
+        const subscriptionsKeys = Object.keys(subscriptions);
+        return this.getAccountTypeFromSubscriptions(subscriptionsKeys);
     }
     getAccountTypeFromSubscriptions(subscriptions) {
         let accountType = '';
@@ -546810,9 +546859,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (!(accountType in this.positionsByType)) {
             this.positionsByType[accountType] = new _base_ws_Cache_js__rspack_import_2/* .ArrayCacheBySymbolBySide */.Hk();
         }
@@ -547426,14 +547473,33 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         //    }
         //
         const event = this.safeString(message, 'e');
-        const subscriptions = client.subscriptions;
-        const subscriptionsKeys = Object.keys(subscriptions);
-        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        const accountType = this.getAccountTypeFromClient(client);
         if (event === 'eventStreamTerminated') {
             delete client.subscriptions[accountType];
             const error = new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' user data event stream terminated ' + this.json(message));
             client.reject(error, accountType);
         }
+    }
+    handleListenKeyExpired(client, message) {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        const accountType = this.getAccountTypeFromClient(client);
+        if (accountType !== '') {
+            delete client.subscriptions[accountType];
+            const options = this.safeDict(this.options, accountType, {});
+            this.options[accountType] = this.extend(options, {
+                'listenKey': undefined,
+                'lastAuthenticatedTime': 0
+            });
+        }
+        const error = new _base_errors_js__rspack_import_1.NetworkError(this.id + ' user data stream listenKey expired ' + this.json(message));
+        client.reset(error);
     }
     handleListMessage(client, message) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
@@ -547519,6 +547585,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             'ALGO_UPDATE': this.handleOrderUpdate,
             'forceOrder': this.handleLiquidation,
             'eventStreamTerminated': this.handleEventStreamTerminated,
+            'listenKeyExpired': this.handleListenKeyExpired,
             'externalLockUpdate': this.handleBalance
         };
         let event = this.safeString(messageValue, 'e');

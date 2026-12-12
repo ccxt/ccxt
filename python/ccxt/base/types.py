@@ -69,9 +69,9 @@ Str = str | None
 Strings = list[str] | None
 Int = int | None
 Bool = bool | None
-MarketType = Literal['spot', 'margin', 'swap', 'future', 'option']
+MarketType = Literal['spot', 'margin', 'swap', 'cfd', 'future', 'option']
 SubType = Literal['linear', 'inverse']
-DefaultType = Literal['spot', 'margin', 'option', 'swap', 'future']
+DefaultType = Literal['spot', 'margin', 'option', 'swap', 'cfd', 'future']
 DefaultSubType = Literal['linear', 'inverse']
 
 
@@ -480,6 +480,8 @@ class MarketInterface(TypedDict):
     future: bool
     option: bool
     index: Bool
+    cfd: Bool
+    tokenized: Bool
     stock: Bool
     prediction: Bool
     contract: bool

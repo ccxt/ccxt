@@ -5630,6 +5630,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut m = indexmap::IndexMap::new();
                 m.insert("stop limit".to_string(), Value::Str("limit".into()));
                 m.insert("stop market".to_string(), Value::Str("market".into()));
+                m.insert("take profit limit".to_string(), Value::Str("limit".into()));
+                m.insert("take profit market".to_string(), Value::Str("market".into()));
                 m.insert("trailing stop market".to_string(), Value::Str("market".into()));
             m
         });
