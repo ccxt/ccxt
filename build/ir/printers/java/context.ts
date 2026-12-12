@@ -566,6 +566,12 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
         kinds.add('string');
     } else if (k === 'boolLit') {
         kinds.add('bool');
+    } else if (k === 'parseInt') {
+        kinds.add('int');
+        return;
+    } else if (k === 'mathUnary' && (cur.op === 'floor' || cur.op === 'ceil' || cur.op === 'round' || cur.op === 'trunc')) {
+        kinds.add('int');
+        return;
     } else if (k === 'arith' && (cur.op === 'div' || cur.op === 'pow')) {
         kinds.add('float');
     } else if (k === 'methodCall') {
@@ -574,12 +580,27 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
         if (recv?.kind === 'thisRef' && method) {
             if (method === 'arraySlice' || method === 'arrayConcat' || method === 'toArray') {
                 kinds.add('array');
+                return;
+            } else if (
+                method === 'parseToInt'
+                || method === 'safeInteger' || method === 'safeInteger2' || method === 'safeIntegerN'
+                || method === 'safeIntegerProduct' || method === 'safeIntegerProduct2' || method === 'safeIntegerProductN'
+                || method === 'safeIntegerOmitZero'
+                || method === 'safeTimestamp' || method === 'safeTimestamp2' || method === 'safeTimestampN'
+                || method === 'milliseconds' || method === 'seconds' || method === 'microseconds'
+                || method === 'nonce' || method === 'incrementingNonce'
+                || method === 'parse8601' || method === 'parseTimeframe'
+                || method === 'nextCounter' || method === 'nextCounterAbove' || method === 'randNumber'
+            ) {
+                kinds.add('int');
+                return;
             } else if (
                 method === 'parseNumber'
                 || method === 'safeNumber' || method === 'safeNumber2' || method === 'safeNumberN'
                 || method === 'safeFloat' || method === 'safeFloat2' || method === 'safeFloatN'
             ) {
                 kinds.add('float');
+                return;
             } else if (method === 'sum') {
                 const args = (cur.args as unknown[]) ?? [];
                 const allInt = args.length > 0 && args.every((a) => {
@@ -591,7 +612,8 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
                     const inner = at.kind === 'nullable' ? (at.inner as Record<string, unknown> | undefined) : at;
                     return inner?.kind === 'int';
                 });
-                if (!allInt) kinds.add('float');
+                kinds.add(allInt ? 'int' : 'float');
+                return;
             }
         }
     }

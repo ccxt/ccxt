@@ -387,7 +387,10 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
             if (assigned?.has('float')) return 'Number';
             return 'Long';
         }
-        if (initT === 'Number' || initT === 'Object') {
+        if (initT === 'Number') {
+            return 'Number';
+        }
+        if (initT === 'Object') {
             return 'Object';
         }
     }

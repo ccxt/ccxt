@@ -383,7 +383,14 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             return (lt === 'long' || lt === 'int') && (rt === 'long' || rt === 'int') ? 'long' : 'Long';
         }
         if (isNumericJavaType(lt) && isNumericJavaType(rt)) {
-            return isPrimitiveNumericJavaType(lt) && isPrimitiveNumericJavaType(rt) ? 'double' : 'Double';
+            if (isPrimitiveNumericJavaType(lt) && isPrimitiveNumericJavaType(rt)) return 'double';
+            if (
+                (lt === 'Double' && (rt === 'Double' || isPrimitiveNumericJavaType(rt)))
+                || (rt === 'Double' && (lt === 'Double' || isPrimitiveNumericJavaType(lt)))
+            ) {
+                return 'Double';
+            }
+            return 'Number';
         }
         if ((lt === 'boolean' || lt === 'Boolean') && (rt === 'boolean' || rt === 'Boolean')) {
             return 'Boolean';
@@ -883,7 +890,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         if (targetType === 'Client' && e.prop === 'url') {
             return `${targetStr}.url = ${coerceExpr(ctx, e.value, 'String', printStmtList)}`;
         }
-        if (targetType === 'Client' || targetType === 'Precise' || targetType === 'io.github.ccxt.ws.WsOrderBook') {
+        if (targetType === 'Client' || targetType === 'Precise') {
             return `${targetStr}.${e.prop} = ${printExpr(ctx, e.value, printStmtList)}`;
         }
         const mapValType = extractMapValueType(targetType);
@@ -1405,6 +1412,10 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         } else if (lt === 'Double' && isPrimitiveNumericJavaType(rt)) {
             elseS = `Double.valueOf(${elseS})`;
         } else if (rt === 'Double' && isPrimitiveNumericJavaType(lt)) {
+            thenS = `Double.valueOf(${thenS})`;
+        } else if (lt === 'Long' && rt === 'double') {
+            elseS = `Double.valueOf(${elseS})`;
+        } else if (rt === 'Long' && lt === 'double') {
             thenS = `Double.valueOf(${thenS})`;
         } else if (lt === 'Boolean' && rt === 'boolean') {
             elseS = `Boolean.valueOf(${elseS})`;
