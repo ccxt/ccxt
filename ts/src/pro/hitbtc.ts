@@ -1626,7 +1626,7 @@ export default class hitbtc extends hitbtcRest {
             try {
                 const code = this.safeString (error, 'code');
                 const errorMessage = this.safeString (error, 'message');
-                const description = this.safeString (error, 'description');
+                const description = this.safeString (error, 'description', '');
                 const feedback = this.id + ' ' + description;
                 this.throwExactlyMatchedException (this.exceptions['exact'], code, feedback);
                 this.throwBroadlyMatchedException (this.exceptions['broad'], errorMessage, feedback);

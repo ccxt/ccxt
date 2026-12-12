@@ -3422,12 +3422,12 @@ export default class bithumb extends Exchange {
         const error = this.safeDict (response, 'error');
         if (error !== undefined) {
             const errorName = this.safeString (error, 'name');
-            const message = this.safeString (error, 'message');
+            const message = this.safeString (error, 'message', '');
             const feedback = this.id + ' ' + message;
             if (errorName !== undefined) {
                 this.throwExactlyMatchedException (this.exceptions, errorName, feedback);
             }
-            if (message !== undefined) {
+            if (message !== '') {
                 this.throwExactlyMatchedException (this.exceptions, message, feedback);
             }
             throw new ExchangeError (feedback);
@@ -3438,7 +3438,7 @@ export default class bithumb extends Exchange {
         //
         const status = this.safeString (response, 'status');
         if (status !== undefined) {
-            const message = this.safeString (response, 'message');
+            const message = this.safeString (response, 'message', '');
             if (status === '0000') {
                 return undefined; // no error
             } else if (message === '거래 진행중인 내역이 존재하지 않습니다.') {

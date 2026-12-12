@@ -1596,7 +1596,8 @@ export default class hyperliquid extends Exchange {
             const outcomeObj = this.outcome (outcome);
             const expected = this.safeString (outcomeObj, 'outcome');
             if (this.safeString (parsed, 'outcome') !== expected) {
-                throw new OrderNotFound (this.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expected);
+                const expectedDisplay = (expected !== undefined) ? expected : '';
+                throw new OrderNotFound (this.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expectedDisplay);
             }
         }
         return parsed;

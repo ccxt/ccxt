@@ -1735,13 +1735,13 @@ export default class krakenfutures extends krakenfuturesRest {
         //        message: 'Already subscribed to feed, re-requesting'
         //    }
         //
-        const errMsg = this.safeString (message, 'message');
+        const errMsg = this.safeString (message, 'message', '');
         // Benign "already subscribed" notice: the original subscription is still
         // active and delivering data on this socket. The generic client.reject
         // below rejects every pending future on the connection, so a stray
         // re-subscribe warning would kill unrelated in-flight watch* calls —
         // mirrors the bitmart 90008 fix.
-        if (errMsg !== undefined && errMsg.indexOf ('Already subscribed') >= 0) {
+        if (errMsg.indexOf ('Already subscribed') >= 0) {
             return false;
         }
         try {

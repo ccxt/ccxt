@@ -2493,7 +2493,7 @@ export class BaseExchange {
 
     bigToBytes (value: bigint): Uint8Array {
         // big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
-        let hex = this.intToBase16 (value);
+        let hex: string = this.intToBase16 (value);
         if ((hex.length % 2) === 1) {
             hex = '0' + hex;
         }
@@ -2672,7 +2672,7 @@ export class BaseExchange {
         if (errorText.indexOf ('client is not created for') >= 0) {
             let passed = '';
             if (request !== undefined) {
-                passed = ' ccxt signed this request with apiKeyIndex: ' + this.safeString (request, 'api_key_index') + ' accountIndex: ' + this.safeString (request, 'account_index') + '.';
+                passed = ' ccxt signed this request with apiKeyIndex: ' + this.safeString (request, 'api_key_index', '') + ' accountIndex: ' + this.safeString (request, 'account_index', '') + '.';
             }
             message += '.' + passed + ' If those indices are not the ones reported above then the signer binary set in options["libraryPath"] is not the one this version of ccxt binds against. The signer has to match this version of ccxt: use the binaries ccxt is tested against, in the ccxt repository under "ts/src/test/static/binaries", or upgrade ccxt if your binary is newer than it.';
         }

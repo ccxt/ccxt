@@ -1589,7 +1589,7 @@ export default class cex extends cexRest {
         //
         try {
             const data = this.safeDict (message, 'data', {});
-            const error = this.safeString (data, 'error');
+            const error = this.safeString (data, 'error', '');
             const event = this.safeString (message, 'e', '');
             const feedback = this.id + ' ' + event + ' ' + error;
             this.throwExactlyMatchedException (this.exceptions['exact'], error, feedback);

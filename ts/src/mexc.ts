@@ -5102,7 +5102,8 @@ export default class mexc extends Exchange {
             }
         }
         if ((key === undefined) || (this.safeDict (addressStructures, key) === undefined)) {
-            throw new InvalidAddress (this.id + ' fetchDepositAddress() cannot find a deposit address for ' + code + ', and network' + network + 'consider creating one using .createDepositAddress() method or in MEXC website');
+            const networkDisplay = (network !== undefined) ? network : '';
+            throw new InvalidAddress (this.id + ' fetchDepositAddress() cannot find a deposit address for ' + code + ', and network' + networkDisplay + 'consider creating one using .createDepositAddress() method or in MEXC website');
         }
         return this.safeDict (addressStructures, key) as DepositAddress;
     }

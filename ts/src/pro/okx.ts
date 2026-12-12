@@ -790,9 +790,9 @@ export default class okx extends okxRest {
         const symbol = this.safeString (parsedTicker, 'symbol');
         if (symbol !== undefined) {
             this.bidsasks[symbol] = parsedTicker;
+            const messageHash = 'bidask::' + symbol;
+            client.resolve (parsedTicker, messageHash);
         }
-        const messageHash = 'bidask::' + symbol;
-        client.resolve (parsedTicker, messageHash);
     }
 
     parseWsBidAsk (ticker: Dict, market: Market = undefined): Ticker {
@@ -1610,7 +1610,7 @@ export default class okx extends okxRest {
         //     }
         //
         const arg = this.safeDict (message, 'arg', {});
-        const channel = this.safeString (arg, 'channel');
+        const channel = this.safeString (arg, 'channel', '');
         const action = this.safeString (message, 'action');
         const data: Dict[] = this.safeList (message, 'data', []);
         const marketId = this.safeString (arg, 'instId');

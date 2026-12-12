@@ -3550,7 +3550,7 @@ export default class gate extends Exchange {
         if (this.safeBool (market, 'option', false)) {
             return await this.fetchOptionOHLCV (symbol, timeframe, since, limit, paramsPaginate);
         }
-        const price: Str = this.safeString (paramsPaginate, 'price');
+        const price: string = this.safeString (paramsPaginate, 'price', '');
         const [ request, paramsRequest ] = this.prepareRequest (market, undefined, paramsPaginate);
         request['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
         const maxLimit = (this.safeBool (market, 'contract', false)) ? 1999 : 1000;
@@ -8491,7 +8491,7 @@ export default class gate extends Exchange {
             //     }
             //
         } else {
-            throw new NotSupported (this.id + ' fetchLeverage() does not support ' + this.safeString (market, 'type') + ' markets');
+            throw new NotSupported (this.id + ' fetchLeverage() does not support ' + this.safeString (market, 'type', '') + ' markets');
         }
         return this.parseLeverage (response, market);
     }
