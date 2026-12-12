@@ -10,6 +10,22 @@ import ansi from 'ansicolor';
 import { isMainEntry } from "./transpile.js";
 import errorHierarchy from '../js/src/base/errorHierarchy.js';
 import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
+import { createIRProgram } from './ir/program.js';
+import { lowerSourceFile } from './ir/lower.js';
+import { RustPrinter } from './ir/printers/rust.js';
+
+const IR_RUST_SLICE = new Set<string>(['dydx', 'phemex']);
+function isIrRustExchange(exchangeName: string, isPrediction = false): boolean {
+    if (isPrediction) return false;
+    if (process.env.CCXT_IR_RUST === 'all') return true;
+    return IR_RUST_SLICE.has(exchangeName);
+}
+function isIrRustOutputPath(filePath: string): boolean {
+    const norm = filePath.replace(/\\/g, '/');
+    const m = norm.match(/(?:^|\/)rust\/(?:ccxt-base\/src\/exchanges|ccxt-pro\/src\/pro)\/([a-z0-9_]+)\.rs$/);
+    if (!m || m[1] === 'mod' || m[1].endsWith('_api')) return false;
+    return isIrRustExchange(m[1], false);
+}
 // ---- final-text passes over the emitted Rust (run in the order the pipelines below set) ----
 // Native `get_value` on a receiver whose container shape the emitted text pins: an Arr-init local read only by index/length becomes `Vec<Value>`, a never-reassigned marker-free li...
 const RUST_MASK_CACHES = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];
@@ -11654,10 +11670,34 @@ impl std::ops::DerefMut for ${coreName} {
         const outFolder: string = isPrediction ? PREDICTION_EXCHANGES_FOLDER : (ws ? EXCHANGES_WS_FOLDER : EXCHANGES_FOLDER);
         log.blue(`[rust] Transpiling [${files.join(', ')}]`);
         const written: string[] = [];
+        const irFiles = files.filter(f => isIrRustExchange(basename(f, '.ts'), isPrediction));
+        const irCtx = irFiles.length > 0 ? createIRProgram(irFiles.map(f => path.resolve(`${tsFolder}/${f}`))) : undefined;
+        const irPrinter = irCtx ? new RustPrinter() : undefined;
         for (const file of files) {
             const tsPath = `${tsFolder}/${file}`;
             const exchangeName = basename(file, '.ts');
             const outPath = `${outFolder}/${exchangeName}.rs`;
+            if (irCtx && irPrinter && isIrRustExchange(exchangeName, isPrediction)) {
+                const absTsPath = path.resolve(tsPath);
+                const sf = irCtx.program.getSourceFile(absTsPath);
+                if (!sf) {
+                    throw new Error(`[rust/ir] Could not load TS source file: ${absTsPath}`);
+                }
+                const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: ws });
+                const rustContent = irPrinter.printModule(mod);
+                const lexErr = this.detectLexicalErrors(rustContent);
+                if (lexErr) {
+                    let dumpPath = `/tmp/rust-broken-${exchangeName}.rs`;
+                    try { fs.writeFileSync(dumpPath, rustContent); } catch (_) { dumpPath = '(failed to write dump file)'; }
+                    throw new Error(`[rust/ir] Lexically invalid Rust for '${exchangeName}': ${lexErr} (dumped to ${dumpPath})`);
+                }
+                assertRustLibraryNoForbiddenHelpers(outPath, rustContent);
+                if (!fs.existsSync(outPath)) { checkCreateFolder(outPath); }
+                writeFile(outPath, rustContent);
+                log.magenta('→ [IR]', (outPath as any).yellow);
+                written.push(exchangeName);
+                continue;
+            }
             // Phase 1 — run the transpiler. A throw here means the transpiler choked on a TypeScript construct; fail loudly with the underlying error rather than silently dropping the file.
             let result: any;
             let rustContent: string;
@@ -12968,7 +13008,7 @@ impl std::ops::DerefMut for ${coreName} {
         this.writeRustRegistries();
         this.borrowWsHandlerParams();
         this.nativeContainerOpsCrate();
-        for (const [f, src] of rustTypedDictEndpointsCrate()) { fs.writeFileSync(f, src); }
+        for (const [f, src] of rustTypedDictEndpointsCrate()) { if (!isIrRustOutputPath(f)) fs.writeFileSync(f, src); }
         this.verifyRustLibraryNoForbiddenHelpers([ EXCHANGES_WS_FOLDER ]);
     }
     /** Verify final generated Rust library files have 0 deleted runtime helpers after all crate passes. */
@@ -12987,13 +13027,13 @@ impl std::ops::DerefMut for ${coreName} {
     /** Length sites of `impl Into` params proven by every caller in the crate (rest, pro and base files). */
     nativeContainerOpsCrate() {
         const paths = [ BASE_METHODS_FILE, `${RUST_CORE}/exchange.rs` ];
-        for (const d of [ EXCHANGES_FOLDER, EXCHANGES_WS_FOLDER ]) if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.rs') && f !== 'mod.rs' && !f.endsWith('_api.rs')) paths.push(`${d}/${f}`);
-        for (const [f, src] of nativeContainerOpsCrate(paths)) { fs.writeFileSync(f, src); }
+        for (const d of [ EXCHANGES_FOLDER, EXCHANGES_WS_FOLDER ]) if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.rs') && f !== 'mod.rs' && !f.endsWith('_api.rs') && !isIrRustOutputPath(`${d}/${f}`)) paths.push(`${d}/${f}`);
+        for (const [f, src] of nativeContainerOpsCrate(paths)) { if (!isIrRustOutputPath(f)) fs.writeFileSync(f, src); }
     }
     /** Whole-crate pass over the emitted pro files; reads the other crates only to find foreign callers. */
     borrowWsHandlerParams() {
         const files = new Map<string, string>();
-        for (const f of fs.readdirSync(EXCHANGES_WS_FOLDER)) if (f.endsWith('.rs') && f !== 'mod.rs') files.set(f, fs.readFileSync(`${EXCHANGES_WS_FOLDER}/${f}`, 'utf8'));
+        for (const f of fs.readdirSync(EXCHANGES_WS_FOLDER)) if (f.endsWith('.rs') && f !== 'mod.rs' && !isIrRustOutputPath(`${EXCHANGES_WS_FOLDER}/${f}`)) files.set(f, fs.readFileSync(`${EXCHANGES_WS_FOLDER}/${f}`, 'utf8'));
         const outside: string[] = [];
         const walk = (d: string) => {
             if (!fs.existsSync(d)) return;
@@ -13039,7 +13079,7 @@ impl std::ops::DerefMut for ${coreName} {
         }
         if (!child) this.writeRustRegistries();
         if (!child) this.nativeContainerOpsCrate();
-        if (!child) for (const [f, src] of rustTypedDictEndpointsCrate()) { fs.writeFileSync(f, src); }
+        if (!child) for (const [f, src] of rustTypedDictEndpointsCrate()) { if (!isIrRustOutputPath(f)) fs.writeFileSync(f, src); }
         if (!child) this.verifyRustLibraryNoForbiddenHelpers([ EXCHANGES_FOLDER, PREDICTION_EXCHANGES_FOLDER ], [ BASE_METHODS_FILE, PREDICTION_BASE_FILE ]);
         if (child || exchanges.length > 0 || baseOnly) return;
         this.transpileErrorHierarchy();
