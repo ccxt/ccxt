@@ -115,6 +115,7 @@ export type RustTy =
     | 'Side'
     | 'SideRef'
     | 'Precise'
+    | 'RestInstance'
     | 'Flight'
     | 'CaughtError'
     | 'ExchangeError'
@@ -262,6 +263,7 @@ export function rustTyToSyntax(ty: RustTy): string {
     case 'Side': return 'crate::pro::order_book::Side';
     case 'SideRef': return '&mut crate::pro::order_book::Side';
     case 'Precise': return 'crate::precise::Precise';
+    case 'RestInstance': return '_'; // local type is fixed by the imported constructor
     case 'Flight': return 'crate::pro::ws_client::Flight';
     case 'CaughtError': return 'crate::error::CaughtError';
     case 'ExchangeError': return 'crate::error::ExchangeError';
@@ -431,6 +433,8 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
             return `(${c}).as_value()`;
         case 'SideRef':
             return `Value::from((${c}).clone())`;
+        case 'RestInstance':
+            throw new Error('Cannot box a concrete REST instance');
         case 'Precise':
             return `Value::from((${c}).to_string())`;
         case 'Flight':

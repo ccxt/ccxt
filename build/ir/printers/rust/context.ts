@@ -7,7 +7,10 @@ import type { RustTy } from './types.js';
 export interface RustMethodContext {
     readonly method: IRMethod;
     readonly isWs: boolean;
+    readonly isPrediction: boolean;
     readonly parentExchangeId: string;
+    readonly parentIsWs: boolean;
+    readonly restExchangeImports: ReadonlyMap<string, string>;
     readonly isTypedUnified: boolean;
     readonly isDescribe: boolean;
     readonly isAsync: boolean;

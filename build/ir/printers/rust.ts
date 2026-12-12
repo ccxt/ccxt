@@ -125,9 +125,11 @@ export class RustPrinter implements IRPrinter {
     private indentUnit = '    ';
     private cls!: IRClass;
     private isWs = false;
+    private isPrediction = false;
+    private parentIsWs = false;
     private structName = '';
     private parentExchangeId = '';
-    private parentStructName = '';
+    private restExchangeImports = new Map<string, string>();
     private ownMethods = new Map<string, IRMethod>();
     private ownMethodSigs = new Map<string, NonUnifiedMethodSig>();
     private mutatingMethods = new Set<string>();
@@ -140,18 +142,17 @@ export class RustPrinter implements IRPrinter {
         this.cls = cls;
         this.structName = rustTypeName(cls.name);
 
-        let parentId = '';
-        if (cls.superClass && cls.superClass !== 'Exchange' && cls.superClass !== 'BaseExchange') {
-            const imp = mod.imports.find((im) => im.defaultImport === cls.superClass);
-            if (imp && imp.moduleSpecifier) {
-                const m = imp.moduleSpecifier.match(/\/([a-zA-Z0-9_]+)\.(?:js|ts)$/);;
-                parentId = m ? m[1] : cls.superClass.replace(/Rest$/, '');
-            } else {
-                parentId = cls.superClass.replace(/Rest$/, '');
-            }
-        }
-        this.parentExchangeId = parentId;
-        this.parentStructName = this.parentExchangeId ? rustTypeName(this.parentExchangeId) : '';
+        // Abstract modules are named after the child, not its parent. Only
+        // a direct Pro -> REST import can identify the parent by file name.
+        const meta = mod.metadata;
+        const superClass = cls.superClass ?? meta.superClass ?? '';
+        const directRest = this.isWs && meta.superClassModule?.match(/^\.\.\/([a-z0-9_]+)\.[jt]s$/);
+        this.isPrediction = mod.isPrediction;
+        this.parentIsWs = this.isWs && !directRest && !superClass.endsWith('Rest');
+        this.parentExchangeId = this.isPrediction || meta.superClassIsExchangeBase
+            ? '' : directRest ? directRest[1] : superClass.replace(/Rest$/, '');
+        this.restExchangeImports = new Map(meta.restExchangeImports.map(({ localName, exchangeId }) =>
+            [localName, `crate::exchanges::${exchangeId}::${rustTypeName(exchangeId)}`]));
 
         this.ownMethods = new Map();
         this.ownMethodSigs = new Map();
@@ -159,7 +160,7 @@ export class RustPrinter implements IRPrinter {
             this.ownMethods.set(m.name, m);
             this.ownMethodSigs.set(
                 m.name,
-                deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs),
+                deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction),
             );
         }
         this.mutatingMethods = this.computeMutatingMethods(cls);
@@ -176,16 +177,27 @@ export class RustPrinter implements IRPrinter {
         lines.push('use crate::exchange_generated::ExchangeBase;');
         lines.push('use crate::exchange::ExchangeRuntime;');
         lines.push('use crate::exchange::CallDynamicChecked;');
-        if (this.isWs) {
+        if (this.isWs || this.isPrediction) {
             lines.push('use crate::pro::*;');
             lines.push('use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};');
             lines.push('use crate::pro::order_book::BookSlot;');
+        }
+        if (this.isPrediction) {
+            lines.push('use crate::prediction_exchange_generated::PredictionBase;');
+            lines.push('use crate::prediction_exchange::PredictionRuntime;');
         }
         lines.push('');
 
         this.emitStructAndCtor(lines);
         this.emitDerivedExchangeImpl(lines);
         this.emitExchangeBaseImpl(lines);
+        if (this.isPrediction) {
+            lines.push(`impl crate::prediction_exchange_generated::PredictionBase for ${this.structName} {`);
+            lines.push('    fn pred(&self) -> &crate::prediction_exchange::PredictionExchange { &self.exchange }');
+            lines.push('    fn pred_mut(&mut self) -> &mut crate::prediction_exchange::PredictionExchange { &mut self.exchange }');
+            lines.push('}');
+            lines.push('');
+        }
         this.emitDerefImpls(lines);
         this.emitMethodsImpl(lines);
 
@@ -229,32 +241,21 @@ export class RustPrinter implements IRPrinter {
 
     private emitStructAndCtor(lines: string[]): void {
         const name = this.structName;
-        if (this.isWs && this.parentExchangeId) {
-            const parentPath = `crate::exchanges::${this.parentExchangeId}::${this.parentStructName}`;
-            lines.push(`pub struct ${name} {`);
-            lines.push(`    pub parent: ${parentPath},`);
-            lines.push('}');
-            lines.push('');
-            lines.push(`impl ${name} {`);
-            lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
-            lines.push('        let config: crate::Config = config.into();');
-            lines.push(`        let mut s = Self { parent: ${parentPath}::new(config) };`);
-            lines.push('        s.init();');
-            lines.push('        s');
-            lines.push('    }');
-        } else {
-            lines.push(`pub struct ${name} {`);
-            lines.push('    pub exchange: crate::exchange::Exchange,');
-            lines.push('}');
-            lines.push('');
-            lines.push(`impl ${name} {`);
-            lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
-            lines.push('        let config: crate::Config = config.into();');
-            lines.push('        let mut s = Self { exchange: crate::exchange::Exchange::new(config.into_option()) };');
-            lines.push('        s.init();');
-            lines.push('        s');
-            lines.push('    }');
-        }
+        const parent = this.parentExchangeId;
+        const field = parent ? 'parent' : 'exchange';
+        const base = parent ? `crate::${this.parentIsWs ? 'pro' : 'exchanges'}::${parent}::${rustTypeName(parent)}`
+            : this.isPrediction ? 'crate::prediction_exchange::PredictionExchange' : 'crate::exchange::Exchange';
+        lines.push(`pub struct ${name} {`);
+        lines.push(`    pub ${field}: ${base},`);
+        lines.push('}');
+        lines.push('');
+        lines.push(`impl ${name} {`);
+        lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
+        lines.push('        let config: crate::Config = config.into();');
+        lines.push(`        let mut s = Self { ${field}: ${base}::new(${parent ? 'config' : 'config.into_option()'}) };`);
+        lines.push('        s.init();');
+        lines.push('        s');
+        lines.push('    }');
         lines.push('');
         lines.push('    pub fn with_config(config: crate::Config) -> Self {');
         lines.push('        Self::new(config)');
@@ -278,7 +279,7 @@ export class RustPrinter implements IRPrinter {
     private emitDerivedExchangeImpl(lines: string[]): void {
         const name = this.structName;
         lines.push(`impl crate::exchange::DerivedExchange for ${name} {`);
-        if (this.isWs && this.parentExchangeId) {
+        if (this.parentExchangeId) {
             lines.push('    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }');
             lines.push('    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }');
         }
@@ -346,8 +347,10 @@ export class RustPrinter implements IRPrinter {
                 }
             }
         }
-        if (this.isWs && this.parentExchangeId) {
-            lines.push('                _ => self.parent.call_dynamic(method, args).await,');
+        if (this.parentExchangeId) {
+            lines.push('                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,');
+        } else if (this.isPrediction) {
+            lines.push('                _ => self.call_dynamic_prediction_base(method, args).await,');
         } else {
             lines.push('                _ => self.call_dynamic_base(method, args).await,');
         }
@@ -365,14 +368,17 @@ export class RustPrinter implements IRPrinter {
 
     private emitDerefImpls(lines: string[]): void {
         const name = this.structName;
-        const field = this.isWs && this.parentExchangeId ? 'self.parent' : 'self.exchange';
+        const field = this.parentExchangeId ? 'self.parent' : 'self.exchange';
+        const indirect = this.parentExchangeId || this.isPrediction;
+        const deref = indirect ? `std::ops::Deref::deref(&${field})` : `&${field}`;
+        const derefMut = indirect ? `std::ops::DerefMut::deref_mut(&mut ${field})` : `&mut ${field}`;
         lines.push(`impl std::ops::Deref for ${name} {`);
         lines.push('    type Target = crate::exchange::Exchange;');
-        lines.push(`    fn deref(&self) -> &Self::Target { &${field} }`);
+        lines.push(`    fn deref(&self) -> &Self::Target { ${deref} }`);
         lines.push('}');
         lines.push('');
         lines.push(`impl std::ops::DerefMut for ${name} {`);
-        lines.push(`    fn deref_mut(&mut self) -> &mut Self::Target { &mut ${field} }`);
+        lines.push(`    fn deref_mut(&mut self) -> &mut Self::Target { ${derefMut} }`);
         lines.push('}');
         lines.push('');
     }
@@ -380,7 +386,7 @@ export class RustPrinter implements IRPrinter {
     private emitMethodsImpl(lines: string[]): void {
         const name = this.structName;
         lines.push(`impl ${name} {`);
-        if (this.isWs) {
+        if (this.isWs || this.isPrediction) {
             this.emitDispatchWsHandler(lines);
         }
         for (const m of this.cls.methods) {
@@ -407,7 +413,7 @@ export class RustPrinter implements IRPrinter {
                 lines.push(`            "${snake}" => { self.${snake}(${dynArgs.join(', ')}); },`);
             }
         }
-        lines.push('            _ => {}');
+        lines.push(this.parentIsWs ? '            _ => self.parent.dispatch_ws_handler(__name, args),' : '            _ => {}');
         lines.push('        }');
         lines.push('    }');
         lines.push('');
@@ -432,15 +438,16 @@ export class RustPrinter implements IRPrinter {
 
         if (isUnified) {
             const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
-            const retInner = tsReturnToRustResultType(m.rawReturnTypeName ?? m.baseRawReturnTypeName, m.returnType);
+            const retInner = tsReturnToRustResultType(m.rawReturnTypeName ?? m.baseRawReturnTypeName, m.returnType, m.name);
             const paramsSig = specs.map((s) => `${s.rustName}: ${s.rustSigType}`).join(', ');
             const asyncKw = m.isAsync ? 'async ' : '';
             const paramMap = new Map<string, RustTy>();
             for (let i = 0; i < m.params.length; i++) {
                 paramMap.set(m.params[i].name, specs[i].bodyTy);
             }
-            const ctx = this.makeCtx(m, true, false, true, 'Value', paramMap);
-            lines.push(`    pub ${asyncKw}fn ${snake}(&mut self${paramsSig ? ', ' + paramsSig : ''}) -> crate::Result<${retInner}> {`);
+            const ctx = this.makeCtx(m, true, false, mutatesThis, 'Value', paramMap);
+            const receiver = mutatesThis ? '&mut self' : '&self';
+            lines.push(`    pub ${asyncKw}fn ${snake}(${receiver}${paramsSig ? ', ' + paramsSig : ''}) -> crate::Result<${retInner}> {`);
             for (const s of specs) {
                 if (s.prologueBind) {
                     lines.push(`        ${s.prologueBind}`);
@@ -508,7 +515,10 @@ export class RustPrinter implements IRPrinter {
         return {
             method: m,
             isWs: this.isWs,
+            isPrediction: this.isPrediction,
             parentExchangeId: this.parentExchangeId,
+            parentIsWs: this.parentIsWs,
+            restExchangeImports: this.restExchangeImports,
             isTypedUnified,
             isDescribe,
             isAsync: m.isAsync,

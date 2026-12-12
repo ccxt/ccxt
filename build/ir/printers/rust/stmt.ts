@@ -3,9 +3,11 @@
 
 import {
     assertNever,
+    unwrapNullable,
     type IRComments,
     type IRExpr,
     type IRStmt,
+    type IRType,
 } from '../../types.js';
 import { indentOf, splitCommentLines } from '../../printer.js';
 import { EXCHANGE_FIELDS } from './contracts.js';
@@ -50,16 +52,120 @@ function printComments(ctx: RustMethodContext, lines: string[], comments: IRComm
 }
 
 export function printStmts(ctx: RustMethodContext, lines: string[], stmts: IRStmt[], level: number): void {
+    // A shadowing declaration must not change the type of later outer reads.
+    const outer = ctx.vars;
+    if (stmts !== ctx.method.body) ctx.vars = new Map(outer);
     for (const stmt of stmts) {
         printStmt(ctx, lines, stmt, level);
     }
+    ctx.vars = outer;
 }
 
 const EXPLICIT_NON_NULL_RAW = new Set(['string', 'number', 'int', 'boolean', 'Dict', 'List', 'object']);
 
-function resolveVarDeclTy(stmt: Extract<IRStmt, { kind: 'varDecl' }>, initExpr: TypedExpr | null): RustTy {
+type VarDecl = Extract<IRStmt, { kind: 'varDecl' }>;
+type LocalNode = IRStmt | IRExpr;
+
+// Visit executable IR, including expressions inside entries, cases and loop updates.
+// Never print ahead: the RHS may reference locals not yet in ctx.vars.
+function everyNode(value: unknown, test: (node: LocalNode, parent?: LocalNode) => boolean, parent?: LocalNode): boolean {
+    if (!value || typeof value !== 'object') return true;
+    if (Array.isArray(value)) return value.every((item) => everyNode(item, test, parent));
+    if ('kind' in value) {
+        const node = value as LocalNode;
+        if (!test(node, parent)) return false;
+        parent = node;
+    }
+    for (const [k, child] of Object.entries(value)) {
+        if (k === 'type' || k === 'span' || k === 'comments' || k === 'calleeSig' || k.endsWith('Type')) continue;
+        if (!everyNode(child, test, parent)) return false;
+    }
+    return true;
+}
+
+function bindsName(node: LocalNode, name: string): boolean {
+    switch (node.kind) {
+    case 'varDecl': return node.name === name;
+    case 'forRange': case 'forOf': case 'forIn': return node.varName === name;
+    case 'tryStmt': return node.catchVar === name;
+    case 'lambda': return node.params.some((p) => p.name === name);
+    case 'objectDestructure': return node.targets.some((t) => t.name === name);
+    case 'arrayDestructure': return node.isConst && node.targets.some((t) => t?.name === name);
+    default: return false;
+    }
+}
+
+// A null initializer contributes absence, not a payload type. Require every
+// non-null write (including destructuring assignments) to prove the same type.
+function inferNullLocal(ctx: RustMethodContext, decl: VarDecl): RustTy {
+    const name = decl.name;
+    let result: RustTy | undefined;
+    const accept = (type: IRType): boolean => {
+        const t = unwrapNullable(type);
+        if (t.kind !== 'string' && t.kind !== 'bool' && t.kind !== 'int' && t.kind !== 'float'
+            && t.kind !== 'dict' && t.kind !== 'array' && t.kind !== 'bytes') return false;
+        const ty = makeOptionalTy(irTypeToRustTy(t));
+        result ??= ty;
+        return result === ty;
+    };
+    const valid = everyNode(ctx.method.body, (node) => {
+        if (node !== decl && bindsName(node, name)) return false;
+        if (node.kind === 'assign' || node.kind === 'compoundAssign' || node.kind === 'dictSet'
+            || node.kind === 'arrSet' || node.kind === 'propSet') {
+            if (node.target.kind === 'varRef' && node.target.name === name) {
+                // A direct field update on an established dictionary does not
+                // replace the binding. Do not infer its type from a key alone.
+                if (node.kind === 'dictSet' || node.kind === 'propSet') return result === 'OptDict';
+                return node.kind === 'assign' && (isNullLit(node.value) || accept(node.value.type));
+            }
+            const root = collectAccessChain(node.target)?.root;
+            if (root?.kind === 'varRef' && root.name === name) return false;
+        }
+        if (node.kind === 'update' && node.operand.kind === 'varRef' && node.operand.name === name) return false;
+        if (node.kind === 'arrayDestructure') {
+            const tuple = unwrapNullable(node.init.type);
+            return node.targets.every((t, i) => t?.name !== name
+                || (tuple.kind === 'tuple' && i < tuple.elems.length && accept(tuple.elems[i])));
+        }
+        return true;
+    });
+    return valid && result ? result : 'Value';
+}
+
+function inferCallLocal(ctx: RustMethodContext, decl: VarDecl): RustTy {
+    const call = decl.init;
+    if (call?.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') return 'Value';
+    // A handler table is emitted as string method names. A lookup can miss,
+    // but cannot produce any other payload if the literal is never mutated.
+    const source = call.args[0];
+    if (call.method === 'safeValue' && call.args.length === 2 && source.kind === 'varRef' && ctx.vars.get(source.name) === 'Dict') {
+        let found = false;
+        const homogeneous = everyNode(ctx.method.body, (node) => {
+            if (!bindsName(node, source.name)) return true;
+            if (found || node.kind !== 'varDecl' || node.isMutated || node.init?.kind !== 'dictLit') return false;
+            found = true;
+            return node.init.entries.length > 0 && node.init.entries.every(({ spread, value }) => !spread
+                && (value.kind === 'strLit' || (value.kind === 'propGet' && value.target.kind === 'thisRef' && value.isMethodRef)));
+        });
+        if (homogeneous && found) return 'OptString';
+    }
+    // A default argument alone is not a type guarantee. Strict comparisons
+    // against bool literals already project Value via as_bool(); do it once.
+    let compared = false;
+    const onlyBool = everyNode(ctx.method.body, (node, parent) => {
+        if (node !== decl && bindsName(node, decl.name)) return false;
+        if (node.kind !== 'varRef' || node.name !== decl.name) return true;
+        if (parent?.kind !== 'compare' || (parent.op !== 'eq' && parent.op !== 'neq')) return false;
+        compared = true;
+        return (parent.left === node ? parent.right : parent.left).kind === 'boolLit';
+    });
+    return onlyBool && compared ? 'OptBool' : 'Value';
+}
+
+function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: TypedExpr | null): RustTy {
     if (stmt.init?.kind === 'newExpr' && stmt.init.className === 'Precise') return 'Precise';
     if (initExpr?.ty === 'ClientHandle' || initExpr?.ty === 'ClientHandleRef') return 'ClientHandle';
+    if (initExpr?.ty === 'RestInstance') return 'RestInstance';
     if (initExpr?.ty === 'Flight') return 'Flight';
     if (initExpr?.ty === 'Side' || initExpr?.ty === 'SideRef') return 'Side';
     if (initExpr?.ty === 'Book' || initExpr?.ty === 'OptBook') {
@@ -72,6 +178,10 @@ function resolveVarDeclTy(stmt: Extract<IRStmt, { kind: 'varDecl' }>, initExpr: 
     const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
+    if (declTy === 'Value') {
+        if (!initExpr && stmt.isMutated) return inferNullLocal(ctx, stmt);
+        if (initExpr?.ty === 'Value' && !stmt.isMutated) return inferCallLocal(ctx, stmt);
+    }
     // Upgrade non-optional declTy if initialized with null/undefined
     if ((!stmt.init || isNullLit(stmt.init)) && declTy !== 'Value' && !isOptionalTy(declTy)) {
         declTy = makeOptionalTy(declTy);
@@ -135,6 +245,15 @@ function defaultInitForTy(ty: RustTy): string {
     }
 }
 
+// The destination pins the EndpointBody implementation. Move the shared
+// container out of a dynamic response without an inline variant switch.
+function localWrite(value: TypedExpr, ty: RustTy): string {
+    if (value.ty === 'Value' && (ty === 'OptDict' || ty === 'OptList')) {
+        return `crate::value::EndpointBody::from_body(${value.code})`;
+    }
+    return coerce(value, ty);
+}
+
 export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt, level: number): void {
     printComments(ctx, lines, stmt.comments, level);
     const pad = ind(ctx, level);
@@ -144,15 +263,29 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
     case 'varDecl': {
         const rn = rustIdent(stmt.name);
         const initExpr = stmt.init && !isNullLit(stmt.init) ? printExpr(ctx, stmt.init) : null;
-        const ty = resolveVarDeclTy(stmt, initExpr);
+        const ty = resolveVarDeclTy(ctx, stmt, initExpr);
         ctx.vars.set(stmt.name, ty);
         const rhs = initExpr ? coerce(initExpr, ty) : defaultInitForTy(ty);
         const mutKw = (stmt.isMutated || !isCopyTy(ty)) ? 'mut ' : '';
-        lines.push(`${pad}let ${mutKw}${rn}: ${rustTyToSyntax(ty)} = ${rhs};`);
+        const syntax = ty === 'RestInstance' && stmt.init?.kind === 'newExpr'
+            ? ctx.restExchangeImports.get(stmt.init.className)! : rustTyToSyntax(ty);
+        lines.push(`${pad}let ${mutKw}${rn}: ${syntax} = ${rhs};`);
         return;
     }
     case 'arrayDestructure': {
         const initExpr = printExpr(ctx, stmt.init);
+        // [x, params] = ... must update the original bindings even inside a
+        // branch. Shadowing them with new lets loses both writes and types.
+        const reassign = !stmt.isConst && stmt.targets.every((t) => !t || ctx.vars.has(t.name));
+        const bind = (name: string, value: TypedExpr, ty: RustTy): void => {
+            const rn = rustIdent(name);
+            if (reassign) {
+                lines.push(`${pad}${rn} = ${localWrite(value, lookupVarTy(ctx, name))};`);
+            } else {
+                ctx.vars.set(name, ty);
+                lines.push(`${pad}let mut ${rn}: ${rustTyToSyntax(ty)} = ${coerce(value, ty)};`);
+            }
+        };
         // Native 1- or 2-target tuple destructuring from `handle_*_and_params` / `handle_until_option`!
         if (
             (stmt.targets.length === 1 || stmt.targets.length === 2)
@@ -172,7 +305,6 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             const tmp1 = freshTmp(ctx, '__d1');
             lines.push(`${pad}let (${tmp0}, ${tmp1}) = ${initExpr.code};`);
             if (t0) {
-                const rn0 = rustIdent(t0.name);
                 const targetTy0 = irTypeToRustTy(t0.type);
                 let ty0: RustTy;
                 if (isOptionalTy(firstElemTy)) {
@@ -184,14 +316,10 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
                 } else {
                     ty0 = targetTy0 !== 'Value' ? targetTy0 : firstElemTy;
                 }
-                ctx.vars.set(t0.name, ty0);
-                lines.push(`${pad}let mut ${rn0}: ${rustTyToSyntax(ty0)} = ${coerce(typed(tmp0, firstElemTy), ty0)};`);
+                bind(t0.name, typed(tmp0, firstElemTy), ty0);
             }
             if (t1) {
-                const rn1 = rustIdent(t1.name);
-                const ty1: RustTy = 'Dict';
-                ctx.vars.set(t1.name, ty1);
-                lines.push(`${pad}let mut ${rn1}: ${rustTyToSyntax(ty1)} = ${tmp1};`);
+                bind(t1.name, typed(tmp1, 'Dict'), 'Dict');
             }
             return;
         }
@@ -202,11 +330,8 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         for (let i = 0; i < stmt.targets.length; i++) {
             const t = stmt.targets[i];
             if (!t) continue;
-            const rn = rustIdent(t.name);
-            const ty = irTypeToRustTy(t.type);
-            ctx.vars.set(t.name, ty);
             const elemVal = typed(`${tmp}.get(${i}usize).cloned().unwrap_or(Value::Null)`, 'Value');
-            lines.push(`${pad}let mut ${rn}: ${rustTyToSyntax(ty)} = ${coerce(elemVal, ty)};`);
+            bind(t.name, elemVal, irTypeToRustTy(t.type));
         }
         return;
     }
@@ -565,7 +690,7 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
     if (target.kind === 'varRef') {
         const rn = rustIdent(target.name);
         const ty = lookupVarTy(ctx, target.name);
-        const rhs = isNullLit(value) ? defaultInitForTy(ty) : coerce(printExpr(ctx, value), ty);
+        const rhs = isNullLit(value) ? defaultInitForTy(ty) : localWrite(printExpr(ctx, value), ty);
         lines.push(`${pad}${rn} = ${rhs};`);
         return;
     }

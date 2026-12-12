@@ -1,4 +1,4 @@
-// Exact Rust runtime contracts from rust/ccxt-common/src/{exchange,exchange_stubs,exchange_generated,types}.rs.
+// Rust contracts from rust/ccxt-common/src/{exchange,exchange_stubs,exchange_generated,prediction_exchange_generated,types}.rs.
 
 import { isNullableType, unwrapNullable, type IRMethod, type IRParam, type IRType } from '../../types.js';
 import { coerce, irTypeToRustTy, rustIdent, rustMethodIdent, rustTyToSyntax, typed, type RustTy } from './types.js';
@@ -7,116 +7,164 @@ import { coerce, irTypeToRustTy, rustIdent, rustMethodIdent, rustTyToSyntax, typ
 // Typed unified methods & Rust Result<T> return mapping
 // ---------------------------------------------------------------------------
 
-export const TYPED_UNIFIED_METHODS = new Set<string>([
-    'loadMarkets', 'market', 'setSandboxMode',
-    'fetchTime', 'fetchStatus', 'fetchMarkets', 'fetchCurrencies',
-    'fetchTicker', 'fetchTickers', 'fetchBidsAsks', 'fetchLastPrices',
-    'fetchOrderBook', 'fetchOrderBooks', 'fetchL2OrderBook',
-    'fetchTrades', 'fetchOHLCV', 'fetchOHLCVs',
-    'fetchBalance', 'fetchFreeBalance', 'fetchUsedBalance', 'fetchTotalBalance',
-    'fetchOrder', 'fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders',
-    'fetchCanceledOrders', 'fetchCanceledAndClosedOrders', 'fetchMyTrades',
-    'fetchOrderTrades', 'fetchOpenOrder', 'fetchClosedOrder',
-    'createOrder', 'createOrders', 'editOrder', 'editOrders',
-    'cancelOrder', 'cancelOrders', 'cancelAllOrders', 'cancelAllOrdersAfter',
-    'fetchPositions', 'fetchPosition', 'fetchPositionHistory', 'fetchPositionsHistory',
-    'fetchPositionsRisk', 'fetchPositionsADLRank', 'fetchPositionADLRank',
-    'closePosition', 'closeAllPositions',
-    'fetchFundingRate', 'fetchFundingRates', 'fetchFundingRateHistory',
-    'fetchFundingHistory', 'fetchFundingIntervals',
-    'fetchLeverage', 'fetchLeverages', 'setLeverage',
-    'fetchLeverageTiers', 'fetchMarketLeverageTiers',
-    'setMarginMode', 'setPositionMode', 'fetchMarginMode', 'fetchMarginModes',
-    'addMargin', 'reduceMargin', 'setMargin', 'fetchMarginAdjustmentHistory',
-    'fetchOpenInterest', 'fetchOpenInterests', 'fetchOpenInterestHistory',
-    'fetchMarkPrice', 'fetchMarkPrices', 'fetchMarkOHLCV', 'fetchIndexOHLCV', 'fetchPremiumIndexOHLCV',
-    'fetchLiquidations', 'fetchMyLiquidations',
-    'fetchLedger', 'fetchLedgerEntry',
-    'fetchDeposits', 'fetchWithdrawals', 'fetchDepositsWithdrawals', 'fetchTransactions',
-    'fetchDeposit', 'fetchWithdrawal', 'fetchDepositAddress', 'fetchDepositAddresses',
-    'fetchDepositAddressesByNetwork', 'createDepositAddress',
-    'transfer', 'fetchTransfers', 'fetchTransfer', 'withdraw',
-    'fetchTradingFee', 'fetchTradingFees', 'fetchTransactionFee', 'fetchTransactionFees',
-    'fetchDepositWithdrawFee', 'fetchDepositWithdrawFees', 'fetchTradingLimits',
-    'fetchAccounts', 'fetchAccount', 'fetchCrossBorrowRates', 'fetchIsolatedBorrowRates',
-    'fetchBorrowInterest', 'fetchBorrowRateHistories', 'fetchBorrowRateHistory',
-    'fetchLongShortRatio', 'fetchLongShortRatioHistory',
-    'borrowCrossMargin', 'repayCrossMargin', 'borrowIsolatedMargin', 'repayIsolatedMargin',
-    'borrowMargin', 'repayMargin',
-    'fetchConvertCurrencies', 'fetchConvertQuote', 'createConvertTrade',
-    'fetchConvertTrade', 'fetchConvertTradeHistory',
-    'enableDemoTrading',
-    'watchTicker', 'watchTickers', 'unWatchTicker', 'unWatchTickers',
-    'watchBidsAsks', 'unWatchBidsAsks',
-    'watchOrderBook', 'watchOrderBookForSymbols', 'unWatchOrderBook', 'unWatchOrderBookForSymbols',
-    'watchTrades', 'watchTradesForSymbols', 'unWatchTrades', 'unWatchTradesForSymbols',
-    'watchOHLCV', 'watchOHLCVForSymbols', 'unWatchOHLCV', 'unWatchOHLCVForSymbols',
-    'watchBalance', 'unWatchBalance',
-    'watchOrders', 'watchOrdersForSymbols', 'unWatchOrders', 'unWatchOrdersForSymbols',
-    'watchMyTrades', 'watchMyTradesForSymbols', 'unWatchMyTrades', 'unWatchMyTradesForSymbols',
-    'watchPositions', 'watchPositionForSymbols', 'watchPosition', 'unWatchPositions',
-    'watchLiquidations', 'watchLiquidationsForSymbols', 'watchMyLiquidations', 'watchMyLiquidationsForSymbols',
-    'watchFundingRate', 'watchFundingRates', 'watchFundingRatesForSymbols', 'unWatchFundingRate',
-    'watchMarkPrice', 'watchMarkPrices',
+// Group by the *Rust* contract: some TS overrides omit the annotation or
+// declare a different result (e.g. setLeverage, fetchStatus, fetchMarketsWs).
+// Only the public methods belong here, not the Rust-only _non_virtual shims.
+const UNIFIED_METHODS_BY_RESULT: Record<string, string[]> = {
+    void: ['setSandboxMode', 'enableDemoTrading'],
+    Int: ['fetchTime'],
+    Str: ['fetchOrderStatus'],
+    Dict: ['fetchTradingLimits', 'setLeverage', 'setPositionMode', 'setMarginMode', 'fetchTransactionFees', 'cancelAllOrdersAfter'],
+    any: [
+        'unWatchOrders', 'unWatchTrades', 'unWatchTradesForSymbols', 'unWatchOHLCV', 'unWatchOHLCVForSymbols',
+        'unWatchOrderBook', 'unWatchOrderBookForSymbols', 'unWatchPositions', 'unWatchTicker', 'unWatchTickers',
+        'unWatchMarkPrice', 'unWatchMarkPrices', 'unWatchFundingRate', 'unWatchFundingRates', 'unWatchMyTrades', 'unWatchBidsAsks',
+    ],
+    Status: ['fetchStatus'],
+    Markets: ['loadMarkets'],
+    Market: ['market'],
+    'Market[]': ['fetchMarkets', 'fetchMarketsWs'],
+    Currencies: ['fetchCurrencies', 'fetchCurrenciesWs', 'fetchConvertCurrencies'],
+    Ticker: ['fetchTicker', 'fetchTickerWs', 'fetchMarkPrice', 'watchTicker', 'watchMarkPrice'],
+    Tickers: [
+        'fetchTickers', 'fetchTickersWs', 'fetchSpotTickers', 'fetchContractTickers', 'fetchBidsAsks', 'fetchMarkPrices',
+        'watchTickers', 'watchBidsAsks', 'watchMarkPrices',
+    ],
+    LastPrices: ['fetchLastPrices'],
+    OrderBook: ['fetchOrderBook', 'fetchOrderBookWs', 'watchOrderBook', 'watchOrderBookForSymbols'],
+    OrderBooks: ['fetchOrderBooks'],
+    OrderBookL3: ['fetchL3OrderBook'],
+    'Trade[]': [
+        'fetchTrades', 'fetchTradesWs', 'fetchMyTrades', 'fetchMyTradesWs', 'fetchOrderTrades',
+        'watchTrades', 'watchTradesForSymbols', 'watchMyTrades', 'watchMyTradesForSymbols',
+    ],
+    'OHLCV[]': [
+        'fetchOHLCV', 'fetchSpotOHLCV', 'fetchContractOHLCV', 'fetchOHLCVWs', 'watchOHLCV',
+        'fetchMarkOHLCV', 'fetchIndexOHLCV', 'fetchPremiumIndexOHLCV',
+    ],
+    OHLCVsBySymbol: ['watchOHLCVForSymbols'],
+    Balances: ['fetchBalance', 'fetchBalanceWs', 'watchBalance', 'fetchPartialBalance', 'fetchFreeBalance', 'fetchUsedBalance', 'fetchTotalBalance'],
+    Order: [
+        'fetchOrder', 'fetchOpenOrder', 'fetchClosedOrder', 'fetchOrderWithClientOrderId', 'fetchUnifiedOrder',
+        'createOrder', 'createTwapOrder', 'createLimitOrder', 'createLimitBuyOrder', 'createLimitSellOrder',
+        'createMarketOrder', 'createMarketBuyOrder', 'createMarketSellOrder',
+        'createMarketOrderWithCost', 'createMarketBuyOrderWithCost', 'createMarketSellOrderWithCost',
+        'createPostOnlyOrder', 'createReduceOnlyOrder', 'createStopOrder', 'createStopLimitOrder', 'createStopMarketOrder',
+        'createTriggerOrder', 'createStopLossOrder', 'createTakeProfitOrder', 'createOrderWithTakeProfitAndStopLoss',
+        'createTrailingAmountOrder', 'createTrailingPercentOrder', 'closePosition',
+        'editOrder', 'editLimitOrder', 'editLimitBuyOrder', 'editLimitSellOrder', 'editOrderWithClientOrderId',
+        'cancelOrder', 'cancelSpotOrder', 'cancelContractOrder', 'cancelOrderWithClientOrderId', 'cancelUnifiedOrder',
+        'fetchOrderWs', 'editOrderWs', 'cancelOrderWs', 'createOrderWs', 'createLimitOrderWs',
+        'createLimitBuyOrderWs', 'createLimitSellOrderWs', 'createMarketOrderWs', 'createMarketOrderWithCostWs',
+        'createMarketBuyOrderWs', 'createMarketSellOrderWs', 'createPostOnlyOrderWs', 'createReduceOnlyOrderWs',
+        'createStopOrderWs', 'createStopLimitOrderWs', 'createStopMarketOrderWs', 'createTriggerOrderWs',
+        'createStopLossOrderWs', 'createTakeProfitOrderWs', 'createOrderWithTakeProfitAndStopLossWs',
+        'createTrailingAmountOrderWs', 'createTrailingPercentOrderWs',
+    ],
+    'Order[]': [
+        'fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders', 'fetchCanceledOrders', 'fetchCanceledAndClosedOrders',
+        'createOrders', 'createSpotOrders', 'createContractOrders', 'editOrders', 'cancelOrders', 'cancelOrdersForSymbols',
+        'cancelOrdersWithClientOrderIds', 'cancelAllOrders', 'cancelAllSpotOrders', 'cancelAllContractOrders',
+        'watchOrders', 'watchOrdersForSymbols', 'createOrdersWs', 'cancelOrdersWs', 'cancelAllOrdersWs',
+        'fetchOrdersWs', 'fetchOpenOrdersWs', 'fetchClosedOrdersWs', 'fetchOrdersByStatusWs',
+    ],
+    Position: ['fetchPosition', 'watchPosition'],
+    'Position[]': [
+        'fetchPositions', 'fetchPositionHistory', 'fetchPositionsHistory', 'fetchPositionsRisk', 'closeAllPositions',
+        'fetchPositionsForSymbol', 'fetchPositionsForSymbolWs', 'fetchPositionWs', 'fetchPositionsWs', 'watchPositions', 'watchPositionForSymbols',
+    ],
+    PositionModeInfo: ['fetchPositionMode'],
+    ADL: ['fetchADLRank', 'fetchPositionADLRank'],
+    'ADL[]': ['fetchPositionsADLRank'],
+    FundingRate: ['fetchFundingRate', 'fetchFundingInterval', 'watchFundingRate'],
+    FundingRates: ['fetchFundingRates', 'fetchFundingIntervals', 'watchFundingRates', 'watchFundingRatesForSymbols'],
+    'FundingRateHistory[]': ['fetchFundingRateHistory'],
+    'FundingHistory[]': ['fetchFundingHistory'],
+    Leverage: ['fetchLeverage'],
+    Leverages: ['fetchLeverages'],
+    LeverageTiers: ['fetchLeverageTiers'],
+    'LeverageTier[]': ['fetchMarketLeverageTiers'],
+    MarginMode: ['fetchMarginMode'],
+    MarginModes: ['fetchMarginModes'],
+    MarginModification: ['addMargin', 'reduceMargin', 'setMargin'],
+    'MarginModification[]': ['fetchMarginAdjustmentHistory'],
+    OpenInterest: ['fetchOpenInterest'],
+    OpenInterests: ['fetchOpenInterests'],
+    'OpenInterest[]': ['fetchOpenInterestHistory'],
+    'Liquidation[]': [
+        'fetchLiquidations', 'fetchMyLiquidations', 'watchLiquidations', 'watchLiquidationsForSymbols',
+        'watchMyLiquidations', 'watchMyLiquidationsForSymbols',
+    ],
+    Greeks: ['fetchGreeks'],
+    AllGreeks: ['fetchAllGreeks'],
+    OptionContract: ['fetchOption'],
+    OptionChain: ['fetchOptionChain'],
+    'Account[]': ['fetchAccounts'],
+    'LedgerEntry[]': ['fetchLedger'],
+    LedgerEntry: ['fetchLedgerEntry'],
+    Transaction: ['fetchDeposit', 'fetchWithdrawal', 'withdraw', 'withdrawWs'],
+    'Transaction[]': ['fetchDeposits', 'fetchWithdrawals', 'fetchDepositsWithdrawals', 'fetchTransactions', 'fetchDepositsWs', 'fetchWithdrawalsWs'],
+    DepositAddress: ['fetchDepositAddress', 'createDepositAddress', 'fetchContractDepositAddress'],
+    'DepositAddress[]': ['fetchDepositAddresses'],
+    DepositAddresses: ['fetchDepositAddressesByNetwork'],
+    Transfer: ['transfer', 'fetchTransfer'],
+    'Transfer[]': ['fetchTransfers'],
+    TradingFee: ['fetchTradingFee'],
+    TradingFees: ['fetchTradingFees', 'fetchTradingFeesWs'],
+    DepositWithdrawFee: ['fetchDepositWithdrawFee'],
+    DepositWithdrawFees: ['fetchDepositWithdrawFees'],
+    BorrowRate: ['fetchCrossBorrowRate'],
+    CrossBorrowRates: ['fetchCrossBorrowRates'],
+    IsolatedBorrowRate: ['fetchIsolatedBorrowRate'],
+    IsolatedBorrowRates: ['fetchIsolatedBorrowRates'],
+    'BorrowInterest[]': ['fetchBorrowInterest'],
+    LongShortRatio: ['fetchLongShortRatio'],
+    'LongShortRatio[]': ['fetchLongShortRatioHistory'],
+    MarginLoan: ['borrowCrossMargin', 'repayCrossMargin', 'borrowIsolatedMargin', 'repayIsolatedMargin', 'borrowMargin', 'repayMargin'],
+    Conversion: ['fetchConvertQuote', 'createConvertTrade', 'fetchConvertTrade'],
+    'Conversion[]': ['fetchConvertTradeHistory'],
+    PredictionEvent: ['fetchEvent'],
+    'PredictionEvent[]': ['fetchEvents'],
+    'PredictionSettlement[]': ['fetchSettlements'],
+};
+
+const unifiedResults = new Map<string, string>();
+const resultRecords = new Set<string>(['Currency']);
+for (const [result, methods] of Object.entries(UNIFIED_METHODS_BY_RESULT)) {
+    for (const method of methods) unifiedResults.set(method, result);
+    if (!['void', 'Int', 'Str', 'Dict', 'any'].includes(result)) {
+        resultRecords.add(result.endsWith('[]') ? result.slice(0, -2) : result);
+    }
+}
+export const TYPED_UNIFIED_METHODS = new Set(unifiedResults.keys());
+
+// Prediction orders, positions, ticks and trades use the ordinary Rust records.
+const RESULT_ALIASES = new Map<string, string>([
+    ['MarketInterface', 'Market'], ['Dictionary<Market>', 'Markets'], ['Balance', 'Balances'],
+    ['Dictionary<Dictionary<OHLCV[]>>', 'OHLCVsBySymbol'], ['TransferEntry', 'Transfer'],
+    ['TradingFeeInterface', 'TradingFee'], ['CrossBorrowRate', 'BorrowRate'], ['Option', 'OptionContract'],
+    ['PredictionTicker', 'Ticker'], ['PredictionTickers', 'Tickers'], ['PredictionOrderBook', 'OrderBook'],
+    ['PredictionTrade', 'Trade'], ['PredictionOrder', 'Order'], ['PredictionPosition', 'Position'],
+    ['PredictionTradingFee', 'TradingFee'], ['PredictionOpenInterest', 'OpenInterest'],
 ]);
 
-export function tsReturnToRustResultType(rawRet: string | undefined, irType: IRType): string {
+export function tsReturnToRustResultType(rawRet: string | undefined, irType: IRType, methodName?: string): string {
     const t = irType.kind === 'promise' ? irType.inner : irType;
-    const raw = (rawRet ?? '').replace(/^Promise<(.+)>$/, '$1').trim();
+    const annotation = (rawRet ?? '').trim();
+    const raw = unifiedResults.get(methodName ?? '') ?? (annotation.startsWith('Promise<') && annotation.endsWith('>')
+        ? annotation.slice('Promise<'.length, -1).trim() : annotation);
     switch (raw) {
-    case 'Market[]': return 'Vec<crate::types::Market>';
-    case 'Market': return 'crate::types::Market';
-    case 'Markets': return 'crate::types::Markets';
-    case 'Currency': return 'crate::types::Currency';
-    case 'Currencies': return 'crate::types::Currencies';
-    case 'Ticker': return 'crate::types::Ticker';
-    case 'Tickers': return 'crate::types::Tickers';
-    case 'OrderBook': return 'crate::types::OrderBook';
-    case 'OrderBooks': return 'crate::types::OrderBooks';
-    case 'Trade': return 'crate::types::Trade';
-    case 'Trade[]': return 'Vec<crate::types::Trade>';
-    case 'OHLCV': return 'crate::types::OHLCV';
-    case 'OHLCV[]': return 'Vec<crate::types::OHLCV>';
-    case 'Balances': return 'crate::types::Balances';
-    case 'Order': return 'crate::types::Order';
-    case 'Order[]': return 'Vec<crate::types::Order>';
-    case 'Position': return 'crate::types::Position';
-    case 'Position[]': return 'Vec<crate::types::Position>';
-    case 'FundingRate': return 'crate::types::FundingRate';
-    case 'FundingRates': return 'crate::types::FundingRates';
-    case 'FundingRateHistory': return 'crate::types::FundingRateHistory';
-    case 'FundingRateHistory[]': return 'Vec<crate::types::FundingRateHistory>';
-    case 'FundingHistory': return 'crate::types::FundingHistory';
-    case 'FundingHistory[]': return 'Vec<crate::types::FundingHistory>';
-    case 'Transaction': return 'crate::types::Transaction';
-    case 'Transaction[]': return 'Vec<crate::types::Transaction>';
-    case 'TransferEntry': return 'crate::types::Transfer';
-    case 'TransferEntry[]': return 'Vec<crate::types::Transfer>';
-    case 'LedgerEntry': return 'crate::types::LedgerEntry';
-    case 'LedgerEntry[]': return 'Vec<crate::types::LedgerEntry>';
-    case 'Account': return 'crate::types::Account';
-    case 'Account[]': return 'Vec<crate::types::Account>';
-    case 'DepositAddress': return 'crate::types::DepositAddress';
-    case 'DepositAddress[]': return 'Vec<crate::types::DepositAddress>';
-    case 'TradingFeeInterface': return 'crate::types::TradingFee';
-    case 'TradingFees': return 'crate::types::TradingFees';
-    case 'MarginModification': return 'crate::types::MarginModification';
-    case 'LeverageTiers': return 'crate::types::LeverageTiers';
-    case 'LeverageTier[]': return 'Vec<crate::types::LeverageTier>';
-    case 'OpenInterest': return 'crate::types::OpenInterest';
-    case 'OpenInterests': return 'crate::types::OpenInterests';
-    case 'Conversion': return 'crate::types::Conversion';
-    case 'Conversion[]': return 'Vec<crate::types::Conversion>';
-    case 'ADL': return 'crate::types::ADL';
-    case 'ADL[]': return 'Vec<crate::types::ADL>';
     case 'Int': return 'Option<i64>';
     case 'Str': return 'Option<String>';
     case 'Dict': case '{}': return 'Option<crate::value::Dict>';
     case 'void': case 'undefined': return '()';
     case 'any': case 'unknown': return 'crate::Value';
-    default:
-        break;
     }
+    const array = raw.endsWith('[]') || (!raw && t.kind === 'array');
+    const elem = t.kind === 'array' ? t.elem : t;
+    const name = raw ? (array ? raw.slice(0, -2) : raw) : (elem.kind === 'struct' ? elem.name : '');
+    const record = RESULT_ALIASES.get(name) ?? name;
+    if (resultRecords.has(record)) return array ? `Vec<crate::types::${record}>` : `crate::types::${record}`;
     if (t.kind === 'void') return '()';
     if (t.kind === 'dict') return 'Option<crate::value::Dict>';
     if (t.kind === 'nullable' && t.inner.kind === 'int') return 'Option<i64>';
@@ -138,6 +186,8 @@ export interface TypedParamSpec {
     prologueBind: string | null;
     /** Expression extracting the typed Rust parameter from `args: &[crate::Value]` at `idx` (zero closures). */
     fromDynArg: (idx: number) => string;
+    /** Convert a Value expression at a direct call site for structured unified parameters. */
+    fromValue?: (value: string) => string;
 }
 
 export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec {
@@ -154,10 +204,39 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
         };
     }
     const hasDefault = p.defaultValue !== undefined || p.isOptional;
-    const nullable = isNullableType(p.type) || hasDefault || raw === 'Str' || raw === 'Int' || raw === 'Num' || raw === 'Strings' || raw === 'Bool' || raw === 'NullableDict';
+    // The required `market(symbol: Str)` and `loadMarkets(reload = false)`
+    // use &str and bool respectively, not the nullable TS signature.
+    const required = (p.name === 'symbol' && raw === 'Str' && !hasDefault) || p.name === 'reload';
+    const nullable = !required && (isNullableType(p.type) || hasDefault || raw === 'Str' || raw === 'Int' || raw === 'Num' || raw === 'Strings' || raw === 'Bool' || raw === 'NullableDict');
     const inner = unwrapNullable(p.type);
 
-    if (raw === 'Strings' || (inner.kind === 'array' && unwrapNullable(inner.elem).kind === 'string')) {
+    if (raw === 'string[][]') {
+        const fromValue = (value: string): string => `(${value}).as_array().into_iter().flatten().map(crate::Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>()`;
+        return {
+            rustName,
+            rustSigType: 'Vec<Vec<String>>',
+            bodyTy: 'List',
+            prologueBind: `let mut ${rustName}: crate::value::List = std::sync::Arc::new(${rustName}.into_iter().map(Some).map(Value::from).collect());`,
+            fromDynArg: (idx) => fromValue(`args.get(${idx}).unwrap_or(&crate::Value::Null)`),
+            fromValue,
+        };
+    }
+    if (raw === 'OrderRequest[]' || raw === 'PredictionOrderRequest[]' || raw === 'CancellationRequest[]' || raw === 'Order') {
+        const item = raw === 'CancellationRequest[]' ? 'CancellationRequest' : 'OrderRequest';
+        const rustSigType = raw === 'Order' ? 'crate::types::Order' : `Vec<crate::types::${item}>`;
+        const fromValue = (value: string): string => `<${rustSigType} as crate::types::FromRaw>::from_raw(${value})`;
+        return {
+            rustName,
+            rustSigType,
+            bodyTy: raw === 'Order' ? 'Value' : 'List',
+            prologueBind: raw === 'Order'
+                ? `let mut ${rustName} = ${rustName}.raw;`
+                : `let mut ${rustName}: crate::value::List = std::sync::Arc::new(${rustName}.into_iter().map(crate::types::IntoRaw::into_raw).collect());`,
+            fromDynArg: (idx) => fromValue(`args.get(${idx}).cloned().unwrap_or_default()`),
+            fromValue,
+        };
+    }
+    if (raw === 'Strings' || raw === 'string[]' || (inner.kind === 'array' && unwrapNullable(inner.elem).kind === 'string')) {
         if (nullable) {
             return {
                 rustName,
@@ -211,7 +290,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_f64).unwrap_or(0.0)`,
         };
     }
-    if (raw === 'Bool' || raw === 'boolean' || inner.kind === 'bool') {
+    if (raw === 'Bool' || raw === 'boolean' || inner.kind === 'bool' || p.name === 'reload') {
         if (nullable) {
             return {
                 rustName,
@@ -300,7 +379,9 @@ export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; 
         }
         return ty;
     });
-    const retTy = irTypeToRustTy(returnType, rawReturnTypeName);
+    // Prediction venues annotate this override Promise<any>, but the base
+    // and its super shim both return the optional market, not a Result.
+    const retTy = methodName === 'fetchOutcome' ? 'OptMarket' : irTypeToRustTy(returnType, rawReturnTypeName);
     return { paramTys, retTy };
 }
 
@@ -387,6 +468,11 @@ export const EXCHANGE_FIELDS: Record<string, { rustField: string; kind: Exchange
     exceptions: { rustField: 'exceptions', kind: 'value' },
     markets: { rustField: 'markets', kind: 'opt_dict' },
     markets_by_id: { rustField: 'markets_by_id', kind: 'opt_dict' },
+    // PredictionExchange embeds Exchange; these fields belong to the outer struct.
+    outcomes: { rustField: 'exchange.outcomes', kind: 'opt_dict' },
+    outcomes_by_id: { rustField: 'exchange.outcomes_by_id', kind: 'value' },
+    events: { rustField: 'exchange.events', kind: 'value' },
+    events_by_slug: { rustField: 'exchange.events_by_slug', kind: 'value' },
     currencies: { rustField: 'currencies', kind: 'dict' },
     currencies_by_id: { rustField: 'currencies_by_id', kind: 'opt_dict' },
     symbols: { rustField: 'symbols', kind: 'list' },
@@ -491,6 +577,19 @@ const wrapOptBool = (call: string, retTy: RustTy): string => coerce(typed(call, 
 
 const hashMapToDict = (n: string): string => `std::sync::Arc::new((${n}).clone())`;
 const optHashMapToOptDict = (n: string): string => `(if let Some(__h) = ${n} { Some(std::sync::Arc::new(__h.clone())) } else { None })`;
+
+function predictionParserSlot(rustName: string, arg: string): DerivedSlotSpec {
+    return {
+        rustName, mutSelf: false,
+        paramsSig: `${arg}: Option<&crate::value::Dict>, market: Option<&crate::types::Market>`,
+        retType: 'Option<crate::value::Dict>',
+        traitArgs: [
+            { code: `${arg}.cloned()`, ty: 'OptDict' },
+            { code: 'market', ty: 'OptMarketRef' },
+        ],
+        wrapReturn: wrapOptDict,
+    };
+}
 
 export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
     parse_ticker: {
@@ -829,6 +928,25 @@ export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
         ],
         wrapReturn: wrapOptDict,
     },
+    create_expired_option_market: {
+        rustName: 'create_expired_option_market', mutSelf: false,
+        paramsSig: 'symbol: Value',
+        retType: 'Value',
+        traitArgs: [{ code: 'symbol', ty: 'Value' }],
+        wrapReturn: wrapVal,
+    },
+    market: {
+        rustName: 'market', mutSelf: false,
+        paramsSig: 'symbol: &str',
+        retType: 'crate::Result<crate::types::Market>',
+        traitArgs: [{ code: 'symbol', ty: 'StrRef' }],
+        wrapReturn: (c) => c,
+    },
+    parse_prediction_trade: predictionParserSlot('parse_prediction_trade', 'trade'),
+    parse_prediction_order: predictionParserSlot('parse_prediction_order', 'order'),
+    parse_prediction_position: predictionParserSlot('parse_prediction_position', 'position'),
+    parse_prediction_ticker: predictionParserSlot('parse_prediction_ticker', 'ticker'),
+    parse_prediction_open_interest: predictionParserSlot('parse_prediction_open_interest', 'interest'),
     nonce: {
         rustName: 'nonce', mutSelf: false,
         paramsSig: '',
@@ -933,6 +1051,11 @@ export const BASE_MUT_SELF_METHODS = new Set<string>([
     'loadTradingLimits', 'parseCurrencies', 'parseCurrency', 'request', 'safeDeterministicCall',
     'setMarkets', 'setMarketsFromExchange', 'setSandboxMode', 'sign', 'signIn',
     'unWatch', 'watch', 'watchMultiple',
+    'fetchRestOrderBookSafe', 'fetchWebEndpoint', 'fetchL2OrderBook', 'fetchTransactionFee',
+    'isUTAEnabled', 'loadMarketsAndSignIn', 'setValidateServerSsl',
+    'applyEventFetchParams', 'setEvents', 'loadEventsHelper', 'loadEvents', 'indexMarketOutcomes', 'populateOutcomes',
+    'indexEventOutcomes', 'loadOutcomes', 'fetchOutcomes', 'loadOutcome', 'fetchOutcome',
+    'ethRpc', 'sendEvmTransaction', 'waitForTransactionReceipt',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -964,6 +1087,8 @@ export type BaseArgKind =
     | 'opt_f64'       // Option<f64>
     | 'dict'          // crate::value::Dict
     | 'opt_dict'      // Option<&crate::value::Dict>
+    | 'ref_map'       // &indexmap::IndexMap<String, Value>
+    | 'opt_ref_map'   // Option<&indexmap::IndexMap<String, Value>>
     | 'list'          // crate::value::List
     | 'opt_vec_val'   // Option<&Vec<Value>>
     | 'ref_slice'     // &[Value]
@@ -975,11 +1100,31 @@ export interface BaseCallSpec {
     fixedArgs: BaseArgKind[];
     restKind?: 'slice_val' | 'slice_ref_val';
     isAsync?: boolean;
-    /** Exact RustTy returned by the Rust base function. */
+    /** RustTy of the call expression after any result adaptation. */
     retTy: RustTy;
+    /** Adapt a native result not represented in RustTy to the indicated type. */
+    wrapResult?: (call: string) => string;
     /** If true, the Rust method returns `crate::Result<T>` and needs unwrap/panic on Err. */
     unwrapResult?: boolean;
 }
+
+// Nonvirtual base methods exposed by ExchangeRuntime and PredictionRuntime.
+export const SUPER_CALL_SPECS: Record<string, BaseCallSpec> = {
+    describe: { fixedArgs: [], retTy: 'Dict' },
+    setSandboxMode: { fixedArgs: ['bool'], retTy: 'Void' },
+    safeMarket: { fixedArgs: ['opt_str', 'opt_market', 'val', 'val'], retTy: 'Market' },
+    handleMarketTypeAndParams: { fixedArgs: ['val', 'opt_market', 'val', 'val'], retTy: 'TupleValDict' },
+    market: { fixedArgs: ['val'], retTy: 'Value' },
+    handleMarginModeAndParams: { fixedArgs: ['val', 'val', 'val'], retTy: 'TupleValDict' },
+    safeCurrencyCode: { fixedArgs: ['opt_str', 'opt_currency'], retTy: 'OptString' },
+    setMarkets: { fixedArgs: ['val', 'val'], retTy: 'Value' },
+    networkIdToCode: { fixedArgs: ['opt_str', 'opt_str'], retTy: 'OptString' },
+    networkCodeToId: { fixedArgs: ['opt_str', 'opt_str'], retTy: 'Value' },
+    fetchDepositAddress: { fixedArgs: ['val', 'val'], isAsync: true, retTy: 'Value' },
+    loadMarkets: { fixedArgs: ['val', 'val'], isAsync: true, retTy: 'Value' },
+    fetchOutcome: { fixedArgs: ['val'], isAsync: true, retTy: 'OptMarket' },
+    fetchOHLCV: { fixedArgs: ['val', 'val', 'val', 'val', 'val'], isAsync: true, retTy: 'Value' },
+};
 
 export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     // ---- safe structured helpers ----
@@ -996,29 +1141,52 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     safePosition: { fixedArgs: ['dict'], retTy: 'Dict' },
     safeOpenInterest: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
     safeLedgerEntry: { fixedArgs: ['key_read', 'opt_currency'], retTy: 'Dict' },
+    safeLiquidation: { fixedArgs: ['dict'], restKind: 'slice_val', retTy: 'Dict' },
+    safeStringList: { fixedArgs: ['key_read', 'val'], retTy: 'OptList' },
+    safeNetwork: { fixedArgs: ['val'], retTy: 'Value' },
+    calculateFee: { fixedArgs: ['str', 'val', 'str', 'f64', 'f64'], restKind: 'slice_val', retTy: 'Value' },
+    createSafeDictionary: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    mergeBalanceAccount: { fixedArgs: ['dict', 'val', 'val'], retTy: 'Dict' },
+    assignDefaultDepositWithdrawFees: { fixedArgs: ['dict'], restKind: 'slice_val', retTy: 'Dict' },
+    depositWithdrawFee: { fixedArgs: ['val'], retTy: 'Value' },
     account: { fixedArgs: [], retTy: 'Dict' },
 
     // ---- container / collection helpers ----
     omitZero: { fixedArgs: ['val'], retTy: 'OptString' },
     keysort: { rustName: 'keysort_t', fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Dict' },
     inArray: { fixedArgs: ['in_array_needle', 'container_arg'], retTy: 'bool' },
+    isEmpty: { fixedArgs: ['container_arg'], retTy: 'Value' },
+    isEmptyString: { fixedArgs: ['ref_val'], retTy: 'Value' },
+    getListFromArrayIndex: { fixedArgs: ['rows', 'val'], retTy: 'List' },
+    getListFromObjectValues: { fixedArgs: ['rows', 'val'], retTy: 'List' },
+    removeKeysFromDict: { fixedArgs: ['val', 'val'], retTy: 'Dict' },
+    addKeyInArrayItems: { fixedArgs: ['val', 'val'], retTy: 'List' },
+    sort: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
     indexBy: { fixedArgs: ['rows', 'val'], retTy: 'Dict' },
     groupBy: { fixedArgs: ['rows', 'val'], restKind: 'slice_val', retTy: 'Dict' },
     sortBy: { rustName: 'sort_by_t', fixedArgs: ['rows', 'val'], restKind: 'slice_val', retTy: 'List' },
     sortBy2: { fixedArgs: ['rows', 'val', 'val'], restKind: 'slice_val', retTy: 'List' },
     filterBy: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', retTy: 'List' },
+    filterByLimit: { fixedArgs: ['list'], restKind: 'slice_val', retTy: 'List' },
     filterBySymbol: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
     filterBySinceLimit: { fixedArgs: ['rows', 'opt_i64', 'opt_i64'], restKind: 'slice_val', retTy: 'List' },
     filterBySymbolSinceLimit: { fixedArgs: ['rows', 'opt_str', 'opt_i64', 'opt_i64'], restKind: 'slice_val', retTy: 'List' },
+    filterBySymbolsSinceLimit: { fixedArgs: ['rows', 'into_val', 'opt_i64', 'opt_i64'], restKind: 'slice_val', retTy: 'List' },
     filterByCurrencySinceLimit: { fixedArgs: ['rows', 'opt_str', 'opt_i64', 'opt_i64'], restKind: 'slice_val', retTy: 'List' },
     filterByValueSinceLimit: { fixedArgs: ['rows', 'val', 'opt_str', 'opt_i64', 'opt_i64'], restKind: 'slice_val', retTy: 'List' },
     filterByArray: { fixedArgs: ['rows', 'val', 'into_val'], restKind: 'slice_val', retTy: 'Value' },
+    filterByArrayList: { fixedArgs: ['rows', 'val', 'into_val'], retTy: 'List' },
+    filterByArrayDict: { fixedArgs: ['rows', 'val', 'into_val'], retTy: 'Dict' },
+    filterOutByArray: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
+    filterByArrayTickers: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     filterByArrayPositions: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     filterByArrayADLRanks: { rustName: 'filter_by_array_adl_ranks', fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     arrayConcat: { rustName: 'array_concat_t', fixedArgs: ['into_val', 'into_val'], retTy: 'List' },
+    arraysConcat: { fixedArgs: ['val'], retTy: 'List' },
     arraySlice: { fixedArgs: ['rows', 'val'], restKind: 'slice_val', retTy: 'List' },
     toArray: { rustName: 'to_array_t', fixedArgs: ['into_val'], retTy: 'List' },
     unique: { fixedArgs: ['val'], retTy: 'Value' },
+    // Exchange::sum has no fixed operand, even for one or two TS arguments.
     sum: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
 
     // ---- numbers / dates / precision / encoding / crypto ----
@@ -1027,6 +1195,11 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parseToNumeric: { fixedArgs: ['scalar'], retTy: 'Value' },
     numberToString: { fixedArgs: ['scalar'], retTy: 'OptString' },
     parsePrecision: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    precisionFromString: { fixedArgs: ['val'], retTy: 'i64' },
+    integerPrecisionToAmount: { fixedArgs: ['val'], retTy: 'Value' },
+    feeToPrecision: { fixedArgs: ['opt_str', 'val'], retTy: 'OptString' },
+    convertToBigInt: { fixedArgs: ['val'], retTy: 'Value' },
+    intToBase16: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'String' },
     parseTimeframe: { fixedArgs: ['scalar'], retTy: 'i64' },
     findTimeframe: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'OptString' },
     decimalToPrecision: { fixedArgs: ['scalar', 'val', 'val'], restKind: 'slice_val', retTy: 'Value' },
@@ -1035,23 +1208,36 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     costToPrecision: { fixedArgs: ['opt_str', 'scalar'], retTy: 'OptString' },
     currencyToPrecision: { fixedArgs: ['opt_str', 'val'], restKind: 'slice_val', retTy: 'OptString' },
     parse8601: { fixedArgs: ['scalar'], retTy: 'OptI64' },
+    parseDate: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    convertExpireDate: { fixedArgs: ['opt_str'], retTy: 'Value' },
+    convertMarketIdExpireDate: { fixedArgs: ['opt_str'], retTy: 'Value' },
+    convertExpireDateToMarketIdDate: { fixedArgs: ['opt_str'], retTy: 'Value' },
     iso8601: { fixedArgs: ['scalar'], retTy: 'Value' },
     ymd: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
     ymdhms: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    yymmdd: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    yyyymmdd: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
     milliseconds: { fixedArgs: [], retTy: 'i64' },
     seconds: { fixedArgs: [], retTy: 'i64' },
     microseconds: { fixedArgs: [], retTy: 'i64' },
     nonce: { fixedArgs: [], retTy: 'i64' },
+    incrementingNonce: { fixedArgs: [], retTy: 'i64' },
     uuid: { fixedArgs: [], restKind: 'slice_val', retTy: 'String' },
     uuid5: { fixedArgs: ['val', 'val'], retTy: 'Value' },
     uuid22: { fixedArgs: [], restKind: 'slice_val', retTy: 'String' },
     uuid16: { fixedArgs: [], restKind: 'slice_val', retTy: 'String' },
     randNumber: { fixedArgs: ['val'], retTy: 'i64' },
     parseJson: { rustName: 'parse_json_value', fixedArgs: ['val'], retTy: 'Value' },
+    isJsonEncodedObject: { fixedArgs: [], restKind: 'slice_val', retTy: 'bool' },
+    strip: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    packb: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Bytes' },
+    crc32: { fixedArgs: ['str', 'bool'], retTy: 'i64' },
+    randomBytes: { fixedArgs: ['val'], retTy: 'String' },
     json: { fixedArgs: ['encode_op'], retTy: 'Value' },
     urlencode: { fixedArgs: ['encode_op'], restKind: 'slice_val', retTy: 'String' },
     urlencodeWithArrayRepeat: { fixedArgs: ['encode_op'], retTy: 'String' },
     urlencodeNested: { fixedArgs: ['encode_op'], restKind: 'slice_val', retTy: 'String' },
+    urlencodeBase64: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     encodeURIComponent: { rustName: 'encode_uri_component', fixedArgs: ['val'], retTy: 'Value' },
     rawencode: { fixedArgs: ['encode_op'], restKind: 'slice_val', retTy: 'String' },
     encode: { fixedArgs: ['scalar'], retTy: 'Bytes' },
@@ -1062,9 +1248,12 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     binaryToBase16: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'String' },
     base16ToBinary: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Bytes' },
     binaryConcat: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Bytes' },
-    binaryConcatArray: { fixedArgs: ['val'], retTy: 'Bytes' },
+    binaryLength: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'i64' },
+    binaryToString: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'String' },
+    binaryToBase58: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'String' },
+    base58ToBinary: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Bytes' },
     numberToBE: { rustName: 'number_to_be', fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Bytes' },
-    numberToLE: { rustName: 'number_to_le', fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Bytes' },
+
     hash: { fixedArgs: ['into_val', 'str'], restKind: 'slice_val', retTy: 'String' },
     hmac: { fixedArgs: ['into_val', 'into_val', 'str'], restKind: 'slice_val', retTy: 'String' },
     ecdsa: { fixedArgs: ['str', 'str', 'str', 'opt_str'], retTy: 'Dict' },
@@ -1075,12 +1264,21 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
 
     // ---- market / currency / validation / params ----
     market: { fixedArgs: ['str'], retTy: 'Market', unwrapResult: true },
+    marketOrNull: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    getMarketFromSymbols: { fixedArgs: ['opt_vec_val'], retTy: 'OptMarket' },
+    marketCodes: { fixedArgs: [], restKind: 'slice_val', retTy: 'OptList' },
+    createExpiredOptionMarket: { fixedArgs: ['val'], retTy: 'Value' },
+    setMarkets: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
     marketId: { fixedArgs: ['opt_str'], retTy: 'Value' },
     marketIds: { fixedArgs: ['opt_vec_val'], retTy: 'OptList' },
     marketSymbols: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'OptList' },
     symbol: { fixedArgs: ['opt_str'], retTy: 'String' },
     currency: { fixedArgs: ['opt_str'], retTy: 'Currency' },
     currencyId: { fixedArgs: ['val'], retTy: 'Value' },
+    currencyIds: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    isLeveragedCurrency: { fixedArgs: ['str'], restKind: 'slice_val', retTy: 'Value' },
+    getSupportedMapping: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    selectNetworkKeyFromNetworks: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     networkCodeToId: { fixedArgs: ['opt_str', 'opt_str'], retTy: 'Value' },
     networkIdToCode: { fixedArgs: ['opt_str', 'opt_str'], retTy: 'OptString' },
     checkRequiredCredentials: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
@@ -1088,6 +1286,15 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     checkAddress: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'Value' },
     isPostOnly: { fixedArgs: ['bool', 'bool'], restKind: 'slice_ref_val', retTy: 'bool' },
     isSandboxModeEnabled: { fixedArgs: [], retTy: 'bool' },
+    setSandboxMode: { fixedArgs: ['bool'], retTy: 'Void', unwrapResult: true },
+    enableDemoTrading: { fixedArgs: ['bool'], retTy: 'Void', unwrapResult: true },
+    setValidateServerSsl: { fixedArgs: ['val'], retTy: 'Void' },
+    requireValue: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    setProperty: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    exceptionMessage: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    sign: { fixedArgs: ['str'], restKind: 'slice_val', retTy: 'Dict' },
+    handleErrors: { fixedArgs: ['i64', 'str', 'str', 'str', 'ref_map', 'str', 'val', 'opt_ref_map', 'opt_str'], retTy: 'OptBool' },
+    log: { fixedArgs: ['val'], retTy: 'Void' },
     throwExactlyMatchedException: { fixedArgs: ['val', 'scalar', 'err_msg'], retTy: 'Void' },
     throwBroadlyMatchedException: { fixedArgs: ['val', 'scalar', 'err_msg'], retTy: 'Void' },
 
@@ -1108,12 +1315,37 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     handleOptionIntegerAndParams: { fixedArgs: ['into_val', 'val', 'val'], restKind: 'slice_val', retTy: 'TupleOptI64Dict' },
     handleOptionIntegerAndParams2: { fixedArgs: ['into_val', 'val', 'val', 'val'], restKind: 'slice_val', retTy: 'TupleOptI64Dict' },
     handleMarketTypeAndParams: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', retTy: 'TupleValDict' },
+    handleMarginModeAndParams: { fixedArgs: ['val'], restKind: 'slice_ref_val', retTy: 'TupleValDict' },
+    handlePostOnly: { fixedArgs: ['bool', 'bool'], restKind: 'slice_val', retTy: 'TupleValDict' },
+    handleTimeInForce: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    handleTriggerDirectionAndParams: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'TupleValDict' },
+    handleTriggerPricesAndParams: {
+        fixedArgs: ['val', 'into_val'], restKind: 'slice_val', retTy: 'List',
+        // The TS four-tuple is also consumed by index, unlike the two-slot handle* pairs.
+        wrapResult: (call) => `{ let (__trigger, __stop, __take, __params) = ${call}; std::sync::Arc::new(vec![Value::from(__trigger), Value::from(__stop), Value::from(__take), Value::Dict(__params)]) }`,
+    },
     handleSubTypeAndParams: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', retTy: 'TupleValDict' },
     handleNetworkCodeAndParams: { fixedArgs: ['into_val'], retTy: 'TupleValDict' },
     handleUntilOption: { fixedArgs: ['val', 'dict', 'into_val'], restKind: 'slice_val', retTy: 'TupleDictDict' },
     handleMaxEntriesPerRequestAndParams: { fixedArgs: ['val'], restKind: 'slice_ref_val', retTy: 'TupleValDict' },
-    handleMaxEntriesPerRequestUpto: { fixedArgs: ['val', 'val', 'val'], retTy: 'Value' },
-    addPaginationCursorToResult: { fixedArgs: ['val', 'val', 'val'], retTy: 'Value' },
+
+    // ---- REST runtime and asynchronous ExchangeBase helpers ----
+    afterConstruct: { fixedArgs: [], restKind: 'slice_val', retTy: 'Void' },
+    fetch: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    fetch2: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    request: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    fetchWebEndpoint: { fixedArgs: ['val', 'val', 'bool'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    fetchRestOrderBookSafe: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    fetchL2OrderBook: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    fetchTransactionFee: { fixedArgs: ['str'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    loadAccounts: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    loadMarketsAndSignIn: { fixedArgs: [], isAsync: true, retTy: 'Value' },
+    loadTradingLimits: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    safeDeterministicCall: { fixedArgs: ['str'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    loadTimeDifference: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    signIn: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    isUTAEnabled: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    futuresTransfer: { fixedArgs: ['str', 'val', 'val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
     fetchPaginatedCallDynamic: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, retTy: 'Value' },
     fetchPaginatedCallDeterministic: { fixedArgs: ['str', 'opt_str', 'opt_i64', 'opt_i64', 'opt_str'], restKind: 'slice_ref_val', isAsync: true, retTy: 'Value' },
     fetchPaginatedCallCursor: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, retTy: 'List' },
@@ -1124,6 +1356,35 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     unWatch: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
 
     // ---- parsers on ExchangeBase ----
+    parseMarket: { fixedArgs: ['val'], retTy: 'Dict' },
+    parseCurrency: { fixedArgs: ['val'], retTy: 'Dict' },
+    parseBalance: { fixedArgs: ['val'], retTy: 'Dict' },
+    parseAccount: { fixedArgs: ['val'], retTy: 'Dict' },
+    parseOrder: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseTrade: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseTicker: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parsePosition: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseFundingRate: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseFundingRateHistory: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseOpenInterest: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseLiquidation: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseLastPrice: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseGreeks: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseMarginMode: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseMarginModification: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseLeverage: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseIncome: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseADLRank: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseBorrowInterest: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parseMarketLeverageTiers: { fixedArgs: ['into_val', 'opt_market'], retTy: 'List' },
+    parseOHLCV: { fixedArgs: ['val', 'opt_market'], retTy: 'List' },
+    parseTransfer: { fixedArgs: ['val', 'opt_currency'], retTy: 'Dict' },
+    parseTransaction: { fixedArgs: ['val', 'opt_currency'], retTy: 'Dict' },
+    parseDepositAddress: { fixedArgs: ['val', 'opt_currency'], retTy: 'Dict' },
+    parseDepositWithdrawFee: { fixedArgs: ['val', 'opt_currency'], retTy: 'Dict' },
+    parseLedgerEntry: { fixedArgs: ['val', 'opt_currency'], retTy: 'Dict' },
+    parseBorrowRate: { fixedArgs: ['val', 'opt_currency'], retTy: 'Dict' },
+    parseConversion: { fixedArgs: ['val', 'opt_currency', 'opt_currency'], retTy: 'Value' },
     parseMarkets: { fixedArgs: ['into_val'], retTy: 'List' },
     parseCurrencies: { fixedArgs: ['into_val'], retTy: 'Dict' },
     parseTickers: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
@@ -1141,10 +1402,103 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parseAccounts: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     parseConversions: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
     parseLeverageTiers: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Dict' },
-    parsePositionsADLRanks: { rustName: 'parse_positions_adl_ranks', fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
-    parseADLRanks: { rustName: 'parse_adl_ranks', fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    parseADLRanks: { rustName: 'parse_adl_ranks', fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseIncomes: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseDepositAddresses: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseDepositWithdrawFees: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseLastPrices: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseLeverages: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseMarginModes: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseMarginModifications: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'List' },
+    parseOpenInterests: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseOpenInterestsHistory: { fixedArgs: ['into_val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
+    parseLiquidations: { fixedArgs: ['into_val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
+    parseWsTrades: { fixedArgs: ['into_val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
+    parseBorrowInterests: { fixedArgs: ['into_val', 'opt_market'], retTy: 'List' },
+    parseBorrowRateHistory: { fixedArgs: ['into_val', 'val', 'val', 'val'], retTy: 'List' },
+    parseIsolatedBorrowRates: { fixedArgs: ['into_val'], retTy: 'Value' },
+    parseAllGreeks: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'Value' },
+    parseOption: { fixedArgs: ['val', 'opt_currency'], restKind: 'slice_val', retTy: 'Dict' },
+    parseOptionChain: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    parseLongShortRatioHistory: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    parseOrderBookBidsAsks: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'List' },
+    parseOrderBookL3: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
+    parseTradingViewOHLCV: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_val', retTy: 'Value' },
+    convertTradingViewToOHLCV: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'List' },
+    buildOHLCVC: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    createOHLCVObject: { fixedArgs: ['val', 'val', 'val'], retTy: 'Value' },
+    createCcxtTradeId: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+
+    // ---- PredictionBase (the unified results are in UNIFIED_METHODS_BY_RESULT) ----
+    isPrediction: { fixedArgs: [], retTy: 'Value' },
+    parseSearchQueries: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'List' },
+    requireEventQuery: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'Value' },
+    applyEventFetchParams: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    filterEventsByStatus: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    filterEventsBySearchIn: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    normalizeTagKey: { fixedArgs: ['val'], retTy: 'Value' },
+    filterEventsByTags: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    setEvents: { fixedArgs: ['val'], retTy: 'Value' },
+    eventsList: { fixedArgs: [], retTy: 'Value' },
+    loadEventsHelper: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    loadEvents: { fixedArgs: [], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    getEvent: { fixedArgs: ['val'], retTy: 'Value' },
+    outcome: { fixedArgs: ['opt_str'], retTy: 'OptMarket' },
+    hasOutcome: { fixedArgs: ['opt_str'], retTy: 'Value' },
+    safeOutcome: { fixedArgs: ['opt_str', 'opt_market'], retTy: 'OptMarket' },
+    safeOutcomeSymbol: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    shortenSlug: { fixedArgs: ['val'], retTy: 'String' },
+    slugToMarketSymbol: { fixedArgs: ['val', 'val'], retTy: 'Value' },
+    slugToOutcomeSymbol: { fixedArgs: ['val', 'val', 'val'], retTy: 'Value' },
+    indexMarketOutcomes: { fixedArgs: ['val'], retTy: 'Void' },
+    populateOutcomes: { fixedArgs: [], retTy: 'Void' },
+    indexEventOutcomes: { fixedArgs: ['val'], retTy: 'Void' },
+    loadOutcomes: { fixedArgs: [], restKind: 'slice_ref_val', isAsync: true, retTy: 'Value' },
+    fetchOutcomes: { fixedArgs: ['ref_slice'], isAsync: true, retTy: 'Value' },
+    loadOutcome: { fixedArgs: ['opt_str'], restKind: 'slice_val', isAsync: true, retTy: 'OptMarket' },
+    outcomeSearchQuery: { fixedArgs: ['val'], retTy: 'Value' },
+    fetchOutcome: { fixedArgs: ['val'], isAsync: true, retTy: 'OptMarket' },
+    safePredictionOrder: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Dict' },
+    safePredictionTrade: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Dict' },
+    safePredictionTicker: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Dict' },
+    safePredictionPosition: { fixedArgs: ['val'], retTy: 'Dict' },
+    safePredictionOrderBook: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    parsePredictionTicker: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parsePredictionOrder: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parsePredictionTrade: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parsePredictionPosition: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parsePredictionOpenInterest: { fixedArgs: ['val', 'opt_market'], retTy: 'Dict' },
+    parsePredictionTrades: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
+    parsePredictionOrders: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
+    parsePredictionPositions: {
+        fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List',
+        // PredictionBase returns Vec<Dict>, not the Arc<Vec<Value>> of ordinary parsers.
+        wrapResult: (call) => `std::sync::Arc::new((${call}).into_iter().map(Value::Dict).collect::<Vec<Value>>())`,
+    },
+    filterByOutcomeSinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
+    filterByOutcomesSinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    amountToPredictionPrecision: { fixedArgs: ['val', 'val'], retTy: 'Value' },
+    priceToPredictionPrecision: { fixedArgs: ['val', 'val'], retTy: 'Value' },
+    costToPredictionPrecision: { fixedArgs: ['val', 'val'], retTy: 'Value' },
+    padHexToEven: { fixedArgs: ['val'], retTy: 'Value' },
+    padHexAddress: { fixedArgs: ['val'], retTy: 'Value' },
+    rlpEncodeBytes: { fixedArgs: ['val'], retTy: 'Value' },
+    rlpEncodeList: { fixedArgs: ['val'], retTy: 'Value' },
+    intToRlpHex: { fixedArgs: ['val'], retTy: 'Value' },
+    hexToRlpBytes: { fixedArgs: ['val'], retTy: 'Value' },
+    signEvmTransaction: { fixedArgs: ['ref_map', 'str'], retTy: 'String' },
+    ethRpc: { fixedArgs: ['val', 'val', 'val'], isAsync: true, retTy: 'Value' },
+    sendEvmTransaction: { fixedArgs: ['val', 'val', 'val', 'val', 'val', 'val', 'val'], isAsync: true, retTy: 'Value' },
+    waitForTransactionReceipt: { fixedArgs: ['val', 'val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
 
     // ---- dYdX v4 / protobuf / EIP-712 stubs ----
+    ethAbiEncode: { fixedArgs: ['val', 'val'], retTy: 'OptBytes' },
+    ethGetAddressFromPrivateKey: { fixedArgs: ['ref_val'], restKind: 'slice_val', retTy: 'String' },
+    extendedStarknetSign: { fixedArgs: ['val', 'val'], retTy: 'String' },
+    decodeProtoMsg: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
+    loadLighterLibrary: { fixedArgs: ['val', 'val', 'val', 'val', 'val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    getZKTransferSignatureObj: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    getZKContractSignatureObj: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
     encodeDydxTxForSigning: { fixedArgs: ['val', 'val', 'val', 'val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     encodeDydxTxForSimulation: { fixedArgs: ['val', 'val', 'val', 'val'], retTy: 'Value' },
     encodeDydxTxRaw: { fixedArgs: ['val', 'val'], retTy: 'Value' },
@@ -1160,14 +1514,21 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     watch: { fixedArgs: ['opt_str', 'opt_str', 'into_val', 'opt_str', 'into_val'], isAsync: true, retTy: 'Value' },
     watchMultiple: { fixedArgs: ['opt_str', 'ws_hash_list', 'into_val', 'ws_hash_list', 'into_val'], isAsync: true, retTy: 'Value' },
     orderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
+    countedOrderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
+    indexedOrderBook: { fixedArgs: [], restKind: 'slice_val', retTy: 'Book' },
     handleDeltas: { fixedArgs: ['side', 'ref_slice'], retTy: 'Void' },
+    handleDeltasWithKeys: { fixedArgs: ['side', 'ref_slice'], restKind: 'slice_val', retTy: 'Void' },
+    handleBookDeltas: { fixedArgs: ['val', 'val'], retTy: 'Void' },
     handleDelta: { fixedArgs: ['mut_side', 'val'], retTy: 'Void' },
-    filterBySinceLimitWs: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'Value' },
+    findMessageHashes: { fixedArgs: ['ref_val', 'val'], retTy: 'List' },
+    onError: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
     cleanUnsubscription: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', retTy: 'Void' },
     cleanCache: { fixedArgs: ['val'], retTy: 'Void' },
     client: { fixedArgs: ['opt_str'], retTy: 'Value' },
     spawn: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
     delay: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
+    sleep: { fixedArgs: ['val'], isAsync: true, retTy: 'Value' },
+    initFileSystem: { fixedArgs: [], isAsync: true, retTy: 'Value' },
 };
 
 export function formatRustParamDecl(name: string, ty: RustTy): string {
@@ -1179,5 +1540,7 @@ export function formatRustParamDecl(name: string, ty: RustTy): string {
 }
 
 export function isOwnMethodMutating(m: IRMethod): boolean {
+    const slot = DERIVED_EXCHANGE_SLOTS[rustMethodIdent(m.name)];
+    if (slot) return slot.mutSelf;
     return m.isAsync || Boolean(m.mutatesThis) || TYPED_UNIFIED_METHODS.has(m.name);
 }
