@@ -1243,16 +1243,36 @@ function isSimpleIdentOrField(code: string): boolean {
 }
 
 function stripOuterParens(code: string): string {
-    if (code.startsWith('(') && code.endsWith(')')) {
+    let cur = code.trim();
+    while (cur.startsWith('(') && cur.endsWith(')')) {
         let depth = 0;
-        for (let i = 0; i < code.length; i++) {
-            if (code[i] === '(') depth++;
-            else if (code[i] === ')') depth--;
-            if (depth === 0 && i < code.length - 1) return code;
+        let inStr = false;
+        let wrapsAll = true;
+        for (let i = 0; i < cur.length; i++) {
+            const ch = cur[i];
+            if (inStr) {
+                if (ch === '\\') {
+                    i++;
+                } else if (ch === '"') {
+                    inStr = false;
+                }
+                continue;
+            }
+            if (ch === '"') {
+                inStr = true;
+                continue;
+            }
+            if (ch === '(') depth++;
+            else if (ch === ')') depth--;
+            if (depth === 0 && i < cur.length - 1) {
+                wrapsAll = false;
+                break;
+            }
         }
-        return code.slice(1, -1);
+        if (!wrapsAll) break;
+        cur = cur.slice(1, -1).trim();
     }
-    return code;
+    return cur;
 }
 
 function needsDeref(goType: string): boolean {
@@ -3012,6 +3032,11 @@ function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>)
     ctx.pendingStmts = saved;
 
     if (rightHoisted.length === 0) {
+        const lNorm = stripOuterParens(leftCond);
+        const rNorm = stripOuterParens(rightCond);
+        if (lNorm === rNorm && !lNorm.includes('(') && !lNorm.includes('<-')) {
+            return { code: leftCond, goType: 'bool' };
+        }
         const op = expr.op === 'and' ? '&&' : '||';
         return { code: `(${leftCond}) ${op} (${rightCond})`, goType: 'bool' };
     }
