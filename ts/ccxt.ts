@@ -239,6 +239,7 @@ import limitlessPrediction from  './src/prediction/limitless.js'
 import myriadPrediction from  './src/prediction/myriad.js'
 import opinionPrediction from  './src/prediction/opinion.js'
 import polymarketPrediction from  './src/prediction/polymarket.js'
+import predictasiaxPrediction from  './src/prediction/predictasiax.js'
 import predictfunPrediction from  './src/prediction/predictfun.js'
 import sxbetPrediction from  './src/prediction/sxbet.js'
 
@@ -442,6 +443,7 @@ const prediction = {
     'myriad':                 myriadPrediction,
     'opinion':                opinionPrediction,
     'polymarket':             polymarketPrediction,
+    'predictasiax':           predictasiaxPrediction,
     'predictfun':             predictfunPrediction,
     'sxbet':                  sxbetPrediction,
 };
