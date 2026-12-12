@@ -1,0 +1,146 @@
+// Clean extension interface for all IR language printers (Python, PHP, Go, Java, C#, Rust).
+
+import type { IRComment, IRComments, IRModule } from './types.js';
+
+export type IRTargetLang = 'python' | 'php' | 'go' | 'java' | 'csharp' | 'rust';
+
+export interface IRPrintOptions {
+    /** Emit async (default true) or sync exchange output. */
+    async?: boolean;
+    /** Include CCXT generated-file banner header (default true). */
+    includeHeader?: boolean;
+    /** Override exchange class namespace / package when needed. */
+    namespace?: string;
+    /** Indentation unit (default 4 spaces). */
+    indentUnit?: string;
+    /** Omit return type annotations on methods with parameters (used for base Exchange/PredictionExchange). */
+    skipParameterizedReturnTypes?: boolean;
+}
+
+export interface IRPrinter {
+    readonly lang: IRTargetLang;
+    printModule(mod: IRModule, opts?: IRPrintOptions): string;
+}
+
+// ---------------------------------------------------------------------------
+// Shared pure helpers for all thin printers (zero regex post-passes)
+// ---------------------------------------------------------------------------
+
+const UNCAMEL_EXCEPTIONS: Record<string, string> = {
+    'fetchOHLCVWs': 'fetch_ohlcv_ws',
+};
+
+/**
+ * Canonical CCXT unCamelCase matching ts/src/base/functions/string.ts.
+ * Handles acronyms and trailing digits: parseOHLCVs -> parse_ohlcvs,
+ * safeString2 -> safe_string_2, fetchL2OrderBook -> fetch_l2_order_book.
+ */
+export function irUnCamelCase(s: string): string {
+    if (UNCAMEL_EXCEPTIONS[s] !== undefined) {
+        return UNCAMEL_EXCEPTIONS[s];
+    }
+    if (!/[A-Z]/.test(s)) {
+        return s;
+    }
+    return s
+        .replace(/[a-z0-9][A-Z]/g, (x) => x[0] + '_' + x[1])
+        .replace(/[A-Z0-9][A-Z0-9][a-z][^$]/g, (x) => x[0] + '_' + x[1] + x[2] + x[3])
+        .replace(/[a-z][0-9]$/g, (x) => x[0] + '_' + x[1])
+        .toLowerCase();
+}
+
+export function indentOf(level: number, unit = '    '): string {
+    return unit.repeat(level);
+}
+
+/** Escape a string value for single-quoted literals in Python. */
+export function escapeSingleQuoted(value: string): string {
+    let out = '';
+    for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        const code = value.charCodeAt(i);
+        if (ch === '\\') {
+            out += '\\\\';
+        } else if (ch === '\'') {
+            out += '\\\'';
+        } else if (ch === '\n') {
+            out += '\\n';
+        } else if (ch === '\r') {
+            out += '\\r';
+        } else if (ch === '\t') {
+            out += '\\t';
+        } else if (code < 0x20 || code === 0x7f) {
+            out += '\\x' + code.toString(16).padStart(2, '0');
+        } else {
+            out += ch;
+        }
+    }
+    return `'${out}'`;
+}
+
+/**
+ * Escape a string value for PHP.
+ * PHP single-quoted strings do NOT interpret \n, \r, \t, or \0, so any literal
+ * containing ASCII control characters must be double-quoted with proper escapes.
+ */
+export function escapePhpString(value: string): string {
+    let hasControl = false;
+    for (let i = 0; i < value.length; i++) {
+        const code = value.charCodeAt(i);
+        if (code < 0x20 || code === 0x7f) {
+            hasControl = true;
+            break;
+        }
+    }
+    if (!hasControl) {
+        let out = '';
+        for (let i = 0; i < value.length; i++) {
+            const ch = value[i];
+            if (ch === '\\') {
+                out += '\\\\';
+            } else if (ch === '\'') {
+                out += '\\\'';
+            } else {
+                out += ch;
+            }
+        }
+        return `'${out}'`;
+    }
+    let out = '';
+    for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        const code = value.charCodeAt(i);
+        if (ch === '\\') {
+            out += '\\\\';
+        } else if (ch === '"') {
+            out += '\\"';
+        } else if (ch === '$') {
+            out += '\\$';
+        } else if (ch === '\n') {
+            out += '\\n';
+        } else if (ch === '\r') {
+            out += '\\r';
+        } else if (ch === '\t') {
+            out += '\\t';
+        } else if (code === 0) {
+            const next = i + 1 < value.length ? value.charCodeAt(i + 1) : -1;
+            out += (next >= 0x30 && next <= 0x37) ? '\\x00' : '\\0';
+        } else if (code < 0x20 || code === 0x7f) {
+            out += '\\x' + code.toString(16).padStart(2, '0');
+        } else {
+            out += ch;
+        }
+    }
+    return `"${out}"`;
+}
+
+export function hasComments(comments?: IRComments): boolean {
+    return Boolean(
+        (comments?.leading && comments.leading.length > 0)
+        || (comments?.trailing && comments.trailing.length > 0)
+    );
+}
+
+export function splitCommentLines(comment: IRComment): string[] {
+    return comment.text.split('\n').map((l) => l.trim());
+}
