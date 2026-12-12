@@ -18,6 +18,7 @@ import { typedReturnTable } from '../../../javaTypedCore.js';
 import { CCXT_TYPE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
 import {
     BASE_OVERRIDE_SIGS,
+    UNIFIED_TYPED_MAP_RETURNS,
     capitalizeJava,
     javaIdent,
     javaTypeOf,
@@ -27,6 +28,8 @@ export interface JavaVarBinding {
     javaName: string;
     javaType: string;
     irType: IRType;
+    /** Set when this local is a direct alias of a final WsClient ConcurrentHashMap field (e.g. client.subscriptions). */
+    clientMapAlias?: { recvVar: string; field: string };
 }
 
 export interface JavaMethodSpec {
@@ -47,26 +50,6 @@ export interface JavaMethodSpec {
     asyncConverter?: string;
 }
 
-export type JavaHelperKind =
-    | 'map'
-    | 'truthy'
-    | 'eq'
-    | 'cmp'
-    | 'toLong'
-    | 'toLongPrim'
-    | 'toDouble'
-    | 'toDoublePrim'
-    | 'toInt'
-    | 'get'
-    | 'set'
-    | 'sliceStr'
-    | 'sliceList'
-    | 'padStart'
-    | 'padEnd'
-    | 'concatList'
-    | 'wrap'
-    | 'replaceMap';
-
 export class JavaPrintContext {
     readonly mod: IRModule;
     readonly unit: string;
@@ -76,11 +59,13 @@ export class JavaPrintContext {
     readonly typedTable: Map<string, MethodInfo>;
     readonly ownMethods = new Map<string, JavaMethodSpec>();
     readonly neededImports = new Set<string>();
-    readonly usedHelpers = new Set<JavaHelperKind>();
 
     private scopes: Array<Map<string, JavaVarBinding>> = [];
     private methodUsedNames = new Set<string>();
     private tempCounter = 0;
+    private preludeStack: string[][] = [];
+    private conditionalDepth = 0;
+    private anonClassDepth = 0;
     currentMethod: JavaMethodSpec | null = null;
     inAsyncCore = false;
 
@@ -97,8 +82,33 @@ export class JavaPrintContext {
         return indentOf(level, this.unit);
     }
 
-    useHelper(h: JavaHelperKind): void {
-        this.usedHelpers.add(h);
+    pushPreludeFrame(): void {
+        this.preludeStack.push([]);
+    }
+
+    popPreludeFrame(): string[] {
+        return this.preludeStack.pop() ?? [];
+    }
+
+    emitPrelude(line: string): void {
+        if (this.preludeStack.length === 0) {
+            throw new Error('JavaPrintContext: emitPrelude called outside a statement prelude frame');
+        }
+        this.preludeStack[this.preludeStack.length - 1].push(line);
+    }
+
+    get inConditionalExpr(): boolean {
+        return this.conditionalDepth > 0 || this.preludeStack.length === 0;
+    }
+
+    enterConditional(): void { this.conditionalDepth++; }
+    exitConditional(): void { this.conditionalDepth--; }
+
+    enterAnonClass(): void { this.anonClassDepth++; }
+    exitAnonClass(): void { this.anonClassDepth--; }
+
+    thisRefExpr(): string {
+        return this.anonClassDepth > 0 ? `${this.className}.this` : 'this';
     }
 
     addImport(fqn: string): void {
@@ -265,6 +275,9 @@ export class JavaPrintContext {
     private resolveSyncReturnType(m: IRMethod): string {
         const raw = m.rawReturnTypeName;
         if (raw === 'void') return 'void';
+        if (raw && UNIFIED_TYPED_MAP_RETURNS[raw]) {
+            return UNIFIED_TYPED_MAP_RETURNS[raw];
+        }
         const t = javaTypeOf(m.returnType, raw);
         // Non-override sync helper methods returning TS `number`/`Num` (e.g. toEn -> parseToNumeric)
         // may return Long or Double at runtime; keep as Object to preserve integer formatting.

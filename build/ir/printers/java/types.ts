@@ -276,6 +276,15 @@ export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
 
 /** Exact static Java return types of known BaseExchange/Exchange methods. */
 export const BASE_METHOD_RETURNS: Record<string, string> = {
+    handleOptionStringAndParams: 'Pair<String, Map<String, Object>>',
+    handleOptionStringAndParams2: 'Pair<String, Map<String, Object>>',
+    handleOptionBoolAndParams: 'Pair<Boolean, Map<String, Object>>',
+    handleOptionBoolAndParams2: 'Pair<Boolean, Map<String, Object>>',
+    handleMarginModeAndParams: 'Pair<String, Map<String, Object>>',
+    handleMarketTypeAndParams: 'Pair<String, Map<String, Object>>',
+    handleSubTypeAndParams: 'Pair<Object, Map<String, Object>>',
+    handleUntilOption: 'Pair<Map<String, Object>, Map<String, Object>>',
+    handlePostOnly: 'Pair<Boolean, Map<String, Object>>',
     safeOrder: 'Order',
     parseOrder: 'Order',
     parseWsOrder: 'Order',
@@ -463,6 +472,43 @@ export function javaTypeOf(t: IRType, rawTypeName?: string): string {
     case 'any': return 'Object';
     default: return assertNever(t, 'javaTypeOf');
     }
+}
+
+/** Unified TypedMap subclasses returned by sync parse* methods. */
+export const UNIFIED_TYPED_MAP_RETURNS: Record<string, string> = {
+    Order: 'Order',
+    Trade: 'Trade',
+    Ticker: 'Ticker',
+    Balances: 'Balances',
+    Market: 'MarketInterface',
+    MarketInterface: 'MarketInterface',
+    Currency: 'io.github.ccxt.types.CurrencyInterface',
+    CurrencyInterface: 'io.github.ccxt.types.CurrencyInterface',
+};
+
+export const UNIFIED_TYPED_MAP_CLASSES = new Set([
+    'Order',
+    'Trade',
+    'Ticker',
+    'Balances',
+    'MarketInterface',
+    'io.github.ccxt.types.CurrencyInterface',
+]);
+
+/** Parse `Pair<A, B>` into `[A, B]` respecting nested generic brackets. */
+export function parsePairTypeArgs(javaType: string): [string, string] | null {
+    if (!javaType.startsWith('Pair<') || !javaType.endsWith('>')) return null;
+    const inner = javaType.slice('Pair<'.length, -1);
+    let depth = 0;
+    for (let i = 0; i < inner.length; i++) {
+        const ch = inner[i];
+        if (ch === '<') depth++;
+        else if (ch === '>') depth--;
+        else if (ch === ',' && depth === 0) {
+            return [inner.slice(0, i).trim(), inner.slice(i + 1).trim()];
+        }
+    }
+    return null;
 }
 
 /** Format the TypedSurface return type for a unified async method (using simple names). */

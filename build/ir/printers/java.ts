@@ -5,7 +5,6 @@ import type { IRPrintOptions, IRPrinter } from '../printer.js';
 import type { IRClass, IRMethod, IRModule } from '../types.js';
 import { JavaPrintContext, type JavaMethodSpec } from './java/context.js';
 import { coerceExpr, printExpr } from './java/expr.js';
-import { renderJavaHelpers } from './java/helpers.js';
 import { definitelyExits, printStmtList } from './java/stmt.js';
 import { capitalizeJava } from './java/types.js';
 
@@ -128,24 +127,6 @@ function renderClass(ctx: JavaPrintContext, cls: IRClass): string[] {
         out.push(...renderMethod(ctx, m, spec));
     }
 
-    // On-demand pure-JDK private static helpers (ZERO Helpers.*)
-    if (ctx.usedHelpers.has('map')) {
-        ctx.addImport('java.util.HashMap');
-        ctx.addImport('java.util.Map');
-    }
-    if (ctx.usedHelpers.has('get') || ctx.usedHelpers.has('set')) {
-        ctx.addImport('java.util.Map');
-        ctx.addImport('java.util.List');
-    }
-    if (ctx.usedHelpers.has('replaceMap')) {
-        ctx.addImport('java.util.Map');
-    }
-    if (ctx.usedHelpers.has('sliceList') || ctx.usedHelpers.has('concatList')) {
-        ctx.addImport('java.util.ArrayList');
-        ctx.addImport('java.util.List');
-    }
-    out.push(...renderJavaHelpers(ctx.usedHelpers, i1));
-
     out.push('}');
     return out;
 }
@@ -206,6 +187,7 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
 
 function emitParamDefaults(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec, level: number, out: string[]): void {
     const ind = ctx.ind(level);
+    const innerInd = ctx.ind(level + 1);
     const printBody = (stmts: Parameters<typeof printStmtList>[1], lvl: number) => printStmtList(ctx, stmts, lvl);
     for (let i = 0; i < m.params.length; i++) {
         const def = m.params[i].defaultValue;
@@ -213,7 +195,16 @@ function emitParamDefaults(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodS
         const name = spec.paramNames[i];
         const pType = spec.paramTypes[i];
         if (pType === 'int' || pType === 'long' || pType === 'double' || pType === 'boolean') continue;
+        ctx.pushPreludeFrame();
         const defStr = coerceExpr(ctx, def, pType, printBody);
-        out.push(`${ind}if (${name} == null) { ${name} = ${defStr}; }`);
+        const prelude = ctx.popPreludeFrame();
+        if (prelude.length === 0) {
+            out.push(`${ind}if (${name} == null) { ${name} = ${defStr}; }`);
+        } else {
+            out.push(`${ind}if (${name} == null) {`);
+            for (const line of prelude) out.push(`${innerInd}${line}`);
+            out.push(`${innerInd}${name} = ${defStr};`);
+            out.push(`${ind}}`);
+        }
     }
 }
