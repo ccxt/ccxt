@@ -110,10 +110,24 @@ so build it without a token.
 
 | Event | Properties | Where |
 | --- | --- | --- |
-| `docs_code_copied` | `surface` (`code_block`, `install`), `page` | copy buttons on code blocks and the homepage install commands |
+| `docs_code_copied` | `surface` (`code_block`, `install`), `item`, `section`, `page` | copy buttons on code blocks and the homepage install commands |
 | `docs_search` | `query_length`, `results`, `locale` (never the query) | search dialog, once typing settles |
 | `docs_language_changed` | `from`, `to` | language switcher |
-| `docs_cta_clicked` | `cta` (`get_started`, `read_manual`) | homepage buttons (`data-docs-cta`) |
+| `docs_cta_clicked` | `cta`, `item`, `section`, `page` | homepage buttons and links (`data-docs-cta`) |
+| `docs_tab_selected` | `tab`, `section`, `page` | homepage install tabs (language, assistant) |
 | `docs_outbound_clicked` | `destination` (`github`, `discord`, `telegram`), `page` | any link to those sites |
 | `docs_ai_opened` | `page` | Ask-AI button |
 | `docs_ai_question_sent` | `length`, `page` (never the question) | Ask-AI input |
+
+Homepage values. Every one is a fixed id from the page source (`data-docs-cta`, `data-docs-item`,
+`data-docs-section`, `data-docs-tab`), never text a visitor typed:
+
+| Section | Copies (`item`) | Tabs (`tab`) | Clicks (`cta`, with `item`) |
+| --- | --- | --- | --- |
+| hero | | | `get_started`, `read_manual` |
+| `install_skills` (AI agent one-liner) | `skills_script` | | `skills_view_script` |
+| `install_library` | `library_js`, `library_py`, `library_php`, `library_cs`, `library_go`, `library_java`, `library_rust` | `js`, `py`, `php`, `cs`, `go`, `java`, `rust` | |
+| `assistant` (CCXT in Claude and ChatGPT) | `claude_marketplace`, `claude_code_plugin`, `chatgpt_mcp_url`, `codex_marketplace`, `codex_plugin`, `other_mcp_url` | `claude`, `claude-code`, `chatgpt`, `codex`, `other` | `claude_add_connector`, `assistant_steps` (item: the tab), `assistant_local_setup` |
+| doc cards | | | `card` (item: `cardInstall`, `cardManual`, `cardMcp`, ...) |
+
+GitHub, Discord and Telegram links send `docs_outbound_clicked`.

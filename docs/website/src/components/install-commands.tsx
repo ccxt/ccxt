@@ -32,13 +32,15 @@ const LANGS: { id: string; label: string; cmd: string; prompt?: string }[] = [
 const AI_SCRIPT_URL = 'https://raw.githubusercontent.com/ccxt/ccxt/master/install-skills.sh';
 const AI_CMD = `curl -fsSL ${AI_SCRIPT_URL} | bash`;
 
-function CopyButton({ text }: { text: string }) {
+// item: a fixed id for analytics (which command was copied), see src/instrumentation-client.ts
+export function CopyButton({ text, item }: { text: string; item?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
       aria-label="Copy command"
       data-docs-copy="install"
+      data-docs-item={item}
       onClick={() => {
         const done = () => {
           setCopied(true);
@@ -57,14 +59,14 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function CommandLine({ cmd, prompt = '$' }: { cmd: string; prompt?: string }) {
+export function CommandLine({ cmd, prompt = '$', item }: { cmd: string; prompt?: string; item?: string }) {
   return (
     <div className="flex items-center gap-2 rounded-md bg-fd-background px-3 py-2 font-mono text-sm">
       {prompt ? <span className="select-none text-fd-muted-foreground">{prompt}</span> : null}
       <code className="flex-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {cmd}
       </code>
-      <CopyButton text={cmd} />
+      <CopyButton text={cmd} item={item} />
     </div>
   );
 }
@@ -79,7 +81,7 @@ export function InstallCommands({ lang = 'en', className }: { lang?: string; cla
       <p className="mt-2 text-center text-sm text-fd-muted-foreground">{t('installSubtitle')}</p>
 
       {/* AI one-liner */}
-      <div className="mt-6 rounded-lg border bg-fd-card p-1.5">
+      <div data-docs-section="install_skills" className="mt-6 rounded-lg border bg-fd-card p-1.5">
         <div className="flex items-center gap-2 px-2.5 pt-1 pb-1.5 text-xs font-medium text-fd-muted-foreground">
           <SparklesIcon className="size-3.5 shrink-0 text-fd-primary" />
           {t('installAi')}
@@ -87,16 +89,17 @@ export function InstallCommands({ lang = 'en', className }: { lang?: string; cla
             href={AI_SCRIPT_URL}
             target="_blank"
             rel="noreferrer"
+            data-docs-cta="skills_view_script"
             className="ml-auto shrink-0 underline decoration-dotted underline-offset-2 hover:text-fd-foreground"
           >
             {t('installViewScript')}
           </a>
         </div>
-        <CommandLine cmd={AI_CMD} />
+        <CommandLine cmd={AI_CMD} item="skills_script" />
       </div>
 
       {/* per-language */}
-      <div className="mt-4 rounded-lg border bg-fd-card p-1.5">
+      <div data-docs-section="install_library" className="mt-4 rounded-lg border bg-fd-card p-1.5">
         <div
           aria-label="Language"
           className="flex gap-1 overflow-x-auto px-1 pt-0.5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -105,6 +108,7 @@ export function InstallCommands({ lang = 'en', className }: { lang?: string; cla
             <button
               key={l.id}
               type="button"
+              data-docs-tab={l.id}
               aria-pressed={i === active}
               onClick={() => setActive(i)}
               className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -117,7 +121,7 @@ export function InstallCommands({ lang = 'en', className }: { lang?: string; cla
             </button>
           ))}
         </div>
-        <CommandLine cmd={LANGS[active].cmd} prompt={LANGS[active].prompt} />
+        <CommandLine cmd={LANGS[active].cmd} prompt={LANGS[active].prompt} item={`library_${LANGS[active].id}`} />
       </div>
     </section>
   );

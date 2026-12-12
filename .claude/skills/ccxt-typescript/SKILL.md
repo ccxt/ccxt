@@ -769,14 +769,7 @@ exchange.apiKey = 'YOUR_API_KEY'
 exchange.secret = 'YOUR_SECRET'
 ```
 
-### Environment Variables (Recommended)
-```typescript
-const exchange = new ccxt.binance({
-    apiKey: process.env.BINANCE_API_KEY,
-    secret: process.env.BINANCE_SECRET,
-    enableRateLimit: true
-})
-```
+Keep real keys out of source code and version control: load them at runtime from a secrets manager or your deployment's configuration.
 
 ### Testing Authentication
 ```typescript
@@ -1108,7 +1101,7 @@ deployment that fronts the service with its own authentication keeps working. Wi
 header is omitted entirely rather than sent empty.
 
 **The full contract is published as OpenAPI 3.1 at `https://docs.ccxt.com/router/openapi.yaml`.**
-`curl -O https://docs.ccxt.com/router/openapi.yaml` and point codegen at it, import it into
+Download it and point codegen at it, import it into
 Postman/Insomnia, or diff it between deploys. It is the authority on every field this client
 reads; where the two disagree, the spec is right. Rendered prose version:
 [/router/docs](https://docs.ccxt.com/router/docs) and
