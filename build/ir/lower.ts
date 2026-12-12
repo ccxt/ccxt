@@ -167,6 +167,17 @@ const ARRAY_PRODUCING_BASE_METHODS = new Set([
     'arraySlice', 'toArray', 'safeList', 'safeList2', 'safeListN', 'arrayConcat',
 ]);
 
+const DICT_PRODUCING_BASE_METHODS = new Set([
+    'extend', 'deepExtend', 'omit', 'safeDict', 'safeDict2', 'safeDictN', 'account',
+]);
+
+const MUTATING_BASE_METHODS = new Set([
+    'loadMarkets', 'fetch', 'fetch2', 'request', 'setSandboxMode', 'extendExchangeOptions',
+    'initializeProperties', 'afterConstruct', 'setMarkets', 'setMarketsFromExchange',
+    'setProperty', 'watch', 'watchMultiple', 'spawn', 'delay', 'client', 'authenticate',
+    'loadFees', 'loadAccounts', 'loadTimeDifference', 'signIn', 'throttle', 'close',
+]);
+
 function isArrayLikeIRType(t: IRType): boolean {
     const u = unwrapNullable(t);
     return u.kind === 'array' || u.kind === 'tuple' || (u.kind === 'class' && ARRAY_LIKE_WS_CLASSES.has(u.name));
@@ -456,6 +467,48 @@ class SourceLowerer {
         }
     }
 
+    private applyCcxtAliasOverride(rawText: string, ir: IRType): IRType {
+        if (rawText === 'Int') {
+            return irNullable(IR_INT);
+        }
+        if (rawText === 'int') {
+            return IR_INT;
+        }
+        if (rawText === 'Num') {
+            return irNullable(IR_FLOAT);
+        }
+        if (rawText === 'Str') {
+            return irNullable(IR_STRING);
+        }
+        if (rawText === 'Bool') {
+            return irNullable(IR_BOOL);
+        }
+        if (rawText === 'Strings') {
+            return irNullable(irArray(IR_STRING));
+        }
+        if (rawText === 'Dict') {
+            return irDict(irAny());
+        }
+        if (rawText === 'NullableDict') {
+            return irNullable(irDict(irAny()));
+        }
+        if (rawText === 'List') {
+            return irArray(irAny());
+        }
+        if (rawText === 'NullableList') {
+            return irNullable(irArray(irAny()));
+        }
+        if (rawText.startsWith('Promise<') && rawText.endsWith('>')) {
+            const innerRaw = rawText.slice('Promise<'.length, -1).trim();
+            const innerIr = ir.kind === 'promise' ? ir.inner : ir;
+            return irPromise(this.applyCcxtAliasOverride(innerRaw, innerIr));
+        }
+        if (rawText === 'Client' || rawText === 'Precise' || rawText === 'WsOrderBook' || WS_INFRA_CLASSES.has(rawText) || this.errorImports.has(rawText)) {
+            return irClass(rawText);
+        }
+        return ir;
+    }
+
     private typeFromTypeAnnotation(typeNode: Node | undefined, inSignature = false): { type: IRType; rawName?: string } {
         if (typeNode === undefined) {
             return { type: irAny('unannotated') };
@@ -464,33 +517,27 @@ class SourceLowerer {
         this.recordTypeAnnotationReferences(typeNode, inSignature);
         try {
             const tsType = this.checker.getTypeFromTypeNode(typeNode as ts.TypeNode);
-            let ir = this.convertTsType(tsType, new Set());
-            if (rawText === 'Int') {
-                ir = irNullable(IR_INT);
-            } else if (rawText === 'int') {
-                ir = IR_INT;
-            } else if (rawText === 'Num') {
-                ir = irNullable(IR_FLOAT);
-            } else if (rawText === 'Str') {
-                ir = irNullable(IR_STRING);
-            } else if (rawText === 'Bool') {
-                ir = irNullable(IR_BOOL);
-            } else if (rawText === 'Strings') {
-                ir = irNullable(irArray(IR_STRING));
-            } else if (rawText === 'Dict') {
-                ir = irDict(irAny());
-            } else if (rawText === 'NullableDict') {
-                ir = irNullable(irDict(irAny()));
-            } else if (rawText === 'List') {
-                ir = irArray(irAny());
-            } else if (rawText === 'NullableList') {
-                ir = irNullable(irArray(irAny()));
-            } else if (rawText === 'Client' || rawText === 'Precise' || rawText === 'WsOrderBook' || WS_INFRA_CLASSES.has(rawText) || this.errorImports.has(rawText)) {
-                ir = irClass(rawText);
-            }
+            const ir = this.applyCcxtAliasOverride(rawText, this.convertTsType(tsType, new Set()));
             return { type: ir, rawName: rawText };
         } catch {
             return { type: irAny('type-node-error'), rawName: rawText };
+        }
+    }
+
+    private typeFromExternalTypeNode(typeNode: ts.TypeNode): { type: IRType; rawName?: string } {
+        let rawText = '';
+        try {
+            const sf = typeNode.getSourceFile();
+            rawText = sf ? typeNode.getText(sf).trim() : '';
+        } catch {
+            rawText = '';
+        }
+        try {
+            const tsType = this.checker.getTypeFromTypeNode(typeNode);
+            const ir = this.applyCcxtAliasOverride(rawText, this.convertTsType(tsType, new Set()));
+            return { type: ir, ...(rawText ? { rawName: rawText } : {}) };
+        } catch {
+            return { type: irAny('ext-type-node-error'), ...(rawText ? { rawName: rawText } : {}) };
         }
     }
 
@@ -723,27 +770,40 @@ class SourceLowerer {
             const params: IRCalleeParamInfo[] = sig.getParameters().map((pSym) => {
                 const pDecl = pSym.valueDeclaration as ts.ParameterDeclaration | undefined;
                 let pType: IRType;
+                let rawTypeName: string | undefined;
                 if (pDecl?.type) {
-                    pType = this.convertTsType(this.checker.getTypeFromTypeNode(pDecl.type), new Set());
+                    const parsed = this.typeFromExternalTypeNode(pDecl.type);
+                    pType = parsed.type;
+                    rawTypeName = parsed.rawName;
                 } else {
                     pType = this.convertTsType(this.checker.getTypeOfSymbolAtLocation(pSym, callNode), new Set());
                 }
                 return {
                     name: pSym.name,
                     type: pType,
+                    ...(rawTypeName ? { rawTypeName } : {}),
                     isOptional: Boolean(pDecl?.questionToken || pDecl?.initializer || (pSym.flags & ts.SymbolFlags.Optional)),
                     isRest: Boolean(pDecl?.dotDotDotToken),
                     hasDefault: Boolean(pDecl?.initializer),
                 };
             });
-            const retTs = this.checker.getReturnTypeOfSignature(sig);
-            const returnType = this.convertTsType(retTs, new Set());
             const decl = sig.getDeclaration() as any;
+            let returnType: IRType;
+            let rawReturnTypeName: string | undefined;
+            if (decl?.type) {
+                const parsedRet = this.typeFromExternalTypeNode(decl.type);
+                returnType = parsedRet.type;
+                rawReturnTypeName = parsedRet.rawName;
+            } else {
+                const retTs = this.checker.getReturnTypeOfSignature(sig);
+                returnType = this.convertTsType(retTs, new Set());
+            }
             const isAsync = returnType.kind === 'promise' || Boolean((decl ? getModifiers(decl) : undefined)?.some((m) => m.kind === SyntaxKind.AsyncKeyword));
             const parentClass = decl?.parent?.kind === SyntaxKind.ClassDeclaration ? decl.parent.name?.text : undefined;
             const resolved: IRResolvedSig = {
                 params,
                 returnType,
+                ...(rawReturnTypeName ? { rawReturnTypeName } : {}),
                 isAsync,
                 ...(parentClass ? { declaringClass: parentClass } : {}),
             };
@@ -920,6 +980,7 @@ class SourceLowerer {
         this.classDepth--;
 
         this.currentBaseTypes = prevBaseTypes;
+        this.propagateTransitiveMutatesThis(methods);
 
         return {
             name,
@@ -1011,6 +1072,7 @@ class SourceLowerer {
         let baseParams: IRCalleeParamInfo[] | undefined;
         let baseParamTypes: Array<IRType | undefined> | undefined;
         let baseReturnType: IRType | undefined;
+        let baseRawReturnTypeName: string | undefined;
         if (classNode !== undefined && name !== 'constructor' && this.currentBaseTypes.length > 0) {
             const baseSig = this.resolveBaseMethodSignature(name, classNode);
             if (baseSig !== undefined) {
@@ -1018,6 +1080,7 @@ class SourceLowerer {
                 baseParams = baseSig.params;
                 baseParamTypes = baseSig.paramTypes;
                 baseReturnType = baseSig.returnType;
+                baseRawReturnTypeName = baseSig.rawReturnTypeName;
             }
         }
 
@@ -1042,6 +1105,7 @@ class SourceLowerer {
             ...(baseParams ? { baseParams } : {}),
             ...(baseParamTypes ? { baseParamTypes } : {}),
             ...(baseReturnType ? { baseReturnType } : {}),
+            ...(baseRawReturnTypeName ? { baseRawReturnTypeName } : {}),
             isAsync,
             isStatic,
             isOverride,
@@ -1082,7 +1146,7 @@ class SourceLowerer {
     private resolveBaseMethodSignature(
         methodName: string,
         locationNode: Node,
-    ): { declaringClass?: string; params: IRCalleeParamInfo[]; paramTypes: Array<IRType | undefined>; returnType: IRType } | undefined {
+    ): { declaringClass?: string; params: IRCalleeParamInfo[]; paramTypes: Array<IRType | undefined>; returnType: IRType; rawReturnTypeName?: string } | undefined {
         for (const bt of this.currentBaseTypes) {
             try {
                 const prop = bt.getProperty(methodName);
@@ -1099,20 +1163,35 @@ class SourceLowerer {
                     : undefined;
                 const params: IRCalleeParamInfo[] = sig.getParameters().map((pSym) => {
                     const pDecl = pSym.valueDeclaration as ts.ParameterDeclaration | undefined;
-                    const pType = pDecl?.type
-                        ? this.convertTsType(this.checker.getTypeFromTypeNode(pDecl.type), new Set())
-                        : this.convertTsType(this.checker.getTypeOfSymbolAtLocation(pSym, locationNode), new Set());
+                    let pType: IRType;
+                    let rawTypeName: string | undefined;
+                    if (pDecl?.type) {
+                        const parsed = this.typeFromExternalTypeNode(pDecl.type);
+                        pType = parsed.type;
+                        rawTypeName = parsed.rawName;
+                    } else {
+                        pType = this.convertTsType(this.checker.getTypeOfSymbolAtLocation(pSym, locationNode), new Set());
+                    }
                     return {
                         name: pSym.name,
                         type: pType,
+                        ...(rawTypeName ? { rawTypeName } : {}),
                         isOptional: Boolean(pDecl?.questionToken || pDecl?.initializer || (pSym.flags & ts.SymbolFlags.Optional)),
                         isRest: Boolean(pDecl?.dotDotDotToken),
                         hasDefault: Boolean(pDecl?.initializer),
                     };
                 });
                 const paramTypes = params.map((p) => p.type);
-                const returnType = this.convertTsType(this.checker.getReturnTypeOfSignature(sig), new Set());
-                return { declaringClass, params, paramTypes, returnType };
+                let returnType: IRType;
+                let rawReturnTypeName: string | undefined;
+                if (declNode?.type) {
+                    const parsedRet = this.typeFromExternalTypeNode(declNode.type);
+                    returnType = parsedRet.type;
+                    rawReturnTypeName = parsedRet.rawName;
+                } else {
+                    returnType = this.convertTsType(this.checker.getReturnTypeOfSignature(sig), new Set());
+                }
+                return { declaringClass, params, paramTypes, returnType, ...(rawReturnTypeName ? { rawReturnTypeName } : {}) };
             } catch {
                 // try next base class
             }
@@ -1230,12 +1309,31 @@ class SourceLowerer {
             case 'awaitExpr':
             case 'cast':
             case 'paren': visitExpr(e.expr); break;
-            case 'methodCall': visitExpr(e.receiver); e.args.forEach(visitExpr); break;
+            case 'methodCall':
+                if (e.receiver.kind === 'thisRef') {
+                    if (e.isImplicitApi || e.calleeSig?.isAsync || MUTATING_BASE_METHODS.has(e.method)) {
+                        mutatesThis = true;
+                    }
+                } else if (e.receiver.kind === 'varRef' && ['append', 'push', 'store', 'storeArray', 'limit', 'update', 'reset', 'clear', 'resolve', 'reject'].includes(e.method)) {
+                    mutatedVars.add(e.receiver.name);
+                }
+                visitExpr(e.receiver);
+                e.args.forEach(visitExpr);
+                break;
             case 'superCall':
+                if (e.calleeSig?.isAsync || MUTATING_BASE_METHODS.has(e.method)) {
+                    mutatesThis = true;
+                }
+                e.args.forEach(visitExpr);
+                break;
             case 'staticCall':
             case 'funcCall': e.args.forEach(visitExpr); break;
             case 'newExpr': visitExpr(e.targetExpr); e.args.forEach(visitExpr); break;
-            case 'dynamicCall': visitExpr(e.callee); e.args.forEach(visitExpr); break;
+            case 'dynamicCall':
+                mutatesThis = true;
+                visitExpr(e.callee);
+                e.args.forEach(visitExpr);
+                break;
             case 'ternary': visitExpr(e.cond); visitExpr(e.thenExpr); visitExpr(e.elseExpr); break;
             case 'lambda':
                 if (Array.isArray(e.body)) e.body.forEach(visitStmt);
@@ -1336,6 +1434,52 @@ class SourceLowerer {
         }
         const mutatedParams = [...mutatedVars].filter((v) => paramNames.has(v));
         return { mutatesThis, mutatedParams };
+    }
+
+    /** Fixed-point propagation of mutatesThis across intra-class `this.m(...)` calls. */
+    private propagateTransitiveMutatesThis(methods: IRMethod[]): void {
+        const byName = new Map<string, IRMethod>();
+        const edges = new Map<string, Set<string>>();
+        for (const m of methods) {
+            byName.set(m.name, m);
+            const callees = new Set<string>();
+            const scan = (node: unknown): void => {
+                if (!node || typeof node !== 'object') return;
+                if (Array.isArray(node)) {
+                    for (const item of node) scan(item);
+                    return;
+                }
+                const obj = node as Record<string, unknown>;
+                if (obj.kind === 'methodCall') {
+                    const recv = obj.receiver as { kind?: string } | undefined;
+                    if (recv?.kind === 'thisRef' && typeof obj.method === 'string') {
+                        callees.add(obj.method);
+                    }
+                }
+                for (const [k, v] of Object.entries(obj)) {
+                    if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
+                    scan(v);
+                }
+            };
+            scan(m.body);
+            edges.set(m.name, callees);
+        }
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const m of methods) {
+                if (m.mutatesThis) continue;
+                const callees = edges.get(m.name);
+                if (!callees) continue;
+                for (const callee of callees) {
+                    if (byName.get(callee)?.mutatesThis) {
+                        m.mutatesThis = true;
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private extractVisibility(mods: readonly Node[]): 'public' | 'protected' | 'private' {
@@ -2734,8 +2878,18 @@ class SourceLowerer {
             }
             const calleeSig = this.resolveCalleeSignature(node);
             let finalRetType = retType;
-            if (receiver.kind === 'thisRef' && finalRetType.kind === 'any' && ARRAY_PRODUCING_BASE_METHODS.has(method)) {
-                finalRetType = irArray(irAny());
+            if (calleeSig?.rawReturnTypeName) {
+                finalRetType = this.applyCcxtAliasOverride(calleeSig.rawReturnTypeName, finalRetType);
+            }
+            if (finalRetType.kind === 'any' && calleeSig && calleeSig.returnType.kind !== 'any') {
+                finalRetType = calleeSig.returnType;
+            }
+            if (receiver.kind === 'thisRef' && finalRetType.kind === 'any') {
+                if (ARRAY_PRODUCING_BASE_METHODS.has(method)) {
+                    finalRetType = irArray(irAny());
+                } else if (DICT_PRODUCING_BASE_METHODS.has(method)) {
+                    finalRetType = irDict(irAny());
+                }
             }
             return {
                 kind: 'methodCall',

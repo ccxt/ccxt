@@ -218,6 +218,7 @@ export interface IRProperty {
 export interface IRCalleeParamInfo {
     name: string;
     type: IRType;
+    rawTypeName?: string;
     isOptional: boolean;
     isRest: boolean;
     hasDefault: boolean;
@@ -226,6 +227,7 @@ export interface IRCalleeParamInfo {
 export interface IRResolvedSig {
     params: IRCalleeParamInfo[];
     returnType: IRType;
+    rawReturnTypeName?: string;
     isAsync: boolean;
     declaringClass?: string;
 }
@@ -241,6 +243,7 @@ export interface IRMethod {
     baseParams?: IRCalleeParamInfo[];
     baseParamTypes?: Array<IRType | undefined>;
     baseReturnType?: IRType;
+    baseRawReturnTypeName?: string;
     isAsync: boolean;
     isStatic: boolean;
     isOverride: boolean;
