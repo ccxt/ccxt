@@ -1396,6 +1396,11 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         if (!def) {
             return typed(callBase('&[]'), 'OptString');
         }
+        // A temporary &[&dyn ScalarArg] is !Send if the enclosing expression
+        // awaits. An empty string fallback is already String::default().
+        if (defIr?.kind === 'strLit' && defIr.value === '') {
+            return typed(`${callBase('&[]')}.unwrap_or_default()`, 'String');
+        }
         if (def.ty === 'StrRef' || def.ty === 'String') {
             return typed(`{ let __d = ${def.code}; ${callBase('&[&__d]')}.unwrap_or_default() }`, 'String');
         }
