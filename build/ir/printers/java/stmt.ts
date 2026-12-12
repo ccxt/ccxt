@@ -3,6 +3,7 @@
 
 import {
     assertNever,
+    unwrapNullable,
     type IRExpr,
     type IRStmt,
     type IRType,
@@ -16,8 +17,10 @@ import {
     exprJavaType,
     isIntegralJavaType,
     isNumericJavaType,
+    isSimpleRepeatable,
     printCondition,
     printExpr,
+    printSpawnCall,
     printTypedEq,
 } from './expr.js';
 import {
@@ -305,6 +308,21 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef') {
             if (init.method === 'orderBook') return 'io.github.ccxt.ws.WsOrderBook';
             if (init.method === 'client') return 'Client';
+            if (init.method === 'modPow') {
+                ctx.addImport('java.math.BigInteger');
+                return 'BigInteger';
+            }
+            if (init.method === 'convertToBigInt') {
+                return (init.args.length === 1 && exprJavaType(ctx, init.args[0]) === 'String') ? 'String' : 'Object';
+            }
+            if (init.method === 'spawn') return 'io.github.ccxt.ws.Future';
+            const own = ctx.ownMethods.get(init.method);
+            if (own && own.publicReturnType === 'Object' && unwrapNullable(varType).kind === 'int' && !rawTypeName) {
+                return 'Object';
+            }
+        }
+        if (init.kind === 'methodCall' && exprJavaType(ctx, init.receiver) === 'Client' && (init.method === 'future' || init.method === 'reusableFuture')) {
+            return 'io.github.ccxt.ws.Future';
         }
         if (init.kind === 'newExpr' && JAVA_WS_CACHE_CLASSES.has(init.className)) {
             return javaTypeOf({ kind: 'class', name: init.className });
@@ -615,6 +633,24 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
     }
 
     case 'exprStmt': {
+        if (s.expr.kind === 'dynamicCall') {
+            printDynamicCallSwitch(ctx, s.expr, ind, out, printBody);
+            return out;
+        }
+        if (
+            s.expr.kind === 'methodCall'
+            && s.expr.receiver.kind === 'thisRef'
+            && s.expr.method === 'spawn'
+            && s.expr.args.length >= 1
+            && s.expr.args[0].kind === 'propGet'
+            && s.expr.args[0].target.kind === 'thisRef'
+        ) {
+            ctx.pushPreludeFrame();
+            const stmtStr = printSpawnCall(ctx, s.expr, true, printBody);
+            flushPrelude(ctx.popPreludeFrame(), ind, out);
+            out.push(`${ind}${stmtStr};`);
+            return out;
+        }
         if (
             s.expr.kind === 'propSet'
             && CLIENT_FINAL_MAP_FIELDS.has(s.expr.prop)
@@ -652,13 +688,20 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             ctx.pushPreludeFrame();
             let val: string;
             const valType = exprJavaType(ctx, s.value);
-            if (ctx.inAsyncCore && (valType.startsWith('CompletableFuture<') || s.value.type.kind === 'promise')) {
+            if (ctx.inAsyncCore && (valType.startsWith('CompletableFuture<') || valType === 'io.github.ccxt.ws.Future' || s.value.type.kind === 'promise')) {
                 const raw = printExpr(ctx, s.value, printBody);
                 if (valType.startsWith('CompletableFuture<')) {
                     val = `(${raw}).join()`;
+                } else if (valType === 'io.github.ccxt.ws.Future') {
+                    val = `(${raw}).getFuture().join()`;
                 } else {
                     ctx.addImport('java.util.concurrent.CompletableFuture');
-                    val = `((CompletableFuture<?>) (${raw})).join()`;
+                    let ref = raw;
+                    if (!isSimpleRepeatable(s.value)) {
+                        ref = ctx.freshTemp('_aw');
+                        ctx.emitPrelude(`Object ${ref} = ${raw};`);
+                    }
+                    val = `((${ref}) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (${ref})).getFuture().join() : ((CompletableFuture<?>) (${ref})).join())`;
                 }
             } else {
                 val = coerceExpr(ctx, s.value, retType, printBody);
@@ -941,7 +984,91 @@ function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, rawType: string
     }
     if (boxedJavaType(rawType) === jType) return rawExpr;
     ctx.registerTypeImports(jType);
-    return `(${jType}) (${rawExpr})`;
+    if (rawType === 'null' || (rawType === 'Object' && !jType.includes('<'))) {
+        return `(${jType}) (${rawExpr})`;
+    }
+    return `(${jType}) (Object) (${rawExpr})`;
+}
+
+function printDynamicCallSwitch(
+    ctx: JavaPrintContext,
+    dc: Extract<IRExpr, { kind: 'dynamicCall' }>,
+    ind: string,
+    out: string[],
+    printBody: (stmts: IRStmt[], lvl: number) => string[],
+): void {
+    ctx.pushPreludeFrame();
+    const rawCallee = printExpr(ctx, dc.callee, printBody);
+    const calleeType = exprJavaType(ctx, dc.callee);
+    let calleeStr: string;
+    if (calleeType === 'String') {
+        if (isSimpleRepeatable(dc.callee)) {
+            calleeStr = rawCallee;
+        } else {
+            calleeStr = ctx.freshTemp('_fn');
+            ctx.emitPrelude(`String ${calleeStr} = ${rawCallee};`);
+        }
+    } else {
+        let calleeObj = rawCallee;
+        if (!isSimpleRepeatable(dc.callee)) {
+            calleeObj = ctx.freshTemp('_fno');
+            ctx.emitPrelude(`Object ${calleeObj} = ${rawCallee};`);
+        }
+        calleeStr = ctx.freshTemp('_fn');
+        ctx.emitPrelude(`String ${calleeStr} = ((${calleeObj}) == null ? null : String.valueOf(${calleeObj}));`);
+    }
+    const argRefs: string[] = [];
+    const argTypes: string[] = [];
+    for (const arg of dc.args) {
+        const printed = printExpr(ctx, arg, printBody);
+        const at = exprJavaType(ctx, arg);
+        if (isSimpleRepeatable(arg)) {
+            argRefs.push(printed);
+            argTypes.push(at);
+        } else {
+            const declT = (at === 'null' || at === 'void') ? 'Object' : at;
+            ctx.registerTypeImports(declT);
+            const tmp = ctx.freshTemp('_da');
+            ctx.emitPrelude(`${declT} ${tmp} = ${printed};`);
+            argRefs.push(tmp);
+            argTypes.push(declT);
+        }
+    }
+    flushPrelude(ctx.popPreludeFrame(), ind, out);
+    const argc = dc.args.length;
+    const allCandidates = Array.from(ctx.wsDynamicHandlers).sort();
+    let eligible = allCandidates.filter((name) => {
+        const spec = ctx.ownMethods.get(name);
+        if (!spec) return false;
+        if (spec.paramTypes.length === argc) return true;
+        if (spec.paramTypes.length > argc) {
+            return spec.paramOptional.slice(argc).every(Boolean);
+        }
+        return false;
+    });
+    if (eligible.length === 0) {
+        eligible = allCandidates.filter((name) => {
+            const spec = ctx.ownMethods.get(name);
+            return spec !== undefined && spec.paramTypes.length >= argc;
+        });
+    }
+    const self = ctx.thisRefExpr();
+    const innerInd = `${ind}${ctx.unit}`;
+    out.push(`${ind}switch (${calleeStr}) {`);
+    for (const name of eligible) {
+        const spec = ctx.ownMethods.get(name)!;
+        const callArgs: string[] = [];
+        for (let i = 0; i < spec.paramTypes.length; i++) {
+            if (i < argc) {
+                callArgs.push(coerceRawToType(ctx, argRefs[i], argTypes[i], spec.paramTypes[i]));
+            } else {
+                callArgs.push('null');
+            }
+        }
+        out.push(`${innerInd}case ${escapeJavaString(name)} -> ${self}.${name}(${callArgs.join(', ')});`);
+    }
+    out.push(`${innerInd}case null, default -> throw new RuntimeException("Method not found: " + ${calleeStr} + " with ${argc} args on " + ${self}.getClass().getName());`);
+    out.push(`${ind}}`);
 }
 
 function printAssign(ctx: JavaPrintContext, target: IRExpr, value: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {

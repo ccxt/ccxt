@@ -15,7 +15,7 @@ import {
 } from '../../types.js';
 import type { MethodInfo } from '../../../generateJavaWrappers.js';
 import { typedReturnTable } from '../../../javaTypedCore.js';
-import { CCXT_TYPE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
+import { CCXT_TYPE_IMPORTS, JAVA_BARE_SIMPLE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
 import {
     BASE_ASYNC_PARAM_OVERRIDES,
     BASE_OVERRIDE_SIGS,
@@ -41,6 +41,7 @@ export interface JavaMethodSpec {
     paramNames: string[];
     paramTypes: string[];
     paramDefaults: Array<IRExpr | undefined>;
+    paramOptional: boolean[];
     /** Public return type (e.g. CompletableFuture<Order> for async, Order / Map<String, Object> / void for sync). */
     publicReturnType: string;
     /** Core return type (for async methods: Object or void; for sync: same as publicReturnType). */
@@ -59,6 +60,7 @@ export class JavaPrintContext {
     readonly className: string;
     readonly typedTable: Map<string, MethodInfo>;
     readonly ownMethods = new Map<string, JavaMethodSpec>();
+    readonly wsDynamicHandlers = new Set<string>();
     readonly neededImports = new Set<string>();
 
     private scopes: Array<Map<string, JavaVarBinding>> = [];
@@ -123,8 +125,12 @@ export class JavaPrintContext {
         for (const tok of tokens) {
             if (JAVA_UTIL_IMPORTS[tok]) {
                 this.neededImports.add(JAVA_UTIL_IMPORTS[tok]);
+            } else if (JAVA_BARE_SIMPLE_IMPORTS[tok]) {
+                this.neededImports.add(JAVA_BARE_SIMPLE_IMPORTS[tok]);
             } else if (CCXT_TYPE_IMPORTS[tok]) {
                 this.neededImports.add(CCXT_TYPE_IMPORTS[tok]);
+            } else if (tok === 'AllGreeks') {
+                this.neededImports.add('io.github.ccxt.types.AllGreeks');
             }
         }
     }
@@ -132,9 +138,14 @@ export class JavaPrintContext {
     /** Pre-compute exact Java method specs for all methods on the class. */
     analyzeClass(cls: IRClass): void {
         this.ownMethods.clear();
+        this.wsDynamicHandlers.clear();
         for (const m of cls.methods) {
             const spec = this.resolveMethodSpec(m);
             this.ownMethods.set(m.name, spec);
+        }
+        for (const m of cls.methods) {
+            if (m.name === 'describe' || m.name === 'describeData') continue;
+            collectWsDynamicHandlers(m.body, this.ownMethods, this.wsDynamicHandlers);
         }
     }
 
@@ -147,15 +158,18 @@ export class JavaPrintContext {
         const paramNames: string[] = [];
         const paramTypes: string[] = [];
         const paramDefaults: Array<IRExpr | undefined> = [];
+        const paramOptional: boolean[] = [];
 
         if (effectiveAsync && m.name === 'safeDeterministicCall' && m.params.length === 6) {
             paramNames.push(javaIdent(m.params[0].name), 'methodEndpoint', 'methodTimeframeEndpoint');
             paramTypes.push('Object', 'PagedEndpoint', 'TimeframeEndpoint');
             paramDefaults.push(m.params[0].defaultValue, undefined, undefined);
+            paramOptional.push(Boolean(m.params[0].optional || m.params[0].defaultValue !== undefined), false, false);
             for (let i = 1; i < m.params.length; i++) {
                 const p = m.params[i];
                 paramNames.push(javaIdent(p.name));
                 paramDefaults.push(p.defaultValue);
+                paramOptional.push(Boolean(p.optional || p.defaultValue !== undefined));
                 const pType = this.resolveParamType(m, p, i, effectiveAsync);
                 this.registerTypeImports(pType);
                 paramTypes.push(pType);
@@ -165,6 +179,7 @@ export class JavaPrintContext {
                 const p = m.params[i];
                 paramNames.push(javaIdent(p.name));
                 paramDefaults.push(p.defaultValue);
+                paramOptional.push(Boolean(p.optional || p.defaultValue !== undefined));
                 let pType: string;
                 if (baseSig && i < baseSig.params.length) {
                     pType = baseSig.params[i];
@@ -266,6 +281,7 @@ export class JavaPrintContext {
             paramNames,
             paramTypes,
             paramDefaults,
+            paramOptional,
             publicReturnType,
             coreReturnType,
             typedInfo,
@@ -301,6 +317,9 @@ export class JavaPrintContext {
         // Non-override sync helper methods returning TS `number`/`Num` (e.g. toEn -> parseToNumeric)
         // may return Long or Double at runtime; keep as Object to preserve integer formatting.
         if (!m.isOverride && t === 'Double') return 'Object';
+        // Unannotated TS methods inferred as `bigint` (lowered to `int`) that return `convertToBigInt`/`modPow`
+        // actually return String/Object/BigInteger in Java, not Long.
+        if (!m.isOverride && !raw && t === 'Long' && bodyReturnsBigIntCall(m.body)) return 'Object';
         return t;
     }
 
@@ -380,6 +399,12 @@ export class JavaPrintContext {
 
     /** Determine the Java type for a local variable declaration. */
     localVarJavaType(varType: IRType, rawTypeName: string | undefined, init?: IRExpr): string {
+        if (init && init.kind === 'propGet' && init.target.kind === 'thisRef' && init.isMethodRef) {
+            return 'Object';
+        }
+        if (varType.kind === 'promise' && init && init.kind === 'methodCall' && init.receiver.kind === 'thisRef' && init.method === 'safeValue') {
+            return 'Object';
+        }
         if (rawTypeName) {
             const t = javaTypeOf(varType, rawTypeName);
             if (t !== 'void') return t;
@@ -419,4 +444,57 @@ export class JavaPrintContext {
             out.push(...this.formatComment(c, indent));
         }
     }
+}
+
+function collectWsDynamicHandlers(node: unknown, ownMethods: Map<string, JavaMethodSpec>, out: Set<string>): void {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+        for (const item of node) collectWsDynamicHandlers(item, ownMethods, out);
+        return;
+    }
+    const rec = node as Record<string, unknown>;
+    if (rec.kind === 'methodCall') {
+        const recv = rec.receiver as Record<string, unknown> | undefined;
+        const method = rec.method as string | undefined;
+        if (recv?.kind === 'thisRef' && (method === 'spawn' || method === 'delay')) {
+            const cbIdx = method === 'spawn' ? 0 : 1;
+            const args = rec.args as unknown[] | undefined;
+            if (args) {
+                for (let i = 0; i < args.length; i++) {
+                    if (i !== cbIdx) collectWsDynamicHandlers(args[i], ownMethods, out);
+                }
+            }
+            return;
+        }
+    }
+    if (rec.kind === 'propGet') {
+        const target = rec.target as Record<string, unknown> | undefined;
+        if (target?.kind === 'thisRef' && rec.isMethodRef && typeof rec.prop === 'string' && ownMethods.has(rec.prop)) {
+            out.add(rec.prop);
+        }
+    }
+    if (rec.kind === 'strLit' && typeof rec.value === 'string' && ownMethods.has(rec.value) && /^handle[A-Z]/.test(rec.value)) {
+        out.add(rec.value);
+    }
+    for (const [k, v] of Object.entries(rec)) {
+        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
+        collectWsDynamicHandlers(v, ownMethods, out);
+    }
+}
+
+function bodyReturnsBigIntCall(node: unknown): boolean {
+    if (!node || typeof node !== 'object') return false;
+    if (Array.isArray(node)) return node.some((item) => bodyReturnsBigIntCall(item));
+    const rec = node as Record<string, unknown>;
+    if (rec.kind === 'returnStmt' && rec.value && typeof rec.value === 'object') {
+        const val = rec.value as Record<string, unknown>;
+        if (val.kind === 'methodCall' && (val.receiver as Record<string, unknown> | undefined)?.kind === 'thisRef') {
+            if (val.method === 'convertToBigInt' || val.method === 'modPow') return true;
+        }
+    }
+    for (const [k, v] of Object.entries(rec)) {
+        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
+        if (bodyReturnsBigIntCall(v)) return true;
+    }
+    return false;
 }
