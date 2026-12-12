@@ -55,6 +55,8 @@ export function printStmts(ctx: RustMethodContext, lines: string[], stmts: IRStm
     }
 }
 
+const EXPLICIT_NON_NULL_RAW = new Set(['string', 'number', 'int', 'boolean', 'Dict', 'List', 'object']);
+
 function resolveVarDeclTy(stmt: Extract<IRStmt, { kind: 'varDecl' }>, initExpr: TypedExpr | null): RustTy {
     if (stmt.init?.kind === 'newExpr' && stmt.init.className === 'Precise') return 'Precise';
     if (initExpr?.ty === 'ClientHandle' || initExpr?.ty === 'ClientHandleRef') return 'ClientHandle';
@@ -66,6 +68,8 @@ function resolveVarDeclTy(stmt: Extract<IRStmt, { kind: 'varDecl' }>, initExpr: 
     if (initExpr?.ty === 'Cache' || initExpr?.ty === 'OptCache') {
         return stmt.isMutated ? 'OptCache' : initExpr.ty;
     }
+
+    const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
     // Upgrade non-optional declTy if initialized with null/undefined
@@ -82,6 +86,21 @@ function resolveVarDeclTy(stmt: Extract<IRStmt, { kind: 'varDecl' }>, initExpr: 
             : initExpr.ty === 'CurrencyRef' ? 'Currency'
             : initExpr.ty === 'OptCurrencyRef' ? 'OptCurrency'
             : initExpr.ty;
+
+        // Under tsconfig `strictNullChecks: false`, unannotated TS variables strip `| undefined`
+        // from their inferred type (e.g. `const filled = this.safeNumber2(...)` gets `float`).
+        // Preserve optionality from `ownedInitTy` unless the author wrote an explicit non-null type.
+        if (!explicitNonNull && isOptionalTy(ownedInitTy)) {
+            if (declTy === 'Value' || declTy === unwrapOptionalTy(ownedInitTy)) {
+                return ownedInitTy;
+            }
+            if (declTy === 'f64' && ownedInitTy === 'OptI64') {
+                return 'OptI64';
+            }
+            if (declTy === 'OptF64' && ownedInitTy === 'OptI64' && !stmt.isMutated) {
+                return 'OptI64';
+            }
+        }
 
         if (!stmt.isMutated) {
             // Immutable local: prefer sharper non-optional type when initializer guarantees it
@@ -134,9 +153,9 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
     }
     case 'arrayDestructure': {
         const initExpr = printExpr(ctx, stmt.init);
-        // Native 2-tuple destructuring from `handle_*_and_params` / `handle_until_option`!
+        // Native 1- or 2-target tuple destructuring from `handle_*_and_params` / `handle_until_option`!
         if (
-            stmt.targets.length === 2
+            (stmt.targets.length === 1 || stmt.targets.length === 2)
             && (initExpr.ty === 'TupleValDict' || initExpr.ty === 'TupleOptStrDict' || initExpr.ty === 'TupleStrDict'
                 || initExpr.ty === 'TupleOptBoolDict' || initExpr.ty === 'TupleOptI64Dict' || initExpr.ty === 'TupleDictDict')
         ) {
@@ -155,7 +174,16 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             if (t0) {
                 const rn0 = rustIdent(t0.name);
                 const targetTy0 = irTypeToRustTy(t0.type);
-                const ty0 = targetTy0 !== 'Value' ? targetTy0 : firstElemTy;
+                let ty0: RustTy;
+                if (isOptionalTy(firstElemTy)) {
+                    ty0 = firstElemTy;
+                } else if (firstElemTy === 'Value') {
+                    ty0 = (targetTy0 !== 'Value' && !isOptionalTy(targetTy0) && targetTy0 !== 'Dict' && targetTy0 !== 'List')
+                        ? makeOptionalTy(targetTy0)
+                        : targetTy0;
+                } else {
+                    ty0 = targetTy0 !== 'Value' ? targetTy0 : firstElemTy;
+                }
                 ctx.vars.set(t0.name, ty0);
                 lines.push(`${pad}let mut ${rn0}: ${rustTyToSyntax(ty0)} = ${coerce(typed(tmp0, firstElemTy), ty0)};`);
             }

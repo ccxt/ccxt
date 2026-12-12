@@ -1656,6 +1656,55 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         return typed(`${call}.as_f64().or(${coerce(def, 'OptF64')})`, 'OptF64');
     }
 
+    // ---- parseNumber / safeNumberOmitZero / safeIntegerOmitZero / safeSymbol ----
+    if (m === 'parseNumber') {
+        const val = printExpr(ctx, rawIrArgs[0]);
+        const defIr = rawIrArgs[1];
+        if (!defIr || isNullLit(defIr)) {
+            return typed(`self.parse_number(${toScalarArg(val)}, &[]).as_f64()`, 'OptF64');
+        }
+        const def = printExpr(ctx, defIr);
+        if (def.ty === 'f64' || def.ty === 'i64') {
+            return typed(`self.parse_number(${toScalarArg(val)}, &[]).as_f64().unwrap_or(${coerce(def, 'f64')})`, 'f64');
+        }
+        return typed(`self.parse_number(${toScalarArg(val)}, &[]).as_f64().or(${coerce(def, 'OptF64')})`, 'OptF64');
+    }
+    if (m === 'safeNumberOmitZero') {
+        const obj = printExpr(ctx, rawIrArgs[0]);
+        const key = coerce(printExpr(ctx, rawIrArgs[1]), 'Value');
+        const defIr = rawIrArgs[2];
+        if (!defIr || isNullLit(defIr)) {
+            return typed(`self.safe_number_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_f64()`, 'OptF64');
+        }
+        const def = printExpr(ctx, defIr);
+        if (def.ty === 'f64' || def.ty === 'i64') {
+            return typed(`self.safe_number_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_f64().unwrap_or(${coerce(def, 'f64')})`, 'f64');
+        }
+        return typed(`self.safe_number_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_f64().or(${coerce(def, 'OptF64')})`, 'OptF64');
+    }
+    if (m === 'safeIntegerOmitZero') {
+        const obj = printExpr(ctx, rawIrArgs[0]);
+        const key = coerce(printExpr(ctx, rawIrArgs[1]), 'Value');
+        const defIr = rawIrArgs[2];
+        if (!defIr || isNullLit(defIr)) {
+            return typed(`self.safe_integer_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_i64()`, 'OptI64');
+        }
+        const def = printExpr(ctx, defIr);
+        if (def.ty === 'i64') {
+            return typed(`self.safe_integer_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_i64().unwrap_or(${def.code})`, 'i64');
+        }
+        return typed(`self.safe_integer_omit_zero(${toKeyReadArg(obj)}, ${key}, &[]).as_i64().or(${coerce(def, 'OptI64')})`, 'OptI64');
+    }
+    if (m === 'safeSymbol') {
+        const args = rawIrArgs.map((a) => printExpr(ctx, a));
+        const bindings: string[] = [];
+        const a0 = convertTypedArgToBaseArg(args[0], 'opt_str', 0, bindings);
+        const a1 = convertTypedArgToBaseArg(args[1], 'opt_market', 1, bindings);
+        const rest = args.slice(2).map((x) => coerce(x, 'Value')).join(', ');
+        const call = `self.safe_symbol(${a0}, ${a1}, &[${rest}]).as_text().map(std::borrow::Cow::into_owned)`;
+        return typed(bindings.length > 0 ? `{ ${bindings.join(' ')} ${call} }` : call, 'OptString');
+    }
+
     // ---- safeValue / safeValue2 / safeValueN ----
     if (m === 'safeValue' || m === 'safeValue2' || m === 'safeValueN') {
         // Native lookup on WS BookMap / CacheMap / CacheShelf
