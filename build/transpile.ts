@@ -291,27 +291,6 @@ class Transpiler {
         ].join ("\n");
     }
 
-    // ------------------------------------------------------------------------
-    // a helper to apply an array of regexes and substitutions to text
-    // accepts an array like [ [ regex, substitution ], ... ]
-
-    regexAll (text: string, array: any[]) {
-        for (const i in array) {
-            let regex = array[i][0]
-            let replaceStringOrCallback = array[i][1]
-            const flags = (typeof regex === 'string') ? 'g' : undefined
-            regex = new RegExp (regex, flags)
-            if (typeof array[i][1] !== 'function') {
-                text = text.replace (regex, replaceStringOrCallback)
-            } else {
-                text = text.replace (regex, function (matched: any) {
-                    return replaceStringOrCallback (matched)
-                })
-            }
-        }
-        return text
-    }
-
     // ========================================================================
     // exchange capabilities ordering
 
