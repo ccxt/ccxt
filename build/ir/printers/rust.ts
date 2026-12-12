@@ -661,17 +661,20 @@ type BaseArgConv =
     | 'opt_bool';     // Option<bool>
 
 type BaseRetConv =
-    | 'val'          // already Value
-    | 'void'         // () -> Value::Null
-    | 'from'         // Value::from(x) (Dict, String, i64, f64, bool, Market, Currency, Bytes, Book, Cache)
-    | 'list'         // Value::Arr(x)
-    | 'opt_from'     // x.map(Value::from).unwrap_or(Value::Null)
-    | 'opt_dict'     // x.map(Value::Dict).unwrap_or(Value::Null)
-    | 'opt_list'     // x.map(Value::Arr).unwrap_or(Value::Null)
-    | 'result_raw'   // crate::types::IntoRaw::into_raw(x) (unwraps Result via panic/propagation)
-    | 'result_val'   // unwrap Result<Value>
-    | 'result_opt'   // unwrap Result<Option<T>>
-    | 'pair_val_dict'; // (Value, Dict) -> Value::Arr([v, Value::Dict(d)])
+    | 'val'            // already Value
+    | 'void'           // () -> Value::Null
+    | 'from'           // Value::from(x) (Dict, String, i64, f64, bool, Bytes, Book, Cache)
+    | 'from_ref'       // Value::from(&x) (Market, Currency)
+    | 'list'           // Value::Arr(x)
+    | 'opt_from'       // x.map(Value::from).unwrap_or(Value::Null)
+    | 'opt_dict'       // x.map(Value::Dict).unwrap_or(Value::Null)
+    | 'opt_list'       // x.map(Value::Arr).unwrap_or(Value::Null)
+    | 'result_raw'     // crate::types::IntoRaw::into_raw(x)
+    | 'result_val'     // unwrap Result<Value>
+    | 'result_opt'     // unwrap Result<Option<T>>
+    | 'pair_val_dict'  // (Value, Dict) -> Value::Array(vec![v, Value::Dict(d)])
+    | 'pair_opt_dict'  // (Option<T>, Dict) -> Value::Array(vec![o.map(Value::from).unwrap_or(Value::Null), Value::Dict(d)])
+    | 'pair_dict_dict'; // (Dict, Dict) -> Value::Array(vec![Value::Dict(a), Value::Dict(b)])
 
 interface BaseCallSpec {
     rustName?: string;
@@ -723,9 +726,9 @@ const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     safeList2: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
     safeListN: { fixedArgs: ['ref_val', 'val'], restKind: 'slice_val', ret: 'val' },
     // ---- safe structured helpers ----
-    safeMarket: { fixedArgs: ['opt_str', 'opt_market'], restKind: 'slice_val', ret: 'from' },
+    safeMarket: { fixedArgs: ['opt_str', 'opt_market'], restKind: 'slice_val', ret: 'from_ref' },
     safeSymbol: { fixedArgs: ['opt_str', 'opt_market'], restKind: 'slice_val', ret: 'val' },
-    safeCurrency: { fixedArgs: ['opt_str'], restKind: 'slice_val', ret: 'from' },
+    safeCurrency: { fixedArgs: ['opt_str'], restKind: 'slice_val', ret: 'from_ref' },
     safeCurrencyCode: { fixedArgs: ['opt_str', 'opt_currency'], ret: 'opt_from' },
     safeMarketStructure: { fixedArgs: [], restKind: 'slice_val', ret: 'from' },
     safeCurrencyStructure: { fixedArgs: ['val'], ret: 'from' },
@@ -736,22 +739,25 @@ const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     safePosition: { fixedArgs: ['dict'], ret: 'from' },
     safeOpenInterest: { fixedArgs: ['val', 'opt_market'], ret: 'from' },
     safeLedgerEntry: { fixedArgs: ['ref_val', 'opt_currency'], ret: 'from' },
+    account: { fixedArgs: [], ret: 'from' },
     // ---- extend / omit / container / string / number helpers ----
     extend: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     deepExtend: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    omit: { fixedArgs: ['val', 'val'], ret: 'val' },
+    omit: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
+    omitZero: { fixedArgs: ['val'], ret: 'opt_from' },
+    keysort: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     inArray: { fixedArgs: ['val', 'val'], ret: 'from' },
-    indexBy: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
-    groupBy: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
+    indexBy: { fixedArgs: ['val', 'val'], ret: 'from' },
+    groupBy: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'from' },
     sortBy: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
-    sortBy2: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    filterBy: { fixedArgs: ['val', 'val', 'val'], ret: 'val' },
+    sortBy2: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'list' },
+    filterBy: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'list' },
     filterBySymbol: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    filterBySinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    filterBySymbolSinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
+    filterBySinceLimit: { fixedArgs: ['val', 'opt_i64', 'opt_i64'], restKind: 'slice_val', ret: 'list' },
+    filterBySymbolSinceLimit: { fixedArgs: ['val', 'opt_str', 'opt_i64', 'opt_i64'], restKind: 'slice_val', ret: 'list' },
     filterByCurrencySinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     filterByValueSinceLimit: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    filterByArray: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
+    filterByArray: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
     filterByArrayPositions: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
     filterByArrayADLRanks: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
     arrayConcat: { fixedArgs: ['val', 'val'], ret: 'val' },
@@ -759,15 +765,17 @@ const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     sum: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
     // ---- numbers / dates / precision / encoding / crypto ----
     parseNumber: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseToInt: { fixedArgs: ['val'], ret: 'from' },
+    parseToInt: { fixedArgs: ['val'], ret: 'opt_from' },
     parseToNumeric: { fixedArgs: ['val'], ret: 'val' },
-    numberToString: { fixedArgs: ['val'], ret: 'val' },
-    parsePrecision: { fixedArgs: ['val'], ret: 'val' },
-    decimalToPrecision: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    priceToPrecision: { fixedArgs: ['val', 'val'], ret: 'val' },
-    amountToPrecision: { fixedArgs: ['val', 'val'], ret: 'val' },
-    costToPrecision: { fixedArgs: ['val', 'val'], ret: 'val' },
-    currencyToPrecision: { fixedArgs: ['val', 'val'], ret: 'val' },
+    numberToString: { fixedArgs: ['val'], ret: 'opt_from' },
+    parsePrecision: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
+    parseTimeframe: { fixedArgs: ['val'], ret: 'from' },
+    findTimeframe: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'opt_from' },
+    decimalToPrecision: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
+    priceToPrecision: { fixedArgs: ['opt_str', 'val'], ret: 'opt_from' },
+    amountToPrecision: { fixedArgs: ['opt_str', 'val'], ret: 'opt_from' },
+    costToPrecision: { fixedArgs: ['opt_str', 'val'], ret: 'opt_from' },
+    currencyToPrecision: { fixedArgs: ['opt_str', 'val'], ret: 'opt_from' },
     parse8601: { fixedArgs: ['val'], ret: 'opt_from' },
     iso8601: { fixedArgs: ['val'], ret: 'val' },
     ymd: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
@@ -776,30 +784,32 @@ const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     seconds: { fixedArgs: [], ret: 'from' },
     microseconds: { fixedArgs: [], ret: 'from' },
     nonce: { fixedArgs: [], ret: 'from' },
-    uuid: { fixedArgs: [], ret: 'from' },
+    uuid: { fixedArgs: [], restKind: 'slice_val', ret: 'from' },
+    uuid5: { fixedArgs: ['val', 'val'], ret: 'val' },
     uuid22: { fixedArgs: [], restKind: 'slice_val', ret: 'from' },
     uuid16: { fixedArgs: [], restKind: 'slice_val', ret: 'from' },
     randNumber: { fixedArgs: ['val'], ret: 'from' },
     parseJson: { fixedArgs: ['val'], ret: 'val' },
-    json: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
-    urlencode: { fixedArgs: ['val'], ret: 'from' },
+    json: { fixedArgs: ['val'], ret: 'val' },
+    urlencode: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
     urlencodeWithArrayRepeat: { fixedArgs: ['val'], ret: 'from' },
-    rawencode: { fixedArgs: ['val'], ret: 'from' },
+    rawencode: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
     encode: { fixedArgs: ['val'], ret: 'from' },
-    decode: { fixedArgs: ['val'], ret: 'from' },
-    stringToBase64: { fixedArgs: ['val'], ret: 'from' },
-    base64ToBinary: { fixedArgs: ['val'], ret: 'from' },
-    binaryToBase64: { fixedArgs: ['val'], ret: 'from' },
-    binaryToBase16: { fixedArgs: ['val'], ret: 'from' },
-    base16ToBinary: { fixedArgs: ['val'], ret: 'from' },
-    binaryConcat: { fixedArgs: [], restKind: 'slice_val', ret: 'from' },
+    decode: { fixedArgs: ['val'], ret: 'val' },
+    stringToBase64: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    base64ToBinary: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    binaryToBase64: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    binaryToBase16: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    base16ToBinary: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    binaryConcat: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
     binaryConcatArray: { fixedArgs: ['val'], ret: 'from' },
-    numberToBE: { fixedArgs: ['val', 'val'], ret: 'from' },
-    numberToLE: { fixedArgs: ['val', 'val'], ret: 'from' },
-    hash: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
-    hmac: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    ecdsa: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
+    numberToBE: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    numberToLE: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
+    hash: { fixedArgs: ['val', 'str'], restKind: 'slice_val', ret: 'from' },
+    hmac: { fixedArgs: ['val', 'val', 'str'], restKind: 'slice_val', ret: 'from' },
+    ecdsa: { fixedArgs: ['str', 'str', 'str', 'opt_str'], ret: 'from' },
     implodeParams: { fixedArgs: ['val', 'val'], ret: 'from' },
+    implodeHostname: { fixedArgs: ['val'], ret: 'val' },
     extractParams: { fixedArgs: ['val'], ret: 'val' },
     capitalize: { fixedArgs: ['val'], ret: 'from' },
     // ---- market / currency / validation / params ----
@@ -807,76 +817,80 @@ const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     market: { fixedArgs: ['str'], ret: 'result_raw', unwrapResult: true },
     marketId: { fixedArgs: ['str'], ret: 'val' },
     marketIds: { fixedArgs: ['val'], ret: 'val' },
-    marketSymbols: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    currency: { fixedArgs: ['val'], ret: 'val' },
+    marketSymbols: { fixedArgs: [], restKind: 'slice_ref_val', ret: 'opt_list' },
+    symbol: { fixedArgs: ['opt_str'], ret: 'from' },
+    currency: { fixedArgs: ['opt_str'], ret: 'from_ref' },
     currencyId: { fixedArgs: ['val'], ret: 'val' },
+    networkCodeToId: { fixedArgs: ['opt_str', 'opt_str'], ret: 'val' },
+    networkIdToCode: { fixedArgs: ['opt_str', 'opt_str'], ret: 'opt_from' },
     checkRequiredCredentials: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
-    checkRequiredArgument: { fixedArgs: ['val', 'val', 'val'], ret: 'void' },
-    checkAddress: { fixedArgs: ['val'], ret: 'val' },
-    isPostOnly: { fixedArgs: ['val', 'val', 'val'], ret: 'from' },
+    checkRequiredArgument: { fixedArgs: ['val', 'ref_val', 'val'], restKind: 'slice_val', ret: 'void' },
+    checkAddress: { fixedArgs: [], restKind: 'slice_ref_val', ret: 'val' },
+    isPostOnly: { fixedArgs: ['bool', 'bool'], restKind: 'slice_ref_val', ret: 'from' },
     isSandboxModeEnabled: { fixedArgs: [], ret: 'from' },
     throwExactlyMatchedException: { fixedArgs: ['val', 'val', 'val'], ret: 'void' },
     throwBroadlyMatchedException: { fixedArgs: ['val', 'val', 'val'], ret: 'void' },
-    handleParamString: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleParamString2: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleParamBool: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleParamInteger: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleOptionAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleOptionAndParams2: { fixedArgs: ['val', 'val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleOptionStringAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleOptionBoolAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleOptionIntegerAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
-    handleMarketTypeAndParams: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    handleSubTypeAndParams: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    handleNetworkCodeAndParams: { fixedArgs: ['val'], ret: 'val' },
-    handleUntilOption: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
+    handleParamString: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'pair_val_dict' },
+    handleParamString2: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'pair_val_dict' },
+    handleParamBool: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'pair_opt_dict' },
+    handleParamInteger: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'pair_opt_dict' },
+    handleOptionAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'pair_val_dict' },
+    handleOptionAndParams2: { fixedArgs: ['val', 'val', 'val', 'val'], restKind: 'slice_val', ret: 'pair_val_dict' },
+    handleOptionStringAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'pair_val_dict' },
+    handleOptionBoolAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'pair_opt_dict' },
+    handleOptionIntegerAndParams: { fixedArgs: ['val', 'val', 'val'], restKind: 'slice_val', ret: 'pair_opt_dict' },
+    handleMarketTypeAndParams: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', ret: 'pair_val_dict' },
+    handleSubTypeAndParams: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', ret: 'pair_val_dict' },
+    handleNetworkCodeAndParams: { fixedArgs: ['val'], ret: 'pair_val_dict' },
+    handleUntilOption: { fixedArgs: ['val', 'dict', 'val'], restKind: 'slice_val', ret: 'pair_dict_dict' },
     handleMaxEntriesPerRequestUpto: { fixedArgs: ['val', 'val', 'val'], ret: 'val' },
     addPaginationCursorToResult: { fixedArgs: ['val', 'val', 'val'], ret: 'val' },
-    fetchPaginatedCallDynamic: { fixedArgs: ['val', 'val', 'val', 'val', 'val', 'val', 'val'], restKind: 'slice_val', isAsync: true, ret: 'val' },
-    fetchPaginatedCallDeterministic: { fixedArgs: ['val', 'val', 'val', 'val', 'val', 'val', 'val'], restKind: 'slice_val', isAsync: true, ret: 'val' },
-    fetchPaginatedCallIncremental: { fixedArgs: ['val', 'val', 'val', 'val', 'val', 'val', 'val'], restKind: 'slice_val', isAsync: true, ret: 'val' },
+    fetchPaginatedCallDynamic: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, ret: 'val' },
+    fetchPaginatedCallDeterministic: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, ret: 'val' },
+    fetchPaginatedCallIncremental: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, ret: 'val' },
     // ---- parsers on ExchangeBase ----
-    parseMarkets: { fixedArgs: ['val'], ret: 'val' },
-    parseCurrencies: { fixedArgs: ['val'], ret: 'val' },
+    parseMarkets: { fixedArgs: ['val'], ret: 'list' },
+    parseCurrencies: { fixedArgs: ['val'], ret: 'from' },
     parseTickers: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseTrades: { fixedArgs: ['ref_val', 'opt_market'], restKind: 'slice_val', ret: 'val' },
-    parseOrders: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseOHLCVs: { rustName: 'parse_ohlc_vs', fixedArgs: ['ref_val', 'opt_market'], restKind: 'slice_val', ret: 'list' },
-    parseOrderBook: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'val' },
+    parseTrades: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', ret: 'list' },
+    parseOrders: { fixedArgs: ['val', 'opt_market'], restKind: 'slice_ref_val', ret: 'list' },
+    parseOHLCVs: { rustName: 'parse_ohlc_vs', fixedArgs: ['val', 'opt_market'], restKind: 'slice_val', ret: 'list' },
+    parseOrderBook: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'from' },
     parseOrderBookBidAsk: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'list' },
-    parsePositions: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
+    parsePositions: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'list' },
     parseFundingRates: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     parseFundingRateHistories: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseTransfers: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseTransactions: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseLedger: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
+    parseTransfers: { fixedArgs: ['val', 'opt_currency'], restKind: 'slice_val', ret: 'list' },
+    parseTransactions: { fixedArgs: ['val', 'opt_currency'], restKind: 'slice_ref_val', ret: 'list' },
+    parseLedger: { fixedArgs: ['val', 'opt_currency'], restKind: 'slice_ref_val', ret: 'list' },
     parseAccounts: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     parseConversions: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
-    parseLeverageTiers: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
+    parseLeverageTiers: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'from' },
     parsePositionsADLRanks: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
+    parseADLRanks: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     // ---- dYdX v4 / protobuf / EIP-712 stubs ----
-    encodeDydxTxForSigning: { fixedArgs: ['val', 'val', 'val', 'val', 'val', 'val'], ret: 'val' },
+    encodeDydxTxForSigning: { fixedArgs: ['val', 'val', 'val', 'val', 'val'], restKind: 'slice_val', ret: 'val' },
     encodeDydxTxForSimulation: { fixedArgs: ['val', 'val', 'val', 'val'], ret: 'val' },
-    encodeDydxTxRaw: { fixedArgs: ['val'], ret: 'val' },
+    encodeDydxTxRaw: { fixedArgs: ['val', 'val'], ret: 'val' },
     ethEncodeStructuredData: { fixedArgs: ['val', 'val', 'val'], ret: 'from' },
     toDydxLong: { fixedArgs: ['val'], ret: 'val' },
-    loadDydxProtos: { fixedArgs: [], ret: 'val' },
+    loadDydxProtos: { fixedArgs: [], isAsync: true, ret: 'val' },
     retrieveDydxCredentials: { fixedArgs: ['val'], ret: 'val' },
-    lockId: { fixedArgs: ['val'], ret: 'val' },
-    unlockId: { fixedArgs: ['val'], ret: 'val' },
-    extendExchangeOptions: { fixedArgs: ['val'], ret: 'void' },
+    lockId: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
+    unlockId: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
+    extendExchangeOptions: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
     // ---- WS / Pro helpers ----
-    watch: { fixedArgs: ['val', 'val'], restKind: 'slice_val', isAsync: true, ret: 'val' },
-    watchMultiple: { fixedArgs: ['val', 'val'], restKind: 'slice_val', isAsync: true, ret: 'val' },
+    watch: { fixedArgs: ['opt_str', 'opt_str', 'val', 'opt_str', 'val'], isAsync: true, ret: 'val' },
+    watchMultiple: { fixedArgs: ['opt_str', 'val', 'val', 'val', 'val'], isAsync: true, ret: 'val' },
     orderBook: { fixedArgs: [], restKind: 'slice_val', ret: 'from' },
     handleDeltas: { fixedArgs: ['side', 'ref_slice'], ret: 'void' },
     handleDelta: { fixedArgs: ['mut_side', 'val'], ret: 'void' },
     filterBySinceLimitWs: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'val' },
     cleanUnsubscription: { fixedArgs: ['ref_val', 'val', 'val'], restKind: 'slice_val', ret: 'void' },
     cleanCache: { fixedArgs: ['val'], ret: 'void' },
-    client: { fixedArgs: ['val'], ret: 'val' },
-    spawn: { fixedArgs: ['val'], restKind: 'slice_val', ret: 'void' },
-    delay: { fixedArgs: ['val', 'val'], restKind: 'slice_val', ret: 'void' },
+    client: { fixedArgs: ['opt_str'], ret: 'val' },
+    spawn: { fixedArgs: [], restKind: 'slice_val', ret: 'val' },
+    delay: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, ret: 'val' },
 };
 
 // ---------------------------------------------------------------------------
@@ -1028,6 +1042,7 @@ function convertBaseRetToVal(call: string, ret: BaseRetConv): string {
     case 'val': return call;
     case 'void': return `{ ${call}; Value::Null }`;
     case 'from': return `Value::from(${call})`;
+    case 'from_ref': return `{ let __r = ${call}; Value::from(&__r) }`;
     case 'list': return `Value::Arr(${call})`;
     case 'opt_from': return `(${call}).map(Value::from).unwrap_or(Value::Null)`;
     case 'opt_dict': return `(${call}).map(Value::Dict).unwrap_or(Value::Null)`;
@@ -1035,7 +1050,9 @@ function convertBaseRetToVal(call: string, ret: BaseRetConv): string {
     case 'result_raw': return `crate::types::IntoRaw::into_raw(${call})`;
     case 'result_val': return `crate::types::IntoRaw::into_raw(${call})`;
     case 'result_opt': return `crate::types::IntoRaw::into_raw(${call})`;
-    case 'pair_val_dict': return `{ let (__a, __b) = ${call}; Value::Arr(std::sync::Arc::new(vec![__a, Value::Dict(__b)])) }`;
+    case 'pair_val_dict': return `{ let (__a, __b) = ${call}; Value::Array(vec![__a, Value::Dict(__b)]) }`;
+    case 'pair_opt_dict': return `{ let (__a, __b) = ${call}; Value::Array(vec![__a.map(Value::from).unwrap_or(Value::Null), Value::Dict(__b)]) }`;
+    case 'pair_dict_dict': return `{ let (__a, __b) = ${call}; Value::Array(vec![Value::Dict(__a), Value::Dict(__b)]) }`;
     default:
         return assertNever(ret, 'convertBaseRetToVal');
     }
@@ -1160,6 +1177,7 @@ export class RustPrinter implements IRPrinter {
         lines.push('use crate::exchange::CallDynamicChecked;');
         if (this.isWs) {
             lines.push('use crate::pro::*;');
+            lines.push('use crate::pro::cache::{CacheStore, CacheShelves};');
         }
         lines.push('');
 
@@ -2216,13 +2234,13 @@ export class RustPrinter implements IRPrinter {
                 return `Value::from(${rustIdent(expr.name)}.message())`;
             }
             // Precision / padding mode constants imported from ts/src/base/functions/number.ts
-            if (expr.name === 'DECIMAL_PLACES') return 'Value::Int(crate::constants::DECIMAL_PLACES)';
-            if (expr.name === 'SIGNIFICANT_DIGITS') return 'Value::Int(crate::constants::SIGNIFICANT_DIGITS)';
-            if (expr.name === 'TICK_SIZE') return 'Value::Int(crate::constants::TICK_SIZE)';
-            if (expr.name === 'ROUND') return 'Value::Int(crate::constants::ROUND)';
-            if (expr.name === 'TRUNCATE') return 'Value::Int(crate::constants::TRUNCATE)';
-            if (expr.name === 'NO_PADDING') return 'Value::Int(crate::constants::NO_PADDING)';
-            if (expr.name === 'PAD_WITH_ZERO') return 'Value::Int(crate::constants::PAD_WITH_ZERO)';
+            if (expr.name === 'DECIMAL_PLACES') return 'Value::Int(crate::runtime::DECIMAL_PLACES)';
+            if (expr.name === 'SIGNIFICANT_DIGITS') return 'Value::Int(crate::runtime::SIGNIFICANT_DIGITS)';
+            if (expr.name === 'TICK_SIZE') return 'Value::Int(crate::runtime::TICK_SIZE)';
+            if (expr.name === 'ROUND') return 'Value::Int(crate::runtime::ROUND)';
+            if (expr.name === 'TRUNCATE') return 'Value::Int(crate::runtime::TRUNCATE)';
+            if (expr.name === 'NO_PADDING') return 'Value::Int(crate::runtime::NO_PADDING)';
+            if (expr.name === 'PAD_WITH_ZERO') return 'Value::Int(crate::runtime::PAD_WITH_ZERO)';
             if (expr.name === 'secp256k1' || expr.name === 'sha256' || expr.name === 'sha512' || expr.name === 'sha384' || expr.name === 'sha1' || expr.name === 'md5' || expr.name === 'keccak') {
                 return `Value::Str(${escapeRustString(expr.name)}.into())`;
             }
@@ -2542,7 +2560,7 @@ export class RustPrinter implements IRPrinter {
                 return `Value::from(&self.${field.rustField}.lookup(&${kStr}))`;
             }
             if (field?.kind === 'cache_shelf') {
-                return `Value::from(&self.${field.rustField}.shelf_text(&${kStr}))`;
+                return `Value::from(self.${field.rustField}.shelf_text(&${kStr}))`;
             }
         }
         if (target.kind === 'dictGet' && target.target.kind === 'propGet' && target.target.target.kind === 'thisRef') {
@@ -2770,11 +2788,11 @@ export class RustPrinter implements IRPrinter {
         // 1. Implicit REST API endpoint call (e.g. `this.indexerGetMarkets(request)`)
         if (expr.isImplicitApi) {
             if (rawArgs.length === 0) {
-                return `self.call_method(Value::Str(${escapeRustString(snake)}.into()), &[])${awaitSuffix}`;
+                return `self.call_method(Value::Str(${escapeRustString(snake)}.into()), &[]).await`;
             }
             const argBindings = rawArgs.map((a, i) => `let __a${i} = ${a};`).join(' ');
             const argRefs = rawArgs.map((_, i) => `&__a${i}`).join(', ');
-            return `{ ${argBindings} self.call_method(Value::Str(${escapeRustString(snake)}.into()), &[${argRefs}])${awaitSuffix} }`;
+            return `{ ${argBindings} self.call_method(Value::Str(${escapeRustString(snake)}.into()), &[${argRefs}]).await }`;
         }
 
         // 2. Own method defined on this class
@@ -2933,16 +2951,24 @@ export class RustPrinter implements IRPrinter {
         const args = expr.args.map((a) => this.printExpr(a));
         const fnName = expr.name;
         if (fnName === 'ecdsa') {
-            const rest = args.slice(3);
-            return `self.ecdsa(${args[0] ?? 'Value::Null'}, ${args[1] ?? 'Value::Null'}, ${args[2] ?? 'Value::Null'}, &[${rest.join(', ')}])`;
+            const a0 = args[0] ?? 'Value::Null';
+            const a1 = args[1] ?? 'Value::Null';
+            const a2 = args[2] ?? 'Value::Null';
+            const a3 = args[3] ?? 'Value::Null';
+            return `{ let __e0 = ${a0}; let __e1 = ${a1}; let __e2 = ${a2}; let __e3 = ${a3}; Value::from(self.ecdsa(__e0.as_str().unwrap_or(""), __e1.as_str().unwrap_or(""), __e2.as_str().unwrap_or(""), __e3.as_str())) }`;
         }
         if (fnName === 'hash') {
+            const a0 = args[0] ?? 'Value::Null';
+            const a1 = args[1] ?? 'Value::Null';
             const rest = args.slice(2);
-            return `self.hash(${args[0] ?? 'Value::Null'}, ${args[1] ?? 'Value::Null'}, &[${rest.join(', ')}])`;
+            return `{ let __h1 = ${a1}; Value::from(self.hash(${a0}, __h1.as_str().unwrap_or(""), &[${rest.join(', ')}])) }`;
         }
         if (fnName === 'hmac') {
+            const a0 = args[0] ?? 'Value::Null';
+            const a1 = args[1] ?? 'Value::Null';
+            const a2 = args[2] ?? 'Value::Null';
             const rest = args.slice(3);
-            return `self.hmac(${args[0] ?? 'Value::Null'}, ${args[1] ?? 'Value::Null'}, ${args[2] ?? 'Value::Null'}, &[${rest.join(', ')}])`;
+            return `{ let __h2 = ${a2}; Value::from(self.hmac(${a0}, ${a1}, __h2.as_str().unwrap_or(""), &[${rest.join(', ')}])) }`;
         }
         if (fnName === 'parseInt') {
             const s = valToStrExpr(args[0] ?? 'Value::Null');
