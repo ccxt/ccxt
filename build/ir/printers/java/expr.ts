@@ -45,6 +45,20 @@ const PRECISION_CONSTANTS = new Set([
     'ROUND', 'TRUNCATE', 'DECIMAL_PLACES', 'SIGNIFICANT_DIGITS', 'TICK_SIZE', 'NO_PADDING', 'PAD_WITH_ZERO',
 ]);
 
+export function isIntegralJavaType(t: string): boolean {
+    return t === 'long' || t === 'Long' || t === 'int' || t === 'Integer';
+}
+
+function isStringArrayLit(ctx: JavaPrintContext, e: Extract<IRExpr, { kind: 'arrayLit' }>): boolean {
+    if (e.elements.some((el) => el.spread)) return false;
+    const elem = e.type.kind === 'array' ? unwrapNullable(e.type.elem) : null;
+    if (!elem || elem.kind !== 'string') return false;
+    return e.elements.every((el) => {
+        const et = exprJavaType(ctx, el.expr);
+        return et === 'String' || et === 'null';
+    });
+}
+
 /** Exact static Java type of the expression emitted by printExpr(ctx, e). */
 export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     switch (e.kind) {
@@ -54,10 +68,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     case 'boolLit': return 'boolean';
     case 'nullLit': return 'null';
     case 'arrayLit': {
-        const hasSpread = e.elements.some((el) => el.spread);
-        if (hasSpread) return 'List<Object>';
-        const elem = e.type.kind === 'array' ? unwrapNullable(e.type.elem) : null;
-        return elem && elem.kind === 'string' ? 'List<String>' : 'List<Object>';
+        return isStringArrayLit(ctx, e) ? 'List<String>' : 'List<Object>';
     }
     case 'dictLit': return 'Map<String, Object>';
     case 'varRef': {
@@ -156,16 +167,27 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         return 'List<Object>';
     case 'promiseAll':
         return 'CompletableFuture<Object>';
-    case 'numAdd':
-        return unwrapNullable(e.type).kind === 'int' ? 'long' : 'double';
+    case 'numAdd': {
+        if (unwrapNullable(e.type).kind === 'int') return 'long';
+        if (isIntegralJavaType(exprJavaType(ctx, e.left)) && isIntegralJavaType(exprJavaType(ctx, e.right))) return 'long';
+        return 'double';
+    }
     case 'arith': {
         if (e.op === 'div' || e.op === 'pow') return 'double';
         if (e.op === 'bitAnd' || e.op === 'bitOr' || e.op === 'bitXor' || e.op === 'bitNot' || e.op === 'shl' || e.op === 'shr' || e.op === 'ushr') return 'long';
-        return unwrapNullable(e.type).kind === 'int' ? 'long' : 'double';
+        if (unwrapNullable(e.type).kind === 'int') return 'long';
+        if (e.op === 'neg' || e.op === 'pos') {
+            return isIntegralJavaType(exprJavaType(ctx, e.left)) ? 'long' : 'double';
+        }
+        if (e.right && isIntegralJavaType(exprJavaType(ctx, e.left)) && isIntegralJavaType(exprJavaType(ctx, e.right))) return 'long';
+        return 'double';
     }
     case 'mathUnary':
         return (e.op === 'floor' || e.op === 'ceil' || e.op === 'round' || e.op === 'trunc') ? 'long' : 'double';
     case 'mathBinary':
+        if ((e.op === 'min' || e.op === 'max') && isIntegralJavaType(exprJavaType(ctx, e.left)) && isIntegralJavaType(exprJavaType(ctx, e.right))) {
+            return 'long';
+        }
         return 'double';
     case 'update':
         return exprJavaType(ctx, e.operand);
@@ -183,13 +205,21 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             if (e.method === 'omitZero') {
                 return (e.args.length >= 1 && exprJavaType(ctx, e.args[0]) === 'String') ? 'String' : 'Object';
             }
-            if (e.method === 'sum') return 'Number';
+            if (e.method === 'sum') {
+                if (e.args.length === 2) {
+                    const a0 = exprJavaType(ctx, e.args[0]);
+                    const a1 = exprJavaType(ctx, e.args[1]);
+                    if (a0 === 'Long' && (a1 === 'Long' || a1 === 'int')) return 'Long';
+                }
+                return 'Number';
+            }
             if (e.method === 'watch' || e.method === 'watchMultiple') return 'CompletableFuture<Object>';
             if (e.calleeSig && e.calleeSig.declaringClass
                 && e.calleeSig.declaringClass !== 'BaseExchange'
                 && e.calleeSig.declaringClass !== 'Exchange'
                 && e.calleeSig.declaringClass !== 'PredictionExchange') {
-                return javaTypeOf(e.calleeSig.returnType, e.calleeSig.rawReturnTypeName);
+                const rt = javaTypeOf(e.calleeSig.returnType, e.calleeSig.rawReturnTypeName);
+                return (!e.calleeSig.isAsync && rt === 'Double') ? 'Object' : rt;
             }
             return 'Object';
         }
@@ -233,6 +263,9 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         if (lt === rt) return lt;
         if (lt === 'null') return rt;
         if (rt === 'null') return lt;
+        if (isIntegralJavaType(lt) && isIntegralJavaType(rt)) {
+            return (lt === 'long' || lt === 'int') && (rt === 'long' || rt === 'int') ? 'long' : 'Long';
+        }
         return 'Object';
     }
     case 'nullishCoalesce': {
@@ -360,6 +393,13 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         return castExpr(s, src, 'List<String>');
     }
     if (targetType === 'List<Object>') {
+        if (e.kind === 'arrayLit' && !e.elements.some((el) => el.spread)) {
+            ctx.addImport('java.util.ArrayList');
+            ctx.addImport('java.util.Arrays');
+            if (e.elements.length === 0) return 'new ArrayList<Object>()';
+            const items = e.elements.map((el) => printExpr(ctx, el.expr, printStmtList));
+            return `new ArrayList<Object>(Arrays.asList(${items.join(', ')}))`;
+        }
         const s = printExpr(ctx, e, printStmtList);
         const src = exprJavaType(ctx, e);
         if (src === 'List<Object>') return s;
@@ -425,8 +465,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'arrayLit': {
         ctx.addImport('java.util.ArrayList');
         ctx.addImport('java.util.Arrays');
-        const elem = e.type.kind === 'array' ? unwrapNullable(e.type.elem) : null;
-        const elemType = elem && elem.kind === 'string' ? 'String' : 'Object';
+        const elemType = isStringArrayLit(ctx, e) ? 'String' : 'Object';
         if (e.elements.length === 0) {
             return `new ArrayList<${elemType}>()`;
         }
@@ -935,7 +974,10 @@ function printNumBinary(
     printStmtList?: PrintStmtListFn,
 ): string {
     const resU = unwrapNullable(resultType);
-    const isInt = resU.kind === 'int' && op !== '/';
+    const isInt = op !== '/' && (
+        resU.kind === 'int'
+        || (isIntegralJavaType(exprJavaType(ctx, left)) && isIntegralJavaType(exprJavaType(ctx, right)))
+    );
     if (isInt) {
         const l = coerceExpr(ctx, left, 'long', printStmtList);
         const r = coerceExpr(ctx, right, 'long', printStmtList);
@@ -961,12 +1003,12 @@ function printArith(
     case 'mod': return printNumBinary(ctx, '%', left, right!, resultType, printStmtList);
     case 'neg': {
         const u = unwrapNullable(resultType);
-        if (u.kind === 'int') return `(-(${coerceExpr(ctx, left, 'long', printStmtList)}))`;
+        if (u.kind === 'int' || isIntegralJavaType(exprJavaType(ctx, left))) return `(-(${coerceExpr(ctx, left, 'long', printStmtList)}))`;
         return `(-(${coerceExpr(ctx, left, 'double', printStmtList)}))`;
     }
     case 'pos': {
         const u = unwrapNullable(resultType);
-        if (u.kind === 'int') return coerceExpr(ctx, left, 'long', printStmtList);
+        if (u.kind === 'int' || isIntegralJavaType(exprJavaType(ctx, left))) return coerceExpr(ctx, left, 'long', printStmtList);
         return coerceExpr(ctx, left, 'double', printStmtList);
     }
     case 'bitAnd': return `(${coerceExpr(ctx, left, 'long', printStmtList)} & ${coerceExpr(ctx, right!, 'long', printStmtList)})`;
@@ -996,6 +1038,11 @@ function printMathUnary(ctx: JavaPrintContext, op: IRMathUnaryOp, arg: IRExpr, p
 }
 
 function printMathBinary(ctx: JavaPrintContext, op: IRMathBinaryOp, left: IRExpr, right: IRExpr, printStmtList?: PrintStmtListFn): string {
+    if ((op === 'min' || op === 'max') && isIntegralJavaType(exprJavaType(ctx, left)) && isIntegralJavaType(exprJavaType(ctx, right))) {
+        const l = coerceExpr(ctx, left, 'long', printStmtList);
+        const r = coerceExpr(ctx, right, 'long', printStmtList);
+        return op === 'min' ? `Math.min(${l}, ${r})` : `Math.max(${l}, ${r})`;
+    }
     const l = coerceExpr(ctx, left, 'double', printStmtList);
     const r = coerceExpr(ctx, right, 'double', printStmtList);
     switch (op) {
@@ -1155,7 +1202,8 @@ function printMethodCall(
             const args: string[] = [];
             for (let i = 0; i < e.calleeSig.params.length; i++) {
                 const p = e.calleeSig.params[i];
-                const pt = javaTypeOf(p.type, p.rawTypeName);
+                let pt = javaTypeOf(p.type, p.rawTypeName);
+                if (!e.calleeSig.isAsync && pt === 'Double') pt = 'Object';
                 if (i < e.args.length) {
                     args.push(coerceExpr(ctx, e.args[i], pt === 'void' ? 'Object' : pt, printStmtList));
                 } else {

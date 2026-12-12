@@ -436,8 +436,11 @@ export function javaTypeOf(t: IRType, rawTypeName?: string): string {
         if (t.name === 'Client') return 'Client';
         if (t.name === 'Precise') return 'Precise';
         if (t.name === 'OrderBookSide') return 'io.github.ccxt.ws.OrderBookSide';
-        if (t.name === 'WsOrderBook' || t.name === 'OrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
+        if (t.name === 'WsOrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
             return 'io.github.ccxt.ws.WsOrderBook';
+        }
+        if (t.name === 'OrderBook') {
+            return 'Map<String, Object>';
         }
         if (t.name === 'ArrayCache') return 'io.github.ccxt.ws.ArrayCache';
         if (t.name === 'ArrayCacheByTimestamp') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp';

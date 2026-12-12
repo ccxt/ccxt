@@ -152,7 +152,20 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
             return 'Precise';
         }
     }
-    return ctx.localVarJavaType(varType, rawTypeName, init);
+    const base = ctx.localVarJavaType(varType, rawTypeName, init);
+    if (base === 'Double') {
+        if (!init || init.kind === 'nullLit') {
+            return 'Object';
+        }
+        const initT = exprJavaType(ctx, init);
+        if (initT === 'Long' || initT === 'long' || initT === 'int') {
+            return 'Long';
+        }
+        if (initT === 'Number' || initT === 'Object') {
+            return 'Object';
+        }
+    }
+    return base;
 }
 
 export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): string[] {
@@ -181,6 +194,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         const initStr = printExpr(ctx, s.init, printBody);
         out.push(`${ind}Object ${tmp} = ${initStr};`);
         ctx.useHelper('get');
+        const pairMethod = (s.init.kind === 'methodCall' && s.init.receiver.kind === 'thisRef') ? s.init.method : undefined;
         for (let i = 0; i < s.targets.length; i++) {
             const target = s.targets[i];
             if (!target) continue;
@@ -190,7 +204,14 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                 const val = coerceRawToType(ctx, rawRead, existing.javaType);
                 out.push(`${ind}${existing.javaName} = ${val};`);
             } else {
-                const jType = ctx.localVarJavaType(target.type, undefined, undefined);
+                let jType = ctx.localVarJavaType(target.type, undefined, undefined);
+                if (pairMethod === 'handleOptionIntegerAndParams' || pairMethod === 'handleOptionIntegerAndParams2') {
+                    jType = i === 0 ? 'Long' : i === 1 ? 'Map<String, Object>' : jType;
+                } else if (pairMethod === 'handleOptionStringAndParams' || pairMethod === 'handleOptionStringAndParams2') {
+                    jType = i === 0 ? 'String' : i === 1 ? 'Map<String, Object>' : jType;
+                } else if (pairMethod === 'handleOptionBoolAndParams' || pairMethod === 'handleOptionBoolAndParams2') {
+                    jType = i === 0 ? 'Boolean' : i === 1 ? 'Map<String, Object>' : jType;
+                }
                 const val = coerceRawToType(ctx, rawRead, jType);
                 const binding = ctx.declareVar(target.name, jType, target.type);
                 out.push(`${ind}${jType} ${binding.javaName} = ${val};`);

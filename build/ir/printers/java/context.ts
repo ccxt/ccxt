@@ -256,6 +256,9 @@ export class JavaPrintContext {
         // Handle special WS/REST params where TS says `any` or `number` (e.g. fromEn scale, priceKey, amountKey)
         const t = javaTypeOf(p.type, p.rawTypeName);
         if (t === 'void') return 'Object';
+        // Non-override sync helper methods: TS `number`/`Num` can hold ints or floats (e.g. priceKey=0, clientOrderId),
+        // so keep as Object to avoid turning integer indices/IDs into Double (0.0).
+        if (!m.isAsync && !m.isOverride && t === 'Double') return 'Object';
         return t;
     }
 
@@ -263,6 +266,9 @@ export class JavaPrintContext {
         const raw = m.rawReturnTypeName;
         if (raw === 'void') return 'void';
         const t = javaTypeOf(m.returnType, raw);
+        // Non-override sync helper methods returning TS `number`/`Num` (e.g. toEn -> parseToNumeric)
+        // may return Long or Double at runtime; keep as Object to preserve integer formatting.
+        if (!m.isOverride && t === 'Double') return 'Object';
         return t;
     }
 
