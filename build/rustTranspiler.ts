@@ -11683,7 +11683,7 @@ impl std::ops::DerefMut for ${coreName} {
                 if (!sf) {
                     throw new Error(`[rust/ir] Could not load TS source file: ${absTsPath}`);
                 }
-                const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: ws });
+                const mod = lowerSourceFile(sf, irCtx.checker, { strict: true, isWs: ws });
                 const rustContent = irPrinter.printModule(mod);
                 const lexErr = this.detectLexicalErrors(rustContent);
                 if (lexErr) {
