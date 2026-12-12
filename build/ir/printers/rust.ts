@@ -1084,11 +1084,11 @@ function valEqExpr(l: string, r: string): string {
 }
 
 function valDictGetExpr(target: string, key: string): string {
-    return `({ let __t = ${target}; let __k = ${key}; match (&__t, &__k) { (Value::Dict(d), Value::Str(k)) => d.get(k.as_ref()).cloned().unwrap_or(Value::Null), (Value::Dict(d), Value::Int(i)) => d.get(&i.to_string()).cloned().unwrap_or(Value::Null), (Value::Arr(a), Value::Int(i)) => if *i >= 0 { a.get(*i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null }, _ => Value::Null } })`;
+    return `({ let __t = ${target}; let __k = ${key}; let __v = crate::value::KeyRead::read(&__t, &__k); if matches!(&__v, Value::Null) { if let (Value::Dict(__d), Value::Int(__i)) = (&__t, &__k) { __d.get(&__i.to_string()).cloned().unwrap_or(Value::Null) } else { Value::Null } } else { __v } })`;
 }
 
 function valArrGetExpr(target: string, index: string): string {
-    return `({ let __t = ${target}; let __i = (${index}).as_i64().unwrap_or(-1); match &__t { Value::Arr(a) => if __i >= 0 { a.get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null }, Value::Dict(d) => d.get(&__i.to_string()).cloned().unwrap_or(Value::Null), Value::Str(s) => if __i >= 0 { s.chars().nth(__i as usize).map(|c| Value::from(c.to_string())).unwrap_or(Value::Null) } else { Value::Null }, _ => Value::Null } })`;
+    return `({ let __t = ${target}; let __i = (${index}).as_i64().unwrap_or(-1); if __i < 0 { Value::Null } else { let __v = crate::value::KeyRead::read(&__t, &Value::Int(__i)); if matches!(&__v, Value::Null) { if let Value::Dict(__d) = &__t { __d.get(&__i.to_string()).cloned().unwrap_or(Value::Null) } else { Value::Null } } else { __v } } })`;
 }
 
 function valStrSliceExpr(target: string, start: string, end?: string): string {
@@ -1937,7 +1937,12 @@ export class RustPrinter implements IRPrinter {
         lines.push(`${pad}    match ${cur} {`);
         lines.push(`${pad}        Value::Dict(__d) => {`);
         lines.push(`${pad}            let __ks = match &${lastK} { Value::Str(s) => s.to_string(), _ => ${lastK}.to_string() };`);
-        lines.push(`${pad}            std::sync::Arc::make_mut(__d).insert(__ks, ${vTmp});`);
+        lines.push(`${pad}            if matches!(__ks.as_str(), "timestamp" | "datetime" | "nonce" | "symbol" | "checksum" | "cache") && __d.contains_key("__book_id") {`);
+        lines.push(`${pad}                let mut __b = crate::pro::order_book::Book::from_value(Value::Dict(std::sync::Arc::clone(__d)));`);
+        lines.push(`${pad}                __b.set_book_meta(__ks.as_str(), ${vTmp});`);
+        lines.push(`${pad}            } else {`);
+        lines.push(`${pad}                std::sync::Arc::make_mut(__d).insert(__ks, ${vTmp});`);
+        lines.push(`${pad}            }`);
         lines.push(`${pad}        }`);
         lines.push(`${pad}        Value::Arr(__a) => {`);
         lines.push(`${pad}            if let Some(__i) = ${lastK}.as_i64() {`);
@@ -1976,9 +1981,17 @@ export class RustPrinter implements IRPrinter {
                 case 'opt_cache':
                     lines.push(`${pad}self.${field.rustField} = Option::<crate::pro::cache::Cache>::from(${valStr});`);
                     return;
-                default:
-                    lines.push(`${pad}let _ = ${valStr};`);
+                case 'book_map':
+                    lines.push(`${pad}if let Value::Dict(__d) = ${valStr} { self.${field.rustField}.retain(|__k, _| __d.contains_key(__k)); for (__k, __v) in __d.iter() { let __b: Option<crate::pro::order_book::Book> = Option::from(__v.clone()); crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __k, __b); } }`);
                     return;
+                case 'cache_map':
+                    lines.push(`${pad}if let Value::Dict(__d) = ${valStr} { self.${field.rustField}.retain(|__k, _| __d.contains_key(__k)); for (__k, __v) in __d.iter() { let __c: Option<crate::pro::cache::Cache> = Option::from(__v.clone()); crate::pro::cache::CacheStore::put(&mut self.${field.rustField}, __k, __c); } }`);
+                    return;
+                case 'cache_shelf':
+                    lines.push(`${pad}if let Value::Dict(__d) = ${valStr} { self.${field.rustField}.retain(|__k, _| __d.contains_key(__k)); for (__k, __v) in __d.iter() { if let Value::Dict(__inner) = __v { crate::pro::cache::CacheShelves::ensure(&mut self.${field.rustField}, __k); if let Some(__m) = self.${field.rustField}.get_mut(__k) { __m.retain(|__ik, _| __inner.contains_key(__ik)); } for (__ik, __iv) in __inner.iter() { let __c: Option<crate::pro::cache::Cache> = Option::from(__iv.clone()); crate::pro::cache::CacheShelves::put2(&mut self.${field.rustField}, __k, __ik, __c); } } } }`);
+                    return;
+                default:
+                    return assertNever(field.kind, 'emitAssign.field');
                 }
             }
             lines.push(`${pad}self.${rustIdent(target.prop)} = ${valStr};`);
@@ -2404,7 +2417,7 @@ export class RustPrinter implements IRPrinter {
         case 'strLen':
             return `Value::Int((${valToStrExpr(this.printExpr(expr.target))}).chars().count() as i64)`;
         case 'arrLen':
-            return `({ let __t = ${this.printExpr(expr.target)}; match &__t { Value::Arr(a) => Value::Int(a.len() as i64), Value::Dict(d) => Value::Int(d.len() as i64), Value::Str(s) => Value::Int(s.chars().count() as i64), _ => Value::Int(0) } })`;
+            return `Value::Int((${this.printExpr(expr.target)}).len() as i64)`;
         case 'dictLen':
             return `({ let __t = ${this.printExpr(expr.target)}; match &__t { Value::Dict(d) => Value::Int(d.len() as i64), Value::Arr(a) => Value::Int(a.len() as i64), _ => Value::Int(0) } })`;
         case 'bytesLen':
