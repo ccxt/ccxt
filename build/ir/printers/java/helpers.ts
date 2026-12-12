@@ -21,6 +21,7 @@ const HELPER_ORDER: readonly JavaHelperKind[] = [
     'padEnd',
     'concatList',
     'wrap',
+    'replaceMap',
 ];
 
 export function renderJavaHelpers(used: ReadonlySet<JavaHelperKind>, ind: string): string[] {
@@ -215,6 +216,22 @@ function emitHelper(h: JavaHelperKind, i1: string): string[] {
             `${i1}private static <T> T _irWrap(Object v, Class<T> cls, java.util.function.Function<Object, T> ctor) {`,
             `${i2}if (v == null) return null;`,
             `${i2}return cls.isInstance(v) ? cls.cast(v) : ctor.apply(v);`,
+            `${i1}}`,
+        ];
+    case 'replaceMap':
+        return [
+            `${i1}@SuppressWarnings("unchecked")`,
+            `${i1}private static <V> Map<String, V> _irReplaceMap(Map<String, V> target, Object source) {`,
+            `${i2}if (target == null || target == source) return target;`,
+            `${i2}if (source instanceof Map<?, ?> src) {`,
+            `${i3}target.keySet().retainAll(src.keySet());`,
+            `${i3}for (Map.Entry<?, ?> entry : src.entrySet()) {`,
+            `${i3}${i1}if (entry.getKey() != null && entry.getValue() != null) {`,
+            `${i3}${i1}${i1}target.put(String.valueOf(entry.getKey()), (V) entry.getValue());`,
+            `${i3}${i1}}`,
+            `${i3}}`,
+            `${i2}}`,
+            `${i2}return target;`,
             `${i1}}`,
         ];
     }

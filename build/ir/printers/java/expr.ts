@@ -525,6 +525,13 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         if (targetType === 'Precise' && e.prop === 'decimals') {
             return `${targetStr}.decimals = ${coerceExpr(ctx, e.value, 'int', printStmtList)}`;
         }
+        if ((e.prop === 'subscriptions' || e.prop === 'futures' || e.prop === 'rejections')
+            && (targetType === 'Client' || e.target.type.kind === 'struct')) {
+            ctx.useHelper('replaceMap');
+            ctx.addImport('java.util.Map');
+            const recv = targetType === 'Client' ? targetStr : `((Client) (${targetStr}))`;
+            return `_irReplaceMap(${recv}.${e.prop}, ${printExpr(ctx, e.value, printStmtList)})`;
+        }
         if (targetType === 'Client' || targetType === 'Precise' || targetType === 'io.github.ccxt.ws.WsOrderBook') {
             return `${targetStr}.${e.prop} = ${printExpr(ctx, e.value, printStmtList)}`;
         }

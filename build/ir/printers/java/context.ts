@@ -64,7 +64,8 @@ export type JavaHelperKind =
     | 'padStart'
     | 'padEnd'
     | 'concatList'
-    | 'wrap';
+    | 'wrap'
+    | 'replaceMap';
 
 export class JavaPrintContext {
     readonly mod: IRModule;

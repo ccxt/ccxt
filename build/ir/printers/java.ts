@@ -137,6 +137,9 @@ function renderClass(ctx: JavaPrintContext, cls: IRClass): string[] {
         ctx.addImport('java.util.Map');
         ctx.addImport('java.util.List');
     }
+    if (ctx.usedHelpers.has('replaceMap')) {
+        ctx.addImport('java.util.Map');
+    }
     if (ctx.usedHelpers.has('sliceList') || ctx.usedHelpers.has('concatList')) {
         ctx.addImport('java.util.ArrayList');
         ctx.addImport('java.util.List');

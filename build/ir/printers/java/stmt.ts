@@ -22,9 +22,93 @@ import {
     javaTypeOf,
 } from './types.js';
 
+function isThisZeroArgCall(s: IRStmt, methodName: string): boolean {
+    return s.kind === 'exprStmt'
+        && s.expr.kind === 'methodCall'
+        && s.expr.receiver.kind === 'thisRef'
+        && s.expr.method === methodName
+        && s.expr.args.length === 0;
+}
+
+function exprReferencesVar(e: IRExpr | undefined, name: string): boolean {
+    if (!e) return false;
+    if (e.kind === 'varRef') return e.name === name;
+    for (const v of Object.values(e)) {
+        if (Array.isArray(v)) {
+            for (const item of v) {
+                if (item && typeof item === 'object' && exprReferencesVar(item as IRExpr, name)) return true;
+            }
+        } else if (v && typeof v === 'object' && 'kind' in v) {
+            if (exprReferencesVar(v as IRExpr, name)) return true;
+        }
+    }
+    return false;
+}
+
+function stmtListReferencesVar(stmts: readonly IRStmt[], name: string): boolean {
+    for (const s of stmts) {
+        for (const [k, v] of Object.entries(s)) {
+            if (k === 'body' || k === 'thenBody' || k === 'elseBody' || k === 'tryBody' || k === 'catchBody' || k === 'finallyBody') {
+                if (Array.isArray(v) && stmtListReferencesVar(v as IRStmt[], name)) return true;
+            } else if (k === 'cases' && Array.isArray(v)) {
+                for (const c of v as Array<{ test?: IRExpr; body: IRStmt[] }>) {
+                    if (exprReferencesVar(c.test, name) || stmtListReferencesVar(c.body, name)) return true;
+                }
+            } else if (k === 'init' && s.kind === 'forLoop' && v) {
+                if (stmtListReferencesVar([v as IRStmt], name)) return true;
+            } else if (v && typeof v === 'object' && 'kind' in v) {
+                if (exprReferencesVar(v as IRExpr, name)) return true;
+            }
+        }
+    }
+    return false;
+}
+
 export function printStmtList(ctx: JavaPrintContext, stmts: IRStmt[], level: number): string[] {
     const out: string[] = [];
-    for (const s of stmts) {
+    const ind = ctx.ind(level);
+    const printBody = (body: IRStmt[], lvl: number) => printStmtList(ctx, body, lvl);
+    for (let i = 0; i < stmts.length; i++) {
+        const s = stmts[i];
+        if (isThisZeroArgCall(s, 'lockId')) {
+            let unlockIdx = -1;
+            for (let j = i + 1; j < stmts.length; j++) {
+                if (isThisZeroArgCall(stmts[j], 'unlockId')) {
+                    unlockIdx = j;
+                    break;
+                }
+            }
+            if (unlockIdx !== -1) {
+                const inner = stmts.slice(i + 1, unlockIdx);
+                const after = stmts.slice(unlockIdx + 1);
+                const hoisted = new Set<string>();
+                for (const st of inner) {
+                    if (st.kind === 'varDecl' && stmtListReferencesVar(after, st.name)) {
+                        const jType = resolveVarDeclJavaType(ctx, st.varType, st.rawTypeName, st.init);
+                        const binding = ctx.declareVar(st.name, jType, st.varType);
+                        out.push(`${ind}${jType} ${binding.javaName} = ${defaultZeroForType(jType)};`);
+                        hoisted.add(st.name);
+                    }
+                }
+                out.push(`${ind}synchronized (this) {`);
+                ctx.pushScope();
+                for (const st of inner) {
+                    if (st.kind === 'varDecl' && hoisted.has(st.name)) {
+                        const binding = ctx.lookupVar(st.name)!;
+                        const initStr = st.init !== undefined
+                            ? coerceExpr(ctx, st.init, binding.javaType, printBody)
+                            : defaultZeroForType(binding.javaType);
+                        out.push(`${ctx.ind(level + 1)}${binding.javaName} = ${initStr};`);
+                    } else {
+                        out.push(...printStmt(ctx, st, level + 1));
+                    }
+                }
+                ctx.popScope();
+                out.push(`${ind}}`);
+                i = unlockIdx;
+                continue;
+            }
+        }
         out.push(...printStmt(ctx, s, level));
     }
     return out;
