@@ -85,12 +85,14 @@ function escapeCSharpString(value: string): string {
 // ---------------------------------------------------------------------------
 
 interface CSharpParamContract {
+    readonly name: string;
     readonly type: string;
     readonly defaultVal?: string;
 }
 
 interface CSharpMethodContract {
     readonly csName: string;
+    readonly typeParams?: string;
     readonly returnType: string;
     readonly isAsync: boolean;
     readonly params: readonly CSharpParamContract[];
@@ -140,7 +142,8 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
     // Split off the trailing identifier name (everything before the last space is the type)
     const lastSpace = s.lastIndexOf(' ');
     const type = lastSpace >= 0 ? s.slice(0, lastSpace).trim() : s;
-    return defaultVal !== undefined ? { type, defaultVal } : { type };
+    const name = lastSpace >= 0 ? s.slice(lastSpace + 1).trim() : 'arg';
+    return defaultVal !== undefined ? { name, type, defaultVal } : { name, type };
 }
 
 let cachedBaseContracts: LoadedBaseContracts | null = null;
@@ -175,7 +178,7 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
     ];
 
     const classRe = /^public\s+(?:partial\s+)?class\s+(\w+)/;
-    const methodRe = /^\s+public\s+((?:(?:async|virtual|override|new)\s+)*)(.+?)\s+(\w+)\s*(?:<[^>]+>)?\s*\(([^)]*)\)(?:\s*=>|\s*$)/;
+    const methodRe = /^\s+public\s+((?:(?:async|virtual|override|new)\s+)*)(.+?)\s+(\w+)\s*(<[^>]+>)?\s*\(([^)]*)\)(?:\s*=>|\s*$)/;
 
     for (const rel of baseFiles) {
         const abs = path.resolve(cwd, rel);
@@ -200,7 +203,8 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
             const mods = m[1];
             const returnType = m[2].trim();
             const csName = m[3];
-            const paramsRaw = m[4];
+            const typeParams = m[4];
+            const paramsRaw = m[5];
             if (returnType === curClass || csName === curClass) continue;
             const isAsync = mods.includes('async') || returnType === 'Task' || returnType.startsWith('Task<');
             const isVirtualOrOverride = /\b(?:virtual|override)\b/.test(mods);
@@ -214,6 +218,7 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
             if (!isVirtualOrOverride) continue;
             const contract: CSharpMethodContract = {
                 csName,
+                ...(typeParams ? { typeParams } : {}),
                 returnType,
                 isAsync,
                 params: splitCSharpParamList(paramsRaw).map(parseCSharpParam),
@@ -579,7 +584,7 @@ const THIS_FIELD_CS_TYPES: Record<string, string> = {
 
 const NON_STRUCT_CS_TYPES = new Set<string>([
     'Int64', 'Int32', 'Double', 'Boolean', 'String', 'Object', 'Task', 'Exception',
-    'Type', 'Byte', 'Precise', 'WebSocketClient', 'Delegate', 'Action', 'Func',
+    'Type', 'Byte', 'Precise', 'WebSocketClient', 'Delegate', 'Action', 'Func', 'T',
 ]);
 
 function isStructCsType(csType: string): boolean {
@@ -917,45 +922,77 @@ export class CSharpPrinter implements IRPrinter {
 
     private resolveMethodSignature(m: IRMethod): {
         csName: string;
+        typeParams?: string;
         returnCs: string;
         isAsync: boolean;
         isOverride: boolean;
         paramTypes: string[];
         paramDefaults: Array<string | undefined>;
+        resolvedParams: Array<{ name: string; type: string; defaultVal?: string; irParam?: IRMethod['params'][number] }>;
     } {
         const baseContract = this.selectBaseContract(m.name, m);
         if (m.isOverride && baseContract !== undefined) {
             const paramTypes: string[] = [];
             const paramDefaults: Array<string | undefined> = [];
-            for (let i = 0; i < m.params.length; i++) {
-                const pc = baseContract.params[i];
-                if (pc !== undefined) {
-                    paramTypes.push(pc.type);
-                    paramDefaults.push(pc.defaultVal);
-                } else {
+            const resolvedParams: Array<{ name: string; type: string; defaultVal?: string; irParam?: IRMethod['params'][number] }> = [];
+            const hasInjectedDelegates = baseContract.params.length > m.params.length
+                && baseContract.params.some((pc) => /^(?:Paged|Timeframe|Symbols|SymbolsPaged|Accounts|WebApi)Endpoint</.test(pc.type));
+            if (hasInjectedDelegates) {
+                let tsIdx = 0;
+                for (const pc of baseContract.params) {
+                    if (/^(?:Paged|Timeframe|Symbols|SymbolsPaged|Accounts|WebApi)Endpoint</.test(pc.type)) {
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: pc.name, type: pc.type, defaultVal: pc.defaultVal });
+                    } else if (tsIdx < m.params.length) {
+                        const p = m.params[tsIdx++];
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: csharpIdent(p.name), type: pc.type, defaultVal: pc.defaultVal, irParam: p });
+                    } else {
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: pc.name, type: pc.type, defaultVal: pc.defaultVal });
+                    }
+                }
+            } else {
+                for (let i = 0; i < m.params.length; i++) {
                     const p = m.params[i];
-                    const pt = this.irType(p.type, { asParam: true, nullableValue: p.isOptional || p.defaultValue !== undefined, rawTypeName: p.rawTypeName });
-                    paramTypes.push(pt);
-                    paramDefaults.push(p.isOptional || p.defaultValue !== undefined ? 'null' : undefined);
+                    const pc = baseContract.params[i];
+                    if (pc !== undefined) {
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: csharpIdent(p.name), type: pc.type, defaultVal: pc.defaultVal, irParam: p });
+                    } else {
+                        const pt = this.irType(p.type, { asParam: true, nullableValue: p.isOptional || p.defaultValue !== undefined, rawTypeName: p.rawTypeName });
+                        const defVal = p.isOptional || p.defaultValue !== undefined ? 'null' : undefined;
+                        paramTypes.push(pt);
+                        paramDefaults.push(defVal);
+                        resolvedParams.push({ name: csharpIdent(p.name), type: pt, defaultVal: defVal, irParam: p });
+                    }
                 }
             }
             return {
                 csName: baseContract.csName,
+                typeParams: baseContract.typeParams,
                 returnCs: baseContract.returnType,
                 isAsync: baseContract.isAsync,
                 isOverride: true,
                 paramTypes,
                 paramDefaults,
+                resolvedParams,
             };
         }
 
         const isAsync = m.isAsync;
         const paramTypes: string[] = [];
         const paramDefaults: Array<string | undefined> = [];
+        const resolvedParams: Array<{ name: string; type: string; defaultVal?: string; irParam?: IRMethod['params'][number] }> = [];
         for (const p of m.params) {
             const isOpt = p.isOptional || p.defaultValue !== undefined;
             let pt = this.irType(p.type, { asParam: true, nullableValue: isOpt, rawTypeName: p.rawTypeName });
-            // If a default value is null/undefined or a non-compile-time constant (like {}), use nullable/reference default = null
+            // C# CS1763: compile-time default parameter values for reference types other than string can ONLY be null.
+            // For any non-matching literal default (e.g. `object priceKey = "price"` or `object thirdKey = 2`), emit `= null` and initialize in body with `??=`.
             let defVal: string | undefined;
             if (isOpt) {
                 if (p.defaultValue === undefined || p.defaultValue.kind === 'nullLit') {
@@ -963,16 +1000,16 @@ export class CSharpPrinter implements IRPrinter {
                     if (pt === 'Int64') pt = 'Int64?';
                     if (pt === 'double') pt = 'double?';
                     if (pt === 'bool') pt = 'bool?';
-                } else if (p.defaultValue.kind === 'boolLit') {
+                } else if (p.defaultValue.kind === 'boolLit' && (pt === 'bool' || pt === 'bool?')) {
                     defVal = p.defaultValue.value ? 'true' : 'false';
-                } else if (p.defaultValue.kind === 'intLit') {
+                } else if (p.defaultValue.kind === 'intLit' && (pt === 'Int64' || pt === 'Int64?' || pt === 'int' || pt === 'double' || pt === 'double?')) {
                     defVal = String(p.defaultValue.value);
-                } else if (p.defaultValue.kind === 'floatLit') {
+                } else if (p.defaultValue.kind === 'floatLit' && (pt === 'double' || pt === 'double?')) {
                     defVal = String(p.defaultValue.value);
-                } else if (p.defaultValue.kind === 'strLit') {
+                } else if (p.defaultValue.kind === 'strLit' && (pt === 'string' || pt === 'string?')) {
                     defVal = escapeCSharpString(p.defaultValue.value);
                 } else {
-                    // Non-constant default (e.g. {}, [], expression): pass = null and initialize inside body
+                    // Non-constant or type-mismatched default (e.g. {}, [], object = "asks", object = 2): pass = null and initialize inside body
                     defVal = 'null';
                     if (pt === 'Int64') pt = 'Int64?';
                     if (pt === 'double') pt = 'double?';
@@ -981,6 +1018,7 @@ export class CSharpPrinter implements IRPrinter {
             }
             paramTypes.push(pt);
             paramDefaults.push(defVal);
+            resolvedParams.push({ name: csharpIdent(p.name), type: pt, defaultVal: defVal, irParam: p });
         }
 
         // Own method return type
@@ -1012,6 +1050,7 @@ export class CSharpPrinter implements IRPrinter {
             isOverride: m.isOverride,
             paramTypes,
             paramDefaults,
+            resolvedParams,
         };
     }
 
@@ -1119,16 +1158,16 @@ export class CSharpPrinter implements IRPrinter {
         const paramStrs: string[] = [];
         const defaultInitLines: string[] = [];
 
-        for (let i = 0; i < m.params.length; i++) {
-            const p = m.params[i];
-            const csParamName = csharpIdent(p.name);
-            const csParamType = sig.paramTypes[i];
-            const csDef = sig.paramDefaults[i];
+        for (const rp of sig.resolvedParams) {
+            const csParamName = rp.name;
+            const csParamType = rp.type;
+            const csDef = rp.defaultVal;
             paramStrs.push(csDef !== undefined ? `${csParamType} ${csParamName} = ${csDef}` : `${csParamType} ${csParamName}`);
             this.defineVar(csParamName, csParamType);
 
+            const p = rp.irParam;
             // Check if TS default differs from C# compile-time default (or base override has no default but callers pass null)
-            if (p.defaultValue !== undefined) {
+            if (p !== undefined && p.defaultValue !== undefined) {
                 const dv = p.defaultValue;
                 const needsNullFallback = csDef === 'null' || csDef === undefined;
                 if (dv.kind === 'dictLit' && dv.entries.length === 0 && needsNullFallback) {
@@ -1158,7 +1197,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         mods.push(sig.isOverride ? 'override' : 'virtual');
 
-        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}(${paramStrs.join(', ')})`);
+        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}${sig.typeParams ?? ''}(${paramStrs.join(', ')})`);
         lines.push(`${ind}{`);
 
         for (const dl of defaultInitLines) {
@@ -2661,6 +2700,15 @@ export class CSharpPrinter implements IRPrinter {
 
         // Calls on `this`
         if (recv.kind === 'thisRef') {
+            // Inside generic safeDeterministicCall<T> overrides, route endpoint calls through the injected typed delegates
+            if (this.currentMethod?.name === 'safeDeterministicCall' && this.currentMethodReturnCs === 'Task<List<T>>') {
+                if (m === 'fetchOHLCV' && expr.args.length === 5 && this.lookupVar('methodTimeframeEndpoint') !== undefined) {
+                    return `methodTimeframeEndpoint(${this.coerceExpr(expr.args[0], 'string')}, ${this.coerceExpr(expr.args[1], 'string')}, ${this.coerceExpr(expr.args[2], 'Int64?')}, ${this.coerceExpr(expr.args[3], 'Int64?')}, ${this.coerceExpr(expr.args[4], 'IDictionary<string, object>')})`;
+                }
+                if ((m === 'fetchFundingRateHistory' || m === 'fetchTrades') && expr.args.length === 4 && this.lookupVar('methodEndpoint') !== undefined) {
+                    return `methodEndpoint(${this.coerceExpr(expr.args[0], 'string')}, ${this.coerceExpr(expr.args[1], 'Int64?')}, ${this.coerceExpr(expr.args[2], 'Int64?')}, ${this.coerceExpr(expr.args[3], 'IDictionary<string, object>')})`;
+                }
+            }
             // Special case: this.encode(str) -> UTF8 byte[] (no instance encode() on C# Exchange)
             if (m === 'encode' && expr.args.length >= 1) {
                 const argCode = this.coerceExpr(expr.args[0], 'string');
@@ -3154,6 +3202,12 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'methodCall': {
             if (expr.receiver.kind === 'thisRef') {
+                if (this.currentMethod?.name === 'safeDeterministicCall' && this.currentMethodReturnCs === 'Task<List<T>>') {
+                    if ((expr.method === 'fetchOHLCV' && expr.args.length === 5 && this.lookupVar('methodTimeframeEndpoint') !== undefined)
+                        || ((expr.method === 'fetchFundingRateHistory' || expr.method === 'fetchTrades') && expr.args.length === 4 && this.lookupVar('methodEndpoint') !== undefined)) {
+                        return 'Task<List<T>>';
+                    }
+                }
                 if (expr.method === 'parseToInt' && expr.args.length >= 1) {
                     const a0 = this.inferExprCsType(expr.args[0]);
                     if (a0 === 'Int64' || a0 === 'int' || a0 === 'double') {
@@ -3378,7 +3432,7 @@ export class CSharpPrinter implements IRPrinter {
             }
             return 'null';
         }
-        // Handle arrayLit when target is a typed struct list (e.g. `return [ this.safeOrder({...}) ]`)
+        // Handle arrayLit when target is a typed struct list (e.g. `return [ this.safeOrder({...}) ]`) or empty generic List<T>
         if (expr.kind === 'arrayLit') {
             const structElem = isStructListCsType(targetCsType);
             if (structElem !== null) {
@@ -3387,6 +3441,9 @@ export class CSharpPrinter implements IRPrinter {
                 }
                 const items = expr.elements.map((el) => this.coerceExpr(el.expr, structElem));
                 return `new List<${structElem}>() { ${items.join(', ')} }`;
+            }
+            if (expr.elements.length === 0 && targetCsType.startsWith('List<') && targetCsType.endsWith('>')) {
+                return `new ${targetCsType}()`;
             }
         }
         // Handle method group ref when target is Delegate or object
