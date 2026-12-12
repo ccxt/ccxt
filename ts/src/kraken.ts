@@ -73,6 +73,7 @@ export default class kraken extends Exchange {
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLedgerEntry': true,
                 'fetchLeverageTiers': false,
@@ -245,6 +246,7 @@ export default class kraken extends Exchange {
                 'funding': {
                     'get': {
                         'v1/fees/{method_id}': { 'cost': 3 } as Endpoint<Dict>,  // Calculate Funding Fees
+                        'v1/addresses': { 'cost': 3 } as Endpoint<Dict>,  // Create Funding Address
                         'v1/assets/{direction}': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Assets
                         'v2/deposit/addresses': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Claimed Addresses (v2)
                         'v1/limits/deposit/{asset_class}/{asset}': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Deposit Limits
@@ -252,6 +254,7 @@ export default class kraken extends Exchange {
                         'v1/methods/{direction}': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Methods
                         'v1/networks': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Networks
                         'v1/limits/withdrawal/{asset_class}/{asset}': { 'cost': 3 } as Endpoint<Dict>,  // List Funding Withdrawal Limits
+                        'v1/withdrawals': { 'cost': 3 } as Endpoint<Dict>, // List Funding Withdrawals
                     },
                     'post': {
                         'v1/addresses': { 'cost': 3 } as Endpoint<Dict>,  // Create Funding Address
@@ -259,9 +262,9 @@ export default class kraken extends Exchange {
                     },
                     'put': {
                         'v1/deposit/address': { 'cost': 3 } as Endpoint<Dict>,  // Claim Funding Deposit Address
-                        'v1/addresses': { 'cost': 3 } as Endpoint<Dict>,   // Update Funding Address
+                        'v1/addresses/{id}': { 'cost': 3 } as Endpoint<Dict>,   // Update Funding Address
                     },
-                    'del': {
+                    'delete': {
                         'v1/addresses/{id}': { 'cost': 3 } as Endpoint<Dict>,  // Delete Funding Address
                     },
                 },
@@ -3808,25 +3811,27 @@ export default class kraken extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        let url = (apiName === 'funding') ? '/funding/' + path : '/' + this.version + '/' + apiName + '/' + path;
+        let url = '/' + this.version + '/' + apiName + '/' + path;
         if (apiName === 'public') {
             if (Object.keys (params).length > 0) {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + this.urlencodeNested (params);
             }
         } else if (apiName === 'funding') {
+            url = '/funding/' + this.implodeParams (path, params);
+            const paramsOmitted = this.omit (params, this.extractParams (path));
             this.checkRequiredCredentials ();
             const nonce = this.incrementingNonce ().toString ();
             let queryParams: Dict = {};
             let bodyParams: Dict = {};
             if ((method === 'GET') || (method === 'DELETE')) {
-                queryParams = params;
+                queryParams = paramsOmitted;
             } else {
-                const accountId = this.safeString (params, 'account_id');
+                const accountId = this.safeString (paramsOmitted, 'account_id');
                 if (accountId !== undefined) {
                     queryParams['account_id'] = accountId;
                 }
-                bodyParams = this.omit (params, 'account_id');
+                bodyParams = this.omit (paramsOmitted, 'account_id');
             }
             const query = this.urlencodeNested (queryParams);
             if (query !== '') {
@@ -3890,7 +3895,8 @@ export default class kraken extends Exchange {
             if (baseApiUrl === undefined) {
                 throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
             }
-            return { 'url': baseApiUrl + url, 'method': method, 'body': bodySigned, 'headers': headersSigned };
+            const urlSigned = baseApiUrl + url;
+            return { 'url': urlSigned, 'method': method, 'body': bodySigned, 'headers': headersSigned };
         } else {
             url = '/' + path;
         }
