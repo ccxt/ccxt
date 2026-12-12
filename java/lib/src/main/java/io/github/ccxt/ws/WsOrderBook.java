@@ -31,7 +31,32 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
     public Object outcome;
     public Object outcomeId;
     public Object market;
-    public final List<Object> cache = new ArrayList<>();
+    public volatile List<Object> cache = new ArrayList<>();
+
+    private volatile Object frameLock = this;
+
+    void bindFrameLock(Object lock) {
+        frameLock = lock;
+    }
+
+    /** Handlers use get() to mutate live sides. Typed callers follow the same
+     * book across resnapshots, but each side they obtain is safe to iterate. */
+    public Map<String, Object> readView() {
+        return new java.util.AbstractMap<>() {
+            @Override public Object get(Object key) {
+                synchronized (frameLock) {
+                    Object value = WsOrderBook.this.get(key);
+                    if (value instanceof OrderBookSide side) return side.snapshot();
+                    if (value instanceof List<?> rows) return new ArrayList<>(rows);
+                    return value;
+                }
+            }
+
+            @Override public boolean containsKey(Object key) { return WsOrderBook.this.containsKey(key); }
+            @Override public Object put(String key, Object value) { return WsOrderBook.this.put(key, value); }
+            @Override public java.util.Set<Entry<String, Object>> entrySet() { return WsOrderBook.this.entrySet(); }
+        };
+    }
 
     // ─── Map view (C# parity) ───
     // the generated isDictionary() is `instanceof java.util.Map` (transpiled checks are
@@ -89,11 +114,8 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
             case "datetime": this.datetime = value; break;
             case "nonce": this.nonce = value; break;
             case "cache": {
-                // the field is final: replace contents, not the reference
-                this.cache.clear();
-                if (value instanceof java.util.List) {
-                    this.cache.addAll((java.util.List<?>) value);
-                }
+                // TS assigns a new array. Snapshot replay still owns the previous one.
+                this.cache = value instanceof List<?> rows ? new ArrayList<>(rows) : new ArrayList<>();
                 break;
             }
             case "outcome": this.outcome = value; break;
@@ -105,7 +127,7 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
     }
 
     @Override
-    public synchronized java.util.Set<Map.Entry<String, Object>> entrySet() {
+    public java.util.Set<Map.Entry<String, Object>> entrySet() {
         // snapshot view: hash-based consumers (LinkedHashSet/HashMap/AbstractMap.hashCode)
         // call hashCode() on entry values, and hashing the *live* OrderBookSide races the
         // WsClient delta thread (ConcurrentModificationException). toMap() already returns
@@ -198,8 +220,10 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
 
     /** Truncate both sides to the configured depth. Returns this for chaining. */
     public WsOrderBook limit() {
-        this.asks.limit();
-        this.bids.limit();
+        synchronized (frameLock) {
+            this.asks.limit();
+            this.bids.limit();
+        }
         return this;
     }
 
@@ -207,7 +231,13 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
      *  without racing the WsClient thread that keeps applying deltas to the live sides.
      *  Synchronized so the scalar fields (timestamp/datetime/nonce/symbol) are read
      *  atomically as a group — pairs with synchronized Map.put writes on the orderbook. */
-    public synchronized Map<String, Object> toMap() {
+    public Map<String, Object> toMap() {
+        synchronized (frameLock) {
+            return snapshot();
+        }
+    }
+
+    private synchronized Map<String, Object> snapshot() {
         Map<String, Object> result = new HashMap<>();
         result.put("asks", this.asks.snapshot());
         result.put("bids", this.bids.snapshot());

@@ -1623,7 +1623,31 @@ class NewTranspiler {
         // Object locals holding only Long boxes retype to Long, then the typed arithmetic/compare passes re-run
         content = nativeJavaLongBoxLocals(content, (c: string) => nativeJavaNumberDivModNeg(nativeJavaIntegralMultiplySubtract(nativeJavaSumLongLocals(nativeJavaNumericLocalsRetype(nativeJavaPrimitiveArithmetic(nativeJavaParamCompare(nativeJavaNonNullCompare(nativeJavaOrderedComparisons(nativeJavaTypedArithmetic(c))))))))));
         content = nativeJavaStringReplaceAll(content);
+        if (ws) {
+            content = this.serializeOrderBookSnapshots(content);
+        }
         return this.createGeneratedHeader().join('\n') + '\n' + javaImports + content;
+    }
+    // Java runs REST continuations on worker threads. Bind the book before scheduling
+    // and serialize only the post-fetch work with incoming frames (Binance and Woo).
+    serializeOrderBookSnapshots(content: string): string {
+        content = content.replaceAll('this.spawn(this::loadOrderBook, ', 'this.spawnOrderBook(');
+        const call = 'return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(client, message, subscription));';
+        if (!content.includes(call)) return content;
+        const start = content.indexOf('    private Void fetchOrderBookSnapshotCore(');
+        const end = content.indexOf('\n    }', start);
+        const core = content.slice(start, end);
+        const fetch = /^(            Object snapshot = .*this\.fetchRestOrderBookSafe\(.*\.join\(\);)\n([\s\S]+?)^        } catch\(Exception e\)\n        \{\n([\s\S]+?)^        }/m;
+        if (!fetch.test(core)) throw new Error('Unrecognized Java order book snapshot continuation');
+        const commit = (body: string) => '            sync.commit(() -> {\n' +
+            body.replace(/^ +return null;$/gm, line => line.replace('return null;', 'return;')).replace(/^ +/gm, '    $&') +
+            '            });';
+        const wrapped = core.replace('fetchOrderBookSnapshotCore(', 'fetchOrderBookSnapshotCore(OrderBookSync sync, ')
+            .replace(fetch, (_, request, success, failure) => request + '\n' + commit(success) +
+                '\n        } catch(Exception e)\n        {\n' + commit(failure) + '\n        }');
+        return (content.slice(0, start) + wrapped + content.slice(end)).replace(call,
+            'var sync = new OrderBookSync(client, this.safeString(subscription, "symbol", ""));\n' +
+            '        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(sync, client, message, subscription));');
     }
     // Insert `@Deprecated` annotation on every method whose preceding JSDoc block contains an `@deprecated` tag. Silences javac `[dep-ann]` warnings and lets IDEs surface the deprecat...
     addDeprecatedAnnotations(content: string): string {
