@@ -4974,7 +4974,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (response == Value::Null) {
             return None;
         }
-        if (self.safe_string(Value::from(body), Value::Int(0), &[]).as_str() == Some("{")) {
+        if (Some(body).unwrap_or("").starts_with("{")) {
             let message: String = format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), Value::from(body));
             let errors: Option<crate::value::List> = self.safe_list_k_o(&response, "error");
             if (errors.is_some()) {

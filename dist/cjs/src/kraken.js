@@ -3764,7 +3764,7 @@ class kraken extends kraken$1["default"] {
         if (response === undefined) {
             return undefined;
         }
-        if (this.safeString(body, 0) === '{') {
+        if (body.startsWith('{')) {
             const message = this.id + ' ' + body;
             const errors$1 = this.safeList(response, 'error');
             if (errors$1 !== undefined) {

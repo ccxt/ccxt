@@ -3956,7 +3956,7 @@ class kraken extends Exchange {
         if ($response === null) {
             return null;
         }
-        if ($this->safe_string($body, 0) === '{') {
+        if (str_starts_with($body, '{')) {
             $message = $this->id . ' ' . $body;
             $errors = $this->safe_list($response, 'error');
             if ($errors !== null) {

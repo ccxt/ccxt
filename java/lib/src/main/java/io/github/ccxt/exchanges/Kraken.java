@@ -4509,7 +4509,7 @@ public class Kraken extends KrakenApi
         {
             return null;
         }
-        if (java.util.Objects.equals(this.safeString(body, 0), "{"))
+        if (body.startsWith("{"))
         {
             String message = ((this.id + " ") + body);
             List<Object> errors = this.safeList(response, "error", null);
