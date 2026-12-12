@@ -25,6 +25,14 @@ import {
 
 const HASHLIB_ALGOS = new Set(['sha1', 'sha256', 'sha384', 'sha512', 'md5']);
 
+const PRESERVED_CAMEL_PROPS = new Set([
+    'walletAddress',
+    'privateKey',
+    'apiKey',
+    'precisionMode',
+    'networkAliases',
+]);
+
 const WS_CACHE_CLASSES = new Set([
     'ArrayCache', 'ArrayCacheBySymbolById', 'ArrayCacheByOutcomeById',
     'ArrayCacheBySymbolBySide', 'ArrayCacheByTimestamp',
@@ -80,7 +88,7 @@ export class PythonPrinter implements IRPrinter {
         const includeImports = opts.includeImports ?? includeHeader;
         const unit = opts.indentUnit ?? '    ';
         const skipParameterizedReturnTypes = opts.skipParameterizedReturnTypes ?? false;
-        const ctx = new PythonPrintContext(mod, asyncMode, unit, skipParameterizedReturnTypes);
+        const ctx = new PythonPrintContext(mod, asyncMode, unit, skipParameterizedReturnTypes, undefined, opts);
         return ctx.printModule(includeHeader, includeImports);
     }
 
@@ -88,7 +96,7 @@ export class PythonPrinter implements IRPrinter {
         const asyncMode = opts.async ?? true;
         const unit = opts.indentUnit ?? '    ';
         const skipParamRet = opts.skipParameterizedReturnTypes ?? false;
-        const ctx = new PythonPrintContext(mod, asyncMode, unit, skipParamRet, opts.allowedTypes);
+        const ctx = new PythonPrintContext(mod, asyncMode, unit, skipParamRet, opts.allowedTypes, opts);
         return ctx.printClassMethods(className, opts.skipMethods ?? new Set(), opts.asyncOnly ?? false);
     }
 }
@@ -98,12 +106,17 @@ class PythonPrintContext {
     private readonly asyncMode: boolean;
     private readonly unit: string;
     private readonly skipParameterizedReturnTypes: boolean;
+    private readonly uncamelcaseIdentifiers: boolean;
+    private readonly omitTypeAnnotations: boolean;
+    private readonly scriptMode: boolean;
+    private readonly exampleMode: boolean;
     private readonly allowedTypes: Set<string>;
     private readonly importableTypes: Set<string>;
     private readonly errorSet: Set<string>;
     private readonly wsInfraSet: Set<string>;
     private readonly precisionConstSet: Set<string>;
     private currentClassName = '';
+    private inAsyncFunction = false;
 
     // Track symbols actually emitted so imports have 0 unused entries
     private usedHashlib = false;
@@ -125,11 +138,16 @@ class PythonPrintContext {
         unit: string,
         skipParameterizedReturnTypes: boolean,
         allowedTypesOverride?: Set<string>,
+        opts: IRPrintOptions = {},
     ) {
         this.mod = mod;
         this.asyncMode = asyncMode;
         this.unit = unit;
         this.skipParameterizedReturnTypes = skipParameterizedReturnTypes;
+        this.uncamelcaseIdentifiers = opts.uncamelcaseIdentifiers ?? false;
+        this.omitTypeAnnotations = opts.omitTypeAnnotations ?? false;
+        this.scriptMode = opts.scriptMode ?? false;
+        this.exampleMode = opts.exampleMode ?? false;
         this.importableTypes = new Set(mod.metadata.referencedTypes);
         this.errorSet = new Set(mod.metadata.referencedErrors);
         this.wsInfraSet = new Set([
@@ -151,6 +169,78 @@ class PythonPrintContext {
 
     private ind(level: number): string {
         return indentOf(level, this.unit);
+    }
+
+    private formatIdent(name: string): string {
+        if (!this.uncamelcaseIdentifiers || name.length === 0 || /^[A-Z]/.test(name)) {
+            return name;
+        }
+        return irUnCamelCase(name);
+    }
+
+    private isCcxtNamespace(expr: IRExpr): boolean {
+        if (expr.kind === 'varRef' && expr.name === 'ccxt') {
+            return true;
+        }
+        return (
+            expr.kind === 'propGet'
+            && expr.prop === 'pro'
+            && expr.target.kind === 'varRef'
+            && expr.target.name === 'ccxt'
+        );
+    }
+
+    private formatProp(prop: string, target: IRExpr): string {
+        if (
+            !this.uncamelcaseIdentifiers
+            || /^[A-Z]/.test(prop)
+            || PRESERVED_CAMEL_PROPS.has(prop)
+            || this.isCcxtNamespace(target)
+        ) {
+            return prop;
+        }
+        return irUnCamelCase(prop);
+    }
+
+    private collectUnclosedExchanges(stmts: IRStmt[]): string[] {
+        const instantiated: string[] = [];
+        const closed = new Set<string>();
+        const scanCloses = (node: unknown): void => {
+            if (!node || typeof node !== 'object') return;
+            const n = node as Record<string, unknown>;
+            if (
+                n.kind === 'methodCall'
+                && n.method === 'close'
+                && (n.receiver as Record<string, unknown> | undefined)?.kind === 'varRef'
+            ) {
+                closed.add(String((n.receiver as Record<string, unknown>).name));
+            }
+            for (const key of Object.keys(n)) {
+                if (key === 'span' || key === 'type' || key === 'comments' || key === 'calleeSig') continue;
+                const val = n[key];
+                if (Array.isArray(val)) {
+                    for (const item of val) scanCloses(item);
+                } else {
+                    scanCloses(val);
+                }
+            }
+        };
+        for (const s of stmts) {
+            if (s.kind === 'varDecl' && s.init?.kind === 'newExpr' && s.init.targetExpr !== undefined) {
+                const te = s.init.targetExpr;
+                const isCcxtNew =
+                    (te.kind === 'propGet' && this.isCcxtNamespace(te.target))
+                    || (te.kind === 'dictGet' && this.isCcxtNamespace(te.target));
+                if (isCcxtNew && !instantiated.includes(s.name)) {
+                    instantiated.push(s.name);
+                }
+            }
+        }
+        if (instantiated.length === 0) {
+            return [];
+        }
+        scanCloses(stmts);
+        return instantiated.filter((name) => !closed.has(name)).map((name) => this.formatIdent(name));
     }
 
     printClassMethods(className: string, skipMethods: Set<string>, asyncOnly: boolean): string[] {
@@ -182,6 +272,14 @@ class PythonPrintContext {
             bodyParts.push(this.printFunction(fn, 0, false));
         }
         for (const stmt of this.mod.topLevelStmts) {
+            if (
+                this.scriptMode
+                && stmt.kind === 'exprStmt'
+                && stmt.expr.kind === 'strLit'
+                && stmt.expr.value === 'use strict'
+            ) {
+                continue;
+            }
             bodyParts.push(this.printStmt(stmt, 0));
         }
 
@@ -327,7 +425,7 @@ class PythonPrintContext {
 
         for (const prop of cls.properties) {
             const init = prop.initializer ? this.printExpr(prop.initializer, 1) : 'None';
-            memberBlocks.push(`${this.ind(1)}${prop.name} = ${init}`);
+            memberBlocks.push(`${this.ind(1)}${this.formatIdent(prop.name)} = ${init}`);
         }
         if (cls.constructorDecl) {
             memberBlocks.push(this.printFunction(cls.constructorDecl, 1, true));
@@ -369,10 +467,12 @@ class PythonPrintContext {
             paramStrs.push(this.printParam(p));
         }
 
-        const retHint = this.formatReturnTypeHint(fn);
+        const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
         const retClause = retHint ? ` -> ${retHint}` : '';
         const sig = `${ind}${asyncPrefix}def ${pyName}(${paramStrs.join(', ')})${retClause}:`;
 
+        const prevInAsync = this.inAsyncFunction;
+        this.inAsyncFunction = fn.isAsync && this.asyncMode;
         const bodyLines: string[] = [];
         if (docstring) {
             bodyLines.push(this.formatDocstring(docstring, level + 1));
@@ -380,6 +480,15 @@ class PythonPrintContext {
         for (const stmt of fn.body) {
             bodyLines.push(this.printStmt(stmt, level + 1));
         }
+        if (this.exampleMode && fn.isAsync && this.asyncMode) {
+            const lastStmt = fn.body[fn.body.length - 1];
+            if (!lastStmt || lastStmt.kind !== 'returnStmt') {
+                for (const exVar of this.collectUnclosedExchanges(fn.body)) {
+                    bodyLines.push(`${this.ind(level + 1)}await ${exVar}.close()`);
+                }
+            }
+        }
+        this.inAsyncFunction = prevInAsync;
         if (bodyLines.length === 0) {
             bodyLines.push(`${this.ind(level + 1)}pass`);
         }
@@ -390,8 +499,9 @@ class PythonPrintContext {
 
     private printParam(p: IRParam): string {
         const star = p.isRest ? '*' : '';
-        const hint = p.hasExplicitType ? this.formatParamTypeHint(p.type, p.rawTypeName) : undefined;
-        const typed = hint ? `${star}${p.name}: ${hint}` : `${star}${p.name}`;
+        const name = this.formatIdent(p.name);
+        const hint = (!this.omitTypeAnnotations && p.hasExplicitType) ? this.formatParamTypeHint(p.type, p.rawTypeName) : undefined;
+        const typed = hint ? `${star}${name}: ${hint}` : `${star}${name}`;
         const eq = hint ? ' = ' : '=';
         if (p.defaultValue !== undefined) {
             return `${typed}${eq}${this.printExpr(p.defaultValue, 0)}`;
@@ -547,29 +657,30 @@ class PythonPrintContext {
     private printStmtBody(stmt: IRStmt, level: number, ind: string, trailing: string): string {
         switch (stmt.kind) {
         case 'varDecl': {
+            const name = this.formatIdent(stmt.name);
             if (stmt.init !== undefined) {
-                return `${ind}${stmt.name} = ${this.printExpr(stmt.init, level)}${trailing}`;
+                return `${ind}${name} = ${this.printExpr(stmt.init, level)}${trailing}`;
             }
-            return `${ind}${stmt.name} = None${trailing}`;
+            return `${ind}${name} = None${trailing}`;
         }
 
         case 'arrayDestructure': {
             if (stmt.targets.length === 1 && stmt.targets[0] !== null) {
-                const t = stmt.targets[0].name;
+                const t = this.formatIdent(stmt.targets[0].name);
                 const initCode = this.printExpr(stmt.init, level);
                 if (stmt.init.kind === 'awaitExpr' && this.asyncMode) {
                     return `${ind}${t} = (${initCode})[0]${trailing}`;
                 }
                 return `${ind}${t} = ${initCode}[0]${trailing}`;
             }
-            const lhs = stmt.targets.map((t) => (t === null ? '_' : t.name)).join(', ');
+            const lhs = stmt.targets.map((t) => (t === null ? '_' : this.formatIdent(t.name))).join(', ');
             return `${ind}${lhs} = ${this.printExpr(stmt.init, level)}${trailing}`;
         }
 
         case 'objectDestructure': {
             const initCode = this.printExpr(stmt.init, level);
             const lines = stmt.targets.map(
-                (t) => `${ind}${t.name} = ${initCode}[${escapeSingleQuoted(t.key)}]`,
+                (t) => `${ind}${this.formatIdent(t.name)} = ${initCode}[${escapeSingleQuoted(t.key)}]`,
             );
             return lines.join('\n');
         }
@@ -621,7 +732,7 @@ class PythonPrintContext {
                 rangeArgs = `${start}, ${end}, -${stepVal}`;
             }
             const bodyStr = this.printBlockStmts(stmt.body, level + 1);
-            return `${ind}for ${stmt.varName} in range(${rangeArgs}):${trailing}\n${bodyStr}`;
+            return `${ind}for ${this.formatIdent(stmt.varName)} in range(${rangeArgs}):${trailing}\n${bodyStr}`;
         }
 
         case 'forLoop': {
@@ -639,10 +750,10 @@ class PythonPrintContext {
         }
 
         case 'forOf':
-            return `${ind}for ${stmt.varName} in ${this.printExpr(stmt.iterable, level)}:${trailing}\n${this.printBlockStmts(stmt.body, level + 1)}`;
+            return `${ind}for ${this.formatIdent(stmt.varName)} in ${this.printExpr(stmt.iterable, level)}:${trailing}\n${this.printBlockStmts(stmt.body, level + 1)}`;
 
         case 'forIn':
-            return `${ind}for ${stmt.varName} in ${this.printExpr(stmt.object, level)}:${trailing}\n${this.printBlockStmts(stmt.body, level + 1)}`;
+            return `${ind}for ${this.formatIdent(stmt.varName)} in ${this.printExpr(stmt.object, level)}:${trailing}\n${this.printBlockStmts(stmt.body, level + 1)}`;
 
         case 'whileStmt':
             return `${ind}while ${this.printExpr(stmt.cond, level)}:${trailing}\n${this.printBlockStmts(stmt.body, level + 1)}`;
@@ -665,7 +776,7 @@ class PythonPrintContext {
             const out: string[] = [];
             out.push(`${ind}try:\n${this.printBlockStmts(stmt.tryBody, level + 1)}`);
             if (stmt.catchBody !== undefined) {
-                const v = stmt.catchVar ?? 'e';
+                const v = this.formatIdent(stmt.catchVar ?? 'e');
                 out.push(`${ind}except Exception as ${v}:\n${this.printBlockStmts(stmt.catchBody, level + 1)}`);
             }
             if (stmt.finallyBody !== undefined) {
@@ -757,27 +868,36 @@ class PythonPrintContext {
             }
             if (expr.isErrorClass || this.errorSet.has(expr.name)) {
                 this.usedErrors.add(expr.name);
+                return expr.name;
             } else if (this.precisionConstSet.has(expr.name)) {
                 this.usedPrecisionConsts.add(expr.name);
+                return expr.name;
             } else if (expr.name === 'Precise') {
                 this.usedPrecise = true;
+                return expr.name;
             } else if (this.wsInfraSet.has(expr.name)) {
                 this.usedWsInfra.add(expr.name);
+                return expr.name;
             }
-            return expr.name;
+            return this.formatIdent(expr.name);
         }
 
         case 'thisRef':
             return 'self';
 
         case 'propGet': {
+            if (this.scriptMode && expr.prop === 'pro' && expr.target.kind === 'varRef' && expr.target.name === 'ccxt') {
+                return 'ccxt';
+            }
             const target = this.printExpr(expr.target, level);
-            const prop = expr.isMethodRef ? (expr.snakeProp ?? irUnCamelCase(expr.prop)) : expr.prop;
+            const prop = expr.isMethodRef
+                ? (expr.snakeProp ?? irUnCamelCase(expr.prop))
+                : this.formatProp(expr.prop, expr.target);
             return `${target}.${prop}`;
         }
 
         case 'propSet':
-            return `${this.printExpr(expr.target, level)}.${expr.prop} = ${this.printExpr(expr.value, level)}`;
+            return `${this.printExpr(expr.target, level)}.${this.formatProp(expr.prop, expr.target)} = ${this.printExpr(expr.value, level)}`;
 
         case 'strConcat':
             return `${this.printExpr(expr.left, level)} + ${this.printExpr(expr.right, level)}`;
@@ -806,6 +926,9 @@ class PythonPrintContext {
         case 'dictGet': {
             if (expr.target.kind === 'thisRef') {
                 return `getattr(self, ${this.printExpr(expr.key, level)})`;
+            }
+            if (this.scriptMode && this.isCcxtNamespace(expr.target)) {
+                return `getattr(ccxt, ${this.printExpr(expr.key, level)})`;
             }
             return `${this.printExpr(expr.target, level)}[${this.printExpr(expr.key, level)}]`;
         }
@@ -1043,10 +1166,24 @@ class PythonPrintContext {
         }
 
         case 'methodCall': {
+            if (
+                this.scriptMode
+                && expr.receiver.kind === 'varRef'
+                && expr.receiver.name === 'console'
+                && (expr.method === 'log' || expr.method === 'warn' || expr.method === 'error')
+            ) {
+                const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+                return `print(${args})`;
+            }
+            if (this.scriptMode && expr.method === 'jsonStringifyWithNull') {
+                this.usedJson = true;
+                const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+                return `json.dumps(${args})`;
+            }
             const recv = this.printExpr(expr.receiver, level);
             const mName = expr.receiver.kind === 'thisRef'
                 ? (expr.isImplicitApi ? expr.method : expr.snakeMethod)
-                : expr.method;
+                : (this.uncamelcaseIdentifiers ? expr.snakeMethod : expr.method);
             const isHmac = expr.receiver.kind === 'thisRef' && expr.method === 'hmac';
             const args = expr.args.map((a) => {
                 if (isHmac && a.kind === 'varRef' && a.cryptoAlgo !== undefined && HASHLIB_ALGOS.has(a.cryptoAlgo)) {
@@ -1112,7 +1249,14 @@ class PythonPrintContext {
 
         case 'awaitExpr': {
             const inner = this.printExpr(expr.expr, level);
-            return this.asyncMode ? `await ${inner}` : inner;
+            if (!this.asyncMode) {
+                return inner;
+            }
+            if (this.exampleMode && !this.inAsyncFunction) {
+                this.usedAsyncio = true;
+                return `asyncio.run(${inner})`;
+            }
+            return `await ${inner}`;
         }
 
         case 'ternary': {
@@ -1129,7 +1273,7 @@ class PythonPrintContext {
             return `(${this.printExpr(expr.expr, level)})`;
 
         case 'lambda': {
-            const params = expr.params.map((p) => p.name).join(', ');
+            const params = expr.params.map((p) => this.formatIdent(p.name)).join(', ');
             const body = Array.isArray(expr.body) ? 'None' : this.printExpr(expr.body, level);
             return `lambda ${params}: ${body}`;
         }

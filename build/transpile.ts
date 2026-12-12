@@ -10,14 +10,13 @@ import { promisify } from 'util'
 import errors from "../ts/src/base/errors.js"
 import { unCamelCase } from "../ts/src/base/functions.js"
 import Exchange from '../ts/src/base/Exchange.js'
-import { basename, join, resolve } from 'path'
+import { basename, join } from 'path'
 import { createFolderRecursively, replaceInFile, overwriteFile, writeFile, checkCreateFolder } from './fsLocal.js'
 import errorHierarchy from '../ts/src/base/errorHierarchy.js'
 import { platform } from 'process'
 import os from 'os'
 import { fork } from 'child_process'
 import * as url from 'node:url';
-import Piscina from 'piscina';
 ansi.nice
 
 // types:
@@ -30,7 +29,6 @@ declare global {
 }
 
 
-import { Transpiler as astTranspiler } from 'ast-transpiler';
 import {
     createIRProgram,
     lowerSourceFile,
@@ -232,27 +230,6 @@ class Transpiler {
     // which live in their own namespace/subfolder in every language
     isPrediction = false;
 
-    getPreTranspilationRegexes () {
-        // here are regexes for common language functions, which might have uniform behavior across all other langs, except JS. so, we apply JS-specific modification, during pre-transpilation process
-        // by this way (to edit JS only behavior), we avoid the necessity of language-specific placeholder methods across different langs' base classes
-        return [
-            [ /exchange.jsonStringifyWithNull/g, 'JSON.stringify' ],
-        ];
-    }
-
-    getPHPSyncRegexes () {
-        return [
-            [ /(?:\\React\\)?Async\\await\((?:\\React\\)?Promise\\all\((.+)\)\)/g, '$1' ], // remove line entirely
-            [ /(?:\\React\\)?Promise\\all\((.+)\)/g, '$1' ], // remove line entirely
-            // delete await, the following regex does not pick up multiline await calls
-            [ /\\?\b(?:React\\)?Async\\await\((.+)\);/g, '$1;' ],
-            // hence the following regex is added with a dotAll modifier 's'
-            // and a non greedy match for the calls not picked up by the previous regex
-            [ /\\?\b(?:React\\)?Async\\await\((.+?)\);/gs, '$1;' ],
-            [ /\byield(?: from)?\s+/g, '' ], // delete yield from
-        ]
-    }
-
     getBaseClass () {
         return new Exchange ()
     }
@@ -438,78 +415,6 @@ class Transpiler {
                 }
             }
         }
-    }
-
-    // ========================================================================
-
-    transpileAsyncPHPToSyncPHP (php: string) {
-
-        // remove yield from php body
-        return this.regexAll (php, this.getPHPSyncRegexes ())
-    }
-
-    //-----------------------------------------------------------------------------
-
-    transpilePythonAsyncToSync (asyncFilePath: string, syncFilePath: string) {
-
-        const async = asyncFilePath
-        const sync = syncFilePath
-        log.magenta ('Transpiling ' + async.yellow + ' → ' + sync.yellow)
-        const fileContents = fs.readFileSync (async, 'utf8')
-        let lines = fileContents.split ("\n")
-
-        lines = lines.filter (line => ![ 'import asyncio' ].includes (line))
-            .map (line => {
-                return (
-                    line.replace ('asyncio.get_event_loop().run_until_complete(main())', 'main()')
-                        .replace ('asyncio.run(main())', 'main()')
-                        .replace ('import ccxt.async_support as ccxt', 'import ccxt')
-                        .replace ('await asyncio.sleep', 'time.sleep')
-                        .replace ('async ', '')
-                        .replace ('await ', ''))
-                        // needed for async -> sync. the previous string pattern also matched
-                        // (a plain literal drops the backslashes, so it was exactly
-                        // `asyncio.gather(*`), but String.replace with a string only rewrites the
-                        // first occurrence - the /g regex unwraps every gather on the line
-                        .replace (/asyncio\.gather\(\*/g, '(')
-                        .replace ('asyncio.run', '') // needed for async -> sync
-            })
-
-        // lines.forEach (line => log (line))
-
-        function deleteFunction (f: string, from: string) {
-            // the following regexes make a technical error
-            // since it won't cut away a single function
-            // it will delete everything up to the beginning of the next comment
-            const re1 = new RegExp ('def ' + f + '[^\#]+', 'g')
-            const re2 = new RegExp ('[\\s]+' + f + '\\(exchange\\)', 'g')
-            return from.replace (re1, '').replace (re2, '')
-        }
-
-        let newContents = lines.join ('\n')
-
-        newContents = deleteFunction ('test_tickers_async', newContents)
-        newContents = deleteFunction ('test_l2_order_books_async', newContents)
-        fs.writeFileSync (sync, newContents)
-    }
-
-    //-----------------------------------------------------------------------------
-
-    transpilePhpAsyncToSync (asyncFilePath: string, syncFilePath: string) {
-
-        const async = asyncFilePath
-        const sync = syncFilePath
-        log.magenta ('Transpiling ' + async .yellow + ' → ' + sync.yellow)
-        const fileContents = fs.readFileSync (async, 'utf8')
-        const syncBody = this.transpileAsyncPHPToSyncPHP (fileContents)
-
-        const phpTestRegexes = [
-            [ /Async\\coroutine\(\$main\)/, '\$main()' ],
-            [ /ccxt\\\\async/, 'ccxt' ],
-        ]
-
-        const newContents = this.regexAll (syncBody, this.getPHPSyncRegexes ().concat (phpTestRegexes));
-        fs.writeFileSync (sync, newContents)
     }
 
     // ------------------------------------------------------------------------
@@ -1132,12 +1037,6 @@ class Transpiler {
 
     // ============================================================================
 
-    async readFilesAsync(files: string[]) {
-        const promiseReadFile = promisify(fs.readFile);
-        const fileArray = await Promise.all(files.map(file => promiseReadFile(file)));
-        return fileArray.map( file => file.toString() );
-    }
-
     readTsFileNames (dir: string) {
         return fs.readdirSync (dir).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
     }
@@ -1146,24 +1045,6 @@ class Transpiler {
 
     uncamelcaseName (name: string) {
         return unCamelCase (name).replace (/\./g, '_');
-    }
-
-    // PEP8 E711/E712: ruff rejects `== None` / `== True` / `== False` and the
-    // negated forms, which strict boolean conditions in TS emit routinely
-    pythonPep8Comparisons (str: string) {
-        return str.
-            replace (/ == True/g, ' is True').
-            replace (/ != True/g, ' is not True').
-            replace (/ == False/g, ' is False').
-            replace (/ != False/g, ' is not False').
-            replace (/ == None/g, ' is None').
-            replace (/ != None/g, ' is not None');
-    }
-
-    phpReplaceException (cont: string) {
-        return cont.
-            replace (/catch\(Exception/g, 'catch\(\\Throwable').
-            replace (/catch\(\\Exception/g, 'catch\(\\Throwable');
     }
 
     // ============================================================================
@@ -1281,462 +1162,323 @@ class Transpiler {
         return firstChar === firstChar.toUpperCase() && firstChar !== firstChar.toLowerCase();
     }
 
-    transpileMainTests (files: any) {
+    stripPythonStringsAndComments (code: string) {
+        return code.replace (/"""[\s\S]*?"""|'''[\s\S]*?'''|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|#[^\n]*/g, '')
+    }
+
+    stripPhpStringsAndComments (code: string) {
+        return code.replace (/\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '')
+    }
+
+    transpileMainTests (files: any, sharedIrCtx?: IRProgramContext) {
         log.magenta ('Transpiling from', files.tsFile.yellow)
-        let ts = fs.readFileSync (files.tsFile).toString ()
-
-        ts = this.regexAll (ts, [
-            [ /\'use strict\';?\s+/g, '' ],
-            [ /[^\n]+require[^\n]+\n/g, '' ],
-        ])
-
-        const allDefinedFunctions = [ ...ts.matchAll (/function (.*?) \(/g)].map(m => m[1]);
-        const snakeCaseFunctions = (cont: string) => {
-            return this.regexAll (cont, allDefinedFunctions.map( fName => {
-                return [ new RegExp ('\\b' + fName + '\\b', 'g'), unCamelCase (fName)];
-            }));
-        };
-
-        const mainContent = ts;
-        // let { python2, python3, php, phpAsync, className, baseClass } = this.transpileClass (mainContent);
-        const parserConfig = {
-            'verbose': false,
-            'python':{
-                'uncamelcaseIdentifiers': true,
-            },
-            'php':{
-                'uncamelcaseIdentifiers': true,
-            },
-        };
-        const transpiler = new astTranspiler(parserConfig);
-        let fileConfig: Object[] = [
-            // {
-            //     language: "php",
-            //     async: true
-            // },
-            // {
-            //     language: "php",
-            //     async: false
-            // },
-            // {
-            //     language: "python",
-            //     async: true
-            // }
-        ]
-        if (this.buildPHP) {
-            fileConfig = [
-                {
-                    language: "php",
-                    async: true
-                },
-                {
-                    language: "php",
-                    async: false
-                },
-            ]
+        const absTsFile = path.resolve (files.tsFile)
+        const irCtx = sharedIrCtx ?? createIRProgram ([ absTsFile ])
+        const sf = irCtx.program.getSourceFile (absTsFile)
+        if (!sf) {
+            throw new Error (`[ir] SourceFile not found in TS6 program: ${absTsFile}`)
         }
-        if (this.buildPython) {
-            fileConfig = fileConfig.concat([
-                {
-                    language: "python",
-                    async: true
-                }
-            ])
-        }
-        const transpilerResult = transpiler.transpileDifferentLanguages(fileConfig, mainContent);
-        let [ phpAsync, php, python3 ] = ['', '', '']
-        // let ren = [ transpilerResult[0].content, transpilerResult[1].content, transpilerResult[2].content  ];
-        const fileImports = transpilerResult[0].imports
-
-        if (transpilerResult.length == 3) { // all langs were transpiled
-            phpAsync =  transpilerResult[0].content
-            php = transpilerResult[1].content
-            python3 = transpilerResult[2].content
-        } else if (transpilerResult.length == 2) { // only  php
-            phpAsync =  transpilerResult[0].content
-            php = transpilerResult[1].content
-        } else { // only python
-            python3 = transpilerResult[0].content
-        }
+        const mod = lowerSourceFile (sf, irCtx.checker, { strict: false })
 
         // ########### PYTHON ###########
         if (this.buildPython) {
-            python3 = python3.
-            // remove async ccxt import
-            replace (/from ccxt\.async_support(.*)/g, '').
-            // add one more newline before function
-            replace (/^(async def|def) (\w)/gs, '\n$1 $2').
-            // camelCase walletAddress and privateKey
-            replace(/\.wallet_address/g, '.walletAddress').
-            replace(/\.private_key/g, '.privateKey').
-            replace(/\.api_key/g, '.apiKey');
+            const pythonImports: string[] = []
+            for (const imp of mod.imports) {
+                if (imp.isTypeOnly || !imp.moduleSpecifier.includes ('./tests.helpers.js')) {
+                    continue
+                }
+                for (const ni of imp.namedImports) {
+                    const name = ni.alias ?? ni.name
+                    const pyName = (name in errors || name === 'baseMainTestClass' || this.isFirstLetterUpperCase (name)) ? name : unCamelCase (name)
+                    pythonImports.push (pyName)
+                }
+            }
+            const helperImportLine = 'from tests_helpers import ' + pythonImports.join (', ') + '  # noqa: F401'
 
-            let pythonImports: any[] = fileImports.filter(x=>x.path.includes('./tests.helpers.js'));
-            pythonImports = pythonImports.map (x=> (x.name in errors || x.name === 'baseMainTestClass' || this.isFirstLetterUpperCase (x.name)) ? x.name : unCamelCase(x.name));
-            const impHelper = `# -*- coding: utf-8 -*-\n\nimport asyncio\n\n\n` + 'from tests_helpers import ' + pythonImports.join (', ') + '  # noqa: F401' + '\n\n';
-            let newPython = impHelper + python3;
-            newPython = snakeCaseFunctions (newPython);
-            newPython = this.pythonPep8Comparisons (newPython);
-            overwriteSafe (files.pyFileAsync, newPython);
-            this.transpilePythonAsyncToSync (files.pyFileAsync, files.pyFileSync);
-            // remove 4 extra newlines
-            let existingPythonWN = fs.readFileSync (files.pyFileSync).toString ();
-            existingPythonWN = existingPythonWN.replace (/(\n){4}/g, '\n\n');
-            overwriteSafe (files.pyFileSync, existingPythonWN);
+            const pyOptsBase = {
+                includeHeader: false,
+                includeImports: false,
+                uncamelcaseIdentifiers: true,
+                omitTypeAnnotations: true,
+                scriptMode: true,
+            }
+            const pyAsyncBody = this.irPythonPrinter.printModule (mod, { ...pyOptsBase, async: true })
+            const pyAsyncCode = this.stripPythonStringsAndComments (pyAsyncBody)
+            const pyAsyncHeader = [
+                '# -*- coding: utf-8 -*-',
+                '',
+                ...(pyAsyncCode.includes ('asyncio.') ? [ 'import asyncio', '', '' ] : []),
+                helperImportLine,
+                '',
+                '',
+            ].join ('\n')
+            overwriteSafe (files.pyFileAsync, pyAsyncHeader + pyAsyncBody)
+
+            const pySyncBody = this.irPythonPrinter.printModule (mod, { ...pyOptsBase, async: false })
+            const pySyncHeader = [
+                '# -*- coding: utf-8 -*-',
+                '',
+                helperImportLine,
+                '',
+                '',
+            ].join ('\n')
+            overwriteSafe (files.pyFileSync, pySyncHeader + pySyncBody)
         }
-
 
         // ########### PHP ###########
         if (this.buildPHP) {
-            const phpReform = (cont: string, isAsync: boolean) => {
-                // add exceptions
-                let exceptions = '';
-                for (const eType of Object.keys(errors)) {
-                    if (cont.includes (' ' + eType)) {
-                        exceptions += `use ccxt\\${eType};\n`;
+            const phpOptsBase = {
+                includeHeader: false,
+                includeImports: false,
+                uncamelcaseIdentifiers: true,
+                omitTypeAnnotations: true,
+                phpCatchThrowable: true,
+                phpAllowDynamicProperties: true,
+                scriptMode: true,
+            }
+            const phpReform = (body: string, isAsync: boolean) => {
+                const phpCode = this.stripPhpStringsAndComments (body)
+                let exceptions = ''
+                for (const eType of Object.keys (errors)) {
+                    if (new RegExp (`\\b${eType}\\b`).test (phpCode)) {
+                        exceptions += `use ccxt\\${eType};\n`
                     }
                 }
-                const reactIncludes = isAsync ? 'use \\React\\Async;\nuse \\React\\Promise;\n' : '';
-                let head = '<?php\n\n' + 'namespace ccxt;\n\n' + reactIncludes + exceptions + '\n\n\n';
-                let newContent = head + cont;
-                newContent = newContent.
-                    replace (/use ccxt\\(async\\|)abstract\\testMainClass as baseMainTestClass;/g, '').
-                    replace(/\->wallet_address/g, '->walletAddress').
-                    replace(/\->private_key/g, '->privateKey').
-                    replace(/\->api_key/g, '->apiKey').
-                    replace (/class testMainClass/, '#[\\AllowDynamicProperties]\nclass testMainClass');
-                newContent = snakeCaseFunctions (newContent);
-                newContent = this.phpReplaceException (newContent);
-                return newContent;
+                const reactIncludes = isAsync ? 'use \\React\\Async;\nuse \\React\\Promise;\n' : ''
+                const head = '<?php\n\nnamespace ccxt;\n\n' + reactIncludes + exceptions + '\n\n'
+                return head + body
             }
-            let bodyPhpAsync = phpReform (phpAsync, true);
-            overwriteSafe (files.phpFileAsync, bodyPhpAsync);
-            let bodyPhpSync = phpReform (php, false);
-            bodyPhpSync = bodyPhpSync.replace (/(?:\\React\\)?Promise\\all/g, '');
-            overwriteSafe (files.phpFileSync, bodyPhpSync);
+            const phpAsyncBody = this.irPhpPrinter.printModule (mod, { ...phpOptsBase, async: true, phpAsyncClosure: true, phpAsyncCcxtNew: true })
+            overwriteSafe (files.phpFileAsync, phpReform (phpAsyncBody, true))
+            const phpSyncBody = this.irPhpPrinter.printModule (mod, { ...phpOptsBase, async: false, phpAsyncClosure: false, phpAsyncCcxtNew: false })
+            overwriteSafe (files.phpFileSync, phpReform (phpSyncBody, false))
         }
     }
 
     // ============================================================================
 
-    async webworkerTranspile (allFiles: any[], fileConfig: any, parserConfig: any) {
-        // create worker config
-        const workerConfigArray = allFiles.map( file => {
-            return {
-                content: file,
-                config: fileConfig
+    async transpileAndSaveExchangeTests (tests: any[], sharedIrCtx?: IRProgramContext) {
+        if (tests.length === 0) {
+            return
+        }
+        const now = Date.now ()
+        const absTsFiles = tests.map (t => path.resolve (t.tsFile))
+        const irCtx = sharedIrCtx ?? createIRProgram (absTsFiles)
+
+        const fileSaveFunc = (filePath: string, content: string) => {
+            log.magenta ('→', filePath)
+            overwriteSafe (filePath, content)
+        }
+
+        const getDirLevelForPath = (langFolder: string, filePath: string, defaultDirs: number) => {
+            let directoriesToFile: number | undefined = undefined
+            if (filePath && filePath.includes ('/' + langFolder + '/')) {
+                directoriesToFile = (filePath.split ('/' + langFolder + '/')[1]?.match (/\//g)?.length || defaultDirs) + 1
             }
-        });
+            return directoriesToFile
+        }
 
-        // create worker
-        const requestedThreads = Number (process.env.CCXT_TRANSPILE_PROCESSES);
-        const maxThreads = requestedThreads > 0 ? requestedThreads : Math.max (1, Math.min (4, os.availableParallelism ()));
-        const piscina = new Piscina({
-            filename: resolve(__dirname, './ast-transpiler-worker.ts'),
-            maxThreads,
-        });
-
-        const chunkSize = 10;
-        const promises: Promise<any>[] = [];
-        const now = Date.now();
-        let flatResult: any[] = [];
-        try {
-            for (let i = 0; i < workerConfigArray.length; i += chunkSize) {
-                const chunk = workerConfigArray.slice(i, i + chunkSize);
-                promises.push(piscina.run({transpilerConfig:parserConfig, filesConfig:chunk}));
+        for (let i = 0; i < tests.length; i++) {
+            const test = tests[i]
+            const absTsFile = absTsFiles[i]
+            const sf = irCtx.program.getSourceFile (absTsFile)
+            if (!sf) {
+                throw new Error (`[ir] SourceFile not found in TS6 program: ${absTsFile}`)
             }
-            const workerResult = await Promise.all(promises);
-            const elapsed = Date.now() - now;
-            log.green ('[ast-transpiler] Transpiled', workerResult.length, 'tests in', elapsed, 'ms');
-            flatResult = workerResult.flat();
-        } finally {
-            await piscina.destroy();
-        }
-        return flatResult;
-    }
-    // ============================================================================
+            const isWs = test.tsFile.includes ('ts/src/pro/')
+            const rawMod = lowerSourceFile (sf, irCtx.checker, { strict: false })
+            const usesEqualsFunction = rawMod.functions.some ((fn) => fn.name === 'equals')
+            const mod = usesEqualsFunction
+                ? { ...rawMod, functions: rawMod.functions.filter ((fn) => fn.name !== 'equals') }
+                : rawMod
 
-    async transpileAndSaveExchangeTests (tests: any[]) {
-        const parser = {
-            'LINES_BETWEEN_FILE_MEMBERS': 2
-        }
-        let fileConfig: { language: string; async: boolean }[] = [
-            // {
-            //     language: "php",
-            //     async: true
-            // },
-            // {
-            //     language: "php",
-            //     async: false
-            // },
-            // {
-            //     language: "python",
-            //     async: false
-            // },
-            // {
-            //     language: "python",
-            //     async: true
-            // },
-        ]
-
-        if (this.buildPHP) {
-            fileConfig.push({"language": "php", "async": true})
-            fileConfig.push({"language": "php", "async": false})
-        }
-
-
-        if (this.buildPython) {
-            fileConfig.push({"language": "python", "async": false})
-            fileConfig.push({"language": "python", "async": true})
-        }
-
-        const parserConfig = {
-            'verbose': false,
-            'python':{
-                'uncamelcaseIdentifiers': true,
-                'parser': parser
-            },
-            'php':{
-                'uncamelcaseIdentifiers': true,
-                'parser': parser
+            const pyOptsBase = {
+                includeHeader: false,
+                includeImports: false,
+                uncamelcaseIdentifiers: true,
+                omitTypeAnnotations: true,
+                scriptMode: true,
             }
-        };
-
-        let allFiles = await this.readFilesAsync (tests.map(t => t.tsFile));
-
-        const needsEquals = allFiles.map(file => file.includes('function equals'));
-
-        // apply regex to every file
-        allFiles = allFiles.map( file => this.regexAll (file, [
-            [ /\'use strict\';?\s+/g, '' ],
-            [ /\/\* eslint-disable \*\/\n*/g, '' ],
-            // [ /[^\n]+from[^\n]+\n/g, '' ],
-            // [ /export default\s+[^\n]+;*\n*/g, '' ],
-            [ /function equals \([\S\s]+?return true;?\n}\n/g, '' ],
-        ]));
-
-        allFiles = allFiles.map( file => this.regexAll(file, this.getPreTranspilationRegexes()));
-
-        const flatResult = await this.webworkerTranspile (allFiles, fileConfig, parserConfig);
-
-        const exchangeCamelCaseProps = (str: string) => {
-            // replace all snake_case exchange props to camelCase
-            return str.
-                replace (/precision_mode/g, 'precisionMode').
-                replace (/network_aliases/g, 'networkAliases');
-        };
-
-        const pyFixes = (str: string, sync = false) => {
-            str = str.replace (/assert\((.*)\)(?!$)/g, 'assert $1');
-            str = this.pythonPep8Comparisons (str);
-            if (sync) {
-                // str = str.replace (/asyncio\.gather\(\*(\[.+\])\)/g, '$1');
-                str = str.replace (/asyncio\.gather\(\*/g, '(');
-            }
-            return exchangeCamelCaseProps(str);
-        }
-
-        const phpFixes = (str: string) => {
-            str = str.
-                replace (/\$exchange\[\$method\]/g, '$exchange->$method').
-                replace (/\$test_shared_methods\->/g, '').
-                replace (/TICK_SIZE/g, '\\ccxt\\TICK_SIZE').
-                replace (/Precise\->/g, 'Precise::').
-                replace (/function equals(.*?)\{/g, '').
-                replace (/\$ccxt->/g, '\\ccxt\\');
-            str = this.phpReplaceException (str);
-            return exchangeCamelCaseProps(str);
-        }
-
-        const fileSaveFunc = (path: string, content: string) => {
-            log.magenta ('→', path);
-            overwriteSafe (path, content);
-        };
-
-        for (let i = 0; i < flatResult.length; i++) {
-            const result = flatResult[i];
-            const test = tests[i];
-            const isWs = test.tsFile.includes('ts/src/pro/');
-
-            // handle different usecases regarding the conditional transpilation
-            let phpAsync = ''
-            let phpSync = ''
-
-            let pythonAsync = ''
-            let pythonSync = ''
-
-            if (this.buildPHP && this.buildPython) {
-                phpAsync = phpFixes(result[0].content);
-                phpSync = this.transpileAsyncPHPToSyncPHP (phpFixes(result[1].content));
-                pythonSync = pyFixes (result[2].content, true);
-                pythonAsync = pyFixes (result[3].content);
-            } else if (this.buildPHP) {
-                phpAsync = phpFixes(result[0].content);
-                phpSync = this.transpileAsyncPHPToSyncPHP (phpFixes(result[1].content));
-            } else if (this.buildPython) {
-                pythonAsync = pyFixes(result[1].content);
-                // the sync flag drives the async->sync fixes (asyncio.gather unwrap);
-                // omitting it here left every python-only build - the CI python lane -
-                // emitting a bare asyncio.gather over non-awaitables in sync tests
-                pythonSync = pyFixes(result[0].content, true);
+            const phpOptsBase = {
+                includeHeader: false,
+                includeImports: false,
+                uncamelcaseIdentifiers: true,
+                omitTypeAnnotations: true,
+                phpCatchThrowable: true,
+                scriptMode: true,
             }
 
-            const usesEqualsFunction = needsEquals[i];
+            const needPyAsync = Boolean (test.pyFileAsync && this.buildPython)
+            const needPySync = Boolean (test.pyFileSync && this.buildPython)
+            const needPhpAsync = Boolean (test.phpFileAsync && this.buildPHP)
+            const needPhpSync = Boolean (test.phpFileSync && this.buildPHP)
 
-            const imports: any[] = result[0].imports;
+            const pythonAsync = needPyAsync ? this.irPythonPrinter.printModule (mod, { ...pyOptsBase, async: true }) : ''
+            const pythonSync = needPySync ? this.irPythonPrinter.printModule (mod, { ...pyOptsBase, async: false }) : ''
+            const phpAsync = needPhpAsync ? this.irPhpPrinter.printModule (mod, { ...phpOptsBase, async: true, phpAsyncClosure: true, phpAsyncCcxtNew: true }) : ''
+            const phpSync = needPhpSync ? this.irPhpPrinter.printModule (mod, { ...phpOptsBase, async: false, phpAsyncClosure: false, phpAsyncCcxtNew: false }) : ''
 
-            const usesPrecise = imports.find(x => x.name.includes('Precise'));
-            const usesNumber = pythonAsync.indexOf ('numbers.') >= 0;
-            const requiredSubTests  = imports.filter(x => x.name.includes('test')).map(x => x.name);
-            const usesAsyncio = pythonAsync.indexOf ('asyncio.') >= 0;
-
-            let importedExceptionTypes = imports.filter(x => Object.keys(errors).includes(x.name)).map(x => x.name); // returns 'OnMaintenance,ExchangeNotAvailable', etc...
-
-            const getDirLevelForPath = (langFolder: string, filePath: string, defaultDirs: number) => {
-                let directoriesToPythonFile: number | undefined = undefined;
-                if(filePath && filePath.includes('/' + langFolder + '/')) {
-                    directoriesToPythonFile = (filePath.split('/' + langFolder + '/')[1]?.match(/\//g)?.length || defaultDirs) + 1;
+            const importedNames: string[] = []
+            for (const imp of mod.imports) {
+                if (imp.isTypeOnly) {
+                    continue
                 }
-                return directoriesToPythonFile;
-            };
-
-            const pyDirsAmount = getDirLevelForPath('python', test.pyFileAsync || test.pyFileSync, 3);
-            const phpDirsAmount = getDirLevelForPath('php', test.phpFileAsync || test.phpFileSync, 2);
-            const pythonPreamble = this.getPythonPreamble(pyDirsAmount);
-            // In PHP preable, for specifically WS tests, we need to avoid php namespace differences for tests, for example, if WATCH methods use ccxt\\pro, then the inlcuded non-pro test methods (like "test_trade" etc) are under ccxt, causing the purely transpiled code to have namespace conflicts specifically in PHP. so, for now, let's just leave all watch method tests under `ccxt` namespace, not `ccxt\pro`
-            // let phpPreamble = this.getPHPPreamble (false, phpDirsAmount, isWs); 
-            const includePath = isWs && test.base;
-            const addProNs = isWs && test.base; // only for base CACHE and ORDERBOOK tests
-            let phpPreamble = this.getPHPPreamble (includePath, phpDirsAmount, addProNs); 
-
-
-            let pythonHeaderSync: string[] = []
-            let pythonHeaderAsync: string[] = []
-            let phpHeaderSync: string[] = []
-            let phpHeaderAsync: string[] = []
-
-            if (phpAsync.includes ('React\\') || phpAsync.includes ('Async\\')) {
-                phpHeaderAsync.push ('use React\\Async;');
-                phpHeaderAsync.push ('use React\\Promise;');
-            }
-
-            phpAsync = phpAsync.replace (/\\ccxt\\Exchange/g, '\\ccxt\\async\\Exchange').
-                                replace (/\\ccxt\\coinbase/g, '\\ccxt\\async\\coinbase'); // an exclusion to base tests
-
-            const decimalProps = [ 'DECIMAL_PLACES', 'TICK_SIZE', 'NO_PADDING', 'TRUNCATE', 'ROUND', 'ROUND_UP', 'ROUND_DOWN', 'SIGNIFICANT_DIGITS', 'PAD_WITH_ZERO', 'decimal_to_precision', 'number_to_string' ];
-            for (const propName of decimalProps) {
-                if (pythonAsync.includes (propName)) {
-                    pythonHeaderSync.push ('from ccxt.base.decimal_to_precision import ' + propName + '  # noqa E402')
-                    pythonHeaderAsync.push ('from ccxt.base.decimal_to_precision import ' + propName + '  # noqa E402')
+                if (imp.defaultImport) {
+                    importedNames.push (imp.defaultImport)
+                }
+                if (imp.namespaceImport) {
+                    importedNames.push (imp.namespaceImport)
+                }
+                for (const ni of imp.namedImports) {
+                    importedNames.push (ni.alias ?? ni.name)
                 }
             }
-            if (pythonAsync.match (/\sccxt\./)) {
-                pythonHeaderSync.push ('import ccxt  # noqa: F402')
-                pythonHeaderAsync.push ('import ccxt.async_support as ccxt  # noqa: F402')
-            }
-            if (usesNumber) {
-                pythonHeaderSync.push ('import numbers  # noqa E402')
-                pythonHeaderAsync.push ('import numbers  # noqa E402')
-            }
-            // py: json
-            if (pythonAsync.includes ('json.load') || pythonAsync.includes ('json.dump')) {
-                pythonHeaderSync.push ('import json  # noqa E402')
-                pythonHeaderAsync.push ('import json  # noqa E402')
-            }
-            if (usesPrecise) {
-                pythonHeaderAsync.push ('from ccxt.base.precise import Precise  # noqa E402')
-                pythonHeaderSync.push ('from ccxt.base.precise import Precise  # noqa E402')
-                phpHeaderAsync.push ('use \\ccxt\\Precise;')
-                phpHeaderSync.push ('use \\ccxt\\Precise;')
-            }
-            if (usesAsyncio) {
-                pythonHeaderAsync.push ('import asyncio')
-            }
-            if (test.pyHeaders) {
-                pythonHeaderAsync = pythonHeaderAsync.concat (test.pyHeaders);
-                pythonHeaderSync = pythonHeaderSync.concat (test.pyHeaders);
-            }
-            if (test.phpHeaders) {
-                phpHeaderAsync = phpHeaderAsync.concat (test.phpHeaders);
-                phpHeaderSync = phpHeaderSync.concat (test.phpHeaders);
-            }
 
-            for (const eType of importedExceptionTypes) {
-                const py = `from ccxt.base.errors import ${eType}  # noqa E402`;
-                pythonHeaderAsync.push (py)
-                pythonHeaderSync.push (py)
-            }
+            const usesPrecise = importedNames.includes ('Precise')
+            const requiredSubTests = importedNames.filter (name => name.includes ('test'))
+            const importedExceptionTypes = importedNames.filter (name => Object.prototype.hasOwnProperty.call (errors, name))
+            const precisionConsts = mod.metadata.referencedPrecisionConstants
 
-            for (const subTestName of requiredSubTests) {
-                const snake_case = unCamelCase(subTestName);
-                const isSharedMethodsImport = subTestName.includes ('SharedMethods');
-                const isSameDirImport = tests.find(t => t.name === subTestName);
-                const phpPrefix = isSameDirImport ? '__DIR__ . \'/' : 'PATH_TO_CCXT . \'/test/exchange/base/';
-                let pySuffix = isSameDirImport ? '' : '.exchange.base';
-                const isLangSpec = subTestName === 'testLanguageSpecific';
+            const pyDirsAmount = getDirLevelForPath ('python', test.pyFileAsync || test.pyFileSync, 3)
+            const phpDirsAmount = getDirLevelForPath ('php', test.phpFileAsync || test.phpFileSync, 2)
+            const pythonPreamble = this.getPythonPreamble (pyDirsAmount)
+            // In PHP preamble, for specifically WS tests, we need to avoid php namespace differences for tests, for example, if WATCH methods use ccxt\\pro, then the included non-pro test methods (like "test_trade" etc) are under ccxt, causing the purely transpiled code to have namespace conflicts specifically in PHP. so, for now, let's just leave all watch method tests under `ccxt` namespace, not `ccxt\pro`
+            const includePath = isWs && test.base
+            const addProNs = isWs && test.base // only for base CACHE and ORDERBOOK tests
+            const phpPreamble = this.getPHPPreamble (includePath, phpDirsAmount, addProNs)
 
-                if (isSharedMethodsImport) {
-                    pythonHeaderAsync.push (`from ccxt.test.exchange.base import test_shared_methods  # noqa E402`)
-                    pythonHeaderSync.push (`from ccxt.test.exchange.base import test_shared_methods  # noqa E402`)
+            const buildPythonHeaders = (pyBody: string, isAsync: boolean): string[] => {
+                const pyCode = this.stripPythonStringsAndComments (pyBody)
+                const headers: string[] = []
+                for (const propName of precisionConsts) {
+                    if (new RegExp (`\\b${propName}\\b`).test (pyCode)) {
+                        headers.push ('from ccxt.base.decimal_to_precision import ' + propName + '  # noqa E402')
+                    }
+                }
+                if (/\bccxt\.|\bgetattr\(ccxt\b/.test (pyCode)) {
+                    headers.push (isAsync ? 'import ccxt.async_support as ccxt  # noqa: F402' : 'import ccxt  # noqa: F402')
+                }
+                if (/\bnumbers\./.test (pyCode)) {
+                    headers.push ('import numbers  # noqa E402')
+                }
+                if (/\bjson\./.test (pyCode)) {
+                    headers.push ('import json  # noqa E402')
+                }
+                if (/\bmath\./.test (pyCode)) {
+                    headers.push ('import math  # noqa E402')
+                }
+                if (/\btime\./.test (pyCode)) {
+                    headers.push ('import time  # noqa E402')
+                }
+                if (/\bhashlib\./.test (pyCode)) {
+                    headers.push ('import hashlib  # noqa E402')
+                }
+                if (usesPrecise && /\bPrecise\b/.test (pyCode)) {
+                    headers.push ('from ccxt.base.precise import Precise  # noqa E402')
+                }
+                if (isAsync && /\basyncio\./.test (pyCode)) {
+                    headers.push ('import asyncio')
+                }
+                if (test.pyHeaders) {
+                    headers.push (...test.pyHeaders)
+                }
+                for (const eType of importedExceptionTypes) {
+                    if (new RegExp (`\\b${eType}\\b`).test (pyCode)) {
+                        headers.push (`from ccxt.base.errors import ${eType}  # noqa E402`)
+                    }
+                }
+                for (const subTestName of requiredSubTests) {
+                    const snake_case = unCamelCase (subTestName)
+                    const isSharedMethodsImport = subTestName.includes ('SharedMethods')
+                    const isSameDirImport = tests.find (t => t.name === subTestName)
+                    let pySuffix = isSameDirImport ? '' : '.exchange.base'
+                    const isLangSpec = subTestName === 'testLanguageSpecific'
 
-                    // in php, we don't need to import this, as it's imported once in `tests_init.php`
-                    // phpHeaderAsync.push (`include_once PATH_TO_CCXT . '/test/exchange/base/test_shared_methods.php';`)
-                    // phpHeaderSync.push (`include_once PATH_TO_CCXT . '/test/exchange/base/test_shared_methods.php';`)
-                } else {
-                    if (test.base) {
-                        const phpLangSpec =  isLangSpec ? 'language_specific/' : '';
-                        phpHeaderSync.push (`include_once __DIR__ . '/${phpLangSpec}${snake_case}.php';`)
-                        phpHeaderAsync.push (`include_once __DIR__ . '/${phpLangSpec}${snake_case}.php';`)
-                        if (test.tsFile.includes('Exchange/base')) {
-                            pythonHeaderSync.push (`from ccxt.test.exchange.base.${snake_case} import ${snake_case}  # noqa E402`)
-                            pythonHeaderAsync.push (`from ccxt.test.exchange.base.${snake_case} import ${snake_case}  # noqa E402`)
+                    if (isSharedMethodsImport) {
+                        if (pyCode.includes ('test_shared_methods.')) {
+                            headers.push ('from ccxt.test.exchange.base import test_shared_methods  # noqa E402')
+                        }
+                    } else if (test.base) {
+                        if (test.tsFile.includes ('Exchange/base')) {
+                            headers.push (`from ccxt.test.exchange.base.${snake_case} import ${snake_case}  # noqa E402`)
                         } else {
-                            const pyLangSpec =  isLangSpec ? 'language_specific.' : '';
-                            pythonHeaderSync.push (`from ccxt.test.base.${pyLangSpec}${snake_case} import ${snake_case}  # noqa E402`)
-                            pythonHeaderAsync.push (`from ccxt.test.base.${pyLangSpec}${snake_case} import ${snake_case}  # noqa E402`)
+                            const pyLangSpec = isLangSpec ? 'language_specific.' : ''
+                            headers.push (`from ccxt.test.base.${pyLangSpec}${snake_case} import ${snake_case}  # noqa E402`)
                         }
                     } else {
-                        phpHeaderSync.push (`include_once ${phpPrefix}${snake_case}.php';`)
-                        phpHeaderAsync.push (`include_once ${phpPrefix}${snake_case}.php';`)
-                        pySuffix = (pySuffix === '') ? snake_case : pySuffix;
-                        pythonHeaderSync.push (`from ccxt.test${pySuffix} import ${snake_case}  # noqa E402`)
-                        pythonHeaderAsync.push (`from ccxt.test${pySuffix} import ${snake_case}  # noqa E402`)
+                        pySuffix = (pySuffix === '') ? snake_case : pySuffix
+                        headers.push (`from ccxt.test${pySuffix} import ${snake_case}  # noqa E402`)
                     }
                 }
+                if (usesEqualsFunction) {
+                    headers.push ([
+                        '',
+                        'def equals(a, b):',
+                        '    return a == b',
+                    ].join ('\n'))
+                }
+                return headers
             }
 
-            if (usesEqualsFunction) {
-                const pyEquals = [
-                    "",
-                    "def equals(a, b):",
-                    "    return a == b",
-                ].join('\n')
-                pythonHeaderSync.push(pyEquals);
-                pythonHeaderAsync.push(pyEquals);
+            const buildPhpHeaders = (phpBody: string, isAsync: boolean): string[] => {
+                const phpCode = this.stripPhpStringsAndComments (phpBody)
+                const headers: string[] = []
+                if (isAsync && (phpCode.includes ('React\\') || phpCode.includes ('Async\\') || phpCode.includes ('Promise\\'))) {
+                    headers.push ('use React\\Async;')
+                    headers.push ('use React\\Promise;')
+                }
+                if (usesPrecise && /\bPrecise\b/.test (phpCode)) {
+                    headers.push ('use \\ccxt\\Precise;')
+                }
+                if (test.phpHeaders) {
+                    headers.push (...test.phpHeaders)
+                }
+                for (const subTestName of requiredSubTests) {
+                    const snake_case = unCamelCase (subTestName)
+                    const isSharedMethodsImport = subTestName.includes ('SharedMethods')
+                    const isSameDirImport = tests.find (t => t.name === subTestName)
+                    const phpPrefix = isSameDirImport ? '__DIR__ . \'/' : 'PATH_TO_CCXT . \'/test/exchange/base/'
+                    const isLangSpec = subTestName === 'testLanguageSpecific'
+
+                    if (isSharedMethodsImport) {
+                        // in php, we don't need to import this, as it's imported once in `tests_init.php`
+                    } else if (test.base) {
+                        const phpLangSpec = isLangSpec ? 'language_specific/' : ''
+                        headers.push (`include_once __DIR__ . '/${phpLangSpec}${snake_case}.php';`)
+                    } else {
+                        headers.push (`include_once ${phpPrefix}${snake_case}.php';`)
+                    }
+                }
+                return headers
             }
 
-
-            test.pythonPreambleSync = pythonPreamble + pythonCodingUtf8 + '\n\n' + pythonHeaderSync.join ('\n') + '\n\n';
-            test.phpPreambleSync = phpPreamble + phpHeaderSync.join ('\n') + "\n\n";
-            test.phpPreambleAsync = phpPreamble + phpHeaderAsync.join ('\n') + "\n\n";
-            test.pythonPreambleAsync = pythonPreamble + pythonCodingUtf8 + '\n\n' + pythonHeaderAsync.join ('\n') + '\n\n';
-
-            // Remove incorrect ArrayCache imports from transpiled Python code if we added the correct one in headers
-            if (test.pyHeaders && test.pyHeaders.some((h: string) => h.includes('from ccxt.async_support.base.ws.cache import'))) {
-                pythonSync = pythonSync.replace(/from ccxt\.base\.ws\.cache import ArrayCache[^\n]*\n/g, '');
-                pythonAsync = pythonAsync.replace(/from ccxt\.base\.ws\.cache import ArrayCache[^\n]*\n/g, '');
+            if (needPhpAsync) {
+                const phpHeaderAsync = buildPhpHeaders (phpAsync, true)
+                test.phpPreambleAsync = phpPreamble + phpHeaderAsync.join ('\n') + '\n\n'
+                test.phpFileAsyncContent = test.phpPreambleAsync + phpAsync
+                fileSaveFunc (test.phpFileAsync, test.phpFileAsyncContent)
             }
-
-            test.phpFileSyncContent = test.phpPreambleSync + phpSync;
-            test.pyFileSyncContent = test.pythonPreambleSync + pythonSync;
-            test.phpFileAsyncContent = test.phpPreambleAsync + phpAsync;
-            test.pyFileAsyncContent = test.pythonPreambleAsync + pythonAsync;
-
-            if (test.phpFileAsync && this.buildPHP) fileSaveFunc (test.phpFileAsync, test.phpFileAsyncContent);
-            if (test.pyFileAsync && this.buildPython) fileSaveFunc (test.pyFileAsync, test.pyFileAsyncContent);
-            if (test.phpFileSync && this.buildPHP) fileSaveFunc (test.phpFileSync, test.phpFileSyncContent);
-            if (test.pyFileSync && this.buildPython) fileSaveFunc (test.pyFileSync, test.pyFileSyncContent);
+            if (needPyAsync) {
+                const pythonHeaderAsync = buildPythonHeaders (pythonAsync, true)
+                test.pythonPreambleAsync = pythonPreamble + pythonCodingUtf8 + '\n\n' + pythonHeaderAsync.join ('\n') + '\n\n'
+                test.pyFileAsyncContent = test.pythonPreambleAsync + pythonAsync
+                fileSaveFunc (test.pyFileAsync, test.pyFileAsyncContent)
+            }
+            if (needPhpSync) {
+                const phpHeaderSync = buildPhpHeaders (phpSync, false)
+                test.phpPreambleSync = phpPreamble + phpHeaderSync.join ('\n') + '\n\n'
+                test.phpFileSyncContent = test.phpPreambleSync + phpSync
+                fileSaveFunc (test.phpFileSync, test.phpFileSyncContent)
+            }
+            if (needPySync) {
+                const pythonHeaderSync = buildPythonHeaders (pythonSync, false)
+                test.pythonPreambleSync = pythonPreamble + pythonCodingUtf8 + '\n\n' + pythonHeaderSync.join ('\n') + '\n\n'
+                test.pyFileSyncContent = test.pythonPreambleSync + pythonSync
+                fileSaveFunc (test.pyFileSync, test.pyFileSyncContent)
+            }
         }
+        const elapsed = Date.now () - now
+        log.green ('[ir] Transpiled', tests.length, 'tests in', elapsed, 'ms')
     }
 
     // ============================================================================
@@ -1757,174 +1499,108 @@ class Transpiler {
 
     // ============================================================================
     transpileExamples () {
-        const parser = {
-            'LINES_BETWEEN_FILE_MEMBERS': 2
-        }
-        const fileConfig: { language: string; async: boolean }[] = [
-            {
-                language: "php",
-                async: true
-            },
-            {
-                language: "python",
-                async: true
-            },
-        ]
-        const parserConfig = {
-            'verbose': false,
-            'python':{
-                'uncamelcaseIdentifiers': true,
-                'parser': parser
-            },
-            'php':{
-                'uncamelcaseIdentifiers': true,
-                'parser': parser
-            },
-        };
-        const transpiler = new astTranspiler(parserConfig);
-
         const examplesBaseFolder = __dirname + '/../examples/'
         const examplesFolders = {
-            ts: examplesBaseFolder +'ts/',
-            js: examplesBaseFolder +'js/',
-            py: examplesBaseFolder +'py/',
-            php: examplesBaseFolder +'php/',
+            ts: examplesBaseFolder + 'ts/',
+            js: examplesBaseFolder + 'js/',
+            py: examplesBaseFolder + 'py/',
+            php: examplesBaseFolder + 'php/',
         }
         const noTranspileFlagPhrase = '// @NO_AUTO_TRANSPILE'
 
         const pythonPreamble = this.getPythonPreamble ().replace ('sys.path.append(root)', 'sys.path.append(root + \'/python\')'); // as main preamble is meant for derived exchange classes, the path needs to be changed
-        const phpPreamble = this.getPHPPreamble ();
+        const phpPreamble = this.getPHPPreamble ()
+        const phpAsyncHeader = [
+            '',
+            'error_reporting(E_ALL);',
+            "date_default_timezone_set('UTC');",
+            '',
+            'use ccxt\\Precise;',
+            'use React\\Async;',
+            'use React\\Promise;',
+            '',
+            '',
+            '',
+        ].join ('\n')
 
-        const preambles = {
-            phpAsync: phpPreamble,
-            pyAsync: pythonPreamble,
-        };
-
-        const fileHeaders: any = {
-            pyAsync: [
-                "import asyncio",
-                "import ccxt.async_support as ccxt  # noqa: E402",
-                ""
-            ],
-            pyPro: [
-                "import asyncio",
-                "import ccxt.pro as ccxt  # noqa: E402",
-                "",
-                "",
-                "",
-            ],
-            phpAsync: [
-                "",
-                "error_reporting(E_ALL);",
-                "date_default_timezone_set('UTC');",
-                "",
-                "use ccxt\\Precise;",
-                "use React\\Async;",
-                "use React\\Promise;",
-                "",
-                "",
-                "",
-            ]
+        const allTsExamplesFiles = fs.readdirSync (examplesFolders.ts).filter ((f) => f.endsWith ('.ts'))
+        const eligible: { fileName: string; tsFile: string; absTsFile: string; tsContent: string; isCcxtPro: boolean }[] = []
+        for (const filenameWithExtension of allTsExamplesFiles) {
+            const tsFile = path.join (examplesFolders.ts, filenameWithExtension)
+            const tsContent = fs.readFileSync (tsFile).toString ()
+            if (tsContent.includes (noTranspileFlagPhrase)) {
+                continue
+            }
+            // temporary: avoid console.log with + (plus) because it may break in python.
+            if (tsContent.match ('console\.log \((.*?)\\+(.*?)\);')) {
+                throw new Error ('console.log with +(plus) detected in ' + tsFile + '. Please use commas or string interpolation.')
+            }
+            eligible.push ({
+                fileName: filenameWithExtension.replace ('.ts', ''),
+                tsFile,
+                absTsFile: path.resolve (tsFile),
+                tsContent,
+                isCcxtPro: tsContent.indexOf ('ccxt.pro') > -1,
+            })
         }
-        // join header arrays into strings
-        for (const [key, value] of Object.entries (fileHeaders)) {
-            fileHeaders[key] = (value as any).join ('\n')
+        if (eligible.length === 0) {
+            return
         }
+        const irCtx = createIRProgram (eligible.map ((e) => e.absTsFile))
+        for (const ex of eligible) {
+            log.magenta ('Transpiling from', ex.tsFile.yellow)
+            const sf = irCtx.program.getSourceFile (ex.absTsFile)
+            if (!sf) {
+                throw new Error (`[ir] SourceFile not found in TS6 program: ${ex.absTsFile}`)
+            }
+            const mod = lowerSourceFile (sf, irCtx.checker, { strict: false })
 
-        // start iteration through examples folder
-        const allTsExamplesFiles = fs.readdirSync (examplesFolders.ts).filter((f) => f.endsWith('.ts'));
-        for (const filenameWithExtenstion of allTsExamplesFiles) {
-            const tsFile = path.join (examplesFolders.ts, filenameWithExtenstion)
-            let tsContent = fs.readFileSync (tsFile).toString ()
-            if (!tsContent.includes (noTranspileFlagPhrase)) {
-                const isCcxtPro = tsContent.indexOf ('ccxt.pro') > -1;
-                log.magenta ('Transpiling from', tsFile.yellow)
-                const fileName = filenameWithExtenstion.replace ('.ts', '')
-                // temporary: avoid console.log with + (plos) because it may break in python.
-                if (tsContent.match ('console\.log \((.*?)\\+(.*?)\);')){
-                    throw new Error ('console.log with +(plus) detected in ' + tsFile + '. Please use commas or string interpolation.');
+            if (this.buildPython) {
+                const pyBody = this.irPythonPrinter.printModule (mod, {
+                    async: true,
+                    includeHeader: false,
+                    includeImports: false,
+                    uncamelcaseIdentifiers: true,
+                    omitTypeAnnotations: true,
+                    scriptMode: true,
+                    exampleMode: true,
+                })
+                const pyCode = this.stripPythonStringsAndComments (pyBody)
+                const pyHeaderLines: string[] = []
+                if (/\basyncio\./.test (pyCode)) {
+                    pyHeaderLines.push ('import asyncio')
                 }
-
-                // detect all function declarations in JS, e.g. `async function Xyz (...)`)
-                const allDetectedFunctionNames = [...tsContent.matchAll(/\bfunction (.*?)\(/g)].map (match => match[1].trim());
-
-                // exec the main transpile function
-                const transpiled = transpiler.transpileDifferentLanguages(fileConfig, tsContent);
-                let [ phpAsyncBody, pythonAsyncBody ] = [ transpiled[0].content, transpiled[1].content  ];
-                // ###### replace common (synchronity agnostic) syntaxes ######
-                const fixPython = (body: string)=> {
-                    return this.regexAll (body, [
-                        [ /console\.log/g, 'print' ],
-                        // in python import ccxt.pro as ccxt
-                        [ /ccxt.pro/g, 'ccxt' ],
-                        // cases like: exchange = new ccxt.binance ()
-                        //[ / ccxt\.(.?)\(/g, 'ccxt.' + '$2\(' ],
-                        // cases like: exchange = new ccxt['name' or name] ()
-                        [ /ccxt\[(.*?)\]/g, 'getattr(ccxt, $1)'],
-                        // cases like: exchange = new ccxt.pro['name' or name] ()
-                        [ /ccxt.pro\[(.*?)\]/g, 'getattr(ccxt, $1)'],
-                    ]);
-                };
-                const fixPhp = (body: string)=> {
-                    const regexes = [
-                        [ /\$console\->log/g, 'var_dump' ],
-                        // cases like: exchange = new ccxt.pro.huobi ()
-                        [  /new \$ccxt->pro->/g, 'new \\ccxt\\pro\\' ],
-                        // cases like: exchange = new ccxt.huobi ()
-                        [ /new \$ccxt->/g, 'new \\ccxt\\async\\' ],
-                        // cases like: exchange = new ccxt['huobi' or varname] ()
-                        [ /(\s*)(\$\w+)\s*=\s*new\s+\$ccxt\[([^\]]*)\]\(([^\]]*)\)/g, '$1$exchange_class = \'\\ccxt\\async\\\\\'.$3;$1$2 = new $exchange_class($4)' ],
-                        // cases like: exchange = new ccxt.pro['huobi' or varname] ()
-                        [ /(\s*)(\$\w+)\s*=\s*new\s+\$ccxt\\async\\pro\[([^\]]*)\]\(([^\]]*)\)/g, '$1$exchange_class = \'\\ccxt\\pro\\\\\'.$3;$1$2 = new $exchange_class($4)' ],
-                        // fix cases like: async\pro->kucoin
-                        [ /async\\pro->/g, 'pro\\' ],
-                    ];
-                    return this.regexAll (body, regexes);
-                };
-
-                const finalBodies: any = {};
-                finalBodies.pyAsync = fixPython (pythonAsyncBody);
-                finalBodies.phpAsync = fixPhp (phpAsyncBody);
-
-                // specifically in python (not needed in other langs), we need add `await .close()` inside matching methods
-                for (const funcNameInit of allDetectedFunctionNames) {
-                    const funcName = unCamelCase (funcNameInit)
-                    // match function bodies
-                    const funcBodyRegex = new RegExp ('(?=def ' + funcName + '\\()(.*?)(?=\\n\\w)', 'gs');
-                    // inside functions, find exchange initiations
-                    finalBodies.pyAsync = finalBodies.pyAsync.replace (funcBodyRegex, function (wholeMatch: string, innerMatch: string){
-                        // find inited exchanges
-                        // case 1: inited with getattr
-                        let matches = [ ... innerMatch.matchAll(/(\w*?) \= getattr\(ccxt,\s*(.*?)\)/g)];
-                        if (matches.length === 0) {
-                            // case 2: inited with direct call
-                            matches = [ ... innerMatch.matchAll(/(\w*?) \= ccxt\.(.*?)\(/g)];
-                        }
-                        let matchedBody = innerMatch;
-                        // add `await exchange.close()` to instantiated variables
-                        for (const exchLineMatches of matches) {
-                            // we presume all methods to be in main scope, so adding just 4 spaces
-                            matchedBody = matchedBody + '    await ' + exchLineMatches[1] + '.close()\n'
-                        }
-                        return matchedBody;
-                    });
-                    // place main-scope await function calls within asyncio
-                    finalBodies.pyAsync = finalBodies.pyAsync.replace (new RegExp ('await ' + funcName + '\\((.*?)\\)', 'g'), function(wholeMatch: string, innerMatch: string){ return '\nasyncio.run(' + wholeMatch.replace('await ','').trim() + ')';})
+                if (/\bmath\./.test (pyCode)) {
+                    pyHeaderLines.push ('import math')
                 }
-
-                let finalPyHeaders = '';
-                if (isCcxtPro) {
-                    finalPyHeaders = fileHeaders.pyPro;
-                } else {
-                    // these are cases when transpliation happens of not specific PRO file, i.e. "example" snippets, where just "new ccxt.pro" appears
-                    if (tsContent.match ('new ccxt.pro')){
-                        finalPyHeaders += 'import ccxt.pro  # noqa: E402' + '\n'
-                    }
-                    finalPyHeaders += '\n\n'
+                if (/\btime\./.test (pyCode)) {
+                    pyHeaderLines.push ('import time')
                 }
-                // write files
-                overwriteSafe (examplesFolders.py  + fileName + '.py', preambles.pyAsync + finalPyHeaders + finalBodies.pyAsync)
-                overwriteSafe (examplesFolders.php + fileName + '.php', preambles.phpAsync + fileHeaders.phpAsync + finalBodies.phpAsync)
+                if (/\bjson\./.test (pyCode)) {
+                    pyHeaderLines.push ('import json')
+                }
+                if (ex.isCcxtPro) {
+                    pyHeaderLines.push ('import ccxt.pro as ccxt  # noqa: E402')
+                } else if (/\bccxt\.|\bgetattr\(ccxt\b/.test (pyCode)) {
+                    pyHeaderLines.push ('import ccxt.async_support as ccxt  # noqa: E402')
+                }
+                const finalPyHeaders = pyHeaderLines.length > 0 ? pyHeaderLines.join ('\n') + '\n\n\n' : '\n\n'
+                overwriteSafe (examplesFolders.py + ex.fileName + '.py', pythonPreamble + finalPyHeaders + pyBody)
+            }
+
+            if (this.buildPHP) {
+                const phpBody = this.irPhpPrinter.printModule (mod, {
+                    async: true,
+                    includeHeader: false,
+                    includeImports: false,
+                    uncamelcaseIdentifiers: true,
+                    omitTypeAnnotations: true,
+                    phpAsyncClosure: true,
+                    phpCatchThrowable: false,
+                    scriptMode: true,
+                    phpAsyncCcxtNew: true,
+                })
+                overwriteSafe (examplesFolders.php + ex.fileName + '.php', phpPreamble + phpAsyncHeader + phpBody)
             }
         }
     }

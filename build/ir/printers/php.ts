@@ -28,6 +28,14 @@ import type { IRClassMethodPrintOptions } from './python.js';
 
 const PHP_INNER_ASYNC_LAYER_METHODS = new Set(['fetch2', 'fetch']);
 
+const PRESERVED_CAMEL_PROPS = new Set([
+    'walletAddress',
+    'privateKey',
+    'apiKey',
+    'precisionMode',
+    'networkAliases',
+]);
+
 const PHP_THIS_CALL_ALIASES: Record<string, string> = {
     'stringToBase64': 'base64_encode',
     'binaryToBase16': 'bin2hex',
@@ -97,7 +105,7 @@ export class PhpPrinter implements IRPrinter {
         const includeImports = opts.includeImports ?? includeHeader;
         const unit = opts.indentUnit ?? '    ';
         const skipParameterizedReturnTypes = opts.skipParameterizedReturnTypes ?? false;
-        const ctx = new PhpPrintContext(mod, asyncMode, unit, opts.namespace, skipParameterizedReturnTypes);
+        const ctx = new PhpPrintContext(mod, asyncMode, unit, opts.namespace, skipParameterizedReturnTypes, opts);
         return ctx.printModule(includeHeader, includeImports);
     }
 
@@ -105,7 +113,7 @@ export class PhpPrinter implements IRPrinter {
         const asyncMode = opts.async ?? true;
         const unit = opts.indentUnit ?? '    ';
         const skipParamRet = opts.skipParameterizedReturnTypes ?? false;
-        const ctx = new PhpPrintContext(mod, asyncMode, unit, opts.namespace, skipParamRet);
+        const ctx = new PhpPrintContext(mod, asyncMode, unit, opts.namespace, skipParamRet, opts);
         return ctx.printClassMethods(className, opts.skipMethods ?? new Set(), opts.asyncOnly ?? false);
     }
 }
@@ -116,6 +124,13 @@ class PhpPrintContext {
     private readonly unit: string;
     private readonly namespaceOverride?: string;
     private readonly skipParameterizedReturnTypes: boolean;
+    private readonly uncamelcaseIdentifiers: boolean;
+    private readonly omitTypeAnnotations: boolean;
+    private readonly phpAsyncClosure: boolean;
+    private readonly phpCatchThrowable: boolean;
+    private readonly phpAllowDynamicProperties: boolean;
+    private readonly scriptMode: boolean;
+    private readonly phpAsyncCcxtNew: boolean;
     private readonly errorSet: Set<string>;
     private readonly precisionConstSet: Set<string>;
     private readonly wsInfraSet: Set<string>;
@@ -137,12 +152,20 @@ class PhpPrintContext {
         unit: string,
         namespaceOverride?: string,
         skipParameterizedReturnTypes = false,
+        opts: IRPrintOptions = {},
     ) {
         this.mod = mod;
         this.asyncMode = asyncMode;
         this.unit = unit;
         this.namespaceOverride = namespaceOverride;
         this.skipParameterizedReturnTypes = skipParameterizedReturnTypes;
+        this.uncamelcaseIdentifiers = opts.uncamelcaseIdentifiers ?? false;
+        this.omitTypeAnnotations = opts.omitTypeAnnotations ?? false;
+        this.phpAsyncClosure = opts.phpAsyncClosure ?? false;
+        this.phpCatchThrowable = opts.phpCatchThrowable ?? false;
+        this.phpAllowDynamicProperties = opts.phpAllowDynamicProperties ?? false;
+        this.scriptMode = opts.scriptMode ?? false;
+        this.phpAsyncCcxtNew = opts.phpAsyncCcxtNew ?? asyncMode;
         this.errorSet = new Set(mod.metadata.referencedErrors);
         this.precisionConstSet = new Set(mod.metadata.referencedPrecisionConstants);
         this.wsInfraSet = new Set([...mod.metadata.referencedWsInfra, ...PHP_WS_INFRA_CLASSES]);
@@ -153,6 +176,44 @@ class PhpPrintContext {
 
     private ind(level: number): string {
         return indentOf(level, this.unit);
+    }
+
+    private formatIdent(name: string): string {
+        if (!this.uncamelcaseIdentifiers || name.length === 0 || /^[A-Z]/.test(name)) {
+            return name;
+        }
+        return irUnCamelCase(name);
+    }
+
+    private isCcxtNamespace(expr: IRExpr): boolean {
+        if (expr.kind === 'varRef' && expr.name === 'ccxt') {
+            return true;
+        }
+        return (
+            expr.kind === 'propGet'
+            && expr.prop === 'pro'
+            && expr.target.kind === 'varRef'
+            && expr.target.name === 'ccxt'
+        );
+    }
+
+    private formatProp(prop: string, target: IRExpr): string {
+        if (
+            !this.uncamelcaseIdentifiers
+            || /^[A-Z]/.test(prop)
+            || PRESERVED_CAMEL_PROPS.has(prop)
+            || this.isCcxtNamespace(target)
+        ) {
+            return prop;
+        }
+        return irUnCamelCase(prop);
+    }
+
+    private ccxtNewPrefix(isPro: boolean): string {
+        if (isPro) {
+            return '\\ccxt\\pro\\';
+        }
+        return this.phpAsyncCcxtNew ? '\\ccxt\\async\\' : '\\ccxt\\';
     }
 
     printClassMethods(className: string, skipMethods: Set<string>, asyncOnly: boolean): string[] {
@@ -185,6 +246,14 @@ class PhpPrintContext {
             bodyParts.push(this.printFunction(fn, 0, false));
         }
         for (const stmt of this.mod.topLevelStmts) {
+            if (
+                this.scriptMode
+                && stmt.kind === 'exprStmt'
+                && stmt.expr.kind === 'strLit'
+                && stmt.expr.value === 'use strict'
+            ) {
+                continue;
+            }
             bodyParts.push(this.printStmt(stmt, 0));
         }
 
@@ -293,13 +362,16 @@ class PhpPrintContext {
         }
 
         const lines: string[] = [];
+        if (this.phpAllowDynamicProperties) {
+            lines.push('#[\\AllowDynamicProperties]');
+        }
         lines.push(`class ${cls.name}${extendsClause} {`);
 
         const memberBlocks: string[] = [];
         for (const prop of cls.properties) {
             const staticKw = prop.isStatic ? 'static ' : '';
             const init = prop.initializer ? ` = ${this.printExpr(prop.initializer, 1)}` : '';
-            memberBlocks.push(`${this.ind(1)}${prop.visibility} ${staticKw}$${prop.name}${init};`);
+            memberBlocks.push(`${this.ind(1)}${prop.visibility} ${staticKw}$${this.formatIdent(prop.name)}${init};`);
         }
         if (cls.constructorDecl) {
             memberBlocks.push(this.printFunction(cls.constructorDecl, 1, true));
@@ -326,12 +398,35 @@ class PhpPrintContext {
             .filter((c) => c.kind !== 'jsdoc')
             .map((c) => this.formatComment(c, level));
 
+        // ReactPHP closure-wrapped async function/method (used for tests and examples)
+        if (this.asyncMode && fn.isAsync && this.phpAsyncClosure) {
+            this.usedReactAsync = true;
+            const captureVars = fn.params.map((p) => `$${this.formatIdent(p.name)}`);
+            const useClause = captureVars.length > 0 ? ` use (${captureVars.join(', ')})` : '';
+            const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
+            const retClause = retHint ? `: ${retHint}` : '';
+            const innerInd = this.ind(level + 1);
+            const bodyLines = this.renderFunctionBodyLines(fn, level + 2);
+            const lines = [
+                ...nonJsDoc,
+                `${ind}${visibility}${staticKw}function ${phpName}(${paramStr})${retClause} {`,
+                `${innerInd}return Async\\async(function ()${useClause} {`,
+                ...bodyLines,
+                `${innerInd}}) ();`,
+                `${ind}}`,
+            ];
+            return lines.join('\n');
+        }
+
         // Flat async PHP hybrid pair only when the async method actually awaits
         if (isMethod && this.asyncMode && fn.isAsync && fn.hasAwait) {
             this.usedReactAsync = true;
             const doMethod = `do_${phpName}`;
-            const argVars = fn.params.map((p) => (p.isRest ? `...$${p.name}` : `$${p.name}`)).join(', ');
-            const retHint = this.formatReturnTypeHint(fn);
+            const argVars = fn.params.map((p) => {
+                const n = this.formatIdent(p.name);
+                return p.isRest ? `...$${n}` : `$${n}`;
+            }).join(', ');
+            const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
             const stubRet = retHint ? `: ${retHint}` : '';
             const stubLines = [
                 ...nonJsDoc,
@@ -354,7 +449,7 @@ class PhpPrintContext {
             return `${stubLines.join('\n')}\n\n${doLines.join('\n')}`;
         }
 
-        const retHint = this.formatReturnTypeHint(fn);
+        const retHint = this.omitTypeAnnotations ? undefined : this.formatReturnTypeHint(fn);
         const retClause = retHint ? `: ${retHint}` : '';
         const bodyLines = this.renderFunctionBodyLines(fn, level + 1);
         const lines = [
@@ -384,9 +479,10 @@ class PhpPrintContext {
 
     private printParam(p: IRParam, isOverride: boolean, baseParamType?: IRType): string {
         const variadic = p.isRest ? '...' : '';
+        const pName = this.formatIdent(p.name);
         const isUntypedParamsBag = p.name === 'params' && p.defaultValue?.kind === 'dictLit';
         const isNarrowedOverrideParams = p.name === 'params' && p.defaultValue === undefined && isOverride;
-        let hint = (!p.hasExplicitType || isUntypedParamsBag || isNarrowedOverrideParams)
+        let hint = (this.omitTypeAnnotations || !p.hasExplicitType || isUntypedParamsBag || isNarrowedOverrideParams)
             ? undefined
             : this.formatParamTypeHint(p);
         if (hint !== undefined && isOverride && baseParamType !== undefined) {
@@ -396,7 +492,7 @@ class PhpPrintContext {
                 hint = this.makePhpNullable(hint);
             }
         }
-        const typed = hint ? `${hint} ${variadic}$${p.name}` : `${variadic}$${p.name}`;
+        const typed = hint ? `${hint} ${variadic}$${pName}` : `${variadic}$${pName}`;
         if (p.defaultValue !== undefined) {
             return `${typed} = ${this.printExpr(p.defaultValue, 0)}`;
         }
@@ -596,21 +692,34 @@ class PhpPrintContext {
     private printStmtBody(stmt: IRStmt, level: number, ind: string, trailing: string): string {
         switch (stmt.kind) {
         case 'varDecl': {
+            const varName = this.formatIdent(stmt.name);
             if (stmt.init === undefined) {
-                return `${ind}$${stmt.name} = null;${trailing}`;
+                return `${ind}$${varName} = null;${trailing}`;
             }
-            return `${ind}$${stmt.name} = ${this.printExpr(stmt.init, level)};${trailing}`;
+            if (
+                this.scriptMode
+                && stmt.init.kind === 'newExpr'
+                && stmt.init.targetExpr?.kind === 'dictGet'
+                && this.isCcxtNamespace(stmt.init.targetExpr.target)
+            ) {
+                const isPro = stmt.init.targetExpr.target.kind === 'propGet';
+                const prefix = this.ccxtNewPrefix(isPro);
+                const keyExpr = this.printExpr(stmt.init.targetExpr.key, level);
+                const args = stmt.init.args.map((a) => this.printExpr(a, level)).join(', ');
+                return `${ind}$exchange_class = ${escapePhpString(prefix)} . ${keyExpr};\n${ind}$${varName} = new $exchange_class(${args});${trailing}`;
+            }
+            return `${ind}$${varName} = ${this.printExpr(stmt.init, level)};${trailing}`;
         }
 
         case 'arrayDestructure': {
-            const lhs = stmt.targets.map((t) => (t === null ? '' : `$${t.name}`)).join(', ');
+            const lhs = stmt.targets.map((t) => (t === null ? '' : `$${this.formatIdent(t.name)}`)).join(', ');
             return `${ind}list(${lhs}) = ${this.printExpr(stmt.init, level)};${trailing}`;
         }
 
         case 'objectDestructure': {
             const initCode = this.printExpr(stmt.init, level);
             return stmt.targets
-                .map((t) => `${ind}$${t.name} = ${initCode}[${escapePhpString(t.key)}];`)
+                .map((t) => `${ind}$${this.formatIdent(t.name)} = ${initCode}[${escapePhpString(t.key)}];`)
                 .join('\n');
         }
 
@@ -648,7 +757,7 @@ class PhpPrintContext {
             return this.printIfStmt(stmt, level, false);
 
         case 'forRange': {
-            const v = `$${stmt.varName}`;
+            const v = `$${this.formatIdent(stmt.varName)}`;
             const start = this.printExpr(stmt.start, level);
             const end = this.printExpr(stmt.end, level);
             const cmp = stmt.direction === 'up'
@@ -673,13 +782,13 @@ class PhpPrintContext {
         case 'forOf': {
             const iter = this.printExpr(stmt.iterable, level);
             const body = this.printBlockStmts(stmt.body, level + 1);
-            return `${ind}foreach (${iter} as $${stmt.varName}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            return `${ind}foreach (${iter} as $${this.formatIdent(stmt.varName)}) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
         }
 
         case 'forIn': {
             const obj = this.printExpr(stmt.object, level);
             const body = this.printBlockStmts(stmt.body, level + 1);
-            return `${ind}foreach (${obj} as $${stmt.varName} => $_) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
+            return `${ind}foreach (${obj} as $${this.formatIdent(stmt.varName)} => $_) {${trailing}\n${body}${body ? '\n' : ''}${ind}}`;
         }
 
         case 'whileStmt': {
@@ -706,9 +815,10 @@ class PhpPrintContext {
             const tryBody = this.printBlockStmts(stmt.tryBody, level + 1);
             let out = `${ind}try {\n${tryBody}${tryBody ? '\n' : ''}${ind}}`;
             if (stmt.catchBody !== undefined) {
-                const v = stmt.catchVar ?? 'e';
+                const v = this.formatIdent(stmt.catchVar ?? 'e');
+                const catchType = this.phpCatchThrowable ? '\\Throwable' : 'Exception';
                 const catchBody = this.printBlockStmts(stmt.catchBody, level + 1);
-                out += ` catch (Exception $${v}) {\n${catchBody}${catchBody ? '\n' : ''}${ind}}`;
+                out += ` catch (${catchType} $${v}) {\n${catchBody}${catchBody ? '\n' : ''}${ind}}`;
             }
             if (stmt.finallyBody !== undefined) {
                 const finBody = this.printBlockStmts(stmt.finallyBody, level + 1);
@@ -738,7 +848,7 @@ class PhpPrintContext {
 
     private printForHeaderStmt(stmt: IRStmt): string {
         if (stmt.kind === 'varDecl' && stmt.init) {
-            return `$${stmt.name} = ${this.printExpr(stmt.init, 0)}`;
+            return `$${this.formatIdent(stmt.name)} = ${this.printExpr(stmt.init, 0)}`;
         }
         if (stmt.kind === 'assign') {
             return `${this.printExpr(stmt.target, 0)} = ${this.printExpr(stmt.value, 0)}`;
@@ -848,7 +958,7 @@ class PhpPrintContext {
             if (expr.isClassOrConst) {
                 return expr.name;
             }
-            return `$${expr.name}`;
+            return `$${this.formatIdent(expr.name)}`;
         }
 
         case 'thisRef':
@@ -859,11 +969,14 @@ class PhpPrintContext {
                 const snake = expr.snakeProp ?? irUnCamelCase(expr.prop);
                 return `array($this, ${escapeSingleQuoted(snake)})`;
             }
-            return `${this.printExpr(expr.target, level)}->${expr.prop}`;
+            if (this.scriptMode && expr.target.kind === 'varRef' && expr.target.name === 'ccxt' && expr.prop === 'version') {
+                return '\\ccxt\\Exchange::VERSION';
+            }
+            return `${this.printExpr(expr.target, level)}->${this.formatProp(expr.prop, expr.target)}`;
         }
 
         case 'propSet':
-            return `${this.printExpr(expr.target, level)}->${expr.prop} = ${this.printExpr(expr.value, level)}`;
+            return `${this.printExpr(expr.target, level)}->${this.formatProp(expr.prop, expr.target)} = ${this.printExpr(expr.value, level)}`;
 
         case 'strConcat':
             return `${this.printExpr(expr.left, level)} . ${this.printExpr(expr.right, level)}`;
@@ -1196,8 +1309,24 @@ class PhpPrintContext {
                 const mName = expr.isImplicitApi ? expr.method : expr.snakeMethod;
                 return `$this->${mName}(${args})`;
             }
+            if (this.scriptMode) {
+                if (
+                    expr.receiver.kind === 'varRef'
+                    && expr.receiver.name === 'console'
+                    && (expr.method === 'log' || expr.method === 'warn' || expr.method === 'error')
+                ) {
+                    return `var_dump(${args})`;
+                }
+                if (expr.method === 'jsonStringifyWithNull') {
+                    return `json_encode(${args})`;
+                }
+                if (expr.receiver.kind === 'varRef' && expr.receiver.name === 'testSharedMethods') {
+                    return `${expr.snakeMethod}(${args})`;
+                }
+            }
             const recv = this.printExpr(expr.receiver, level);
-            return `${recv}->${expr.method}(${args})`;
+            const mName = this.uncamelcaseIdentifiers ? expr.snakeMethod : expr.method;
+            return `${recv}->${mName}(${args})`;
         }
 
         case 'superCall': {
@@ -1222,18 +1351,35 @@ class PhpPrintContext {
 
         case 'dynamicCall': {
             const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            if (
+                this.scriptMode
+                && expr.callee.kind === 'dictGet'
+                && expr.callee.target.kind === 'varRef'
+                && expr.callee.target.name === 'exchange'
+            ) {
+                const recv = this.printExpr(expr.callee.target, level);
+                const key = this.printExpr(expr.callee.key, level);
+                return expr.callee.key.kind === 'varRef'
+                    ? `${recv}->${key}(${args})`
+                    : `${recv}->{${key}}(${args})`;
+            }
             return `${this.printExpr(expr.callee, level)}(${args})`;
         }
 
         case 'newExpr': {
             const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
             if (expr.targetExpr !== undefined) {
+                if (this.scriptMode && expr.targetExpr.kind === 'propGet' && this.isCcxtNamespace(expr.targetExpr.target)) {
+                    const isPro = expr.targetExpr.target.kind === 'propGet';
+                    const prefix = this.ccxtNewPrefix(isPro);
+                    return `new ${prefix}${expr.targetExpr.prop}(${args})`;
+                }
                 return `new ${this.printExpr(expr.targetExpr, level)}(${args})`;
             }
             if (this.restExchangeMap.has(expr.className)) {
                 return `new \\ccxt\\async\\${this.restExchangeMap.get(expr.className)}(${args})`;
             }
-            const cls = expr.className === 'Error' ? 'Exception' : expr.className;
+            const cls = expr.className === 'Error' ? (this.scriptMode ? '\\Exception' : 'Exception') : expr.className;
             if (this.errorSet.has(cls)) this.usedErrors.add(cls);
             else if (this.wsInfraSet.has(cls)) this.usedWsInfra.add(cls);
             else if (cls === 'Precise') this.usedPrecise = true;
@@ -1275,7 +1421,7 @@ class PhpPrintContext {
             return `(${this.printExpr(expr.expr, level)})`;
 
         case 'lambda': {
-            const params = expr.params.map((p) => `$${p.name}`).join(', ');
+            const params = expr.params.map((p) => `$${this.formatIdent(p.name)}`).join(', ');
             if (Array.isArray(expr.body)) {
                 const body = this.printBlockStmts(expr.body, level + 1);
                 return `function (${params}) {\n${body}${body ? '\n' : ''}${this.ind(level)}}`;

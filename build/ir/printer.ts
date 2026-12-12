@@ -17,6 +17,22 @@ export interface IRPrintOptions {
     indentUnit?: string;
     /** Omit return type annotations on methods with parameters (used for base Exchange/PredictionExchange). */
     skipParameterizedReturnTypes?: boolean;
+    /** Convert camelCase local variables, parameters, class properties, and non-this member accesses/calls to snake_case (tests & examples). */
+    uncamelcaseIdentifiers?: boolean;
+    /** Omit parameter and return type annotations (tests & examples). */
+    omitTypeAnnotations?: boolean;
+    /** PHP: wrap async function/method bodies in `return Async\\async(function () use (...) { ... }) ();` instead of flat `do_*` stubs. */
+    phpAsyncClosure?: boolean;
+    /** PHP: emit `catch (\\Throwable $e)` instead of `catch (Exception $e)` (tests). */
+    phpCatchThrowable?: boolean;
+    /** PHP: prepend `#[\\AllowDynamicProperties]` above class declarations (testMainClass). */
+    phpAllowDynamicProperties?: boolean;
+    /** Script/test mode: translate console.log, ccxt.* instantiation, exchange.jsonStringifyWithNull, testSharedMethods calls, and dynamic exchange calls. */
+    scriptMode?: boolean;
+    /** Example mode (with scriptMode): emit `asyncio.run(...)` for top-level awaits and auto-append `await <ex>.close()` in Python async example functions. */
+    exampleMode?: boolean;
+    /** PHP (with scriptMode): use `\\ccxt\\async\\<id>` (true) vs `\\ccxt\\<id>` (false) for `new ccxt.<id>(...)`. Defaults to `async`. */
+    phpAsyncCcxtNew?: boolean;
 }
 
 export interface IRPrinter {
