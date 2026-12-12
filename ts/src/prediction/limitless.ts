@@ -492,10 +492,11 @@ export default class limitless extends Exchange {
         const outcomesLength = outcomes.length;
         // effectively-final copy for the market object literal below (reassigned in the loop)
         const marketResolvedOutcome = resolvedOutcome;
+        const marketType = (outcomesLength > 2) ? 'categorical' : 'binary';
         return {
             'id': slug,
             'market': marketSymbol,
-            'marketType': (outcomesLength > 2) ? 'categorical' : 'binary',
+            'marketType': marketType,
             'executionModel': 'clob',
             'collateral': 'USDC',
             'base': slug,

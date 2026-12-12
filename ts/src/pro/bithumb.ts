@@ -708,6 +708,7 @@ export default class bithumb extends bithumbRest {
             timestamp = kstTimestamp - 32400000;
         }
         const sideId = this.safeString (trade, 'buySellGb');
+        const side = (sideId === '1') ? 'buy' : 'sell';
         return this.safeTrade ({
             'id': undefined,
             'info': trade,
@@ -716,7 +717,7 @@ export default class bithumb extends bithumbRest {
             'symbol': this.safeSymbol (marketId, market, '_'),
             'order': undefined,
             'type': undefined,
-            'side': (sideId === '1') ? 'buy' : 'sell',
+            'side': side,
             'takerOrMaker': undefined,
             'price': this.safeString (trade, 'contPrice'),
             'amount': this.safeString (trade, 'contQty'),

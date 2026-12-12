@@ -355,8 +355,10 @@ export default class delta extends Exchange {
         if (hasSlash) {
             base = this.safeString (symbolBase, 0, '');
         }
-        const optionType = this.safeString (optionParts, hasSlash ? 3 : 0, '');
-        const rawExpiry = this.safeString (optionParts, hasSlash ? 1 : 3, '');
+        const optionTypeIndex = hasSlash ? 3 : 0;
+        const optionType = this.safeString (optionParts, optionTypeIndex, '');
+        const expiryIndex = hasSlash ? 1 : 3;
+        const rawExpiry = this.safeString (optionParts, expiryIndex, '');
         const expiryYear: string = rawExpiry.slice (4);
         const expiryMonth: string = rawExpiry.slice (2, 4);
         const expiryDay: string = rawExpiry.slice (0, 2);

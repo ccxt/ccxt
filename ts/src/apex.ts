@@ -670,6 +670,10 @@ export default class apex extends Exchange {
         const expiry = 0;
         const takerFee = this.parseNumber ('0.0002');
         const makerFee = this.parseNumber ('0.0005');
+        const active = this.safeBool (market, 'enableTrade');
+        const contractSize = this.safeNumber (market, 'minOrderSize');
+        const expiryValue = (expiry === 0) ? undefined : expiry;
+        const expiryDatetime = (expiry === 0) ? undefined : this.iso8601 (expiry);
         return this.safeMarketStructure ({
             'id': id,
             'id2': id2,
@@ -686,15 +690,15 @@ export default class apex extends Exchange {
             'swap': true,
             'future': false,
             'option': false,
-            'active': this.safeBool (market, 'enableTrade'),
+            'active': active,
             'contract': true,
             'linear': true,
             'inverse': false,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': this.safeNumber (market, 'minOrderSize'),
-            'expiry': (expiry === 0) ? undefined : expiry,
-            'expiryDatetime': (expiry === 0) ? undefined : this.iso8601 (expiry),
+            'contractSize': contractSize,
+            'expiry': expiryValue,
+            'expiryDatetime': expiryDatetime,
             'strike': undefined,
             'optionType': undefined,
             'precision': {

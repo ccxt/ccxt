@@ -669,6 +669,7 @@ export default class bitvavo extends Exchange {
                 };
             }
         }
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'info': rawCurrency,
             'id': id,
@@ -680,7 +681,7 @@ export default class bitvavo extends Exchange {
             'networks': networks,
             'fee': withdrawFee,
             'precision': undefined,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -1823,9 +1824,10 @@ export default class bitvavo extends Exchange {
             await this.loadMarkets ();
         }
         const [ codGroupId, paramsCodGroupId ] = this.handleOptionIntegerAndParams (params, 'cancelAllOrdersAfter', 'codGroupId', 1);
+        const expiryAfterSeconds = ((timeout as number) > 0) ? this.parseToInt ((timeout as number) / 1000) : 0;
         const request: Dict = {
             'codGroupId': codGroupId,
-            'expiryAfterSeconds': ((timeout as number) > 0) ? this.parseToInt ((timeout as number) / 1000) : 0,
+            'expiryAfterSeconds': expiryAfterSeconds,
         };
         const response = await this.privatePostCancelOrdersAfter (this.extend (request, paramsCodGroupId));
         //

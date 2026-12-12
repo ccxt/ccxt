@@ -734,6 +734,8 @@ export default class grvt extends Exchange {
         const isSwap = (type === 'swap');
         const isFuture = (type === 'future');
         const isContract = isSwap || isFuture;
+        const linear = isSwap ? true : undefined;
+        const inverse = isSwap ? false : undefined;
         return {
             'id': marketId,
             'symbol': symbol,
@@ -751,8 +753,8 @@ export default class grvt extends Exchange {
             'option': false,
             'active': undefined, // todo: ask support to add
             'contract': isContract,
-            'linear': isSwap ? true : undefined,
-            'inverse': isSwap ? false : undefined,
+            'linear': linear,
+            'inverse': inverse,
             'contractSize': this.parseNumber ('1'), // tbd, vague response from support
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -3213,10 +3215,11 @@ export default class grvt extends Exchange {
         //     GrvtEnv.STAGING.value: 327,
         //     GrvtEnv.TESTNET.value: 326,
         //     GrvtEnv.PROD.value: 325,
+        const chainId = this.isSandboxModeEnabled ? 326 : 325;
         return {
             'name': 'GRVT Exchange',
             'version': '0',
-            'chainId': this.isSandboxModeEnabled ? 326 : 325,
+            'chainId': chainId,
         };
     }
 
@@ -3314,14 +3317,17 @@ export default class grvt extends Exchange {
     defaultSignature (): Dict {
         const expirationSeconds = this.safeInteger (this.options, 'expirationSeconds', 30);
         const expiration = this.milliseconds () * 1000000 + 1000000 * expirationSeconds * 1000;
+        const expirationString = expiration.toString ();
+        const nonce = this.nonce ();
+        const chainId = this.isSandboxModeEnabled ? '326' : '325';
         return {
             'signer': '',
             'r': '',
             's': '',
             'v': 0,
-            'expiration': expiration.toString (),
-            'nonce': this.nonce (),
-            'chain_id': this.isSandboxModeEnabled ? '326' : '325',
+            'expiration': expirationString,
+            'nonce': nonce,
+            'chain_id': chainId,
         };
     }
 

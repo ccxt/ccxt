@@ -1541,6 +1541,7 @@ export default class okx extends Exchange {
         const optionType = this.safeString (optionParts, 4, '');
         const datetime = (expiry === '') ? undefined : this.convertExpireDate (expiry);
         const timestamp = this.parse8601 (datetime);
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '-' + quote + '-' + expiry + '-' + strike + '-' + optionType,
             'symbol': base + '/' + quote + ':' + base + '-' + expiry + '-' + strike + '-' + optionType,
@@ -1563,7 +1564,7 @@ export default class okx extends Exchange {
             'contractSize': this.parseNumber ('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber (strike),
             'precision': {
                 'amount': undefined,
@@ -1639,9 +1640,10 @@ export default class okx extends Exchange {
         //
         const data = this.safeList (response, 'data', []) as List;
         const dataLength = data.length;
+        const status = (dataLength === 0) ? 'ok' : 'maintenance';
         const update: Status = {
             'updated': undefined,
-            'status': (dataLength === 0) ? 'ok' : 'maintenance',
+            'status': status,
             'eta': undefined,
             'url': undefined,
             'info': response,
@@ -1923,6 +1925,9 @@ export default class okx extends Exchange {
         const baseEqualSettle = (baseId === settleId);
         const status = this.safeString (market, 'state');
         const instIdCode = this.safeInteger (market, 'instIdCode');
+        const linear = contract ? quoteEqualSettle : undefined;
+        const inverse = contract ? baseEqualSettle : undefined;
+        const contractSize = contract ? this.safeNumber (market, 'ctVal') : undefined;
         return this.extend (fees, {
             'id': id,
             'instIdCode': instIdCode,
@@ -1941,9 +1946,9 @@ export default class okx extends Exchange {
             'option': option,
             'active': status === 'live',
             'contract': contract,
-            'linear': contract ? quoteEqualSettle : undefined,
-            'inverse': contract ? baseEqualSettle : undefined,
-            'contractSize': contract ? this.safeNumber (market, 'ctVal') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': this.iso8601 (expiry),
             'strike': this.parseNumber (strikePrice),
@@ -6770,15 +6775,18 @@ export default class okx extends Exchange {
         if (balanceChange !== undefined) {
             amount = this.parseNumber (Precise.stringAbs (balanceChange));
         }
+        const datetime = this.iso8601 (timestamp);
+        const fromAccount = (fromAccountId === undefined) ? undefined : this.safeString (accountsById, fromAccountId);
+        const toAccount = (toAccountId === undefined) ? undefined : this.safeString (accountsById, toAccountId);
         return {
             'info': transfer,
             'id': id,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
+            'datetime': datetime,
             'currency': code,
             'amount': amount,
-            'fromAccount': (fromAccountId === undefined) ? undefined : this.safeString (accountsById, fromAccountId),
-            'toAccount': (toAccountId === undefined) ? undefined : this.safeString (accountsById, toAccountId),
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
             'status': this.parseTransferStatus (this.safeString (transfer, 'state')),
         };
     }
@@ -7789,8 +7797,9 @@ export default class okx extends Exchange {
         const data = this.safeList (response, 'data', []);
         const entry = this.safeDict (data, 0, {}) as Dict;
         const errorCode = this.safeString (response, 'code');
+        const status = (errorCode === '0') ? 'ok' : 'failed';
         return this.extend (this.parseMarginModification (entry, market), {
-            'status': (errorCode === '0') ? 'ok' : 'failed',
+            'status': status,
         });
     }
 
@@ -8667,9 +8676,10 @@ export default class okx extends Exchange {
                     const chainSplit = chain.split ('-');
                     const networkId = this.safeString (chainSplit, 1);
                     const withdrawFee = this.safeNumber (feeInfo, 'fee');
+                    const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
                     const withdrawResult: Dict = {
                         'fee': withdrawFee,
-                        'percentage': (withdrawFee !== undefined) ? false : undefined,
+                        'percentage': withdrawPercentage,
                     };
                     const depositResult: Dict = {
                         'fee': undefined,

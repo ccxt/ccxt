@@ -5973,8 +5973,9 @@ export default class mexc extends Exchange {
      * @returns {object} response from the exchange
      */
     override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
+        const positionMode = hedged ? 1 : 2;
         const request: Dict = {
-            'positionMode': hedged ? 1 : 2, // 1 Hedge, 2 One-way, before changing position mode make sure that there are no active orders, planned orders, or open positions, the risk limit level will be reset to 1
+            'positionMode': positionMode, // 1 Hedge, 2 One-way, before changing position mode make sure that there are no active orders, planned orders, or open positions, the risk limit level will be reset to 1
         };
         const response = await this.contractPrivatePostPositionChangePositionMode (this.extend (request, params));
         //
@@ -6424,9 +6425,10 @@ export default class mexc extends Exchange {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a leverage parameter');
         }
         const direction = this.safeStringLower2 (params, 'direction', 'positionId');
+        const openType = (marginModeLower === 'isolated') ? 1 : 2;
         const request: Dict = {
             'leverage': leverage,
-            'openType': (marginModeLower === 'isolated') ? 1 : 2,
+            'openType': openType,
         };
         if (symbol !== undefined) {
             request['symbol'] = market['id'];

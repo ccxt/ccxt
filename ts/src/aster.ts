@@ -1029,6 +1029,7 @@ export default class aster extends Exchange {
             pricePrecision = this.parseNumber (this.parsePrecision (this.safeString (market, 'pricePrecision')));
         }
         const amountPrecision = (filterLotSize !== undefined) ? this.safeNumber (filterLotSize, 'stepSize') : this.parseNumber (this.parsePrecision (this.safeString (market, 'quantityPrecision')));
+        const marketType = isContract ? 'swap' : 'spot';
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -1038,7 +1039,7 @@ export default class aster extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
-            'type': isContract ? 'swap' : 'spot',
+            'type': marketType,
             'spot': spot,
             'margin': false,
             'swap': swap,
@@ -3336,15 +3337,17 @@ export default class aster extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, 'swap');
         const noErrorCode = errorCode === undefined;
         const success = errorCode === '200';
+        const changeType = (rawType === 1) ? 'add' : 'reduce';
+        const status = (success || noErrorCode) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
-            'type': (rawType === 1) ? 'add' : 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': this.safeNumber (data, 'amount'),
             'code': this.safeString (data, 'asset'),
             'total': undefined,
-            'status': (success || noErrorCode) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };

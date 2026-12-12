@@ -2850,6 +2850,7 @@ export default class binance extends Exchange {
         const optionType = this.safeString (optionParts, 3, '');
         const datetime = this.convertExpireDate (expiry);
         const timestamp = this.parse8601 (datetime);
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '-' + expiry + '-' + strikeAsString + '-' + optionType,
             'symbol': base + '/' + settle + ':' + settle + '-' + expiry + '-' + strikeAsString + '-' + optionType,
@@ -2870,7 +2871,7 @@ export default class binance extends Exchange {
             'contractSize': undefined,
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': strike,
             'settle': settle,
             'settleId': settle,
@@ -13766,15 +13767,17 @@ export default class binance extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, 'swap');
         const noErrorCode = errorCode === undefined;
         const success = errorCode === '200';
+        const changeType = (rawType === 1) ? 'add' : 'reduce';
+        const status = (success || noErrorCode) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
-            'type': (rawType === 1) ? 'add' : 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': this.safeNumber (data, 'amount'),
             'code': this.safeString (data, 'asset'),
             'total': undefined,
-            'status': (success || noErrorCode) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };

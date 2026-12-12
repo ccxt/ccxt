@@ -670,6 +670,10 @@ export default class blofin extends Exchange {
         if (contract) {
             costLimits['max'] = undefined;
         }
+        const margin = spot && Precise.stringGt (maxLeverage, '1');
+        const linear = contract ? (contractType === 'linear') : undefined;
+        const inverse = contract ? (contractType === 'inverse') : undefined;
+        const contractSize = contract ? this.safeNumber (market, 'contractValue') : undefined;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -682,16 +686,16 @@ export default class blofin extends Exchange {
             'type': type,
             'spot': spot,
             'option': option,
-            'margin': (spot && Precise.stringGt (maxLeverage, '1')),
+            'margin': margin,
             'swap': swap,
             'future': future,
             'active': isActive,
             'taker': taker,
             'maker': maker,
             'contract': contract,
-            'linear': contract ? (contractType === 'linear') : undefined,
-            'inverse': contract ? (contractType === 'inverse') : undefined,
-            'contractSize': contract ? this.safeNumber (market, 'contractValue') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -3654,8 +3658,9 @@ export default class blofin extends Exchange {
      * @returns {object} response from the exchange
      */
     override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
+        const positionMode = hedged ? 'long_short_mode' : 'net_mode';
         const request: Dict = {
-            'positionMode': hedged ? 'long_short_mode' : 'net_mode',
+            'positionMode': positionMode,
         };
         //
         //     {

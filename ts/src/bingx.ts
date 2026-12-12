@@ -3338,10 +3338,11 @@ export default class bingx extends Exchange {
             }
         } else {
             if (isTwapOrder) {
+                const positionSideValue = (side === 'buy') ? 'LONG' : 'SHORT';
                 const twapRequest: Dict = {
                     'symbol': request['symbol'],
                     'side': request['side'],
-                    'positionSide': (side === 'buy') ? 'LONG' : 'SHORT',
+                    'positionSide': positionSideValue,
                     'triggerPrice': this.parseToNumeric (this.priceToPrecision (symbol, triggerPrice)),
                     'totalAmount': this.parseToNumeric (this.amountToPrecision (symbol, amount)),
                 };
@@ -4681,9 +4682,11 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const isActive = ((timeout as number) > 0);
+        const requestType = (isActive) ? 'ACTIVATE' : 'CLOSE';
+        const timeoutSeconds = (isActive) ? (this.parseToInt ((timeout as number) / 1000)) : 0;
         const request: Dict = {
-            'type': (isActive) ? 'ACTIVATE' : 'CLOSE',
-            'timeOut': (isActive) ? (this.parseToInt ((timeout as number) / 1000)) : 0,
+            'type': requestType,
+            'timeOut': timeoutSeconds,
         };
         let response: Dict;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrdersAfter', undefined, params);
@@ -5467,9 +5470,11 @@ export default class bingx extends Exchange {
         const fromIdMapped = this.safeString (accountsByType, fromAccount, fromAccount);
         const toIdMapped = this.safeString (accountsByType, toAccount, toAccount);
         const swapId = (subType === 'inverse') ? 'coinMPerp' : 'USDTMPerp';
+        const fromAccountValue = (fromAccount === 'swap') ? swapId : fromIdMapped;
+        const toAccountValue = (toAccount === 'swap') ? swapId : toIdMapped;
         const request: Dict = {
-            'fromAccount': (fromAccount === 'swap') ? swapId : fromIdMapped,
-            'toAccount': (toAccount === 'swap') ? swapId : toIdMapped,
+            'fromAccount': fromAccountValue,
+            'toAccount': toAccountValue,
             'asset': currency['id'],
             'amount': this.currencyToPrecision (code, amount),
         };
@@ -6112,10 +6117,11 @@ export default class bingx extends Exchange {
         //    }
         //
         const type = this.safeString (data, 'type');
+        const changeType = (type === '1') ? 'add' : 'reduce';
         return {
             'info': data,
             'symbol': this.safeString (market, 'symbol') as string,
-            'type': (type === '1') ? 'add' : 'reduce',
+            'type': changeType,
             'marginMode': 'isolated',
             'amount': this.safeNumber (data, 'amount'),
             'total': this.safeNumber (data, 'margin'),

@@ -1043,6 +1043,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const marketId = this.safeString (unparsedOrder, 'instrument');
         const timestamp = this.safeString (unparsedOrder, 'time');
         const direction = this.safeInteger (unparsedOrder, 'direction');
+        const side = (direction === 0) ? 'buy' : 'sell';
         return this.safeOrder ({
             'info': order,
             'symbol': this.safeSymbol (marketId, market),
@@ -1054,7 +1055,7 @@ export default class krakenfutures extends krakenfuturesRest {
             'type': this.safeString (unparsedOrder, 'type'),
             'timeInForce': undefined,
             'postOnly': undefined,
-            'side': (direction === 0) ? 'buy' : 'sell',
+            'side': side,
             'price': this.safeString (unparsedOrder, 'limit_price'),
             'stopPrice': this.safeString (unparsedOrder, 'stop_price'),
             'triggerPrice': this.safeString (unparsedOrder, 'stop_price'),
@@ -1653,6 +1654,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const isBuy = this.safeBool (trade, 'buy', false);
         const feeCurrencyId = this.safeString (trade, 'fee_currency');
+        const side = isBuy ? 'buy' : 'sell';
         return this.safeTrade ({
             'info': trade,
             'id': this.safeString (trade, 'fill_id'),
@@ -1661,7 +1663,7 @@ export default class krakenfutures extends krakenfuturesRest {
             'symbol': this.safeString (marketResolved, 'symbol'),
             'order': this.safeString (trade, 'order_id'),
             'type': this.safeString (trade, 'type'),
-            'side': isBuy ? 'buy' : 'sell',
+            'side': side,
             'takerOrMaker': this.safeString (trade, 'fill_type'),
             'price': this.safeString (trade, 'price'),
             'amount': this.safeString (trade, 'qty'),

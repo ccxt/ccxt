@@ -385,6 +385,7 @@ export default class indodax extends Exchange {
             }
             const isMaintenance = this.safeInteger (market, 'is_maintenance');
             const inMaintenance = (isMaintenance !== undefined) && (isMaintenance !== 0);
+            const active = inMaintenance ? false : true;
             result.push ({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -400,7 +401,7 @@ export default class indodax extends Exchange {
                 'swap': false,
                 'future': false,
                 'option': false,
-                'active': inMaintenance ? false : true,
+                'active': active,
                 'contract': false,
                 'linear': undefined,
                 'inverse': undefined,
@@ -1394,6 +1395,7 @@ export default class indodax extends Exchange {
                 'rate': undefined,
             };
         }
+        const transactionType = (depositId === undefined) ? 'withdraw' : 'deposit';
         return {
             'id': this.safeString2 (transaction, 'withdraw_id', 'deposit_id'),
             'txid': this.safeString2 (transaction, 'txid', 'tx'),
@@ -1404,7 +1406,7 @@ export default class indodax extends Exchange {
             'address': this.safeString (transaction, 'withdraw_address'),
             'addressTo': undefined,
             'amount': this.safeNumberN (transaction, [ 'amount', 'withdraw_amount', 'deposit_amount' ]),
-            'type': (depositId === undefined) ? 'withdraw' : 'deposit',
+            'type': transactionType,
             'currency': this.safeCurrencyCode (undefined, currency),
             'status': this.parseTransactionStatus (status),
             'updated': undefined,

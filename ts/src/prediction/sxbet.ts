@@ -1670,19 +1670,27 @@ export default class sxbet extends Exchange {
         const totalStake = this.safeString (raw, 'totalStake', '0');
         const pnl = this.safeString (raw, 'pnl');
         const timestamp = this.parse8601 (this.safeString (raw, 'betTime'));
+        const outcome = this.safeString (outcomeObj, 'outcome');
+        const resolvedOutcomeId = this.safeString (outcomeObj, 'outcomeId', outcomeId);
+        const label = this.safeString (outcomeObj, 'label');
+        const market = this.safeString (outcomeObj, 'market');
+        const datetime = this.iso8601 (timestamp);
+        const lastUpdateTimestamp = this.parse8601 (this.safeString (raw, 'updatedAt'));
+        const contracts = this.parseNumber (Precise.stringDiv (totalStake, usdcDecimals, 6));
+        const realizedPnl = (pnl !== undefined) ? this.parseNumber (Precise.stringDiv (pnl, usdcDecimals, 6)) : undefined;
         return this.safePredictionPosition ({
-            'outcome': this.safeString (outcomeObj, 'outcome'),
-            'outcomeId': this.safeString (outcomeObj, 'outcomeId', outcomeId),
-            'label': this.safeString (outcomeObj, 'label'),
-            'market': this.safeString (outcomeObj, 'market'),
+            'outcome': outcome,
+            'outcomeId': resolvedOutcomeId,
+            'label': label,
+            'market': market,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
-            'lastUpdateTimestamp': this.parse8601 (this.safeString (raw, 'updatedAt')),
-            'contracts': this.parseNumber (Precise.stringDiv (totalStake, usdcDecimals, 6)),
+            'datetime': datetime,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
+            'contracts': contracts,
             'entryPrice': entryPrice,
             'markPrice': undefined,
             'unrealizedPnl': undefined,
-            'realizedPnl': (pnl !== undefined) ? this.parseNumber (Precise.stringDiv (pnl, usdcDecimals, 6)) : undefined,
+            'realizedPnl': realizedPnl,
             'side': 'long',
             'info': raw,
         });

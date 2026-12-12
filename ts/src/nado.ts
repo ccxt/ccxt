@@ -1697,8 +1697,9 @@ export default class nado extends Exchange {
         //     }
         //
         const status = this.safeString (response, 'data');
+        const statusValue = (status === 'active') ? 'ok' : 'error';
         return {
-            'status': (status === 'active') ? 'ok' : 'error',
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -2216,9 +2217,10 @@ export default class nado extends Exchange {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const tickerId = this.safeString (market['info'], 'ticker_id');
+        const depth = (limit === undefined) ? 100 : limit;
         const request: Dict = {
             'ticker_id': tickerId,
-            'depth': (limit === undefined) ? 100 : limit,
+            'depth': depth,
         };
         const response = await this.gatewayV2PublicGetOrderbook (this.extend (request, params));
         //

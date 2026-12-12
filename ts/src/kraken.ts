@@ -780,8 +780,9 @@ export default class kraken extends Exchange {
         //
         const result = this.safeDict (response, 'result');
         const statusRaw = this.safeString (result, 'status');
+        const status = (statusRaw === 'online') ? 'ok' : 'maintenance';
         return {
-            'status': (statusRaw === 'online') ? 'ok' : 'maintenance',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -900,13 +901,14 @@ export default class kraken extends Exchange {
         }
         const isFiat = code.indexOf ('.HOLD') >= 0;
         const rawCurrencyOmitted: Dict = this.omit (rawCurrency, '_coin_id');
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': id,
             'code': code,
             'info': rawCurrencyOmitted,
             'name': this.safeString (rawCurrencyOmitted, 'altname'),
             'active': this.safeString (rawCurrencyOmitted, 'status') === 'enabled',
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'deposit': undefined,
             'withdraw': undefined,
             'fee': undefined,
@@ -2816,8 +2818,9 @@ export default class kraken extends Exchange {
         if (timeout === undefined) {
             throw new ExchangeError (this.id + ' cancelAllOrdersAfter() missing timeout');
         }
+        const timeoutSeconds = (timeout > 0) ? (this.parseToInt (timeout / 1000)) : 0;
         const request: Dict = {
-            'timeout': (timeout > 0) ? (this.parseToInt (timeout / 1000)) : 0,
+            'timeout': timeoutSeconds,
         };
         const response = await this.privatePostCancelAllOrdersAfter (this.extend (request, params));
         //

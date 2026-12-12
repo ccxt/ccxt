@@ -2327,15 +2327,24 @@ export default class cryptocom extends Exchange {
         const marketId = this.safeString (ticker, 'i');
         const marketResolved: Market = this.safeMarket (marketId, market, '_');
         const last = this.safeString (ticker, 'a');
+        const symbol = marketResolved['symbol'];
+        const datetime = this.iso8601 (timestamp);
+        const high = this.safeNumber (ticker, 'h');
+        const low = this.safeNumber (ticker, 'l');
+        const bid = this.safeNumber (ticker, 'b');
+        const ask = this.safeNumber (ticker, 'k');
+        const percentage = this.safeString (ticker, 'c');
+        const baseVolume = this.safeString (ticker, 'v');
+        const quoteVolume = (marketResolved['quote'] === 'USD') ? this.safeString (ticker, 'vv') : undefined;
         return this.safeTicker ({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
-            'high': this.safeNumber (ticker, 'h'),
-            'low': this.safeNumber (ticker, 'l'),
-            'bid': this.safeNumber (ticker, 'b'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
             'bidVolume': undefined,
-            'ask': this.safeNumber (ticker, 'k'),
+            'ask': ask,
             'askVolume': undefined,
             'vwap': undefined,
             'open': undefined,
@@ -2343,10 +2352,10 @@ export default class cryptocom extends Exchange {
             'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': this.safeString (ticker, 'c'),
+            'percentage': percentage,
             'average': undefined,
-            'baseVolume': this.safeString (ticker, 'v'),
-            'quoteVolume': (marketResolved['quote'] === 'USD') ? this.safeString (ticker, 'vv') : undefined,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved);
     }
@@ -3371,14 +3380,16 @@ export default class cryptocom extends Exchange {
         const symbol = this.safeSymbol (marketId, marketResolved, undefined, 'contract');
         const timestamp = this.safeInteger (position, 'update_timestamp_ms');
         const amount = this.safeString (position, 'quantity');
+        const datetime = this.iso8601 (timestamp);
+        const side = Precise.stringGt (amount, '0') ? 'long' : 'short';
         return this.safePosition ({
             'info': position,
             'id': undefined,
             'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
+            'datetime': datetime,
             'hedged': undefined,
-            'side': Precise.stringGt (amount, '0') ? 'long' : 'short',
+            'side': side,
             'contracts': this.parseNumber (Precise.stringAbs (amount)),
             'contractSize': marketResolved['contractSize'],
             'entryPrice': undefined,

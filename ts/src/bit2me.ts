@@ -496,8 +496,9 @@ export default class bit2me extends Exchange {
      */
     override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
         const [ includeTestnet, query ] = this.handleOptionBoolAndParams (params, 'fetchCurrencies', 'includeTestnet', false);
+        const includeTestnetValue = (includeTestnet) ? 'true' : 'false';
         const request: Dict = {
-            'includeTestnet': (includeTestnet) ? 'true' : 'false',
+            'includeTestnet': includeTestnetValue,
         };
         const promises = [
             this.publicGetV2CurrencyAssets (this.extend (request, query)),
@@ -600,6 +601,7 @@ export default class bit2me extends Exchange {
                 },
             };
         }
+        const currencyType = (assetType === 'fiat') ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'info': rawCurrency,
             'id': id,
@@ -611,7 +613,7 @@ export default class bit2me extends Exchange {
             'networks': networks,
             'fee': undefined,
             'precision': precision,
-            'type': (assetType === 'fiat') ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,

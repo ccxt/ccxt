@@ -367,6 +367,8 @@ export default class bitflyer extends Exchange {
                     symbol = symbol + '-' + this.yymmdd (expiry);
                 }
             }
+            const linear = spot ? undefined : true;
+            const inverse = spot ? undefined : false;
             result.push ({
                 'id': id,
                 'symbol': symbol,
@@ -384,8 +386,8 @@ export default class bitflyer extends Exchange {
                 'option': false,
                 'active': true,
                 'contract': contract,
-                'linear': spot ? undefined : true,
-                'inverse': spot ? undefined : false,
+                'linear': linear,
+                'inverse': inverse,
                 'taker': taker,
                 'maker': maker,
                 'contractSize': undefined,

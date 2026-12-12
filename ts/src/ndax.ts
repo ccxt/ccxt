@@ -421,8 +421,9 @@ export default class ndax extends Exchange {
         //     }
         //
         const message = this.safeString (response, 'msg');
+        const status = (message === 'PONG') ? 'ok' : 'error';
         return {
-            'status': (message === 'PONG') ? 'ok' : 'error',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -1614,8 +1615,10 @@ export default class ndax extends Exchange {
         const market = this.market (symbol);
         const orderSide = (side === 'buy') ? 0 : 1;
         const amountString = this.amountToPrecision (symbol, amount);
+        const instrumentId = this.parseToInt (market['id']);
+        const quantity = (amountString === undefined) ? undefined : this.parseNumber (amountString);
         const request: Dict = {
-            'InstrumentId': this.parseToInt (market['id']),
+            'InstrumentId': instrumentId,
             'omsId': omsId,
             'AccountId': accountId,
             'TimeInForce': 1, // 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
@@ -1627,7 +1630,7 @@ export default class ndax extends Exchange {
             // 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             // 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
             'Side': orderSide, // 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity': (amountString === undefined) ? undefined : this.parseNumber (amountString),
+            'Quantity': quantity,
             'OrderType': orderType, // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
             // 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
             // 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
@@ -1680,9 +1683,12 @@ export default class ndax extends Exchange {
         const market = this.market (symbol);
         const orderSide = (side === 'buy') ? 0 : 1;
         const amountString = this.amountToPrecision (symbol, amount);
+        const orderIdToReplace = this.parseToInt (id);
+        const instrumentId = this.parseToInt (market['id']);
+        const quantity = (amountString === undefined) ? undefined : this.parseNumber (amountString);
         const request: Dict = {
-            'OrderIdToReplace': this.parseToInt (id),
-            'InstrumentId': this.parseToInt (market['id']),
+            'OrderIdToReplace': orderIdToReplace,
+            'InstrumentId': instrumentId,
             'omsId': omsId,
             'AccountId': accountId,
             'TimeInForce': 1, // 0 Unknown, 1 GTC by default, 2 OPG execute as close to opening price as possible, 3 IOC immediate or canceled,  4 FOK fill-or-kill, 5 GTX good 'til executed, 6 GTD good 'til date
@@ -1694,7 +1700,7 @@ export default class ndax extends Exchange {
             // 'OrderIdOCO': 0, // The order ID if One Cancels the Other.
             // 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
             'Side': orderSide, // 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
-            'Quantity': (amountString === undefined) ? undefined : this.parseNumber (amountString),
+            'Quantity': quantity,
             'OrderType': this.safeInteger (this.safeDict (this.options, 'orderTypes', {}), this.capitalize (type)), // 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
             // 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
             // 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),

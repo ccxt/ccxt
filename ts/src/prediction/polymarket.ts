@@ -861,6 +861,7 @@ export default class polymarket extends Exchange {
             const marketType = (outcomeLabelsLength > 2) ? 'categorical' : 'binary';
             // effectively-final copy for the market object literal below (reassigned in the loop)
             const marketResolvedOutcome = resolvedOutcome;
+            const expiry = (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined;
             result.push ({
                 'id': conditionId,
                 'market': marketSymbol,
@@ -887,7 +888,7 @@ export default class polymarket extends Exchange {
                 'linear': undefined,
                 'inverse': undefined,
                 'contractSize': undefined,
-                'expiry': (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined,
+                'expiry': expiry,
                 'expiryDatetime': endDate,
                 'strike': undefined,
                 'optionType': undefined,
@@ -1463,8 +1464,9 @@ export default class polymarket extends Exchange {
         //     OK
         //
         const ok = (response === 'OK') || (response === 'ok');
+        const status = ok ? 'ok' : 'maintenance';
         return {
-            'status': ok ? 'ok' : 'maintenance',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -3432,10 +3434,12 @@ export default class polymarket extends Exchange {
                 parsedTags.push (tagLabel);
             }
         }
+        const eventId = this.safeString (rawEvent, 'id');
+        const eventSlug = (slug !== undefined && slug !== '') ? this.shortenSlug (slug) : undefined;
         return this.extend ({
-            'id': this.safeString (rawEvent, 'id'),
+            'id': eventId,
             'slug': slug,
-            'event': (slug !== undefined && slug !== '') ? this.shortenSlug (slug) : undefined,
+            'event': eventSlug,
             'title': this.safeString (rawEvent, 'title'),
             'tags': parsedTags,
             'markets': marketsList,

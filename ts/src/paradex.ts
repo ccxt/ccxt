@@ -545,8 +545,9 @@ export default class paradex extends Exchange {
         //     }
         //
         const status = this.safeString (response, 'status');
+        const statusValue = (status === 'ok') ? 'ok' : 'maintenance';
         return {
-            'status': (status === 'ok') ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -793,6 +794,9 @@ export default class paradex extends Exchange {
             const isLive = (expiry === undefined) || (expiry === 0) || (expiry > now);
             active = (tradingMode !== 'RFQ_ONLY') && isOpen && isLive;
         }
+        const linear = (isSpot) ? undefined : true;
+        const inverse = (isSpot) ? undefined : false;
+        const contractSize = (isSpot) ? undefined : this.parseNumber ('1');
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': symbol,
@@ -810,11 +814,11 @@ export default class paradex extends Exchange {
             'option': isOption,
             'active': active,
             'contract': !isSpot,
-            'linear': (isSpot) ? undefined : true,
-            'inverse': (isSpot) ? undefined : false,
+            'linear': linear,
+            'inverse': inverse,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': (isSpot) ? undefined : this.parseNumber ('1'),
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': expireDatetime,
             'strike': this.parseNumber (strikePrice),
@@ -905,6 +909,7 @@ export default class paradex extends Exchange {
         const strikeInId = strike.replace ('.', '_');
         const idTail: string = '-' + strikeInId + '-' + optionType;
         const symbolTail: string = '-' + strike + '-' + optionType;
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '-' + quote + '-' + idDate + idTail,
             'symbol': base + '/' + quote + ':' + settle + '-' + expiryDate + symbolTail,
@@ -928,7 +933,7 @@ export default class paradex extends Exchange {
             'contractSize': this.parseNumber ('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber (strike),
             'precision': {
                 'amount': undefined,
@@ -1465,9 +1470,10 @@ export default class paradex extends Exchange {
         if ((hours !== undefined) && Precise.stringGt (hours, '0')) {
             interval = hours + 'h';
         }
+        const symbol = funds ? marketResolved['symbol'] : undefined;
         return {
             'info': contract,
-            'symbol': funds ? marketResolved['symbol'] : undefined,
+            'symbol': symbol,
             'markPrice': this.safeNumber (contract, 'mark_price'),
             'indexPrice': this.safeNumber (contract, 'underlying_price'),
             'interestRate': undefined,
@@ -2147,10 +2153,12 @@ export default class paradex extends Exchange {
         if (!isMarket) {
             orderPrice = this.scaleNumber (this.safeString (request, 'price'));
         }
+        const encodedMarket = this.stringToBase16 (this.safeString (request, 'market'));
+        const side = (this.safeString (request, 'side') === 'BUY') ? '1' : '2';
         const orderReq: Dict = {
             'timestamp': now,
-            'market': this.stringToBase16 (this.safeString (request, 'market')),
-            'side': (this.safeString (request, 'side') === 'BUY') ? '1' : '2',
+            'market': encodedMarket,
+            'side': side,
             'orderType': this.stringToBase16 (this.safeString (request, 'type')),
             'size': this.scaleNumber (this.safeString (request, 'size')),
             'price': orderPrice,

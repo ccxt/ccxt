@@ -1371,6 +1371,7 @@ export default class PredictionExchange extends BaseExchange {
         if (datetime === undefined) {
             datetime = this.iso8601 (timestamp);
         }
+        const postOnly = (postOnlyValue !== undefined) ? postOnlyValue : derivedPostOnly;
         const result: Dict = {
             'id': this.safeString (outcomeOrder, 'id'),
             'clientOrderId': this.safeString (outcomeOrder, 'clientOrderId'),
@@ -1390,7 +1391,7 @@ export default class PredictionExchange extends BaseExchange {
             'cost': this.parseNumber (cost),
             'fee': fee,
             'reduceOnly': this.safeBool (outcomeOrder, 'reduceOnly'),
-            'postOnly': (postOnlyValue !== undefined) ? postOnlyValue : derivedPostOnly,
+            'postOnly': postOnly,
             'trades': trades,
             'outcome': this.safeString (outcomeOrder, 'outcome'),
             'outcomeId': this.safeString (outcomeOrder, 'outcomeId'),
@@ -1531,10 +1532,13 @@ export default class PredictionExchange extends BaseExchange {
         // `symbol` with the `outcome` handle and attach the outcome identity fields
         // outcomeId and market - so books match the PredictionOrderBook structure.
         const fallback = this.safeString2 (orderbook, 'outcome', 'symbol');
+        const outcome = (outcomeObj === undefined) ? fallback : this.safeString (outcomeObj, 'outcome', fallback);
+        const outcomeId = (outcomeObj === undefined) ? this.safeString (orderbook, 'outcomeId') : this.safeString (outcomeObj, 'outcomeId');
+        const market = (outcomeObj === undefined) ? this.safeString (orderbook, 'market') : this.safeString (outcomeObj, 'market');
         const identity: Dict = {
-            'outcome': (outcomeObj === undefined) ? fallback : this.safeString (outcomeObj, 'outcome', fallback),
-            'outcomeId': (outcomeObj === undefined) ? this.safeString (orderbook, 'outcomeId') : this.safeString (outcomeObj, 'outcomeId'),
-            'market': (outcomeObj === undefined) ? this.safeString (orderbook, 'market') : this.safeString (outcomeObj, 'market'),
+            'outcome': outcome,
+            'outcomeId': outcomeId,
+            'market': market,
         };
         // omit (not delete) — `del dict['symbol']` raises KeyError in python/php when absent
         return this.extend (this.omit (orderbook, 'symbol'), identity) as PredictionOrderBook;

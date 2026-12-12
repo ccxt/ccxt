@@ -1217,7 +1217,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const limitResolved = this.parseToInt ((limit === undefined) ? 100 : Math.min (limit, 2000));
+        const cappedLimit = (limit === undefined) ? 100 : Math.min (limit, 2000);
+        const limitResolved = this.parseToInt (cappedLimit);
         const duration = this.parseTimeframe (timeframe);
         const now = this.milliseconds ();
         const defaultSince = now - (duration * 1000 * limitResolved);

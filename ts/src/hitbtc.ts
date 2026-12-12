@@ -3804,9 +3804,10 @@ export default class hitbtc extends Exchange {
             }
             const withdrawFee = this.safeNumber (networkEntry, 'payout_fee');
             const isDefault = this.safeBool (networkEntry, 'default', false);
+            const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
             const withdrawResult: Dict = {
                 'fee': withdrawFee,
-                'percentage': (withdrawFee !== undefined) ? false : undefined,
+                'percentage': withdrawPercentage,
             };
             if (isDefault) {
                 result['withdraw'] = withdrawResult;
@@ -3946,6 +3947,7 @@ export default class hitbtc extends Exchange {
             const secondPayload = this.apiKey + ':' + signature + ':' + timestamp;
             headersValue['Authorization'] = 'HS256 ' + this.stringToBase64 (secondPayload);
         }
-        return { 'url': url, 'method': method, 'body': (method === 'GET') ? undefined : bodyString, 'headers': headersValue };
+        const requestBody = (method === 'GET') ? undefined : bodyString;
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': headersValue };
     }
 }

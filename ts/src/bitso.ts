@@ -1938,6 +1938,8 @@ export default class bitso extends Exchange {
         const withdrawId = this.safeString (transaction, 'wid');
         const networkCode = this.networkIdToCode (networkId, this.safeString (currencyResolved, 'code'));
         const networkCodeUpper = (networkCode !== undefined) ? networkCode.toUpperCase () : undefined;
+        const address = (withdrawalAddress !== undefined) ? withdrawalAddress : receivingAddress;
+        const transactionType = (withdrawId === undefined) ? 'deposit' : 'withdrawal';
         return {
             'id': this.safeString2 (transaction, 'wid', 'fid'),
             'txid': this.safeString (details, 'tx_hash'),
@@ -1945,10 +1947,10 @@ export default class bitso extends Exchange {
             'datetime': datetime,
             'network': networkCodeUpper,
             'addressFrom': receivingAddress,
-            'address': (withdrawalAddress !== undefined) ? withdrawalAddress : receivingAddress,
+            'address': address,
             'addressTo': withdrawalAddress,
             'amount': this.safeNumber (transaction, 'amount'),
-            'type': (withdrawId === undefined) ? 'deposit' : 'withdrawal',
+            'type': transactionType,
             'currency': this.safeCurrencyCode (currencyId, currencyResolved),
             'status': this.parseTransactionStatus (status),
             'updated': undefined,

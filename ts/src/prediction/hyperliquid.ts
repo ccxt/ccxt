@@ -1463,9 +1463,10 @@ export default class hyperliquid extends Exchange {
                 throw new ExchangeError (this.id + ' cancelOrders() received an unexpected status: ' + this.json (status));
             }
             const requestId = this.safeString (requestIds, i, this.safeString (requestIds, 0));
+            const clientOrderId = (clientOrderIds !== undefined) ? requestId : undefined;
             const order = {
                 'id': requestId,
-                'clientOrderId': (clientOrderIds !== undefined) ? requestId : undefined,
+                'clientOrderId': clientOrderId,
                 'info': status,
                 'status': 'canceled',
                 'outcome': outcomeSymbol,
@@ -2177,8 +2178,9 @@ export default class hyperliquid extends Exchange {
     async approveBuilderFee (builder: string, maxFeeRate: string): Promise<any> {
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,

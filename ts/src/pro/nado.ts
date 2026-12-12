@@ -1443,13 +1443,14 @@ export default class nado extends nadoRest {
         } else if (reason === 'cancelled') {
             status = 'canceled';
         }
+        const lastTradeTimestamp = (filled === undefined) ? undefined : timestamp;
         return this.safeOrder ({
             'info': order,
             'id': id,
             'clientOrderId': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'lastTradeTimestamp': (filled === undefined) ? undefined : timestamp,
+            'lastTradeTimestamp': lastTradeTimestamp,
             'lastUpdateTimestamp': timestamp,
             'symbol': marketResolved['symbol'],
             'type': undefined,

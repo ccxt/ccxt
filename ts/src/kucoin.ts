@@ -1616,8 +1616,9 @@ export default class kucoin extends Exchange {
         }
         const data = this.safeDict (response, 'data', {});
         const status = this.safeString2 (data, 'status', 'serverStatus');
+        const statusValue = (status === 'open') ? 'ok' : 'maintenance';
         return {
-            'status': (status === 'open') ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -2392,11 +2393,12 @@ export default class kucoin extends Exchange {
         const rawPrecision = this.safeString (currency, 'precision');
         const precision = this.parseNumber (this.parsePrecision (rawPrecision));
         const isFiat = chainsLength === 0;
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': id,
             'name': this.safeString (currency, 'fullName'),
             'code': code,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'precision': precision,
             'info': currency,
             'networks': networks,
@@ -11282,6 +11284,7 @@ export default class kucoin extends Exchange {
         //
         const currencyId = this.safeString (market, 'settle');
         const responseCode = this.safeString (response, 'code');
+        const status = (responseCode === '200000') ? 'ok' : undefined;
         return {
             'info': response,
             'symbol': market['symbol'],
@@ -11290,7 +11293,7 @@ export default class kucoin extends Exchange {
             'amount': this.parseNumber (amountString),
             'total': undefined,
             'code': this.safeCurrencyCode (currencyId),
-            'status': (responseCode === '200000') ? 'ok' : undefined,
+            'status': status,
             'timestamp': undefined,
             'datetime': undefined,
         };

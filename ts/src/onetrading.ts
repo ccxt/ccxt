@@ -592,15 +592,20 @@ export default class onetrading extends Exchange {
         } else if (isFuture) {
             marketType = 'future';
         }
+        const settle = isContract ? quote : undefined;
+        const settleId = isContract ? quoteId : undefined;
+        const linear = isContract ? true : undefined;
+        const inverse = isContract ? false : undefined;
+        const contractSize = isContract ? this.parseNumber ('1') : undefined;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
             'base': base,
             'quote': quote,
-            'settle': isContract ? quote : undefined,
+            'settle': settle,
             'baseId': baseId,
             'quoteId': quoteId,
-            'settleId': isContract ? quoteId : undefined,
+            'settleId': settleId,
             'type': marketType,
             'spot': !isContract,
             'margin': false,
@@ -609,9 +614,9 @@ export default class onetrading extends Exchange {
             'option': false,
             'active': (state === 'ACTIVE') || (state === 'POST_ONLY'), // POST_ONLY markets accept maker orders and reject taker orders — deliberately flagged tradeable rather than hidden, ccxt has no partial-trading flag
             'contract': isContract,
-            'linear': isContract ? true : undefined,
-            'inverse': isContract ? false : undefined,
-            'contractSize': isContract ? this.parseNumber ('1') : undefined,
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': expiry,
             'expiryDatetime': this.iso8601 (expiry),
             'strike': undefined,

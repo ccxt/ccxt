@@ -751,25 +751,30 @@ export default class btse extends Exchange {
         if (isSpot) {
             fees = this.safeDict (this.fees, 'spot', {});
         }
+        const settle = isSpot ? undefined : quote;
+        const settleId = isSpot ? undefined : quoteId;
+        const margin = isSpot ? false : undefined;
+        const linear = isSpot ? undefined : true;
+        const inverse = isSpot ? undefined : false;
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
             'base': base,
             'quote': quote,
-            'settle': isSpot ? undefined : quote,
+            'settle': settle,
             'baseId': baseId,
             'quoteId': quoteId,
-            'settleId': isSpot ? undefined : quoteId,
+            'settleId': settleId,
             'type': type,
             'spot': isSpot,
-            'margin': isSpot ? false : undefined,
+            'margin': margin,
             'swap': isSwap,
             'future': isFuture,
             'option': false,
             'active': active,
             'contract': isSwap || isFuture,
-            'linear': isSpot ? undefined : true,
-            'inverse': isSpot ? undefined : false,
+            'linear': linear,
+            'inverse': inverse,
             'taker': this.safeNumber (fees, 'taker'),
             'maker': this.safeNumber (fees, 'maker'),
             'contractSize': this.parseNumber (contractSize),
@@ -1208,11 +1213,12 @@ export default class btse extends Exchange {
                     const maxNotional = this.safeNumber (level, 'value');
                     // the endpoint only reports the notional ladder, the
                     // per-tier leverage and margin rates are not available
+                    const minNotionalValue = (j === 0) ? 0 : minNotional;
                     tiers.push ({
                         'tier': this.safeInteger (level, 'level'),
                         'symbol': symbol,
                         'currency': market['settle'],
-                        'minNotional': (j === 0) ? 0 : minNotional,
+                        'minNotional': minNotionalValue,
                         'maxNotional': maxNotional,
                         'maintenanceMarginRate': undefined,
                         'maxLeverage': undefined,

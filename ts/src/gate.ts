@@ -1308,6 +1308,7 @@ export default class gate extends Exchange {
         const optionType = this.safeString (optionParts, 3, '');
         const datetime = this.convertExpireDate (expiry);
         const timestamp = this.parse8601 (datetime);
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': base + '_' + quote + '-' + '20' + expiry + '-' + strike + '-' + optionType,
             'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType,
@@ -1330,7 +1331,7 @@ export default class gate extends Exchange {
             'contractSize': this.parseNumber ('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber (strike),
             'precision': {
                 'amount': this.parseNumber ('1'),
@@ -3500,8 +3501,10 @@ export default class gate extends Exchange {
             }
             data = flatBalances;
         }
+        const listInfo: Dict = { 'info': data };
+        const infoValue = (dictInfo !== undefined) ? dictInfo : listInfo['info'];
         let result: Dict = {
-            'info': (dictInfo !== undefined) ? dictInfo : data,
+            'info': infoValue,
         };
         for (let i = 0; i < data.length; i++) {
             const entry: Dict = this.extend ({}, this.safeDict (data, i));
@@ -5440,11 +5443,17 @@ export default class gate extends Exchange {
                 clientOrderId = this.safeString (triggerOrder, 'text');
             }
         }
+        const orderId = this.safeString (order, 'id');
+        const datetime = this.iso8601 (timestamp);
+        const absoluteAmount = Precise.stringAbs (amount);
+        const absoluteCost = Precise.stringAbs (cost);
+        const feeValue = multipleFeeCurrencies ? undefined : this.safeDict (fees, 0);
+        const feesValue = multipleFeeCurrencies ? fees : [];
         return this.safeOrder ({
-            'id': this.safeString (order, 'id'),
+            'id': orderId,
             'clientOrderId': clientOrderId,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
+            'datetime': datetime,
             'lastTradeTimestamp': lastTradeTimestamp,
             'status': status,
             'symbol': symbol,
@@ -5456,12 +5465,12 @@ export default class gate extends Exchange {
             'price': price,
             'triggerPrice': triggerPrice,
             'average': average,
-            'amount': Precise.stringAbs (amount),
-            'cost': Precise.stringAbs (cost),
+            'amount': absoluteAmount,
+            'cost': absoluteCost,
             'filled': undefined,
             'remaining': remaining,
-            'fee': multipleFeeCurrencies ? undefined : this.safeDict (fees, 0),
-            'fees': multipleFeeCurrencies ? fees : [],
+            'fee': feeValue,
+            'fees': feesValue,
             'trades': undefined,
             'info': order,
         }, market);

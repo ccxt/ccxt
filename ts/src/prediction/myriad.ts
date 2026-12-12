@@ -1328,6 +1328,7 @@ export default class myriad extends Exchange {
             outcomeObj = this.safeOutcome (composite, market);
             outcome = this.safeString (outcomeObj, 'outcome');
         }
+        const orderType = isMarketTif ? 'market' : 'limit';
         return this.safePredictionOrder ({
             'id': orderHash,
             'clientOrderId': undefined,
@@ -1339,7 +1340,7 @@ export default class myriad extends Exchange {
             'outcomeId': this.safeString2 (outcomeObj, 'outcomeId', 'id'),
             'label': this.safeString (outcomeObj, 'label'),
             'market': this.safeString (outcomeObj, 'market'),
-            'type': isMarketTif ? 'market' : 'limit',
+            'type': orderType,
             'timeInForce': tif,
             'postOnly': (tif === 'PO'),
             'side': side,
@@ -2040,24 +2041,35 @@ export default class myriad extends Exchange {
         const slug = this.safeString (raw, 'slug', this.safeString (raw, 'id'));
         const state = this.safeString (raw, 'state', 'open');
         const endDate = this.safeString (raw, 'expiresAt');
+        const eventId = this.safeString (market, 'id', '');
+        const eventSlug = this.safeString (market, 'market', '');
+        const title = this.safeString2 (raw, 'title', 'shortName');
+        const description = this.safeString (raw, 'description');
+        const volume = this.safeNumber2 (raw, 'volumeNotional24h', 'volume24h');
+        const liquidity = this.safeNumber (raw, 'liquidity');
+        const image = this.safeString (raw, 'imageUrl');
+        const tags = this.safeList (raw, 'topics');
+        const created = this.parse8601 (this.safeString (raw, 'publishedAt'));
+        const createdDatetime = this.safeString (raw, 'publishedAt');
+        const endTimestamp = (endDate !== undefined) ? this.parse8601 (endDate) : undefined;
         return {
-            'id': this.safeString (market, 'id', ''),
+            'id': eventId,
             'slug': slug,
-            'event': this.safeString (market, 'market', ''),
-            'title': this.safeString2 (raw, 'title', 'shortName'),
-            'description': this.safeString (raw, 'description'),
+            'event': eventSlug,
+            'title': title,
+            'description': description,
             'markets': [ market ],
-            'volume': this.safeNumber2 (raw, 'volumeNotional24h', 'volume24h'),
-            'liquidity': this.safeNumber (raw, 'liquidity'),
+            'volume': volume,
+            'liquidity': liquidity,
             'url': undefined,
-            'image': this.safeString (raw, 'imageUrl'),
+            'image': image,
             'active': (state === 'open'),
             'resolved': (state === 'resolved'),
             'category': undefined,
-            'tags': this.safeList (raw, 'topics'),
-            'created': this.parse8601 (this.safeString (raw, 'publishedAt')),
-            'createdDatetime': this.safeString (raw, 'publishedAt'),
-            'end': (endDate !== undefined) ? this.parse8601 (endDate) : undefined,
+            'tags': tags,
+            'created': created,
+            'createdDatetime': createdDatetime,
+            'end': endTimestamp,
             'endDatetime': endDate,
             'lastUpdatedAt': undefined,
             'resolutionSource': this.safeString (raw, 'resolutionSource'),
@@ -2167,10 +2179,11 @@ export default class myriad extends Exchange {
         const marketResolvedOutcome = resolvedOutcome;
         const compositeId: string = this.safeString (raw, 'networkId', '') + ':' + this.safeString (raw, 'id', '');
         const compositeBaseId: string = this.safeString (raw, 'networkId', '') + ':' + this.safeString (raw, 'id', '');
+        const marketType = (outcomesLength > 2) ? 'categorical' : 'binary';
         return {
             'id': compositeId,
             'market': marketSymbol,
-            'marketType': (outcomesLength > 2) ? 'categorical' : 'binary',
+            'marketType': marketType,
             'executionModel': marketExecutionModel,
             'base': slug,
             'quote': quoteCurrency,
@@ -2818,12 +2831,16 @@ export default class myriad extends Exchange {
         const low = this.safeNumber (ohlcv, 'low');
         const close = this.safeNumber (ohlcv, 'close');
         const price = this.safeNumber (ohlcv, 'price', this.safeNumber (ohlcv, 'value'));  // fallback single-value tick
+        const openValue = (open !== undefined) ? open : price;
+        const highValue = (high !== undefined) ? high : price;
+        const lowValue = (low !== undefined) ? low : price;
+        const closeValue = (close !== undefined) ? close : price;
         return [
             this.safeTimestamp (ohlcv, 'timestamp'),
-            (open !== undefined) ? open : price,
-            (high !== undefined) ? high : price,
-            (low !== undefined) ? low : price,
-            (close !== undefined) ? close : price,
+            openValue,
+            highValue,
+            lowValue,
+            closeValue,
             0,   // price_charts endpoint has no volume
         ];
     }
@@ -3138,24 +3155,39 @@ export default class myriad extends Exchange {
             marketsList.push (this.parseMyriadMarket (rawMarket, questionSlug));
         }
         const endDate = this.safeString (rawEvent, 'expiresAt', this.safeString (rawEvent, 'endDate'));
+        const eventId = this.safeString (rawEvent, 'id');
+        const eventSlug = (questionSlug !== undefined && questionSlug !== '') ? this.shortenSlug (questionSlug) : undefined;
+        const title = this.safeString (rawEvent, 'title');
+        const description = this.safeString (rawEvent, 'description');
+        const volume = this.safeNumber2 (rawEvent, 'volumeNotional24h', 'volume24h');
+        const liquidity = this.safeNumber (rawEvent, 'liquidity');
+        const url = this.safeString (rawEvent, 'url');
+        const image = this.safeString (rawEvent, 'imageUrl', this.safeString (rawEvent, 'image'));
+        const active = this.safeBool (rawEvent, 'active');
+        const resolved = this.safeBool (rawEvent, 'resolved', false);
+        const category = this.safeString (rawEvent, 'category');
+        const tags = this.safeList (rawEvent, 'tags');
+        const created = this.parse8601 (this.safeString (rawEvent, 'createdAt'));
+        const createdDatetime = this.safeString (rawEvent, 'createdAt');
+        const endTimestamp = (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined;
         return this.extend (rawEvent, {
-            'id': this.safeString (rawEvent, 'id'),
+            'id': eventId,
             'slug': questionSlug,
-            'event': (questionSlug !== undefined && questionSlug !== '') ? this.shortenSlug (questionSlug) : undefined,
-            'title': this.safeString (rawEvent, 'title'),
-            'description': this.safeString (rawEvent, 'description'),
+            'event': eventSlug,
+            'title': title,
+            'description': description,
             'markets': marketsList,
-            'volume': this.safeNumber2 (rawEvent, 'volumeNotional24h', 'volume24h'),
-            'liquidity': this.safeNumber (rawEvent, 'liquidity'),
-            'url': this.safeString (rawEvent, 'url'),
-            'image': this.safeString (rawEvent, 'imageUrl', this.safeString (rawEvent, 'image')),
-            'active': this.safeBool (rawEvent, 'active'),
-            'resolved': this.safeBool (rawEvent, 'resolved', false),
-            'category': this.safeString (rawEvent, 'category'),
-            'tags': this.safeList (rawEvent, 'tags'),
-            'created': this.parse8601 (this.safeString (rawEvent, 'createdAt')),
-            'createdDatetime': this.safeString (rawEvent, 'createdAt'),
-            'end': (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined,
+            'volume': volume,
+            'liquidity': liquidity,
+            'url': url,
+            'image': image,
+            'active': active,
+            'resolved': resolved,
+            'category': category,
+            'tags': tags,
+            'created': created,
+            'createdDatetime': createdDatetime,
+            'end': endTimestamp,
             'endDatetime': endDate,
             'lastUpdatedAt': this.parse8601 (this.safeString (rawEvent, 'updatedAt')),
             'resolutionSource': this.safeString (rawEvent, 'resolutionSource'),
@@ -3709,6 +3741,7 @@ export default class myriad extends Exchange {
         const tif = this.safeStringUpper (data, 'timeInForce');
         const isMarketTif = (tif === 'FOK') || (tif === 'FAK');
         const timestamp = this.parse8601 (this.safeString2 (data, 'updatedAt', 'createdAt'));
+        const orderType = isMarketTif ? 'market' : 'limit';
         const parsed = this.safePredictionOrder ({
             'id': this.safeString (data, 'orderHash'),
             'clientOrderId': undefined,
@@ -3719,7 +3752,7 @@ export default class myriad extends Exchange {
             'outcomeId': this.safeString2 (outcomeObj, 'outcomeId', 'id'),
             'label': this.safeString (outcomeObj, 'label'),
             'market': this.safeString (outcomeObj, 'market'),
-            'type': isMarketTif ? 'market' : 'limit',
+            'type': orderType,
             'timeInForce': tif,
             'side': this.safeStringLower (data, 'side'),
             'price': price,

@@ -730,6 +730,7 @@ export default class whitebit extends Exchange {
                 };
             }
         }
+        const currencyType = hasProvider ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': id,
             'code': code,
@@ -740,7 +741,7 @@ export default class whitebit extends Exchange {
             'withdraw': this.safeBool (rawCurrency, 'can_withdraw'),
             'fee': undefined,
             'networks': networks,
-            'type': hasProvider ? 'fiat' : 'crypto',
+            'type': currencyType,
             'precision': this.parseNumber (this.parsePrecision (this.safeString (rawCurrency, 'currency_precision'))),
             'limits': {
                 'amount': {
@@ -948,13 +949,15 @@ export default class whitebit extends Exchange {
                 const deposit = this.safeDict (feeInfo, 'deposit');
                 const withdrawFee = this.safeNumber (withdraw, 'fixed');
                 const depositFee = this.safeNumber (deposit, 'fixed');
+                const withdrawPercentage = (withdrawFee !== undefined) ? false : undefined;
                 const withdrawResult: Dict = {
                     'fee': withdrawFee,
-                    'percentage': (withdrawFee !== undefined) ? false : undefined,
+                    'percentage': withdrawPercentage,
                 };
+                const depositPercentage = (depositFee !== undefined) ? false : undefined;
                 const depositResult: Dict = {
                     'fee': depositFee,
-                    'percentage': (depositFee !== undefined) ? false : undefined,
+                    'percentage': depositPercentage,
                 };
                 if (networkId !== undefined) {
                     const networkCode = this.networkIdToCode (networkId.slice (1, -1), code);
@@ -2002,8 +2005,9 @@ export default class whitebit extends Exchange {
         //      ]
         //
         const status = this.safeString (response, 0);
+        const statusValue = (status === 'pong') ? 'ok' : status;
         return {
-            'status': (status === 'pong') ? 'ok' : status,
+            'status': statusValue,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -3248,6 +3252,7 @@ export default class whitebit extends Exchange {
         } else if (method === '2') {
             addressTo = address;
         }
+        const transactionType = (method === '1') ? 'deposit' : 'withdrawal';
         return {
             'id': this.safeString (transaction, 'uniqueId'),
             'txid': this.safeString (transaction, 'transactionId'),
@@ -3258,7 +3263,7 @@ export default class whitebit extends Exchange {
             'address': address,
             'addressTo': addressTo,
             'amount': this.safeNumber (transaction, 'amount'),
-            'type': (method === '1') ? 'deposit' : 'withdrawal',
+            'type': transactionType,
             'currency': this.safeCurrencyCode (currencyId, currencyResolved),
             'status': this.parseTransactionStatus (status),
             'updated': undefined,
@@ -4351,7 +4356,8 @@ export default class whitebit extends Exchange {
         if (isPrivate) {
             requestBody = privateBody;
         }
-        return { 'url': url, 'method': method, 'body': requestBody, 'headers': (isPrivate) ? privateHeaders : publicHeaders };
+        const requestHeaders = (isPrivate) ? privateHeaders : publicHeaders;
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {

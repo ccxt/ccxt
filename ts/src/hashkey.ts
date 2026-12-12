@@ -4304,6 +4304,7 @@ export default class hashkey extends Exchange {
         const timestamp = this.safeInteger (data, 'timestamp');
         const errorCode = this.safeString (data, 'code');
         const success = errorCode === '0000';
+        const status = (success) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': marketResolved['symbol'],
@@ -4312,7 +4313,7 @@ export default class hashkey extends Exchange {
             'amount': undefined,
             'total': this.safeNumber (data, 'margin'),
             'code': marketResolved['settle'],
-            'status': (success) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };

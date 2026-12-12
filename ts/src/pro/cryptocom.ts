@@ -644,26 +644,37 @@ export default class cryptocom extends cryptocomRest {
         const marketResolved: Market = this.safeMarket (marketId, market, '_');
         const quote = this.safeString (marketResolved, 'quote');
         const last = this.safeString (ticker, 'a');
+        const symbol = marketResolved['symbol'];
+        const datetime = this.iso8601 (timestamp);
+        const high = this.safeNumber (ticker, 'h');
+        const low = this.safeNumber (ticker, 'l');
+        const bid = this.safeNumber (ticker, 'b');
+        const bidVolume = this.safeNumber (ticker, 'bs');
+        const ask = this.safeNumber (ticker, 'k');
+        const askVolume = this.safeNumber (ticker, 'ks');
+        const percentage = this.safeString (ticker, 'c');
+        const baseVolume = this.safeString (ticker, 'v');
+        const quoteVolume = (quote === 'USD') ? this.safeString (ticker, 'vv') : undefined;
         return this.safeTicker ({
-            'symbol': marketResolved['symbol'],
+            'symbol': symbol,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
-            'high': this.safeNumber (ticker, 'h'),
-            'low': this.safeNumber (ticker, 'l'),
-            'bid': this.safeNumber (ticker, 'b'),
-            'bidVolume': this.safeNumber (ticker, 'bs'),
-            'ask': this.safeNumber (ticker, 'k'),
-            'askVolume': this.safeNumber (ticker, 'ks'),
+            'datetime': datetime,
+            'high': high,
+            'low': low,
+            'bid': bid,
+            'bidVolume': bidVolume,
+            'ask': ask,
+            'askVolume': askVolume,
             'vwap': undefined,
             'open': undefined,
             'close': last,
             'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': this.safeString (ticker, 'c'),
+            'percentage': percentage,
             'average': undefined,
-            'baseVolume': this.safeString (ticker, 'v'),
-            'quoteVolume': (quote === 'USD') ? this.safeString (ticker, 'vv') : undefined,
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
         }, marketResolved);
     }

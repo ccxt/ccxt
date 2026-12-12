@@ -1863,6 +1863,7 @@ export default class okx extends okxRest {
         const timestamp = this.safeInteger (info, 'fillTime');
         const feeMarketId = this.safeString (info, 'fillFeeCcy');
         const isTaker = this.safeString (info, 'execType', '') === 'T';
+        const takerOrMaker = (isTaker) ? 'taker' : 'maker';
         return this.safeTrade ({
             'info': info,
             'timestamp': timestamp,
@@ -1871,7 +1872,7 @@ export default class okx extends okxRest {
             'id': this.safeString (info, 'tradeId'),
             'order': this.safeString (order, 'id'),
             'type': this.safeString (order, 'type'),
-            'takerOrMaker': (isTaker) ? 'taker' : 'maker',
+            'takerOrMaker': takerOrMaker,
             'side': this.safeString (order, 'side'),
             'price': this.safeNumber (info, 'fillPx'),
             'amount': this.safeNumber (info, 'fillSz'),

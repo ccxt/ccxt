@@ -1066,10 +1066,16 @@ export default class opinion extends Exchange {
         };
         const signature = this.signOpinionOrder (order, this.safeString (quoteToken, 'ctfExchangeAddress', ''));
         const signatureNo0x = this.remove0xPrefix (signature);
+        const signer = this.walletAddress;
+        const sideString = sideInt.toString ();
+        const signatureTypeString = signatureType.toString ();
+        const signaturePrefix = signatureNo0x.slice (0, 64);
+        const priceValue = isMarket ? marketOrderPrice : this.numberToString (price);
+        const tradingMethod = isMarket ? 1 : 2;
         const orderBody: Dict = this.extend ({
             'salt': salt,
             'maker': maker,
-            'signer': this.walletAddress,
+            'signer': signer,
             'taker': '0x0000000000000000000000000000000000000000',
             'tokenId': tokenId,
             'makerAmount': makerAmount,
@@ -1077,15 +1083,15 @@ export default class opinion extends Exchange {
             'expiration': '0',
             'nonce': '0',
             'feeRateBps': '0',
-            'side': sideInt.toString (),
-            'signatureType': signatureType.toString (),
+            'side': sideString,
+            'signatureType': signatureTypeString,
             'signature': signature,
-            'sign': signatureNo0x.slice (0, 64),
+            'sign': signaturePrefix,
             'contractAddress': '',
             'currencyAddress': quoteTokenAddress,
             'topicId': topicId,
-            'price': isMarket ? marketOrderPrice : this.numberToString (price),
-            'tradingMethod': isMarket ? 1 : 2,
+            'price': priceValue,
+            'tradingMethod': tradingMethod,
             'timestamp': this.seconds (),
             'safeRate': '0',
             'orderExpTime': '0',

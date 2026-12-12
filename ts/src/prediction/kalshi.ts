@@ -651,6 +651,7 @@ export default class kalshi extends Exchange {
         }
         // effectively-final copy for the market object literal below (reassigned in the loop)
         const marketResolvedOutcome = resolvedOutcome;
+        const expiry = (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined;
         return {
             'id': ticker,
             'market': marketSymbol,
@@ -676,7 +677,7 @@ export default class kalshi extends Exchange {
             'linear': undefined,
             'inverse': undefined,
             'contractSize': undefined,
-            'expiry': (endDate !== undefined && endDate !== '') ? this.parse8601 (endDate) : undefined,
+            'expiry': expiry,
             'expiryDatetime': endDate,
             'strike': undefined,
             'optionType': undefined,
@@ -796,8 +797,9 @@ export default class kalshi extends Exchange {
         //     { "exchange_active": true, "trading_active": true }
         //
         const tradingActive = this.safeBool (response, 'trading_active', false);
+        const status = (tradingActive) ? 'ok' : 'maintenance';
         return {
-            'status': (tradingActive) ? 'ok' : 'maintenance',
+            'status': status,
             'updated': undefined,
             'eta': undefined,
             'url': undefined,
@@ -1704,6 +1706,8 @@ export default class kalshi extends Exchange {
             pnl = payout - cost;
         }
         const ts = this.parse8601 (this.safeString (settlement, 'settled_time'));
+        const amount = (heldYes) ? yesCount : noCount;
+        const price = (won) ? 1 : 0;
         return {
             'info': settlement,
             'id': ticker,
@@ -1715,8 +1719,8 @@ export default class kalshi extends Exchange {
             'event': undefined,
             'result': marketResult,
             'won': won,
-            'amount': (heldYes) ? yesCount : noCount,
-            'price': (won) ? 1 : 0,
+            'amount': amount,
+            'price': price,
             'cost': cost,
             'payout': payout,
             'pnl': pnl,

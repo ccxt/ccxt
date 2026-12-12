@@ -1649,6 +1649,8 @@ export default class bybit extends Exchange {
         if (convertedExpireDate === undefined) {
             throw new BadSymbol (this.id + ' createExpiredOptionMarket() invalid expiry');
         }
+        const subType = (baseName === quote) ? 'inverse' : 'linear';
+        const optionTypeValue = (optionType === 'C') ? 'call' : 'put';
         return {
             'id': baseName + '-' + convertedExpireDate + '-' + strike + '-' + optionType,
             'symbol': baseName + '/' + quote + ':' + quote + '-' + expiry + '-' + strike + '-' + optionType,
@@ -1660,7 +1662,7 @@ export default class bybit extends Exchange {
             'settleId': quote,
             'active': false,
             'type': 'option',
-            'subType': (baseName === quote) ? 'inverse' : 'linear',
+            'subType': subType,
             'linear': (baseName !== quote),
             'inverse': (baseName === quote),
             'spot': false,
@@ -1672,7 +1674,7 @@ export default class bybit extends Exchange {
             'contractSize': this.parseNumber ('1'),
             'expiry': this.parse8601 (datetime),
             'expiryDatetime': datetime,
-            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'optionType': optionTypeValue,
             'strike': this.parseNumber (strike),
             'precision': {
                 'amount': amountPrecision,
@@ -9903,9 +9905,10 @@ export default class bybit extends Exchange {
         if (type === 'spot' || type === 'option') {
             throw new NotSupported (this.id + ' fetchLongShortRatioHistory() only support linear and inverse markets');
         }
+        const period = (timeframe === undefined) ? '1d' : timeframe;
         const request: Dict = {
             'symbol': market['id'],
-            'period': (timeframe === undefined) ? '1d' : timeframe,
+            'period': period,
             'category': type,
         };
         if (limit !== undefined) {

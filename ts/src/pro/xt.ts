@@ -206,8 +206,9 @@ export default class xt extends xtRest {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, params);
         const isContract = (type !== 'spot');
         const id = this.milliseconds ().toString () + name; // call back ID
+        const requestMethod = isContract ? 'SUBSCRIBE' : 'subscribe';
         const subscribe: Dict = {
-            'method': isContract ? 'SUBSCRIBE' : 'subscribe',
+            'method': requestMethod,
             'id': id,
         };
         if (privateAccess) {
@@ -269,8 +270,9 @@ export default class xt extends xtRest {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, params);
         const isContract = (type !== 'spot');
         const id = this.milliseconds ().toString () + name; // call back ID
+        const requestMethod = isContract ? 'UNSUBSCRIBE' : 'unsubscribe';
         const unsubscribe: Dict = {
-            'method': isContract ? 'UNSUBSCRIBE' : 'unsubscribe',
+            'method': requestMethod,
             'id': id,
         };
         if (privateAccess) {

@@ -1292,6 +1292,7 @@ export default class mexc extends mexcRest {
         const isMaker = this.safeInteger (trade, 'm');
         const feeAmount = this.safeString2 (trade, 'n', 'feeAmount');
         const feeCurrencyId = this.safeString2 (trade, 'N', 'feeCurrency');
+        const takerOrMaker = (isMaker !== undefined && isMaker !== 0) ? 'maker' : 'taker';
         return this.safeTrade ({
             'info': trade,
             'id': tradeId,
@@ -1301,7 +1302,7 @@ export default class mexc extends mexcRest {
             'symbol': this.safeSymbol (undefined, market),
             'type': undefined,
             'side': side,
-            'takerOrMaker': (isMaker !== undefined && isMaker !== 0) ? 'maker' : 'taker',
+            'takerOrMaker': takerOrMaker,
             'price': priceString,
             'amount': amountString,
             'cost': this.safeString (trade, 'amount'),
@@ -1537,6 +1538,7 @@ export default class mexc extends mexcRest {
                 'cost': undefined,
             };
         }
+        const sideValue = (side === '1') ? 'buy' : 'sell';
         return this.safeOrder ({
             'id': this.safeString (order, 'id'),
             'clientOrderId': this.safeString (order, 'clientId'),
@@ -1547,7 +1549,7 @@ export default class mexc extends mexcRest {
             'symbol': this.safeSymbol (undefined, market),
             'type': this.parseWsOrderType (type),
             'timeInForce': this.parseWsTimeInForce (type),
-            'side': (side === '1') ? 'buy' : 'sell',
+            'side': sideValue,
             'price': this.safeString (order, 'price'),
             'stopPrice': this.safeString2 (order, 'triggerPrice', 'P'),
             'triggerPrice': this.safeString2 (order, 'triggerPrice', 'P'),

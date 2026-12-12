@@ -3670,7 +3670,8 @@ export default class derive extends Exchange {
         }
         const fromId = this.parseToInt (fromAccount);
         // the destination is optional on the subaccount-creation path, an undefined must not reach the int conversion
-        const toId = this.parseToInt ((toAccount === undefined) ? 0 : toAccount);
+        const toAccountValue = (toAccount === undefined) ? 0 : toAccount;
+        const toId = this.parseToInt (toAccountValue);
         const amountString = this.numberToString (amount);
         const maxFeeUsd = this.safeString (params, 'max_fee_usd', '0');
         const newSubaccountManager = this.safeInteger (params, 'new_subaccount_manager', 0);
@@ -4221,6 +4222,7 @@ export default class derive extends Exchange {
         }
         // withdrawal rows carry the recipient address, deposit rows carry l1_sender/wallet instead
         const addressTo = this.safeString (transaction, 'recipient');
+        const transactionType = (addressTo !== undefined) ? 'withdrawal' : 'deposit';
         return {
             'info': transaction,
             'id': this.safeString2 (transaction, 'operation_id', 'transaction_id'),
@@ -4233,7 +4235,7 @@ export default class derive extends Exchange {
             'tag': undefined,
             'tagFrom': undefined,
             'tagTo': undefined,
-            'type': (addressTo !== undefined) ? 'withdrawal' : 'deposit',
+            'type': transactionType,
             'amount': this.safeNumber (transaction, 'amount'),
             'currency': code,
             'status': this.parseTransactionStatus (this.safeString2 (transaction, 'batch_status', 'tx_status')),

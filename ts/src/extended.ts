@@ -1274,11 +1274,12 @@ export default class extended extends Exchange {
         }
         const until = this.safeInteger (params, 'until');
         const paramsOmitted: Dict = this.omit (params, [ 'candleType', 'price', 'until' ]);
+        const limitValue = (limit !== undefined) ? limit : 100;
         const request: Dict = {
             'market': market['id'],
             'candleType': candleType,
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
-            'limit': (limit !== undefined) ? limit : 100,
+            'limit': limitValue,
         };
         if (until !== undefined) {
             request['endTime'] = until;
@@ -1707,18 +1708,25 @@ export default class extended extends Exchange {
                 'cost': this.parseNumber (Precise.stringAbs (feeCost)),
             };
         }
+        const entryId = this.safeString (item, 'id');
+        const datetime = this.iso8601 (timestamp);
+        const account = this.safeString (item, 'accountId');
+        const referenceId = this.safeString (item, 'transactionHash');
+        const referenceAccount = this.safeString (item, 'counterpartyAccountId');
+        const transactionType = this.parseTransactionType (this.safeString (item, 'type'));
+        const amount = (amountString === undefined) ? undefined : this.parseNumber (Precise.stringAbs (amountString));
         return this.safeLedgerEntry ({
             'info': item,
-            'id': this.safeString (item, 'id'),
+            'id': entryId,
             'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
+            'datetime': datetime,
             'direction': direction,
-            'account': this.safeString (item, 'accountId'),
-            'referenceId': this.safeString (item, 'transactionHash'),
-            'referenceAccount': this.safeString (item, 'counterpartyAccountId'),
-            'type': this.parseTransactionType (this.safeString (item, 'type')),
+            'account': account,
+            'referenceId': referenceId,
+            'referenceAccount': referenceAccount,
+            'type': transactionType,
             'currency': code,
-            'amount': (amountString === undefined) ? undefined : this.parseNumber (Precise.stringAbs (amountString)),
+            'amount': amount,
             'before': undefined,
             'after': undefined,
             'status': this.parseTransactionStatus (this.safeString (item, 'status')),
@@ -3107,8 +3115,9 @@ export default class extended extends Exchange {
      */
     override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
+        const countdownTime = ((timeout as number) > 0) ? this.parseToInt ((timeout as number) / 1000) : 0;
         const request: Dict = {
-            'countdownTime': ((timeout as number) > 0) ? this.parseToInt ((timeout as number) / 1000) : 0,
+            'countdownTime': countdownTime,
         };
         const response = await this.v1PrivatePostUserDeadmanswitch (this.extend (request, params));
         //
@@ -3388,9 +3397,10 @@ export default class extended extends Exchange {
         const trigger = this.safeDict (order, 'trigger', {});
         const takeProfit = this.safeDict (order, 'takeProfit', {});
         const stopLoss = this.safeDict (order, 'stopLoss', {});
+        const currency = (marketResolved === undefined) ? undefined : marketResolved['settle'];
         const fee = {
             'cost': feeCost,
-            'currency': (marketResolved === undefined) ? undefined : marketResolved['settle'],
+            'currency': currency,
         };
         return this.safeOrder ({
             'info': order,

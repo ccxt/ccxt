@@ -2325,11 +2325,12 @@ export default class paradex extends paradexRest {
             return undefined;
         }
         const isSnapshot = (pkgType === 0);
+        const updateType = (isSnapshot) ? 's' : 'd';
         const result: Dict = {
             'seq_no': this.sbeReadInt64 (frameHex, 16),
             'market': this.safeString (strings, 0),
             'last_updated_at': this.sbeReadTimestamp (frameHex, 8),
-            'update_type': (isSnapshot) ? 's' : 'd',
+            'update_type': updateType,
             'inserts': [],
             // a delta does not tell an insert from an update, a removal is a size of 0 among them
             'updates': [],
