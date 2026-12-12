@@ -303,7 +303,7 @@ export function definitelyExits(stmts: IRStmt[]): boolean {
     return false;
 }
 
-function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr): string {
+function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr, varName?: string): string {
     if (init) {
         if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef') {
             if (init.method === 'orderBook') return 'io.github.ccxt.ws.WsOrderBook';
@@ -336,6 +336,15 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         }
     }
     const base = ctx.localVarJavaType(varType, rawTypeName, init);
+    if (
+        !rawTypeName
+        && varName
+        && ctx.typeCheckedVars.has(varName)
+        && (base === 'Map<String, Object>' || base === 'List<Object>' || base === 'String')
+        && (!init || (init.kind !== 'dictLit' && init.kind !== 'arrayLit' && init.kind !== 'strLit'))
+    ) {
+        return 'Object';
+    }
     if (base === 'Double') {
         if (!init || init.kind === 'nullLit') {
             return 'Object';
@@ -476,10 +485,12 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         return out;
 
     case 'varDecl': {
-        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init);
+        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init, s.name);
         // Direct population for `Map<String, Object> x = { ... };` avoids a redundant temp map.
         if (
             jType === 'Map<String, Object>'
+            && ctx.currentMethod?.name !== 'describe'
+            && ctx.currentMethod?.name !== 'describeData'
             && s.init?.kind === 'dictLit'
             && s.init.entries.length > 0
             && !s.init.entries.some((ent) => ent.spread)

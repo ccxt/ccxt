@@ -159,7 +159,7 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
         out.push(`${i1}}`);
         out.push('');
 
-        ctx.beginMethod(spec, m.params);
+        ctx.beginMethod(spec, m.params, m.body);
         ctx.inAsyncCore = true;
         out.push(`${i1}private ${stat}${spec.coreReturnType} ${spec.name}Core(${paramsSig}) {`);
         emitParamDefaults(ctx, m, spec, 2, out);
@@ -173,7 +173,7 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
         return out;
     }
 
-    ctx.beginMethod(spec, m.params);
+    ctx.beginMethod(spec, m.params, m.body);
     out.push(`${i1}${vis} ${stat}${spec.publicReturnType} ${spec.name}(${paramsSig}) {`);
     emitParamDefaults(ctx, m, spec, 2, out);
     out.push(...printStmtList(ctx, m.body, 2));

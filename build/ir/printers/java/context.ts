@@ -61,6 +61,7 @@ export class JavaPrintContext {
     readonly typedTable: Map<string, MethodInfo>;
     readonly ownMethods = new Map<string, JavaMethodSpec>();
     readonly wsDynamicHandlers = new Set<string>();
+    readonly typeCheckedVars = new Set<string>();
     readonly neededImports = new Set<string>();
 
     private scopes: Array<Map<string, JavaVarBinding>> = [];
@@ -101,7 +102,7 @@ export class JavaPrintContext {
     }
 
     get inConditionalExpr(): boolean {
-        return this.conditionalDepth > 0 || this.preludeStack.length === 0;
+        return this.conditionalDepth > 0 || this.anonClassDepth > 0 || this.preludeStack.length === 0;
     }
 
     enterConditional(): void { this.conditionalDepth++; }
@@ -327,10 +328,14 @@ export class JavaPrintContext {
     // Scope & temp variable management
     // -----------------------------------------------------------------------
 
-    beginMethod(spec: JavaMethodSpec, params: IRParam[]): void {
+    beginMethod(spec: JavaMethodSpec, params: IRParam[], body?: unknown): void {
         this.currentMethod = spec;
         this.scopes = [new Map()];
         this.methodUsedNames = new Set();
+        this.typeCheckedVars.clear();
+        if (body) {
+            collectTypeCheckedVars(body, this.typeCheckedVars);
+        }
         this.tempCounter = 0;
         const tsByJavaName = new Map<string, IRParam>();
         for (const p of params) {
@@ -354,6 +359,7 @@ export class JavaPrintContext {
         this.currentMethod = null;
         this.scopes = [];
         this.methodUsedNames.clear();
+        this.typeCheckedVars.clear();
     }
 
     pushScope(): void {
@@ -497,4 +503,24 @@ function bodyReturnsBigIntCall(node: unknown): boolean {
         if (bodyReturnsBigIntCall(v)) return true;
     }
     return false;
+}
+
+function collectTypeCheckedVars(node: unknown, out: Set<string>): void {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+        for (const item of node) collectTypeCheckedVars(item, out);
+        return;
+    }
+    const rec = node as Record<string, unknown>;
+    if (rec.kind === 'typeCheck' && rec.check !== 'isNull') {
+        let tgt = rec.target as Record<string, unknown> | undefined;
+        while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
+        if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
+            out.add(tgt.name);
+        }
+    }
+    for (const [k, v] of Object.entries(rec)) {
+        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
+        collectTypeCheckedVars(v, out);
+    }
 }

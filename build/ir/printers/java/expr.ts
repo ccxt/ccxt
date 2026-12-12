@@ -186,6 +186,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
     case 'dictGet': {
         const tt = exprJavaType(ctx, e.target);
         if (tt === 'Map<String, io.github.ccxt.ws.WsOrderBook>') return 'io.github.ccxt.ws.WsOrderBook';
+        if (tt === 'Map<String, io.github.ccxt.ws.ArrayCache>') return 'io.github.ccxt.ws.ArrayCache';
         if (tt === 'Map<String, Map<String, Object>>') return 'Map<String, Object>';
         if (tt === 'Map<String, Client>') return 'Client';
         if (tt === 'Map<String, io.github.ccxt.ws.Future>') return 'io.github.ccxt.ws.Future';
@@ -404,6 +405,29 @@ function castExpr(s: string, src: string, targetType: string): string {
     return `(${targetType}) (Object) (${s})`;
 }
 
+function extractMapValueType(mapType: string): string | undefined {
+    if (mapType.startsWith('Map<String, ') && mapType.endsWith('>')) {
+        return mapType.slice('Map<String, '.length, -1);
+    }
+    return undefined;
+}
+
+function typedNullFor(ctx: JavaPrintContext, targetType: string | undefined): string {
+    if (targetType === 'List<String>') {
+        ctx.addImport('java.util.List');
+        return '(List<String>) null';
+    }
+    if (targetType === 'List<Object>') {
+        ctx.addImport('java.util.List');
+        return '(List<Object>) null';
+    }
+    if (targetType === 'Map<String, Object>') {
+        ctx.addImport('java.util.Map');
+        return '(Map<String, Object>) null';
+    }
+    return 'null';
+}
+
 /** Coerce a printed Java expression to a required Java target type (zero helpers). */
 export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string, printStmtList?: PrintStmtListFn): string {
     if (targetType === 'Object' || targetType === 'void') {
@@ -416,6 +440,7 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         if (targetType === 'boolean') return 'false';
         if (targetType === 'Map<String, Object>') { ctx.addImport('java.util.Map'); return '(Map<String, Object>) null'; }
         if (targetType === 'List<Object>') { ctx.addImport('java.util.List'); return '(List<Object>) null'; }
+        if (targetType === 'List<String>') { ctx.addImport('java.util.List'); return '(List<String>) null'; }
         return 'null';
     }
     if (targetType === 'Long') {
@@ -709,8 +734,11 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
             return 'new HashMap<String, Object>()';
         }
         const hasSpread = e.entries.some((ent) => ent.spread);
+        const useAnonMap = ctx.inConditionalExpr
+            || ctx.currentMethod?.name === 'describe'
+            || ctx.currentMethod?.name === 'describeData';
         if (!hasSpread) {
-            if (!ctx.inConditionalExpr) {
+            if (!useAnonMap) {
                 const tmp = ctx.freshTemp('_m');
                 ctx.emitPrelude(`Map<String, Object> ${tmp} = new HashMap<String, Object>();`);
                 for (const ent of e.entries) {
@@ -720,7 +748,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
                 }
                 return tmp;
             }
-            // Conditional expression fallback: anonymous HashMap initializer with qualified outer this.
+            // Anonymous HashMap initializer (also splits huge describe() bytecode across inner classes to avoid JVM 64KB limit).
             ctx.enterAnonClass();
             const puts: string[] = [];
             for (const ent of e.entries) {
@@ -814,7 +842,10 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         if (targetType === 'Client' || targetType === 'Precise' || targetType === 'io.github.ccxt.ws.WsOrderBook') {
             return `${targetStr}.${e.prop} = ${printExpr(ctx, e.value, printStmtList)}`;
         }
-        const valStr = printExpr(ctx, e.value, printStmtList);
+        const mapValType = extractMapValueType(targetType);
+        const valStr = mapValType && mapValType !== 'Object'
+            ? coerceExpr(ctx, e.value, mapValType, printStmtList)
+            : printExpr(ctx, e.value, printStmtList);
         const keyLit = escapeJavaString(e.prop);
         if (MAP_SUBTYPE_CLASSES.has(targetType) || targetType.startsWith('Map<')) {
             return `(${targetStr}).put(${keyLit}, ${valStr})`;
@@ -914,8 +945,11 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'dictSet': {
         const t = printExpr(ctx, e.target, printStmtList);
         const k = coerceMapKey(ctx, e.key, printStmtList);
-        const v = printExpr(ctx, e.value, printStmtList);
         const tt = exprJavaType(ctx, e.target);
+        const mapValType = extractMapValueType(tt);
+        const v = mapValType && mapValType !== 'Object'
+            ? coerceExpr(ctx, e.value, mapValType, printStmtList)
+            : printExpr(ctx, e.value, printStmtList);
         if (MAP_SUBTYPE_CLASSES.has(tt) || tt.startsWith('Map<')) {
             return `(${t}).put(${k}, ${v})`;
         }
@@ -1277,6 +1311,20 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
             const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
             return `new io.github.ccxt.exchanges.${capitalizeJava(restImp.exchangeId)}(${args.join(', ')})`;
         }
+        if (ctx.mod.metadata.referencedErrors.includes(e.className) && e.args.length >= 1) {
+            const msgArg = e.args[0];
+            const msgStr = printExpr(ctx, msgArg, printStmtList);
+            const msgType = exprJavaType(ctx, msgArg);
+            let firstArg: string;
+            if (msgType === 'String' || msgType === 'null') {
+                firstArg = msgStr;
+            } else {
+                const ref = ensureRepeatable(ctx, msgArg, msgType, msgStr, '_em');
+                firstArg = `((${ref}) == null ? null : String.valueOf(${ref}))`;
+            }
+            const restArgs = e.args.slice(1).map((a) => printExpr(ctx, a, printStmtList));
+            return `new ${e.className}(${[firstArg, ...restArgs].join(', ')})`;
+        }
         const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
         return `new ${e.className}(${args.join(', ')})`;
     }
@@ -1614,30 +1662,32 @@ function printTypeCheck(
     printStmtList?: PrintStmtListFn,
 ): string {
     const t = printExpr(ctx, target, printStmtList);
+    const tt = exprJavaType(ctx, target);
+    const objT = (tt === 'Object' || tt === 'null') ? `(${t})` : `((Object) (${t}))`;
     let expr: string;
     switch (check) {
     case 'isArray':
         ctx.addImport('java.util.List');
-        expr = `((${t}) instanceof List)`;
+        expr = `(${objT} instanceof List)`;
         break;
     case 'isString':
-        expr = `((${t}) instanceof String)`;
+        expr = `(${objT} instanceof String)`;
         break;
     case 'isNumber':
-        expr = `((${t}) instanceof Number)`;
+        expr = `(${objT} instanceof Number)`;
         break;
     case 'isBool':
-        expr = `((${t}) instanceof Boolean)`;
+        expr = `(${objT} instanceof Boolean)`;
         break;
     case 'isDict':
         ctx.addImport('java.util.Map');
-        expr = `((${t}) instanceof Map)`;
+        expr = `(${objT} instanceof Map)`;
         break;
     case 'isNull':
         expr = `((${t}) == null)`;
         break;
     case 'instanceOf':
-        expr = `((${t}) instanceof ${className ?? 'Object'})`;
+        expr = `(${objT} instanceof ${className ?? 'Object'})`;
         break;
     default:
         return assertNever(check, 'printTypeCheck');
@@ -1969,6 +2019,15 @@ function printMethodCall(
                 return `${self}.sum(${s0}, ${s1})`;
             }
         }
+        // this.safeTimestampN(obj, keys, ...defaultValue) takes List<Object> for keys (varargs defaultValue)
+        if (e.method === 'safeTimestampN' && e.args.length >= 2) {
+            const mapped: string[] = [
+                printExpr(ctx, e.args[0], printStmtList),
+                coerceExpr(ctx, e.args[1], 'List<Object>', printStmtList),
+                ...e.args.slice(2).map((a) => printExpr(ctx, a, printStmtList)),
+            ];
+            return `${self}.safeTimestampN(${mapped.join(', ')})`;
+        }
         // Own class method call: pad trailing defaults and coerce arguments to declared param types
         const own = ctx.ownMethods.get(e.method);
         if (own) {
@@ -1981,7 +2040,7 @@ function printMethodCall(
                     if (def) {
                         args.push(coerceExpr(ctx, def, own.paramTypes[i], printStmtList));
                     } else {
-                        args.push('null');
+                        args.push(typedNullFor(ctx, own.paramTypes[i]));
                     }
                 }
             }
@@ -2007,7 +2066,7 @@ function printMethodCall(
                 if (i < e.args.length) {
                     args.push(coerceExpr(ctx, e.args[i], pt === 'void' ? 'Object' : pt, printStmtList));
                 } else {
-                    args.push('null');
+                    args.push(typedNullFor(ctx, pt));
                 }
             }
             return `${self}.${e.method}(${args.join(', ')})`;
@@ -2038,7 +2097,9 @@ function printMethodCall(
     }
     if (e.method === 'reset') {
         const arg = e.args[0] ? printExpr(ctx, e.args[0], printStmtList) : 'null';
-        if (recvType === 'io.github.ccxt.ws.WsOrderBook') return `(${recv}).reset(${arg})`;
+        if (recvType === 'Client' || recvType === 'io.github.ccxt.ws.WsOrderBook' || recvType.startsWith('io.github.ccxt.ws.WsOrderBook.')) {
+            return `(${recv}).reset(${arg})`;
+        }
         return `((io.github.ccxt.ws.WsOrderBook) (${recv})).reset(${arg})`;
     }
     if (e.method === 'store' || e.method === 'storeArray') {
