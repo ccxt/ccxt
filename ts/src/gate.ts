@@ -3501,11 +3501,11 @@ export default class gate extends Exchange {
             }
             data = flatBalances;
         }
+        const listInfo: Dict = { 'info': data };
+        const infoValue = (dictInfo !== undefined) ? dictInfo : listInfo['info'];
         let result: Dict = {
-            'info': data,
+            'info': infoValue,
         };
-        const infoValue = (dictInfo !== undefined) ? dictInfo : result['info'];
-        result['info'] = infoValue;
         for (let i = 0; i < data.length; i++) {
             const entry: Dict = this.extend ({}, this.safeDict (data, i));
             if (isolated) {
