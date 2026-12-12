@@ -288,6 +288,7 @@ const GO_METHOD_RETURN_OVERRIDES: Record<string, string> = {
     setLeverage: 'map[string]any',
     fetchLeverageTiers: 'LeverageTiers',
     fetchOpenInterest: 'OpenInterest',
+    fetchPaymentMethods: '[]map[string]any',
     fetchConvertQuote: 'Conversion',
     createConvertTrade: 'Conversion',
     fetchConvertTradeHistory: '[]Conversion',
@@ -977,7 +978,7 @@ class GoEmitCtx {
             if (elem.kind === 'string') return '[]string';
             if (elem.kind === 'int') return '[]int64';
             if (elem.kind === 'float') return '[]float64';
-            if (elem.kind === 'dict') return '[]map[string]any';
+            if (elem.kind === 'dict') return '[]any';
             if (elem.kind === 'struct') {
                 if (structAsMap) return '[]any';
                 const conv = GO_STRUCT_CONVS[elem.name];
@@ -1393,8 +1394,11 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
                 return `${p}${conv.listToList}(${code})`;
             }
         }
+        if (srcU === '[]map[string]any') {
+            return `${p}MapSliceToList(${code})`;
+        }
         // Generic slice -> []any
-        if (srcU === '[]string' || srcU === '[]int64' || srcU === '[]float64' || srcU === '[]map[string]any') {
+        if (srcU === '[]string' || srcU === '[]int64' || srcU === '[]float64') {
             const tmp = ctx.nextTmp('anySlice');
             ctx.hoist(`${tmp} := make([]any, len(${code}))`);
             ctx.hoist(`for i, v := range ${code} {`);
@@ -1402,6 +1406,10 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
             ctx.hoist(`}`);
             return tmp;
         }
+    }
+    // []any / any -> []map[string]any
+    if (dstU === '[]map[string]any' && (srcU === '[]any' || srcU === 'any')) {
+        return `${p}MapSliceFromList(${code})`;
     }
     // map[string]Ticker <-> map[string]any
     if (dstU === 'map[string]Ticker' && (srcU === 'map[string]any' || srcU === 'any')) {
@@ -2227,6 +2235,11 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr): GoExprResult {
         const inner = emitExpr(ctx, expr.expr);
         const targetGo = ctx.irTypeToGo(expr.targetType, { structAsMap: true });
         if (!targetGo || targetGo === 'any' || targetGo === inner.goType) {
+            return inner;
+        }
+        // Preserve nullable scalar pointers through TS narrowing casts (e.g. `status as string` in SafeString)
+        // so nil values do not panic when passed to any-typed helpers; value sites still deref via coerceGoExpr.
+        if (isGoScalarPointer(inner.goType) && inner.goType.slice(1) === targetGo) {
             return inner;
         }
         return { code: coerceGoExpr(ctx, inner.code, inner.goType, targetGo), goType: targetGo };
@@ -3386,6 +3399,24 @@ function emitArgsForSig(ctx: GoEmitCtx, args: IRExpr[], sig: GoMethodSig): strin
     return out;
 }
 
+function unwrapStructOrSliceForAny(ctx: GoEmitCtx, r: GoExprResult): string {
+    const u = stripPkgPrefix(r.goType);
+    if (u.startsWith('[]') && u !== '[]any' && u !== '[]string' && u !== '[]int64' && u !== '[]float64' && u !== '[]byte') {
+        const elemU = u.slice(2);
+        for (const conv of Object.values(GO_STRUCT_CONVS)) {
+            if (conv.goType === elemU && conv.listToList) {
+                return `${ctx.pkgPrefix}${conv.listToList}(${r.code})`;
+            }
+        }
+    }
+    for (const conv of Object.values(GO_STRUCT_CONVS)) {
+        if (conv.goType === u && conv.toMap) {
+            return `${ctx.pkgPrefix}${conv.toMap}(${r.code})`;
+        }
+    }
+    return r.code;
+}
+
 function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string[] {
     const p = ctx.pkgPrefix;
     // Handle this.exceptions['exact'] / this.exceptions['broad'] for Throw*MatchedException
@@ -3602,30 +3633,40 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
             return [coerceGoExpr(ctx, res[0].code, res[0].goType, 'map[string]any'), ...res.slice(1).map((r) => r.code)];
         }
     }
-    // Safe*N methods expecting keys as []any
-    if (mName === 'safeIntegerN' || mName === 'safeFloatN' || mName === 'safeTimestampN' || mName === 'safeStringLowerN' || mName === 'safeStringUpperN' || mName === 'safeIntegerProductN' || mName === 'safeStringList') {
+    // Safe*N methods expecting keys as []any (emit []any{...} directly for array literals to avoid panic on []string)
+    if (mName === 'safeStringN' || mName === 'safeNumberN' || mName === 'safeValueN' || mName === 'safeListN' || mName === 'safeDictN' || mName === 'safeBoolN'
+        || mName === 'safeIntegerN' || mName === 'safeFloatN' || mName === 'safeTimestampN' || mName === 'safeStringLowerN' || mName === 'safeStringUpperN' || mName === 'safeIntegerProductN' || mName === 'safeStringList') {
         const out: string[] = [];
-        if (res.length > 0) out.push(res[0].code);
-        if (res.length > 1) out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, '[]any'));
+        if (res.length > 0) out.push(unwrapStructOrSliceForAny(ctx, res[0]));
+        if (args.length > 1 && args[1].kind === 'arrayLit' && !args[1].elements.some((el) => el.spread)) {
+            const parts = args[1].elements.map((el) => emitExpr(ctx, el.expr).code);
+            out.push(`[]any{${parts.join(', ')}}`);
+        } else if (res.length > 1) {
+            out.push(coerceGoExpr(ctx, res[1].code, res[1].goType, '[]any'));
+        }
         for (let i = 2; i < res.length; i++) {
             if (mName === 'safeFloatN') out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'float64'));
+            else if (mName === 'safeBoolN') out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'bool'));
             else if (mName === 'safeTimestampN' || (mName === 'safeIntegerProductN' && i >= 3)) out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'int64'));
             else if (mName === 'safeStringLowerN' || mName === 'safeStringUpperN') out.push(coerceGoExpr(ctx, res[i].code, res[i].goType, 'string'));
             else out.push(res[i].code);
         }
         return out;
     }
-    // SafeFloat / SafeFloat2 / SafeTimestamp2 / SafeIntegerProduct2 / SafeBoolN typed variadic default
-    if (mName === 'safeFloat' || mName === 'safeFloat2') {
-        const defIdx = mName === 'safeFloat' ? 2 : 3;
-        return res.map((r, i) => (i >= defIdx ? coerceGoExpr(ctx, r.code, r.goType, 'float64') : r.code));
-    }
-    if (mName === 'safeTimestamp2' || mName === 'safeIntegerProduct2') {
-        const defIdx = mName === 'safeTimestamp2' ? 3 : 4;
-        return res.map((r, i) => (i >= defIdx ? coerceGoExpr(ctx, r.code, r.goType, 'int64') : r.code));
-    }
-    if (mName === 'safeBoolN') {
-        return res.map((r, i) => (i >= 2 ? coerceGoExpr(ctx, r.code, r.goType, 'bool') : r.code));
+    // Safe* single/2-key methods and dynamic collection helpers: unwrap typed Go structs or struct slices
+    if (mName.startsWith('safe') || mName === 'filterBy' || mName === 'filterByArray' || mName === 'filterByArrayPositions' || mName === 'sortBy' || mName === 'sortBy2' || mName === 'groupBy' || mName === 'indexBy' || mName === 'toArray') {
+        if (res.length > 0) {
+            const arg0 = unwrapStructOrSliceForAny(ctx, res[0]);
+            if (mName === 'safeFloat' || mName === 'safeFloat2') {
+                const defIdx = mName === 'safeFloat' ? 2 : 3;
+                return [arg0, ...res.slice(1).map((r, idx) => (idx + 1 >= defIdx ? coerceGoExpr(ctx, r.code, r.goType, 'float64') : r.code))];
+            }
+            if (mName === 'safeTimestamp2' || mName === 'safeIntegerProduct2') {
+                const defIdx = mName === 'safeTimestamp2' ? 3 : 4;
+                return [arg0, ...res.slice(1).map((r, idx) => (idx + 1 >= defIdx ? coerceGoExpr(ctx, r.code, r.goType, 'int64') : r.code))];
+            }
+            return [arg0, ...res.slice(1).map((r) => r.code)];
+        }
     }
     if (mName === 'decimalToPrecision') {
         return res.map((r, i) => {
@@ -3908,6 +3949,37 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         // Multi-return Go tuple call (e.g. HandleMarketTypeAndParams, CreateOrderRequest, etc.)
         if (initRes.goType.startsWith('tuple:')) {
             const elemTypes = initRes.goType.slice('tuple:'.length).split(',');
+            const allAlreadyDeclared = !stmt.isConst && stmt.targets.every((t) => !t || ctx.lookupVarType(t.name) !== undefined);
+            if (allAlreadyDeclared) {
+                const lhsNames: string[] = [];
+                const postAssign: string[] = [];
+                for (let i = 0; i < stmt.targets.length; i++) {
+                    const t = stmt.targets[i];
+                    if (!t) {
+                        lhsNames.push('_');
+                        continue;
+                    }
+                    const goName = safeGoName(t.name);
+                    const existingType = ctx.lookupVarType(t.name)!;
+                    const elemType = elemTypes[i] ?? 'any';
+                    if (existingType === elemType || existingType === 'any') {
+                        lhsNames.push(goName);
+                    } else {
+                        const tmp = ctx.nextTmp('dt');
+                        lhsNames.push(tmp);
+                        const coerced = coerceGoExpr(ctx, tmp, elemType, existingType);
+                        postAssign.push(...ctx.drainPending(indent));
+                        postAssign.push(`${indent}${goName} = ${coerced}`);
+                    }
+                }
+                for (let i = stmt.targets.length; i < elemTypes.length; i++) {
+                    lhsNames.push('_');
+                }
+                const needsDecl = postAssign.length > 0;
+                out.push(`${indent}${lhsNames.join(', ')} ${needsDecl ? ':=' : '='} ${initRes.code}${trailSuffix}`);
+                out.push(...postAssign);
+                return out;
+            }
             const lhsNames: string[] = [];
             let hasNew = false;
             const postDecl: string[] = [];
@@ -3943,19 +4015,27 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             return t;
         })();
         const srcElemType = initRes.goType.startsWith('[]') ? initRes.goType.slice(2) : 'any';
+        const allSliceAlreadyDeclared = !stmt.isConst && stmt.targets.every((t) => !t || ctx.lookupVarType(t.name) !== undefined);
         for (let i = 0; i < stmt.targets.length; i++) {
             const t = stmt.targets[i];
             if (!t) continue;
             const goName = safeGoName(t.name);
-            let dstType = ctx.irTypeToGo(t.type, { structAsMap: true });
-            if (!dstType || dstType === 'any') {
-                dstType = srcElemType;
+            if (allSliceAlreadyDeclared) {
+                const existingType = ctx.lookupVarType(t.name)!;
+                const valCode = coerceGoExpr(ctx, `${tmpArr}[${i}]`, srcElemType, existingType);
+                out.push(...ctx.drainPending(indent));
+                out.push(`${indent}${goName} = ${valCode}`);
+            } else {
+                let dstType = ctx.irTypeToGo(t.type, { structAsMap: true });
+                if (!dstType || dstType === 'any') {
+                    dstType = srcElemType;
+                }
+                const valCode = coerceGoExpr(ctx, `${tmpArr}[${i}]`, srcElemType, dstType);
+                out.push(...ctx.drainPending(indent));
+                ctx.declareVar(t.name, dstType);
+                out.push(`${indent}var ${goName} ${dstType} = ${valCode}`);
+                out.push(`${indent}_ = ${goName}`);
             }
-            const valCode = coerceGoExpr(ctx, `${tmpArr}[${i}]`, srcElemType, dstType);
-            out.push(...ctx.drainPending(indent));
-            ctx.declareVar(t.name, dstType);
-            out.push(`${indent}var ${goName} ${dstType} = ${valCode}`);
-            out.push(`${indent}_ = ${goName}`);
         }
         return out;
     }
