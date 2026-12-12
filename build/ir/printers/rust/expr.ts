@@ -975,7 +975,7 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
                 : typed(`(${target.code}).${cf.rustField}.clone()`, cf.ty);
         }
     }
-    return typed(`crate::value::KeyRead::key_read(${toKeyReadArg(target)}, ${escapeRustString(expr.prop)})`, 'Value');
+    return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(expr.prop)})`, 'Value');
 }
 
 function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExpr): TypedExpr {
@@ -1042,7 +1042,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
                 ? typed(`(${target.code}).${mf.rustField}`, mf.ty)
                 : typed(`(${target.code}).${mf.rustField}.clone()`, mf.ty);
         }
-        return typed(`crate::value::KeyRead::key_read(&(${target.code}), ${escapeRustString(keyExpr.value)})`, 'Value');
+        return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
     }
     if ((target.ty === 'OptMarket' || target.ty === 'OptMarketRef') && keyExpr.kind === 'strLit') {
         const mf = MARKET_FIELDS[keyExpr.value];
@@ -1055,7 +1055,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
             const acc = isCopyTy(mf.ty) ? `__m.${mf.rustField}` : `__m.${mf.rustField}.clone()`;
             return typed(`(if let Some(__m) = (${target.code}).as_ref() { Some(${acc}) } else { None })`, optTy);
         }
-        return typed(`crate::value::KeyRead::key_read(&(${target.code}), ${escapeRustString(keyExpr.value)})`, 'Value');
+        return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
     }
     // Currency struct field direct access
     if ((target.ty === 'Currency' || target.ty === 'CurrencyRef') && keyExpr.kind === 'strLit') {
@@ -1065,7 +1065,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
                 ? typed(`(${target.code}).${cf.rustField}`, cf.ty)
                 : typed(`(${target.code}).${cf.rustField}.clone()`, cf.ty);
         }
-        return typed(`crate::value::KeyRead::key_read(&(${target.code}), ${escapeRustString(keyExpr.value)})`, 'Value');
+        return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
     }
     if ((target.ty === 'OptCurrency' || target.ty === 'OptCurrencyRef') && keyExpr.kind === 'strLit') {
         const cf = CURRENCY_FIELDS[keyExpr.value];
@@ -1073,7 +1073,7 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
             const acc = isCopyTy(cf.ty) ? `__c.${cf.rustField}` : `__c.${cf.rustField}.clone()`;
             return typed(`(if let Some(__c) = (${target.code}).as_ref() { ${acc} } else { None })`, makeOpt(cf.ty));
         }
-        return typed(`crate::value::KeyRead::key_read(&(${target.code}), ${escapeRustString(keyExpr.value)})`, 'Value');
+        return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
     }
     // Cache indexing
     if (target.ty === 'Cache' || target.ty === 'OptCache') {
@@ -1087,13 +1087,13 @@ function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExp
         if (target.ty === 'Dict' || target.ty === 'IndexMap') {
             return typed(`(${target.code}).get(${escapeRustString(keyExpr.value)}).cloned().unwrap_or(Value::Null)`, 'Value');
         }
-        return typed(`crate::value::KeyRead::key_read(${toKeyReadArg(target)}, ${escapeRustString(keyExpr.value)})`, 'Value');
+        return typed(`crate::value::KeyRead::key_read(&(${toKeyReadArg(target)}), ${escapeRustString(keyExpr.value)})`, 'Value');
     }
     const k = printExpr(ctx, keyExpr);
     if (target.ty === 'Dict' || target.ty === 'IndexMap') {
         return typed(`(${target.code}).get(${toStrArg(k)}).cloned().unwrap_or(Value::Null)`, 'Value');
     }
-    return typed(`crate::value::KeyRead::read(${toKeyReadArg(target)}, &(${coerce(k, 'Value')}))`, 'Value');
+    return typed(`crate::value::KeyRead::read(&(${toKeyReadArg(target)}), &(${coerce(k, 'Value')}))`, 'Value');
 }
 
 function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IRExpr): TypedExpr {
@@ -1118,7 +1118,7 @@ function printArrGet(ctx: RustMethodContext, targetExpr: IRExpr, indexExpr: IREx
         const i = coerce(idx, 'i64');
         return typed(`{ let __i = ${i}; if __i >= 0 { (${target.code}).0.get(__i as usize).cloned().unwrap_or(Value::Null) } else { Value::Null } }`, 'Value');
     }
-    return typed(`crate::value::KeyRead::read(${toKeyReadArg(target)}, &(${coerce(idx, 'Value')}))`, 'Value');
+    return typed(`crate::value::KeyRead::read(&(${toKeyReadArg(target)}), &(${coerce(idx, 'Value')}))`, 'Value');
 }
 
 // ---------------------------------------------------------------------------

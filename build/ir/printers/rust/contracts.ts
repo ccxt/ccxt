@@ -1,7 +1,7 @@
 // Exact Rust runtime contracts from rust/ccxt-common/src/{exchange,exchange_stubs,exchange_generated,types}.rs.
 
 import { isNullableType, unwrapNullable, type IRMethod, type IRParam, type IRType } from '../../types.js';
-import { irTypeToRustTy, rustIdent, rustMethodIdent, rustTyToSyntax, type RustTy } from './types.js';
+import { coerce, irTypeToRustTy, rustIdent, rustMethodIdent, rustTyToSyntax, typed, type RustTy } from './types.js';
 
 // ---------------------------------------------------------------------------
 // Typed unified methods & Rust Result<T> return mapping
@@ -479,38 +479,15 @@ export interface DerivedSlotSpec {
     wrapReturn: (call: string, retTy: RustTy) => string;
 }
 
-const wrapOptDict = (call: string, retTy: RustTy): string => {
-    if (retTy === 'Dict') return `Some(${call})`;
-    if (retTy === 'OptDict') return call;
-    return `if let Value::Dict(__d) = ${call} { Some(__d) } else { None }`;
-};
+const wrapOptDict = (call: string, retTy: RustTy): string => coerce(typed(call, retTy), 'OptDict');
 
-const wrapOptList = (call: string, retTy: RustTy): string => {
-    if (retTy === 'List') return `Some(${call})`;
-    if (retTy === 'OptList') return call;
-    return `if let Value::Arr(__a) = ${call} { Some(__a) } else { None }`;
-};
+const wrapOptList = (call: string, retTy: RustTy): string => coerce(typed(call, retTy), 'OptList');
 
-const wrapVal = (call: string, retTy: RustTy): string => {
-    if (retTy === 'Value') return call;
-    if (retTy === 'Dict') return `Value::Dict(${call})`;
-    if (retTy === 'OptDict') return `if let Some(__d) = ${call} { Value::Dict(__d) } else { Value::Null }`;
-    if (retTy === 'List') return `Value::Arr(${call})`;
-    if (retTy === 'OptList') return `if let Some(__a) = ${call} { Value::Arr(__a) } else { Value::Null }`;
-    return `Value::from(${call})`;
-};
+const wrapVal = (call: string, retTy: RustTy): string => coerce(typed(call, retTy), 'Value');
 
-const wrapOptI64 = (call: string, retTy: RustTy): string => {
-    if (retTy === 'i64') return `Some(${call})`;
-    if (retTy === 'OptI64') return call;
-    return `(${call}).as_i64()`;
-};
+const wrapOptI64 = (call: string, retTy: RustTy): string => coerce(typed(call, retTy), 'OptI64');
 
-const wrapOptBool = (call: string, retTy: RustTy): string => {
-    if (retTy === 'bool') return `Some(${call})`;
-    if (retTy === 'OptBool') return call;
-    return `(${call}).as_bool()`;
-};
+const wrapOptBool = (call: string, retTy: RustTy): string => coerce(typed(call, retTy), 'OptBool');
 
 const hashMapToDict = (n: string): string => `std::sync::Arc::new((${n}).clone())`;
 const optHashMapToOptDict = (n: string): string => `(if let Some(__h) = ${n} { Some(std::sync::Arc::new(__h.clone())) } else { None })`;
