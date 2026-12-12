@@ -309,6 +309,9 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
         };
     }
     if (raw === 'Str' || raw === 'string' || raw === 'OrderType' || raw === 'OrderSide' || inner.kind === 'string' || p.name === 'timeframe') {
+        // Dynamic callers can supply numeric IDs. Borrow strings and retain
+        // the decimal text of numbers for the duration of the awaited call.
+        const fromText = (idx: number) => `args.get(${idx}).and_then(crate::Value::as_text).as_deref()`;
         // Note: if parameter has a non-null string default (e.g. timeframe: string = '1m'),
         // Rust unified signature takes Option<&str>, and body binds owned String with default!
         if (nullable) {
@@ -319,7 +322,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
                     rustSigType: 'Option<&str>',
                     bodyTy: 'String',
                     prologueBind: `let mut ${rustName}: String = ${rustName}.unwrap_or(${defLit}).to_string();`,
-                    fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_str)`,
+                    fromDynArg: fromText,
                 };
             }
             return {
@@ -327,7 +330,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
                 rustSigType: 'Option<&str>',
                 bodyTy: 'OptString',
                 prologueBind: `let mut ${rustName}: Option<String> = ${rustName}.map(str::to_owned);`,
-                fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_str)`,
+                fromDynArg: fromText,
             };
         }
         return {
@@ -335,7 +338,7 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
             rustSigType: '&str',
             bodyTy: 'String',
             prologueBind: `let mut ${rustName}: String = ${rustName}.to_string();`,
-            fromDynArg: (idx) => `args.get(${idx}).and_then(crate::Value::as_str).unwrap_or("")`,
+            fromDynArg: (idx) => `${fromText(idx)}.unwrap_or_default()`,
         };
     }
     return {
@@ -361,7 +364,12 @@ export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; 
     if (snake === 'handle_delta') {
         return { paramTys: ['SideRef', 'Value'], retTy: 'Void' };
     }
-    const paramTys: RustTy[] = params.map((p) => {
+    const paramTys: RustTy[] = params.map((p, index) => {
+        // Unlike unified options, the transport's fourth argument is the raw
+        // endpoint payload. Batch endpoints supply an array despite TS's Dict.
+        if (index === 3 && (snake === 'sign' || snake === 'request' || snake === 'fetch2')) {
+            return 'Value';
+        }
         const pt = unwrapNullable(p.type);
         if ((pt.kind === 'class' && pt.name === 'Client') || (isWs && p.name === 'client')) {
             return 'ClientHandle';
@@ -465,6 +473,7 @@ export const EXCHANGE_FIELDS: Record<string, { rustField: string; kind: Exchange
     newUpdates: { rustField: 'newUpdates', kind: 'value' },
     options: { rustField: 'options', kind: 'dict' },
     urls: { rustField: 'urls', kind: 'dict' },
+    headers: { rustField: 'headers', kind: 'value' },
     exceptions: { rustField: 'exceptions', kind: 'value' },
     markets: { rustField: 'markets', kind: 'opt_dict' },
     markets_by_id: { rustField: 'markets_by_id', kind: 'opt_dict' },
@@ -962,7 +971,7 @@ export const DERIVED_EXCHANGE_SLOTS: Record<string, DerivedSlotSpec> = {
             { code: 'path', ty: 'StrRef' },
             { code: 'optional_args.get(0).cloned().unwrap_or(Value::Str("public".into()))', ty: 'Value' },
             { code: 'optional_args.get(1).and_then(Value::as_str).unwrap_or("GET").to_string()', ty: 'String' },
-            { code: 'if let Some(Value::Dict(__d)) = optional_args.get(2) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() }', ty: 'Dict' },
+            { code: 'if let Some(params) = optional_args.get(2) { params.clone() } else { Value::Dict(Default::default()) }', ty: 'Value' },
             { code: 'optional_args.get(3).cloned().unwrap_or(Value::Null)', ty: 'Value' },
             { code: 'optional_args.get(4).cloned().unwrap_or(Value::Null)', ty: 'Value' },
         ],

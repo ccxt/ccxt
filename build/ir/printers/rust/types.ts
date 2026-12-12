@@ -306,6 +306,9 @@ export function irTypeToRustTy(t: IRType, rawTypeName?: string): RustTy {
     if (raw === 'Currency') return 'OptCurrency';
     if (raw === 'Client') return 'ClientHandle';
     if (raw === 'OrderBookSide') return 'Side';
+    // A REST snapshot is plain data, not a live WS book handle.
+    if (raw === 'OrderBook' || raw === 'PredictionOrderBook') return 'Dict';
+    if (raw === 'WsOrderBook') return 'OptBook';
     if (raw === 'Int') return 'OptI64';
     if (raw === 'Num') return 'OptF64';
     if (raw === 'Str') return 'OptString';
@@ -555,19 +558,21 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         }
     }
 
+    // Narrow a dynamic payload only at a typed container boundary. The
+    // existing EndpointBody implementations move the Arc without copying it.
     // ---- Coerce -> Dict / OptDict / IndexMap ----
     if (target === 'Dict') {
         switch (ty) {
         case 'OptDict': return `(${c}).unwrap_or_default()`;
         case 'IndexMap': return `std::sync::Arc::new(${c})`;
-        default: return `(if let Value::Dict(__d) = ${coerce(expr, 'Value')} { __d } else { crate::value::Dict::default() })`;
+        default: return `${coerce(expr, 'OptDict')}.unwrap_or_default()`;
         }
     }
     if (target === 'OptDict') {
         switch (ty) {
         case 'Dict': return `Some(${c})`;
         case 'IndexMap': return `Some(std::sync::Arc::new(${c}))`;
-        default: return `(if let Value::Dict(__d) = ${coerce(expr, 'Value')} { Some(__d) } else { None })`;
+        default: return `<crate::value::Dict as crate::value::EndpointBody>::from_body(${coerce(expr, 'Value')})`;
         }
     }
     if (target === 'IndexMap') {
@@ -587,7 +592,7 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'OptVecString': return `std::sync::Arc::new((${c}).unwrap_or_default().into_iter().map(Value::from).collect::<Vec<Value>>())`;
         case 'Bytes': return `(${c}).0`;
         case 'OptBytes': return `(if let Some(__b) = ${c} { __b.0 } else { crate::value::List::default() })`;
-        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value')} { __a } else { crate::value::List::default() })`;
+        default: return `${coerce(expr, 'OptList')}.unwrap_or_default()`;
         }
     }
     if (target === 'OptList') {
@@ -598,7 +603,7 @@ export function coerce(expr: TypedExpr, target: RustTy): string {
         case 'OptVecString': return `(if let Some(__v) = ${c} { Some(std::sync::Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None })`;
         case 'Bytes': return `Some((${c}).0)`;
         case 'OptBytes': return `(if let Some(__b) = ${c} { Some(__b.0) } else { None })`;
-        default: return `(if let Value::Arr(__a) = ${coerce(expr, 'Value')} { Some(__a) } else { None })`;
+        default: return `<crate::value::List as crate::value::EndpointBody>::from_body(${coerce(expr, 'Value')})`;
         }
     }
     if (target === 'VecValue') {

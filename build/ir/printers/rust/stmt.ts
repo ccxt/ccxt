@@ -162,6 +162,40 @@ function inferCallLocal(ctx: RustMethodContext, decl: VarDecl): RustTy {
     return onlyBool && compared ? 'OptBool' : 'Value';
 }
 
+// Reconcile writes with the initializer. TS permits batch requests to replace
+// a map with a list, and some numeric API fields must remain decimal strings.
+function reconcileWrites(ctx: RustMethodContext, stmt: VarDecl, initial: RustTy): RustTy {
+    if (stmt.isConst || !stmt.isMutated) return initial;
+    const scalar = (ty: RustTy) => unwrapOptionalTy(ty) === 'String' || ty === 'StrRef' ? 'string'
+        : ['i64', 'f64'].includes(unwrapOptionalTy(ty)) ? 'number' : unwrapOptionalTy(ty);
+    const start = scalar(initial);
+    if (!['string', 'number', 'Dict', 'List'].includes(start)) return initial;
+    const transport = ['sign', 'request', 'fetch2'].includes(ctx.method.name);
+    let result = initial;
+    everyNode(ctx.method.body, node => {
+        if (node.kind !== 'assign' && node.kind !== 'compoundAssign') return true;
+        if (node.target.kind !== 'varRef' || node.target.name !== stmt.name) return true;
+        const rhs = node.value;
+        if (isNullLit(rhs)) return true;
+        const ty = rhs.kind === 'varRef' ? lookupVarTy(ctx, rhs.name)
+            : rhs.kind === 'methodCall' && rhs.method === 'sum' && rhs.args.some(arg =>
+                unwrapNullable(arg.type).kind === 'float' || (arg.kind === 'methodCall' && arg.method.startsWith('safeNumber'))) ? 'f64'
+            : rhs.kind === 'arrayLit' || rhs.kind === 'arrSlice' ? 'List'
+            : rhs.kind === 'dictLit' ? 'Dict' : irTypeToRustTy(rhs.type);
+        const shape = scalar(ty);
+        if (start === 'number' && unwrapOptionalTy(ty) === 'f64' && stmt.rawTypeName !== 'int' && stmt.rawTypeName !== 'Int') {
+            result = isOptionalTy(result) ? 'OptF64' : 'f64';
+        }
+        if (node.kind === 'assign' && ((shape !== start && ['string', 'number', 'Dict', 'List'].includes(shape))
+            || (transport && rhs.kind === 'varRef' && ty === 'Value' && start === 'Dict'))) {
+            result = 'Value';
+            return false;
+        }
+        return true;
+    });
+    return result;
+}
+
 function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: TypedExpr | null): RustTy {
     if (stmt.init?.kind === 'newExpr' && stmt.init.className === 'Precise') return 'Precise';
     if (initExpr?.ty === 'ClientHandle' || initExpr?.ty === 'ClientHandleRef') return 'ClientHandle';
@@ -178,6 +212,13 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
     const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
+    if (declTy === 'OptBook' && initExpr?.ty === 'Dict') return 'Dict';
+    if (stmt.init?.kind === 'methodCall') {
+        // parseToNumeric intentionally returns integer or float according to
+        // the input spelling. Retain that distinction on the wire.
+        if (stmt.init.method === 'parseToNumeric') return 'Value';
+        if (stmt.init.method === 'omit' && initExpr?.ty === 'Value') return 'Value';
+    }
     if (declTy === 'Value') {
         if (!initExpr && stmt.isMutated) return inferNullLocal(ctx, stmt);
         if (initExpr?.ty === 'Value' && !stmt.isMutated) return inferCallLocal(ctx, stmt);
@@ -263,7 +304,7 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
     case 'varDecl': {
         const rn = rustIdent(stmt.name);
         const initExpr = stmt.init && !isNullLit(stmt.init) ? printExpr(ctx, stmt.init) : null;
-        const ty = resolveVarDeclTy(ctx, stmt, initExpr);
+        const ty = reconcileWrites(ctx, stmt, resolveVarDeclTy(ctx, stmt, initExpr));
         ctx.vars.set(stmt.name, ty);
         const rhs = initExpr ? coerce(initExpr, ty) : defaultInitForTy(ty);
         const mutKw = (stmt.isMutated || !isCopyTy(ty)) ? 'mut ' : '';
@@ -455,9 +496,12 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         lines.push(`${pad}    let mut ${v}: i64 = ${start};`);
         lines.push(`${pad}    let ${endTmp}: i64 = ${end};`);
         lines.push(`${pad}    let ${stepTmp}: i64 = ${step};`);
-        lines.push(`${pad}    while ${v} ${cmp} ${endTmp} {`);
+        // Update in the condition so that both fall-through and continue
+        // advance the counter; a break still skips the update.
+        const first = freshTmp(ctx, '__first');
+        lines.push(`${pad}    let mut ${first} = true;`);
+        lines.push(`${pad}    while { if !${first} { ${v} ${stepOp} ${stepTmp}; } ${first} = false; ${v} ${cmp} ${endTmp} } {`);
         printStmts(ctx, lines, stmt.body, level + 2);
-        lines.push(`${pad}        ${v} ${stepOp} ${stepTmp};`);
         lines.push(`${pad}    }`);
         lines.push(`${pad}}`);
         if (prevTy !== undefined) ctx.vars.set(stmt.varName, prevTy); else ctx.vars.delete(stmt.varName);

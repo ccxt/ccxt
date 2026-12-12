@@ -1375,6 +1375,11 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         if (args.length < 2) return typed(args[0] ? coerce(args[0], 'Dict') : 'crate::value::Dict::default()', 'Dict');
         const src = toOmitSourceArg(args[0]);
         const rest = args.slice(2).map((x) => coerce(x, 'Value')).join(', ');
+        // Transport-layer parameters may contain a bare batch. The regular
+        // omit preserves non-dictionary bodies, whereas omit_t narrows them.
+        if (args[0].ty === 'Value' && ['sign', 'request', 'fetch2'].includes(ctx.method.name)) {
+            return typed(`self.omit(${src}, ${coerce(args[1], 'Value')}, &[${rest}])`, 'Value');
+        }
         if (rawIrArgs[1].kind === 'strLit') {
             return typed(`self.omit_t(${src}, &[${escapeRustString(rawIrArgs[1].value)}], &[${rest}])`, 'Dict');
         }
@@ -2106,7 +2111,8 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
     }
 
     // 5. Known ExchangeBase / ExchangeRuntime / ExchangeStubs method
-    const spec: BaseCallSpec | undefined = BASE_CALL_SPECS[m];
+    const spec: BaseCallSpec | undefined = m === 'hash' && expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary'
+        ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : BASE_CALL_SPECS[m];
     if (spec) {
         const rustFn = spec.rustName ?? snake;
         const bindings: string[] = [];
@@ -2226,6 +2232,9 @@ function printFuncCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'fu
         const bindings: string[] = [];
         const a0 = convertTypedArgToBaseArg(args[0], 'into_val', 0, bindings);
         const a1 = convertTypedArgToBaseArg(args[1], 'str', 1, bindings);
+        if (expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary') {
+            return typed(`{ ${bindings.join(' ')} self.hash_binary(${a0}, ${a1}) }`, 'Bytes');
+        }
         const rest = args.slice(2).map((x) => coerce(x, 'Value')).join(', ');
         return typed(`{ ${bindings.join(' ')} self.hash(${a0}, ${a1}, &[${rest}]) }`, 'String');
     }
