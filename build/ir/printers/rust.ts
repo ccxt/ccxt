@@ -26,7 +26,7 @@ import {
 } from './rust/contracts.js';
 import type { RustMethodContext } from './rust/context.js';
 import { isNullLit, printExpr } from './rust/expr.js';
-import { printStmts } from './rust/stmt.js';
+import { printStmts, readsIndexedRow } from './rust/stmt.js';
 import {
     coerce,
     isOptionalTy,
@@ -44,18 +44,23 @@ export { escapeRustString, rustIdent, rustMethodIdent, rustSnakeCase, rustTypeNa
 // Call-graph pass to determine `&self` vs `&mut self` for own methods
 // ---------------------------------------------------------------------------
 
-function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean }): void {
+function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasMutBase: boolean; hasApi: boolean; writesOptions: boolean }, parentId: string): void {
     const walkExpr = (e: IRExpr | undefined): void => {
         if (!e) return;
         if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
             if (e.isImplicitApi) {
                 out.hasMutBase = true;
+                out.hasApi = true;
             } else {
                 out.own.add(e.method);
-                if (BASE_MUT_SELF_METHODS.has(e.method) || TYPED_UNIFIED_METHODS.has(e.method)) {
+                if (e.method === 'watch' || e.method === 'watchMultiple') out.hasApi = true;
+                if (BASE_MUT_SELF_METHODS.has(e.method) || TYPED_UNIFIED_METHODS.has(e.method) || (parentId && e.calleeSig?.declaringClass === parentId)) {
                     out.hasMutBase = true;
                 }
             }
+        }
+        if (e.kind === 'dictSet' && e.target.kind === 'propGet' && e.target.target.kind === 'thisRef' && e.target.prop === 'options') {
+            out.writesOptions = true;
         }
         if (e.kind === 'superCall' && BASE_MUT_SELF_METHODS.has(e.method)) {
             out.hasMutBase = true;
@@ -90,7 +95,13 @@ function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasM
         case 'tryStmt': s.tryBody.forEach(walkStmt); s.catchBody?.forEach(walkStmt); s.finallyBody?.forEach(walkStmt); break;
         case 'varDecl': walkExpr(s.init); break;
         case 'arrayDestructure': case 'objectDestructure': walkExpr(s.init); break;
-        case 'assign': case 'compoundAssign': walkExpr(s.target); walkExpr(s.value); break;
+        case 'assign': case 'compoundAssign': {
+            const t = s.target;
+            if (t.kind === 'dictGet' && t.target.kind === 'propGet' && t.target.target.kind === 'thisRef' && t.target.prop === 'options') {
+                out.writesOptions = true;
+            }
+            walkExpr(t); walkExpr(s.value); break;
+        }
         case 'returnStmt': walkExpr(s.value); break;
         case 'throwStmt': walkExpr(s.expr); break;
         case 'exprStmt': walkExpr(s.expr); break;
@@ -107,6 +118,7 @@ function defaultReturnForTy(ty: RustTy): string {
     case 'Dict': return 'crate::value::Dict::default()';
     case 'List': return 'crate::value::List::default()';
     case 'String': return 'String::new()';
+    case 'Currency': case 'Market': return `${rustTyToSyntax(ty)}::default()`;
     case 'i64': return '0i64';
     case 'f64': return '0.0f64';
     case 'bool': return 'false';
@@ -125,44 +137,50 @@ export class RustPrinter implements IRPrinter {
     private indentUnit = '    ';
     private cls!: IRClass;
     private isWs = false;
+    private isPrediction = false;
+    private parentIsWs = false;
     private structName = '';
     private parentExchangeId = '';
-    private parentStructName = '';
+    private restExchangeImports = new Map<string, string>();
     private ownMethods = new Map<string, IRMethod>();
     private ownMethodSigs = new Map<string, NonUnifiedMethodSig>();
     private mutatingMethods = new Set<string>();
+    private localOptions = new Set<string>();
+    private recursiveCalls = new Map<string, Set<string>>();
 
     printModule(mod: IRModule, opts?: IRPrintOptions): string {
         this.indentUnit = opts?.indentUnit ?? '    ';
         this.isWs = mod.isWs;
         const cls = mod.classes[0];
         if (!cls) return '';
-        this.cls = cls;
+        this.cls = { ...cls, methods: [...cls.methods] };
         this.structName = rustTypeName(cls.name);
 
-        let parentId = '';
-        if (cls.superClass && cls.superClass !== 'Exchange' && cls.superClass !== 'BaseExchange') {
-            const imp = mod.imports.find((im) => im.defaultImport === cls.superClass);
-            if (imp && imp.moduleSpecifier) {
-                const m = imp.moduleSpecifier.match(/\/([a-zA-Z0-9_]+)\.(?:js|ts)$/);;
-                parentId = m ? m[1] : cls.superClass.replace(/Rest$/, '');
-            } else {
-                parentId = cls.superClass.replace(/Rest$/, '');
-            }
-        }
-        this.parentExchangeId = parentId;
-        this.parentStructName = this.parentExchangeId ? rustTypeName(this.parentExchangeId) : '';
+        // Abstract modules are named after the child, not its parent. Only
+        // a direct Pro -> REST import can identify the parent by file name.
+        const meta = mod.metadata;
+        const superClass = cls.superClass ?? meta.superClass ?? '';
+        const directRest = this.isWs && meta.superClassModule?.match(/^\.\.\/([a-z0-9_]+)\.[jt]s$/);
+        this.isPrediction = mod.isPrediction;
+        this.parentIsWs = this.isWs && !directRest && !superClass.endsWith('Rest');
+        this.parentExchangeId = this.isPrediction || meta.superClassIsExchangeBase
+            ? '' : directRest ? directRest[1] : superClass.replace(/Rest$/, '');
+        this.restExchangeImports = new Map(meta.restExchangeImports.map(({ localName, exchangeId }) =>
+            [localName, `crate::exchanges::${exchangeId}::${rustTypeName(exchangeId)}`]));
 
         this.ownMethods = new Map();
         this.ownMethodSigs = new Map();
         for (const m of cls.methods) {
             this.ownMethods.set(m.name, m);
-            this.ownMethodSigs.set(
-                m.name,
-                deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs),
-            );
+            const sig = deriveNonUnifiedSig(m.params, m.returnType, m.rawReturnTypeName, m.name, this.isWs || this.isPrediction);
+            // Some venues declare a dictionary but parse positional rows. Keep
+            // the virtual slot's input intact until the parser reads the row.
+            if (m.name === 'parseMarket' && sig.paramTys[0] === 'Dict' && readsIndexedRow(m.body, m.params[0].name)) {
+                sig.paramTys[0] = 'Value';
+            }
+            this.ownMethodSigs.set(m.name, sig);
         }
-        this.mutatingMethods = this.computeMutatingMethods(cls);
+        this.mutatingMethods = this.computeMutatingMethods(this.cls);
 
         const lines: string[] = [];
         if (opts?.includeHeader ?? true) {
@@ -176,16 +194,27 @@ export class RustPrinter implements IRPrinter {
         lines.push('use crate::exchange_generated::ExchangeBase;');
         lines.push('use crate::exchange::ExchangeRuntime;');
         lines.push('use crate::exchange::CallDynamicChecked;');
-        if (this.isWs) {
+        if (this.isWs || this.isPrediction) {
             lines.push('use crate::pro::*;');
             lines.push('use crate::pro::cache::{CacheSlot, CacheStore, CacheShelves};');
             lines.push('use crate::pro::order_book::BookSlot;');
+        }
+        if (this.isPrediction) {
+            lines.push('use crate::prediction_exchange_generated::PredictionBase;');
+            lines.push('use crate::prediction_exchange::PredictionRuntime;');
         }
         lines.push('');
 
         this.emitStructAndCtor(lines);
         this.emitDerivedExchangeImpl(lines);
         this.emitExchangeBaseImpl(lines);
+        if (this.isPrediction) {
+            lines.push(`impl crate::prediction_exchange_generated::PredictionBase for ${this.structName} {`);
+            lines.push('    fn pred(&self) -> &crate::prediction_exchange::PredictionExchange { &self.exchange }');
+            lines.push('    fn pred_mut(&mut self) -> &mut crate::prediction_exchange::PredictionExchange { &mut self.exchange }');
+            lines.push('}');
+            lines.push('');
+        }
         this.emitDerefImpls(lines);
         this.emitMethodsImpl(lines);
 
@@ -195,18 +224,58 @@ export class RustPrinter implements IRPrinter {
     private computeMutatingMethods(cls: IRClass): Set<string> {
         const mutating = new Set<string>();
         const callees = new Map<string, Set<string>>();
+        const shared = new Set<string>();
+        const writesOptions = new Set<string>();
+        const asyncMethods = new Set<string>();
+        this.recursiveCalls.clear();
+        this.localOptions.clear();
         for (const m of cls.methods) {
             const snake = rustMethodIdent(m.name);
             if (m.name === 'describe' || snake === 'handle_delta') continue;
             const slot = DERIVED_EXCHANGE_SLOTS[snake];
-            const info = { own: new Set<string>(), hasMutBase: false };
-            collectCalledThisMethods(m.body, info);
+            const info = { own: new Set<string>(), hasMutBase: false, hasApi: false, writesOptions: false };
+            collectCalledThisMethods(m.body, info, this.parentExchangeId);
             callees.set(m.name, info.own);
-            if (slot && !slot.mutSelf) continue;
-            if (TYPED_UNIFIED_METHODS.has(m.name) || m.isAsync || m.mutatesThis || slot?.mutSelf || info.hasMutBase) {
+            if (info.writesOptions) writesOptions.add(m.name);
+            if (m.isAsync || info.hasApi) asyncMethods.add(m.name);
+            if (slot && !slot.mutSelf) {
+                shared.add(m.name);
+                continue;
+            }
+            if (TYPED_UNIFIED_METHODS.has(m.name) || BASE_MUT_SELF_METHODS.has(m.name) || m.isAsync || m.mutatesThis || slot?.mutSelf || info.hasMutBase) {
                 mutating.add(m.name);
             }
         }
+        // A non-async TS wrapper can still call an implicit REST endpoint.
+        // Mark its callers too, without modifying the shared IR module.
+        for (const name of asyncMethods) {
+            for (const [caller, called] of callees) {
+                if (called.has(name)) asyncMethods.add(caller);
+            }
+        }
+        cls.methods = cls.methods.map(m => {
+            if (m.isAsync || !asyncMethods.has(m.name)) return m;
+            const promoted = { ...m, isAsync: true };
+            this.ownMethods.set(m.name, promoted);
+            return promoted;
+        });
+        // Only back edges need a boxed future, including indirect recursion.
+        const active = new Set<string>();
+        const visited = new Set<string>();
+        const visit = (name: string): void => {
+            if (visited.has(name)) return;
+            visited.add(name);
+            active.add(name);
+            const back = new Set<string>();
+            for (const next of callees.get(name) ?? []) {
+                if (!asyncMethods.has(next)) continue;
+                if (active.has(next)) back.add(next);
+                else visit(next);
+            }
+            this.recursiveCalls.set(name, back);
+            active.delete(name);
+        };
+        for (const name of asyncMethods) visit(name);
         let changed = true;
         while (changed) {
             changed = false;
@@ -224,37 +293,37 @@ export class RustPrinter implements IRPrinter {
                 }
             }
         }
+        // Parsers have a shared receiver in DerivedExchange. Their lookup
+        // helpers may populate optional memo tables but cannot mutate the
+        // caller's Exchange through a shared reference. Use copy-on-write
+        // options for those lookups rather than casting &self to &mut self.
+        for (const name of shared) {
+            for (const next of callees.get(name) ?? []) {
+                if (this.ownMethods.has(next) && !asyncMethods.has(next)) shared.add(next);
+            }
+            if (writesOptions.has(name)) this.localOptions.add(name);
+            mutating.delete(name);
+        }
         return mutating;
     }
 
     private emitStructAndCtor(lines: string[]): void {
         const name = this.structName;
-        if (this.isWs && this.parentExchangeId) {
-            const parentPath = `crate::exchanges::${this.parentExchangeId}::${this.parentStructName}`;
-            lines.push(`pub struct ${name} {`);
-            lines.push(`    pub parent: ${parentPath},`);
-            lines.push('}');
-            lines.push('');
-            lines.push(`impl ${name} {`);
-            lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
-            lines.push('        let config: crate::Config = config.into();');
-            lines.push(`        let mut s = Self { parent: ${parentPath}::new(config) };`);
-            lines.push('        s.init();');
-            lines.push('        s');
-            lines.push('    }');
-        } else {
-            lines.push(`pub struct ${name} {`);
-            lines.push('    pub exchange: crate::exchange::Exchange,');
-            lines.push('}');
-            lines.push('');
-            lines.push(`impl ${name} {`);
-            lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
-            lines.push('        let config: crate::Config = config.into();');
-            lines.push('        let mut s = Self { exchange: crate::exchange::Exchange::new(config.into_option()) };');
-            lines.push('        s.init();');
-            lines.push('        s');
-            lines.push('    }');
-        }
+        const parent = this.parentExchangeId;
+        const field = parent ? 'parent' : 'exchange';
+        const base = parent ? `crate::${this.parentIsWs ? 'pro' : 'exchanges'}::${parent}::${rustTypeName(parent)}`
+            : this.isPrediction ? 'crate::prediction_exchange::PredictionExchange' : 'crate::exchange::Exchange';
+        lines.push(`pub struct ${name} {`);
+        lines.push(`    pub ${field}: ${base},`);
+        lines.push('}');
+        lines.push('');
+        lines.push(`impl ${name} {`);
+        lines.push('    pub fn new(config: impl Into<crate::Config>) -> Self {');
+        lines.push('        let config: crate::Config = config.into();');
+        lines.push(`        let mut s = Self { ${field}: ${base}::new(${parent ? 'config' : 'config.into_option()'}) };`);
+        lines.push('        s.init();');
+        lines.push('        s');
+        lines.push('    }');
         lines.push('');
         lines.push('    pub fn with_config(config: crate::Config) -> Self {');
         lines.push('        Self::new(config)');
@@ -278,7 +347,7 @@ export class RustPrinter implements IRPrinter {
     private emitDerivedExchangeImpl(lines: string[]): void {
         const name = this.structName;
         lines.push(`impl crate::exchange::DerivedExchange for ${name} {`);
-        if (this.isWs && this.parentExchangeId) {
+        if (this.parentExchangeId) {
             lines.push('    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { Some(&self.parent) }');
             lines.push('    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { Some(&mut self.parent) }');
         }
@@ -322,32 +391,38 @@ export class RustPrinter implements IRPrinter {
         lines.push(`    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])`);
         lines.push(`        -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>`);
         lines.push('    {');
-        lines.push('        Box::pin(async move {');
-        lines.push('            match method {');
+        // Select the asynchronous operation before constructing its future.
+        // One large async match reserves the largest venue method's frame at
+        // every nested dispatch (e.g. fetchOHLCV -> loadMarkets -> fetchMarkets).
+        const syncArms: string[] = [];
+        const asyncArms: string[] = [];
         for (const m of this.cls.methods) {
             if (m.name === 'describe') continue;
             const snake = rustMethodIdent(m.name);
             const isUnified = TYPED_UNIFIED_METHODS.has(m.name);
+            let body: string;
             if (isUnified) {
                 const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
                 const dynArgs = specs.map((s, idx) => s.fromDynArg(idx));
                 const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
-                lines.push(`                "${snake}" => crate::types::IntoRaw::into_raw(${call}),`);
+                body = `crate::types::IntoRaw::into_raw(${call})`;
             } else if (snake === 'handle_delta') {
-                lines.push(`                "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).cloned().unwrap_or(crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },`);
+                body = '{ self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).cloned().unwrap_or(crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null }';
             } else {
                 const sig = this.ownMethodSigs.get(m.name)!;
                 const dynArgs = sig.paramTys.map((pty, idx) => dynArgExtract(pty, idx, false));
                 const call = `self.${snake}(${dynArgs.join(', ')})${m.isAsync ? '.await' : ''}`;
-                if (sig.retTy === 'Void') {
-                    lines.push(`                "${snake}" => { ${call}; crate::Value::Null },`);
-                } else {
-                    lines.push(`                "${snake}" => ${coerce(typed(call, sig.retTy), 'Value')},`);
-                }
+                body = sig.retTy === 'Void' ? `{ ${call}; crate::Value::Null }` : coerce(typed(call, sig.retTy), 'Value');
             }
+            if (m.isAsync) asyncArms.push(`            "${snake}" => return Box::pin(async move { ${body} }),`);
+            else syncArms.push(`                "${snake}" => ${body},`);
         }
-        if (this.isWs && this.parentExchangeId) {
-            lines.push('                _ => self.parent.call_dynamic(method, args).await,');
+        if (asyncArms.length) lines.push('        match method {', ...asyncArms, '            _ => {}', '        }');
+        lines.push('        Box::pin(async move {', '            match method {', ...syncArms);
+        if (this.parentExchangeId) {
+            lines.push('                _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,');
+        } else if (this.isPrediction) {
+            lines.push('                _ => self.call_dynamic_prediction_base(method, args).await,');
         } else {
             lines.push('                _ => self.call_dynamic_base(method, args).await,');
         }
@@ -365,14 +440,17 @@ export class RustPrinter implements IRPrinter {
 
     private emitDerefImpls(lines: string[]): void {
         const name = this.structName;
-        const field = this.isWs && this.parentExchangeId ? 'self.parent' : 'self.exchange';
+        const field = this.parentExchangeId ? 'self.parent' : 'self.exchange';
+        const indirect = this.parentExchangeId || this.isPrediction;
+        const deref = indirect ? `std::ops::Deref::deref(&${field})` : `&${field}`;
+        const derefMut = indirect ? `std::ops::DerefMut::deref_mut(&mut ${field})` : `&mut ${field}`;
         lines.push(`impl std::ops::Deref for ${name} {`);
         lines.push('    type Target = crate::exchange::Exchange;');
-        lines.push(`    fn deref(&self) -> &Self::Target { &${field} }`);
+        lines.push(`    fn deref(&self) -> &Self::Target { ${deref} }`);
         lines.push('}');
         lines.push('');
         lines.push(`impl std::ops::DerefMut for ${name} {`);
-        lines.push(`    fn deref_mut(&mut self) -> &mut Self::Target { &mut ${field} }`);
+        lines.push(`    fn deref_mut(&mut self) -> &mut Self::Target { ${derefMut} }`);
         lines.push('}');
         lines.push('');
     }
@@ -380,7 +458,7 @@ export class RustPrinter implements IRPrinter {
     private emitMethodsImpl(lines: string[]): void {
         const name = this.structName;
         lines.push(`impl ${name} {`);
-        if (this.isWs) {
+        if (this.isWs || this.isPrediction) {
             this.emitDispatchWsHandler(lines);
         }
         for (const m of this.cls.methods) {
@@ -407,7 +485,7 @@ export class RustPrinter implements IRPrinter {
                 lines.push(`            "${snake}" => { self.${snake}(${dynArgs.join(', ')}); },`);
             }
         }
-        lines.push('            _ => {}');
+        lines.push(this.parentIsWs ? '            _ => self.parent.dispatch_ws_handler(__name, args),' : '            _ => {}');
         lines.push('        }');
         lines.push('    }');
         lines.push('');
@@ -432,15 +510,16 @@ export class RustPrinter implements IRPrinter {
 
         if (isUnified) {
             const specs = m.params.map((p, idx) => buildTypedParamSpec(p, idx === m.params.length - 1));
-            const retInner = tsReturnToRustResultType(m.rawReturnTypeName ?? m.baseRawReturnTypeName, m.returnType);
+            const retInner = tsReturnToRustResultType(m.rawReturnTypeName ?? m.baseRawReturnTypeName, m.returnType, m.name);
             const paramsSig = specs.map((s) => `${s.rustName}: ${s.rustSigType}`).join(', ');
             const asyncKw = m.isAsync ? 'async ' : '';
             const paramMap = new Map<string, RustTy>();
             for (let i = 0; i < m.params.length; i++) {
                 paramMap.set(m.params[i].name, specs[i].bodyTy);
             }
-            const ctx = this.makeCtx(m, true, false, true, 'Value', paramMap);
-            lines.push(`    pub ${asyncKw}fn ${snake}(&mut self${paramsSig ? ', ' + paramsSig : ''}) -> crate::Result<${retInner}> {`);
+            const ctx = this.makeCtx(m, true, false, mutatesThis, 'Value', paramMap);
+            const receiver = mutatesThis ? '&mut self' : '&self';
+            lines.push(`    pub ${asyncKw}fn ${snake}(${receiver}${paramsSig ? ', ' + paramsSig : ''}) -> crate::Result<${retInner}> {`);
             for (const s of specs) {
                 if (s.prologueBind) {
                     lines.push(`        ${s.prologueBind}`);
@@ -488,6 +567,7 @@ export class RustPrinter implements IRPrinter {
         const retSig = sig.retTy === 'Void' ? '' : ` -> ${rustTyToSyntax(sig.retTy)}`;
         const asyncKw = m.isAsync ? 'async ' : '';
         lines.push(`    pub ${asyncKw}fn ${snake}(${selfSig}${paramsSig ? ', ' + paramsSig : ''})${retSig} {`);
+        if (ctx.localOptions) lines.push('        let mut __options = self.options.clone();');
         this.emitParamDefaults(ctx, lines, m, 2);
         printStmts(ctx, lines, m.body, 2);
         if (sig.retTy !== 'Void' && !this.endsWithReturn(m.body)) {
@@ -508,16 +588,23 @@ export class RustPrinter implements IRPrinter {
         return {
             method: m,
             isWs: this.isWs,
+            isPrediction: this.isPrediction,
             parentExchangeId: this.parentExchangeId,
+            parentIsWs: this.parentIsWs,
+            restExchangeImports: this.restExchangeImports,
             isTypedUnified,
             isDescribe,
             isAsync: m.isAsync,
             mutatesThis,
+            localOptions: this.localOptions.has(m.name),
+            mutatingMethods: this.mutatingMethods,
+            recursiveCalls: this.recursiveCalls.get(m.name) ?? new Set(),
             retTy,
             ownMethods: this.ownMethods,
             ownMethodSigs: this.ownMethodSigs,
             indentUnit: this.indentUnit,
             vars: new Map(),
+            cacheRows: new Map(),
             params,
             tmpCounter: 0,
             inTrySync: false,

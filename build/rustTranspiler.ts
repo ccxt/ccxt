@@ -14,17 +14,15 @@ import { createIRProgram } from './ir/program.js';
 import { lowerSourceFile } from './ir/lower.js';
 import { RustPrinter } from './ir/printers/rust.js';
 
-const IR_RUST_SLICE = new Set<string>(['dydx', 'phemex']);
-function isIrRustExchange(exchangeName: string, isPrediction = false): boolean {
-    if (isPrediction) return false;
-    if (process.env.CCXT_IR_RUST === 'all') return true;
-    return IR_RUST_SLICE.has(exchangeName);
+// All derived venues use the IR. Registries and implicit API wrappers are
+// generated separately and are not exchange modules.
+function isIrRustExchange(exchangeName: string): boolean {
+    return exchangeName !== 'mod' && !exchangeName.endsWith('_api');
 }
 function isIrRustOutputPath(filePath: string): boolean {
     const norm = filePath.replace(/\\/g, '/');
-    const m = norm.match(/(?:^|\/)rust\/(?:ccxt-base\/src\/exchanges|ccxt-pro\/src\/pro)\/([a-z0-9_]+)\.rs$/);
-    if (!m || m[1] === 'mod' || m[1].endsWith('_api')) return false;
-    return isIrRustExchange(m[1], false);
+    const m = norm.match(/(?:^|\/)rust\/(?:ccxt-base\/src\/(?:exchanges|prediction)|ccxt-pro\/src\/pro)\/([a-z0-9_]+)\.rs$/);
+    return !!m && isIrRustExchange(m[1]);
 }
 // ---- final-text passes over the emitted Rust (run in the order the pipelines below set) ----
 // Native `get_value` on a receiver whose container shape the emitted text pins: an Arr-init local read only by index/length becomes `Vec<Value>`, a never-reassigned marker-free li...
@@ -7982,6 +7980,7 @@ function rustTypedDictEndpointsCrate (): Map<string, string> {
     for (const [ f, c ] of files) if (f.endsWith ('_api.rs')) for (const m of c.matchAll (/pub async fn ([a-z0-9_]+)\(&mut self, optional_args: &\[&Value\]\) -> Option<crate::value::Dict> \{/g)) typed.add (m[1]);
     if (typed.size === 0) return out;
     for (const [ f, c ] of files) {
+        if (isIrRustOutputPath(f)) continue;
         let n2: string;
         if (f.endsWith ('_api.rs')) {
             n2 = c.replace (wrapper, (s, n: string, ind: string) => (!typed.has (n) ? s : `pub async fn ${n}(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {\n${ind}self.call_method_as("${n}", optional_args).await\n`));
@@ -11670,14 +11669,14 @@ impl std::ops::DerefMut for ${coreName} {
         const outFolder: string = isPrediction ? PREDICTION_EXCHANGES_FOLDER : (ws ? EXCHANGES_WS_FOLDER : EXCHANGES_FOLDER);
         log.blue(`[rust] Transpiling [${files.join(', ')}]`);
         const written: string[] = [];
-        const irFiles = files.filter(f => isIrRustExchange(basename(f, '.ts'), isPrediction));
-        const irCtx = irFiles.length > 0 ? createIRProgram(irFiles.map(f => path.resolve(`${tsFolder}/${f}`))) : undefined;
-        const irPrinter = irCtx ? new RustPrinter() : undefined;
+        const irFiles = files.filter(f => isIrRustExchange(basename(f, '.ts')));
+        const irCtx = createIRProgram(irFiles.map(f => path.resolve(`${tsFolder}/${f}`)));
+        const irPrinter = new RustPrinter();
         for (const file of files) {
             const tsPath = `${tsFolder}/${file}`;
             const exchangeName = basename(file, '.ts');
             const outPath = `${outFolder}/${exchangeName}.rs`;
-            if (irCtx && irPrinter && isIrRustExchange(exchangeName, isPrediction)) {
+            if (isIrRustExchange(exchangeName)) {
                 const absTsPath = path.resolve(tsPath);
                 const sf = irCtx.program.getSourceFile(absTsPath);
                 if (!sf) {
@@ -13034,6 +13033,7 @@ impl std::ops::DerefMut for ${coreName} {
     borrowWsHandlerParams() {
         const files = new Map<string, string>();
         for (const f of fs.readdirSync(EXCHANGES_WS_FOLDER)) if (f.endsWith('.rs') && f !== 'mod.rs' && !isIrRustOutputPath(`${EXCHANGES_WS_FOLDER}/${f}`)) files.set(f, fs.readFileSync(`${EXCHANGES_WS_FOLDER}/${f}`, 'utf8'));
+        if (!files.size) return;
         const outside: string[] = [];
         const walk = (d: string) => {
             if (!fs.existsSync(d)) return;

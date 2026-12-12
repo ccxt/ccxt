@@ -7,11 +7,17 @@ import type { RustTy } from './types.js';
 export interface RustMethodContext {
     readonly method: IRMethod;
     readonly isWs: boolean;
+    readonly isPrediction: boolean;
     readonly parentExchangeId: string;
+    readonly parentIsWs: boolean;
+    readonly restExchangeImports: ReadonlyMap<string, string>;
     readonly isTypedUnified: boolean;
     readonly isDescribe: boolean;
     readonly isAsync: boolean;
     readonly mutatesThis: boolean;
+    readonly localOptions: boolean;
+    readonly mutatingMethods: ReadonlySet<string>;
+    readonly recursiveCalls: ReadonlySet<string>;
     readonly retTy: RustTy;
     readonly ownMethods: Map<string, IRMethod>;
     readonly ownMethodSigs: Map<string, NonUnifiedMethodSig>;
@@ -19,6 +25,8 @@ export interface RustMethodContext {
 
     /** Declared local variables & parameters -> their concrete RustTy. */
     vars: Map<string, RustTy>;
+    /** Write-through target for a row obtained from a shared WS cache. */
+    cacheRows: Map<string, { cache: string; symbol: string }>;
     /** Parameter names -> their concrete RustTy in the body. */
     params: Map<string, RustTy>;
     /** Counter for fresh temporary names. */
