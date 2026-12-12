@@ -1595,7 +1595,7 @@ export class CSharpPrinter implements IRPrinter {
                 return `(${d} != null && ${d}.ContainsKey(${k}))`;
             }
             const d = this.printExpr(expr.target);
-            return `((${d}) switch { IDictionary<string, object> _dk => _dk.ContainsKey(${k}), _ => false })`;
+            return `(((object)(${d})) switch { IDictionary<string, object> _dk => _dk.ContainsKey(${k}), _ => false })`;
         }
         case 'strIndexOf': {
             const s = this.coerceExpr(expr.target, 'string');
@@ -1785,7 +1785,7 @@ export class CSharpPrinter implements IRPrinter {
             return 'this.milliseconds()';
         case 'numberIsInteger': {
             const a = this.printExpr(expr.arg);
-            return `((${a}) switch { Int64 or int => true, double _ni => (_ni % 1) == 0, _ => false })`;
+            return `(((object)(${a})) switch { Int64 or int => true, double _ni => (_ni % 1) == 0, _ => false })`;
         }
         case 'typeCheck':
             return this.printTypeCheck(expr);
@@ -2091,7 +2091,7 @@ export class CSharpPrinter implements IRPrinter {
             return 'true';
         }
         // Fallback for `object`: JS truthiness (null/false/0/""/NaN are falsy), single evaluation
-        return `((${code}) switch { null => false, bool _b => _b, int _i => _i != 0, Int64 _l => _l != 0L, double _d => _d != 0.0 && !Double.IsNaN(_d), string _s => _s.Length > 0, _ => true })`;
+        return `(((object)(${code})) switch { null => false, bool _b => _b, int _i => _i != 0, Int64 _l => _l != 0L, double _d => _d != 0.0 && !Double.IsNaN(_d), string _s => _s.Length > 0, _ => true })`;
     }
 
     // -----------------------------------------------------------------------
@@ -2772,7 +2772,7 @@ export class CSharpPrinter implements IRPrinter {
 
         // ConcurrentDictionary<string, object>
         if (tgt === 'System.Collections.Concurrent.ConcurrentDictionary<string, object>') {
-            return `((${raw}) switch { null => null, System.Collections.Concurrent.ConcurrentDictionary<string, object> _cd => _cd, IDictionary<string, object> _id => new System.Collections.Concurrent.ConcurrentDictionary<string, object>(_id), var _o => new System.Collections.Concurrent.ConcurrentDictionary<string, object>((IDictionary<string, object>)_o) })`;
+            return `(((object)(${raw})) switch { null => null, System.Collections.Concurrent.ConcurrentDictionary<string, object> _cd => _cd, IDictionary<string, object> _id => new System.Collections.Concurrent.ConcurrentDictionary<string, object>(_id), var _o => new System.Collections.Concurrent.ConcurrentDictionary<string, object>((IDictionary<string, object>)_o) })`;
         }
 
         // Dictionary / IDictionary compatibility
@@ -2780,14 +2780,14 @@ export class CSharpPrinter implements IRPrinter {
             return raw;
         }
         if (tgt === 'Dictionary<string, object>' && srcType === 'IDictionary<string, object>') {
-            return `((${raw}) switch { Dictionary<string, object> _d => _d, IDictionary<string, object> _id => new Dictionary<string, object>(_id), _ => null })`;
+            return `(((object)(${raw})) switch { Dictionary<string, object> _d => _d, IDictionary<string, object> _id => new Dictionary<string, object>(_id), _ => null })`;
         }
         if (tgt === 'Dictionary<string, object>' && srcType === 'System.Collections.Concurrent.ConcurrentDictionary<string, object>') {
             return `((${raw}) switch { null => null, var _cd => new Dictionary<string, object>(_cd) })`;
         }
         if (isDictCsType(tgt)) {
             if (tgt === 'Dictionary<string, object>') {
-                return `((${raw}) switch { null => null, Dictionary<string, object> _d => _d, IDictionary<string, object> _id => new Dictionary<string, object>(_id), var _o => (Dictionary<string, object>)_o })`;
+                return `(((object)(${raw})) switch { null => null, Dictionary<string, object> _d => _d, IDictionary<string, object> _id => new Dictionary<string, object>(_id), var _o => (Dictionary<string, object>)_o })`;
             }
             return `((IDictionary<string, object>)${raw})`;
         }
@@ -2797,11 +2797,11 @@ export class CSharpPrinter implements IRPrinter {
             return raw;
         }
         if (tgt === 'List<object>' && srcType === 'IList<object>') {
-            return `((${raw}) switch { List<object> _l => _l, IList<object> _il => new List<object>(_il), _ => null })`;
+            return `(((object)(${raw})) switch { List<object> _l => _l, IList<object> _il => new List<object>(_il), _ => null })`;
         }
         if (tgt === 'IList<object>' || tgt === 'List<object>') {
             if (tgt === 'List<object>') {
-                return `((${raw}) switch { null => null, List<object> _l => _l, IList<object> _il => new List<object>(_il), var _o => (List<object>)_o })`;
+                return `(((object)(${raw})) switch { null => null, List<object> _l => _l, IList<object> _il => new List<object>(_il), var _o => (List<object>)_o })`;
             }
             return `((${tgt})${raw})`;
         }
@@ -2824,7 +2824,7 @@ export class CSharpPrinter implements IRPrinter {
             if (srcType === 'int' || srcType === 'Int64') return raw;
             if (srcType === 'double') return `((Int64)${raw})`;
             if (srcType === 'double?') return `((${raw}) switch { double _v => (Int64?)((Int64)_v), _ => null })`;
-            return `((${raw}) switch { null => (Int64?)null, var _v => Convert.ToInt64(_v) })`;
+            return `(((object)(${raw})) switch { null => (Int64?)null, var _v => Convert.ToInt64(_v) })`;
         }
         if (tgt === 'double') {
             if (srcType === 'int' || srcType === 'Int64') return `((double)${raw})`;
@@ -2835,7 +2835,7 @@ export class CSharpPrinter implements IRPrinter {
         if (tgt === 'double?') {
             if (srcType === 'int' || srcType === 'Int64' || srcType === 'double') return raw;
             if (srcType === 'Int64?') return `((${raw}) switch { Int64 _v => (double?)((double)_v), _ => null })`;
-            return `((${raw}) switch { null => (double?)null, var _v => Convert.ToDouble(_v, System.Globalization.CultureInfo.InvariantCulture) })`;
+            return `(((object)(${raw})) switch { null => (double?)null, var _v => Convert.ToDouble(_v, System.Globalization.CultureInfo.InvariantCulture) })`;
         }
         if (tgt === 'bool') {
             if (srcType === 'bool?') return `(${raw} == true)`;
@@ -2843,7 +2843,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         if (tgt === 'bool?') {
             if (srcType === 'bool') return raw;
-            return `((${raw}) switch { null => (bool?)null, var _v => Convert.ToBoolean(_v) })`;
+            return `(((object)(${raw})) switch { null => (bool?)null, var _v => Convert.ToBoolean(_v) })`;
         }
         if (tgt === 'string') {
             if (srcType === 'string') return raw;
