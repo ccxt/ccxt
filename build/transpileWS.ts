@@ -59,13 +59,13 @@ class CCXTProTranspiler extends Transpiler {
         php: './php/pro/test/',
     };
 
-    transpileWsTests (){
-        this.transpileWsCacheTest();
-        this.transpileWsOrderBookTest();
-        this.transpileWsExchangeTests();
+    async transpileWsTests (){
+        await this.transpileWsCacheTest();
+        await this.transpileWsOrderBookTest();
+        await this.transpileWsExchangeTests();
     }
 
-    transpileWsExchangeTests () {
+    async transpileWsExchangeTests () {
         const wsCollectedTests: Object[] = [];
         for (const currentFolder of ['Exchange/']) {
             const fileNames = this.readTsFileNames(this.wsTestsDirectories.ts + currentFolder);
@@ -82,23 +82,10 @@ class CCXTProTranspiler extends Transpiler {
             }
         }
 
-        this.transpileAndSaveExchangeTests (wsCollectedTests);
+        await this.transpileAndSaveExchangeTests (wsCollectedTests);
     }
 
-    arrayEqualFunctionForPhp = (
-        `function equals($a, $b) {` +
-        `\n   return json_encode($a) === json_encode($b);` +
-        `\n}`+
-        '\n'
-    );
-
-    arrayEqualFunctionForPy = (
-        `def equals(a, b):`+
-        `\n    return a == b`+
-        '\n'
-    );
-
-    transpileWsOrderBookTest() {
+    async transpileWsOrderBookTest() {
         const currentFolder = 'base/';
         const testName = 'test.orderBook';
         const testNameUncameled = this.uncamelcaseName(testName);
@@ -111,10 +98,10 @@ class CCXTProTranspiler extends Transpiler {
             phpHeaders: [],
             phpFileSync: this.wsTestsDirectories.php + currentFolder + testNameUncameled + '.php',
         };
-        this.transpileAndSaveExchangeTests ([test]);
+        await this.transpileAndSaveExchangeTests ([test]);
     }
 
-    transpileWsCacheTest() {
+    async transpileWsCacheTest() {
         const currentFolder = 'base/';
         const testName = 'test.cache';
         const testNameUncameled = this.uncamelcaseName(testName);
@@ -127,7 +114,7 @@ class CCXTProTranspiler extends Transpiler {
             phpHeaders: [],
             phpFileSync: this.wsTestsDirectories.php + currentFolder + testNameUncameled + '.php',
         };
-        this.transpileAndSaveExchangeTests ([test]);
+        await this.transpileAndSaveExchangeTests ([test]);
     }
 
     // -----------------------------------------------------------------------
@@ -182,7 +169,7 @@ class CCXTProTranspiler extends Transpiler {
             await this.transpileEverything (force, child, true)
         }
 
-        this.transpileWsTests ()
+        await this.transpileWsTests ()
 
         if (child) {
             return
@@ -222,7 +209,9 @@ if (isMainEntry(import.meta.url)) { // called directly like `node module`
         log.bright.green ('isForceTranspile', force)
     }
     if (test) {
-        transpiler.transpileWsTests ()
+        (async () => {
+            await transpiler.transpileWsTests ()
+        })()
     }
     else if (multiprocess) {
         (async () => {
