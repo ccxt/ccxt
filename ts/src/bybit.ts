@@ -9108,7 +9108,7 @@ export default class bybit extends Exchange {
         //
         const tiers: List = [];
         let minNotional: Num = this.parseNumber ('0');
-        for (let i = 0; i < info.length; i++) {
+        for (let i = 0; i < (info as List).length; i++) {
             const tier = this.safeDict (info, i);
             const marketId = this.safeString (tier, 'symbol');
             const marketResolved = this.safeMarket (marketId, market, undefined, 'contract');

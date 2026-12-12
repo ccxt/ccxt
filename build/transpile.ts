@@ -31,7 +31,7 @@ declare global {
 }
 
 
-import { Transpiler as astTranspiler } from 'ast-transpiler';
+import { Transpiler as astTranspiler, SyntaxKind } from 'ast-transpiler';
 
 const pythonCodingUtf8 = '# -*- coding: utf-8 -*-'
 const baseExchangeJsFile = './ts/src/base/Exchange.ts'
@@ -986,9 +986,9 @@ class Transpiler {
         return imports
     }
 
-    createPythonClass (className: string, baseClass: string, body: any, methods: any[], async = false) {
+    createPythonClass (className: string, baseClass: string, body: any, methods: any[], async = false, alreadySnakeCased = false) {
 
-        let bodyAsString = body.join ("\n")
+        let bodyAsString = Array.isArray (body) ? body.join ("\n") : body
 
         const {
             imports,
@@ -1002,29 +1002,31 @@ class Transpiler {
 
         header = header.concat (asyncioImports, libraries, errorImports, precisionImports)
 
-        // transpile camelCase base method names to underscore base method names
-        const baseMethods = this.getPythonBaseMethods ()
-        methods = methods.concat (baseMethods)
-        // the rename can only fire where the body literally contains `.<method>` followed by
-        // a non-identifier char, so index the dotted names once and skip the methods that
-        // cannot possibly occur — that avoids building and running ~1.5k regexes per class.
-        // names that are not plain identifiers (Object.prototype stringifications that reach
-        // getBaseMethods) are interpolated as regex source, so they are never skipped, and
-        // every dotted name a replacement introduces is added back to the index.
-        const dottedNames = new Set<string> ()
-        for (const dotted of bodyAsString.matchAll (/\.([A-Za-z0-9_]+)/g)) {
-            dottedNames.add (dotted[1])
-        }
-        for (let method of methods) {
-            if (/^[A-Za-z0-9_]+$/.test (method) && !dottedNames.has (method)) {
-                continue
+        if (!alreadySnakeCased) {
+            // transpile camelCase base method names to underscore base method names
+            const baseMethods = this.getPythonBaseMethods ()
+            methods = methods.concat (baseMethods)
+            // the rename can only fire where the body literally contains `.<method>` followed by
+            // a non-identifier char, so index the dotted names once and skip the methods that
+            // cannot possibly occur — that avoids building and running ~1.5k regexes per class.
+            // names that are not plain identifiers (Object.prototype stringifications that reach
+            // getBaseMethods) are interpolated as regex source, so they are never skipped, and
+            // every dotted name a replacement introduces is added back to the index.
+            const dottedNames = new Set<string> ()
+            for (const dotted of bodyAsString.matchAll (/\.([A-Za-z0-9_]+)/g)) {
+                dottedNames.add (dotted[1])
             }
-            const regex = new RegExp ('(self|super\\([^)]+\\))\\.(' + method + ')([^a-zA-Z0-9_])', 'g')
-            bodyAsString = bodyAsString.replace (regex, (match: any, p1: string, p2: string, p3: string) => {
-                const renamed = unCamelCase (p2)
-                dottedNames.add (renamed)
-                return p1 + '.' + renamed + p3
-            })
+            for (let method of methods) {
+                if (/^[A-Za-z0-9_]+$/.test (method) && !dottedNames.has (method)) {
+                    continue
+                }
+                const regex = new RegExp ('(self|super\\([^)]+\\))\\.(' + method + ')([^a-zA-Z0-9_])', 'g')
+                bodyAsString = bodyAsString.replace (regex, (match: any, p1: string, p2: string, p3: string) => {
+                    const renamed = unCamelCase (p2)
+                    dottedNames.add (renamed)
+                    return p1 + '.' + renamed + p3
+                })
+            }
         }
 
         header.push ("\n\n" + this.createPythonClassDeclaration (className, baseClass))
@@ -1345,9 +1347,9 @@ class Transpiler {
         ]
     }
 
-    createPHPClass (className: string, baseClass: string, body: any, methods: any[], async = false) {
+    createPHPClass (className: string, baseClass: string, body: any, methods: any[], async = false, alreadySnakeCased = false) {
 
-        let bodyAsString = body.join ("\n")
+        let bodyAsString = Array.isArray (body) ? body.join ("\n") : body
 
         let namespace = async ? 'ccxt\\async' : 'ccxt'
         if (this.isPrediction) {
@@ -1393,7 +1395,7 @@ class Transpiler {
         }
 
         if (async) {
-            if (bodyAsString.match (/Async\\await/)) {
+            if (bodyAsString.match (/Async\\(?:await|async)/)) {
                 libraryImports.push ('use React\\Async;')
             }
             if (bodyAsString.match (/Promise\\all/)) {
@@ -1418,6 +1420,9 @@ class Transpiler {
                 libraryImports.push ('use ccxt\\pro\\' + infraClass + ';')
             }
         }
+        if (this.isPrediction && /\bClient\s+\$/.test (bodyAsString)) {
+            libraryImports.push ('use ccxt\\pro\\Client;')
+        }
 
         header = header.concat (errorImports).concat (precisionImports).concat (libraryImports)
         if (constImports.length) {
@@ -1426,46 +1431,48 @@ class Transpiler {
             header = header.concat ([ '' ]).concat (constImports)
         }
 
-        // transpile camelCase base method names to underscore base method names
-        const baseMethods = this.getPHPBaseMethods ()
-        methods = methods.concat (baseMethods)
+        if (!alreadySnakeCased) {
+            // transpile camelCase base method names to underscore base method names
+            const baseMethods = this.getPHPBaseMethods ()
+            methods = methods.concat (baseMethods)
 
-        // same index-then-skip gate as createPythonClass: a rename can only fire where the
-        // body literally contains `$this-><method>` / `parent::<method>`, so the methods that
-        // occur in neither form are skipped instead of compiling and running two regexes each
-        const thisNames = new Set<string> ()
-        for (const named of bodyAsString.matchAll (/\$this->([A-Za-z0-9_]+)/g)) {
-            thisNames.add (named[1])
-        }
-        const parentNames = new Set<string> ()
-        for (const named of bodyAsString.matchAll (/parent::([A-Za-z0-9_]+)/g)) {
-            parentNames.add (named[1])
-        }
-
-        for (let method of methods) {
-            const plain = /^[A-Za-z0-9_]+$/.test (method)
-            if (!plain || thisNames.has (method)) {
-                let regex = new RegExp ('\\$this->(' + method + ')\\s?(\\(|[^a-zA-Z0-9_])', 'g')
-                bodyAsString = bodyAsString.replace (regex,
-                    (match: any, p1: string, p2: string) => {
-                        const renamed = unCamelCase (p1)
-                        thisNames.add (renamed)
-                        return ((p2 === '(') ?
-                            ('$this->' + renamed + p2) : // support direct php calls
-                            ("array($this, '" + renamed + "')" + p2)) // as well as passing instance methods as callables
-                    })
+            // same index-then-skip gate as createPythonClass: a rename can only fire where the
+            // body literally contains `$this-><method>` / `parent::<method>`, so the methods that
+            // occur in neither form are skipped instead of compiling and running two regexes each
+            const thisNames = new Set<string> ()
+            for (const named of bodyAsString.matchAll (/\$this->([A-Za-z0-9_]+)/g)) {
+                thisNames.add (named[1])
+            }
+            const parentNames = new Set<string> ()
+            for (const named of bodyAsString.matchAll (/parent::([A-Za-z0-9_]+)/g)) {
+                parentNames.add (named[1])
             }
 
-            if (!plain || parentNames.has (method)) {
-                const regex = new RegExp ('parent::(' + method + ')\\s?(\\(|[^a-zA-Z0-9_])', 'g')
-                bodyAsString = bodyAsString.replace (regex,
-                    (match: any, p1: string, p2: string) => {
-                        const renamed = unCamelCase (p1)
-                        parentNames.add (renamed)
-                        return ((p2 === '(') ?
-                            ('parent::' + renamed + p2) : // support direct php calls
-                            ("array($this, '" + renamed + "')" + p2)) // as well as passing instance methods as callables
-                    })
+            for (let method of methods) {
+                const plain = /^[A-Za-z0-9_]+$/.test (method)
+                if (!plain || thisNames.has (method)) {
+                    let regex = new RegExp ('\\$this->(' + method + ')\\s?(\\(|[^a-zA-Z0-9_])', 'g')
+                    bodyAsString = bodyAsString.replace (regex,
+                        (match: any, p1: string, p2: string) => {
+                            const renamed = unCamelCase (p1)
+                            thisNames.add (renamed)
+                            return ((p2 === '(') ?
+                                ('$this->' + renamed + p2) : // support direct php calls
+                                ("array($this, '" + renamed + "')" + p2)) // as well as passing instance methods as callables
+                        })
+                }
+
+                if (!plain || parentNames.has (method)) {
+                    const regex = new RegExp ('parent::(' + method + ')\\s?(\\(|[^a-zA-Z0-9_])', 'g')
+                    bodyAsString = bodyAsString.replace (regex,
+                        (match: any, p1: string, p2: string) => {
+                            const renamed = unCamelCase (p1)
+                            parentNames.add (renamed)
+                            return ((p2 === '(') ?
+                                ('parent::' + renamed + p2) : // support direct php calls
+                                ("array($this, '" + renamed + "')" + p2)) // as well as passing instance methods as callables
+                        })
+                }
             }
         }
 
@@ -2037,8 +2044,141 @@ class Transpiler {
         return result
     }
     // ========================================================================
+    // AST-backed PHP / Python exchange & base transpilation
 
-    transpileDerivedExchangeFile (tsFolder: string, filename: string, options: any, force = false) {
+    private _astExchangeTranspiler: any = null;
+    private _astBaseTranspiler: any = null;
+    private _astBaseMethodNames: string[] | null = null;
+
+    getAstBaseMethodNames (): string[] {
+        if (this._astBaseMethodNames === null) {
+            const names = new Set<string> ();
+            for (const inst of [ new Exchange () as any, new PredictionExchange () as any ]) {
+                let obj = inst;
+                while (obj && obj !== Object.prototype) {
+                    for (const prop of Object.getOwnPropertyNames (obj)) {
+                        if (typeof inst[prop] === 'function') {
+                            names.add (prop);
+                        }
+                    }
+                    obj = Object.getPrototypeOf (obj);
+                }
+            }
+            this._astBaseMethodNames = [ ...names ];
+        }
+        return this._astBaseMethodNames;
+    }
+
+    getAstExchangeTranspiler () {
+        if (this._astExchangeTranspiler === null) {
+            const baseMethods = this.getAstBaseMethodNames ();
+            this._astExchangeTranspiler = new astTranspiler ({
+                'verbose': false,
+                'php': {
+                    'ccxtExchangeMode': true,
+                    'strictAmbiguousOperators': true,
+                    'errorClassNames': Object.keys (errors),
+                    'baseExchangeMethods': baseMethods,
+                },
+                'python': {
+                    'ccxtExchangeMode': true,
+                    'baseExchangeMethods': baseMethods,
+                },
+            });
+        }
+        return this._astExchangeTranspiler;
+    }
+
+    getAstBaseTranspiler () {
+        if (this._astBaseTranspiler === null) {
+            const baseMethods = this.getAstBaseMethodNames ();
+            this._astBaseTranspiler = new astTranspiler ({
+                'verbose': false,
+                'php': {
+                    'ccxtExchangeMode': true,
+                    'strictAmbiguousOperators': true,
+                    'errorClassNames': Object.keys (errors),
+                    'baseExchangeMethods': baseMethods,
+                    'skipParameterizedReturnTypes': true,
+                },
+                'python': {
+                    'ccxtExchangeMode': true,
+                    'baseExchangeMethods': baseMethods,
+                    'skipParameterizedReturnTypes': true,
+                },
+            });
+        }
+        return this._astBaseTranspiler;
+    }
+
+    extractAstPhpClassBody (astOutput: string): string {
+        const headerMatch = astOutput.match (/^class\s+[^{]+\{\n/m);
+        if (!headerMatch || headerMatch.index === undefined) {
+            throw new Error ('extractAstPhpClassBody: missing PHP class header');
+        }
+        const start = headerMatch.index + headerMatch[0].length;
+        const trimmedEnd = astOutput.replace (/\s*\}\s*$/, '');
+        return trimmedEnd.slice (start).replace (/^\n+/, '').replace (/\n+$/, '');
+    }
+
+    extractAstPythonClassBody (astOutput: string): string {
+        const headerMatch = astOutput.match (/^class\s+[^:]+:\n/m);
+        if (!headerMatch || headerMatch.index === undefined) {
+            throw new Error ('extractAstPythonClassBody: missing Python class header');
+        }
+        const start = headerMatch.index + headerMatch[0].length;
+        return '\n' + astOutput.slice (start).replace (/^\n+/, '').replace (/\n+$/, '');
+    }
+
+    transpileClassAst (tsPath: string, contents: string, batch: any, options: any) {
+        const [ _, className, baseClass ] = this.getClassDeclarationMatches (contents) as any;
+        if (process.argv.includes ('--check-parsers')) {
+            const sf = batch.getProgram ().getSourceFile (tsPath) ?? batch.getProgram ().getSourceFile (path.resolve (tsPath));
+            if (sf) {
+                for (const stmt of sf.statements) {
+                    if (stmt.kind === SyntaxKind.ClassDeclaration) {
+                        for (const m of stmt.members || []) {
+                            if (m.kind === SyntaxKind.MethodDeclaration && m.body && m.name?.text) {
+                                this.checkIfMethodLacksParser (className, m.name.text, m.getText (sf));
+                            }
+                        }
+                    }
+                }
+            }
+            if (this.missingParsers.length) {
+                log.magenta (this.missingParsers.join ('\n'));
+                process.exit (1);
+            }
+        }
+        const { python2Folder, python3Folder, phpFolder, phpAsyncFolder } = options;
+        const sync = false;
+        const async = true;
+        const python2Body = (this.buildPython && python2Folder)
+            ? this.extractAstPythonClassBody (batch.transpilePythonByPath (tsPath, true).content)
+            : '';
+        const python3Body = (this.buildPython && python3Folder)
+            ? this.extractAstPythonClassBody (batch.transpilePythonByPath (tsPath, false).content)
+            : '';
+        const phpBody = (this.buildPHP && phpFolder)
+            ? this.extractAstPhpClassBody (batch.transpilePhpByPath (tsPath, true).content)
+            : '';
+        const phpAsyncBody = (this.buildPHP && phpAsyncFolder)
+            ? this.extractAstPhpClassBody (batch.transpilePhpByPath (tsPath, false).content)
+            : '';
+        const result = {
+            python2: (this.buildPython && python2Folder) ? this.createPythonClass (className, baseClass, python2Body, [], sync, true) : '',
+            python3: (this.buildPython && python3Folder) ? this.createPythonClass (className, baseClass, python3Body, [], async, true) : '',
+            php: (this.buildPHP && phpFolder) ? this.createPHPClass (className, baseClass, phpBody, [], sync, true) : '',
+            phpAsync: (this.buildPHP && phpAsyncFolder) ? this.createPHPClass (className, baseClass, phpAsyncBody, [], async, true) : '',
+            className,
+            baseClass,
+        };
+        return this.afterTranspileClass (result, contents);
+    }
+
+    // ========================================================================
+
+    transpileDerivedExchangeFile (tsFolder: string, filename: string, options: any, force = false, astBatch: any = null, preloadedContents: string | null = null) {
 
         // todo normalize jsFolder and other arguments
 
@@ -2050,11 +2190,13 @@ class Transpiler {
 
             const tsPath = path.join (tsFolder, filename)
 
-            let contents = fs.readFileSync (tsPath, 'utf8')
-            const sortedExchangeCapabilities = this.sortExchangeCapabilities (contents)
-            if (sortedExchangeCapabilities) {
-                contents = sortedExchangeCapabilities
-                overwriteSafe (tsPath, contents)
+            let contents = preloadedContents !== null ? preloadedContents : fs.readFileSync (tsPath, 'utf8')
+            if (preloadedContents === null) {
+                const sortedExchangeCapabilities = this.sortExchangeCapabilities (contents)
+                if (sortedExchangeCapabilities) {
+                    contents = sortedExchangeCapabilities
+                    overwriteSafe (tsPath, contents)
+                }
             }
 
             let tsMtime = fs.statSync (tsPath).mtime.getTime ();
@@ -2070,12 +2212,28 @@ class Transpiler {
             const phpAsyncMtime: number = phpAsyncFolder ? (fs.existsSync (phpAsyncPath) ? fs.statSync (phpAsyncPath).mtime.getTime () : 0) : 0
             const phpMtime: number      = phpPath        ? (fs.existsSync (phpPath)      ? fs.statSync (phpPath).mtime.getTime ()      : 0) : 0
 
-            if (force ||
-                (python3Folder  && (tsMtime > python3Mtime))  ||
-                (phpFolder      && (tsMtime > phpMtime))      ||
-                (phpAsyncFolder && (tsMtime > phpAsyncMtime)) ||
-                (python2Folder  && (tsMtime > python2Mtime))) {
-                const { python2, python3, php, phpAsync, className, baseClass } = this.transpileClass (contents)
+            const needsTranspile = force ||
+                (this.buildPython && python3Folder  && (tsMtime > python3Mtime))  ||
+                (this.buildPHP    && phpFolder      && (tsMtime > phpMtime))      ||
+                (this.buildPHP    && phpAsyncFolder && (tsMtime > phpAsyncMtime)) ||
+                (this.buildPython && python2Folder  && (tsMtime > python2Mtime));
+
+            if (needsTranspile) {
+                let ownBatch: any = null;
+                let activeBatch = astBatch;
+                if (activeBatch === null) {
+                    ownBatch = this.getAstExchangeTranspiler ().createProgramBatch ([ tsPath ]);
+                    activeBatch = ownBatch;
+                }
+                let transpiled: any;
+                try {
+                    transpiled = this.transpileClassAst (tsPath, contents, activeBatch, options);
+                } finally {
+                    if (ownBatch !== null) {
+                        ownBatch.dispose ();
+                    }
+                }
+                const { python2, python3, php, phpAsync, className, baseClass } = transpiled
                 if (this.buildPHP && this.buildPython) {
                     log.cyan ('Transpiling from', filename.yellow)
                 } else {
@@ -2099,18 +2257,10 @@ class Transpiler {
                     languagesFolders = languagesFolders.concat([ [phpAsyncFolder, phpFilename, phpAsync] ])
                 }
 
-                // ;[
-                //     // [ python2Folder, pythonFilename, python2 ],
-                //     // [ python3Folder, pythonFilename, python3 ],
-                //     [ phpFolder, phpFilename, php ],
-                //     [ phpAsyncFolder, phpFilename, phpAsync ],
-                // ].
                 languagesFolders.forEach (([ folder, filename, code ]) => {
                     if (folder) {
                         const qualifiedPath = path.join (folder, filename)
                         overwriteSafe (qualifiedPath, code)
-                        // fs.utimesSync (qualifiedPath, new Date (), new Date (tsMtime))
-                        // this line makes it impossible to detect if the files were properly transpiled or not (to avoid stale files)
                     }
                 })
 
@@ -2161,7 +2311,44 @@ class Transpiler {
             exchangesToTranspile = fs.readdirSync (tsFolder).filter (file => file.match (regex) && (!ids || ids.includes (basename (file, '.js'))))
         }
 
-        const classNames = exchangesToTranspile.map ((file:any) => this.transpileDerivedExchangeFile (tsFolder, file, options, force))
+        // Pre-pass: sort capabilities (may rewrite .ts before TS program parses it) and determine dirty files
+        const prepared = exchangesToTranspile.map ((file: string) => {
+            const tsPath = path.join (tsFolder, file);
+            let contents = fs.readFileSync (tsPath, 'utf8');
+            const sorted = this.sortExchangeCapabilities (contents);
+            if (sorted) {
+                contents = sorted;
+                overwriteSafe (tsPath, contents);
+            }
+            let tsMtime = fs.statSync (tsPath).mtime.getTime ();
+            tsMtime = tsMtime - tsMtime % 1000;
+            const pythonFilename = file.replace ('.ts', '.py');
+            const phpFilename = file.replace ('.ts', '.php');
+            const python2Mtime = python2Folder ? (fs.existsSync (path.join (python2Folder, pythonFilename)) ? fs.statSync (path.join (python2Folder, pythonFilename)).mtime.getTime () : 0) : 0;
+            const python3Mtime = python3Folder ? (fs.existsSync (path.join (python3Folder, pythonFilename)) ? fs.statSync (path.join (python3Folder, pythonFilename)).mtime.getTime () : 0) : 0;
+            const phpMtime = phpFolder ? (fs.existsSync (path.join (phpFolder, phpFilename)) ? fs.statSync (path.join (phpFolder, phpFilename)).mtime.getTime () : 0) : 0;
+            const phpAsyncMtime = phpAsyncFolder ? (fs.existsSync (path.join (phpAsyncFolder, phpFilename)) ? fs.statSync (path.join (phpAsyncFolder, phpFilename)).mtime.getTime () : 0) : 0;
+            const dirty = force ||
+                (this.buildPython && python3Folder && (tsMtime > python3Mtime)) ||
+                (this.buildPHP && phpFolder && (tsMtime > phpMtime)) ||
+                (this.buildPHP && phpAsyncFolder && (tsMtime > phpAsyncMtime)) ||
+                (this.buildPython && python2Folder && (tsMtime > python2Mtime));
+            return { file, tsPath, contents, dirty };
+        });
+
+        const dirtyPaths = prepared.filter ((e: any) => e.dirty).map ((e: any) => e.tsPath);
+        let batch: any = null;
+        let classNames: any[];
+        try {
+            if (dirtyPaths.length > 0) {
+                batch = this.getAstExchangeTranspiler ().createProgramBatch (dirtyPaths);
+            }
+            classNames = prepared.map ((entry: any) => this.transpileDerivedExchangeFile (tsFolder, entry.file, options, force, batch, entry.contents));
+        } finally {
+            if (batch !== null) {
+                batch.dispose ();
+            }
+        }
 
         const classes: any = {}
 
@@ -2648,97 +2835,102 @@ class Transpiler {
 
     // ========================================================================
 
+    emitAstClassMethods (filePath: string, targetClassName: string, lang: 'php' | 'python', isAsync: boolean, batch: any, skipMethods: Set<string> = new Set (), asyncOnly = false): string[] {
+        const astT = this.getAstBaseTranspiler ();
+        const prog = batch.getProgram ();
+        const sf = prog.getSourceFile (filePath) ?? prog.getSourceFile (path.resolve (filePath));
+        if (!sf) {
+            throw new Error ('emitAstClassMethods: source file not found in batch: ' + filePath);
+        }
+        const markerPos = sf.getFullText ().indexOf ('METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT');
+        batch.setContextForPath (filePath);
+        const printer = (lang === 'php') ? astT.phpTranspiler : astT.pythonTranspiler;
+        printer.asyncTranspiling = isAsync;
+        printer.currentClassName = targetClassName;
+        const out: string[] = [];
+        for (const stmt of sf.statements) {
+            if (stmt.kind === SyntaxKind.ClassDeclaration && stmt.name?.text === targetClassName) {
+                for (const m of stmt.members || []) {
+                    if (m.kind === SyntaxKind.MethodDeclaration && m.body && m.getStart (sf) > markerPos) {
+                        const name: string = m.name?.text;
+                        if (skipMethods.has (name)) {
+                            continue;
+                        }
+                        const isAsyncMethod = m.modifiers?.some ((mod: any) => mod.kind === SyntaxKind.AsyncKeyword);
+                        if (asyncOnly && !isAsyncMethod) {
+                            continue;
+                        }
+                        let printed: string = printer.printNode (m, 1);
+                        if (out.length === 0) {
+                            const markerRe = /^[ \t]*(?:\/\/|#)[ \t]*METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT\r?\n?/m;
+                            const match = printed.match (markerRe);
+                            if (match && match.index !== undefined) {
+                                printed = printed.slice (match.index + match[0].length).replace (/^\n+/, '');
+                            }
+                        }
+                        out.push (printed);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     transpileBaseMethods () {
         const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
         const contents = fs.readFileSync (baseExchangeJsFile, 'utf8')
-        const [ _, className, baseClass, classBody ] = this.getClassDeclarationMatches (contents) as any
-        const jsDelimiter = '// ' + delimiter
-        const parts = classBody.split (jsDelimiter)
-        if (parts.length > 1) {
-            log.magenta ('Transpiling from', baseExchangeJsFile.yellow)
-            const secondPart = parts[1]
-            const methods = secondPart.trim ().split (/\n\s*\n/)
-            // fine split: the symbol-based trading methods live in a separate `Exchange extends
-            // BaseExchange` class in the TS source so the standalone-typed prediction tier does not
-            // inherit them. We keep the two tiers separate in every language (matching C#/Java): the
-            // base methods stay on BaseExchange, and the 62 symbol methods go into a thin
-            // `Exchange extends BaseExchange` subclass that regular venues extend. PredictionExchange
-            // extends BaseExchange (never Exchange), so it does not see the symbol methods.
-            let exMethods: string[] = []
-            const exClassMatch = contents.match (/export default class Exchange extends BaseExchange \{([\s\S]*?)\n\}/)
-            if (exClassMatch) {
-                exMethods = exClassMatch[1].trim ().split (/\n\s*\n/).filter ((m: string) => {
-                    if (m.trim ().length === 0) {
-                        return false
-                    }
-                    // loadOrderBook is hand-written above the transpile marker in the WS async bases
-                    // (it uses WS cache primitives), so it must not be re-transpiled from here.
-                    if (/(^|\n)\s*async loadOrderBook \(/.test (m)) {
-                        return false
-                    }
-                    return true
-                })
-            }
-            const {
-                python2,
-                python3,
-                php,
-                phpAsync,
-            } = this.transpileMethodsToAllLanguages (className, methods)
-            const {
-                python2: python2Ex,
-                python3: python3Ex,
-                php: phpEx,
-                phpAsync: phpAsyncEx,
-            } = this.transpileMethodsToAllLanguages (className, exMethods)
-            // trim away sync methods from python async since the async BaseExchange already inherits
-            // them from SyncExchange. (the 62 Exchange-tier methods are all async, so pickAsync keeps
-            // all of them — the async Exchange subclass cannot inherit sync copies from the sibling
-            // sync Exchange, so they must be emitted here.)
-            const pickAsync = (arr: string[]): string[] => {
-                const out: string[] = []
-                arr.forEach ((line, i) => {
-                    if (line.match (/^\s+async def/)) {
-                        out.push ('')
-                        out.push (line)
-                        out.push (arr[i+1])
-                    }
-                })
-                return out
-            }
-            const python3Async: string[] = this.buildPython ? pickAsync (python3) : []
-            const python3AsyncEx: string[] = this.buildPython ? pickAsync (python3Ex) : []
-
-            const pythonDelimiter = '# ' + delimiter + '\n'
-            const phpDelimiter = '// ' + delimiter + '\n'
-            const restOfFile = '([^\n]*\n)+'
-            const python2File = './python/ccxt/base/exchange.py'
-            const python3File = './python/ccxt/async_support/base/exchange.py'
-            const phpFile = './php/Exchange.php'
-            const phpAsyncFile = './php/async/Exchange.php'
-
+        if (contents.indexOf ('// ' + delimiter) === -1) {
+            return
+        }
+        log.magenta ('Transpiling from', baseExchangeJsFile.yellow)
+        const astT = this.getAstBaseTranspiler ()
+        const batch = astT.createProgramBatch ([ baseExchangeJsFile ])
+        const skipEx = new Set ([ 'loadOrderBook' ])
+        let python2: string[] = []
+        let python2Ex: string[] = []
+        let python3Async: string[] = []
+        let python3AsyncEx: string[] = []
+        let php: string[] = []
+        let phpEx: string[] = []
+        let phpAsync: string[] = []
+        let phpAsyncEx: string[] = []
+        try {
             if (this.buildPython) {
-                log.magenta ('→', python2File.yellow)
-                // sync BaseExchange holds the shared infra; the 62 symbol methods go into a thin
-                // `Exchange(BaseExchange)` subclass that regular sync venues extend (prediction is
-                // async-only and extends the async BaseExchange, so it never sees these).
-                replaceInFile (python2File,  new RegExp (pythonDelimiter + restOfFile), pythonDelimiter + python2.join ('\n') + '\n\n\nclass Exchange(BaseExchange):\n' + python2Ex.join ('\n') + '\n')
-                log.magenta ('→', python3File.yellow)
-                // the async base class is BaseExchange (shared infra); Exchange is the concrete tier
-                // carrying the 62 symbol methods so the prediction base can extend BaseExchange as an
-                // independent sibling. the transpiler owns marker→EOF, so Exchange is appended here.
-                replaceInFile (python3File,  new RegExp (pythonDelimiter + restOfFile), pythonDelimiter + python3Async.join ('\n') + '\n\n\nclass Exchange(BaseExchange):\n' + python3AsyncEx.join ('\n') + '\n')
+                python2 = this.emitAstClassMethods (baseExchangeJsFile, 'BaseExchange', 'python', false, batch)
+                python2Ex = this.emitAstClassMethods (baseExchangeJsFile, 'Exchange', 'python', false, batch, skipEx)
+                python3Async = this.emitAstClassMethods (baseExchangeJsFile, 'BaseExchange', 'python', true, batch, new Set (), true)
+                python3AsyncEx = this.emitAstClassMethods (baseExchangeJsFile, 'Exchange', 'python', true, batch, skipEx, true)
             }
-
             if (this.buildPHP) {
-                log.magenta ('→', phpFile.yellow)
-                // sync BaseExchange + thin `Exchange extends BaseExchange` (the 62 symbol methods)
-                replaceInFile (phpFile,      new RegExp (phpDelimiter + restOfFile),    phpDelimiter + php.join ('\n') + '\n}\n\nclass Exchange extends BaseExchange {\n' + phpEx.join ('\n') + '\n}\n')
-                log.magenta ('→', phpAsyncFile.yellow)
-                // async BaseExchange (shared infra) + concrete `Exchange extends BaseExchange` with the
-                // 62 symbol methods; the prediction base extends BaseExchange as an independent sibling
-                replaceInFile (phpAsyncFile, new RegExp (phpDelimiter + restOfFile),    phpDelimiter + phpAsync.join ('\n') + '\n}\n\nclass Exchange extends BaseExchange {\n' + phpAsyncEx.join ('\n') + '\n}\n')
+                php = this.emitAstClassMethods (baseExchangeJsFile, 'BaseExchange', 'php', false, batch)
+                phpEx = this.emitAstClassMethods (baseExchangeJsFile, 'Exchange', 'php', false, batch, skipEx)
+                phpAsync = this.emitAstClassMethods (baseExchangeJsFile, 'BaseExchange', 'php', true, batch)
+                phpAsyncEx = this.emitAstClassMethods (baseExchangeJsFile, 'Exchange', 'php', true, batch, skipEx)
             }
+        } finally {
+            batch.dispose ()
+        }
+
+        const pythonDelimiter = '# ' + delimiter + '\n'
+        const phpDelimiter = '// ' + delimiter + '\n'
+        const restOfFile = '([^\n]*\n)+'
+        const python2File = './python/ccxt/base/exchange.py'
+        const python3File = './python/ccxt/async_support/base/exchange.py'
+        const phpFile = './php/Exchange.php'
+        const phpAsyncFile = './php/async/Exchange.php'
+
+        if (this.buildPython) {
+            log.magenta ('→', python2File.yellow)
+            replaceInFile (python2File,  new RegExp (pythonDelimiter + restOfFile), pythonDelimiter + '\n' + python2.join ('\n\n') + '\n\n\nclass Exchange(BaseExchange):\n\n' + python2Ex.join ('\n\n') + '\n')
+            log.magenta ('→', python3File.yellow)
+            replaceInFile (python3File,  new RegExp (pythonDelimiter + restOfFile), pythonDelimiter + '\n' + python3Async.join ('\n\n') + '\n\n\nclass Exchange(BaseExchange):\n\n' + python3AsyncEx.join ('\n\n') + '\n')
+        }
+
+        if (this.buildPHP) {
+            log.magenta ('→', phpFile.yellow)
+            replaceInFile (phpFile,      new RegExp (phpDelimiter + restOfFile),    phpDelimiter + '\n' + php.join ('\n\n') + '\n}\n\nclass Exchange extends BaseExchange {\n\n' + phpEx.join ('\n\n') + '\n}\n')
+            log.magenta ('→', phpAsyncFile.yellow)
+            replaceInFile (phpAsyncFile, new RegExp (phpDelimiter + restOfFile),    phpDelimiter + '\n' + phpAsync.join ('\n\n') + '\n}\n\nclass Exchange extends BaseExchange {\n\n' + phpAsyncEx.join ('\n\n') + '\n}\n')
         }
     }
 
@@ -2754,64 +2946,39 @@ class Transpiler {
         const predictionBaseFile = './ts/src/base/PredictionExchange.ts'
         const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
         const contents = fs.readFileSync (predictionBaseFile, 'utf8')
-        const [ _, className, baseClass, classBody ] = this.getClassDeclarationMatches (contents) as any
-        const jsDelimiter = '// ' + delimiter
-        const parts = classBody.split (jsDelimiter)
-        if (parts.length <= 1) {
+        if (contents.indexOf ('// ' + delimiter) === -1) {
             return
         }
         log.magenta ('Transpiling from', predictionBaseFile.yellow)
-        const secondPart = parts[1]
-        const methods = secondPart.trim ().split (/\n\s*\n/)
-        const {
-            python2,
-            python3,
-            php,
-            phpAsync,
-            methodNames,
-        } = this.transpileMethodsToAllLanguages ('PredictionExchange', methods)
-
-        // The per-method transpile only snake-cases base-Exchange method calls (e.g. this.safeString),
-        // not the class's own methods (this.setOutcomesFromMarkets) or super calls (super.setMarkets).
-        // PredictionExchange is the first base-path class that uses both, so apply the same self/super
-        // (Python) and $this->/parent:: (PHP) conversion the derived-exchange path does.
-        const convertMethods = methodNames.concat (this.getBaseMethods ())
-        const fixPyCalls = (body: string) => {
-            let out = body
-            for (const method of convertMethods) {
-                const r = new RegExp ('(self|super\\([^)]+\\))\\.(' + method + ')([^a-zA-Z0-9_])', 'g')
-                out = out.replace (r, (match: any, p1: string, p2: string, p3: string) => p1 + '.' + unCamelCase (p2) + p3)
+        const astT = this.getAstBaseTranspiler ()
+        const batch = astT.createProgramBatch ([ predictionBaseFile ])
+        let python3: string[] = []
+        let phpAsync: string[] = []
+        try {
+            if (this.buildPython) {
+                python3 = this.emitAstClassMethods (predictionBaseFile, 'PredictionExchange', 'python', true, batch)
             }
-            return out
-        }
-        const fixPhpCalls = (body: string) => {
-            let out = body
-            for (const method of convertMethods) {
-                let r = new RegExp ('\\$this->(' + method + ')\\s?(\\(|[^a-zA-Z0-9_])', 'g')
-                out = out.replace (r, (match: any, p1: string, p2: string) => ((p2 === '(') ? ('$this->' + unCamelCase (p1) + p2) : ("array($this, '" + unCamelCase (p1) + "')" + p2)))
-                r = new RegExp ('parent::(' + method + ')\\s?(\\(|[^a-zA-Z0-9_])', 'g')
-                out = out.replace (r, (match: any, p1: string, p2: string) => ((p2 === '(') ? ('parent::' + unCamelCase (p1) + p2) : ("array($this, '" + unCamelCase (p1) + "')" + p2)))
+            if (this.buildPHP) {
+                phpAsync = this.emitAstClassMethods (predictionBaseFile, 'PredictionExchange', 'php', true, batch)
             }
-            return out
+        } finally {
+            batch.dispose ()
         }
 
         const pythonDelimiter = '# ' + delimiter + '\n'
         const phpDelimiter = '// ' + delimiter + '\n'
         const restOfFile = '([^\n]*\n)+'
-        // prediction-market exchanges are async-only and flattened, so only the async
-        // PredictionExchange base is generated (Python: ccxt.async_support.base; PHP:
-        // \ccxt\prediction\PredictionExchange extending the ReactPHP \ccxt\async\Exchange)
         const python3File = './python/ccxt/async_support/base/prediction_exchange.py'
         const phpAsyncFile = './php/prediction/PredictionExchange.php'
 
         if (this.buildPython) {
             log.magenta ('→', python3File.yellow)
-            replaceInFile (python3File,  new RegExp (pythonDelimiter + restOfFile), pythonDelimiter + fixPyCalls (python3.join ('\n')) + '\n')
+            replaceInFile (python3File,  new RegExp (pythonDelimiter + restOfFile), pythonDelimiter + '\n' + python3.join ('\n\n') + '\n')
         }
 
         if (this.buildPHP) {
             log.magenta ('→', phpAsyncFile.yellow)
-            replaceInFile (phpAsyncFile, new RegExp (phpDelimiter + restOfFile),    phpDelimiter + fixPhpCalls (phpAsync.join ('\n')) + '\n}\n')
+            replaceInFile (phpAsyncFile, new RegExp (phpDelimiter + restOfFile),    phpDelimiter + '\n' + phpAsync.join ('\n\n') + '\n}\n')
         }
     }
 
