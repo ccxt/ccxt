@@ -13,6 +13,7 @@ import {
 } from '../printer.js';
 import {
     assertNever,
+    isNullableType,
     type IRClass,
     type IRComment,
     type IRComments,
@@ -486,7 +487,9 @@ class PhpPrintContext {
     }
 
     private formatParamTypeHint(p: IRParam): string | undefined {
-        const needsNull = p.defaultValue?.kind === 'nullLit' || (p.defaultValue === undefined && p.isOptional && !p.isRest);
+        const needsNull = p.defaultValue?.kind === 'nullLit'
+            || isNullableType(p.type)
+            || (p.defaultValue === undefined && p.isOptional && !p.isRest);
         let mapped: string | undefined;
         if (p.rawTypeName) {
             mapped = this.mapRawPhpType(p.rawTypeName, true);
