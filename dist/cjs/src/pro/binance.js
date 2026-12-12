@@ -743,6 +743,7 @@ class binance extends binance$1["default"] {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async watchOrderBook(symbol, limit = undefined, params = {}) {
@@ -773,6 +774,7 @@ class binance extends binance$1["default"] {
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async watchOrderBookForSymbols(symbols, limit = undefined, params = {}) {
@@ -797,12 +799,12 @@ class binance extends binance$1["default"] {
             }
             streamHash += '::' + symbolsNormalized.join(',');
         }
-        const [watchOrderBookRateOption, paramsRate] = this.handleOptionStringAndParams(params, 'watchOrderBookForSymbols', 'watchOrderBookRate', '100');
-        let watchOrderBookRate = watchOrderBookRateOption;
+        let rateSuffix = this.getOrderBookRateSuffix(params, type);
+        const paramsRate = this.omit(params, 'watchOrderBookRate');
         const [rpi, paramsRpi] = this.handleOptionBoolAndParams(paramsRate, 'watchOrderBookForSymbols', 'rpi', false);
         if (rpi && type === 'linear') {
             name = 'rpiDepth';
-            watchOrderBookRate = this.numberToString(500);
+            rateSuffix = '@500ms';
         }
         const subParams = [];
         const messageHashes = [];
@@ -813,10 +815,7 @@ class binance extends binance$1["default"] {
             messageHashes.push('orderbook::' + symbol);
             subscribeHashes.push('orderbook::' + symbol);
             const subscriptionHash = this.safeString(market, 'lowercaseId', '') + '@' + name;
-            if (watchOrderBookRate === undefined) {
-                throw new errors.ArgumentsRequired(this.id + ' watchOrderBookForSymbols() watchOrderBookRate is required');
-            }
-            const symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms';
+            const symbolHash = subscriptionHash + rateSuffix;
             subParams.push(symbolHash);
         }
         const messageHashesLength = messageHashes.length;
@@ -840,6 +839,26 @@ class binance extends binance$1["default"] {
         return orderbook.limit();
     }
     /**
+     * @ignore
+     * @method
+     * @name binance#getOrderBookRateSuffix
+     * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} marketType spot, linear, inverse or option
+     * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+     */
+    getOrderBookRateSuffix(params, marketType) {
+        let rate = this.safeString(this.options, 'watchOrderBookRate');
+        if ('watchOrderBookRate' in params) {
+            rate = this.safeString(params, 'watchOrderBookRate');
+        }
+        const isFutures = (marketType === 'linear') || (marketType === 'inverse');
+        if ((rate === undefined) || (isFutures && (rate === '250'))) {
+            return '';
+        }
+        return '@' + rate + 'ms';
+    }
+    /**
      * @method
      * @name binance#unWatchOrderBookForSymbols
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -855,6 +874,7 @@ class binance extends binance$1["default"] {
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string[]} symbols unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async unWatchOrderBookForSymbols(symbols, params = {}) {
@@ -875,7 +895,8 @@ class binance extends binance$1["default"] {
         if (symbolsNormalized !== undefined) {
             streamHash += '::' + symbolsNormalized.join(',');
         }
-        const watchOrderBookRate = this.safeString(this.options, 'watchOrderBookRate', '100');
+        const rateSuffix = this.getOrderBookRateSuffix(params, type);
+        const paramsRate = this.omit(params, 'watchOrderBookRate');
         const subParams = [];
         const subMessageHashes = [];
         const messageHashes = [];
@@ -885,7 +906,7 @@ class binance extends binance$1["default"] {
             subMessageHashes.push('orderbook::' + symbol);
             messageHashes.push('unsubscribe:orderbook:' + symbol);
             const subscriptionHash = this.safeString(market, 'lowercaseId', '') + '@' + name;
-            const symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms';
+            const symbolHash = subscriptionHash + rateSuffix;
             subParams.push(symbolHash);
         }
         const messageHashesLength = subMessageHashes.length;
@@ -904,7 +925,7 @@ class binance extends binance$1["default"] {
             'messageHashes': messageHashes,
             'topic': 'orderbook',
         };
-        return await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes, subscription);
+        return await this.watchMultiple(url, messageHashes, this.extend(request, paramsRate), messageHashes, subscription);
     }
     /**
      * @method
@@ -922,6 +943,7 @@ class binance extends binance$1["default"] {
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string} symbol unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async unWatchOrderBook(symbol, params = {}) {

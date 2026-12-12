@@ -2989,6 +2989,7 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
 | limit | <code>int</code> | No | the maximum amount of order book entries to return |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.watchOrderBookRate | <code>string</code> | No | the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type |
 
 
 ```javascript
@@ -3026,6 +3027,7 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 | limit | <code>int</code> | No | the maximum amount of order book entries to return |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.rpi | <code>boolean</code> | No | *future only* set to true to use the RPI endpoint |
+| params.watchOrderBookRate | <code>string</code> | No | the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type |
 
 
 ```javascript
@@ -3059,6 +3061,7 @@ unWatches information on open orders with bid (buy) and ask (sell) prices, volum
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code> | Yes | unified array of symbols |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.watchOrderBookRate | <code>string</code> | No | the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols |
 
 
 ```javascript
@@ -3092,6 +3095,7 @@ unWatches information on open orders with bid (buy) and ask (sell) prices, volum
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified array of symbols |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.watchOrderBookRate | <code>string</code> | No | the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook |
 
 
 ```javascript
