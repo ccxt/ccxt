@@ -92,7 +92,10 @@ class Precise:
         if distance == 0:
             numerator = self.integer
         elif distance < 0:
-            numerator = self.integer // pow10(-distance)
+            # truncate toward zero like BigInt division in the other languages,
+            # floor division would round negative numerators down
+            exponent = pow10(-distance)
+            numerator = self.integer // exponent if self.integer >= 0 else -(-self.integer // exponent)
         else:
             numerator = self.integer * pow10(distance)
         result, mod = divmod(numerator, other.integer)
