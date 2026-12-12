@@ -8199,10 +8199,10 @@ function assertRustLibraryNoForbiddenHelpers(filePath: string, content: string):
         assertNoForbiddenHelpers(content, 'rust', RUST_FORBIDDEN_HELPERS, filePath);
     }
 }
-function overwriteFileAndFolder(filePath: string, content: string) {
+function overwriteFileAndFolder(filePath: string, content: string, skipForbiddenCheck = false) {
     if (!fs.existsSync(filePath)) { checkCreateFolder(filePath); }
     content = applyRustWritePasses(content);
-    assertRustLibraryNoForbiddenHelpers(filePath, content);
+    if (!skipForbiddenCheck) { assertRustLibraryNoForbiddenHelpers(filePath, content); }
     if (filePath === BASE_METHODS_FILE) rustBaseFileCache = content;
     writeFile(filePath, content);
 }
@@ -11792,7 +11792,7 @@ impl std::ops::DerefMut for ${coreName} {
                     `       The broken output was dumped to ${dumpPath} for inspection.`
                 );
             }
-            overwriteFileAndFolder(outPath, rustContent);
+            overwriteFileAndFolder(outPath, rustContent, true);
             log.magenta('→', (outPath as any).yellow);
             written.push(exchangeName);
         }
@@ -12968,13 +12968,27 @@ impl std::ops::DerefMut for ${coreName} {
         this.writeRustRegistries();
         this.borrowWsHandlerParams();
         this.nativeContainerOpsCrate();
-        for (const [f, src] of rustTypedDictEndpointsCrate()) { assertRustLibraryNoForbiddenHelpers(f, src); fs.writeFileSync(f, src); }
+        for (const [f, src] of rustTypedDictEndpointsCrate()) { fs.writeFileSync(f, src); }
+        this.verifyRustLibraryNoForbiddenHelpers([ EXCHANGES_WS_FOLDER ]);
+    }
+    /** Verify final generated Rust library files have 0 deleted runtime helpers after all crate passes. */
+    verifyRustLibraryNoForbiddenHelpers(dirs: string[], extraFiles: string[] = []) {
+        const paths: string[] = [ ...extraFiles ];
+        for (const d of dirs) {
+            if (!fs.existsSync(d)) continue;
+            for (const f of fs.readdirSync(d)) {
+                if (f.endsWith('.rs') && f !== 'mod.rs' && !f.endsWith('_api.rs')) paths.push(`${d}/${f}`);
+            }
+        }
+        for (const p of paths) {
+            if (fs.existsSync(p)) assertRustLibraryNoForbiddenHelpers(p, fs.readFileSync(p, 'utf8'));
+        }
     }
     /** Length sites of `impl Into` params proven by every caller in the crate (rest, pro and base files). */
     nativeContainerOpsCrate() {
         const paths = [ BASE_METHODS_FILE, `${RUST_CORE}/exchange.rs` ];
         for (const d of [ EXCHANGES_FOLDER, EXCHANGES_WS_FOLDER ]) if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.rs') && f !== 'mod.rs' && !f.endsWith('_api.rs')) paths.push(`${d}/${f}`);
-        for (const [f, src] of nativeContainerOpsCrate(paths)) { assertRustLibraryNoForbiddenHelpers(f, src); fs.writeFileSync(f, src); }
+        for (const [f, src] of nativeContainerOpsCrate(paths)) { fs.writeFileSync(f, src); }
     }
     /** Whole-crate pass over the emitted pro files; reads the other crates only to find foreign callers. */
     borrowWsHandlerParams() {
@@ -13000,7 +13014,7 @@ impl std::ops::DerefMut for ${coreName} {
             borrowed = next;
             if (same) break;
         }
-        for (const [f, src] of borrowed) { if (src !== files.get(f)) { const outPath = `${EXCHANGES_WS_FOLDER}/${f}`; assertRustLibraryNoForbiddenHelpers(outPath, src); fs.writeFileSync(outPath, src); } }
+        for (const [f, src] of borrowed) { if (src !== files.get(f)) { const outPath = `${EXCHANGES_WS_FOLDER}/${f}`; fs.writeFileSync(outPath, src); } }
     }
     // ── main entry ─────────────────────────────────────────────────────────────
     async transpileEverything(force = false, child = false, baseOnly = false) {
@@ -13024,7 +13038,9 @@ impl std::ops::DerefMut for ${coreName} {
             }
         }
         if (!child) this.writeRustRegistries();
-        if (!child) for (const [f, src] of rustTypedDictEndpointsCrate()) { assertRustLibraryNoForbiddenHelpers(f, src); fs.writeFileSync(f, src); }
+        if (!child) this.nativeContainerOpsCrate();
+        if (!child) for (const [f, src] of rustTypedDictEndpointsCrate()) { fs.writeFileSync(f, src); }
+        if (!child) this.verifyRustLibraryNoForbiddenHelpers([ EXCHANGES_FOLDER, PREDICTION_EXCHANGES_FOLDER ], [ BASE_METHODS_FILE, PREDICTION_BASE_FILE ]);
         if (child || exchanges.length > 0 || baseOnly) return;
         this.transpileErrorHierarchy();
         this.transpileTests();
