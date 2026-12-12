@@ -1,4 +1,4 @@
-import Transpiler, { alignGoTrailingComments, installCcxtGoLocalTypes, installCcxtGoIndexableTypes, installCcxtGoParamTypes, installCcxtGoDictParams, installCcxtGoGb05ParamTypes, installCcxtGoGb11HandleErrorsCode, installCcxtGoSignTyping, installNumParams, installRfGo5OwnedTables, installFmGo5G01, installFmGo5G04, installCcxtGoTupleSlotReads, installCcxtGoFeeTierLiterals, installFmGo5GP08, installFmGo5OG02, CCXT_GO_HELPER_RETURN_TYPES, CCXT_GO_BOOL_METHOD_NAMES, CCXT_GO_STRING_PTR_METHOD_NAMES, goNilJoinTypeSelfTest, goDynamicCallParamsCheck, goDictParamTypesSelfTest, goParseFrameParamTypesSelfTest, goHandleErrorsCodeSelfTest } from "ast-transpiler"; // go printer hooks live in ast-transpiler src/go
+import Transpiler, { alignGoTrailingComments, assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG, installCcxtGoLocalTypes, installCcxtGoIndexableTypes, installCcxtGoParamTypes, installCcxtGoDictParams, installCcxtGoGb05ParamTypes, installCcxtGoGb11HandleErrorsCode, installCcxtGoSignTyping, installNumParams, installRfGo5OwnedTables, installFmGo5G01, installFmGo5G04, installCcxtGoTupleSlotReads, installCcxtGoFeeTierLiterals, installFmGo5GP08, installFmGo5OG02, CCXT_GO_HELPER_RETURN_TYPES, CCXT_GO_BOOL_METHOD_NAMES, CCXT_GO_STRING_PTR_METHOD_NAMES, goNilJoinTypeSelfTest, goDynamicCallParamsCheck, goDictParamTypesSelfTest, goParseFrameParamTypesSelfTest, goHandleErrorsCodeSelfTest } from "ast-transpiler"; // go printer hooks live in ast-transpiler src/go
 import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
@@ -9859,6 +9859,12 @@ function goGofmtLayoutSelfTest (ok: SelfTestOk): void {
     check ('slice statement', goGofmtSplicedText (slice ('\tx := s[0:len(s) - 3]\n')), slice ('\tx := s[0 : len(s)-3]\n'));
 }
 
+const GO_FORBIDDEN_HELPERS = new Set (FORBIDDEN_HELPERS_BY_LANG.go);
+function isGoGeneratedLibraryPath (filePath: string): boolean {
+    const norm = filePath.replace (/\\/g, '/');
+    return /(?:^|\/)go\/v4\/.+\.go$/.test (norm) && !/_test\.go$/.test (norm) && !/(?:^|\/)go\/tests\//.test (norm);
+}
+
 function overwriteFileAndFolder (path: string, content: string) {
     if (!(fs.existsSync(path))) { checkCreateFolder (path); }
     // gofmt aligns the trailing `//` comments of adjacent lines through its tabwriter; the printer reproduces that itself (ast-transpiler
@@ -9938,6 +9944,9 @@ function overwriteFileAndFolder (path: string, content: string) {
         // channel receive when the awaited value is returned as is (e.g. a balance or an order book)
         content = content.replace (/(\br\d+) := <-future\.\(<-chan ccxt\.AsyncResult\[any\]\)/g, '$1 := <-future.(*ccxt.Future).Await()');
         content = goThreadSafeOptionsFormatted (content);  // very last: every pass above matches the plain `this.Options` spelling
+    }
+    if (isGoGeneratedLibraryPath (path)) {
+        assertNoForbiddenHelpers (content, 'go', GO_FORBIDDEN_HELPERS, path);
     }
     overwriteFile (path, content);
 }
@@ -11937,7 +11946,11 @@ ${constStatements.join('\n')}
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goThreadSafeOptionsFormatted (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns)));
+            const predictionFinal = goThreadSafeOptionsFormatted (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns));
+            if (isGoGeneratedLibraryPath (goPredictionBase)) {
+                assertNoForbiddenHelpers (predictionFinal, 'go', GO_FORBIDDEN_HELPERS, goPredictionBase);
+            }
+            fs.writeFileSync (goPredictionBase, predictionFinal);
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }

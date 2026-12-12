@@ -1,4 +1,4 @@
-import Transpiler from "ast-transpiler";
+import Transpiler, { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG } from "ast-transpiler";
 import path from 'path'
 import errors from "../js/src/base/errors.js"
 import { basename, join, resolve } from 'path'
@@ -118,6 +118,11 @@ const exchangeIds: string[] = exchanges.ids
 const metaUrl = import.meta.url
 let __dirname = new URL('.', metaUrl).pathname;
 let shouldTranspileTests = true
+const JAVA_FORBIDDEN_HELPERS = new Set(FORBIDDEN_HELPERS_BY_LANG.java);
+function isJavaGeneratedLibraryPath(filePath: string): boolean {
+    const norm = filePath.replace(/\\/g, '/');
+    return /(?:^|\/)java\/lib\/src\/main\/java\/io\/github\/ccxt\/.+\.java$/.test(norm);
+}
 function overwriteFileAndFolder(path: string, content: string) {
     if (!(fs.existsSync(path))) { checkCreateFolder(path); }
     // overwriteFile() already opens+truncates+writes the file; the extra fs.writeFileSync below wrote every generated file a second time Every Java compilation unit this transpiler em...
@@ -126,6 +131,9 @@ function overwriteFileAndFolder(path: string, content: string) {
         content = applyJavaImports(path.includes('/java/lib/') ? nativeJavaCoreArgHelpers(content) : content);
         if (path.includes('/java/lib/')) { content = nativeJavaPaginationCursorPuts(content); } // pagination cursor puts, after the final element-write passes
         if (path.includes('/java/lib/')) { content = h145j02FormatLongLines(content); }
+    }
+    if (isJavaGeneratedLibraryPath(path)) {
+        assertNoForbiddenHelpers(content, 'java', JAVA_FORBIDDEN_HELPERS, path);
     }
     overwriteFile(path, content);
 }
@@ -1410,15 +1418,13 @@ class NewTranspiler {
         const pattern = new RegExp(javaDelimiter + restOfFile);
         const shortened = shortenJavaReferences(javaBaseNativePasses(this, body, filename));
         const replacement = javaDelimiter + '\n' + h145j02FormatLongLines(shortened.source);
-        if (literal) {
-            // the replacement is supplied via a callback so `$`-sequences in transpiled Java are treated literally
-            fs.writeFileSync(filename, fs.readFileSync(filename, 'utf8').replace(pattern, () => replacement));
-        } else {
-            replaceInFile(filename, pattern, replacement);
+        const existing = fs.readFileSync(filename, 'utf8');
+        const spliced = literal ? existing.replace(pattern, () => replacement) : existing.replace(pattern, replacement);
+        const withImports = nativeJavaInlineCompare(ensureJavaImports(spliced, shortened.imports));
+        if (isJavaGeneratedLibraryPath(filename)) {
+            assertNoForbiddenHelpers(withImports, 'java', JAVA_FORBIDDEN_HELPERS, filename);
         }
-        const contents = fs.readFileSync(filename, 'utf8');
-        const withImports = nativeJavaInlineCompare(ensureJavaImports(contents, shortened.imports));
-        if (withImports !== contents) { fs.writeFileSync(filename, withImports); }
+        fs.writeFileSync(filename, withImports);
     }
     transpilePredictionBaseMethods(predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
         // PredictionExchange is the base for prediction-market exchanges; it lives in io.github.ccxt (like Exchange) and is transpiled the same way as the base.
