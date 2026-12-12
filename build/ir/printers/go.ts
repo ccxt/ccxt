@@ -617,14 +617,33 @@ const WRAPPER_EXCLUDE_METHODS = new Set<string>([
     'subscribePrivate',
     'subscribeMultiple',
     'unSubscribe',
+    'unSubscribePublic',
     'loadMarkets',
-    'fetchDydxAccount',
-    'fetchLatestBlockHeight',
-    'fetchTransactionsHelper',
     'estimateTxFee',
     'fetchSpotMarkets',
     'fetchSwapMarkets',
     'fetchMarketsByType',
+    'createOrderRequest',
+    'editOrderRequest',
+    'cancelOrdersRequest',
+    'cancelAllOrdersRequest',
+    'createContractOrder',
+    'createSpotOrder',
+    'createSwapOrder',
+    'createVault',
+    'fetch',
+    'fetchCurrenciesWs',
+    'fetchMarketsWs',
+    'fetchOrderBookHelper',
+    'fetchPortfolioDetails',
+    'loadMarketsHelper',
+    'loadOrderBook',
+    'unWatch',
+    'unWatchChannel',
+    'unWatchMultiple',
+    'watch',
+    'watchMany',
+    'watchMultiple',
 ]);
 
 // Wrapper return type conversion when AsyncResult[T] differs from sync wrapper return type
@@ -4688,13 +4707,16 @@ function optionFieldName(tsName: string): string {
     return capitalize(tsName);
 }
 
+const WRAPPER_ALLOWED_PREFIXES = ['fetch', 'create', 'edit', 'cancel', 'closePosition', 'setP', 'setM', 'setL', 'transfer', 'withdraw', 'watch', 'unWatch'];
+
 function shouldEmitWrapper(m: IRMethod, sig: GoMethodSig): boolean {
     if (!sig.isAsync) return false;
     if (WRAPPER_EXCLUDE_METHODS.has(m.name)) return false;
-    if (!m.isOverride && !Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, m.name) && !Object.prototype.hasOwnProperty.call(GO_CONCRETE_PARAM_METHODS, m.name)) {
-        return false;
+    if (m.name.toLowerCase().includes('uta')) return false;
+    if (m.isOverride || Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, m.name) || Object.prototype.hasOwnProperty.call(GO_CONCRETE_PARAM_METHODS, m.name)) {
+        return true;
     }
-    return true;
+    return WRAPPER_ALLOWED_PREFIXES.some((prefix) => m.name.startsWith(prefix));
 }
 
 function emitTypedWrapper(ctx: GoEmitCtx, m: IRMethod, sig: GoMethodSig): string[] {

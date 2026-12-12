@@ -12313,6 +12313,33 @@ ${caseStatements.join('\n')}
                         throw new Error (`[go-ir] Source file not found in TS program: ${irPaths[i]}`);
                     }
                     const mod = lowerSourceFile (sf, irCtx.checker, { strict: false, isWs: ws === true });
+                    // Register option structs for IR-routed modules so shared exchange_wrapper_structs.go stays complete
+                    const irCls = mod.classes[0];
+                    if (irCls) {
+                        for (const m of irCls.methods) {
+                            if (!m.isAsync || !this.shouldCreateWrapper (m.name, ws === true)) { continue; }
+                            const irParams = m.params.map ((p: any) => {
+                                let typeName = p.rawTypeName;
+                                if (!typeName) {
+                                    const inner = p.type?.kind === 'nullable' ? p.type.inner : p.type;
+                                    if (inner?.kind === 'string') { typeName = 'string'; }
+                                    else if (inner?.kind === 'int') { typeName = 'int'; }
+                                    else if (inner?.kind === 'float') { typeName = 'number'; }
+                                    else if (inner?.kind === 'bool') { typeName = 'boolean'; }
+                                    else if (inner?.kind === 'dict') { typeName = 'Dict'; }
+                                    else if (inner?.kind === 'array') { typeName = inner.elem?.kind === 'string' ? 'Strings' : 'List'; }
+                                    else { typeName = 'any'; }
+                                }
+                                return {
+                                    'name': p.name,
+                                    'type': typeName,
+                                    'optional': p.isOptional,
+                                    'initializer': p.defaultValue !== undefined ? true : undefined,
+                                };
+                            });
+                            this.createOptionsStruct (m.name, irParams, ws);
+                        }
+                    }
                     const goCode = goPrinter.printModule (mod);
                     if (options.goFolder) {
                         const outPath = `${options.goFolder}/${file.replace ('.ts', '.go')}`;
