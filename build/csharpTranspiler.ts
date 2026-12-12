@@ -24,7 +24,6 @@ import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./
 import { unCamelCase } from "../js/src/base/functions.js";
 import { createIRProgram, lowerSourceFile } from "./ir/index.js";
 import { CSharpPrinter } from "./ir/printers/csharp.js";
-const IR_CSHARP_SLICE = new Set (['dydx', 'phemex']);
 ansi.nice
 let exchanges = JSON.parse (fs.readFileSync("./exchanges.json", "utf8"));
 const exchangeIds: string[] = exchanges.ids
@@ -4698,44 +4697,32 @@ class NewTranspiler {
             return { 'tsPath': jsFolder + file, 'outputs': outputs };
         })
         if (!exchangeFiles.length) { return {} }
-        // Route IR slice exchanges directly through TS6 Typed IR + CSharpPrinter (no ast-transpiler, no regex post-passes)
-        const irAll = process.env.CCXT_IR_CSHARP === 'all';
-        const irFiles: string[] = [];
-        const legacyFiles: string[] = [];
-        for (const file of exchangeFiles) {
-            const exchangeId = file.replace ('.ts', '');
-            if (!prediction && !this.isPrediction && (irAll || IR_CSHARP_SLICE.has (exchangeId))) {
-                irFiles.push (file);
-            } else {
-                legacyFiles.push (file);
+        // Route ALL derived exchanges (REST, Pro/WS, Prediction) directly through TS6 Typed IR + CSharpPrinter (strict: true, zero ast-transpiler, zero regex post-passes)
+        const isPrediction = prediction || this.isPrediction;
+        log.blue ('[csharp-ir] Transpiling [', exchangeFiles.join (', '), ']');
+        const irAbsPaths = exchangeFiles.map ((file: string) => resolve (jsFolder + file));
+        const irProg = createIRProgram (irAbsPaths, process.cwd ());
+        const irPrinter = new CSharpPrinter ();
+        for (let i = 0; i < exchangeFiles.length; i++) {
+            const file = exchangeFiles[i];
+            const absPath = irAbsPaths[i];
+            const sf = irProg.program.getSourceFile (absPath);
+            if (!sf) {
+                throw new Error (`[csharp-ir] SourceFile not found in TS program: ${absPath}`);
             }
-        }
-        if (irFiles.length > 0) {
-            log.blue ('[csharp-ir] Transpiling [', irFiles.join (', '), ']');
-            const irAbsPaths = irFiles.map ((file: string) => resolve (jsFolder + file));
-            const irProg = createIRProgram (irAbsPaths, process.cwd ());
-            const irPrinter = new CSharpPrinter ();
-            for (let i = 0; i < irFiles.length; i++) {
-                const file = irFiles[i];
-                const absPath = irAbsPaths[i];
-                const sf = irProg.program.getSourceFile (absPath);
-                if (!sf) {
-                    throw new Error (`[csharp-ir] SourceFile not found in TS program: ${absPath}`);
+            const irMod = lowerSourceFile (sf, irProg.checker, { strict: true, isWs: ws, isPrediction });
+            const csharpCode = irPrinter.printModule (irMod);
+            if (!ws && wrapperFolder) {
+                const exchangeName = file.replace ('.ts', '');
+                this.createCSharpWrappers (exchangeName, wrapperFolder + exchangeName + '.cs', []);
+            }
+            if (options.csharpFolder) {
+                const outPath = options.csharpFolder + file.replace ('.ts', '.cs');
+                if (!fs.existsSync (outPath)) { checkCreateFolder (outPath); }
+                if (isCSharpGeneratedLibraryPath (outPath)) {
+                    assertNoForbiddenHelpers (csharpCode, 'csharp', CSHARP_FORBIDDEN_HELPERS, outPath);
                 }
-                const irMod = lowerSourceFile (sf, irProg.checker, { strict: false, isWs: ws });
-                const csharpCode = irPrinter.printModule (irMod);
-                if (!ws && wrapperFolder) {
-                    const exchangeName = file.replace ('.ts', '');
-                    this.createCSharpWrappers (exchangeName, wrapperFolder + exchangeName + '.cs', []);
-                }
-                if (options.csharpFolder) {
-                    const outPath = options.csharpFolder + file.replace ('.ts', '.cs');
-                    if (!fs.existsSync (outPath)) { checkCreateFolder (outPath); }
-                    if (isCSharpGeneratedLibraryPath (outPath)) {
-                        assertNoForbiddenHelpers (csharpCode, 'csharp', CSHARP_FORBIDDEN_HELPERS, outPath);
-                    }
-                    overwriteFile (outPath, csharpCode);
-                }
+                overwriteFile (outPath, csharpCode);
             }
         }
         // ws / prediction-ws class aliases are written once, from the full id list, so a scoped run cannot truncate the file to just the exchanges it transpiled
@@ -4746,21 +4733,6 @@ class NewTranspiler {
                 this.createClassAliasFile (wsIds, WS_CLASS_ALIAS_FILE, this.getNamespace (true));
             }
         } else if (this.isPrediction) { this.createClassAliasFile (predictionIds, PREDICTION_CLASS_ALIAS_FILE, this.getNamespace (false)); }
-        if (legacyFiles.length > 0) {
-            const allFilesPath = legacyFiles.map ((file: string) => jsFolder + file);
-            log.blue ('[csharp] Transpiling [', legacyFiles.join (', '), ']');
-            // a single exchange (scoped/debug run) is not worth a cold pool
-            const transpiledFiles = (allFilesPath.length > 1) ? await this.webworkerTranspile (allFilesPath, this.getTranspilerConfig ()) : allFilesPath.map ((file: string) => this.transpiler.transpileCSharpByPath (file));
-            if (!ws) {
-                for (let i = 0; i < transpiledFiles.length; i++) {
-                    const transpiled = transpiledFiles[i];
-                    const exchangeName = legacyFiles[i].replace ('.ts', '');
-                    const path = wrapperFolder + exchangeName + '.cs';
-                    this.createCSharpWrappers (exchangeName, path, transpiled.methodsTypes);
-                }
-            }
-            legacyFiles.map ((file: string, idx: number) => this.transpileDerivedExchangeFile (jsFolder, file, options, transpiledFiles[idx], force, ws, prediction));
-        }
         const classes = {}
         return classes
     }
