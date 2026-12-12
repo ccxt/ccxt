@@ -1,0 +1,531 @@
+// Java type mapping, reserved identifiers, string escaping, and BaseExchange/Exchange
+// signature tables for the pure exhaustive-switch Java Typed IR printer.
+
+import { assertNever, unwrapNullable, type IRType } from '../../types.js';
+import type { MethodInfo } from '../../../generateJavaWrappers.js';
+
+export const JAVA_RESERVED_MAP: Record<string, string> = {
+    params: 'parameters',
+    abstract: 'abstract_',
+    assert: 'assert_',
+    boolean: 'boolean_',
+    break: 'break_',
+    byte: 'byte_',
+    case: 'case_',
+    catch: 'catch_',
+    char: 'char_',
+    class: 'class_',
+    const: 'const_',
+    continue: 'continue_',
+    default: 'default_',
+    do: 'do_',
+    double: 'double_',
+    else: 'else_',
+    enum: 'enum_',
+    extends: 'extends_',
+    final: 'final_',
+    finally: 'finally_',
+    float: 'float_',
+    for: 'for_',
+    goto: 'goto_',
+    if: 'if_',
+    implements: 'implements_',
+    import: 'import_',
+    instanceof: 'instanceof_',
+    int: 'int_',
+    interface: 'interface_',
+    long: 'long_',
+    native: 'native_',
+    new: 'new_',
+    package: 'package_',
+    private: 'private_',
+    protected: 'protected_',
+    public: 'public_',
+    return: 'return_',
+    short: 'short_',
+    static: 'static_',
+    strictfp: 'strictfp_',
+    super: 'super_',
+    switch: 'switch_',
+    synchronized: 'synchronized_',
+    this: 'this_',
+    throw: 'throw_',
+    throws: 'throws_',
+    transient: 'transient_',
+    try: 'try_',
+    void: 'void_',
+    volatile: 'volatile_',
+    while: 'while_',
+    var: 'var_',
+};
+
+export function javaIdent(name: string): string {
+    return JAVA_RESERVED_MAP[name] ?? name;
+}
+
+export function capitalizeJava(name: string): string {
+    if (name.length === 0) return name;
+    return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export function escapeJavaString(value: string): string {
+    let out = '';
+    for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        const code = value.charCodeAt(i);
+        if (ch === '\\') out += '\\\\';
+        else if (ch === '"') out += '\\"';
+        else if (ch === '\n') out += '\\n';
+        else if (ch === '\r') out += '\\r';
+        else if (ch === '\t') out += '\\t';
+        else if (ch === '\b') out += '\\b';
+        else if (ch === '\f') out += '\\f';
+        else if (code < 0x20 || code === 0x7f) out += '\\u' + code.toString(16).padStart(4, '0');
+        else out += ch;
+    }
+    return `"${out}"`;
+}
+
+export const JAVA_CRYPTO_ALGOS = new Set([
+    'sha1', 'sha256', 'sha384', 'sha512', 'md5', 'ed25519', 'keccak', 'secp256k1', 'p256',
+]);
+
+export const JAVA_WS_CACHE_CLASSES = new Set([
+    'ArrayCache', 'ArrayCacheByTimestamp', 'ArrayCacheBySymbolById',
+    'ArrayCacheBySymbolBySide', 'ArrayCacheByOutcomeById',
+]);
+
+export const JAVA_WS_ORDERBOOK_CLASSES = new Set([
+    'OrderBook', 'IndexedOrderBook', 'CountedOrderBook', 'WsOrderBook',
+]);
+
+export const JAVA_WS_SIDE_CLASSES = new Set([
+    'OrderBookSide', 'Asks', 'Bids', 'IndexedAsks', 'IndexedBids', 'CountedAsks', 'CountedBids',
+]);
+
+/**
+ * Exact Java parameter & return types for overridden sync methods on BaseExchange.
+ * Ensures generated subclasses always satisfy Java's invariant override rules.
+ */
+export interface JavaMethodSig {
+    params: string[];
+    returnType: string;
+}
+
+export const BASE_OVERRIDE_SIGS: Record<string, JavaMethodSig> = {
+    describe: { params: [], returnType: 'Map<String, Object>' },
+    nonce: { params: [], returnType: 'Long' },
+    setSandboxMode: { params: ['Boolean'], returnType: 'void' },
+    sign: { params: ['String', 'List<String>', 'String', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    handleErrors: {
+        params: ['Long', 'String', 'String', 'String', 'Map<String, Object>', 'String', 'Object', 'Map<String, Object>', 'String'],
+        returnType: 'Boolean',
+    },
+    handleMessage: { params: ['Client', 'Map<String, Object>'], returnType: 'void' },
+    handleDelta: { params: ['io.github.ccxt.ws.OrderBookSide', 'Object'], returnType: 'void' },
+    handleDeltas: { params: ['io.github.ccxt.ws.OrderBookSide', 'List<Object>'], returnType: 'void' },
+    parseMarket: { params: ['Object'], returnType: 'MarketInterface' },
+    parseCurrency: { params: ['Object'], returnType: 'io.github.ccxt.types.CurrencyInterface' },
+    parseTrade: { params: ['Object', 'Map<String, Object>'], returnType: 'Trade' },
+    parseWsTrade: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Trade' },
+    parseOrder: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Order' },
+    parseWsOrder: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Order' },
+    parseTicker: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Ticker' },
+    parseBalance: { params: ['Map<String, Object>'], returnType: 'Balances' },
+    parseOHLCV: { params: ['Object', 'Map<String, Object>'], returnType: 'List<Object>' },
+    parsePosition: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseTransaction: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseTransfer: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseLedgerEntry: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseFundingRate: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseOpenInterest: { params: ['Object', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseConversion: { params: ['Map<String, Object>', 'Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseADLRank: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseMarketLeverageTiers: { params: ['Object', 'Map<String, Object>'], returnType: 'List<Object>' },
+    parseLastPrice: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseMarginMode: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseLeverage: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseMarginModification: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseLiquidation: { params: ['Object', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseGreeks: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseOption: { params: ['Map<String, Object>', 'Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseLongShortRatio: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+    parseIncome: { params: ['Map<String, Object>', 'Map<String, Object>'], returnType: 'Map<String, Object>' },
+};
+
+/**
+ * Known BaseExchange methods that return io.github.ccxt.types.Pair<A, B>.
+ * Tuple destructuring reads .first() / .second() directly when calling these.
+ */
+export const BASE_PAIR_METHODS = new Set([
+    'handleOptionStringAndParams',
+    'handleOptionStringAndParams2',
+    'handleOptionBoolAndParams',
+    'handleOptionBoolAndParams2',
+    'handleMarginModeAndParams',
+    'handleMarketTypeAndParams',
+    'handleSubTypeAndParams',
+    'handleUntilOption',
+    'handlePostOnly',
+]);
+
+/**
+ * Exact BaseExchange call signatures (arity + default arg expressions) for fixed-arity
+ * Java methods that TS calls with fewer arguments than Java declares.
+ */
+export interface BaseCallPadSpec {
+    /** Fixed arity required by Java (omit if varargs/overloaded accepts the call as-is). */
+    arity: number;
+    /** Default Java expressions for trailing omitted args, indexed by parameter position. */
+    defaults: Record<number, string>;
+    /** Optional parameter Java types for coercing passed arguments (e.g. Map<String, Object>, String, Long, Double, Boolean). */
+    paramTypes?: Record<number, string>;
+}
+
+export const BASE_CALL_PADS: Record<string, BaseCallPadSpec> = {
+    loadMarkets: { arity: 2, defaults: { 0: 'false', 1: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>' } },
+    safeMarket: { arity: 4, defaults: { 0: '(String) null', 1: 'null', 2: 'null', 3: 'null' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>', 2: 'String', 3: 'String' } },
+    safeSymbol: { arity: 4, defaults: { 1: 'null', 2: 'null', 3: 'null' }, paramTypes: { 1: 'Map<String, Object>', 2: 'String', 3: 'String' } },
+    safeCurrency: { arity: 2, defaults: { 0: '(String) null', 1: 'null' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>' } },
+    safeCurrencyCode: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String', 1: 'Map<String, Object>' } },
+    safeCurrencyStructure: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
+    safeOrder: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    safeTrade: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    safeTicker: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    safePosition: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
+    safeOpenInterest: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    safeLedgerEntry: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    safeDict: { arity: 3, defaults: { 2: '(Map<String, Object>) null' }, paramTypes: { 2: 'Map<String, Object>' } },
+    safeDict2: { arity: 4, defaults: { 3: '(Map<String, Object>) null' }, paramTypes: { 3: 'Map<String, Object>' } },
+    safeList: { arity: 3, defaults: { 2: '(List<Object>) null' }, paramTypes: { 2: 'List<Object>' } },
+    safeList2: { arity: 4, defaults: { 3: '(List<Object>) null' }, paramTypes: { 3: 'List<Object>' } },
+    safeListN: { arity: 3, defaults: { 2: 'null' } },
+    safeBool: { arity: 3, defaults: { 2: 'null' } },
+    safeBool2: { arity: 4, defaults: { 3: 'null' } },
+    safeNumber: { arity: 3, defaults: { 2: 'null' } },
+    safeNumber2: { arity: 4, defaults: { 3: 'null' } },
+    parseTrades: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
+    parseOrders: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
+    parsePositions: { arity: 3, defaults: { 1: 'null', 2: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'List<String>', 2: 'Map<String, Object>' } },
+    parseTransactions: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
+    parseTransfers: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
+    parseLedger: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long', 4: 'Map<String, Object>' } },
+    parseOHLCVs: { arity: 6, defaults: { 1: 'null', 2: '"1m"', 3: 'null', 4: 'null', 5: 'false' }, paramTypes: { 1: 'Map<String, Object>', 2: 'String', 3: 'Long', 4: 'Long' } },
+    parseTickers: { arity: 3, defaults: { 1: 'null', 2: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'List<String>', 2: 'Map<String, Object>' } },
+    parseMarkets: { arity: 1, defaults: {}, paramTypes: { 0: 'List<Object>' } },
+    parseMarket: { arity: 1, defaults: {} },
+    parseCurrency: { arity: 1, defaults: {} },
+    parseTrade: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    parseWsTrade: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseOrder: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseWsOrder: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseTicker: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseBalance: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
+    parseOHLCV: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    parsePosition: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseTransaction: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseTransfer: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseLedgerEntry: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseFundingRate: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseOpenInterest: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    parseConversion: { arity: 3, defaults: { 1: 'null', 2: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>', 2: 'Map<String, Object>' } },
+    parseADLRank: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'Map<String, Object>', 1: 'Map<String, Object>' } },
+    parseMarketLeverageTiers: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 1: 'Map<String, Object>' } },
+    parseConversions: { arity: 7, defaults: { 1: 'null', 2: '"fromCurrency"', 3: '"toCurrency"', 4: 'null', 5: 'null', 6: 'new HashMap<String, Object>()' }, paramTypes: { 1: 'String', 2: 'String', 3: 'String', 4: 'Long', 5: 'Long', 6: 'Map<String, Object>' } },
+    parseOrderBook: { arity: 8, defaults: { 2: 'null', 3: '"bids"', 4: '"asks"', 5: '0', 6: '1', 7: 'null' }, paramTypes: { 2: 'Long' } },
+    parseOrderBookBidAsk: { arity: 4, defaults: { 1: '0', 2: '1', 3: 'null' } },
+    parseLeverageTiers: { arity: 3, defaults: { 1: 'null', 2: '"symbol"' }, paramTypes: { 1: 'List<String>', 2: 'String' } },
+    parseFundingRateHistories: { arity: 4, defaults: { 1: 'null', 2: 'null', 3: 'null' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Long', 3: 'Long' } },
+    filterBySinceLimit: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: '"timestamp"', 4: 'false' }, paramTypes: { 1: 'Long', 2: 'Long' } },
+    filterBySymbolSinceLimit: { arity: 5, defaults: { 1: 'null', 2: 'null', 3: 'null', 4: 'false' }, paramTypes: { 1: 'String', 2: 'Long', 3: 'Long', 4: 'Boolean' } },
+    filterByArray: { arity: 4, defaults: { 2: 'null', 3: 'true' }, paramTypes: { 1: 'String', 3: 'Boolean' } },
+    filterByArrayPositions: { arity: 3, defaults: { 2: 'null' }, paramTypes: { 1: 'String' } },
+    filterByArrayADLRanks: { arity: 3, defaults: { 2: 'null' }, paramTypes: { 1: 'String' } },
+    handleMarketTypeAndParams: { arity: 4, defaults: { 1: 'null', 2: 'new HashMap<String, Object>()', 3: 'null' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Map<String, Object>', 3: 'String' } },
+    handleSubTypeAndParams: { arity: 4, defaults: { 1: 'null', 2: 'new HashMap<String, Object>()', 3: 'null' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Map<String, Object>' } },
+    handleOptionStringAndParams: { arity: 4, defaults: { 3: 'null' }, paramTypes: { 0: 'Map<String, Object>', 3: 'String' } },
+    handleOptionBoolAndParams: { arity: 4, defaults: { 3: 'null' }, paramTypes: { 0: 'Map<String, Object>' } },
+    handleOptionIntegerAndParams: { arity: 4, defaults: { 3: 'null' }, paramTypes: { 1: 'String', 3: 'Long' } },
+    handleParamString: { arity: 3, defaults: { 2: 'null' }, paramTypes: { 2: 'String' } },
+    handleNetworkCodeAndParams: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
+    handleUntilOption: { arity: 4, defaults: { 3: '1.0' }, paramTypes: { 1: 'Map<String, Object>', 2: 'Map<String, Object>', 3: 'double' } },
+    handleTimeInForce: { arity: 1, defaults: {}, paramTypes: { 0: 'Map<String, Object>' } },
+    isPostOnly: { arity: 3, defaults: { 2: 'new HashMap<String, Object>()' }, paramTypes: { 2: 'Map<String, Object>' } },
+    checkRequiredCredentials: { arity: 1, defaults: { 0: 'true' }, paramTypes: { 0: 'Boolean' } },
+    checkRequiredArgument: { arity: 4, defaults: { 3: 'new ArrayList<Object>()' } },
+    checkAddress: { arity: 3, defaults: { 1: 'null', 2: 'null' }, paramTypes: { 0: 'String', 1: 'String', 2: 'String' } },
+    findTimeframe: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String' } },
+    cleanUnsubscription: { arity: 4, defaults: { 3: 'false' }, paramTypes: { 0: 'Client', 1: 'String', 2: 'String' } },
+    marketSymbols: { arity: 5, defaults: { 1: 'null', 2: 'true', 3: 'false', 4: 'false' }, paramTypes: { 2: 'Boolean', 3: 'Boolean', 4: 'Boolean' } },
+    watch: { arity: 5, defaults: { 2: 'null', 3: 'null', 4: 'null' } },
+    watchMultiple: { arity: 5, defaults: { 2: 'null', 3: 'null', 4: 'null' } },
+    ecdsa: { arity: 4, defaults: { 3: 'null' } },
+    currency: { arity: 1, defaults: {}, paramTypes: { 0: 'String' } },
+    networkCodeToId: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String', 1: 'String' } },
+    networkIdToCode: { arity: 2, defaults: { 1: 'null' }, paramTypes: { 0: 'String', 1: 'String' } },
+    findBroadlyMatchedKey: { arity: 2, defaults: {}, paramTypes: { 0: 'Map<String, Object>', 1: 'String' } },
+    throwExactlyMatchedException: { arity: 3, defaults: {}, paramTypes: { 0: 'Map<String, Object>', 2: 'String' } },
+    throwBroadlyMatchedException: { arity: 3, defaults: {}, paramTypes: { 0: 'Map<String, Object>', 2: 'String' } },
+    handleDeltas: { arity: 2, defaults: {}, paramTypes: { 0: 'io.github.ccxt.ws.OrderBookSide', 1: 'List<Object>' } },
+    handleDelta: { arity: 2, defaults: {}, paramTypes: { 0: 'io.github.ccxt.ws.OrderBookSide' } },
+    randNumber: { arity: 1, defaults: {}, paramTypes: { 0: 'int' } },
+    randomBytes: { arity: 1, defaults: {}, paramTypes: { 0: 'int' } },
+    nextCounter: { arity: 2, defaults: { 1: '1L' }, paramTypes: { 0: 'String', 1: 'long' } },
+    nextCounterAbove: { arity: 3, defaults: {}, paramTypes: { 0: 'String', 1: 'long', 2: 'Long' } },
+};
+
+/** Exact static Java return types of known BaseExchange/Exchange methods. */
+export const BASE_METHOD_RETURNS: Record<string, string> = {
+    handleOptionStringAndParams: 'Pair<String, Map<String, Object>>',
+    handleOptionStringAndParams2: 'Pair<String, Map<String, Object>>',
+    handleOptionBoolAndParams: 'Pair<Boolean, Map<String, Object>>',
+    handleOptionBoolAndParams2: 'Pair<Boolean, Map<String, Object>>',
+    handleMarginModeAndParams: 'Pair<String, Map<String, Object>>',
+    handleMarketTypeAndParams: 'Pair<String, Map<String, Object>>',
+    handleSubTypeAndParams: 'Pair<Object, Map<String, Object>>',
+    handleUntilOption: 'Pair<Map<String, Object>, Map<String, Object>>',
+    handlePostOnly: 'Pair<Boolean, Map<String, Object>>',
+    safeOrder: 'Order',
+    parseOrder: 'Order',
+    parseWsOrder: 'Order',
+    safeTrade: 'Trade',
+    parseTrade: 'Trade',
+    parseWsTrade: 'Trade',
+    safeTicker: 'Ticker',
+    parseTicker: 'Ticker',
+    safeBalance: 'Balances',
+    parseBalance: 'Balances',
+    safeMarketStructure: 'MarketInterface',
+    parseMarket: 'MarketInterface',
+    safeCurrencyStructure: 'io.github.ccxt.types.CurrencyInterface',
+    parseCurrency: 'io.github.ccxt.types.CurrencyInterface',
+    parseOrderBook: 'OrderBook',
+    orderBook: 'io.github.ccxt.ws.WsOrderBook',
+    indexedOrderBook: 'io.github.ccxt.ws.WsOrderBook.IndexedOrderBook',
+    countedOrderBook: 'io.github.ccxt.ws.WsOrderBook.CountedOrderBook',
+    client: 'Client',
+    safeString: 'String', safeString2: 'String', safeStringN: 'String',
+    safeStringLower: 'String', safeStringLower2: 'String', safeStringLowerN: 'String',
+    safeStringUpper: 'String', safeStringUpper2: 'String', safeStringUpperN: 'String',
+    safeSymbol: 'String', safeCurrencyCode: 'String',
+    safeInteger: 'Long', safeInteger2: 'Long', safeIntegerN: 'Long',
+    safeIntegerProduct: 'Long', safeIntegerProduct2: 'Long', safeIntegerProductN: 'Long',
+    safeTimestamp: 'Long', safeTimestamp2: 'Long', safeTimestampN: 'Long',
+    safeFloat: 'Double', safeFloat2: 'Double', safeFloatN: 'Double',
+    safeNumber: 'Double', safeNumber2: 'Double', safeNumberN: 'Double',
+    safeBool: 'Boolean', safeBool2: 'Boolean', safeBoolN: 'Boolean',
+    safeDict: 'Map<String, Object>', safeDict2: 'Map<String, Object>',
+    safeMarket: 'Map<String, Object>', safeCurrency: 'Map<String, Object>',
+    safePosition: 'Map<String, Object>', safeOpenInterest: 'Map<String, Object>',
+    safeLedgerEntry: 'Map<String, Object>',
+    account: 'Map<String, Object>', currency: 'Map<String, Object>', market: 'Map<String, Object>',
+    extend: 'Map<String, Object>', deepExtend: 'Map<String, Object>',
+    keysort: 'Map<String, Object>', indexBy: 'Map<String, Object>', groupBy: 'Map<String, Object>',
+    ecdsa: 'Map<String, Object>',
+    parseCurrencies: 'Map<String, Object>', parseTickers: 'Map<String, Object>',
+    parsePosition: 'Map<String, Object>', parseTransaction: 'Map<String, Object>',
+    parseTransfer: 'Map<String, Object>', parseLedgerEntry: 'Map<String, Object>',
+    parseFundingRate: 'Map<String, Object>', parseOpenInterest: 'Map<String, Object>',
+    parseConversion: 'Map<String, Object>', parseADLRank: 'Map<String, Object>',
+    parseMarginModification: 'Map<String, Object>',
+    parseMarkets: 'List<Object>', parseOHLCV: 'List<Object>', parseOHLCVs: 'List<Object>',
+    parseTrades: 'List<Object>', parseOrders: 'List<Object>', parsePositions: 'List<Object>',
+    parseTransactions: 'List<Object>', parseTransfers: 'List<Object>', parseLedger: 'List<Object>',
+    parseConversions: 'List<Object>', parseFundingRateHistories: 'List<Object>',
+    parseMarketLeverageTiers: 'List<Object>',
+    filterBySinceLimit: 'List<Object>', filterBySymbolSinceLimit: 'List<Object>',
+    filterByArrayPositions: 'List<Object>',
+    arrayConcat: 'List<Object>', extractParams: 'List<Object>',
+    marketSymbols: 'List<String>',
+    hmac: 'String', binaryToBase16: 'String', binaryToBase58: 'String', binaryToBase64: 'String',
+    binaryToString: 'String', stringToBase16: 'String', stringToBase64: 'String',
+    decode: 'String', json: 'String', urlencode: 'String', urlencodeWithArrayRepeat: 'String',
+    capitalize: 'String', iso8601: 'String', ymd: 'String', ymdhms: 'String',
+    uuid: 'String', uuid16: 'String', uuid22: 'String', uuid5: 'String',
+    implodeParams: 'String', implodeHostname: 'String', numberToString: 'String',
+    decimalToPrecision: 'String', amountToPrecision: 'String', priceToPrecision: 'String',
+    costToPrecision: 'String', feeToPrecision: 'String', parsePrecision: 'String',
+    symbol: 'String', marketId: 'String', findTimeframe: 'String', findBroadlyMatchedKey: 'String',
+    networkCodeToId: 'String', networkIdToCode: 'String', handleTimeInForce: 'String',
+    encodeDydxTxForSimulation: 'String', encodeDydxTxRaw: 'String',
+    encode: 'byte[]', base16ToBinary: 'byte[]', base58ToBinary: 'byte[]', base64ToBinary: 'byte[]',
+    binaryConcat: 'byte[]', binaryConcatArray: 'byte[]', ethEncodeStructuredData: 'byte[]',
+    milliseconds: 'Long', seconds: 'Long', parse8601: 'Long', parseDate: 'Long',
+    parseToInt: 'Long', nextCounter: 'Long', nextCounterAbove: 'Long', toDydxLong: 'Long', nonce: 'Long',
+    parseNumber: 'Double', parseToNumeric: 'Number',
+    parseTimeframe: 'int', precisionFromString: 'int', randNumber: 'int', binaryLength: 'int',
+    inArray: 'boolean', isEmpty: 'boolean',
+    isPostOnly: 'Boolean', checkRequiredCredentials: 'Boolean', handleErrors: 'Boolean',
+    loadMarkets: 'CompletableFuture<Object>',
+    loadDydxProtos: 'CompletableFuture<Void>',
+    fetchPaginatedCallDynamic: 'CompletableFuture<Object>',
+    sleep: 'CompletableFuture<Object>',
+};
+
+/** BaseExchange fields whose Java runtime type is known. */
+export const BASE_FIELD_TYPES: Record<string, string> = {
+    id: 'String',
+    name: 'String',
+    version: 'String',
+    hostname: 'String',
+    url: 'String',
+    apiKey: 'String',
+    secret: 'String',
+    password: 'String',
+    uid: 'String',
+    accountId: 'String',
+    twofa: 'String',
+    privateKey: 'String',
+    walletAddress: 'String',
+    login: 'String',
+    markets: 'Map<String, Object>',
+    markets_by_id: 'Map<String, Object>',
+    currencies: 'Map<String, Object>',
+    currencies_by_id: 'Map<String, Object>',
+    options: 'Map<String, Object>',
+    urls: 'Map<String, Object>',
+    exceptions: 'Map<String, Object>',
+    timeframes: 'Map<String, Object>',
+    networkAliases: 'Map<String, Object>',
+    fees: 'Map<String, Object>',
+    has: 'Map<String, Object>',
+    features: 'Map<String, Object>',
+    commonCurrencies: 'Map<String, Object>',
+    tickers: 'Map<String, Object>',
+    balance: 'Map<String, Object>',
+    trades: 'Map<String, Object>',
+    orderbooks: 'Map<String, io.github.ccxt.ws.WsOrderBook>',
+    ohlcvs: 'Map<String, Map<String, Object>>',
+    clients: 'Map<String, Client>',
+    myTrades: 'Object',
+    orders: 'Object',
+    symbols: 'List<String>',
+    codes: 'List<Object>',
+    countries: 'List<Object>',
+    newUpdates: 'boolean',
+    isSandboxModeEnabled: 'boolean',
+    verbose: 'boolean',
+    enableRateLimit: 'boolean',
+    precisionMode: 'int',
+    paddingMode: 'long',
+    rateLimit: 'double',
+};
+
+/** Map an IRType + optional rawTypeName to a Java reference type. */
+export function javaTypeOf(t: IRType, rawTypeName?: string): string {
+    if (rawTypeName === 'Strings' || rawTypeName === 'string[]') return 'List<String>';
+    if (rawTypeName === 'OrderBookSide') return 'io.github.ccxt.ws.OrderBookSide';
+    if (rawTypeName === 'WsOrderBook') return 'io.github.ccxt.ws.WsOrderBook';
+    if (rawTypeName === 'Client') return 'Client';
+    if (rawTypeName === 'Precise') return 'Precise';
+    if (rawTypeName === 'ArrayCache') return 'io.github.ccxt.ws.ArrayCache';
+    if (rawTypeName === 'ArrayCacheByTimestamp') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp';
+    if (rawTypeName === 'ArrayCacheBySymbolById') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById';
+    if (rawTypeName === 'ArrayCacheBySymbolBySide') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolBySide';
+    if (rawTypeName === 'ArrayCacheByOutcomeById') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById';
+    switch (t.kind) {
+    case 'string': return 'String';
+    case 'int': return 'Long';
+    case 'float': return 'Double';
+    case 'bool': return 'Boolean';
+    case 'bytes': return 'byte[]';
+    case 'void': return 'void';
+    case 'never': return 'void';
+    case 'null': return 'Object';
+    case 'nullable': return javaTypeOf(t.inner);
+    case 'array': {
+        const elem = unwrapNullable(t.elem);
+        if (elem.kind === 'string') return 'List<String>';
+        return 'List<Object>';
+    }
+    case 'tuple': return 'List<Object>';
+    case 'dict': return 'Map<String, Object>';
+    case 'struct': return 'Map<String, Object>';
+    case 'class': {
+        if (t.name === 'Client') return 'Client';
+        if (t.name === 'Precise') return 'Precise';
+        if (t.name === 'OrderBookSide') return 'io.github.ccxt.ws.OrderBookSide';
+        if (t.name === 'WsOrderBook' || t.name === 'IndexedOrderBook' || t.name === 'CountedOrderBook') {
+            return 'io.github.ccxt.ws.WsOrderBook';
+        }
+        if (t.name === 'OrderBook') {
+            return 'Map<String, Object>';
+        }
+        if (t.name === 'ArrayCache') return 'io.github.ccxt.ws.ArrayCache';
+        if (t.name === 'ArrayCacheByTimestamp') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp';
+        if (t.name === 'ArrayCacheBySymbolById') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolById';
+        if (t.name === 'ArrayCacheBySymbolBySide') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolBySide';
+        if (t.name === 'ArrayCacheByOutcomeById') return 'io.github.ccxt.ws.ArrayCache.ArrayCacheByOutcomeById';
+        if (t.name === 'Future') return 'io.github.ccxt.ws.Future';
+        return 'Object';
+    }
+    case 'promise': {
+        const inner = javaTypeOf(t.inner);
+        return `CompletableFuture<${inner === 'void' ? 'Void' : inner}>`;
+    }
+    case 'union': {
+        const nonNull = t.members.filter((m) => m.kind !== 'null');
+        if (nonNull.length === 1) return javaTypeOf(nonNull[0]);
+        if (nonNull.every((m) => m.kind === 'int' || m.kind === 'float')) return 'Double';
+        return 'Object';
+    }
+    case 'any': return 'Object';
+    default: return assertNever(t, 'javaTypeOf');
+    }
+}
+
+/** Unified TypedMap subclasses returned by sync parse* methods. */
+export const UNIFIED_TYPED_MAP_RETURNS: Record<string, string> = {
+    Order: 'Order',
+    Trade: 'Trade',
+    Ticker: 'Ticker',
+    Balances: 'Balances',
+    Market: 'MarketInterface',
+    MarketInterface: 'MarketInterface',
+    Currency: 'io.github.ccxt.types.CurrencyInterface',
+    CurrencyInterface: 'io.github.ccxt.types.CurrencyInterface',
+};
+
+export const UNIFIED_TYPED_MAP_CLASSES = new Set([
+    'Order',
+    'Trade',
+    'Ticker',
+    'Balances',
+    'MarketInterface',
+    'io.github.ccxt.types.CurrencyInterface',
+]);
+
+/** Parse `Pair<A, B>` into `[A, B]` respecting nested generic brackets. */
+export function parsePairTypeArgs(javaType: string): [string, string] | null {
+    if (!javaType.startsWith('Pair<') || !javaType.endsWith('>')) return null;
+    const inner = javaType.slice('Pair<'.length, -1);
+    let depth = 0;
+    for (let i = 0; i < inner.length; i++) {
+        const ch = inner[i];
+        if (ch === '<') depth++;
+        else if (ch === '>') depth--;
+        else if (ch === ',' && depth === 0) {
+            return [inner.slice(0, i).trim(), inner.slice(i + 1).trim()];
+        }
+    }
+    return null;
+}
+
+/** Format the TypedSurface return type for a unified async method (using simple names). */
+export function formatTypedFutureType(info: MethodInfo): string {
+    return `CompletableFuture<${info.javaReturnType}>`;
+}
+
+/** Format the `.thenApply(...)` converter for a unified async method, or empty string if none needed. */
+export function formatTypedConverter(info: MethodInfo): string {
+    if (info.isArray && info.elementType) {
+        return `.thenApply(res -> ((List<?>) res).stream().map(${info.elementType}::new).collect(Collectors.toList()))`;
+    }
+    if (info.javaReturnType === 'Long') return '.thenApply(res -> (res instanceof Number n) ? n.longValue() : null)';
+    if (info.javaReturnType === 'Double') return '.thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null)';
+    if (info.javaReturnType === 'String') return '.thenApply(res -> (String) res)';
+    if (info.javaReturnType === 'Boolean') return '.thenApply(res -> (Boolean) res)';
+    if (info.javaReturnType === 'Map<String, Object>') return '.thenApply(res -> (Map<String, Object>) res)';
+    if (info.javaReturnType === 'List<Object>') return '.thenApply(res -> (List<Object>) res)';
+    return `.thenApply(${info.javaReturnType}::new)`;
+}

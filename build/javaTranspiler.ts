@@ -110,6 +110,7 @@ import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
 import { ZERO_REQUIRED_TYPED_WHITELIST } from "./generateJavaWrappers.js";
 import { typeCoreReturns, typedReturnTable, JAVA_ASYNC_SUPPLIER, JAVA_ASYNC_SUPPLIER_IMPORT, isAsyncLambdaClose, javaTypedCoreDirectReturnSelfTest } from "./javaTypedCore.js";
 import { applyJavaImports, shortenJavaReferences, ensureJavaImports } from "./javaUtilImports.js";
+import { createIRProgram, lowerSourceFile, JavaPrinter } from "./ir/index.js";
 ansi.nice
 type dict = { [key: string]: string }
 let exchanges = JSON.parse(fs.readFileSync("./exchanges.json", "utf8"));
@@ -118,15 +119,16 @@ const exchangeIds: string[] = exchanges.ids
 const metaUrl = import.meta.url
 let __dirname = new URL('.', metaUrl).pathname;
 let shouldTranspileTests = true
+const JAVA_IR_EXCHANGES = new Set(['dydx', 'phemex']);
 const JAVA_FORBIDDEN_HELPERS = new Set(FORBIDDEN_HELPERS_BY_LANG.java);
 function isJavaGeneratedLibraryPath(filePath: string): boolean {
     const norm = filePath.replace(/\\/g, '/');
     return /(?:^|\/)java\/lib\/src\/main\/java\/io\/github\/ccxt\/.+\.java$/.test(norm);
 }
-function overwriteFileAndFolder(path: string, content: string) {
+function overwriteFileAndFolder(path: string, content: string, skipLegacyPasses = false) {
     if (!(fs.existsSync(path))) { checkCreateFolder(path); }
     // overwriteFile() already opens+truncates+writes the file; the extra fs.writeFileSync below wrote every generated file a second time Every Java compilation unit this transpiler em...
-    if (path.endsWith('.java')) {
+    if (path.endsWith('.java') && !skipLegacyPasses) {
         content = nativeJavaStringAdd(content);
         content = applyJavaImports(path.includes('/java/lib/') ? nativeJavaCoreArgHelpers(content) : content);
         if (path.includes('/java/lib/')) { content = nativeJavaPaginationCursorPuts(content); } // pagination cursor puts, after the final element-write passes
@@ -1555,12 +1557,40 @@ class NewTranspiler {
             return { 'tsPath': jsFolder + file, 'outputs': outputs };
         })
         if (!exchangeFiles.length) { return {} }
-        // transpile using webworker
-        const allFilesPath = exchangeFiles.map((file: string) => jsFolder + file);
-        log.blue('[java] Transpiling [', exchangeFiles.join(', '), ']');
-        // Pool the exchange fan-out across worker threads (one file per task, each worker reusing a cached Transpiler). A single exchange stays on the main thread — pooling one file just ...
-        const transpiledFiles = (allFilesPath.length > 1) ? await this.webworkerTranspile(allFilesPath, this.getTranspilerConfig()) : allFilesPath.map((file: string) => this.transpiler.transpileJavaByPath(file));
-        exchangeFiles.map((file: string, idx: number) => this.transpileDerivedExchangeFile(jsFolder, file, options, transpiledFiles[idx], force, ws, prediction))
+        const irFiles = !prediction ? exchangeFiles.filter((file: string) => JAVA_IR_EXCHANGES.has(basename(file, pattern))) : [];
+        const legacyFiles = !prediction ? exchangeFiles.filter((file: string) => !JAVA_IR_EXCHANGES.has(basename(file, pattern))) : exchangeFiles;
+        if (irFiles.length > 0) {
+            const irPaths = irFiles.map((file: string) => jsFolder + file);
+            log.blue('[java-ir] Transpiling [', irFiles.join(', '), ']');
+            const irNow = Date.now();
+            const irCtx = createIRProgram(irPaths);
+            const javaPrinter = new JavaPrinter();
+            const { csharpFolder: javaFolder } = options;
+            for (let i = 0; i < irFiles.length; i++) {
+                const file = irFiles[i];
+                const absPath = resolve(irCtx.repoRoot, irPaths[i]);
+                const sf = irCtx.program.getSourceFile(absPath);
+                if (!sf) {
+                    throw new Error(`[java-ir] Failed to load TS source file: ${absPath}`);
+                }
+                const mod = lowerSourceFile(sf, irCtx.checker, { strict: true, isWs: ws, isPrediction: false });
+                const javaSource = javaPrinter.printModule(mod, { includeHeader: true, includeImports: true });
+                if (javaFolder) {
+                    const fileNameNoExt = basename(file, pattern);
+                    const outputName = this.capitalize(fileNameNoExt) + '.java';
+                    overwriteFileAndFolder(javaFolder + outputName, javaSource, true);
+                }
+            }
+            log.green('[java-ir] Transpiled', irFiles.length, 'files in', Date.now() - irNow, 'ms');
+        }
+        if (legacyFiles.length > 0) {
+            // transpile using webworker
+            const allFilesPath = legacyFiles.map((file: string) => jsFolder + file);
+            log.blue('[java] Transpiling [', legacyFiles.join(', '), ']');
+            // Pool the exchange fan-out across worker threads (one file per task, each worker reusing a cached Transpiler). A single exchange stays on the main thread — pooling one file just ...
+            const transpiledFiles = (allFilesPath.length > 1) ? await this.webworkerTranspile(allFilesPath, this.getTranspilerConfig()) : allFilesPath.map((file: string) => this.transpiler.transpileJavaByPath(file));
+            legacyFiles.map((file: string, idx: number) => this.transpileDerivedExchangeFile(jsFolder, file, options, transpiledFiles[idx], force, ws, prediction))
+        }
         const classes = {}
         return classes
     }
