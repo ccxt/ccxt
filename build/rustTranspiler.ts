@@ -12093,6 +12093,12 @@ impl std::ops::DerefMut for ${coreName} {
         log.bright.cyan(message, (ERRORS_FILE as any).yellow);
     }
     // ── tests ──────────────────────────────────────────────────────────────────
+    // The test printer already emits the native ABI. overwriteFileAndFolder's
+    // legacy write passes would box List and Dict results a second time.
+    private writeIrTest(outFile: string, file: string) {
+        if (!fs.existsSync(outFile)) checkCreateFolder(outFile);
+        writeFile(outFile, file);
+    }
     private testSource(irCtx: IRProgramContext, tsFile: string) {
         const sf = irCtx.program.getSourceFile(path.resolve(irCtx.repoRoot, tsFile));
         if (!sf) throw new Error(`[rust/ir] Could not load TS test source file: ${tsFile}`);
@@ -12126,7 +12132,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '',
                     content,
                 ].join('\n');
-                overwriteFileAndFolder(outFile, file);
+                this.writeIrTest(outFile, file);
                 log.magenta('→ [IR]', (outFile as any).yellow);
                 written.push(testName);
             } catch (e: any) { log.red(`[rust] Error transpiling test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'base', name: testName, error: String(e.message ?? e) }); }
@@ -12147,7 +12153,7 @@ impl std::ops::DerefMut for ${coreName} {
         const content = new RustTestPrinter('init', sf.getFullText()).print(mod, validFns);
         const file = [ ...this.createGeneratedHeader(), '#![allow(non_snake_case, unused, dead_code, clippy::all)]', '// Each base-test entry point is re-exported from `mod.rs`.', 'use super::*;', '', content, ].join('\n');
         const outFile = `${outDir}/tests.init.rs`;
-        overwriteFileAndFolder(outFile, file);
+        this.writeIrTest(outFile, file);
         log.magenta('→ [IR]', (outFile as any).yellow);
     }
     // Emits `rust/tests/base/mod.rs` listing every successfully- transpiled base test plus a `run_all()` that calls each test's exported function. Test functions are named after `test...
@@ -12178,7 +12184,7 @@ impl std::ops::DerefMut for ${coreName} {
                 const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: true });
                 const content = new RustTestPrinter('baseWs', sf.getFullText()).print(mod);
                 const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use ccxt::pro::*;', '', content, ].join('\n');
-                overwriteFileAndFolder(outFile, file);
+                this.writeIrTest(outFile, file);
                 log.magenta('→ [IR]', (outFile as any).yellow);
                 written.push(testName);
             } catch (e: any) { log.red(`[rust] Error transpiling WS test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'ws', name: testName, error: String(e.message ?? e) }); }
@@ -12255,7 +12261,7 @@ impl std::ops::DerefMut for ${coreName} {
                         '// sibling validators / method tests are re-exported from mod.rs', 'use super::*;', '', content,
                     ].join('\n');
                     const outFile = `${outDir}/${testName}.rs`;
-                    overwriteFileAndFolder(outFile, file);
+                    this.writeIrTest(outFile, file);
                     log.magenta('→ [IR]', (outFile as any).yellow);
                     written.push({ name: testName, ...entry, isMethodTest: !isValidator });
                 } catch (e: any) { log.red(`[rust] Error transpiling exchange test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'exchange', name: testName, error: String(e.message ?? e) }); }
@@ -12323,7 +12329,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '// REST base validators (testOrderBook/…) are re-exported from mod.rs', 'use super::*;', '', content,
                 ].join('\n');
                 const outFile = `${outDir}/${testName}.rs`;
-                overwriteFileAndFolder(outFile, file);
+                this.writeIrTest(outFile, file);
                 log.magenta('→ [IR]', (outFile as any).yellow);
                 written.push({ name: testName, ...entry, isMethodTest: true });
             } catch (e: any) { log.red(`[rust] Error transpiling WS exchange test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'exchange', name: testName, error: String(e.message ?? e) }); }
@@ -12412,7 +12418,7 @@ impl std::ops::DerefMut for ${coreName} {
                 'use futures::FutureExt;', '', content,
             ].join('\n');
             const outFile = `${outDir}/tests.rs`;
-            overwriteFileAndFolder(outFile, file);
+            this.writeIrTest(outFile, file);
             log.magenta('→ [IR]', (outFile as any).yellow);
         } catch (e: any) { log.red(`[rust] Error transpiling tests.ts:`, e.message ?? e); this.droppedTests.push({ kind: 'main', name: 'tests.ts', error: String(e.message ?? e) }); }
     }
