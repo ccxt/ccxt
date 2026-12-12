@@ -2338,6 +2338,10 @@ class SourceLowerer {
         }
 
         const isLocal = env.has(name) || this.declaredTypes.has(name) || this.isLocalSymbol(node);
+        if (!isLocal && PRECISION_CONSTANTS.has(name)) {
+            this.referencedPrecisionConstants.add(name);
+            return { kind: 'varRef', name, isClassOrConst: true, type: IR_INT, span };
+        }
         const isUpperConst = !isLocal && /^[A-Z][A-Z0-9_]+$/.test(name);
         return {
             kind: 'varRef',
@@ -2356,10 +2360,10 @@ class SourceLowerer {
                 return false;
             }
             for (const d of decls) {
-                if (d.kind === SyntaxKind.Parameter || d.kind === SyntaxKind.BindingElement) {
+                if (d.kind === SyntaxKind.Parameter) {
                     return true;
                 }
-                if (d.kind === SyntaxKind.VariableDeclaration) {
+                if (d.kind === SyntaxKind.VariableDeclaration || d.kind === SyntaxKind.BindingElement) {
                     let p = d.parent;
                     while (p) {
                         if (
