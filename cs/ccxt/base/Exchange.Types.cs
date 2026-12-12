@@ -241,6 +241,7 @@ public struct Market
     public bool? cfd;
     public bool? tokenized;
     public bool? stock;
+    public string? period;
     public string? baseName;
     public string? id2;
     public string? product;
@@ -293,6 +294,7 @@ public struct Market
         cfd = market.ContainsKey("cfd") && market["cfd"] != null ? (bool)market["cfd"] : null;
         tokenized = market.ContainsKey("tokenized") && market["tokenized"] != null ? (bool)market["tokenized"] : null;
         stock = market.ContainsKey("stock") && market["stock"] != null ? (bool)market["stock"] : null;
+        period = Exchange.SafeString(market, "period");
         baseName = Exchange.SafeString(market, "baseName");
         id2 = Exchange.SafeString(market, "id2");
         product = Exchange.SafeString(market, "product");
@@ -1980,6 +1982,7 @@ public struct MarketInterface
     public bool? tokenized;
     public bool? stock;
     public bool? prediction;
+    public string? period;
     public bool? percentage;
     public bool? tierBased;
     public string? feeSide;
@@ -2039,6 +2042,7 @@ public struct MarketInterface
         tokenized = Exchange.SafeValue(market, "tokenized") != null ? (bool)Exchange.SafeValue(market, "tokenized") : null;
         stock = Exchange.SafeValue(market, "stock") != null ? (bool)Exchange.SafeValue(market, "stock") : null;
         prediction = Exchange.SafeValue(market, "prediction") != null ? (bool)Exchange.SafeValue(market, "prediction") : null;
+        period = Exchange.SafeString(market, "period");
         percentage = Exchange.SafeValue(market, "percentage") != null ? (bool)Exchange.SafeValue(market, "percentage") : null;
         tierBased = Exchange.SafeValue(market, "tierBased") != null ? (bool)Exchange.SafeValue(market, "tierBased") : null;
         feeSide = Exchange.SafeString(market, "feeSide");

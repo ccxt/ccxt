@@ -3958,16 +3958,17 @@
             ]
         }
     },
-    "BTC/USDT:USDT-260626": {
+    "BTC/USDT:USDT-260626-BQ": {
         "id": "BTC_USDT_20260626",
         "lowercaseId": null,
-        "symbol": "BTC/USDT:USDT-260626",
+        "symbol": "BTC/USDT:USDT-260626-BQ",
         "base": "BTC",
         "quote": "USDT",
         "settle": "USDT",
         "baseId": "BTC",
         "quoteId": "USDT",
         "settleId": "usdt",
+        "period": "BQ",
         "type": "future",
         "spot": false,
         "margin": false,

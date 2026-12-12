@@ -13,6 +13,8 @@ ccxt <exchangeId> <methodName> [args...] [options]
 
 It supports 100+ exchanges, REST and WebSocket, public and private endpoints, live terminal dashboards, and interactive OHLCV charts.
 
+Use symbols from loaded markets: some expiry futures and options include a period, such as `BTC/USD:BTC-250328-Q` or `BTC/USD:BTC-250328-39000-C-M`. `BW` means biweekly and `BQ` biquarterly. Unsuffixed and outdated period-suffixed symbols resolve only when unambiguous; relative HTX/Gate/OKX labels can change a canonical symbol.
+
 ## Installation
 
 ```bash

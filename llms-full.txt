@@ -78,7 +78,7 @@ Both REST and WebSocket APIs are included in the same package for all languages.
 ## Key Concepts
 
 - **Exchange**: An instance representing a crypto exchange (e.g., `new ccxt.binance()`). Each exchange has the same unified API.
-- **Market / Symbol**: Trading pairs use `BASE/QUOTE` format (e.g., `BTC/USDT`). Futures use `BTC/USDT:USDT`. Options use `BTC/USDT:USDT-250630-100000-C`.
+- **Market / Symbol**: Trading pairs use `BASE/QUOTE` format (e.g., `BTC/USDT`). Perpetual futures use `BTC/USDT:USDT`. Some expiring futures and options have a period suffix, e.g. `BTC/USD:BTC-250328-Q` or `BTC/USD:BTC-250328-39000-C-M`; `BW` means biweekly and `BQ` biquarterly. Use symbols from loaded markets; unsuffixed or outdated period-suffixed aliases resolve only when unambiguous. Relative HTX/Gate/OKX labels can change a canonical symbol.
 - **Unified API**: All exchanges share the same method signatures. Write once, trade on any exchange.
 - **Public vs Private**: Public methods (market data) need no auth. Private methods (trading, balance) require API keys.
 - **REST vs WebSocket**: REST methods use `fetch*` prefix (one-time queries). WebSocket methods use `watch*` prefix (real-time streams).

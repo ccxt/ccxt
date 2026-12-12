@@ -2962,6 +2962,11 @@ export default class binance extends Exchange {
                 return this.createExpiredOptionMarket (symbol);
             }
         }
+        const symbolParts = symbol.split (':');
+        const symbolPartsLength = symbolParts.length;
+        if (symbolPartsLength > 1) {
+            return super.market (symbol);
+        }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
     }
 
@@ -3830,11 +3835,17 @@ export default class binance extends Exchange {
         let subType: SubType = undefined;
         let symbol: string = base + '/' + quote;
         let strike: Str = undefined;
+        let period: Str = undefined;
         if (contract) {
             if (swap) {
                 symbol = base + '/' + quote + ':' + settle;
             } else if (future) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+                let periodSuffix: string = '';
+                if ((contractType === 'CURRENT_QUARTER') || (contractType === 'NEXT_QUARTER')) {
+                    period = 'Q';
+                    periodSuffix = '-Q';
+                }
+                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + periodSuffix;
             } else if (option) {
                 const strikeString: string = this.numberToString (this.parseToNumeric (this.safeString (market, 'strikePrice')));
                 const optionType: string = this.safeString (optionParts, 3, '');
@@ -3973,6 +3984,7 @@ export default class binance extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
+            'period': period,
             'type': unifiedType,
             'spot': spot,
             'margin': spot && isMarginTradingAllowed,

@@ -2140,7 +2140,7 @@
                         "timestamp": 1789537727328,
                         "datetime": "2026-09-16T05:48:47.328Z",
                         "nonce": 174296847244,
-                        "symbol": "BTC/USD:BTC-270625-30000-C"
+                        "symbol": "BTC/USD:BTC-270625-30000-C-M"
                     }
                 ]
             }
@@ -2550,7 +2550,7 @@
                 ],
                 "parsedResponses": [
                     {
-                        "BTC/USD:BTC-270625-30000-C": {
+                        "BTC/USD:BTC-270625-30000-C-M": {
                             "info": {
                                 "timestamp": 1789537057642,
                                 "instrument_name": "BTC-25JUN27-30000-C",
@@ -2559,7 +2559,7 @@
                                 "best_ask_amount": 23.6,
                                 "best_bid_amount": 23.6
                             },
-                            "symbol": "BTC/USD:BTC-270625-30000-C",
+                            "symbol": "BTC/USD:BTC-270625-30000-C-M",
                             "timestamp": 1789537057642,
                             "datetime": "2026-09-16T05:37:37.642Z",
                             "bid": 0.6225,
@@ -2649,7 +2649,7 @@
                 ],
                 "parsedResponses": [
                     {
-                        "BTC/USD:BTC-270625": {
+                        "BTC/USD:BTC-270625-M": {
                             "info": {
                                 "timestamp": 1789537021388,
                                 "instrument_name": "BTC-25JUN27",
@@ -2658,7 +2658,7 @@
                                 "best_ask_amount": 20000,
                                 "best_bid_amount": 24000
                             },
-                            "symbol": "BTC/USD:BTC-270625",
+                            "symbol": "BTC/USD:BTC-270625-M",
                             "timestamp": 1789537021388,
                             "datetime": "2026-09-16T05:37:01.388Z",
                             "bid": 78777.5,
@@ -2682,7 +2682,7 @@
                         }
                     },
                     {
-                        "BTC/USD:BTC-270625": {
+                        "BTC/USD:BTC-270625-M": {
                             "info": {
                                 "timestamp": 1789537021840,
                                 "instrument_name": "BTC-25JUN27",
@@ -2691,7 +2691,7 @@
                                 "best_ask_amount": 20000,
                                 "best_bid_amount": 100
                             },
-                            "symbol": "BTC/USD:BTC-270625",
+                            "symbol": "BTC/USD:BTC-270625-M",
                             "timestamp": 1789537021840,
                             "datetime": "2026-09-16T05:37:01.840Z",
                             "bid": 78780,
@@ -3670,7 +3670,7 @@
                             "best_ask_amount": 23.6,
                             "best_bid_amount": 23.6
                         },
-                        "symbol": "BTC/USD:BTC-270625-30000-C",
+                        "symbol": "BTC/USD:BTC-270625-30000-C-M",
                         "timestamp": 1789536778682,
                         "datetime": "2026-09-16T05:32:58.682Z",
                         "bid": 0.6225,
@@ -3784,7 +3784,7 @@
                             "best_ask_amount": 20000,
                             "best_bid_amount": 24030
                         },
-                        "symbol": "BTC/USD:BTC-270625",
+                        "symbol": "BTC/USD:BTC-270625-M",
                         "timestamp": 1789536741111,
                         "datetime": "2026-09-16T05:32:21.111Z",
                         "bid": 78732.5,

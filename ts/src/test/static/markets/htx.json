@@ -1277,14 +1277,15 @@
         "percentage": true,
         "feeSide": "get"
     },
-    "BTC/USD:BTC-231124": {
+    "BTC/USD:BTC-231124-W": {
         "id": "BTC231124",
-        "symbol": "BTC/USD:BTC-231124",
+        "symbol": "BTC/USD:BTC-231124-W",
         "base": "BTC",
         "quote": "USD",
         "baseId": "btc",
         "quoteId": "USD",
         "active": true,
+        "period": "W",
         "type": "future",
         "linear": false,
         "inverse": true,
@@ -1418,16 +1419,17 @@
         "percentage": true,
         "feeSide": "get"
     },
-    "BTC/USDT:USDT-240329": {
+    "BTC/USDT:USDT-240329-W": {
         "id": "BTC-USDT-240329",
         "lowercaseId": "btc-usdt-240329",
-        "symbol": "BTC/USDT:USDT-240329",
+        "symbol": "BTC/USDT:USDT-240329-W",
         "base": "BTC",
         "quote": "USDT",
         "settle": "USDT",
         "baseId": "btc",
         "quoteId": "usdt",
         "settleId": "usdt",
+        "period": "W",
         "type": "future",
         "spot": false,
         "margin": false,
@@ -1477,16 +1479,17 @@
             "trade_partition": "USDT"
         }
     },
-    "BTC/USD:BTC-240628": {
+    "BTC/USD:BTC-240628-Q": {
         "id": "BTC240628",
         "lowercaseId": "btc240628",
-        "symbol": "BTC/USD:BTC-240628",
+        "symbol": "BTC/USD:BTC-240628-Q",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",
         "baseId": "btc",
         "quoteId": "USD",
         "settleId": "btc",
+        "period": "Q",
         "type": "future",
         "spot": false,
         "margin": false,
@@ -1532,16 +1535,17 @@
             "settlement_time": "1710921600000"
         }
     },
-    "ETH-USDT-240607": {
+    "ETH/USDT:USDT-240607-W": {
         "id": "ETH-USDT-240607",
         "lowercaseId": "eth-usdt-240607",
-        "symbol": "ETH/USDT:USDT-240607",
+        "symbol": "ETH/USDT:USDT-240607-W",
         "base": "ETH",
         "quote": "USDT",
         "settle": "USDT",
         "baseId": "eth",
         "quoteId": "usdt",
         "settleId": "usdt",
+        "period": "W",
         "type": "future",
         "spot": false,
         "margin": false,
