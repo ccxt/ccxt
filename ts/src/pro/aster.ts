@@ -1388,8 +1388,7 @@ export default class aster extends asterRest {
         } catch (error) {
             const url = this.safeString (this.urls['api']['ws']['private'], type, '') + '/' + listenKey;
             const client = this.client (url);
-            const pendingFutures: Dict = client.futures;
-            const messageHashes = Object.keys (pendingFutures);
+            const messageHashes: string[] = this.findMessageHashes (client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);

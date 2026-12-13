@@ -1033,13 +1033,13 @@ export default class bitget extends bitgetRest {
                 const payloadArray: string[] = [];
                 for (let i = 0; i < 25; i++) {
                     if (i < bidsLength) {
-                        const bidLevel: List = storedBids[i];
+                        const bidLevel = storedBids[i];
                         const bidParts = bidLevel[2];
                         payloadArray.push (this.safeString (bidParts, 0, ''));
                         payloadArray.push (this.safeString (bidParts, 1, ''));
                     }
                     if (i < asksLength) {
-                        const askLevel: List = storedAsks[i];
+                        const askLevel = storedAsks[i];
                         const askParts = askLevel[2];
                         payloadArray.push (this.safeString (askParts, 0, ''));
                         payloadArray.push (this.safeString (askParts, 1, ''));

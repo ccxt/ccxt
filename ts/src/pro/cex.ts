@@ -160,8 +160,8 @@ export default class cex extends cexRest {
         const subscriptionHash = 'old:' + symbolValue;
         const client: Client = this.safeValue (this.clients, url);
         if (client !== undefined) {
-            const subscriptionMap: Dict = client.subscriptions;
-            const subscriptionKeys = Object.keys (subscriptionMap);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 let subscriptionKey = subscriptionKeys[i];
                 if (subscriptionKey === subscriptionHash) {
@@ -987,7 +987,7 @@ export default class cex extends cexRest {
             myOrders.append (order);
         }
         const messageHash = 'orders:' + symbol;
-        const orderRows: List = myOrders;
+        const orderRows: List = this.orders;
         const ordersLength = orderRows.length;
         if (ordersLength > 0) {
             client.resolve (myOrders, messageHash);

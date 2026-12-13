@@ -2893,7 +2893,7 @@ export default class myriad extends Exchange {
         for (let i = 0; i < marketKeys.length; i++) {
             const key = marketKeys[i];
             const response = this.safeDict (responses, i, {});
-            const grouped: Market[] = outcomesByMarket[key];
+            const grouped: List = this.safeList (outcomesByMarket, key, []);
             for (let j = 0; j < grouped.length; j++) {
                 const outcomeObj = grouped[j];
                 const ticker = this.parsePredictionTicker (response, outcomeObj);

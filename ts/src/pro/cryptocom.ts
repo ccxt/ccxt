@@ -1507,8 +1507,8 @@ export default class cryptocom extends cryptocomRest {
 
     handleUnsubscribe (client: Client, message: Dict) {
         const id = this.safeString (message, 'id');
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {

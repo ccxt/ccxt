@@ -1153,8 +1153,8 @@ export default class derive extends deriveRest {
         if ('id' in message) {
             const id = this.safeString (message, 'id');
             // the subscriptions are scanned with safeString comparisons: an indexBy over the integer ids would need an integer lookup key in python while the object keys are always strings in javascript
-            const subscriptionMap: Dict = client.subscriptions;
-            const subscriptionKeys = Object.keys (subscriptionMap);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionsByHash);
             let matched = false;
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscription = this.safeDict (client.subscriptions, subscriptionKeys[i], {});

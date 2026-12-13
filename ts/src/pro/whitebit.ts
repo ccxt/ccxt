@@ -333,8 +333,7 @@ export default class whitebit extends whitebitRest {
         // watchTicker
         client.resolve (ticker, messageHash);
         // watchTickers
-        const pendingFutures: Dict = client.futures;
-        const messageHashes = Object.keys (pendingFutures);
+        const messageHashes: string[] = this.findMessageHashes (client, '');
         for (let i = 0; i < messageHashes.length; i++) {
             const currentMessageHash = messageHashes[i];
             if (currentMessageHash.indexOf ('tickers') >= 0 && currentMessageHash.indexOf (symbol) >= 0) {

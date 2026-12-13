@@ -370,8 +370,8 @@ export default class paradex extends paradexRest {
             return undefined;
         }
         const client = this.client (url);
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const unsubHash = keys[i];
             if (unsubHash.indexOf ('unsubscribe:') !== 0) {
@@ -502,8 +502,8 @@ export default class paradex extends paradexRest {
         //         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
         //     }
         //
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const unsubHash = keys[i];
             if (unsubHash.indexOf ('unsubscribe:') !== 0) {
@@ -1115,8 +1115,8 @@ export default class paradex extends paradexRest {
             const client = this.client (url);
             if (scopedHash in client.subscriptions) {
                 // a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
-                const subscriptionMap: Dict = client.subscriptions;
-                const subscribeHashes = Object.keys (subscriptionMap);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscribeHashes = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash: string = this.safeString (subscribeHashes, i, '');
                     if ((subscribeHash === scopedHash) || (subscribeHash.indexOf (channel + '.') === 0)) {
@@ -1205,8 +1205,8 @@ export default class paradex extends paradexRest {
         }
         // the markets left in the scoped subscription once these are removed
         let othersRemain = false;
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const key: string = this.safeString (keys, i, '');
             if ((key.indexOf (channel + '.') === 0) && !this.inArray (key, subscribeHashes)) {
@@ -2666,8 +2666,8 @@ export default class paradex extends paradexRest {
             const requestId = this.safeString (message, 'id');
             let handled = false;
             if (requestId !== undefined) {
-                const subscriptionMap: Dict = client.subscriptions;
-                const subscribeHashes = Object.keys (subscriptionMap);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscribeHashes = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash = subscribeHashes[i];
                     const subscription = this.safeDict (client.subscriptions, subscribeHash);

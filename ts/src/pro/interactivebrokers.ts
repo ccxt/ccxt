@@ -186,8 +186,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // resubscribe the market data streams before they expire
         const sent: Dict = {};
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const request = this.safeString (client.subscriptions[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+') && !(request in sent)) {
@@ -270,8 +270,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         if (marketId === undefined) {
             return undefined; // nothing to release without a conid
         }
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const request = this.safeString (client.subscriptions[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+')) {
@@ -609,8 +609,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         const barLength = this.safeInteger (message, 'barLength');
         // several timeframes of a market share the topic, they are told apart by the bar length
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         let subscription: Dict | undefined = undefined;
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -759,10 +759,10 @@ export default class interactivebrokers extends interactivebrokersRest {
             const stored: ArrayCacheByTimestamp = ohlcvsBySymbol[timeframe];
             const duration = this.parseTimeframe (timeframe) * 1000;
             const candleTimestamp = this.parseToInt (timestamp / duration) * duration;
-            const candles: List = stored;
+            const candles: List = this.toArray (stored);
             const length = candles.length;
             if (length > 0) {
-                const candle = stored[length - 1];
+                const candle = candles[length - 1];
                 const lastTimestamp = this.safeInteger (candle, 0, 0);
                 if (lastTimestamp > candleTimestamp) {
                     continue;

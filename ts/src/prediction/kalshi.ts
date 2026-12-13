@@ -3,7 +3,7 @@ import Exchange from '../abstract/prediction/kalshi.js';
 import { Precise } from '../base/Precise.js';
 import { rsa } from '../base/functions/rsa.js';
 import { BadSymbol, ArgumentsRequired, BadRequest, OrderNotFillable, InvalidOrder, ExchangeError } from '../base/errors.js';
-import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams,Bool, Fee, Endpoint, NullableDict, PredictionMarket } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams,Bool, Fee, Endpoint, NullableDict, List } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1169,7 +1169,7 @@ export default class kalshi extends Exchange {
         if (periodMin === undefined) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            const timeframes: Dict = this.timeframes;
+            const timeframes: Dict = this.extend ({}, this.timeframes);
             const tfKeys = Object.keys (timeframes);
             const supported = tfKeys.join (', ');
             throw new BadRequest (this.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe (supported: ' + supported + ')');
@@ -2250,7 +2250,7 @@ export default class kalshi extends Exchange {
             const parsedEvent = this.parseEvent (this.extend ({}, rawEvents[di]));
             result.push (parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
-            const parsedMarkets: PredictionMarket[] = parsedEvent['markets'];
+            const parsedMarkets: List = parsedEvent['markets'];
             const parsedMarketsLength = parsedMarkets.length;
             for (let mi = 0; mi < parsedMarketsLength; mi++) {
                 const marketKey = this.safeString (parsedMarkets[mi], 'market');

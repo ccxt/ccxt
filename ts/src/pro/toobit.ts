@@ -1265,8 +1265,7 @@ export default class toobit extends toobitRest {
         } catch (error) {
             const url = this.getUserStreamUrl ();
             const client = this.client (url);
-            const pendingFutures: Dict = client.futures;
-            const messageHashes = Object.keys (pendingFutures);
+            const messageHashes: string[] = this.findMessageHashes (client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);

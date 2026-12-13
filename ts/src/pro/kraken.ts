@@ -1488,6 +1488,7 @@ export default class kraken extends krakenRest {
                 this.orders = new ArrayCacheBySymbolById (limit);
             }
             const stored = this.orders;
+            const orderRows: List = this.orders;
             const symbols: Dict = {};
             for (let i = 0; i < allOrders.length; i++) {
                 const order = this.safeDict (allOrders, i, {});
@@ -1501,7 +1502,6 @@ export default class kraken extends krakenRest {
                     const newRawOrder = this.extend (previousOrder['info'], parsed['info']);
                     newOrder = this.parseWsOrder (newRawOrder);
                 }
-                const orderRows: List = stored;
                 const length = orderRows.length;
                 if (length === limit && (previousOrder === undefined)) {
                     const first = stored[0];

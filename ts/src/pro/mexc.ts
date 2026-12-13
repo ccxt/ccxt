@@ -2029,7 +2029,7 @@ export default class mexc extends mexcRest {
                 const symbol = messageHash.replace ('unsubscribe:ticker:', '');
                 if (symbol.indexOf ('unsubscribe') >= 0) {
                     // unWatchTickers
-                    const tickers: Dict = this.tickers;
+                    const tickers: Dict = this.extend ({}, this.tickers);
                     const symbols = Object.keys (tickers);
                     for (let j = 0; j < symbols.length; j++) {
                         delete this.tickers[symbols[j]];
@@ -2166,8 +2166,8 @@ export default class mexc extends mexcRest {
             // the venue names the refused channel between brackets, reject only that watcher
             // and drop its subscription so a corrected retry sends a new frame
             const error = new ExchangeError (this.id + ' ' + msg);
-            const subscriptionMap: Dict = client.subscriptions;
-            const subscriptionHashes = Object.keys (subscriptionMap);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptionsByHash);
             let rejected = false;
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];

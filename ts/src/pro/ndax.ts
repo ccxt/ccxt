@@ -288,7 +288,7 @@ export default class ndax extends ndaxRest {
             const symbol = this.safeString (market, 'symbol', '');
             const marketUpdates: Dict = {};
             this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            const timeframes: Dict = this.timeframes;
+            const timeframes: Dict = this.extend ({}, this.timeframes);
             const keys = Object.keys (timeframes);
             for (let j = 0; j < keys.length; j++) {
                 const timeframe = keys[j];
@@ -313,7 +313,7 @@ export default class ndax extends ndaxRest {
                     stored = new ArrayCacheByTimestamp (limit);
                     this.ohlcvs[symbol][timeframe] = stored;
                 }
-                const candles: List = stored;
+                const candles: List = this.toArray (stored);
                 const length: number = candles.length;
                 const previous = this.safeValue (stored, length - 1);
                 const previousTimestamp = this.safeInteger (previous, 0);

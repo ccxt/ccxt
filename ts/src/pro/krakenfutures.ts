@@ -778,6 +778,7 @@ export default class krakenfutures extends krakenfuturesRest {
             this.orders = new ArrayCacheBySymbolById (limit);
         }
         const orders = this.orders;
+        const orderRows: List = this.orders;
         const order = this.safeDict (message, 'order');
         if (order !== undefined) {
             const marketId = this.safeString (order, 'instrument');
@@ -855,9 +856,8 @@ export default class krakenfutures extends krakenfuturesRest {
                 }
                 // get order without symbol
                 const cancelledOrderId = this.safeString (message, 'order_id');
-                const orderRows: List = orders;
                 for (let i = 0; i < orderRows.length; i++) {
-                    const currentOrder = orders[i];
+                    const currentOrder = orderRows[i];
                     const currentOrderId = this.safeString (currentOrder, 'id');
                     if (currentOrderId === cancelledOrderId) {
                         const info = this.extend (this.safeDict (currentOrder, 'info', {}), {
@@ -958,7 +958,8 @@ export default class krakenfutures extends krakenfuturesRest {
         // no longer open on the venue - it filled or was cancelled while we were
         // disconnected. the snapshot does not say which, so mark it canceled
         // instead of leaving it open in the cache forever
-        const ordersBySymbol: Dict = cachedOrders.hashmap;
+        const cachedRows: List = this.toArray (cachedOrders);
+        const ordersBySymbol: Dict = this.indexBy (cachedRows, 'symbol');
         const cachedSymbols = Object.keys (ordersBySymbol);
         for (let i = 0; i < cachedSymbols.length; i++) {
             const cachedSymbol = cachedSymbols[i];

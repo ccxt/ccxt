@@ -2263,8 +2263,8 @@ export default class gate extends gateRest {
         // }
         //
         const id = this.safeString (message, 'id');
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {
@@ -2605,13 +2605,12 @@ export default class gate extends gateRest {
     async subscribePrivate (url: Str, messageHash: string, payload: any, channel: string, params: Dict, requiresUid: Bool = false) {
         this.checkRequiredCredentials ();
         // uid is required for some subscriptions only so it's not a part of required credentials
-        const uid: Str = this.uid;
         if (requiresUid) {
-            if (uid === undefined || uid.length === 0) {
+            if (this.uid === undefined || this.uid === '') {
                 throw new ArgumentsRequired (this.id + ' requires uid to subscribe');
             }
         }
-        const idArray = [ uid ];
+        const idArray = [ this.uid ];
         const noPayload = (payload === undefined);
         const payloadWithUid = noPayload ? idArray : this.arrayConcat (idArray, payload);
         const time = this.seconds ();

@@ -1478,8 +1478,7 @@ export default class bingx extends bingxRest {
                 }
                 const url = baseUrl + '?listenKey=' + listenKey;
                 const client = this.client (url);
-                const pendingFutures: Dict = client.futures;
-                const messageHashes = Object.keys (pendingFutures);
+                const messageHashes: string[] = this.findMessageHashes (client, '');
                 for (let j = 0; j < messageHashes.length; j++) {
                     const messageHash = messageHashes[j];
                     client.reject (error, messageHash);
@@ -1661,6 +1660,7 @@ export default class bingx extends bingxRest {
             this.orders = new ArrayCacheBySymbolById (limit);
         }
         const stored = this.orders;
+        const orderRows: List = this.orders;
         const parsedOrder = this.parseOrder (this.extend ({}, data));
         if (!isSpot) {
             // The envelope T is the order update time; o.T is the trade time.
@@ -1670,7 +1670,6 @@ export default class bingx extends bingxRest {
                 if (orderId !== undefined) {
                     // Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     // Match both id and symbol: several cached orders can share a symbol.
-                    const orderRows: List = stored;
                     for (let i = 0; i < orderRows.length; i++) {
                         const previousOrder = stored[i];
                         if ((this.safeString (previousOrder, 'id') === orderId) && (this.safeString (previousOrder, 'symbol') === this.safeString (parsedOrder, 'symbol'))) {

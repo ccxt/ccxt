@@ -1716,8 +1716,8 @@ export default class kucoin extends kucoinRest {
             if (nonce === undefined) {
                 const cache: List = orderbook.cache;
                 const cacheLength = this.parseToInt (cache.length);
-                const subscriptionMap: Dict = client.subscriptions;
-                const subscriptions = Object.keys (subscriptionMap);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscriptions = Object.keys (subscriptionsByHash);
                 let subscription: NullableDict = undefined;
                 for (let i = 0; i < subscriptions.length; i++) {
                     const key = subscriptions[i];

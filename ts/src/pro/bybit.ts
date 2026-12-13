@@ -2459,8 +2459,8 @@ export default class bybit extends bybitRest {
             // recorded on any subscription so a later call with a new hash
             // does not resend already-subscribed topics.
             const subscribedTopics: Dict = {};
-            const subscriptionMap: Dict = client.subscriptions;
-            const subscriptionHashes = Object.keys (subscriptionMap);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const existing = this.safeDict (client.subscriptions, subscriptionHashes[i], {});
                 const recordedTopics = this.safeList (existing, 'topics', []);
@@ -2607,8 +2607,8 @@ export default class bybit extends bybitRest {
             const reqId = this.safeString2 (message, 'req_id', 'reqId');
             let foundSubscription = false;
             if (reqId !== undefined) {
-                const subscriptionMap: Dict = client.subscriptions;
-                const keys = Object.keys (subscriptionMap);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const keys = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < keys.length; i++) {
                     const messageHash = keys[i];
                     if (!(messageHash in client.subscriptions)) {
@@ -2829,8 +2829,8 @@ export default class bybit extends bybitRest {
         //     },
         // }
         const reqId = this.safeString (message, 'req_id');
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {

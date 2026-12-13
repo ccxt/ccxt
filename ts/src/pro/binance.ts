@@ -3352,8 +3352,7 @@ export default class binance extends binanceRest {
                 url = this.getPrivateWsUrl (urlType, cachedListenKey);
             }
             const client = this.client (url);
-            const pendingFutures: Dict = client.futures;
-            const messageHashes = Object.keys (pendingFutures);
+            const messageHashes: string[] = this.findMessageHashes (client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);
@@ -3369,7 +3368,11 @@ export default class binance extends binanceRest {
             'lastAuthenticatedTime': time,
         });
         // whether or not to schedule another listenKey keepAlive request
-        const clientsByUrl: Dict = this.clients;
+        const registry: Dict = this.clients;
+        if (!this.isDictionary (registry)) {
+            return;
+        }
+        const clientsByUrl: Dict = this.extend ({}, registry);
         const clients = Object.values (clientsByUrl);
         let refreshRateKey: Str = 'listenKeyRefreshRate';
         if (isStock) {
@@ -5973,8 +5976,8 @@ export default class binance extends binanceRest {
             // private endpoint uses id as messageHash
             client.reject (e, id);
             // public endpoint stores messageHash in subscriptions
-            const subscriptionMap: Dict = client.subscriptions;
-            const subscriptionKeys = Object.keys (subscriptionMap);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscriptionHash = subscriptionKeys[i];
                 const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');

@@ -1928,7 +1928,7 @@ export default class hyperliquid extends hyperliquidRest {
         const subMessageHash = 'tickers';
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
-        const tickers: Dict = this.tickers;
+        const tickers: Dict = this.extend ({}, this.tickers);
         const symbols = Object.keys (tickers);
         for (let i = 0; i < symbols.length; i++) {
             delete this.tickers[symbols[i]];

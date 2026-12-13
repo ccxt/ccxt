@@ -371,8 +371,8 @@ export default class extended extends extendedRest {
             client.resolve (stored, messageHash);
         }
         client.resolve (stored, 'myTrades');
-        const subscriptionMap: Dict = client.subscriptions;
-        const subscriptions = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const subscriptions = Object.keys (subscriptionsByHash);
         for (let i = 0; i < subscriptions.length; i++) {
             const messageHash = subscriptions[i];
             if (messageHash.indexOf ('myTrades:') === 0) {
@@ -525,8 +525,8 @@ export default class extended extends extendedRest {
             client.resolve (orders, messageHash);
         }
         client.resolve (orders, 'orders');
-        const subscriptionMap: Dict = client.subscriptions;
-        const subscriptions = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const subscriptions = Object.keys (subscriptionsByHash);
         for (let i = 0; i < subscriptions.length; i++) {
             const messageHash = subscriptions[i];
             if (messageHash.indexOf ('orders:') === 0) {
@@ -863,8 +863,8 @@ export default class extended extends extendedRest {
     }
 
     findSubscription (client: Client, name: string): NullableDict {
-        const subscriptionMap: Dict = client.subscriptions;
-        const keys = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const subscription = this.safeDict (client.subscriptions, key);

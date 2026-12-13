@@ -371,12 +371,12 @@ export default class luno extends lunoRest {
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
     reduceOrderVolume (orderSide: OrderBookSide, orderId: string, tradedAmount: string): boolean {
-        const levels: List = orderSide;
-        const sideLength = levels.length;
-        for (let i = 0; i < sideLength; i++) {
-            const order = orderSide[i];
+        let searching = true;
+        for (let i = 0; searching; i++) {
+            const order = this.safeList (orderSide, i);
+            searching = (order !== undefined);
             const entryId = this.safeString (order, 2);
-            if (entryId === orderId) {
+            if (searching && (entryId === orderId)) {
                 const price = this.safeNumber (order, 0);
                 const currentAmount = this.safeString (order, 1);
                 const remainingAmount = Precise.stringSub (currentAmount, tradedAmount);
@@ -449,16 +449,16 @@ export default class luno extends lunoRest {
     }
 
     override handleMessage (client: Client, message: Dict) {
-        const subscriptionMap: Dict = client.subscriptions;
-        const subscriptions = Object.values (subscriptionMap);
-        const subscriptionsLength = subscriptions.length;
-        if (subscriptionsLength === 0) {
-            // the subscription was dropped after a sequence gap, ignore the
-            // frames still arriving until the client resubscribes
-            return;
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const subscriptions = Object.values (subscriptionsByHash);
+        // After a sequence gap, ignore frames until the stream has a subscription again.
+        for (let i = 0; i < subscriptions.length; i++) {
+            const subscription = this.safeDict (subscriptions, i);
+            if (subscription !== undefined) {
+                this.handleOrderBook (client, message, subscription);
+                this.handleTrades (client, message, subscription);
+                return;
+            }
         }
-        const subscription: Dict = this.safeDict (subscriptions, 0, {});
-        this.handleOrderBook (client, message, subscription);
-        this.handleTrades (client, message, subscription);
     }
 }

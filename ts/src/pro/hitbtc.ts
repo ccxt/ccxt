@@ -1571,8 +1571,8 @@ export default class hitbtc extends hitbtcRest {
         // the answers can arrive in a different order than the requests, so they are matched by id
         //
         const id = this.safeString (message, 'id');
-        const subscriptionMap: Dict = client.subscriptions;
-        const subscriptionHashes = Object.keys (subscriptionMap);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const subscriptionHashes = Object.keys (subscriptionsByHash);
         for (let i = 0; i < subscriptionHashes.length; i++) {
             const subscription = client.subscriptions[subscriptionHashes[i]];
             const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
@@ -1647,8 +1647,8 @@ export default class hitbtc extends hitbtcRest {
                 // subscriptions keep the request id, reject the futures waiting for a subscription refused by the exchange,
                 // authentication errors included: a private channel the api key has no access to is refused with 1003
                 // the login request has no id, so a login error matches no subscription
-                const subscriptionMap: Dict = client.subscriptions;
-                const subscriptionHashes = Object.keys (subscriptionMap);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscriptionHashes = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscriptionHashes.length; i++) {
                     const subscriptionHash = subscriptionHashes[i];
                     const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');

@@ -3283,8 +3283,7 @@ export default class predictfun extends Exchange {
         // topic that was turned down. the unnarrowed pair is always listed, the narrowed ones are
         // whatever is already live on this connection plus the hash watch () is about to register
         const hashes: string[] = [ 'orders', 'myTrades' ];
-        const pendingFutures: Dict = client.futures;
-        const futures = Object.keys (pendingFutures);
+        const futures: string[] = this.findMessageHashes (client, '');
         const futuresLength = futures.length;
         for (let i = 0; i < futuresLength; i++) {
             const future = futures[i];

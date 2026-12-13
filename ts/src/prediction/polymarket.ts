@@ -1309,7 +1309,7 @@ export default class polymarket extends Exchange {
     override async fetchOHLCV (outcome: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         if (!(timeframe in this.timeframes)) {
             // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
-            const timeframes: Dict = this.timeframes;
+            const timeframes: Dict = this.extend ({}, this.timeframes);
             const supportedKeys = Object.keys (timeframes);
             throw new BadRequest (this.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + supportedKeys.join (', '));
         }
@@ -3524,9 +3524,7 @@ export default class polymarket extends Exchange {
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         let isArrayBody = false;
         if (Array.isArray (params)) {
-            const paramsList: List = params;
-            const paramsListLength = paramsList.length;
-            isArrayBody = paramsListLength > 0;
+            isArrayBody = !this.isEmpty (params);
         }
         let query: Dict = {};
         if (!isArrayBody) {
