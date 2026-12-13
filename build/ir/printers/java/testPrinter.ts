@@ -446,7 +446,9 @@ export class JavaTestPrinter {
                 const neg = e.op === 'neq' ? '!' : '';
                 if (a.type === 'null' || b.type === 'null') return expr(`${neg}Objects.isNull(${a.type === 'null' ? b.code : a.code})`, 'boolean');
                 if (isNumericJavaType(a.type) && isNumericJavaType(b.type)) {
-                    if (a.type === b.type && ['Double', 'Long', 'Number'].includes(a.type)) return expr(`${neg}Objects.equals(${a.code}, ${b.code})`, 'boolean');
+                    // parseToNumeric returns either Long or Double. A Number pair
+                    // must compare by value, not by the runtime wrapper class.
+                    if (a.type === b.type && ['Double', 'Long'].includes(a.type)) return expr(`${neg}Objects.equals(${a.code}, ${b.code})`, 'boolean');
                     return expr(`(${number(a)} ${neg ? '!=' : '=='} ${number(b)})`, 'boolean');
                 }
                 return expr(`${neg}Objects.equals(${a.code}, ${b.code})`, 'boolean');
