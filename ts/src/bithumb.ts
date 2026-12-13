@@ -7,7 +7,7 @@ import { jwt } from './base/functions/rsa.js';
 import { ExchangeError, ExchangeNotAvailable, AuthenticationError, BadRequest, PermissionDenied, InvalidAddress, ArgumentsRequired, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { DECIMAL_PLACES, SIGNIFICANT_DIGITS, TRUNCATE } from './base/functions/number.js';
-import type { Balances, Bool, Currency, Dict, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, NullableDict, FeeString, Endpoint, OrderRequest, List, Fee, DepositAddress } from './base/types.js';
+import type { Balances, Bool, Currency, Dict, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, NullableDict, FeeString, Endpoint, OrderRequest, List, Fee, DepositAddress, CurrencyInterface, Dictionary } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -444,7 +444,7 @@ export default class bithumb extends Exchange {
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'fetchMarkets', 'generation', 2);
         if (generation === 2) {
             request['isDetails'] = true;
-            const response = await this.publicGetV1MarketAll (this.extend (request, paramsGeneration));
+            const response: List = await this.publicGetV1MarketAll (this.extend (request, paramsGeneration));
             //
             //     [
             //         {
@@ -585,10 +585,7 @@ export default class bithumb extends Exchange {
                     }
                     let active = true;
                     if (Array.isArray (market)) {
-                        const numElements = market.length;
-                        if (numElements === 0) {
-                            active = false;
-                        }
+                        active = !this.isEmpty (market);
                     }
                     const entry = this.deepExtend ({
                         'id': currencyId,
@@ -672,7 +669,8 @@ export default class bithumb extends Exchange {
         const result: Dict = { 'info': response };
         const balances = this.safeDict (response, 'data');
         if (balances !== undefined) {
-            const codes = Object.keys (this.currencies);
+            const currenciesByCode: Dictionary<CurrencyInterface> = this.currencies;
+            const codes = Object.keys (currenciesByCode);
             for (let i = 0; i < codes.length; i++) {
                 const code = codes[i];
                 const account = this.account ();
@@ -703,7 +701,7 @@ export default class bithumb extends Exchange {
         }
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'fetchBalance', 'generation', 2);
         if (generation === 2) {
-            const accounts = await this.privateGetV1Accounts (paramsGeneration);
+            const accounts: List = await this.privateGetV1Accounts (paramsGeneration);
             //
             //     [
             //         {
@@ -720,8 +718,7 @@ export default class bithumb extends Exchange {
             for (let i = 0; i < accounts.length; i++) {
                 const entry = this.safeDict (accounts, i);
                 const account = this.account ();
-                const currencyId = this.safeString (entry, 'currency');
-                const code = this.safeCurrencyCode (currencyId);
+                const code = this.safeCurrencyCode (this.safeString (entry, 'currency'));
                 if (code === undefined) {
                     continue;
                 }
@@ -998,7 +995,7 @@ export default class bithumb extends Exchange {
             }
             const symbolsForMarketIdsLength = symbolsForMarketIds.length;
             for (let i = 0; i < symbolsForMarketIdsLength; i++) {
-                const market = this.market (symbolsForMarketIds[i]);
+                const market = this.market (this.safeString (symbolsForMarketIds, i));
                 marketIds.push (this.getGen2MarketId (market));
             }
             const marketIdsLength = marketIds.length;
@@ -1061,7 +1058,7 @@ export default class bithumb extends Exchange {
             //         },
             //     ]
             //
-            const responses = await Promise.all (promises);
+            const responses: List = await Promise.all (promises);
             const responsesLength = responses.length;
             for (let i = 0; i < responsesLength; i++) {
                 let response = this.safeValue (responses, i);
@@ -1104,7 +1101,7 @@ export default class bithumb extends Exchange {
             }
         } else {
             const quoteCurrencies = this.safeDict (this.options, 'quoteCurrencies', {});
-            let quotes = Object.keys (quoteCurrencies);
+            let quotes: string[] = Object.keys (quoteCurrencies);
             if (symbols !== undefined) {
                 const requiredQuotes: Dict = {};
                 for (let i = 0; i < symbols.length; i++) {
@@ -3307,11 +3304,11 @@ export default class bithumb extends Exchange {
     urlencodeWithArrayBrackets (query: Dict): string {
         const queryCopy: Dict = this.extend ({}, query);
         const keys = Object.keys (queryCopy);
-        let result = '';
+        let result: string = '';
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const value = this.safeValue (query, key);
-            if (Array.isArray (value)) {
+            const value = this.safeList (query, key);
+            if (value !== undefined) {
                 const encodedKey = this.encodeURIComponent (key) + '[]';
                 for (let j = 0; j < value.length; j++) {
                     const item = value[j];

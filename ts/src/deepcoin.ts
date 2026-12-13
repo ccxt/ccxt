@@ -418,7 +418,7 @@ export default class deepcoin extends Exchange {
         for (let i = 0; i < types.length; i++) {
             promises.push (this.fetchMarketsByType (this.safeString (types, i), params));
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         for (let i = 0; i < responses.length; i++) {
             result = this.arrayConcat (result, responses[i]);
         }
@@ -1242,8 +1242,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         let network = this.safeString (params, 'network');
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks', {});
-        const defaultNetwork = this.safeString (defaultNetworks, code);
+        const defaultNetwork = this.safeString (this.safeDict (this.options, 'defaultNetworks', {}), code);
         if ((network === undefined) || (network === '')) {
             network = defaultNetwork;
         }
@@ -1251,7 +1250,7 @@ export default class deepcoin extends Exchange {
             network = this.safeString (this.networkAliases, network, network);
         }
         const paramsOmitted = (network !== undefined) ? this.omit (params, 'network') : params;
-        const addressess = await this.fetchDepositAddresses ([ code ], paramsOmitted);
+        const addressess: DepositAddress[] = await this.fetchDepositAddresses ([ code ], paramsOmitted);
         const length = addressess.length;
         let index = 0;
         if ((network !== undefined) && (length > 1)) {
@@ -1952,7 +1951,7 @@ export default class deepcoin extends Exchange {
             'ordId': id,
         };
         const response = await this.privateGetDeepcoinTradeOrderByID (this.extend (request, params));
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const length = data.length;
         if (length === 0) {
             throw new OrderNotFound (this.id + ' fetchOpenOrder() could not find order id ' + id);
@@ -2485,10 +2484,9 @@ export default class deepcoin extends Exchange {
         //         "uTime": "1761814167000"
         //     }
         //
-        const marketId = this.safeString (order, 'instId');
-        const marketResolved: Market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (this.safeString (order, 'instId'), market);
         let timestamp = this.safeInteger (order, 'cTime');
-        const timestampString = this.safeString (order, 'cTime', '') as string;
+        const timestampString = this.safeString (order, 'cTime', '');
         if (timestampString.length < 13) {
             timestamp = this.safeTimestamp (order, 'cTime');
         }

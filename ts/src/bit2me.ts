@@ -797,7 +797,7 @@ export default class bit2me extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 50);
         }
-        const response = await this.publicGetV1TradingTradeLast (this.extend (request, params));
+        const response: List = await this.publicGetV1TradingTradeLast (this.extend (request, params));
         //
         //     [
         //         [ "sell", 69085.4, 0.00284291, 1793711134413 ],
@@ -1286,7 +1286,7 @@ export default class bit2me extends Exchange {
             const requestByClientId: Dict = {
                 'clientOrderId': clientOrderId,
             };
-            const orders = await this.privateGetV1TradingOrder (this.extend (requestByClientId, query));
+            const orders: List = await this.privateGetV1TradingOrder (this.extend (requestByClientId, query));
             const numOrders = orders.length;
             if (numOrders === 0) {
                 throw new OrderNotFound (this.id + ' fetchOrder() could not find an order with clientOrderId ' + clientOrderId);

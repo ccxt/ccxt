@@ -4457,13 +4457,14 @@ export default class aster extends Exchange {
      * @returns response from exchange
      */
     override async signIn (params: Dict = {}) {
-        if (this.isEmptyString (this.privateKey)) {
+        const privateKey: string = this.privateKey;
+        if (this.isEmptyString (privateKey)) {
             if (!this.isEmptyString (this.apiKey) || !this.isEmptyString (this.secret)) {
                 throw new NotSupported (this.id + 'after the latest upgrade (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.');
             }
             return false;
         }
-        if (this.privateKey.length > 66) {
+        if (privateKey.length > 66) {
             throw new NotSupported (this.id + ' after the latest update (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.');
         }
         await this.initializeClient (params);

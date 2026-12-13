@@ -825,9 +825,9 @@ export default class upbit extends Exchange {
         if (symbolsNormalized === undefined) {
             // ticker/all returns every market of the requested quote currencies with a single request
             const quoteIds: List = [];
-            const marketSymbols = this.symbols;
+            const marketSymbols: string[] = this.symbols;
             for (let i = 0; i < marketSymbols.length; i++) {
-                const market = this.market (marketSymbols[i]);
+                const market = this.market (this.safeString (marketSymbols, i));
                 const quoteId = market['quoteId'];
                 if (!this.inArray (quoteId, quoteIds)) {
                     quoteIds.push (quoteId);
@@ -848,7 +848,7 @@ export default class upbit extends Exchange {
         } else {
             const ids = this.marketIds (symbolsNormalized);
             const promises: List = [];
-            const queries = this.idsQueryStrings (ids); // the url is limited to about 8000 characters once the commas are percent-encoded
+            const queries: string[] = this.idsQueryStrings (ids); // the url is limited to about 8000 characters once the commas are percent-encoded
             for (let i = 0; i < queries.length; i++) {
                 promises.push (this.publicGetTicker (this.extend ({ 'markets': this.safeString (queries, i, '') }, params)));
             }
@@ -1121,7 +1121,7 @@ export default class upbit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const fetchMarketResponse = await this.fetchMarkets (params);
+        const fetchMarketResponse: Market[] = await this.fetchMarkets (params);
         const response: Dict = {};
         for (let i = 0; i < fetchMarketResponse.length; i++) {
             const item = this.safeDict (fetchMarketResponse, i);

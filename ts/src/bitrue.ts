@@ -678,7 +678,7 @@ export default class bitrue extends Exchange {
      * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
     override async fetchStatus (params: Dict = {}): Promise<Status> {
-        const response = await this.spotV1PublicGetPing (params);
+        const response: Dict = await this.spotV1PublicGetPing (params);
         //
         // empty means working status.
         //

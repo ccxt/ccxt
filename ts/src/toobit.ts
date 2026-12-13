@@ -1464,7 +1464,7 @@ export default class toobit extends Exchange {
             }
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
-        let response = undefined;
+        let response: List;
         if (type === 'spot') {
             response = await this.commonGetQuoteV1Ticker24hr (this.extend (request, paramsMarketType));
         } else {

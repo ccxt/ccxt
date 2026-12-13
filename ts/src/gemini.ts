@@ -758,7 +758,7 @@ export default class gemini extends Exchange {
                 //     }
                 //
             }
-            const responses = await Promise.all (promises);
+            const responses: List = await Promise.all (promises);
             for (let i = 0; i < responses.length; i++) {
                 const parsed = this.parseMarket (responses[i]);
                 if (parsed !== undefined) {
@@ -1378,7 +1378,7 @@ export default class gemini extends Exchange {
         const maker = this.parseNumber (makerString);
         const taker = this.parseNumber (takerString);
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             result[symbol] = {

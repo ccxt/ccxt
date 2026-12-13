@@ -7,7 +7,7 @@ import Exchange from './abstract/btcbox.js';
 import { ExchangeError, InsufficientFunds, InvalidOrder, AuthenticationError, PermissionDenied, InvalidNonce, OrderNotFound, DDoSProtection } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, List, NullableDict, Bool } from './base/types.js';
+import type { Balances, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, List, NullableDict, Bool, CurrencyInterface, Dictionary } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -382,7 +382,8 @@ export default class btcbox extends Exchange {
 
     override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const codes = Object.keys (this.currencies);
+        const currenciesByCode: Dictionary<CurrencyInterface> = this.currencies;
+        const codes = Object.keys (currenciesByCode);
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
             const currency = this.currency (code);
@@ -432,7 +433,8 @@ export default class btcbox extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        const numSymbols = this.symbols.length;
+        const symbols: string[] = this.symbols;
+        const numSymbols = symbols.length;
         if (numSymbols > 1) {
             request['coin'] = market['baseId'];
         }
@@ -482,7 +484,8 @@ export default class btcbox extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        const numSymbols = this.symbols.length;
+        const symbols: string[] = this.symbols;
+        const numSymbols = symbols.length;
         if (numSymbols > 1) {
             request['coin'] = market['baseId'];
         }
@@ -558,7 +561,8 @@ export default class btcbox extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        const numSymbols = this.symbols.length;
+        const symbols: string[] = this.symbols;
+        const numSymbols = symbols.length;
         if (numSymbols > 1) {
             request['coin'] = market['baseId'];
         }

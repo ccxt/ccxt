@@ -325,7 +325,7 @@ export default class blockchaincom extends Exchange {
         //         "imbalance": 0
         //     }
         //
-        const markets = await this.publicGetSymbols (params);
+        const markets: Dict = await this.publicGetSymbols (params);
         const marketIds = Object.keys (markets);
         const result: List = [];
         for (let i = 0; i < marketIds.length; i++) {
@@ -768,7 +768,7 @@ export default class blockchaincom extends Exchange {
         const makerFee = this.safeNumber (response, 'makerRate');
         const takerFee = this.safeNumber (response, 'takerRate');
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             result[symbol] = {

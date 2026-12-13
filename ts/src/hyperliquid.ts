@@ -561,7 +561,7 @@ export default class hyperliquid extends Exchange {
                 rawPromises.push (this.fetchHip3Markets (params));
             }
         }
-        const promises = await Promise.all (rawPromises);
+        const promises: List = await Promise.all (rawPromises);
         let result: List = [];
         for (let i = 0; i < promises.length; i++) {
             result = this.arrayConcat (result, this.safeList (promises, i, []));
@@ -613,7 +613,7 @@ export default class hyperliquid extends Exchange {
         const fetchDexesList: List = [];
         const options = this.safeDict (this.options, 'fetchMarkets', {});
         const hip3 = this.safeDict (options, 'hip3', {});
-        const dexesProvided = this.safeStringList (hip3, [ 'dexes' ]); // let users provide their own list of dexes to load
+        const dexesProvided: Strings = this.safeStringList (hip3, [ 'dexes' ]); // let users provide their own list of dexes to load
         const maxLimit = this.safeInteger (hip3, 'limit', 10);
         let userProvidedDexesLength = 0;
         if (dexesProvided !== undefined) {
@@ -646,7 +646,7 @@ export default class hyperliquid extends Exchange {
             };
             rawPromises.push (this.publicPostInfo (this.extend (request, params)));
         }
-        const promises = await Promise.all (rawPromises);
+        const promises: List = await Promise.all (rawPromises);
         this.options['hip3TokensByName'] = {};
         let markets: List = [];
         for (let i = 0; i < promises.length; i++) {
@@ -1776,7 +1776,7 @@ export default class hyperliquid extends Exchange {
         const market = this.market (symbol);
         const priceStr = this.numberToString (price);
         const priceStrParts = (priceStr as string).split ('.');
-        const integerPart = priceStrParts[0];
+        const integerPart: string = priceStrParts[0];
         const significantDigits = Math.max (5, integerPart.length);
         const result = this.decimalToPrecision (price, ROUND, significantDigits, SIGNIFICANT_DIGITS, this.paddingMode);
         let maxDecimals: int = 6;
@@ -2897,7 +2897,7 @@ export default class hyperliquid extends Exchange {
          * @returns {object} the raw request object to be sent to the exchange
          */
         const market = this.market (symbol);
-        const clientOrderIds = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
+        const clientOrderIds: Strings = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
         const fast = this.safeBool (params, 'fast', false);
         let params2: Dict = this.omit (params, [ 'clientOrderId', 'client_id', 'fast' ]);
         const nonce = this.incrementingNonce ();
@@ -5371,7 +5371,7 @@ export default class hyperliquid extends Exchange {
         //     }
         // ]
         //
-        const records = this.extractTypeFromDelta (depositLedger);
+        const records: Dict[] = this.extractTypeFromDelta (depositLedger);
         const [ vaultAddressOption ] = this.handleOptionStringAndParams (params2, 'fetchDepositsWithdrawals', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         if (vaultAddress === undefined) {
@@ -5382,8 +5382,7 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString (record, 'type') === 'vaultDeposit') {
-                const delta = this.safeDict (record, 'delta', {});
-                const deltaVault: string = this.safeString (delta, 'vault', '');
+                const deltaVault: string = this.safeString (this.safeDict (record, 'delta', {}), 'vault', '');
                 if (deltaVault === '0x' + vaultAddress) {
                     deposits.push (record);
                 }
@@ -5439,7 +5438,7 @@ export default class hyperliquid extends Exchange {
         //     }
         // ]
         //
-        const records = this.extractTypeFromDelta (withdrawalLedger);
+        const records: Dict[] = this.extractTypeFromDelta (withdrawalLedger);
         const [ vaultAddressOption ] = this.handleOptionStringAndParams (params2, 'fetchDepositsWithdrawals', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         if (vaultAddress === undefined) {
@@ -5450,8 +5449,7 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString (record, 'type') === 'vaultWithdraw') {
-                const delta = this.safeDict (record, 'delta', {});
-                const deltaVault: string = this.safeString (delta, 'vault', '');
+                const deltaVault: string = this.safeString (this.safeDict (record, 'delta', {}), 'vault', '');
                 if (deltaVault === '0x' + vaultAddress) {
                     withdrawals.push (record);
                 }

@@ -1413,9 +1413,9 @@ export default class bittrade extends Exchange {
         let accountId = this.safeString (params, 'account-id');
         if (accountId === undefined) {
             // pick the first account
-            await this.loadAccounts ();
-            for (let i = 0; i < this.accounts.length; i++) {
-                const account = this.accounts[i];
+            const accounts: Account[] = await this.loadAccounts ();
+            for (let i = 0; i < accounts.length; i++) {
+                const account = this.safeDict (accounts, i);
                 if (this.safeString (account, 'type') === 'spot') {
                     accountId = this.safeString (account, 'id');
                     if (accountId !== undefined) {

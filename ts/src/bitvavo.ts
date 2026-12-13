@@ -1009,8 +1009,9 @@ export default class bitvavo extends Exchange {
         const maker = this.safeNumber (feesValue, 'maker');
         const taker = this.safeNumber (feesValue, 'taker');
         const result: Dict = {};
-        for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.safeString (this.symbols, i, '');
+        const symbols: string[] = this.symbols;
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = this.safeString (symbols, i, '');
             result[symbol] = {
                 'info': fees,
                 'symbol': symbol,

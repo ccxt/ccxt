@@ -1574,7 +1574,7 @@ export default class htx extends Exchange {
                 }
             }
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         for (let i = 0; i < responses.length; i++) {
             allMarkets = this.arrayConcat (allMarkets, responses[i]);
         }
@@ -1849,7 +1849,7 @@ export default class htx extends Exchange {
             let created: Int = undefined;
             let createdDate = this.safeString (market, 'create_date'); // i.e 20230101
             if (createdDate !== undefined) {
-                const createdArray = this.stringToCharsArray (createdDate);
+                const createdArray: string[] = this.stringToCharsArray (createdDate);
                 const createdLength = createdArray.length;
                 if (createdLength >= 8) {
                     const yearPart = this.safeString (createdArray, 0, '') + this.safeString (createdArray, 1, '') + this.safeString (createdArray, 2, '') + this.safeString (createdArray, 3, '');
@@ -3234,7 +3234,7 @@ export default class htx extends Exchange {
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
     async fetchAccountIdByType (type: string, marginMode: Str = undefined, symbol: Str = undefined, params: Dict = {}): Promise<Str> {
-        const accounts = await this.loadAccounts ();
+        const accounts: Account[] = await this.loadAccounts ();
         const accountId = this.safeString2 (params, 'accountId', 'account-id');
         if (accountId !== undefined) {
             return accountId;
@@ -3253,8 +3253,7 @@ export default class htx extends Exchange {
         }
         for (let i = 0; i < accounts.length; i++) {
             const account = this.safeDict (accounts, i);
-            const info = this.safeDict (account, 'info');
-            const subtype = this.safeString (info, 'subtype');
+            const subtype = this.safeString (this.safeDict (account, 'info'), 'subtype');
             const typeFromAccount = this.safeString (account, 'type');
             if (accountType === 'margin') {
                 if (subtype === marketId) {
@@ -3264,8 +3263,7 @@ export default class htx extends Exchange {
                 return this.safeString (account, 'id');
             }
         }
-        const defaultAccount = this.safeDict (accounts, 0, {});
-        return this.safeString (defaultAccount, 'id');
+        return this.safeString (this.safeDict (accounts, 0, {}), 'id');
     }
 
     /**
@@ -4388,9 +4386,9 @@ export default class htx extends Exchange {
             let accountId = this.safeString (paramsSubType, 'account-id');
             if (accountId === undefined) {
                 // pick the first account
-                await this.loadAccounts ();
-                for (let i = 0; i < this.accounts.length; i++) {
-                    const account = this.accounts[i];
+                const accounts: Account[] = await this.loadAccounts ();
+                for (let i = 0; i < accounts.length; i++) {
+                    const account = this.safeDict (accounts, i);
                     if (this.safeString (account, 'type') === 'spot') {
                         accountId = this.safeString (account, 'id');
                         if (accountId !== undefined) {
@@ -8475,7 +8473,6 @@ export default class htx extends Exchange {
             //     }
             //
         }
-        const data = this.safeValue (response, 'data');
         if (this.safeBool (market, 'linear', false)) {
             const positionRows = this.safeList (response, 'data', []);
             const positionRow = this.safeDict (positionRows, 0, {});
@@ -8483,9 +8480,10 @@ export default class htx extends Exchange {
         }
         let account: NullableDict = undefined;
         if ((marginModeOption === undefined) || (marginModeOption === 'cross')) {
-            account = data;
+            account = this.safeDict (response, 'data');
         } else {
-            account = this.safeDict (data, 0);
+            const accounts = this.safeList (response, 'data');
+            account = this.safeDict (accounts, 0);
         }
         const omitted = this.omit (account, [ 'positions' ]);
         const positions: Dict[] = this.safeList (account, 'positions', []);

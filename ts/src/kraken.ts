@@ -1511,10 +1511,7 @@ export default class kraken extends Exchange {
             type = (this.safeString (trade, 4) === 'l') ? 'limit' : 'market';
             price = this.safeString (trade, 0);
             amount = this.safeString (trade, 1);
-            const tradeLength = trade.length;
-            if (tradeLength > 6) {
-                id = this.safeString (trade, 6); // artificially added as per #1794
-            }
+            id = this.safeString (trade, 6); // artificially added as per #1794
         } else if (tradeIsString) {
             id = trade;
         } else if (isOrderTrade) {
@@ -3414,7 +3411,7 @@ export default class kraken extends Exchange {
         // if the user has specified an exchange-specific method in params
         // we pass it as is, otherwise we take the 'network' unified param
         if (depositMethod === undefined) {
-            const depositMethods = await this.fetchDepositMethods (codeResolved);
+            const depositMethods: Dict[] = await this.fetchDepositMethods (codeResolved);
             if (network !== undefined) {
                 // find best matching deposit method, or fallback to the first one
                 for (let i = 0; i < depositMethods.length; i++) {
@@ -3430,8 +3427,7 @@ export default class kraken extends Exchange {
             }
             // if depositMethod was not specified, fallback to the first available deposit method
             if (depositMethod === undefined) {
-                const firstDepositMethod = this.safeDict (depositMethods, 0, {});
-                depositMethod = this.safeString (firstDepositMethod, 'method');
+                depositMethod = this.safeString (this.safeDict (depositMethods, 0, {}), 'method');
             }
         }
         const request: Dict = {

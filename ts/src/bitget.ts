@@ -2192,7 +2192,7 @@ export default class bitget extends Exchange {
         if (fetchMargins) {
             promises.push (this.publicUtaGetV3MarketInstruments ({ 'category': 'SPOT' }));
         }
-        const results = await Promise.all (promises);
+        const results: List = await Promise.all (promises);
         let spotInstruments: Dict = {};
         if (fetchMargins) {
             const instrumentsResponse = this.safeDict (results, spotInstrumentsIndex);
@@ -2208,8 +2208,7 @@ export default class bitget extends Exchange {
             }
             const res = this.safeDict (results, i);
             const data = this.safeList (res, 'data', []);
-            const firstData = this.safeDict (data, 0, {});
-            const isBorrowable = this.safeBool (firstData, 'isBorrowable');
+            const isBorrowable = this.safeBool (this.safeDict (data, 0, {}), 'isBorrowable');
             if (fetchMargins && isBorrowable !== undefined) {
                 // cross and isolated availability are per-symbol - a coin can be listed by
                 // v2/margin/currencies yet have cross disabled (isCrossBorrowable false,
@@ -2306,8 +2305,7 @@ export default class bitget extends Exchange {
             }
             const parsedMarket = this.parseMarket (market);
             if ((parsedMarket !== undefined) && this.safeBool (parsedMarket, 'spot', false)) {
-                const marketId: string = this.safeString (parsedMarket, 'id', '');
-                const instrument = this.safeDict (spotInstruments, marketId);
+                const instrument = this.safeDict (spotInstruments, this.safeString (parsedMarket, 'id', ''));
                 if (instrument !== undefined) {
                     // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
                     const assetType = this.safeStringLower (instrument, 'symbolType');
@@ -2513,7 +2511,7 @@ export default class bitget extends Exchange {
             });
             promises.push (this.publicUtaGetV3MarketInstruments (req));
         }
-        const results = await Promise.all (promises);
+        const results: List = await Promise.all (promises);
         let markets: Dict[] = [];
         for (let i = 0; i < results.length; i++) {
             const res = this.safeDict (results, i);
@@ -2837,10 +2835,9 @@ export default class bitget extends Exchange {
 
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const fiatCurrencies = this.handleOption ('fetchCurrencies', 'fiatCurrencies', []);
-        const entry = rawCurrency;
-        const id = this.safeString (entry, 'coin'); // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
+        const id = this.safeString (rawCurrency, 'coin'); // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
         const code = this.safeCurrencyCode (id);
-        const chains: Dict[] = this.safeList (entry, 'chains', []);
+        const chains: Dict[] = this.safeList (rawCurrency, 'chains', []);
         const networks: Dict = {};
         let withdraw = false;
         let deposit = false;
@@ -2886,7 +2883,7 @@ export default class bitget extends Exchange {
         const isFiat = this.inArray (code, fiatCurrencies);
         const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
-            'info': entry,
+            'info': rawCurrency,
             'id': id,
             'code': code,
             'networks': networks,
@@ -3051,7 +3048,7 @@ export default class bitget extends Exchange {
         return this.parseMarketLeverageTiers (result, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         //
         // swap and future
         //
@@ -4379,11 +4376,16 @@ export default class bitget extends Exchange {
         const symbol = this.safeSymbol (marketId, market);
         const timestamp = this.safeIntegerN (trade, [ 'cTime', 'ts', 'createdTime' ]);
         let fee: NullableDict = undefined;
-        const feeDetail = this.safeValue (trade, 'feeDetail');
         const posMode = this.safeString (trade, 'posMode');
         const category = this.safeString (trade, 'category');
         const isFeeStructure = (posMode !== undefined) || (category !== undefined);
-        const feeStructure = isFeeStructure ? this.safeValue (feeDetail, 0) : feeDetail;
+        let feeStructure: NullableDict = undefined;
+        if (isFeeStructure) {
+            const feeDetails = this.safeList (trade, 'feeDetail');
+            feeStructure = this.safeDict (feeDetails, 0);
+        } else {
+            feeStructure = this.safeDict (trade, 'feeDetail');
+        }
         if (feeStructure !== undefined) {
             const feeCoin = this.safeString (feeStructure, 'feeCoin');
             const currencyCode = this.safeCurrencyCode (feeCoin);
@@ -5645,8 +5647,7 @@ export default class bitget extends Exchange {
         if (market !== undefined) {
             marketType = this.safeString (market, 'type');
         }
-        const marketId = this.safeString (order, 'symbol');
-        const marketResolved: Market = this.safeMarket (marketId, market, undefined, marketType);
+        const marketResolved: Market = this.safeMarket (this.safeString (order, 'symbol'), market, undefined, marketType);
         const timestamp = this.safeIntegerN (order, [ 'cTime', 'ctime', 'createdTime' ]);
         const updateTimestamp = this.safeInteger2 (order, 'uTime', 'updatedTime');
         const rawStatus = this.safeStringN (order, [ 'status', 'state', 'orderStatus', 'planStatus' ]);
@@ -5662,9 +5663,8 @@ export default class bitget extends Exchange {
         const category = this.safeString (order, 'category');
         const uta = (category !== undefined);
         if (uta) {
-            const feeDetail = this.safeValue (order, 'feeDetail');
-            const feeResult = this.safeDict (feeDetail, 0, {});
-            const utaFee = this.safeString (feeResult, 'fee');
+            const feeDetail = this.safeList (order, 'feeDetail');
+            const utaFee = this.safeString (this.safeDict (feeDetail, 0, {}), 'fee');
             fee = {
                 'cost': this.parseNumber (utaFee),
                 'currency': marketResolved['settle'],
@@ -5672,19 +5672,18 @@ export default class bitget extends Exchange {
         } else {
             const feeDetailStr = this.safeString (order, 'feeDetail');
             if (feeDetailStr !== undefined) {
-                const parsedFeeDetail = JSON.parse (feeDetailStr);
+                const parsedFeeDetail: Dict = this.extend (JSON.parse (feeDetailStr));
                 const feeValues = Object.values (parsedFeeDetail);
                 let feeObject: NullableDict = undefined;
                 for (let i = 0; i < feeValues.length; i++) {
-                    const feeValue = feeValues[i];
+                    const feeValue = this.safeDict (feeValues, i);
                     const feeValueCoinCode = this.safeString (feeValue, 'feeCoinCode');
                     if (feeValueCoinCode !== undefined) {
-                        feeObject = feeValue as Dict;
+                        feeObject = feeValue;
                         break;
                     }
                 }
-                const totalFee = this.safeString (feeObject, 'totalFee');
-                const feeCost = Precise.stringNeg (totalFee);
+                const feeCost = Precise.stringNeg (this.safeString (feeObject, 'totalFee'));
                 const feeCoinCode = this.safeString (feeObject, 'feeCoinCode');
                 fee = {
                     'cost': this.parseNumber (feeCost),

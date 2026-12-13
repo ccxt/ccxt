@@ -1367,7 +1367,7 @@ export default class bitfinex extends Exchange {
         } else {
             request['symbols'] = 'ALL';
         }
-        const tickers = await this.publicGetTickers (this.extend (request, params));
+        const tickers: List = await this.publicGetTickers (this.extend (request, params));
         //
         //     [
         //         // on trading pairs (ex. tBTCUSD)
@@ -1688,8 +1688,7 @@ export default class bitfinex extends Exchange {
     override parseOrder (order: Dict, market: Market = undefined): Order {
         const orderList = this.safeList (order, 'result');
         const id = this.safeString (orderList, 0);
-        const marketId = this.safeString (orderList, 3);
-        const symbol = this.safeSymbol (marketId);
+        const symbol = this.safeSymbol (this.safeString (orderList, 3));
         // https://github.com/ccxt/ccxt/issues/6686
         // const timestamp = this.safeTimestamp (orderObject, 5);
         const timestamp = this.safeInteger (orderList, 5);
@@ -1703,8 +1702,7 @@ export default class bitfinex extends Exchange {
         const orderType = this.safeString (orderList, 8);
         const type = this.safeString (this.safeDict (this.options, 'exchangeTypes'), orderType);
         const timeInForce = this.parseTimeInForce (orderType);
-        const rawFlags = this.safeString (orderList, 12);
-        const flags = this.parseOrderFlags (rawFlags);
+        const flags: string[] = this.parseOrderFlags (this.safeString (orderList, 12));
         let postOnly = false;
         for (let i = 0; i < flags.length; i++) {
             if (this.safeString (flags, i) === 'postOnly') {
@@ -2223,7 +2221,7 @@ export default class bitfinex extends Exchange {
         }
         const request: Dict = {};
         let market: Market = undefined;
-        let response: Dict;
+        let response: List;
         if (symbol === undefined) {
             response = await this.privatePostAuthROrders (this.extend (request, params));
         } else {
@@ -2270,7 +2268,7 @@ export default class bitfinex extends Exchange {
         //      ]
         //
         const ordersList: Dict[] = [];
-        for (let i = 0; i < (response as List).length; i++) {
+        for (let i = 0; i < response.length; i++) {
             ordersList.push ({ 'result': this.safeList (response, i) });
         }
         return this.parseOrders (ordersList, market, since, limit);
@@ -2308,7 +2306,7 @@ export default class bitfinex extends Exchange {
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
         let market: Market = undefined;
-        let response: Dict;
+        let response: List;
         if (symbol === undefined) {
             response = await this.privatePostAuthROrdersHist (this.extend (requestUntil, paramsUntil));
         } else {
@@ -2355,7 +2353,7 @@ export default class bitfinex extends Exchange {
         //      ]
         //
         const ordersList: Dict[] = [];
-        for (let i = 0; i < (response as List).length; i++) {
+        for (let i = 0; i < response.length; i++) {
             ordersList.push ({ 'result': this.safeList (response, i) });
         }
         return this.parseOrders (ordersList, market, since, limit);
@@ -2422,7 +2420,7 @@ export default class bitfinex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 25, max 1000
         }
-        let response: Dict;
+        let response: List;
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
@@ -2431,7 +2429,7 @@ export default class bitfinex extends Exchange {
             response = await this.privatePostAuthRTradesHist (this.extend (request, params));
         }
         const tradesList: Dict[] = [];
-        for (let i = 0; i < (response as List).length; i++) {
+        for (let i = 0; i < response.length; i++) {
             tradesList.push ({ 'result': this.safeList (response, i) }); // convert to array of dicts to match parseOrder signature
         }
         return this.parseTrades (tradesList, market, since, limit);
@@ -2770,8 +2768,9 @@ export default class bitfinex extends Exchange {
         const takerFee = this.safeNumber (takerData, 0);
         const takerFeeFiat = this.safeNumber (takerData, 2);
         const takerFeeDeriv = this.safeNumber (takerData, 5);
-        for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.safeString (this.symbols, i, '');
+        const symbols: string[] = this.symbols;
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = this.safeString (symbols, i, '');
             const market = this.market (symbol);
             const fee: Dict = {
                 'info': response,
@@ -2779,8 +2778,7 @@ export default class bitfinex extends Exchange {
                 'percentage': true,
                 'tierBased': true,
             };
-            const quote = this.safeString (market, 'quote');
-            const fiatQuote = this.safeString (fiat, quote);
+            const fiatQuote = this.safeString (fiat, this.safeString (market, 'quote'));
             if (fiatQuote !== undefined) {
                 fee['maker'] = makerFeeFiat;
                 fee['taker'] = takerFeeFiat;
@@ -3269,7 +3267,7 @@ export default class bitfinex extends Exchange {
             request['limit'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        let response: Dict;
+        let response: List;
         if (code !== undefined) {
             currency = this.currency (code);
             requestUntil['currency'] = currency['id'];
@@ -3293,7 +3291,7 @@ export default class bitfinex extends Exchange {
         //     ]
         //
         const ledgerObjects: Dict[] = [];
-        for (let i = 0; i < (response as List).length; i++) {
+        for (let i = 0; i < response.length; i++) {
             ledgerObjects.push ({ 'result': this.safeList (response, i) });
         }
         return this.parseLedger (ledgerObjects, currency, since, limit);
