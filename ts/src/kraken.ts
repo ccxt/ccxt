@@ -936,7 +936,10 @@ export default class kraken extends Exchange {
             const parts = currencyId.split ('.');
             const firstPart = this.safeString (parts, 0);
             const secondPart = this.safeString (parts, 1, '');
-            return super.safeCurrencyCode (firstPart, currency) + '.' + secondPart;
+            const code = super.safeCurrencyCode (firstPart, currency);
+            if (code !== undefined) {
+                return code + '.' + secondPart;
+            }
         }
         return super.safeCurrencyCode (currencyId, currency);
     }
@@ -3637,7 +3640,7 @@ export default class kraken extends Exchange {
         });
     }
 
-    parseAccountType (account: string): Str {
+    parseAccountType (account: string): string {
         const accountByType: Dict = {
             'spot': 'Spot Wallet',
             'swap': 'Futures Wallet',

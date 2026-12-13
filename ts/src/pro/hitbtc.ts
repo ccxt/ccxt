@@ -1540,7 +1540,8 @@ export default class hitbtc extends hitbtcRest {
             if (clientOrderId !== undefined) {
                 this.handleOrderRequest (client, message);
             }
-            if ((result === true) && !('id' in message)) {
+            const resultBool = this.safeBool (message, 'result', false);
+            if (resultBool && !('id' in message)) {
                 this.handleAuthenticate (client, message);
             }
             const rows = this.safeList (message, 'result');

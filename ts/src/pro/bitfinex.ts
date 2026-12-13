@@ -6,7 +6,7 @@ import bitfinexRest from '../bitfinex.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, AuthenticationError, ChecksumError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Market, FeeString, List, Strings } from '../base/types.js';
+import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Market, FeeString, List, Strings } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -833,7 +833,7 @@ export default class bitfinex extends bitfinexRest {
         if (responseChecksum !== localChecksum) {
             delete client.subscriptions[messageHash];
             delete this.orderbooks[symbol];
-            const checksum = this.handleOption ('watchOrderBook', 'checksum', true);
+            const checksum: Bool = this.handleOption ('watchOrderBook', 'checksum', true);
             if (checksum === true) {
                 const error = new ChecksumError (this.id + ' ' + this.orderbookChecksumMessage (symbol));
                 client.reject (error, messageHash);

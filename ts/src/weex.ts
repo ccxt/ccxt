@@ -1946,7 +1946,10 @@ export default class weex extends Exchange {
         let interval: Str = undefined;
         const collectCycle = this.safeString (contract, 'collectCycle');
         if (collectCycle !== undefined) {
-            interval = Precise.stringDiv (collectCycle, '60') + 'h';
+            const hours = Precise.stringDiv (collectCycle, '60');
+            if (hours !== undefined) {
+                interval = hours + 'h';
+            }
         }
         return {
             'info': contract,

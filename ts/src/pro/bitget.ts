@@ -1021,7 +1021,7 @@ export default class bitget extends bitgetRest {
             this.handleDeltas (storedOrderBook['bids'], bids);
             storedOrderBook['timestamp'] = timestamp;
             storedOrderBook['datetime'] = this.iso8601 (timestamp);
-            const checksum = this.handleOption ('watchOrderBook', 'checksum', true);
+            const checksum: Bool = this.handleOption ('watchOrderBook', 'checksum', true);
             // UTA order books do not provide a crc32 checksum (they rely on seq/pseq for integrity),
             // so only validate the checksum when the exchange actually sends one
             const responseChecksum = this.safeInteger (rawOrderBook, 'checksum');
@@ -2605,7 +2605,7 @@ export default class bitget extends bitgetRest {
         //     }
         //
         const arg = this.safeDict (message, 'arg', {});
-        const instType = this.safeStringLower (arg, 'instType');
+        const instType = this.safeStringLower (arg, 'instType', '');
         const data: Dict[] = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const rawBalance = data[i];

@@ -740,7 +740,7 @@ export default class interactivebrokers extends Exchange {
             return false;
         }
         const checkInterval = this.safeInteger (this.options, 'gatewayAuthCheckInterval', 120000);
-        return this.milliseconds () < this.sum (authenticatedTimestamp, checkInterval);
+        return this.milliseconds () < (authenticatedTimestamp + checkInterval);
     }
 
     /**
@@ -788,9 +788,10 @@ export default class interactivebrokers extends Exchange {
                 const gatewayUrl = this.safeString (this.options, 'gatewayUrl') as string;
                 throw new AuthenticationError (this.id + ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ' + gatewayUrl + ' in a browser or set options.autoRegainSession to take it back automatically, ' + this.json (response));
             }
-            const regainTimestamp = this.sum (lostTimestamp, regainDelay);
+            const regainTimestamp = lostTimestamp + regainDelay;
             if (this.milliseconds () < regainTimestamp) {
-                const regainDatetime: Str = this.iso8601 (regainTimestamp);
+                const regainTime = this.iso8601 (regainTimestamp);
+                const regainDatetime = (regainTime !== undefined) ? regainTime : '';
                 throw new AuthenticationError (this.id + ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), it will be taken back at ' + regainDatetime + ' (options.autoRegainSession), ' + this.json (response));
             }
             response = await this.ibkrGatewayRegainSession (params);
@@ -799,7 +800,8 @@ export default class interactivebrokers extends Exchange {
                 // try again options.autoRegainSession seconds later
                 this.options['gatewaySessionLostTimestamp'] = this.milliseconds ();
                 this.ibkrGatewayScheduleRegain ();
-                const retryDatetime: Str = this.iso8601 (this.sum (this.milliseconds (), regainDelay));
+                const retryTime = this.iso8601 (this.milliseconds () + regainDelay);
+                const retryDatetime = (retryTime !== undefined) ? retryTime : '';
                 throw new AuthenticationError (this.id + ' failed to take back the brokerage session of the client portal gateway, retrying at ' + retryDatetime + ' (options.autoRegainSession), ' + this.json (response));
             }
         }
@@ -885,7 +887,7 @@ export default class interactivebrokers extends Exchange {
             return false;
         }
         const lostTimestamp = this.safeInteger (this.options, 'gatewaySessionLostTimestamp', this.milliseconds ());
-        let wait = this.sum (lostTimestamp, regainDelay) - this.milliseconds ();
+        let wait = (lostTimestamp + regainDelay) - this.milliseconds ();
         if (wait <= 0) {
             wait = regainDelay;
         }
@@ -1027,7 +1029,7 @@ export default class interactivebrokers extends Exchange {
             return true;
         }
         const refreshMargin = this.safeInteger (this.options, 'liveSessionTokenRefreshMargin', 60000);
-        return this.sum (this.milliseconds (), refreshMargin) < expiration;
+        return (this.milliseconds () + refreshMargin) < expiration;
     }
 
     /**
@@ -2557,15 +2559,18 @@ export default class interactivebrokers extends Exchange {
                 contractSize = this.safeString (this.options, 'defaultContractSize', '1');
             }
         }
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         let symbol = base + '.' + microNanoPrefix + listingExchange + '/' + quote; // specific to IBKR
         let settleId: Str = undefined;
         let settle: Str = undefined;
         if (isContract) {
             settleId = quoteId;
             settle = quote;
-            symbol = base + '.' + microNanoPrefix + listingExchange + '/' + quote + ':' + settle;
+            symbol = symbol + ':' + settle;
             if (isFuture) {
-                symbol = base + '.' + microNanoPrefix + listingExchange + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+                symbol = symbol + '-' + this.yymmdd (expiry);
             }
         }
         let marketType = 'spot';

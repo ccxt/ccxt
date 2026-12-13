@@ -5,7 +5,7 @@ import whitebitRest from '../whitebit.js';
 import { Precise } from '../base/Precise.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Fee, FeeString, List, Market, NullableDict, Strings, Tickers } from '../base/types.js';
+import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Fee, FeeString, List, Market, NullableDict, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -792,11 +792,11 @@ export default class whitebit extends whitebitRest {
         return await this.watchPrivate (messageHash, method, [], paramsAwaitBalanceSnapshot);
     }
 
-    setBalanceCache (client: Client, type: Str, subscriptionHash: string) {
+    setBalanceCache (client: Client, type: string, subscriptionHash: string) {
         if (subscriptionHash in client.subscriptions) {
             return;
         }
-        const fetchBalanceSnapshot = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
+        const fetchBalanceSnapshot: Bool = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
         if (fetchBalanceSnapshot === true) {
             const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
@@ -1157,8 +1157,8 @@ export default class whitebit extends whitebitRest {
         const subs = client.subscriptions;
         const values = Object.values (subs);
         for (let i = 0; i < values.length; i++) {
-            const subscription = values[i];
-            if (subscription !== true) {
+            const subscription = this.safeDict (values, i);
+            if (subscription !== undefined) {
                 const subId = this.safeInteger (subscription, 'id');
                 if ((subId !== undefined) && (subId === id)) {
                     const method = this.safeValue (subscription, 'method');

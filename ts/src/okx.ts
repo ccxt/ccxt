@@ -1907,7 +1907,9 @@ export default class okx extends Exchange {
                 strikePrice = this.safeString (market, 'stk');
                 optionType = this.safeString (market, 'optType');
                 if (expiry !== undefined) {
-                    symbol = settledSymbol + '-' + this.yymmdd (expiry) + '-' + strikePrice + '-' + optionType;
+                    if ((strikePrice !== undefined) && (optionType !== undefined)) {
+                        symbol = settledSymbol + '-' + this.yymmdd (expiry) + '-' + strikePrice + '-' + optionType;
+                    }
                     optionType = (optionType === 'P') ? 'put' : 'call';
                 }
             }

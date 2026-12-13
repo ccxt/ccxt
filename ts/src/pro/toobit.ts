@@ -3,7 +3,7 @@
 import toobitRest from '../toobit.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, List, Market, Strings, Tickers, Balances, Position, Fee } from '../base/types.js';
+import type { Int, Str, Bool, Ticker, OrderBook, Order, Trade, OHLCV, Dict, List, Market, Strings, Tickers, Balances, Position, Fee } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -396,9 +396,11 @@ export default class toobit extends toobitRest {
             const parsed = this.parseWsOHLCV (data[i], market);
             stored.append (parsed);
         }
-        const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
-        const resolveData = [ symbol, timeframe, stored ];
-        client.resolve (resolveData, messageHash);
+        if (timeframe !== undefined) {
+            const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
+            const resolveData = [ symbol, timeframe, stored ];
+            client.resolve (resolveData, messageHash);
+        }
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -1084,7 +1086,7 @@ export default class toobit extends toobitRest {
         if (type in this.positionsByType) {
             return;
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = type + ':fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {

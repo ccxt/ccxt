@@ -1003,7 +1003,7 @@ export default class htx extends htxRest {
         return [ channel, messageHash ];
     }
 
-    getV5LinearChannelAndMessageHash (topic: Str, market: Market = undefined, params: Dict = {}): any[] {
+    getV5LinearChannelAndMessageHash (topic: string, market: Market = undefined, params: Dict = {}): any[] {
         let contractCode: Str = undefined;
         if (market !== undefined) {
             contractCode = this.safeString (market, 'id');

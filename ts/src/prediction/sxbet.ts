@@ -820,10 +820,12 @@ export default class sxbet extends Exchange {
             throw new BadRequest (this.id + ' approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender');
         }
         const chains = this.safeDict (this.options, 'chains', {});
-        const chainConfig = this.safeDict (chains, this.numberToString (chainId), {});
+        const chainIdString = this.numberToString (chainId);
+        const chainConfig = this.safeDict (chains, chainIdString, {});
         const rpcUrl = this.safeString (paramsSpender, 'rpcUrl', this.safeString (chainConfig, 'rpcUrl'));
         if (rpcUrl === undefined) {
-            throw new ArgumentsRequired (this.id + ' approve() has no RPC endpoint configured for chainId ' + this.numberToString (chainId) + ' - pass params.rpcUrl');
+            const chainIdDisplay = (chainIdString !== undefined) ? chainIdString : '';
+            throw new ArgumentsRequired (this.id + ' approve() has no RPC endpoint configured for chainId ' + chainIdDisplay + ' - pass params.rpcUrl');
         }
         const owner = this.walletAddress;
         const nonceCallData = '0x7ecebe00' + this.padHexAddress (owner); // nonces(address)
@@ -1150,7 +1152,7 @@ export default class sxbet extends Exchange {
         // the venue caps one cancel request at maxCancelOrders ids (100, see /metadata/obv3) -
         // chunk larger batches instead of letting the whole request 400
         const chunkSize = this.safeInteger (this.options, 'cancelOrdersBatchSize', 100);
-        const chunkCount = this.parseToInt (this.sum (idsLength, chunkSize - 1) / chunkSize);
+        const chunkCount = this.parseToInt ((idsLength + chunkSize - 1) / chunkSize);
         let result: PredictionOrder[] = [];
         for (let c = 0; c < chunkCount; c++) {
             const chunkIndex = this.parseToInt (c);
@@ -1163,7 +1165,7 @@ export default class sxbet extends Exchange {
                 end = this.parseToInt (idsLength);
             }
             const orderItems: Dict[] = [];
-            const chunkIds = this.arraySlice (ids, start, end);
+            const chunkIds: string[] = this.arraySlice (ids, start, end);
             const chunkIdsLength = chunkIds.length;
             for (let i = 0; i < chunkIdsLength; i++) {
                 orderItems.push ({ 'orderId': chunkIds[i] });
@@ -1931,7 +1933,7 @@ export default class sxbet extends Exchange {
             return this.parseSxbetTickersByHash (outcomesList, rowsByHash);
         }
         const chunkSize = this.safeInteger (this.options, 'bestOddsBatchSize', 100);
-        const chunkCount = this.parseToInt (this.sum (hashesLength, chunkSize - 1) / chunkSize);
+        const chunkCount = this.parseToInt ((hashesLength + chunkSize - 1) / chunkSize);
         for (let c = 0; c < chunkCount; c++) {
             const chunkIndex = this.parseToInt (c);
             const chunkWidth = this.parseToInt (chunkSize);

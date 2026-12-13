@@ -1838,7 +1838,8 @@ export default class bitopro extends Exchange {
             const requestedNetwork = this.safeStringUpper (paramsWithdrawTag, 'network');
             const networkId = (requestedNetwork === undefined) ? undefined : this.safeString (networks, this.safeString (this.networkAliases, requestedNetwork, requestedNetwork));
             if (networkId === undefined) {
-                throw new ExchangeError (this.id + ' invalid network ' + requestedNetwork);
+                const networkText = (requestedNetwork !== undefined) ? requestedNetwork : '';
+                throw new ExchangeError (this.id + ' invalid network ' + networkText);
             }
             request['protocol'] = networkId;
         }

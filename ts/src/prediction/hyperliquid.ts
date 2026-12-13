@@ -773,7 +773,7 @@ export default class hyperliquid extends Exchange {
         // Use synthetic mid if no l2Book
         let mid = this.safeNumber (raw, 'mid');
         if (mid === undefined && bid !== undefined && ask !== undefined) {
-            mid = this.sum (bid, ask) / 2;
+            mid = (bid + ask) / 2;
         }
         // day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         const parentSymbol = this.safeString (mkt, 'market');
@@ -882,7 +882,7 @@ export default class hyperliquid extends Exchange {
             const tf = this.parseTimeframe (timeframe);
             const candleCount = (limit !== undefined) ? limit : 100;
             const startOffset = tf * candleCount * -1000;
-            const shiftedStart = this.sum (until, startOffset);
+            const shiftedStart = until + startOffset;
             startTime = shiftedStart;
             if (startTime === undefined) {
                 throw new ExchangeError (this.id + ' fetchOHLCV() missing startTime');
@@ -1456,7 +1456,7 @@ export default class hyperliquid extends Exchange {
             const status = statuses[i];
             const error = this.safeString (status, 'error');
             if (error !== undefined) {
-                throw new OrderNotFound (this.id + ' cancelOrders() failed for ' + this.safeString (requestIds, i, this.safeString (requestIds, 0)) + ': ' + error);
+                throw new OrderNotFound (this.id + ' cancelOrders() failed for ' + this.safeString (requestIds, i, this.safeString (requestIds, 0, '')) + ': ' + error);
             }
             const success = (this.safeString (statuses, i) === 'success') || (this.safeString (status, 'status') === 'success');
             if (!success) {

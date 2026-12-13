@@ -1012,17 +1012,15 @@ export default class gate extends gateRest {
             const market = this.safeMarket (marketId, undefined, '_', marketType);
             const parsedItem = this.parseTicker (this.safeDict (results, i, {}), market);
             const symbol = parsedItem['symbol'];
-            if (isTicker) {
-                if (symbol !== undefined) {
+            if (symbol !== undefined) {
+                if (isTicker) {
                     this.tickers[symbol] = parsedItem;
-                }
-            } else {
-                if (symbol !== undefined) {
+                } else {
                     this.bidsasks[symbol] = parsedItem;
                 }
+                const messageHash = objectName + ':' + symbol;
+                client.resolve (parsedItem, messageHash);
             }
-            const messageHash = objectName + ':' + symbol;
-            client.resolve (parsedItem, messageHash);
         }
     }
 
@@ -1333,9 +1331,11 @@ export default class gate extends gateRest {
             const symbol = keys[i];
             const timeframe = this.safeString (marketIds, symbol);
             const interval = this.findTimeframe (timeframe);
-            const hash = 'candles' + ':' + interval + ':' + symbol;
-            const symbolOhlcv = this.safeValue (this.safeDict (this.ohlcvs, symbol), interval);
-            client.resolve (symbolOhlcv, hash);
+            if (interval !== undefined) {
+                const hash = 'candles' + ':' + interval + ':' + symbol;
+                const symbolOhlcv = this.safeValue (this.safeDict (this.ohlcvs, symbol), interval);
+                client.resolve (symbolOhlcv, hash);
+            }
         }
     }
 
@@ -2548,7 +2548,7 @@ export default class gate extends gateRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes, sub);
     }
 
-    async authenticate (url: Str, messageType: Str) {
+    async authenticate (url: Str, messageType: string) {
         const channel = messageType + '.login';
         const client = this.client (url);
         const messageHash = 'authenticated';
@@ -2600,7 +2600,7 @@ export default class gate extends gateRest {
         return await this.watch (url, messageHash, request, messageHash, requestIdResolved);
     }
 
-    async subscribePrivate (url: Str, messageHash: string, payload: any, channel: Str, params: Dict, requiresUid: Bool = false) {
+    async subscribePrivate (url: Str, messageHash: string, payload: any, channel: string, params: Dict, requiresUid: Bool = false) {
         this.checkRequiredCredentials ();
         // uid is required for some subscriptions only so it's not a part of required credentials
         if (requiresUid) {

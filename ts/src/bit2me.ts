@@ -429,6 +429,9 @@ export default class bit2me extends Exchange {
         const quoteId = this.safeString (parts, 1);
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const status = this.safeString (market, 'marketEnabled');
         const tradingFees = this.safeValue (this.fees, 'trading');
         return this.safeMarketStructure ({

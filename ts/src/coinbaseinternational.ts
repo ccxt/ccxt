@@ -3374,7 +3374,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {boolean} true for the native Deribit route
      */
     isNativeDeribitCredentials (): boolean {
-        return this.resolveRoute (this.options['route']);
+        return this.resolveRoute (this.safeString (this.options, 'route'));
     }
 
     /**
@@ -3385,7 +3385,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} [route] auto (default), deribit, or coinbase
      * @returns {boolean} true for native Deribit, false for Coinbase
      */
-    resolveRoute (route: any = undefined): boolean {
+    resolveRoute (route: Str = undefined): boolean {
         if (route === 'deribit') {
             return true;
         }

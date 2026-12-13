@@ -1350,7 +1350,7 @@ export default class bithumb extends Exchange {
             }
             if (since !== undefined) {
                 const duration = this.parseTimeframe (timeframe) * 1000;
-                const sinceEnd = this.sum (since, duration * count);
+                const sinceEnd = since + (duration * count);
                 if ((to === undefined) || (sinceEnd < to)) {
                     to = sinceEnd;
                 }

@@ -3860,11 +3860,12 @@ export default class krakenfutures extends Exchange {
         const methodVersions = this.safeDict (apiVersions, method, {});
         const defaultVersion = this.safeString (methodVersions, path, this.version);
         const version = this.safeString (params, 'version', defaultVersion);
+        const apiVersion = (version !== undefined) ? version : 'v3';
         const paramsOmitted: Dict = this.omit (params, 'version');
         const apiAccess = this.safeDict (this.options['access'], apiName, {});
         const methodAccess = this.safeDict (apiAccess, method, {});
         const access = this.safeString (methodAccess, path, 'public');
-        const endpoint: string = version + '/' + this.implodeParams (path, paramsOmitted);
+        const endpoint: string = apiVersion + '/' + this.implodeParams (path, paramsOmitted);
         const paramsOmitted2: Dict = this.omit (paramsOmitted, this.extractParams (path));
         let query: string = endpoint;
         let postData = '';

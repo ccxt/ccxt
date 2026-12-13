@@ -2342,6 +2342,9 @@ export default class bitget extends Exchange {
         const baseId = this.safeString (market, 'baseCoin');
         const quote = this.safeCurrencyCode (quoteId);
         const base = this.safeCurrencyCode (baseId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const supportMarginCoins = this.safeList (market, 'supportMarginCoins', []);
         let settleId: Str = undefined;
         if (this.inArray (baseId, supportMarginCoins)) {
@@ -2389,7 +2392,9 @@ export default class bitget extends Exchange {
             if (symbolType === 'perpetual') {
                 type = 'swap';
                 swap = true;
-                symbol = base + '/' + quote + ':' + settle;
+                if (settle !== undefined) {
+                    symbol = symbol + ':' + settle;
+                }
             } else if (symbolType === 'delivery') {
                 expiry = this.safeInteger (market, 'deliveryTime');
                 const expiryIso = this.iso8601 (expiry) as string;
@@ -2404,7 +2409,9 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
+                if (settle !== undefined) {
+                    symbol = symbol + ':' + settle + '-' + expiryString;
+                }
             }
             contract = true;
             inverse = (base === settle);
@@ -2647,7 +2654,10 @@ export default class bitget extends Exchange {
             settleId = base;
         }
         const settle = this.safeCurrencyCode (settleId);
-        let symbol = base + '/' + quote;
+        let symbol: Str = undefined;
+        if ((base !== undefined) && (quote !== undefined)) {
+            symbol = base + '/' + quote;
+        }
         let type: Str = undefined;
         let swap = false;
         let spot = false;
@@ -2682,7 +2692,9 @@ export default class bitget extends Exchange {
             if (symbolType === 'perpetual') {
                 type = 'swap';
                 swap = true;
-                symbol = base + '/' + quote + ':' + settle;
+                if ((symbol !== undefined) && (settle !== undefined)) {
+                    symbol = symbol + ':' + settle;
+                }
             } else if (symbolType === 'delivery') {
                 expiry = this.safeInteger (market, 'deliveryTime');
                 const expiryIso = this.iso8601 (expiry) as string;
@@ -2697,7 +2709,9 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
+                if ((symbol !== undefined) && (settle !== undefined)) {
+                    symbol = symbol + ':' + settle + '-' + expiryString;
+                }
             }
             contract = true;
             inverse = (base === settle);

@@ -39,7 +39,7 @@ export default class upbit extends upbitRest {
         });
     }
 
-    async watchPublicMultiple (symbols: Strings, channel: Str, params: Dict = {}) {
+    async watchPublicMultiple (symbols: Strings, channel: string, params: Dict = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }

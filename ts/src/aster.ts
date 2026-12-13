@@ -1007,6 +1007,9 @@ export default class aster extends Exchange {
             swap = true;
             settleId = this.safeString (market, 'marginAsset');
             const settleCode = this.safeCurrencyCode (settleId);
+            if (settleCode === undefined) {
+                return undefined;
+            }
             settle = settleCode;
             symbol = base + '/' + quote + ':' + settleCode;
             linear = settleCode === quote;
@@ -2840,7 +2843,7 @@ export default class aster extends Exchange {
         request['type'] = uppercaseType;
         if (uppercaseType === 'MARKET') {
             if (this.safeBool (market, 'spot', false)) {
-                const quoteOrderQty = this.handleOption ('createOrder', 'quoteOrderQty', true);
+                const quoteOrderQty: Bool = this.handleOption ('createOrder', 'quoteOrderQty', true);
                 if (quoteOrderQty === true) {
                     const quoteOrderQtyNew = this.safeString2 (params, 'quoteOrderQty', 'cost');
                     const marketPrecision = this.safeDict (market, 'precision', {});

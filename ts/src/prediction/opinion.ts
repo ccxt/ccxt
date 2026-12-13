@@ -1780,8 +1780,9 @@ export default class opinion extends Exchange {
         const info = this.safeDict (outcomeObj, 'info', {});
         const marketId = this.safeInteger (info, 'marketId');
         const sym = this.safeOutcomeSymbol (outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'market.depth.diff';
-        const messageHash = 'orderbook::' + sym;
+        const messageHash = 'orderbook::' + symStr;
         await this.loadApiKey ();
         const url = this.opinionWsUrl ();
         const client = this.client (url);
@@ -1859,7 +1860,8 @@ export default class opinion extends Exchange {
         const info = this.safeDict (outcomeObj, 'info', {});
         const marketId = this.safeInteger (info, 'marketId');
         const sym = this.safeOutcomeSymbol (outcome, outcomeObj);
-        const messageHash = 'ticker::' + sym;
+        const symStr = (sym !== undefined) ? sym : '';
+        const messageHash = 'ticker::' + symStr;
         return await this.subscribeOpinionChannel (messageHash, 'market.last.price', marketId);
     }
 
@@ -1913,7 +1915,8 @@ export default class opinion extends Exchange {
         const info = this.safeDict (outcomeObj, 'info', {});
         const marketId = this.safeInteger (info, 'marketId');
         const sym = this.safeOutcomeSymbol (outcome, outcomeObj);
-        const messageHash = 'trades::' + sym;
+        const symStr = (sym !== undefined) ? sym : '';
+        const messageHash = 'trades::' + symStr;
         const trades = await this.subscribeOpinionChannel (messageHash, 'market.last.trade', marketId);
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true) as PredictionTrade[];
     }

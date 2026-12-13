@@ -1653,7 +1653,7 @@ export default class cex extends Exchange {
         } else {
             transfer = await this.transferBetweenMainAndSubAccount (code, amount, fromAccount, toAccount, params);
         }
-        const fillResponseFromRequest = this.handleOption ('transfer', 'fillResponseFromRequest', true);
+        const fillResponseFromRequest: Bool = this.handleOption ('transfer', 'fillResponseFromRequest', true);
         const filled: Dict = {};
         if (fillResponseFromRequest === true) {
             filled['fromAccount'] = fromAccount;
