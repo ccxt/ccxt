@@ -10,9 +10,11 @@ import ansi from 'ansicolor';
 import { isMainEntry } from "./transpile.js";
 import errorHierarchy from '../js/src/base/errorHierarchy.js';
 import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
-import { createIRProgram } from './ir/program.js';
+import { createIRProgram, type IRProgramContext } from './ir/program.js';
+import type { IRModule } from './ir/types.js';
 import { lowerSourceFile } from './ir/lower.js';
 import { RustPrinter } from './ir/printers/rust.js';
+import { RustTestPrinter } from './ir/printers/rust/testPrinter.js';
 
 // All derived venues use the IR. Registries and implicit API wrappers are
 // generated separately and are not exchange modules.
@@ -8682,44 +8684,6 @@ export class RustTranspilerBuilder {
         if (tail.length > 0) out.push(tail);
         return depth === 0 ? out : null;
     }
-    // For *free functions* (no receiver): folds args beyond the fixed arity into a trailing `&[Value]` slice. Used for the hand-written test-harness helpers (`dump`, `assert`, `ioFile...
-    wrapFreeVariadicCalls(content: string, fixedArities: Record<string, number>): string {
-        const names = Object.keys(fixedArities);
-        if (names.length === 0) return content;
-        // Match `<name>(` not preceded by `.` or `:` (so method calls and paths like `foo::dump(` are left alone).
-        const pattern = new RegExp(`(^|[^.:\\w])\\b(${names.join('|')})\\(`);
-        let i = 0;
-        let out = '';
-        while (i < content.length) {
-            const rest = content.slice(i);
-            const m = rest.match(pattern);
-            if (!m || m.index === undefined) { out += rest; break; }
-            out += rest.slice(0, m.index);
-            const lead = m[1];
-            const name = m[2];
-            const absStart = i + m.index + lead.length;
-            const callStart = absStart + name.length + 1; // past `name(`
-            const j = balancedCloseIndex(content, callStart, true);
-            if (j >= content.length) { out += lead + content.slice(absStart); break; }
-            const rawInside = content.slice(callStart, j);
-            const inside = this.wrapFreeVariadicCalls(rawInside, fixedArities); // recurse
-            const args = this.splitArgs(inside);
-            const fixed = fixedArities[name];
-            const alreadyWrapped = args && args.length > 0 && args[args.length - 1].trim().startsWith('&[');
-            if (alreadyWrapped) {
-                out += `${lead}${name}(${inside})`;
-            } else if (!args || args.length < fixed) {
-                out += lead + content.slice(absStart, j + 1);
-            } else {
-                const fixedArgs = args.slice(0, fixed).join(', ');
-                const tail      = args.slice(fixed);
-                const slice = tail.length === 0 ? '&[]' : `&[${tail.join(', ')}]`;
-                out += `${lead}${name}(${fixedArgs}${fixed > 0 ? ', ' : ''}${slice})`;
-            }
-            i = j + 1;
-        }
-        return out;
-    }
     getWsRegexes(): any[] { return [ ]; }
     // Walks the source skipping string contents, finding `<ident>.<field>` property accesses on Value-typed locals (NOT `self.`, NOT method calls), and converts them to `get_value(&id...
     rewriteValueFieldAccess(content: string): string {
@@ -9085,39 +9049,6 @@ export class RustTranspilerBuilder {
         for (const f of sorted) { if (!mutSet.has(f.name)) continue; out = out.slice(0, f.selfStart) + '&mut self' + out.slice(f.selfStart + '&self'.length); }
         return out;
     }
-    // `exchange.extend_exchange_options(<args>)` — `extend_exchange_options` borrows `exchange` mutably, so an arg that also reads `exchange` (e.g. `exchange.deepExtend(...)`) is a bo...
-    hoistExtendExchangeOptionsArg(content: string): string {
-        const marker = '.extend_exchange_options(';
-        let i = 0;
-        let out = '';
-        let tmp = 0;
-        while (i < content.length) {
-            const idx = content.indexOf(marker, i);
-            if (idx < 0) { out += content.slice(i); break; }
-            // Receiver must be a bare identifier ending right before `.`.
-            const recvMatch = content.slice(0, idx).match(/([a-zA-Z_][a-zA-Z0-9_]*)$/);
-            const callStart = idx + marker.length;
-            const j = balancedCloseIndex(content, callStart, true);
-            const recv = recvMatch ? recvMatch[1] : '';
-            const inside = content.slice(callStart, j);
-            // Only hoist when the arg reads the same receiver.
-            if (recv && inside.includes(`${recv}.`)) {
-                // Find the start of the statement (the receiver ident).
-                const stmtStart = idx - recv.length;
-                const name = `__eeo${tmp++}`;
-                const indentMatch = content.slice(0, stmtStart).match(/\n([ \t]*)$/);
-                const indent = indentMatch ? indentMatch[1] : '        ';
-                out += content.slice(i, stmtStart);
-                out += `let ${name} = ${inside};\n${indent}`;
-                out += `${recv}${marker}${name}`;
-                i = j; // continue from the closing paren
-            } else {
-                out += content.slice(i, j);
-                i = j;
-            }
-        }
-        return out;
-    }
     // Walks every `pub fn <name>(` body (brace-balanced) and, if the body contains `.await`, prefixes `async ` to the declaration.
     markMethodsAsyncIfBodyAwaits(content: string): string {
         const pattern = /\bpub fn ([a-zA-Z_][a-zA-Z0-9_]*)\(/;
@@ -9268,67 +9199,6 @@ export class RustTranspilerBuilder {
         }
         return out;
     }
-    // Wraps every `crate::tests_support::shared::<name>(arg1, restArgs)` call so the args after the exchange are folded into a `&[Value]` slice — matches the unified `(exchange, args:...
-    wrapSharedHelperCalls(content: string): string {
-        const prefix = 'crate::tests_support::shared::';
-        let out = '';
-        let i = 0;
-        while (i < content.length) {
-            const idx = content.indexOf(prefix, i);
-            if (idx < 0) { out += content.slice(i); break; }
-            out += content.slice(i, idx);
-            // Read the helper name following the prefix.
-            let n = idx + prefix.length;
-            let nameEnd = n;
-            while (nameEnd < content.length && /[A-Za-z0-9_]/.test(content[nameEnd])) nameEnd++;
-            const name = content.slice(n, nameEnd);
-            // Wrap helpers whose signature is `(exchange, args: &[Value])`. `exchange_prop`/`log_template`/`string_value` etc. take a typed second arg — clone the first arg defensively but do...
-            const wrappable = name.startsWith('assert_') || ['fetch_order', 'set_proxy_options', 'remove_proxy_options', 'check_precision_accuracy'].includes(name);
-            if (content[nameEnd] !== '(') { out += content.slice(idx, nameEnd); i = nameEnd; continue; }
-            // Brace-balanced walk to the closing paren.
-            const callStart = nameEnd + 1;
-            let depth = 1, j = callStart, inStr = false, esc = false;
-            while (j < content.length && depth > 0) {
-                const c = content[j];
-                if (esc) { esc = false; j++; continue; }
-                if (c === '\\' && inStr) { esc = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                if (!inStr) { if (c === '(' || c === '[' || c === '{') depth++; else if (c === ')' || c === ']' || c === '}') depth--; }
-                if (depth === 0) break;
-                j++;
-            }
-            if (depth !== 0) { out += content.slice(idx); break; }
-            const inside = content.slice(callStart, j);
-            const args = this.splitArgs(inside) ?? [];
-            // Recurse on each arg so nested shared calls also get wrapped.
-            const recArgs = args.map(a => this.wrapSharedHelperCalls(a));
-            // Defensive: clone bare-ident args so `exchange`-typed locals aren't moved when the same call site is re-entered.
-            const cloned = (a: string): string => { const t = a.trim(); if (/\.clone(?:_self)?\(\)\s*$/.test(t)) return a; if (/^&/.test(t)) return a; if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(t)) return `${a}.clone()`; return a; };
-            if (!wrappable) {
-                // Non-wrappable (typed-second-arg) helpers: just clone bare-ident args defensively, don't reshape.
-                const clonedArgs = recArgs.map(cloned);
-                out += `${prefix}${name}(${clonedArgs.join(', ')})`;
-                i = j + 1;
-                continue;
-            }
-            if (recArgs.length <= 1) {
-                const exchangeArg = recArgs[0] ? cloned(recArgs[0]) : '';
-                out += `${prefix}${name}(${exchangeArg}${exchangeArg ? ', ' : ''}&[])`;
-            } else {
-                const last = recArgs[recArgs.length - 1].trim();
-                if (last.startsWith('&[')) {
-                    const wrappedRest = recArgs.slice(0, -1).map(cloned).concat(recArgs[recArgs.length - 1]);
-                    out += `${prefix}${name}(${wrappedRest.join(', ')})`;
-                } else {
-                    const head = cloned(recArgs[0]);
-                    const rest = recArgs.slice(1).map(a => a.trim().endsWith('.clone()') ? a : `${a}.clone()`).join(', ');
-                    out += `${prefix}${name}(${head}, &[${rest}])`;
-                }
-            }
-            i = j + 1;
-        }
-        return out;
-    }
     // rust-05: drop the `.clone()` on the by-value `obj` argument of the five `safe_*_k` helpers when that local is provably dead after the call; must run after `rewriteLiteralKeySafe...
     dropDeadFirstArgClones(content: string): string {
         const pattern = RUST_BY_VALUE_OBJ_CALL;
@@ -9373,80 +9243,6 @@ export class RustTranspilerBuilder {
         const productRe = new RegExp( 'self\\.safe_integer_product\\(' + '([^()]*(?:\\([^()]*\\)[^()]*)*?), ' + 'Value::Str\\("([^"\\\\]*)"\\.to_string\\(\\)\\), ' + '([^,()]*(?:\\([^()]*\\)[^,()]*)*?), ' + '(&\\[[^\\]]*\\])\\)', 'g', );
         return content.replace(productRe, (_, obj, key, factor, tail) => `self.safe_integer_product_k(${obj}, "${key}", ${factor}, ${tail})`);
     }
-    rewriteExchangeMethodCalls(content: string): string {
-        const LIVE_METHODS = new Set([
-            'cancel_all_orders', 'cancel_order', 'cancel_orders',
-            'create_order', 'create_orders', 'edit_order',
-            'fetch_accounts', 'fetch_balance', 'fetch_borrow_interest',
-            'fetch_closed_orders', 'fetch_currencies', 'fetch_deposit_address',
-            'fetch_deposit_addresses', 'fetch_deposits', 'fetch_funding_history',
-            'fetch_funding_rate', 'fetch_funding_rate_history', 'fetch_funding_rates',
-            'fetch_l2_order_book', 'fetch_last_prices', 'fetch_ledger',
-            'fetch_ledger_entry', 'fetch_leverage_tiers', 'fetch_liquidations',
-            'fetch_margin_mode', 'fetch_margin_modes', 'fetch_market_leverage_tiers',
-            'fetch_markets', 'fetch_my_liquidations', 'fetch_my_trades',
-            'fetch_ohlcv', 'fetch_open_interest', 'fetch_open_interest_history',
-            'fetch_open_orders', 'fetch_order', 'fetch_order_book',
-            'fetch_order_books', 'fetch_order_trades', 'fetch_orders',
-            'fetch_position', 'fetch_position_mode', 'fetch_positions',
-            'fetch_status', 'fetch_ticker', 'fetch_tickers', 'fetch_time',
-            'fetch_trades', 'fetch_trading_fee', 'fetch_trading_fees',
-            'fetch_trading_limits', 'fetch_transactions', 'fetch_transfers',
-            'fetch_withdrawals',
-            'load_markets', 'sign_in', 'set_leverage', 'set_margin_mode',
-            'set_position_mode', 'transfer',
-            // WS watch*/unWatch* methods — routed to the pro Core via the same live_dispatch path (the WS per-method tests call these).
-            'watch_order_book', 'watch_order_book_for_symbols',
-            'watch_trades', 'watch_trades_for_symbols',
-            'watch_ticker', 'watch_tickers', 'watch_bids_asks',
-            'watch_ohlcv', 'watch_ohlcv_for_symbols',
-            'watch_balance', 'watch_my_trades', 'watch_orders', 'watch_order',
-            'watch_position', 'watch_positions',
-            'watch_liquidations', 'watch_liquidations_for_symbols',
-            'un_watch_positions', 'un_watch_orders', 'un_watch_order_book',
-            'un_watch_trades', 'un_watch_ticker', 'un_watch_tickers',
-            'un_watch_ohlcv', 'un_watch_ohlcv_for_symbols',
-            'un_watch_order_book_for_symbols', 'un_watch_trades_for_symbols',
-        ]);
-        let out = '';
-        let i = 0;
-        while (i < content.length) {
-            // Find next `<word>.<word>(`.
-            const m = /([a-zA-Z_][a-zA-Z0-9_]*)\.([a-z_][a-z0-9_]*)\s*\(/.exec(content.slice(i));
-            if (!m) { out += content.slice(i); break; }
-            const callStart = i + (m.index ?? 0);
-            const [, receiver, method] = m;
-            const parenStart = callStart + m[0].length; // points past '('
-            if (!LIVE_METHODS.has(method)) { out += content.slice(i, parenStart); i = parenStart; continue; }
-            // Paren-balanced walk to closing ')'.
-            let depth = 1, j = parenStart, inStr = false, esc = false;
-            while (j < content.length && depth > 0) {
-                const c = content[j];
-                if (esc) { esc = false; j++; continue; }
-                if (c === '\\' && inStr) { esc = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                if (!inStr) { if (c === '(' || c === '[' || c === '{') depth++; else if (c === ')' || c === ']' || c === '}') depth--; }
-                if (depth === 0) break;
-                j++;
-            }
-            if (depth !== 0) { out += content.slice(i); break; }
-            const inside = content.slice(parenStart, j);
-            // Recurse so nested exchange-method calls also get rewritten.
-            const insideRewritten = this.rewriteExchangeMethodCalls(inside);
-            const args = this.splitArgs(insideRewritten) ?? [];
-            // Spread `&[a, b]` into the vec.
-            const flat: string[] = [];
-            for (const a of args) {
-                const t = a.trim();
-                if (t.startsWith('&[') && t.endsWith(']')) { const inner = t.slice(2, -1).trim(); if (inner) { const subs = this.splitArgs(inner) ?? []; for (const s of subs) flat.push(s.trim()); } } else if (t) { flat.push(t); }
-            }
-            // `dispatch` takes `&mut <snapshot>` so it can sync the captured `last_request_*` fields from the live Core back onto the snapshot Map after the call. Without `&mut`, the transpil...
-            const refReceiver = receiver.startsWith('&mut ') ? receiver : (receiver.startsWith('&') ? `&mut ${receiver.slice(1)}` : `&mut ${receiver}`);
-            out += content.slice(i, callStart) + `crate::live_dispatch::dispatch(${refReceiver}, "${method}", vec![${flat.join(', ')}])`;
-            i = j + 1;
-        }
-        return out;
-    }
     // Wraps bool-typed expressions with `Value::Bool(...)` when they appear in argument positions that expect a `Value` (e.g. `m.insert(key, EXPR)`, `add_element_to_object(_, _, EXPR)...
     wrapBoolValueArgs(content: string): string {
         const boolFns = ['is_equal', 'is_true', 'is_greater_than', 'is_less_than', 'is_greater_than_or_equal', 'is_less_than_or_equal', 'is_array', 'is_object', 'in_op', 'is_number', 'is_string'];
@@ -9484,15 +9280,8 @@ export class RustTranspilerBuilder {
         }
         return content;
     }
-    // `is_instance(&e, &Value::Str("BadSymbol".to_string()))` -> native `matches!(&e, Value::Str(__s) if __s.contains("[BadSymbol]"))` when the tested class has no subclass in `errorH...
-    rewriteNativeErrorClassChecks(content: string): string {
-        return content.replace(
-            /\bis_instance\(&([A-Za-z_][A-Za-z0-9_]*), &Value::Str\("([A-Za-z0-9_]+)"\.to_string\(\)\)\)/g,
-            (whole: string, value: string, className: string) => { if (this.errorClassHasSubclass(className)) { return whole; } return `matches!(&${value}, Value::Str(__s) if __s.contains("[${className}]"))`; });
-    }
     /** Classes that `errorHierarchy` gives at least one subclass. */
     private errorClassesWithSubclasses: Set<string> | undefined;
-    errorClassHasSubclass(className: string): boolean { return this.errorClassesWithSubclassesSet().has(className); }
     errorClassesWithSubclassesSet(): Set<string> {
         if (this.errorClassesWithSubclasses === undefined) {
             const withSubclasses = new Set<string>();
@@ -12304,141 +12093,34 @@ impl std::ops::DerefMut for ${coreName} {
         log.bright.cyan(message, (ERRORS_FILE as any).yellow);
     }
     // ── tests ──────────────────────────────────────────────────────────────────
-    transpileBaseTests(outDir: string) {
-        const baseFolder = './ts/src/test/base';
-        if (!fs.existsSync(baseFolder)) return;
-        const testFiles = fs.readdirSync(baseFolder) .filter(f => f.endsWith('.ts')) .map(f => f.replace('.ts', ''));
+    // The test printer already emits the native ABI. overwriteFileAndFolder's
+    // legacy write passes would box List and Dict results a second time.
+    private writeIrTest(outFile: string, file: string) {
+        if (!fs.existsSync(outFile)) checkCreateFolder(outFile);
+        writeFile(outFile, file);
+    }
+    private testSource(irCtx: IRProgramContext, tsFile: string) {
+        const sf = irCtx.program.getSourceFile(path.resolve(irCtx.repoRoot, tsFile));
+        if (!sf) throw new Error(`[rust/ir] Could not load TS test source file: ${tsFile}`);
+        return sf;
+    }
+    transpileBaseTests(outDir: string, irCtx: IRProgramContext, testFiles: string[]) {
+        if (!testFiles.length) return;
         const written: string[] = [];
-        for (const testName of testFiles) {
-            // `tests.init.ts` is the TS-side entry that calls every test function in sequence — useless once each test is its own Rust module. We emit our own run_all() in writeBaseTestsModFi...
+        for (const tsFile of testFiles) {
+            const testName = basename(tsFile, '.ts');
+            // Lower the aggregator after we know which entry points were written.
             if (testName === 'tests.init') continue;
             // BaseCore exposes checkAddress only through the variadic &[Value] entry
             if (testName === 'test.checkAddress') continue;
-            const tsFile = `${baseFolder}/${testName}.ts`;
-            const tsContent = fs.readFileSync(tsFile).toString();
-            // `test.cryptography` is marked NO_AUTO_TRANSPILE (it's hand-transpiled per-language, cf. Go's transpileCryptoTests) but the Rust base-test pipeline handles it fine — include it.
-            if (tsContent.includes('// NO_AUTO_TRANSPILE') && testName !== 'test.cryptography') continue;
-            const outFile = `${outDir}/${testName}.rs`;
-            log.magenta('Transpiling from', (tsFile as any).yellow);
             try {
-                const result = this.transpiler.transpileRustByPath(tsFile);
-                let content = allocLiteralBoxes(result.content ?? '');
-                // Reuse the per-exchange pipeline so async, variadic wraps, bool-Value coercion, etc. apply uniformly.
-                const asyncMethods = new Set<string>( (result.methodsTypes || []) .filter((m: any) => m.async) .map((m: any) => m.name) );
-                content = this.regexAll(content, this.getRustRegexes(asyncMethods));
-                content = this.wrapBoolValueArgs(content);
-                // catch_unwind keeps the catch body, so a test can assert that a call throws
-                content = this.rewriteTryCatchAsync(content);
-                content = this.autoCloneCallArgs(content);
-                content = h141r07RewriteTestValueFieldAccess(content, 'base');
-                content = this.rewriteGetValueAssignments(content);
-                content = this.stripMutSelfFieldClones(content);
-                content = this.rewriteSelfFieldMutCloneCast(content);
-                // Async propagation — mark fns async when their body contains `.await`.
-                content = this.markMethodsAsyncIfBodyAwaits(content);
-                // Belt + braces: any `fn <name>(...) { ... .await ... }` that the walker didn't catch (e.g. because of multi- line body parsing edge cases).
-                content = content.replace(
-                    /(^|\n)(\s*)(pub\s+)?fn\s+(\w+)\s*\(/g,
-                    (full, before, indent, pub_, name) => {
-                        // Need to peek into the body. Find the fn's body and check for `.await`.
-                        const startIdx = content.indexOf(full);
-                        const braceIdx = content.indexOf('{', startIdx);
-                        if (braceIdx < 0) return full;
-                        // Brace-balance.
-                        let depth = 1; let j = braceIdx + 1;
-                        let inStr = false; let esc = false;
-                        while (j < content.length && depth > 0) {
-                            const c = content[j];
-                            if (esc) { esc = false; j++; continue; }
-                            if (c === '\\' && inStr) { esc = true; j++; continue; }
-                            if (c === '"') { inStr = !inStr; j++; continue; }
-                            if (!inStr) { if (c === '{') depth++; else if (c === '}') depth--; }
-                            if (depth === 0) break;
-                            j++;
-                        }
-                        const body = content.slice(braceIdx, j);
-                        if (!body.includes('.await')) return full;
-                        const prefix = pub_ || '';
-                        if (prefix.includes('async')) return full;
-                        return `${before}${indent}${prefix}async fn ${name}(`;
-                    },
-                );
-                content = this.appendValueNullToVoidEnds(content);
-                // Test-specific rewrites.
-                content = this.regexAll(content, [
-                    // The transpiled tests emit private `fn testX()` entry points — we call them from base/mod.rs, so make them pub. Cover async too.
-                    [/^(\s*)fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub fn $2('],
-                    [/^(\s*)async fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub async fn $2('],
-                    // Base tests live in the `ccxt_tests` crate, not in `ccxt`. Route runtime paths to `ccxt`.
-                    [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
-                    [/\bcrate::runtime\b/g,           'ccxt::runtime'],
-                    [/\bcrate::precise\b/g,           'ccxt::precise'],
-                    // `new ccxt.Exchange({...})` → `ccxt::Exchange::new(...)`.
-                    [/\bccxt\.([A-Z][a-zA-Z]*)\b/g, 'ccxt::$1'],
-                    // The transpiler emits `ccxt.Exchange::new` after dot → resolved by the line above. But the calling form is `ccxt::Exchange::new(map)` — needs `Some(...)`.
-                    [/ccxt::Exchange::new\(/g, 'crate::tests_support::make_exchange('],
-                    // `testSharedMethods.assertDeepEqual(...)` → `crate::tests_support::shared::assert_deep_equal(...)`.
-                    [/\btestSharedMethods\.([a-zA-Z_][a-zA-Z0-9_]*)\(/g, (_: string, name: string) => `crate::tests_support::shared::${toSnakeCase(name)}(`],
-                    // TS `assert (cond, msg)` → Rust `assert!(cond, "msg")`. The transpiler emits `assert(cond, Value::Str("…"))` and we need a string literal as the format arg.
-                    [/\bassert\s*\(/g, 'assert!('],
-                ]).trim();
-                // `crate::tests_support::shared::assert_X(e, …)` calls — fold trailing args into `&[…]` to match the unified `(exchange, args: &[Value])` signature.
-                content = this.wrapSharedHelperCalls(content);
-                // Drop assert!'s second arg (a Value::Str message) — Rust's `assert!` requires a string-literal format, not a Value.
-                content = this.stripAssertSecondArg(content);
-                // Test-helper functions take `exchange: Value` from the transpiler, but `make_exchange` returns the typed `Exchange` struct. Retype the param so call sites (which we also adjust b...
-                content = content.replace( /(fn\s+\w+\s*\()mut\s+exchange:\s*Value\b/g, '$1mut exchange: ccxt::exchange::Exchange', );
-                // Rewrite `helperX(exchange, ...)` → `&mut exchange` for local helpers (file-private fn's). Only fires when the call site is `<ident>(exchange,` AND the file actually defines a `f...
-                {
-                    const localHelpers: Set<string> = new Set();
-                    const helperRe = /\bfn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*mut\s+exchange:\s*ccxt::exchange::Exchange\b/g;
-                    let m: RegExpExecArray | null;
-                    while ((m = helperRe.exec(content)) !== null) { localHelpers.add(m[1]); }
-                }
-                // `crate::tests_support::shared::X(<exchange-var>, ...)` calls consume the exchange (by-value). Borrow instead so subsequent uses of the exchange in the same scope still compile. ...
-                content = content.replace( /\b(crate::tests_support::shared::[a-zA-Z_][a-zA-Z0-9_]*)\(\s*(exchange\d*|[a-zA-Z_][a-zA-Z0-9_]*[Ee]xchange\d*)\b/g, '$1(&$2', );
-                // The remaining (non-first) args of `shared::*` and the 2nd/3rd args of `ternary(...)` are taken by value and may be plain locals reused later — clone bare-ident args so they don'...
-                content = content.replace( /\bget_value\(\s*&(?:mut\s+)?exchange(\d*)\s*,\s*([^)]+)\)/g, 'exchange$1.prop(&$2)', );
-                // `<some>Exchange.clone()` (no args) → `clone_self()`. Detects locals like `exchange`, `exchange2`, `nonloadedExchange`, `differentExchange`, etc.
-                content = content.replace( /\b([a-zA-Z_][a-zA-Z0-9_]*[Ee]xchange\d*)\.clone\(\)/g, '$1.clone_self()', );
-                content = content.replace( /\b(exchange\d*)\.clone\(\)/g, '$1.clone_self()', );
-                // `set_markets_from_exchange(<Exchange-typed-var>)` — the typed Exchange struct can't be passed as Value. Use the var's .clone_self()'s prop("markets") as the Value-shape arg. Los...
-                content = content.replace( /\.set_markets_from_exchange\(\s*([a-zA-Z_][a-zA-Z0-9_]*(?:\.clone(?:_self)?\(\))?)\s*\)/g, '.set_markets_from_exchange(Value::Null)', );
-                // `ArrayCacheX::new()` (zero-arg) → `::new(Value::Null)`. TS calls them with no args in some tests; our stubs take a `Value` max-length param.
-                content = content.replace( /\b(ArrayCache(?:|ByTimestamp|BySymbolById|BySymbolBySide|ByOutcomeById))::new\(\)/g, '$1::new(Value::Null)', );
-                // Clone-on-move: `obj.clone()` already added downstream, but in tests we sometimes assign a value to a `let` and then re-use it across multiple function calls. The `borrow of move...
-                content = content.replace( /\bmake_exchange\((opts|extended|obj\d*|baseExchange|empty[A-Z][a-zA-Z]*|otherExchange|nonloadedExchange|differentExchange)\)/g, 'make_exchange($1.clone())', );
-                // `tbfeCheckExtended(extended, …)` → clone
-                content = content.replace( /\b(tbfe[A-Z][a-zA-Z0-9_]*)\((extended|opts|obj\d*)\b\s*,/g, '$1($2.clone(),', );
-                // `exchange.field = X` on the typed test `Exchange` struct lowers to direct field assignment.
-                content = content.replace( /if let Value::Dict\(__d\) = &mut exchange \{ std::sync::Arc::make_mut\(__d\)\.insert\("([a-zA-Z_][a-zA-Z0-9_]*)"\.into\(\), ([^;]+?)\); \}/g, 'exchange.$1 = $2;');
-                content = content.replace( /&mut exchange\.prop\(&&?Value::Str\("([a-zA-Z_][a-zA-Z0-9_]*)"\.to_string\(\)\)\)/g, '&mut exchange.$1');
-                // test.cryptography's `equals` helper has a `for…of` over `Object.keys` that the transpiler drops — replace the mangled definition with a correct shallow-equality fn.
-                if (testName === 'test.cryptography') {
-                    content = content.replace(
-                        /\bfn equals\s*\([^)]*\)\s*->\s*Value\s*\{[\s\S]*?\n\}/,
-                        [
-                            'fn equals(a: Value, b: Value) -> Value {', '    if let (Value::Dict(am), Value::Dict(bm)) = (&a, &b) {', '        for (k, av) in am.iter() {',
-                            '            if bm.get(k) != Some(av) { return Value::Bool(false); }', '        }', '    }', '    Value::Bool(true)', '}',
-                        ].join('\n'),
-                    );
-                    content = content.replace(
-                        /\bpub fn testCryptography\(\)\s*\{/,
-                        'pub fn testCryptography() {\n    let exchange = crate::tests_support::make_exchange(Value::Null);',
-                    );
-                }
-                // `test.setMarketsFromExchange` passes Exchange *instances* around as values (`setMarketsFromExchange(otherExchange)`, `getProperty(otherExchange, …)`) and relies on try/catch — n...
-                if (testName === 'test.setMarketsFromExchange') { content = content.replace( /\/\/ @SKIP_START_GO[\s\S]*?\/\/ @SKIP_END_GO/g, '// @SKIP (rust): Exchange-as-value not supported', ); }
-                if (testName === 'test.isDictionary') {
-                    let out = '', last = 0;
-                    for (const m of content.matchAll(/\bexchange\.is_dictionary\(/g)) {
-                        const pos = m.index as number, open = pos + m[0].length, close = balancedCloseIndex(content, open);
-                        if (close >= content.length) continue;
-                        out += content.slice(last, pos) + `Value::Bool(matches!(${content.slice(open, close)}, Value::Dict(_)))`;
-                        last = close + 1;
-                    }
-                    content = out + content.slice(last);
-                }
+                const sf = this.testSource(irCtx, tsFile);
+                // Cryptography is marked NO_AUTO_TRANSPILE but supported by the Rust printer.
+                if (sf.getFullText().includes('// NO_AUTO_TRANSPILE') && testName !== 'test.cryptography') continue;
+                const outFile = `${outDir}/${testName}.rs`;
+                log.magenta('Transpiling from', (tsFile as any).yellow);
+                const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: false });
+                const content = new RustTestPrinter('base', sf.getFullText()).print(mod);
                 const file = [
                     ...this.createGeneratedHeader(),
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
@@ -12449,39 +12131,30 @@ impl std::ops::DerefMut for ${coreName} {
                     'use ccxt::exchange_generated::ExchangeBase;',
                     '',
                     content,
-                ].join('\n')
-                    // Match Value::Map's IndexMap-backed inner type.
-                    .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap')
-                    // `index_by` returns `Dict` on the concrete exchange; a test's `Value` local boxes it.
-                    .replace(/(: Value = )(exchange\.index_by\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/(: Value = )(exchange\.group_by\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/(: Value = )(exchange\.safe_ticker\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/(: Value = )(exchange\.safe_position\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/exchange\.merge_balance_account\((\w+), /g, 'exchange.merge_balance_account((if let Value::Dict(__d) = $1 { __d } else { Default::default() }), ');
-                overwriteFileAndFolder(outFile, file);
-                log.magenta('→', (outFile as any).yellow);
+                ].join('\n');
+                this.writeIrTest(outFile, file);
+                log.magenta('→ [IR]', (outFile as any).yellow);
                 written.push(testName);
             } catch (e: any) { log.red(`[rust] Error transpiling test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'base', name: testName, error: String(e.message ?? e) }); }
         }
         // Transpile the Go-style aggregator (`tests.init.ts` → `baseTestsInit()`), then emit a mod.rs that wires everything up.
-        this.transpileBaseTestsInit(outDir, written);
+        this.transpileBaseTestsInit(outDir, written, irCtx);
         this.writeBaseTestsModFile(outDir, written);
+        log.magenta('→ [IR]', (`${outDir}/mod.rs` as any).yellow);
     }
     // Transpiles `ts/src/test/base/tests.init.ts` → `tests.init.rs`, exposing `baseTestsInit()` — the Go-style aggregator (cf. `go/tests/base/tests.init.go`) that runs every base test...
-    transpileBaseTestsInit(outDir: string, written: string[]) {
+    transpileBaseTestsInit(outDir: string, written: string[], irCtx: IRProgramContext) {
         const tsFile = './ts/src/test/base/tests.init.ts';
         if (!fs.existsSync(tsFile)) return;
-        const result = this.transpiler.transpileRustByPath(tsFile);
-        let content = allocLiteralBoxes((result.content ?? '').trim());
+        const sf = this.testSource(irCtx, tsFile);
+        const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: false });
         // Keep only calls to base tests we actually transpiled — e.g. `testLanguageSpecific()` lives in a subfolder we don't emit.
         const validFns = new Set(written.map(n => this.testEntryPointFor(n)));
-        content = content.split('\n').filter((line) => { const m = line.match(/^\s*(test[A-Z][a-zA-Z0-9]*)\s*\(\)/); return !m || validFns.has(m[1]); }).join('\n');
-        // `fn baseTestsInit() -> Value {` → `pub async fn baseTestsInit() {` (the body `.await`s the async base tests, so the fn is async).
-        content = content.replace( /\bfn\s+baseTestsInit\s*\(\s*\)\s*(?:->\s*Value\s*)?\{/, 'pub async fn baseTestsInit() {', );
-        // The TS source ends with `return true;` which the transpiler emits as `return Value::Bool(true);`. Since we rewrote the signature to return `()`, drop the trailing return so the ...
-        content = content.replace( /\n\s*return\s+Value::Bool\s*\(\s*true\s*\)\s*;\s*(\n\s*\})/, '$1', );
+        const content = new RustTestPrinter('init', sf.getFullText()).print(mod, validFns);
         const file = [ ...this.createGeneratedHeader(), '#![allow(non_snake_case, unused, dead_code, clippy::all)]', '// Each base-test entry point is re-exported from `mod.rs`.', 'use super::*;', '', content, ].join('\n');
-        overwriteFileAndFolder(`${outDir}/tests.init.rs`, file);
+        const outFile = `${outDir}/tests.init.rs`;
+        this.writeIrTest(outFile, file);
+        log.magenta('→ [IR]', (outFile as any).yellow);
     }
     // Emits `rust/tests/base/mod.rs` listing every successfully- transpiled base test plus a `run_all()` that calls each test's exported function. Test functions are named after `test...
     writeBaseTestsModFile(outDir: string, names: string[]) {
@@ -12493,95 +12166,31 @@ impl std::ops::DerefMut for ${coreName} {
         ].join('\n');
         overwriteFileAndFolder(`${outDir}/mod.rs`, file);
     }
-    // Transpiles `ts/src/pro/test/base/test.<name>.ts` → `rust/tests/base_ws/test.<name>.rs`. Runs the same regex/AST post-processing pipeline as the REST base tests, then emits a han...
-    transpileBaseTestsWs(outDir: string) {
-        const baseFolder = './ts/src/pro/test/base';
-        if (!fs.existsSync(baseFolder)) return;
-        const testFiles = fs.readdirSync(baseFolder) .filter(f => f.endsWith('.ts')) .map(f => f.replace('.ts', ''));
+    // Transpiles `ts/src/pro/test/base/test.<name>.ts` → `rust/tests/base_ws/test.<name>.rs`.
+    transpileBaseTestsWs(outDir: string, irCtx: IRProgramContext, testFiles: string[]) {
+        if (!testFiles.length) return;
         const written: string[] = [];
         // `test.close` is excluded by the TS-side `tests.init.ts` itself ("// todo : testWsClose ()") and depends on live WebSocket plumbing we haven't ported. `test.close.manual` is a js...
         const SKIP = new Set<string>(['tests.init', 'test.close', 'test.close.manual', 'test.clientRetention', 'test.cacheNative']);
         const SKIP_PREFIXES = ['test.singleFlight', 'test.serverPingLiveness'];
-        for (const testName of testFiles) {
+        for (const tsFile of testFiles) {
+            const testName = basename(tsFile, '.ts');
             if (SKIP.has(testName) || SKIP_PREFIXES.some(p => testName.startsWith(p))) continue;
-            const tsFile = `${baseFolder}/${testName}.ts`;
-            const tsContent = fs.readFileSync(tsFile).toString();
-            if (tsContent.includes('// NO_AUTO_TRANSPILE')) continue;
-            const outFile = `${outDir}/${testName}.rs`;
-            log.magenta('Transpiling WS base test from', (tsFile as any).yellow);
             try {
-                const result = this.transpiler.transpileRustByPath(tsFile);
-                let content = allocLiteralBoxes(result.content ?? '');
-                const asyncMethods = new Set<string>( (result.methodsTypes || []) .filter((m: any) => m.async) .map((m: any) => m.name) );
-                content = this.regexAll(content, this.getRustRegexes(asyncMethods));
-                content = this.wrapBoolValueArgs(content);
-                content = this.autoCloneCallArgs(content);
-                content = h141r07RewriteTestValueFieldAccess(content, 'base');
-                content = this.rewriteGetValueAssignments(content);
-                content = this.stripMutSelfFieldClones(content);
-                content = this.rewriteSelfFieldMutCloneCast(content);
-                content = this.markMethodsAsyncIfBodyAwaits(content);
-                // `assert (cond, msg)` → `assert!(cond, "msg")` → strip the second arg.
-                content = content .replace(/\bassert\s*\(/g, 'assert!(');
-                content = this.stripAssertSecondArg(content);
-                // The transpiler can't represent the JS `for (const prop in a)` loop the TS `equals(a, b)` helper uses, so it emits only the length-comparison head and drops the recursive walk. R...
-                content = content.replace(
-                    /fn\s+equals\s*\(\s*(?:mut\s+)?a:\s*Value\s*,\s*(?:mut\s+)?b:\s*Value\s*\)\s*->\s*Value\s*\{[\s\S]*?\n\}/,
-                    [ 'fn equals(a: Value, b: Value) -> Value {', '    Value::Bool(crate::pro_test_helpers::ws_deep_equal(&a, &b))', '}', ].join('\n'),
-                );
-                // Top-level `fn testWs<X>` is what `tests.init.ts` calls — make it `pub` so the generated `mod.rs` can re- export it for `run_all()`.
-                content = content.replace( /^(\s*)fn\s+(testWs[A-Z][a-zA-Z0-9]*)\b/gm, '$1pub fn $2', );
-                // Zero-arg WS-class constructors (`new ArrayCacheByTimestamp()` → `ArrayCacheByTimestamp::new()`) need a `Value::Null` pad so they match our factory's `(Value)` signature.
-                content = content.replace( /\b(ArrayCache(?:|ByTimestamp|BySymbolById|BySymbolBySide|ByOutcomeById))::new\(\)/g, '$1::new(Value::Null)', );
-                // Side-extraction rewrite. TS uses reference semantics: const bids = book['bids']; bids.store(p, s); // mutates book.bids in place Our `Value::Dict` is COW-cloned on read, so the ...
-                content = this.rewriteSideExtraction(content);
-                // Single-arg `OrderBook::new(snapshot)` → pad depth with `Value::Null` (factory takes 2 args).
-                content = content.replace(
-                    /\b((?:Indexed|Counted)?OrderBook)::new\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g,
-                    (full, cls, args) => {
-                        if (args.includes(',')) return full; // already 2-arg
-                        return `${cls}::new(${args}, Value::Null)`;
-                    },
-                );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use ccxt::pro::*;', '', content, ].join('\n')
-                    .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
-                overwriteFileAndFolder(outFile, file);
-                log.magenta('→', (outFile as any).yellow);
+                const sf = this.testSource(irCtx, tsFile);
+                if (sf.getFullText().includes('// NO_AUTO_TRANSPILE')) continue;
+                const outFile = `${outDir}/${testName}.rs`;
+                log.magenta('Transpiling WS base test from', (tsFile as any).yellow);
+                const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: true });
+                const content = new RustTestPrinter('baseWs', sf.getFullText()).print(mod);
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use ccxt::pro::*;', '', content, ].join('\n');
+                this.writeIrTest(outFile, file);
+                log.magenta('→ [IR]', (outFile as any).yellow);
                 written.push(testName);
             } catch (e: any) { log.red(`[rust] Error transpiling WS test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'ws', name: testName, error: String(e.message ?? e) }); }
         }
         this.writeBaseTestsWsModFile(outDir, written);
-    }
-    // Rewrites the TS-style side-extraction pattern in transpiled WS test bodies. See `transpileBaseTestsWs` for the full rationale. Detection (per function body): `let mut <var>: Val...
-    rewriteSideExtraction(content: string): string {
-        // Process per-function so the var binding is locally scoped. Function detection: `fn <name>(...) { ... }` — paren-balanced.
-        const lines = content.split('\n');
-        const extractRe = /let\s+mut\s+([a-zA-Z_]\w*)\s*:\s*Value\s*=\s*get_value\(\s*&([a-zA-Z_]\w*)\s*,\s*&Value::Str\(\s*"(bids|asks)"\s*\.to_string\s*\(\s*\)\s*\)\s*\)\s*;/;
-        // Stack of {var, book, side} active for the current function.
-        let active: { var: string; book: string; side: 'bids' | 'asks' }[] = [];
-        const out: string[] = [];
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-            // Strip function-local state when we leave a body.
-            if (/^\s*\}\s*$/.test(line) && active.length > 0) {
-                // Conservative: clear at every top-level `}` since we're
-                // not tracking braces precisely. The base test bodies
-                // are short functions; the imprecision is fine here.
-            }
-            const m = line.match(extractRe);
-            if (m && new RegExp(`\\b${m[1]}\\.store_array\\(`).test(content)) {
-                active.push({ var: m[1], book: m[2], side: m[3] as 'bids' | 'asks' });
-                // Drop the extraction — the bookmark for subsequent store_array calls is enough; the var itself is unused.
-                continue;
-            }
-            // Rewrite store_array calls on any active var (`store` runs natively on the shared __side_id marker).
-            let rewritten = line;
-            for (const { var: v, book, side } of active) {
-                void v; void book; void side;
-            }
-            out.push(rewritten);
-        }
-        return out.join('\n');
+        log.magenta('→ [IR]', (`${outDir}/mod.rs` as any).yellow);
     }
     writeBaseTestsWsModFile(outDir: string, names: string[]) {
         // Prune orphan test files: a generated `.rs` here whose test name is no longer emitted — e.g. `test.close`, skipped in `transpileBaseTestsWs` because it needs live WS close plumbi...
@@ -12613,116 +12222,22 @@ impl std::ops::DerefMut for ${coreName} {
         ].join('\n');
         overwriteFileAndFolder(`${outDir}/mod.rs`, file);
     }
-    // Paren-balanced walker. For every `assert!(<args>)`, drops the second top-level arg (a `Value::Str` message that Rust's assert! macro can't accept). Leaves one-arg calls untouched.
-    stripAssertSecondArg(content: string): string {
-        const marker = 'assert!(';
-        let out = '';
-        let i = 0;
-        while (i < content.length) {
-            const idx = content.indexOf(marker, i);
-            if (idx < 0) { out += content.slice(i); break; }
-            out += content.slice(i, idx + marker.length);
-            // Walk to the matching close paren.
-            let depth = 1;
-            let j = idx + marker.length;
-            let inStr = false, escape = false;
-            let firstCommaAt = -1;
-            while (j < content.length && depth > 0) {
-                const c = content[j];
-                if (escape) { escape = false; j++; continue; }
-                if (c === '\\' && inStr) { escape = true; j++; continue; }
-                if (c === '"') { inStr = !inStr; j++; continue; }
-                if (!inStr) { if (c === '(' || c === '[' || c === '{') depth++; else if (c === ')' || c === ']' || c === '}') depth--; else if (c === ',' && depth === 1 && firstCommaAt < 0) { firstCommaAt = j; } }
-                if (depth === 0) break;
-                j++;
-            }
-            if (depth !== 0) { out += content.slice(idx + marker.length); break; }
-            const close = j;
-            if (firstCommaAt < 0) {
-                // No second arg — leave as-is.
-                out += content.slice(idx + marker.length, close + 1);
-            } else {
-                out += content.slice(idx + marker.length, firstCommaAt);
-                out += ')';
-            }
-            i = close + 1;
-        }
-        return out;
-    }
     /// "test.safeMethods" → "test_safe_methods" (a valid Rust ident).
     private modIdentFor(testFileName: string): string { return testFileName .replace(/^test\./, 'test_') .replace(/[^a-zA-Z0-9_]/g, '_'); }
     // / "test.safeMethods" → "testSafeMethods" (the function name the / rust-port emits inside the file).
     private testEntryPointFor(testFileName: string): string { const stem = testFileName.replace(/^test\./, ''); return 'test' + stem.charAt(0).toUpperCase() + stem.slice(1); }
-    // Runs the shared per-test-file pipeline (async detection, variadic wraps, namespace rewrites, assert handling, …). Used by both the base-test and exchange-test transpilation so t...
-    runExchangeTestPipeline(content: string, asyncMethods: Set<string>): string {
-        content = allocLiteralBoxes(content);
-        content = this.regexAll(content, this.getRustRegexes(asyncMethods));
-        content = this.wrapBoolValueArgs(content);
-        content = this.rewriteTryCatchAsync(content);
-        content = this.autoCloneCallArgs(content);
-        // Route `symbol in exchange.markets` through `market_exists` instead of cloning the full markets map.
-        content = h141r07RewriteTestValueFieldAccess(content, 'exchange');
-        content = this.rewriteGetValueAssignments(content);
-        content = content.replace( /matches!\(\(&exchange\.markets\(\), &(\w+)(?:\.clone\(\))?\), \(Value::Dict\(__d\), Value::Str\(__k\)\) if __d\.contains_key\(__k\.as_ref\(\)\)\)/g, 'crate::tests_support::shared::market_exists(&exchange, &$1)', );
-        content = this.rewriteSelfFieldMutCloneCast(content);
-        content = this.markMethodsAsyncIfBodyAwaits(content);
-        // Belt + braces: mark a fn async if its body holds `.await`.
-        content = content.replace(
-            /(^|\n)(\s*)(pub\s+)?fn\s+(\w+)\s*\(/g,
-            (full, before, indent, pub_, _name) => {
-                const startIdx = content.indexOf(full);
-                const braceIdx = content.indexOf('{', startIdx);
-                if (braceIdx < 0) return full;
-                let depth = 1, j = braceIdx + 1, inStr = false, esc = false;
-                while (j < content.length && depth > 0) {
-                    const c = content[j];
-                    if (esc) { esc = false; j++; continue; }
-                    if (c === '\\' && inStr) { esc = true; j++; continue; }
-                    if (c === '"') { inStr = !inStr; j++; continue; }
-                    if (!inStr) { if (c === '{') depth++; else if (c === '}') depth--; }
-                    if (depth === 0) break;
-                    j++;
-                }
-                if (!content.slice(braceIdx, j).includes('.await')) return full;
-                if ((pub_ || '').includes('async')) return full;
-                return `${before}${indent}${pub_ || ''}async fn ${_name}(`;
-            },
-        );
-        content = this.appendValueNullToVoidEnds(content);
-        content = this.regexAll(content, [
-            [/^(\s*)fn (test[A-Za-z0-9_]*)\(/gm, '$1pub fn $2('],
-            [/^(\s*)async fn (test[A-Za-z0-9_]*)\(/gm, '$1pub async fn $2('],
-            [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
-            [/\bcrate::runtime\b/g,         'ccxt::runtime'],
-            [/\bcrate::precise\b/g,         'ccxt::precise'],
-            [/\bccxt\.([A-Z][a-zA-Z]*)\b/g, 'ccxt::$1'],
-            [/ccxt::Exchange::new\(/g, 'crate::tests_support::make_exchange('],
-            [/\btestSharedMethods\.([a-zA-Z_][a-zA-Z0-9_]*)\(/g, (_: string, name: string) => `crate::tests_support::shared::${toSnakeCase(name)}(`],
-            [/\bassert\s*\(/g, 'assert!('],
-        ]).trim();
-        content = this.wrapSharedHelperCalls(content);
-        // Go-style: retype exchange-method calls to dispatch through the cached real Core (mirrors `exchange ccxt.ICoreExchange` interface dispatch in Go). Replaces what was hand-stubbed ...
-        content = this.rewriteExchangeMethodCalls(content);
-        content = this.stripAssertSecondArg(content);
-        content = this.dropRedundantIsTrue(content);
-        content = this.rewriteNativeErrorClassChecks(content);
-        content = fieldChainInserts(content);
-        content = plainDictChains(content);
-        // ---- H141-R03: route Value-receiver network helpers in Exchange tests through live_dispatch ----
-        content = typedNetworkCodeArgs(content);
-        content = content.replace(/\bexchange\.network_code_to_id\(/g, 'crate::live_dispatch::dispatch_network_code_to_id(&exchange, ');
-        content = content.replace(/\bexchange\.network_id_to_code\(/g, 'crate::live_dispatch::dispatch_network_id_to_code(&exchange, ');
-        return content;
+    private exchangeTestEntry(testName: string, mod: IRModule) {
+        const expected = this.testEntryPointFor(testName);
+        const fn = mod.functions.find(f => f.name === expected) ?? mod.functions.find(f => f.name.startsWith('test'));
+        if (!fn) throw new Error(`[rust/ir] No test entry point in ${mod.fileName}`);
+        // call_test supplies exchange and skippedProperties before the variable arguments.
+        return { entry: fn.name, isAsync: fn.isAsync, extraArgs: Math.max(0, fn.params.length - 2) };
     }
     // Transpiles the unified-method tests (`ts/src/test/Exchange/*.ts`) and the structure validators (`ts/src/test/Exchange/base/*.ts`) into `rust/tests/exchange/`, plus a `mod.rs` th...
-    transpileExchangeTests(outDir: string) {
-        // [folder, isValidator]
-        const folders: Array<[string, boolean]> = [ ['./ts/src/test/Exchange/base', true], ['./ts/src/test/Exchange',      false], ];
+    transpileExchangeTests(outDir: string, irCtx: IRProgramContext, validators: string[], methods: string[]) {
         const written: Array<{ name: string, entry: string, isAsync: boolean, extraArgs: number, isMethodTest: boolean }> = [];
-        for (const [folder, isValidator] of folders) {
-            if (!fs.existsSync(folder)) continue;
-            const files = fs.readdirSync(folder) .filter(f => f.endsWith('.ts')) .map(f => f.replace('.ts', ''));
-            // Skip tests whose transpiled output still relies on TS default-arg patterns we haven't yet emitted into Rust (the inner helper functions take a `params = {}` arg, but the regex t...
+        for (const [files, isValidator] of [[validators, true], [methods, false]] as const) {
+            // These tests rely on TS default-argument patterns not yet supported in Rust.
             const RUST_SKIP_TESTS = new Set<string>([
                 'test.createOrder',
                 'test.proxies',
@@ -12730,43 +12245,30 @@ impl std::ops::DerefMut for ${coreName} {
                 // `symbol in exchange.markets` guard routes to
                 // `market_exists` (no per-call markets-map clone).
             ]);
-            for (const testName of files) {
+            for (const tsFile of files) {
+                const testName = basename(tsFile, '.ts');
                 // `test.sharedMethods` stays hand-written (`tests_support::shared`).
                 if (testName === 'test.sharedMethods') continue;
                 if (RUST_SKIP_TESTS.has(testName)) continue;
-                const tsFile = `${folder}/${testName}.ts`;
-                if (fs.readFileSync(tsFile, 'utf8').includes('// NO_AUTO_TRANSPILE')) continue;
                 try {
-                    const result = this.transpiler.transpileRustByPath(tsFile);
-                    const asyncMethods = new Set<string>( (result.methodsTypes || []) .filter((m: any) => m.async) .map((m: any) => m.name), );
-                    let content = this.runExchangeTestPipeline(result.content ?? '', asyncMethods);
-                    // Locate the entry fn: `test<Stem>`, else the first `test*`.
-                    const stem = testName.replace(/^test\./, '');
-                    const cand = 'test' + stem.charAt(0).toUpperCase() + stem.slice(1);
-                    let entry = cand;
-                    let m = content.match(new RegExp(`\\bfn\\s+(${cand})\\s*\\(([^)]*)\\)`));
-                    if (!m) m = content.match(/\bfn\s+(test[A-Za-z0-9_]*)\s*\(([^)]*)\)/);
-                    let extraArgs = 0;
-                    let isAsync = false;
-                    if (m) {
-                        entry = m[1];
-                        const params = m[2].split(',').map(s => s.trim()).filter(Boolean);
-                        // params 0,1 are exchange + skippedProperties; the rest come from the `args` list passed to callMethod.
-                        extraArgs = Math.max(0, params.length - 2);
-                        isAsync = new RegExp(`\\bpub\\s+async\\s+fn\\s+${entry}\\b`).test(content);
-                    }
+                    const sf = this.testSource(irCtx, tsFile);
+                    if (sf.getFullText().includes('// NO_AUTO_TRANSPILE')) continue;
+                    const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: false });
+                    const entry = this.exchangeTestEntry(testName, mod);
+                    const content = new RustTestPrinter('exchange', sf.getFullText()).print(mod);
                     const file = [
                         ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::*;',
                         '// sibling validators / method tests are re-exported from mod.rs', 'use super::*;', '', content,
-                    ].join('\n')
-                        // Match Value::Map's IndexMap-backed inner type.
-                        .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
-                    overwriteFileAndFolder(`${outDir}/${testName}.rs`, file);
-                    written.push({ name: testName, entry, isAsync, extraArgs, isMethodTest: !isValidator });
+                    ].join('\n');
+                    const outFile = `${outDir}/${testName}.rs`;
+                    this.writeIrTest(outFile, file);
+                    log.magenta('→ [IR]', (outFile as any).yellow);
+                    written.push({ name: testName, ...entry, isMethodTest: !isValidator });
                 } catch (e: any) { log.red(`[rust] Error transpiling exchange test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'exchange', name: testName, error: String(e.message ?? e) }); }
             }
         }
         this.writeExchangeTestsModFile(outDir, written);
+        log.magenta('→ [IR]', (`${outDir}/mod.rs` as any).yellow);
     }
     // Emits `rust/tests/exchange/mod.rs` — declares each test module, re-exports its entry point (so method tests can call validators as bare `testTicker(...)`), and generates `call_t...
     writeExchangeTestsModFile(
@@ -12808,39 +12310,32 @@ impl std::ops::DerefMut for ${coreName} {
         overwriteFileAndFolder(`${outDir}/mod.rs`, file);
     }
     // Transpiles the WS per-method tests (`ts/src/pro/test/Exchange/test.watch*.ts`) into `rust/tests/exchange_ws/`. These reuse the REST base validators (testOrderBook/testTrade/…) —...
-    transpileWsExchangeTests(outDir: string) {
-        const folder = './ts/src/pro/test/Exchange';
-        if (!fs.existsSync(folder)) return;
+    transpileWsExchangeTests(outDir: string, irCtx: IRProgramContext, files: string[]) {
+        if (!files.length) return;
         // Tests whose transpiled output doesn't compile yet — kept out of available_tests() so `ti-rust --ws <id>` still links. Grow this down as the transpiler learns the remaining patte...
         const WS_SKIP = new Set<string>([ 'test.sharedMethods', 'test.unWatchPositions', 'test.watchLiquidations', ]);
         const written: Array<{ name: string, entry: string, isAsync: boolean, extraArgs: number, isMethodTest: boolean }> = [];
-        const files = fs.readdirSync(folder).filter(f => f.endsWith('.ts')).map(f => f.replace('.ts', ''));
-        for (const testName of files) {
+        for (const tsFile of files) {
+            const testName = basename(tsFile, '.ts');
             if (WS_SKIP.has(testName)) continue;
-            const tsFile = `${folder}/${testName}.ts`;
-            if (fs.readFileSync(tsFile, 'utf8').includes('// NO_AUTO_TRANSPILE')) continue;
             try {
-                const result = this.transpiler.transpileRustByPath(tsFile);
-                const asyncMethods = new Set<string>( (result.methodsTypes || []).filter((m: any) => m.async).map((m: any) => m.name), );
-                let content = this.runExchangeTestPipeline(result.content ?? '', asyncMethods);
-                const stem = testName.replace(/^test\./, '');
-                const cand = 'test' + stem.charAt(0).toUpperCase() + stem.slice(1);
-                let entry = cand;
-                let m = content.match(new RegExp(`\\bfn\\s+(${cand})\\s*\\(([^)]*)\\)`));
-                if (!m) m = content.match(/\bfn\s+(test[A-Za-z0-9_]*)\s*\(([^)]*)\)/);
-                let extraArgs = 0;
-                let isAsync = false;
-                if (m) { entry = m[1]; const params = m[2].split(',').map(s => s.trim()).filter(Boolean); extraArgs = Math.max(0, params.length - 2); isAsync = new RegExp(`\\bpub\\s+async\\s+fn\\s+${entry}\\b`).test(content); }
+                const sf = this.testSource(irCtx, tsFile);
+                if (sf.getFullText().includes('// NO_AUTO_TRANSPILE')) continue;
+                const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: true });
+                const entry = this.exchangeTestEntry(testName, mod);
+                const content = new RustTestPrinter('exchange', sf.getFullText()).print(mod);
                 const file = [
                     ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::*;',
                     '// REST base validators (testOrderBook/…) are re-exported from mod.rs', 'use super::*;', '', content,
-                ].join('\n')
-                    .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
-                overwriteFileAndFolder(`${outDir}/${testName}.rs`, file);
-                written.push({ name: testName, entry, isAsync, extraArgs, isMethodTest: true });
+                ].join('\n');
+                const outFile = `${outDir}/${testName}.rs`;
+                this.writeIrTest(outFile, file);
+                log.magenta('→ [IR]', (outFile as any).yellow);
+                written.push({ name: testName, ...entry, isMethodTest: true });
             } catch (e: any) { log.red(`[rust] Error transpiling WS exchange test ${testName}:`, e.message ?? e); this.droppedTests.push({ kind: 'exchange', name: testName, error: String(e.message ?? e) }); }
         }
         this.writeWsExchangeTestsModFile(outDir, written);
+        log.magenta('→ [IR]', (`${outDir}/mod.rs` as any).yellow);
     }
     // Emits `rust/tests/exchange_ws/mod.rs` — like the REST one, but re-exports the REST base validators (which the watch* tests call) instead of defining them.
     writeWsExchangeTestsModFile(
@@ -12886,116 +12381,45 @@ impl std::ops::DerefMut for ${coreName} {
         ].join('\n');
         overwriteFileAndFolder(`${outDir}/mod.rs`, file);
     }
-    transpileTests() {
-        createFolderRecursively(BASE_TESTS_FOLDER);
-        createFolderRecursively(BASE_TESTS_WS_FOLDER);
-        createFolderRecursively(GENERATED_TESTS_FOLDER);
-        this.transpileBaseTests(BASE_TESTS_FOLDER);
-        this.transpileBaseTestsWs(BASE_TESTS_WS_FOLDER);
-        this.transpileExchangeTests(GENERATED_TESTS_FOLDER);
-        this.transpileWsExchangeTests('./rust/tests/exchange_ws');
-        this.transpileTestsMain('./rust/tests/src');
+    transpileTests(mainOnly = false) {
+        const filesIn = (folder: string): string[] => {
+            if (mainOnly || !fs.existsSync(folder)) return [];
+            return fs.readdirSync(folder).filter(f => f.endsWith('.ts')).map(f => `${folder}/${f}`);
+        };
+        const base = filesIn('./ts/src/test/base');
+        const baseWs = filesIn('./ts/src/pro/test/base');
+        const validators = filesIn('./ts/src/test/Exchange/base');
+        const methods = filesIn('./ts/src/test/Exchange');
+        const methodsWs = filesIn('./ts/src/pro/test/Exchange');
+        const main = './ts/src/test/tests.ts';
+        const allTestTsFiles = [...base, ...baseWs, ...validators, ...methods, ...methodsWs, main];
+        const irCtx = createIRProgram(allTestTsFiles);
+        if (!mainOnly) {
+            createFolderRecursively(BASE_TESTS_FOLDER);
+            createFolderRecursively(BASE_TESTS_WS_FOLDER);
+            createFolderRecursively(GENERATED_TESTS_FOLDER);
+            this.transpileBaseTests(BASE_TESTS_FOLDER, irCtx, base);
+            this.transpileBaseTestsWs(BASE_TESTS_WS_FOLDER, irCtx, baseWs);
+            this.transpileExchangeTests(GENERATED_TESTS_FOLDER, irCtx, validators, methods);
+            this.transpileWsExchangeTests('./rust/tests/exchange_ws', irCtx, methodsWs);
+        }
+        this.transpileTestsMain('./rust/tests/src', irCtx, main);
     }
     // Transpiles `ts/src/test/tests.ts` (the test orchestrator — `testMainClass`, `runStaticRequestTests`, `assertStaticRequestOutput`, the URL/body comparators, etc.) into `rust/test...
-    transpileTestsMain(outDir: string) {
-        const tsFile = './ts/src/test/tests.ts';
+    transpileTestsMain(outDir: string, irCtx: IRProgramContext, tsFile: string) {
         if (!fs.existsSync(tsFile)) return;
         log.magenta('Transpiling tests.ts from', (tsFile as any).yellow);
         try {
-            const result = this.transpiler.transpileRustByPath(tsFile);
-            let content = allocLiteralBoxes(result.content ?? '');
-            // Reuse the per-exchange pipeline so we get the same post-processing as the transpiled exchanges. `methodsTypes` carries camelCase names; the transpiled call sites are snake_case,...
-            const asyncMethods = new Set<string>();
-            for (const m of (result.methodsTypes || [])) { if ((m as any).async) { asyncMethods.add((m as any).name); asyncMethods.add(toSnakeCase((m as any).name)); } }
-            content = this.regexAll(content, this.getRustRegexes(asyncMethods));
-            content = this.wrapBoolValueArgs(content);
-            // `tests.rs` needs real try/catch (e.g. broker-id tests do `try { createOrder } catch { capture last_request_body }`), so transpile it properly instead of dropping the catch.
-            content = this.rewriteTryCatchAsync(content);
-            // Go-style interface dispatch: retype `exchange.<live_method>(args)` → `crate::live_dispatch::dispatch(&exchange, "<method>", vec![args])`. Mirrors what runExchangeTestPipeline do...
-            content = this.rewriteExchangeMethodCalls(content);
-            content = this.autoCloneCallArgs(content);
-            content = h141r07RewriteTestValueFieldAccess(content, 'exchange');
-            content = this.rewriteGetValueAssignments(content);
-            content = this.stripMutSelfFieldClones(content);
-            content = this.rewriteSelfFieldMutCloneCast(content);
-            content = this.appendValueNullToVoidEnds(content);
-            // Strip `mut` from struct field declarations — Rust fields don't take `mut`, mutability is part of the binding.
-            content = content.replace(/(\bpub\s+)mut\s+/g, '$1');
-            // ── tests.rs-specific mechanical rewrites ───────────────
-            content = this.regexAll(content, [
-                // The `tests.rs` file lives in the `ccxt_tests` crate, not `ccxt` — retarget bare `crate::` paths emitted by the per-exchange pipeline at the `ccxt` crate.
-                [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
-                [/\bcrate::runtime\b/g,         'ccxt::runtime'],
-                [/\bcrate::precise\b/g,         'ccxt::precise'],
-                // The transpiled `new()` emits the lowercase class name (`testMainClass`) as the struct literal even though the struct is declared `TestMainClass`.
-                [/\btestMainClass\b/g,          'TestMainClass'],
-                // `new ccxt.Exchange(...)` → `ccxt::Exchange`.
-                [/\bccxt\.([A-Z][a-zA-Z]*)\b/g, 'ccxt::$1'],
-            ]);
-            // Fold trailing args of the hand-written test-harness helpers into the `&[Value]` slice their Rust signatures expect.
-            content = this.wrapFreeVariadicCalls(content, { dump:            0, assert:          1, ioFileRead:      1, initExchange:    1, getExchangeProp: 2, });
-            // TS collects test invocations into a promise array (`promises.push (this.testSafe (...))`) and resolves them with `Promise.all`. Rust can't store futures in a `Value` list, so `....
-            content = this.appendAwaitToAsyncCalls(content, asyncMethods);
-            // `self.<field> = <boolean expression>;` — box unboxed logical expressions for `Value` struct fields.
-            content = content.replace( /(\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)(?!\s*Value::Bool\()([^;\n]*(?:\|\||&&)[^;\n]*)(;)/g, '$1Value::Bool($2)$3', );
-            // paradex's broker-id test signs the order via `starknetSign()`, which isn't ported to the Rust runtime yet (it throws NotSupported), so the request is never built and the "CCXT i...
-            content = content.replace( /\bself\.test_paradex\(\)\.await/g, 'Value::Null /* paradex broker-id skipped: starknetSign() not ported to Rust */', );
-            // `continue` inside a transpiled `for`→`while` must still run the manual loop increment — labelled-block rewrite. Methods that assign to `self.<field>` need `&mut self`.
-            content = this.promoteSelfMutMethods(content, h140r07PushMutSeeds(content));
-            // `callExchangeMethodDynamically` / `setFetchResponse` mutate the exchange value in place (store `last_request_*` / the mock response) — pass `&mut exchange`.
-            content = content.replace( /\bcallExchangeMethodDynamically\(\s*exchange\.clone\(\)/g, 'callExchangeMethodDynamically(&mut exchange', );
-            content = content.replace( /\bsetFetchResponse\(\s*exchange\.clone\(\)/g, 'setFetchResponse(&mut exchange', );
-            content = content.replace( /\bsetFetchResponseByUrl\(\s*exchange\.clone\(\)/g, 'setFetchResponseByUrl(&mut exchange', );
-            // ---- H140-R02: route sync exchange.set_markets(...) in tests.rs through live_dispatch ----
-            content = content.replace( /\bexchange\.set_markets\(/g, 'crate::live_dispatch::dispatch_set_markets(&mut exchange, ', );
-            // Static-WS-test parsedResponse case: `Promise.all([watch, inject])`. The transpiler leaves `callExchangeMethodDynamically(...)` (the watch) un-awaited inside the vec (→ future-in...
-            content = content.replace(
-                /let mut promises: (?:Value = Value::(?:List|from)\(|Vec<Value> = )vec!\[callExchangeMethodDynamically\(&mut exchange, (.+?)\), (self\.inject_ws_messages\(.+?\))\.await\]\)?;/,
-                'preloadWsMessages(exchange.clone(), url.clone(), messages.clone()); '
-                + 'let mut __w = callExchangeMethodDynamically(&mut exchange, $1).await; '
-                + 'let mut __g = 0; '
-                // an unWatch* call must not be repeated: every repeat re-sends the unsubscribe and the sentMessages assertion counts it, so its leftover frames (per-symbol acks) are replayed into...
-                + 'if matches!(&method, Value::Str(__m) if __m.starts_with("unWatch")) { drainWsMessages(&mut exchange, url.clone()).await; } else { '
-                + 'while wsHasQueuedMessages(exchange.clone(), url.clone()) && __g < 500 { '
-                + '__w = callExchangeMethodDynamically(&mut exchange, $1).await; __g += 1; } } '
-                + 'let mut promises: Vec<Value> = vec![__w, Value::Bool(true)];',
-            );
-            // Static-WS-test parsedResponses (sequence) case: inject + watch-loop are both `&mut self` and can't join. Pre-load the mock queue, then run the sequence watcher which drains one ...
-            content = content.replace(
-                /let mut promises: (?:Value = Value::(?:List|from)\(|Vec<Value> = )vec!\[self\.inject_ws_messages\(.+?\)\.await, (self\.watch_and_assert_sequence\(.+?\))\.await\]\)?;/,
-                'preloadWsMessages(exchange.clone(), url.clone(), messages.clone()); let mut promises: Vec<Value> = vec![Value::Bool(true), $1.await];',
-            );
-            // Re-promote any sync catch_unwind block that gained `.await` from appendAwaitToAsyncCalls or static-WS rewrites above.
-            content = this.upgradeSyncCatchUnwindWithAwait(content);
-            // `extend_exchange_options` takes `&mut self` — hoist any arg that also reads the receiver out of the call.
-            content = this.hoistExtendExchangeOptionsArg(content);
-            // Go's `testExchange{Request,Response}Statically` wraps each per-case call in a try/catch that records the failure and keeps going. `stripCatchBlocks` removed it — re-wrap the `te...
-            content = content.replace(
-                /self\.(test_request_statically|test_response_statically)\((.*)\)\.await;/g,
-                (_full: string, fn: string, args: string) => {
-                    const flag = fn === 'test_request_statically' ? 'requestTestsFailed' : 'responseTestsFailed';
-                    return `match std::panic::AssertUnwindSafe(self.${fn}(${args})).catch_unwind().await {\n` +
-                           `            Ok(_) => {},\n` +
-                           `            Err(__e) => {\n` +
-                           `                self.${flag} = Value::Bool(true);\n` +
-                           `                let __m = __e.downcast_ref::<String>().map(|s| s.as_str())\n` +
-                           `                    .or_else(|| __e.downcast_ref::<&str>().copied()).unwrap_or("panic");\n` +
-                           `                dump(&[Value::Str(format!("[TEST_FAILURE] {}", __m).into())]);\n` +
-                           `            }\n` +
-                           `        }`;
-                },
-            );
-            content = this.dropRedundantIsTrue(content);
-            content = this.rewriteNativeErrorClassChecks(content);
+            const sf = this.testSource(irCtx, tsFile);
+            const mod = lowerSourceFile(sf, irCtx.checker, { strict: false, isWs: false });
+            const content = new RustTestPrinter('main', sf.getFullText()).print(mod);
             const file = [
                 ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::*;',
                 'use futures::FutureExt;', '', content,
-            ].join('\n')
-                // Match Value::Map's IndexMap-backed inner type.
-                .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
+            ].join('\n');
             const outFile = `${outDir}/tests.rs`;
-            overwriteFileAndFolder(outFile, file);
-            log.magenta('→', (outFile as any).yellow);
+            this.writeIrTest(outFile, file);
+            log.magenta('→ [IR]', (outFile as any).yellow);
         } catch (e: any) { log.red(`[rust] Error transpiling tests.ts:`, e.message ?? e); this.droppedTests.push({ kind: 'main', name: 'tests.ts', error: String(e.message ?? e) }); }
     }
     // ── WS (pro) ───────────────────────────────────────────────────────────────
@@ -13729,7 +13153,14 @@ if (isMainEntry(import.meta.url)) {
     } else if (baseOnly) {
         t.transpileBaseMethods('./ts/src/base/Exchange.ts');
         t.transpileErrorHierarchy();
-    } else if (ws) { await t.transpileWS(force); } else if (testsOnly) { t.transpileTests(); } else if (testsMain) { t.transpileTestsMain('./rust/tests/src'); } else { await t.transpileEverything(force, child, false); }
+    } else if (ws) {
+        await t.transpileWS(force);
+    } else if (testsOnly || testsMain) {
+        t.transpileTests(testsMain && !testsOnly);
+        t.reportDroppedTests();
+    } else {
+        await t.transpileEverything(force, child, false);
+    }
 }
 // venue tuple helpers whose every return builds slot 0 as a fresh map (`dict_` rows): the pair is `(Dict, Dict)`, a `.into_dict()` slot-0 read is the map itself, any other read bo...
 function h30r03DictSlotRead(fam: string, v: string, i: string, rest: string): string | undefined {
@@ -13976,87 +13407,6 @@ function rustH140R04NetworkLend(content: string, at: number, e: string): string 
     if (/^self\.safe_string(?:_upper)?\(/.test(e) && rustNetworkCloseParen(e, e.indexOf('(')) === e.length - 1) return e + '.as_str()';
     if ((m = /^(\w+\.get\([^()]+\))\.cloned\(\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null) return m[1] + '.and_then(Value::as_str)';
     return undefined;
-}
-// ---- H140-R07: seed &mut self for test-harness methods pushing to typed Vec fields
-function h140r07PushMutSeeds(content: string): Set<string> {
-    const seeds = new Set<string>();
-    const masked = rustMaskCode(content, 4);
-    const headRe = /\b(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*&self\b/g;
-    const pushRe = /\bself\.[a-zA-Z_][a-zA-Z0-9_]*\.push\s*\(/;
-    let m: RegExpExecArray | null;
-    while ((m = headRe.exec(content)) !== null) {
-        const braceIdx = masked.indexOf('{', m.index);
-        if (braceIdx < 0) continue;
-        let depth = 1, j = braceIdx + 1;
-        while (j < masked.length && depth > 0) { const c = masked.charCodeAt(j); if (c === 123) depth++; else if (c === 125) { depth--; if (depth === 0) break; } j++; }
-        if (pushRe.test(content.slice(braceIdx, j + 1))) seeds.add(m[1]);
-    }
-    return seeds;
-}
-// ---- H141-R07: concrete ExchangeOps / Map property access in test pipelines ----
-function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exchange'): string {
-    const exchangeFields = new Set([
-        'id', 'alias', 'hostname', 'api', 'urls', 'has', 'options', 'markets',
-        'currencies', 'symbols', 'timeframes', 'features', 'last_request_url',
-        'last_request_body', 'last_request_headers',
-    ]);
-    const skipObjs = new Set(['self', 'crate', 'std', 'Value', 'Self', 'Some', 'None', 'Ok', 'Err', 'Box', 'true', 'false']);
-    let out = '';
-    let i = 0;
-    let inStr = false;
-    let escape = false;
-    const isIdentStart = (c: string) => /[a-zA-Z_]/.test(c);
-    const isIdentCont  = (c: string) => /[a-zA-Z0-9_]/.test(c);
-    while (i < content.length) {
-        const c = content[i];
-        if (escape) { out += c; escape = false; i++; continue; }
-        if (c === '\\' && inStr) { out += c; escape = true; i++; continue; }
-        if (c === '"') { inStr = !inStr; out += c; i++; continue; }
-        if (inStr) { out += c; i++; continue; }
-        if (c === '/' && content[i + 1] === '/') { while (i < content.length && content[i] !== '\n') { out += content[i]; i++; } continue; }
-        if (c === '/' && content[i + 1] === '*') {
-            out += '/*';
-            i += 2;
-            while (i < content.length && !(content[i] === '*' && content[i + 1] === '/')) { out += content[i]; i++; }
-            if (i < content.length) { out += '*/'; i += 2; }
-            continue;
-        }
-        if (isIdentStart(c)) {
-            let j = i + 1;
-            while (j < content.length && isIdentCont(content[j])) j++;
-            const obj = content.slice(i, j);
-            if (content[j] !== '.') { out += obj; i = j; continue; }
-            const prev = i > 0 ? content[i - 1] : '';
-            if (prev === ':' || prev === '.') { out += obj; i = j; continue; }
-            let k = j + 1;
-            if (!isIdentStart(content[k] || '')) { out += obj; i = j; continue; }
-            while (k < content.length && isIdentCont(content[k])) k++;
-            const field = content.slice(j + 1, k);
-            const next = content[k];
-            const next2 = content[k + 1];
-            if (next === '(' || (next === ':' && next2 === ':') || (next === '=' && next2 !== '=')) { out += content.slice(i, k); i = k; continue; }
-            if (skipObjs.has(obj) || !/^[a-z]/.test(obj)) { out += content.slice(i, k); i = k; continue; }
-            if (/&mut\s+$/.test(content.slice(Math.max(0, i - 16), i))) { out += content.slice(i, k); i = k; continue; }
-            let k2 = k;
-            while (k2 < content.length && (content[k2] === ' ' || content[k2] === '\t')) k2++;
-            if (content[k2] === '=' && content[k2 + 1] !== '=') {
-                out += `get_value(&${obj}, &Value::Str("${field}".to_string()))`;
-            } else if (mode === 'base' && /^exchange\d*$/.test(obj)) {
-                out += `${obj}.prop(&Value::Str("${field}".into()))`;
-            } else if (mode === 'exchange' && obj === 'exchange' && exchangeFields.has(field)) {
-                out += `exchange.${field}()`;
-            } else if (field === 'hashmap') {
-                out += `ccxt::value::KeyRead::key_read(&${obj}, "hashmap")`;
-            } else {
-                out += `${obj}.as_map().and_then(|__m| __m.get("${field}")).cloned().unwrap_or(Value::Null)`;
-            }
-            i = k;
-            continue;
-        }
-        out += c;
-        i++;
-    }
-    return out;
 }
 // ---- H143-R05: concrete Rust typing for .into(), Value::from, and Value::Null locals ----
 type H143R05Edit = { start: number, end: number, text: string };

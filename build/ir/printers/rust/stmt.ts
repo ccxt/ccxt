@@ -606,7 +606,9 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         return;
     }
     case 'whileStmt': {
-        lines.push(`${pad}while ${printBoolExpr(ctx, stmt.cond)} {`);
+        let cond = stmt.cond;
+        while (cond.kind === 'paren') cond = cond.expr;
+        lines.push(cond.kind === 'boolLit' && cond.value ? `${pad}loop {` : `${pad}while ${printBoolExpr(ctx, stmt.cond)} {`);
         printStmts(ctx, lines, stmt.body, level + 1);
         lines.push(`${pad}}`);
         return;
