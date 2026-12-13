@@ -866,7 +866,8 @@ export class CSharpPrinter implements IRPrinter {
     private inheritedMethods = new Map<string, MethodSignature>();
     private signatureCache = new Map<string, Map<string, MethodSignature>>();
     private genericWatches = new Set<string>();
-    private readonly listParameters = new Set<IRMethod>();
+    private readonly parameterTypes = new Map<IRParam, string>();
+    private readonly integerInputs = new WeakSet<IRExpr>();
     private implicitApiReturns = new Map<string, string>();
     private hasBatchBodies = false;
     private restImports = new Map<string, string>();
@@ -986,7 +987,7 @@ export class CSharpPrinter implements IRPrinter {
         const paramCount = method?.params.length;
         const byCount = paramCount !== undefined ? list.filter((c) => c.params.length === paramCount) : list;
         const pool = byCount.length > 0 ? byCount : list;
-        if (method && this.listParameters.has(method)) {
+        if (method && this.parameterTypes.get(method.params[0]) === 'IList<object>') {
             const rows = pool.find(c => c.params[0]?.type === 'IList<object>');
             if (rows) return rows;
         }
@@ -1294,7 +1295,7 @@ export class CSharpPrinter implements IRPrinter {
             if (messageResult && p.name === 'message' && isDictCsType(pt)) pt = 'Dictionary<string, object>';
             if (p.rawTypeName === 'Num' && pt === 'double') pt = 'double?';
             if (p.rawTypeName === 'Int' && pt === 'Int64') pt = 'Int64?';
-            if (p === m.params[0] && this.listParameters.has(m) && pt === 'object') pt = 'IList<object>';
+            pt = this.parameterTypes.get(p) ?? pt;
             // These private conversion helpers receive parsed rows, not their wire dictionaries.
             if (this.isPrediction && m.name === 'orderToTrade' && p.name === 'order') pt = 'ccxt.PredictionOrder';
             if (m.name === 'filterTransfersByType' && p.name === 'transfers') pt = 'List<ccxt.TransferEntry>';
@@ -1433,51 +1434,133 @@ export class CSharpPrinter implements IRPrinter {
 
     private readonly returnLocalTypes = new Map<IRExpr, string>();
 
-    // toArray accepts maps too, so require list producers at every call before
-    // selecting the typed overload or specializing an erased parser argument.
-    private planListParameters(cls: IRClass): void {
-        this.listParameters.clear();
+    // Collect direct calls once. Method-group consumers have no argument
+    // evidence and can require a different delegate contract.
+    private planParameters(cls: IRClass): void {
+        this.parameterTypes.clear();
+        const calls = new Map<string, Array<{ args: IRExpr[]; body: IRStmt[] }>>();
+        const escaped = new Set<string>();
+        for (const caller of cls.methods) {
+            const body = [...this.bodyStatements(caller.body)];
+            const visit = (node: unknown): void => {
+                if (!node || typeof node !== 'object') return;
+                const e = node as IRExpr;
+                if (e.kind === 'propGet' && e.target.kind === 'thisRef') escaped.add(e.prop);
+                if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+                    const sites = calls.get(e.method) ?? [];
+                    sites.push({ args: e.args, body });
+                    calls.set(e.method, sites);
+                }
+                for (const [k, child] of Object.entries(node)) {
+                    if (k !== 'span' && k !== 'comments' && k !== 'calleeSig' && k !== 'type' && !k.endsWith('Type')) visit(child);
+                }
+            };
+            visit(caller.body);
+        }
         for (const m of cls.methods) {
-            const param = m.params[0];
-            if (!param || this.inheritedMethods.has(m.name)) continue;
+            if (escaped.has(m.name) || this.inheritedMethods.has(m.name)) continue;
+            const sites = calls.get(m.name) ?? [];
+            const first = m.params[0];
+            // toArray and indexBy accept maps, too. Require a row producer at
+            // every call before selecting the typed parser overload.
             const listOverride = m.isOverride && this.getBaseVirtuals().get(m.name)?.some(c =>
                 c.params.length === m.params.length && c.params[0]?.type === 'IList<object>');
-            if (param.type.kind !== 'any' && !(listOverride && isArrayIRType(param.type))) continue;
-            if (!(listOverride && this.methodUsesParamAsArray(m.body, param.name))
-                && !m.body.some(s => s.kind === 'varDecl' && s.init?.kind === 'methodCall' && s.init.receiver.kind === 'thisRef'
-                && (s.init.method === 'toArray' || s.init.method === 'filterByArray' || s.init.method === 'indexBy')
-                && s.init.args[0]?.kind === 'varRef' && s.init.args[0].name === param.name)) continue;
-            let seen = false;
-            let valid = true;
-            for (const caller of cls.methods) {
-                const stmts = [...this.bodyStatements(caller.body)];
-                const check = (node: unknown): void => {
-                    if (!valid || !node || typeof node !== 'object') return;
-                    const expr = node as IRExpr;
-                    if (expr.kind === 'propGet' && expr.target.kind === 'thisRef' && expr.prop === m.name) valid = false;
-                    if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.method === m.name) {
-                        seen = true;
-                        let arg: IRExpr | undefined = expr.args[0];
-                        if (arg?.kind === 'varRef') {
-                            const name = arg.name;
-                            const defs = stmts.filter(s => s.kind === 'varDecl' && s.name === name);
-                            arg = defs.length === 1 && defs[0].kind === 'varDecl' && defs[0].isConst ? defs[0].init : undefined;
-                        }
-                        while (arg?.kind === 'paren' || arg?.kind === 'cast') arg = arg.expr;
-                        valid = arg?.kind === 'arrayLit' || (arg?.kind === 'methodCall' && arg.receiver.kind === 'thisRef'
-                            && ['safeList', 'safeList2', 'safeListN', 'sortBy'].includes(arg.method))
-                            || (arg?.kind === 'awaitExpr' && arg.expr.kind === 'methodCall' && arg.expr.receiver.kind === 'thisRef'
-                                && (arg.expr.isImplicitApi || this.paginatedCursorMethods.has(arg.expr.method)) && isArrayIRType(arg.type));
+            if (first && sites.length && (first.type.kind === 'any' || (listOverride && isArrayIRType(first.type)))
+                && ((listOverride && this.methodUsesParamAsArray(m.body, first.name))
+                    || m.body.some(s => s.kind === 'varDecl' && s.init?.kind === 'methodCall' && s.init.receiver.kind === 'thisRef'
+                        && ['toArray', 'filterByArray', 'indexBy'].includes(s.init.method)
+                        && s.init.args[0]?.kind === 'varRef' && s.init.args[0].name === first.name))
+                && sites.every(({ args, body }) => this.listArgument(args[0], body))) this.parameterTypes.set(first, 'IList<object>');
+            if (m.isOverride || this.paginatedCursorMethods.has(m.name)) continue;
+            this.currentMethod = m;
+            this.localUses = undefined;
+            for (const [i, p] of m.params.entries()) {
+                if (p.isOptional || p.defaultValue || this.parameterTypes.has(p)
+                    || (p.type.kind !== 'any' && p.type.kind !== 'float') || sites.some(s => !s.args[i])) continue;
+                const flow = this.localFlow(p.name);
+                if (!flow?.reads.length || flow.writes.length || flow.declarations || flow.slots.length) continue;
+                const args = sites.map(s => s.args[i]);
+                if (p.type.kind === 'any') {
+                    const type = this.erasedParameter(flow, args);
+                    if (type) this.parameterTypes.set(p, type);
+                } else {
+                    const inputs = new Set<IRExpr>();
+                    if (sites.length && sites.every(s => this.integerArgument(s.args[i], s.body, inputs))) {
+                        this.parameterTypes.set(p, args.every(a => a.kind === 'intLit') ? 'Int64' : 'Int64?');
+                        for (const input of inputs) this.integerInputs.add(input);
+                    } else if (!sites.length && this.documentedInteger(m, p, flow)) {
+                        this.parameterTypes.set(p, 'Int64');
                     }
-                    for (const [k, child] of Object.entries(node)) {
-                        if (k !== 'span' && k !== 'comments' && k !== 'calleeSig' && k !== 'type' && !k.endsWith('Type')) check(child);
-                    }
-                };
-                check(caller.body);
-                if (!valid) break;
+                }
             }
-            if (valid && seen) this.listParameters.add(m);
         }
+        this.currentMethod = null;
+        this.localUses = undefined;
+    }
+
+    private listArgument(arg: IRExpr | undefined, body: IRStmt[]): boolean {
+        if (arg?.kind === 'varRef') {
+            const name = arg.name;
+            const defs = body.filter(s => s.kind === 'varDecl' && s.name === name);
+            arg = defs.length === 1 && defs[0].kind === 'varDecl' && defs[0].isConst ? defs[0].init : undefined;
+        }
+        while (arg?.kind === 'paren' || arg?.kind === 'cast') arg = arg.expr;
+        return arg?.kind === 'arrayLit' || (arg?.kind === 'methodCall' && arg.receiver.kind === 'thisRef'
+            && ['safeList', 'safeList2', 'safeListN', 'sortBy'].includes(arg.method))
+            || (arg?.kind === 'awaitExpr' && arg.expr.kind === 'methodCall' && arg.expr.receiver.kind === 'thisRef'
+                && (arg.expr.isImplicitApi || this.paginatedCursorMethods.has(arg.expr.method)) && isArrayIRType(arg.type));
+    }
+
+    private erasedParameter(flow: LocalFlow, args: IRExpr[]): string | undefined {
+        // A dictionary key used only by a string reader has no numeric index
+        // alternative. Do not apply this to keys of arrays or unknown rows.
+        if (flow.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && parent.method === 'safeString' && parent.args[1] === ref && isDictIRType(parent.args[0].type))
+            && args.every(a => isStringIRType(a.type))) return 'string?';
+        if (!args.length) return undefined;
+        if (args.every(a => isStringIRType(a.type)) && (flow.reads.some(({ parent }) => parent.kind === 'cast'
+            && isStringIRType(parent.targetType)) || (args.length > 1 && args.every(a => a.kind === 'strLit')))) return 'string?';
+        if (args.every(a => unwrapNullable(a.type).kind === 'struct' && isDictCsType(this.irType(a.type)))
+            && this.useType('', flow) === 'IDictionary<string, object>') return 'IDictionary<string, object>';
+        return undefined;
+    }
+
+    // Some public helpers have no calls in their class. Only trust a documented
+    // integral enum when the body also compares the parameter to its values.
+    private documentedInteger(m: IRMethod, p: IRParam, flow: LocalFlow): boolean {
+        const tests = flow.reads.flatMap(({ parent, ref }) => {
+            if (parent.kind !== 'compare') return [];
+            const other = parent.left === ref ? parent.right : parent.left;
+            return other.kind === 'intLit' ? [other.value] : [];
+        });
+        if (!tests.length) return false;
+        for (const comment of m.comments?.leading ?? []) {
+            if (comment.kind !== 'jsdoc') continue;
+            for (const [, type, name, description] of comment.text.matchAll(/@param\s+\{(\w+)\}\s+(\w+)\s+([^\n]*)/g)) {
+                if (name !== p.name) continue;
+                const values = new Set([...description.matchAll(/\b(\d+)\s*(?:-|=)\s+/g)].map(match => Number(match[1])));
+                return values.size > 1 && tests.every(n => values.has(n)) && (type === 'int' || tests.length > 1);
+            }
+        }
+        return false;
+    }
+
+    private integerArgument(arg: IRExpr, body: IRStmt[], inputs: Set<IRExpr>, depth = 0): boolean {
+        if (depth > 8) return false;
+        const integral = (v: IRExpr) => this.integerArgument(v, body, inputs, depth + 1);
+        if (arg.kind === 'intLit') return true;
+        if (arg.kind === 'paren') return integral(arg.expr);
+        if (arg.kind === 'ternary') return integral(arg.thenExpr) && integral(arg.elseExpr);
+        if (arg.kind === 'numAdd' || (arg.kind === 'arith' && arg.op !== 'div' && arg.op !== 'pow')) {
+            return integral(arg.left) && (!arg.right || integral(arg.right));
+        }
+        if (arg.kind !== 'varRef') return this.integralResult(arg);
+        const defs = body.filter(s => s.kind === 'varDecl' && s.name === arg.name);
+        if (!defs.length) return unwrapNullable(arg.type).kind === 'int';
+        const decl = defs[0];
+        if (defs.length !== 1 || decl.kind !== 'varDecl' || !decl.init || !integral(decl.init)) return false;
+        if (decl.isConst) inputs.add(decl.init);
+        return body.every(s => s.kind !== 'assign' || s.target.kind !== 'varRef' || s.target.name !== arg.name || integral(s.value));
     }
 
     private returnsCounter(m: IRMethod): boolean {
@@ -1516,7 +1599,7 @@ export class CSharpPrinter implements IRPrinter {
         this.paginatedCursorMethods = this.collectPaginatedCursorMethods(cls);
         this.hasBatchBodies = cls.methods.some(m => m.name === 'sign') && cls.methods.some(m => this.methodUsesParamAsArray(m.body));
         this.loadImplicitApiReturns(restParent ? venue! : cls.name, parent);
-        this.planListParameters(cls);
+        this.planParameters(cls);
         for (const m of cls.methods) this.classMethodSignatures.set(m.name, this.resolveMethodSignature(m));
         this.inferBodyReturns(cls);
         this.planListReturns(cls);
@@ -2210,6 +2293,9 @@ export class CSharpPrinter implements IRPrinter {
                     declType = 'object';
                 }
             }
+            // Do not round an integer through double on its way to a proven
+            // integral argument, particularly for identifiers and nonces.
+            if (declType === 'double' && this.integerInputs.has(stmt.init) && (initCsType === 'Int64?' || initCsType === 'Int64')) declType = initCsType;
             if (stmt.isConst && declType === 'double' && (initCsType === 'Int64?' || initCsType === 'Int64')) {
                 const output = unwrapTaskType(this.currentMethodReturnCs);
                 if (output === 'Int64' || output.startsWith('(Int64') || this.localFlow(stmt.name)?.reads.some(({ parent }) =>
