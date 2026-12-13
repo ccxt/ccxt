@@ -4505,8 +4505,7 @@ export default class bitget extends Exchange {
                     request['limit'] = 1000;
                 }
                 const query = this.extend (request, historyParams);
-                const history = await this.loadPublicHistoryPages (method, query, paginate, since, limit);
-                response = { 'data': history };
+                response = await this.loadPublicHistoryPages (method, query, paginate, since, limit);
             } else {
                 const recentLimit = (spot) ? 500 : 1000;
                 if (bounded) {
@@ -4578,13 +4577,11 @@ export default class bitget extends Exchange {
         const data: Dict[] = this.safeList (response, 'data', []);
         const rows: Dict[] = [];
         const seen: Dict = {};
-        const length = data.length;
-        let i = 0;
-        while (i < length) {
-            const entry = this.safeDict (data, i);
+        for (let i = 0; i < data.length; i = i + 1) {
+            const entry = data[i];
             const timestamp = this.safeInteger (entry, 'ts');
             const tradeId = this.safeString (entry, 'tradeId');
-            if ((entry !== undefined) && ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until)))) {
+            if ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until))) {
                 if (tradeId === undefined) {
                     rows.push (entry);
                 } else if (!this.safeBool (seen, tradeId, false)) {
@@ -4592,7 +4589,6 @@ export default class bitget extends Exchange {
                     rows.push (entry);
                 }
             }
-            i = this.parseToInt (this.sum (i, 1));
         }
         return this.parseTrades (rows, market, since, limit);
     }
@@ -4601,7 +4597,7 @@ export default class bitget extends Exchange {
      * @ignore
      * @description collect raw newest-first fills or funding pages before applying unified time bounds
      */
-    async loadPublicHistoryPages (endpoint: string, params: Dict, paginate: boolean, since: Int, limit: Int): Promise<Dict[]> {
+    async loadPublicHistoryPages (endpoint: string, params: Dict, paginate: boolean, since: Int, limit: Int): Promise<Dict> {
         const spot = endpoint === 'publicSpotGetV2SpotMarketFillsHistory';
         const trades = spot || (endpoint === 'publicMixGetV2MixMarketFillsHistory');
         const uta = endpoint === 'publicUtaGetV3MarketHistoryFundRate';
@@ -4609,7 +4605,7 @@ export default class bitget extends Exchange {
         const maximum: int = (trades) ? 1000 : 100;
         const [ calls, paramsCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', 10);
         const [ retries, paramsRetries ] = this.handleOptionIntegerAndParams (paramsCalls, method, 'maxRetries', 3);
-        const [ pageSize, paramsSize ] = this.handleOptionIntegerAndParams (paramsRetries, method, 'maxEntriesPerRequest', maximum);
+        const [ pageSize, paramsSize ] = this.handleOptionIntegerAndParams (paramsRetries, method, 'maxEntriesPerRequest', 1000);
         const request: Dict = {};
         const extra = this.omit (paramsSize, [ 'paginationDirection', 'idLessThan' ]);
         let previous = this.safeString (paramsSize, 'idLessThan');
@@ -4619,11 +4615,12 @@ export default class bitget extends Exchange {
         const maxCalls: int = (paginate === true) ? calls : 1;
         if (paginate === true) {
             const sizeKey = (trades || uta) ? 'limit' : 'pageSize';
-            request[sizeKey] = (pageSize > maximum) ? maximum : pageSize;
+            const size: int = this.parseToInt (pageSize);
+            request[sizeKey] = (size > maximum) ? maximum : size;
         }
         let rows: Dict[] = [];
-        let page = 0;
-        let errors = 0;
+        let page: int = 0;
+        let errors: int = 0;
         while (page < maxCalls) {
             if (!trades && (paginate === true)) {
                 const pageKey = (uta) ? 'cursor' : 'pageNo';
@@ -4657,7 +4654,7 @@ export default class bitget extends Exchange {
                 continue;
             }
             if (paginate === false) {
-                return batch;
+                return { 'data': batch };
             }
             page = this.parseToInt (this.sum (page, 1));
             const batchSize = batch.length;
@@ -4680,7 +4677,7 @@ export default class bitget extends Exchange {
                 }
             }
         }
-        return rows;
+        return { 'data': rows };
     }
 
     /**
@@ -9641,20 +9638,17 @@ export default class bitget extends Exchange {
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (paramsProductType, 'fetchFundingRateHistory', 'paginate', false);
         const until = this.safeInteger (paramsPaginate, 'until');
         const paramsUntil = this.omit (paramsPaginate, 'until');
-        if (paginate === false) {
-            let pageSize = limit;
-            if ((since !== undefined) || (until !== undefined)) {
-                pageSize = 100;
-            }
-            if (pageSize !== undefined) {
-                const sizeKey = (uta === true) ? 'limit' : 'pageSize';
-                request[sizeKey] = Math.min (pageSize, 100);
-            }
+        const sizeKey = (uta === true) ? 'limit' : 'pageSize';
+        if ((since !== undefined) || (until !== undefined)) {
+            request[sizeKey] = 100;
+        } else if (limit !== undefined) {
+            request[sizeKey] = Math.min (limit, 100);
         }
         const productKey = (uta === true) ? 'category' : 'productType';
         request[productKey] = productType;
         const endpoint = (uta === true) ? 'publicUtaGetV3MarketHistoryFundRate' : 'publicMixGetV2MixMarketHistoryFundRate';
-        const result: Dict[] = await this.loadPublicHistoryPages (endpoint, this.extend (request, paramsUntil), paginate, since, limit);
+        const response = await this.loadPublicHistoryPages (endpoint, this.extend (request, paramsUntil), paginate, since, limit);
+        const result: Dict[] = this.safeList (response, 'data', []);
         const seen: Dict = {};
         const rates: List = [];
         for (let i = 0; i < result.length; i++) {
@@ -12381,17 +12375,14 @@ export default class bitget extends Exchange {
             //     }
             //
         }
-        const data = this.safeList (response, 'data', []);
+        const data: Dict[] = this.safeList (response, 'data', []);
         const ratios: Dict[] = [];
-        const length = data.length;
-        let i = 0;
-        while (i < length) {
-            const entry = this.safeDict (data, i);
+        for (let i = 0; i < data.length; i = i + 1) {
+            const entry = data[i];
             const timestamp = this.safeInteger (entry, 'ts');
-            if ((entry !== undefined) && ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until)))) {
+            if ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until))) {
                 ratios.push (entry);
             }
-            i = this.parseToInt (this.sum (i, 1));
         }
         return this.parseLongShortRatioHistory (ratios, market, since, limit);
     }
