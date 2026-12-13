@@ -26,6 +26,9 @@ const genericFilters = new Set([
     'filterByCurrencySinceLimit', 'filterByOutcomeSinceLimit',
 ]);
 const genericViews = new Set(['sortCursorPaginatedResult', 'removeRepeatedElementsFromArray']);
+// These parsers inspect the shape of the first argument, not its element type.
+// Typed List<T> and array inputs need the non-generic IList view inside the guard.
+const polymorphicLists = new Set(['parseOrders', 'parseOHLCV', 'parseLeverageTiers', 'parseDepositWithdrawFees', 'parseAllGreeks']);
 
 // Pagination dispatch adds delegates immediately after the source method name.
 function endpoints(name: string): MethodSignature['resolvedParams'] {
@@ -240,6 +243,7 @@ export function baseSignature(m: IRMethod, owner: string, cores: CSharpCoreConfi
         : core ?? (!isAsync && Object.hasOwn(cores.sync, name) ? cores.sync[name] : resultType(m));
     return {
         csName, isAsync, isOverride, typeParams: generic ? '<T>' : undefined,
+        polymorphicListParam: polymorphicLists.has(name) ? m.params[0].name : undefined,
         returnCs: isAsync ? (inner === 'void' ? 'Task' : `Task<${inner}>`) : inner,
         resolvedParams, paramTypes: resolvedParams.map(p => p.type), paramDefaults: resolvedParams.map(p => p.defaultVal),
     };

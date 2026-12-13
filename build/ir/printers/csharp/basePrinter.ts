@@ -17,6 +17,7 @@ const predictionFields = [
 ];
 
 export class CSharpBasePrinter extends CSharpPrinter {
+    protected override readonly multiline = true;
     private readonly methods = new Map<string, IRMethod[]>();
     private readonly signatures = new Map<IRMethod, MethodSignature>();
 
@@ -113,6 +114,30 @@ export class CSharpBasePrinter extends CSharpPrinter {
                 this.defineVar(name, type);
                 lines.push(`${ind}${type} ${name} = ${value};`);
             };
+            // TS number includes integer counters, millisecond offsets and RLP
+            // lengths. Keep the actual C# overload result instead of widening it.
+            if (stmt.isConst && stmt.varType.kind === 'float' && init) {
+                const parsed = init.kind === 'methodCall' && init.receiver.kind === 'thisRef' && init.method === 'parseToInt';
+                if (parsed || this.integerOperation(init)) {
+                    const checked = parsed && this.localFlow(stmt.name)?.reads.some(({ parent }) =>
+                        (parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
+                        || (parent.kind === 'typeCheck' && parent.check === 'isNull'));
+                    const type = checked ? 'Int64?' : this.inferExprCsType(init);
+                    return bind(type, this.coerceExpr(init, type));
+                }
+            }
+            if (init?.kind === 'awaitExpr' && init.expr.kind === 'methodCall' && init.expr.receiver.kind === 'thisRef'
+                && init.expr.method === 'ethRpc' && init.expr.args[1]?.kind === 'strLit') {
+                // Only literal RPC methods have a known response contract.
+                const rpc = init.expr.args[1].value;
+                const type = rpc === 'eth_getTransactionReceipt' ? 'Dictionary<string, object>'
+                    : rpc === 'eth_getTransactionCount' || rpc === 'eth_gasPrice' ? 'string?' : undefined;
+                if (type) {
+                    const { paramTypes } = this.classMethodSignatures.get('ethRpc')!;
+                    const args = init.expr.args.map((arg, i) => this.coerceExpr(arg, paramTypes[i]));
+                    return bind(type, `await this.ethRpcTyped<${type}>(${args.join(', ')})`);
+                }
+            }
             if (method === 'checkProxySettings' && init?.kind === 'nullLit' && name.endsWith('Proxy')) return bind('object', 'null');
             if (init?.kind === 'varRef' && init.name === 'params' && (method === 'fetch2' || method === 'handleParamString')) {
                 return bind('object', this.printExpr(init));
@@ -218,7 +243,21 @@ export class CSharpBasePrinter extends CSharpPrinter {
         super.printStmt(stmt, level, lines);
     }
 
+    private integerOperation(expr: IRExpr) {
+        if (expr.kind !== 'numAdd' && !(expr.kind === 'arith' && (expr.op === 'sub' || expr.op === 'mul'))
+            && !(expr.kind === 'mathBinary' && expr.op !== 'pow')) return;
+        const { left, right } = expr;
+        if (!right) return;
+        const types = [this.inferExprCsType(left), this.inferExprCsType(right)];
+        if (!types.every(t => t === 'int' || t === 'Int64' || t === 'Int64?')) return;
+        const op = expr.kind === 'numAdd' ? '+' : expr.kind === 'arith' ? (expr.op === 'sub' ? '-' : '*')
+            : expr.op === 'min' ? 'Math.Min' : 'Math.Max';
+        return { left, right, op, nullable: types.includes('Int64?') };
+    }
+
     protected override inferExprCsType(expr: IRExpr): string {
+        const integer = this.integerOperation(expr);
+        if (integer) return integer.nullable ? 'Int64?' : 'Int64';
         if (expr.kind === 'arrGet' && this.inferExprCsType(expr.target) === 'List<string>') return 'string';
         if (expr.kind === 'propGet' && expr.target.kind === 'thisRef') {
             if (['minFundingAddressLength', 'fetchHistoryCacheSize'].includes(expr.prop)) return 'int';
@@ -226,6 +265,9 @@ export class CSharpBasePrinter extends CSharpPrinter {
         }
         if (expr.kind === 'dynamicCall') return this.genericRows ? 'Task<List<T>>' : 'Task<object>';
         if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.args.length) {
+            if (expr.method === 'mapToSafeMap' && this.inferExprCsType(expr.args[0]) === 'IDictionary<string, List<object>>') {
+                return 'IDictionary<string, List<object>>';
+            }
             if (['arraySlice', 'arrayConcat', 'sortBy2'].includes(expr.method)) {
                 const input = this.inferExprCsType(expr.args[0]);
                 if (input.endsWith('List<T>') || input.startsWith('List<ccxt.')) return input.startsWith('IList<') ? input.slice(1) : input;
@@ -250,6 +292,16 @@ export class CSharpBasePrinter extends CSharpPrinter {
     }
 
     protected override coerceExpr(expr: IRExpr, target: string, src?: string): string {
+        // Generic maps are invariant. Select the destination value type when
+        // allocating, rather than casting a dictionary of object afterwards.
+        const prefix = 'IDictionary<string, ';
+        if (target.startsWith(prefix) && target !== 'IDictionary<string, object>') {
+            if (expr.kind === 'dictLit' && !expr.entries.length) return `new ${target.slice(1)}() {}`;
+            if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.method === 'createSafeDictionary') {
+                const value = target.slice(prefix.length, -1);
+                return `this.createSafeDictionary<${value}>(${expr.args.map(a => this.printExpr(a)).join(', ')})`;
+            }
+        }
         if (expr.kind === 'arrayLit' && !expr.elements.length && target === 'IList<T>') return 'new List<T>()';
         if (expr.kind === 'cast' && expr.expr.kind === 'methodCall' && expr.expr.method === 'toArray' && target === this.currentMethodReturnCs) return this.printExpr(expr.expr);
         return super.coerceExpr(expr, target, src);
@@ -257,6 +309,21 @@ export class CSharpBasePrinter extends CSharpPrinter {
 
     protected override printExpr(expr: IRExpr, expected?: string, feeTiers = false): string {
         const method = this.currentMethod?.name;
+        const integer = this.integerOperation(expr);
+        if (integer?.nullable) {
+            // Lift arithmetic over nullable counters. Math.Min/Max have no
+            // nullable overload, so capture each operand once before calling.
+            const { left, right, op } = integer;
+            if (expr.kind !== 'mathBinary') return `(${this.coerceExpr(left, 'Int64?')} ${op} ${this.coerceExpr(right, 'Int64?')})`;
+            const guards: string[] = [];
+            const args = [left, right].map(arg => {
+                if (this.inferExprCsType(arg) !== 'Int64?') return this.coerceExpr(arg, 'Int64');
+                const value = this.nextTemp('_value');
+                guards.push(`${this.printExpr(arg)} is Int64 ${value}`);
+                return value;
+            });
+            return `(${guards.join(' && ')} ? (Int64?)${op}(${args.join(', ')}) : null)`;
+        }
         if (expr.kind === 'parseInt' && method === 'parseToInt') {
             const n = this.printExpr(expr.arg.kind === 'cast' ? expr.arg.expr : expr.arg);
             return `(${n} >= (double)Int64.MinValue && ${n} < 9223372036854775808.0 ? (Int64?)Math.Floor(${n}.Value) : null)`;

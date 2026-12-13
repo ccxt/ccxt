@@ -191,7 +191,9 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
         if (!fs.existsSync(abs)) continue;
         const src = fs.readFileSync(abs, 'utf8');
         let curClass = '';
-        for (const line of src.split('\n')) {
+        const lines = src.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+            let line = lines[i];
             // Match only top-level class declarations so nested helper classes (e.g. DynamicInvoker inside BaseExchange) do not clobber curClass
             const cm = classRe.exec(line);
             if (cm) {
@@ -203,6 +205,10 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
             }
             if (!/^\s+public\s+/.test(line) || /\b(?:class|struct|interface|delegate|static|const)\b/.test(line)) {
                 continue;
+            }
+            // Long generated base signatures put the parameters on continuation lines.
+            if (line.endsWith('(')) {
+                while (i + 1 < lines.length && !line.endsWith(')')) line += lines[++i].trim();
             }
             const m = methodRe.exec(line);
             if (!m) continue;
@@ -784,6 +790,7 @@ interface LocalFlow {
 
 interface VarScope {
     readonly vars: Map<string, string>; // csVarName -> csType
+    listView?: { target: string; name: string };
 }
 
 interface PromiseList {
@@ -820,6 +827,7 @@ export interface CSharpCoreConfig {
 
 export interface MethodSignature {
     csName: string;
+    polymorphicListParam?: string;
     typeParams?: string;
     returnCs: string;
     isAsync: boolean;
@@ -861,6 +869,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.typedCoreType(name) ? name[0].toUpperCase() + name.slice(1) : csharpIdent(name);
     }
 
+    protected readonly multiline: boolean = false;
     private indentUnit = '    ';
     private isWs = false;
     protected isPrediction = false;
@@ -2274,6 +2283,23 @@ export class CSharpPrinter implements IRPrinter {
         lines.push('}');
     }
 
+    private printArguments(args: string[], level = this.scopes.length + 1): string {
+        const flat = args.join(', ');
+        if (!this.multiline || args.length < 2 || flat.length <= 280 || flat.includes('\n')) return flat;
+        const indent = indentOf(level + 1, this.indentUnit);
+        const rows: string[] = [];
+        let row = '';
+        for (const arg of args) {
+            if (row && indent.length + row.length + arg.length + 2 > 120) {
+                rows.push(row);
+                row = '';
+            }
+            row += (row ? ', ' : '') + arg;
+        }
+        rows.push(row);
+        return `\n${indent}${rows.join(',\n' + indent)}`;
+    }
+
     protected printMethod(m: IRMethod, lines: string[]): void {
         const ind = this.indentUnit;
         const bodyInd = indentOf(2, this.indentUnit);
@@ -2335,7 +2361,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         mods.push(sig.isOverride ? 'override' : 'virtual');
 
-        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}${sig.typeParams ?? ''}(${paramStrs.join(', ')})`);
+        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}${sig.typeParams ?? ''}(${this.printArguments(paramStrs, 1)})`);
         lines.push(`${ind}{`);
 
         for (const dl of defaultInitLines) {
@@ -2360,7 +2386,8 @@ export class CSharpPrinter implements IRPrinter {
 
     private printComment(c: IRComment, ind: string, lines: string[]): void {
         if (c.kind === 'line') {
-            lines.push(`${ind}//${c.text}`);
+            // The IR carries the original comment delimiters.
+            lines.push(`${ind}${c.text}`);
         } else if (c.kind === 'jsdoc' || c.kind === 'block') {
             const raw = c.text.split('\n');
             for (const line of raw) {
@@ -3026,17 +3053,25 @@ export class CSharpPrinter implements IRPrinter {
         // reassigned and must not see the pattern variable from this branch.
         const first = stmt.thenBody[0];
         let rows: string | undefined;
-        if (cond.kind === 'typeCheck' && cond.check === 'isArray' && !cond.negated && cond.target.kind === 'varRef'
-            && first?.kind === 'assign' && first.target.kind === 'varRef' && this.inferExprCsType(first.target) === 'IList<object>') {
-            let value = first.value;
-            while (value.kind === 'paren' || (value.kind === 'cast' && value.targetType.kind === 'array')) value = value.expr;
-            if (value.kind === 'varRef' && value.name === cond.target.name) rows = this.nextTemp('_rows');
+        let listView: VarScope['listView'];
+        if (cond.kind === 'typeCheck' && cond.check === 'isArray' && !cond.negated && cond.target.kind === 'varRef') {
+            // Generic lists are invariant. Use a branch-local non-generic view
+            // for length and index reads, retaining the original value for calls.
+            if (this.classMethodSignatures.get(this.currentMethod!.name)?.polymorphicListParam === cond.target.name) {
+                listView = { target: this.printExpr(cond.target), name: this.nextTemp('_list') };
+            } else if (first?.kind === 'assign' && first.target.kind === 'varRef' && this.inferExprCsType(first.target) === 'IList<object>') {
+                let value = first.value;
+                while (value.kind === 'paren' || (value.kind === 'cast' && value.targetType.kind === 'array')) value = value.expr;
+                if (value.kind === 'varRef' && value.name === cond.target.name) rows = this.nextTemp('_rows');
+            }
         }
-        const condCode = rows && cond.kind === 'typeCheck' ? `${this.printExpr(cond.target)} is IList<object> ${rows}` : this.printBoolExpr(cond);
+        const condCode = listView ? `${listView.target} is System.Collections.IList ${listView.name}`
+            : rows && cond.kind === 'typeCheck' ? `${this.printExpr(cond.target)} is IList<object> ${rows}` : this.printBoolExpr(cond);
         const prefix = isElseIf ? `${ind}else if` : `${ind}if`;
         lines.push(`${prefix} (${condCode})`);
         lines.push(`${ind}{`);
         this.pushScope();
+        if (listView) this.scopes[this.scopes.length - 1].listView = listView;
         for (const s of stmt.thenBody) {
             if (rows && s === first && s.kind === 'assign') {
                 const bodyInd = indentOf(level + 1, this.indentUnit);
@@ -3214,6 +3249,16 @@ export class CSharpPrinter implements IRPrinter {
     // -----------------------------------------------------------------------
 
     protected printExpr(expr: IRExpr, expectedCsType?: string, feeTiers = false): string {
+        if ((expr.kind === 'arrLen' || expr.kind === 'arrGet') && expr.target.kind === 'varRef') {
+            const target = csharpIdent(expr.target.name);
+            for (let i = this.scopes.length - 1; i >= 0; i--) {
+                const { vars, listView } = this.scopes[i];
+                if (vars.has(target)) break;
+                if (listView?.target === target) {
+                    return expr.kind === 'arrLen' ? `${listView.name}.Count` : `${listView.name}[${this.coerceExpr(expr.index, 'int')}]`;
+                }
+            }
+        }
         switch (expr.kind) {
         case 'strLit':
             return escapeCSharpString(expr.value);
@@ -3257,6 +3302,11 @@ export class CSharpPrinter implements IRPrinter {
                 const tiers = feeTiers || (this.currentMethod?.name === 'describe' && entry.key.kind === 'strLit' && entry.key.value === 'tiers');
                 const v = tiers ? this.printExpr(entry.value, undefined, true) : this.printPayload(entry.value);
                 parts.push(`{ ${k}, ${v} }`);
+            }
+            if (this.multiline && (parts.length > 1 || parts[0].includes('\n'))) {
+                const ind = indentOf(this.scopes.length + 1, this.indentUnit);
+                const entries = parts.map(part => ind + this.indentUnit + part.split('\n').join('\n' + this.indentUnit));
+                return `new Dictionary<string, object>() {\n${entries.join(',\n')}\n${ind}}`;
             }
             return `new Dictionary<string, object>() { ${parts.join(', ')} }`;
         }
@@ -3685,6 +3735,10 @@ export class CSharpPrinter implements IRPrinter {
             const op = expr.op === 'and' ? '&&' : '||';
             const l = this.printBoolExpr(expr.left);
             const r = expr.right !== undefined ? this.printBoolExpr(expr.right) : 'false';
+            if (this.multiline && l.length + r.length > 200) {
+                const ind = indentOf(this.scopes.length + 2, this.indentUnit);
+                return `(${l} ${op}\n${ind}${r.split('\n').join('\n' + this.indentUnit)})`;
+            }
             return `(${l} ${op} ${r})`;
         }
         case 'truthy':
@@ -3996,7 +4050,7 @@ export class CSharpPrinter implements IRPrinter {
         }
 
         // Relational: <, <=, >, >=
-        if (lt === 'string' && rt === 'string') {
+        if ((lt === 'string' || lt === 'string?') && (rt === 'string' || rt === 'string?')) {
             const l = this.printExpr(expr.left);
             const r = this.printExpr(expr.right);
             return `(String.CompareOrdinal(${l}, ${r}) ${csOp} 0)`;
@@ -4665,7 +4719,7 @@ export class CSharpPrinter implements IRPrinter {
             if (payload && expr.isImplicitApi) {
                 return `this.callAsync<${payload}>(${[escapeCSharpString(m), ...printedArgs].join(', ')})`;
             }
-            return `this.${csMethodName}${payload ? `<${payload}>` : ''}(${printedArgs.join(', ')})`;
+            return `this.${csMethodName}${payload ? `<${payload}>` : ''}(${this.printArguments(printedArgs)})`;
         }
 
         // Calls on other receivers (client, orderbook, bookside, cache, precise, list, dict)
@@ -5181,6 +5235,7 @@ export class CSharpPrinter implements IRPrinter {
                 return THIS_FIELD_CS_TYPES[expr.prop] ?? this.irType(expr.type, { nullableValue: true });
             }
             const tgtT = this.inferExprCsType(expr.target);
+            if (tgtT === 'BaseExchange' && Object.hasOwn(THIS_FIELD_CS_TYPES, expr.prop)) return THIS_FIELD_CS_TYPES[expr.prop];
             if (tgtT === 'WebSocketClient') {
                 if (expr.prop === 'subscriptions' || expr.prop === 'futures' || expr.prop === 'rejections') return 'IDictionary<string, object>';
                 if (expr.prop === 'url') return 'string';

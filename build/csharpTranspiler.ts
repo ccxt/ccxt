@@ -1605,6 +1605,11 @@ const PREDICTION_CLASS_ALIAS_FILE = './cs/ccxt/base/Exchange.PredictionAliases.c
 const PREDICTION_WS_CLASS_ALIAS_FILE = './cs/ccxt/base/Exchange.PredictionWsAliases.cs'
 const ERRORS_FILE = './cs/ccxt/base/Exchange.Errors.cs';
 const BASE_METHODS_FILE = './cs/ccxt/base/Exchange.BaseMethods.cs';
+// Both base tiers depend on the IR printer, even when the exchange sources haven't changed.
+const BASE_IR_INPUTS = [
+    './ts/src/base/types.ts', './build/csharpTranspiler.ts', './build/ir/lower.ts',
+    './build/ir/printers/csharp.ts', './build/ir/printers/csharp/basePrinter.ts', './build/ir/printers/csharp/baseSignatures.ts',
+];
 // safeDict/safeList family: the printer emits `object` returns, the bodies return the real type, so signature and returns are retyped (found value cast, default handed back with `...
 const SAFE_COLLECTION_HELPER_TYPES: Record<string, string> = { 'safeDict': 'IDictionary<string, object>', 'safeDict2': 'IDictionary<string, object>', 'safeDictN': 'IDictionary<string, object>', 'safeList': 'List<object>', 'safeList2': 'List<object>', 'safeListN': 'List<object>', };
 // Native C# members for the list wrappers the printer emits (`getArrayLength(x)`, `((IList<object>)x) .ToArray()/.First()/.Last()`). The receiver counts only when its own declarat...
@@ -4517,7 +4522,7 @@ class NewTranspiler {
         return baseMethods;
     }
     transpileBaseMethods(baseExchangeFile: string, force = true) {
-        const inputs = [ baseExchangeFile, './ts/src/base/types.ts', './exchanges.json' ];
+        const inputs = [ baseExchangeFile, ...BASE_IR_INPUTS, './exchanges.json' ];
         if (skipUpToDateStage ('csharp', 'base methods', force, inputs, [ BASE_METHODS_FILE, BASE_TRADING_METHODS_FILE, GLOBAL_WRAPPER_FILE ])) return;
         const printer = new CSharpBasePrinter ({ base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES, sync: SYNC_TYPED_CORES }, baseExchangeFile);
         const header = this.createGeneratedHeader ().join ('\n');
@@ -4541,7 +4546,7 @@ class NewTranspiler {
     transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
         const predictionBase = './cs/ccxt/base/PredictionExchange.cs';
         const exchangeBase = './ts/src/base/Exchange.ts';
-        if (skipUpToDateStage ('csharp', 'prediction base methods', force, [ predictionBaseFile, exchangeBase, './ts/src/base/types.ts' ], [ predictionBase ])) return;
+        if (skipUpToDateStage ('csharp', 'prediction base methods', force, [ predictionBaseFile, exchangeBase, ...BASE_IR_INPUTS ], [ predictionBase ])) return;
         const printer = new CSharpBasePrinter ({ base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES, sync: SYNC_TYPED_CORES }, exchangeBase, predictionBaseFile);
         const content = printer.printBase ('PredictionExchange', this.createGeneratedHeader ().join ('\n'));
         assertNoForbiddenHelpers (content, 'csharp', CSHARP_FORBIDDEN_HELPERS, predictionBase);
