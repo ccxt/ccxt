@@ -5161,19 +5161,17 @@ export class BaseExchange {
         }
         trades = numericTrades;
         let timeInForce = this.safeString (orderDict, 'timeInForce');
-        let postOnly: Bool = this.safeBool (orderDict, 'postOnly');
+        const requestedPostOnly = this.safeBool (orderDict, 'postOnly');
+        const postOnly = ((requestedPostOnly === undefined) && (timeInForce !== undefined)) ? (timeInForce === 'PO') : requestedPostOnly;
         // timeInForceHandling
         if (timeInForce === undefined) {
             if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
-            if (postOnly) {
+            if (requestedPostOnly === true) {
                 timeInForce = 'PO';
             }
-        } else if (postOnly === undefined) {
-            // timeInForce is not undefined here
-            postOnly = timeInForce === 'PO';
         }
         const timestamp = this.safeInteger (orderDict, 'timestamp');
         const lastUpdateTimestamp = this.safeInteger (orderDict, 'lastUpdateTimestamp');
@@ -9007,19 +9005,19 @@ export class BaseExchange {
         const maxEntriesPerRequestValue: Int = this.requireValue (maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required');
         const step = time * this.parseToInt (maxEntriesPerRequestValue);
         const until = this.safeInteger2 (paramsOmitted, 'until', 'till'); // do not omit it here
-        let currentSince: Int = current - (maxCallsLimit * step) - 1;
+        let firstSince: Int = current - (maxCallsLimit * step) - 1;
         if (since !== undefined) {
             if (until !== undefined) {
                 // the recent-window floor below would jump past a fully-historical [ since, until ]
                 // range and return an empty result - requiredCalls is validated against maxCalls
                 // further down, so anchoring at since directly is safe here,
                 // see https://github.com/ccxt/ccxt/issues/26252
-                currentSince = since;
+                firstSince = since;
             } else {
-                currentSince = Math.max (currentSince, since);
+                firstSince = Math.max (firstSince, since);
             }
         } else {
-            currentSince = Math.max (currentSince, 1241440531000); // avoid timestamps older than 2009
+            firstSince = Math.max (firstSince, 1241440531000); // avoid timestamps older than 2009
         }
         if (until !== undefined) {
             if (since === undefined) {
@@ -9031,6 +9029,8 @@ export class BaseExchange {
             }
         }
         for (let i = 0; i < maxCallsLimit; i++) {
+            const pageOffset = i * (step - 1);
+            const currentSince: number = firstSince + pageOffset;
             if ((until !== undefined) && (currentSince >= until)) {
                 break;
             }
@@ -9038,7 +9038,6 @@ export class BaseExchange {
                 break;
             }
             tasks.push (this.safeDeterministicCall (method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
-            currentSince = currentSince + step - 1;
         }
         const results = await Promise.all (tasks);
         let result: any[] = [];
