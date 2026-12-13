@@ -1798,8 +1798,7 @@ export default class deribit extends Exchange {
         //         "testnet": false
         //     }
         //
-        const result: Dict = this.safeDict (response, 'result', {});
-        const fees: Dict[] = this.safeList (result, 'fees', []);
+        const fees: Dict[] = this.safeList (this.safeDict (response, 'result', {}), 'fees', []);
         let perpetualFee: Dict = {};
         let futureFee: Dict = {};
         let optionFee: Dict = {};

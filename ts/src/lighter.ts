@@ -397,6 +397,13 @@ export default class lighter extends Exchange {
         });
     }
 
+    checkL1PrivateKey (privateKey: string): boolean {
+        if (privateKey.length > 66) {
+            throw new NotSupported (this.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
+        }
+        return true;
+    }
+
     async loadAccount (chainId: any, privateKey: Str, apiKeyIndex: string, accountIndex: string, params: Dict = {}) {
         this.initAuthObject (accountIndex, apiKeyIndex);
         const cachedAuths = this.safeDict (this.safeDict (this.safeDict (this.options, 'auths', {}), accountIndex, {}), apiKeyIndex);
@@ -414,10 +421,7 @@ export default class lighter extends Exchange {
         }
         const privateKeyIsSet = (this.privateKey !== undefined) && (this.privateKey !== '');
         if (privateKeyIsSet && (apiKeyIndex !== undefined) && (accountIndex !== undefined)) {
-            const l1PrivateKey: string = this.privateKey;
-            if (l1PrivateKey.length > 66) {
-                throw new NotSupported (this.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
-            }
+            this.checkL1PrivateKey (this.privateKey);
             // load lighter library without creating lighter client
             signer = await this.loadLighterLibrary (libraryPath, chainId, '', this.parseToInt (apiKeyIndex), this.parseToInt (accountIndex), false);
             this.setAuthEntry (accountIndex, apiKeyIndex, { 'signer': signer });
@@ -499,11 +503,8 @@ export default class lighter extends Exchange {
         if (accountIndex === undefined) {
             let walletAddress = this.walletAddress;
             if (this.privateKey !== undefined) {
-                const privateKey: string = this.privateKey;
-                if (privateKey.length > 66) {
-                    throw new NotSupported (this.id + ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
-                }
-                walletAddress = this.ethGetAddressFromPrivateKey (privateKey);
+                this.checkL1PrivateKey (this.privateKey);
+                walletAddress = this.ethGetAddressFromPrivateKey (this.privateKey);
             }
             if (walletAddress === undefined || walletAddress === '') {
                 throw new ArgumentsRequired (this.id + ' ' + methodName1 + '() requires an ' + optionName1 + '/' + optionName2 + ' parameter or walletAddress to fetch accountIndex. Alternatively set privateKey in credentials to enable automatic walletAddress detection.');

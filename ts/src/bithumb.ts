@@ -718,8 +718,7 @@ export default class bithumb extends Exchange {
             for (let i = 0; i < accounts.length; i++) {
                 const entry = this.safeDict (accounts, i);
                 const account = this.account ();
-                const currencyId = this.safeString (entry, 'currency');
-                const code = this.safeCurrencyCode (currencyId);
+                const code = this.safeCurrencyCode (this.safeString (entry, 'currency'));
                 if (code === undefined) {
                     continue;
                 }
@@ -996,7 +995,7 @@ export default class bithumb extends Exchange {
             }
             const symbolsForMarketIdsLength = symbolsForMarketIds.length;
             for (let i = 0; i < symbolsForMarketIdsLength; i++) {
-                const market = this.market (symbolsForMarketIds[i]);
+                const market = this.market (this.safeString (symbolsForMarketIds, i));
                 marketIds.push (this.getGen2MarketId (market));
             }
             const marketIdsLength = marketIds.length;

@@ -1688,8 +1688,7 @@ export default class bitfinex extends Exchange {
     override parseOrder (order: Dict, market: Market = undefined): Order {
         const orderList = this.safeList (order, 'result');
         const id = this.safeString (orderList, 0);
-        const marketId = this.safeString (orderList, 3);
-        const symbol = this.safeSymbol (marketId);
+        const symbol = this.safeSymbol (this.safeString (orderList, 3));
         // https://github.com/ccxt/ccxt/issues/6686
         // const timestamp = this.safeTimestamp (orderObject, 5);
         const timestamp = this.safeInteger (orderList, 5);
@@ -1703,8 +1702,7 @@ export default class bitfinex extends Exchange {
         const orderType = this.safeString (orderList, 8);
         const type = this.safeString (this.safeDict (this.options, 'exchangeTypes'), orderType);
         const timeInForce = this.parseTimeInForce (orderType);
-        const rawFlags = this.safeString (orderList, 12);
-        const flags: string[] = this.parseOrderFlags (rawFlags);
+        const flags: string[] = this.parseOrderFlags (this.safeString (orderList, 12));
         let postOnly = false;
         for (let i = 0; i < flags.length; i++) {
             if (this.safeString (flags, i) === 'postOnly') {
@@ -2780,8 +2778,7 @@ export default class bitfinex extends Exchange {
                 'percentage': true,
                 'tierBased': true,
             };
-            const quote = this.safeString (market, 'quote');
-            const fiatQuote = this.safeString (fiat, quote);
+            const fiatQuote = this.safeString (fiat, this.safeString (market, 'quote'));
             if (fiatQuote !== undefined) {
                 fee['maker'] = makerFeeFiat;
                 fee['taker'] = takerFeeFiat;

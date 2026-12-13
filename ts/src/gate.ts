@@ -1786,7 +1786,7 @@ export default class gate extends Exchange {
 
     async fetchOptionMarkets (params: Dict = {}): Promise<Market[]> {
         const result: List = [];
-        const names = await this.fetchOptionUnderlyings ();
+        const names: string[] = await this.fetchOptionUnderlyings ();
         const underlyings: string[] = this.arraySlice (names, 0);
         for (let i = 0; i < underlyings.length; i++) {
             const underlying = this.safeString (underlyings, i, '');
@@ -1933,8 +1933,7 @@ export default class gate extends Exchange {
         //
         const underlyings: string[] = [];
         for (let i = 0; i < underlyingsResponse.length; i++) {
-            const underlying = this.safeDict (underlyingsResponse, i, {});
-            const name = this.safeString (underlying, 'name');
+            const name = this.safeString (this.safeDict (underlyingsResponse, i, {}), 'name');
             if (name !== undefined) {
                 underlyings.push (name);
             }
@@ -2666,8 +2665,7 @@ export default class gate extends Exchange {
         for (let i = 0; i < response.length; i++) {
             withdrawFees = {};
             const entry = this.safeDict (response, i, {});
-            const currencyId = this.safeString (entry, 'currency');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (entry, 'currency'));
             if ((codes !== undefined) && !this.inArray (code, codes)) {
                 continue;
             }
@@ -7284,7 +7282,8 @@ export default class gate extends Exchange {
             if (((type === 'futures') || (type === 'delivery')) && method === 'POST') {
                 const pathParts = pathImploded.split ('/');
                 const secondPart = this.safeString (pathParts, 1, '') as string;
-                requiresURLEncoding = (secondPart.indexOf ('dual') >= 0) || (secondPart.indexOf ('positions') >= 0);
+                const isDual = secondPart.indexOf ('dual') >= 0;
+                requiresURLEncoding = isDual || (secondPart.indexOf ('positions') >= 0);
             }
             if ((method === 'GET') || (method === 'DELETE') || requiresURLEncoding || (method === 'PATCH')) {
                 if (Object.keys (query).length > 0) {
@@ -8057,8 +8056,7 @@ export default class gate extends Exchange {
         //
         const underlyings: string[] = [];
         for (let i = 0; i < response.length; i++) {
-            const underlying = this.safeDict (response, i, {});
-            const name = this.safeString (underlying, 'name');
+            const name = this.safeString (this.safeDict (response, i, {}), 'name');
             if (name !== undefined) {
                 underlyings.push (name);
             }

@@ -827,7 +827,7 @@ export default class upbit extends Exchange {
             const quoteIds: List = [];
             const marketSymbols: string[] = this.symbols;
             for (let i = 0; i < marketSymbols.length; i++) {
-                const market = this.market (marketSymbols[i]);
+                const market = this.market (this.safeString (marketSymbols, i));
                 const quoteId = market['quoteId'];
                 if (!this.inArray (quoteId, quoteIds)) {
                     quoteIds.push (quoteId);

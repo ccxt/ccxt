@@ -3253,8 +3253,7 @@ export default class htx extends Exchange {
         }
         for (let i = 0; i < accounts.length; i++) {
             const account = this.safeDict (accounts, i);
-            const info = this.safeDict (account, 'info');
-            const subtype = this.safeString (info, 'subtype');
+            const subtype = this.safeString (this.safeDict (account, 'info'), 'subtype');
             const typeFromAccount = this.safeString (account, 'type');
             if (accountType === 'margin') {
                 if (subtype === marketId) {
@@ -3264,8 +3263,7 @@ export default class htx extends Exchange {
                 return this.safeString (account, 'id');
             }
         }
-        const defaultAccount = this.safeDict (accounts, 0, {});
-        return this.safeString (defaultAccount, 'id');
+        return this.safeString (this.safeDict (accounts, 0, {}), 'id');
     }
 
     /**
@@ -8475,7 +8473,6 @@ export default class htx extends Exchange {
             //     }
             //
         }
-        const data = this.safeValue (response, 'data');
         if (this.safeBool (market, 'linear', false)) {
             const positionRows = this.safeList (response, 'data', []);
             const positionRow = this.safeDict (positionRows, 0, {});
@@ -8483,9 +8480,10 @@ export default class htx extends Exchange {
         }
         let account: NullableDict = undefined;
         if ((marginModeOption === undefined) || (marginModeOption === 'cross')) {
-            account = data;
+            account = this.safeDict (response, 'data');
         } else {
-            account = this.safeDict (data, 0);
+            const accounts = this.safeList (response, 'data');
+            account = this.safeDict (accounts, 0);
         }
         const omitted = this.omit (account, [ 'positions' ]);
         const positions: Dict[] = this.safeList (account, 'positions', []);

@@ -1872,8 +1872,7 @@ export default class hashkey extends Exchange {
         const balances = this.safeList (balance, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
             const balanceEntry = this.safeDict (balances, i);
-            const currencyId = this.safeString (balanceEntry, 'asset');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (balanceEntry, 'asset'));
             const account = this.account ();
             account['total'] = this.safeString (balanceEntry, 'total');
             account['free'] = this.safeString (balanceEntry, 'free');
@@ -2903,8 +2902,7 @@ export default class hashkey extends Exchange {
             ordersRequests.push (orderRequest);
         }
         const firstOrder = this.safeDict (ordersRequests, 0);
-        const firstSymbol = this.safeString (firstOrder, 'symbol');
-        const market = this.market (firstSymbol);
+        const market = this.market (this.safeString (firstOrder, 'symbol'));
         const request: Dict = {
             'orders': ordersRequests,
         };

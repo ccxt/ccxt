@@ -3427,8 +3427,7 @@ export default class kraken extends Exchange {
             }
             // if depositMethod was not specified, fallback to the first available deposit method
             if (depositMethod === undefined) {
-                const firstDepositMethod = this.safeDict (depositMethods, 0, {});
-                depositMethod = this.safeString (firstDepositMethod, 'method');
+                depositMethod = this.safeString (this.safeDict (depositMethods, 0, {}), 'method');
             }
         }
         const request: Dict = {

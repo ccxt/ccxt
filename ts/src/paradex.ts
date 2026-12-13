@@ -4206,7 +4206,7 @@ export default class paradex extends Exchange {
         // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
         if ((errorCode === 'INVALID_REQUEST_PARAMETER') && (message !== undefined)) {
             // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
-            if ((message.indexOf ('market') === 0) && (message.indexOf ('does not exist') >= 0)) {
+            if (message.startsWith ('market') && (message.indexOf ('does not exist') >= 0)) {
                 throw new BadSymbol (feedback);
             }
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);

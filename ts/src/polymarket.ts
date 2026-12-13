@@ -1410,8 +1410,7 @@ export default class polymarket extends Exchange {
         const ordersEntries = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = orders[i];
-            const symbol = this.safeString (rawOrder, 'symbol');
-            const market = this.market (symbol);
+            const market = this.market (this.safeString (rawOrder, 'symbol'));
             const type = this.safeStringLower (rawOrder, 'type');
             const side = this.safeStringLower (rawOrder, 'side');
             const amount = this.safeString (rawOrder, 'amount');

@@ -11626,8 +11626,7 @@ export default class kucoin extends Exchange {
         const tiers: List = [];
         for (let i = 0; i < info.length; i++) {
             const tier = this.safeDict (info, i, {});
-            const marketId = this.safeString (tier, 'symbol');
-            const tierMarket = this.safeMarket (marketId, marketCursor);
+            const tierMarket = this.safeMarket (this.safeString (tier, 'symbol'), marketCursor);
             marketCursor = tierMarket;
             tiers.push ({
                 'tier': this.safeNumber2 (tier, 'level', 'tier'),

@@ -1300,8 +1300,7 @@ export default class blofin extends Exchange {
         const details = this.safeList (data, 'details', []);
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict (details, i);
-            const currencyId = this.safeString (balance, 'currency');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (balance, 'currency'));
             const account = this.account ();
             // it may be incorrect to use total, free and used for swap accounts
             const eq = this.safeString (balance, 'equity');
@@ -1340,8 +1339,7 @@ export default class blofin extends Exchange {
         const data = this.safeList (response, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict (data, i);
-            const currencyId = this.safeString (balance, 'currency');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (balance, 'currency'));
             const account = this.account ();
             // it may be incorrect to use total, free and used for swap accounts
             account['total'] = this.safeString (balance, 'balance');
@@ -1548,8 +1546,7 @@ export default class blofin extends Exchange {
         const status = this.parseOrderStatus (this.safeString (order, 'state'));
         const feeCostString = this.safeString (order, 'fee');
         const amount = this.safeString (order, 'size');
-        const contractSize = this.safeString (marketResolved, 'contractSize');
-        const baseAmount = Precise.stringMul (contractSize, filled);
+        const baseAmount = Precise.stringMul (this.safeString (marketResolved, 'contractSize'), filled);
         let cost: Str = undefined;
         if (average !== undefined) {
             cost = Precise.stringMul (average, baseAmount);
@@ -1558,8 +1555,7 @@ export default class blofin extends Exchange {
         let fee: Fee = undefined;
         if (feeCostString !== undefined) {
             const feeCostSigned = Precise.stringAbs (feeCostString);
-            const feeCurrencyId = this.safeString (order, 'feeCcy');
-            let feeCurrencyCode = this.safeCurrencyCode (feeCurrencyId);
+            let feeCurrencyCode = this.safeCurrencyCode (this.safeString (order, 'feeCcy'));
             if (feeCurrencyCode === undefined) {
                 feeCurrencyCode = this.safeString (marketResolved, 'settle');
             }
@@ -2283,8 +2279,7 @@ export default class blofin extends Exchange {
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const chains: Dict[] = dataByCurrencyId[key];
-            const firstChain = this.safeDict (chains, 0, {});
-            const currencyId = this.safeString (firstChain, 'currency');
+            const currencyId = this.safeString (this.safeDict (chains, 0, {}), 'currency');
             const code = this.safeCurrencyCode (currencyId);
             const networks: Dict = {};
             const chainsLength = chains.length;

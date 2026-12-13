@@ -2425,8 +2425,8 @@ export default class whitebit extends Exchange {
         for (let i = 0; i < balanceKeys.length; i++) {
             const id = balanceKeys[i];
             const code = this.safeCurrencyCode (id);
-            const balance = this.safeValue (response, id);
-            if (balance !== undefined && this.isDictionary (balance)) {
+            const balance = this.safeDict (response, id);
+            if (balance !== undefined) {
                 const account = this.account ();
                 account['free'] = this.safeString2 (balance, 'available', 'main_balance');
                 account['used'] = this.safeString (balance, 'freeze');
@@ -2595,8 +2595,7 @@ export default class whitebit extends Exchange {
             const marketNew = this.safeMarket (marketId, undefined, '_');
             const orders = this.safeList (response, marketId, []);
             for (let j = 0; j < orders.length; j++) {
-                const order = this.parseOrder (this.safeDict (orders, j, {}), marketNew);
-                results.push (this.extend (order, { 'status': 'closed' }));
+                results.push (this.extend (this.parseOrder (this.safeDict (orders, j, {}), marketNew), { 'status': 'closed' }));
             }
         }
         const sorted = this.sortBy (results, 'timestamp');

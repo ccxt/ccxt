@@ -2929,8 +2929,7 @@ export default class okx extends Exchange {
         const details = this.safeList (first, 'details', []);
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict (details, i);
-            const currencyId = this.safeString (balance, 'ccy');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (balance, 'ccy'));
             const account = this.account ();
             // it may be incorrect to use total, free and used for swap accounts
             const eq = this.safeString (balance, 'eq');
@@ -2956,8 +2955,7 @@ export default class okx extends Exchange {
         const data = this.safeList (response, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict (data, i);
-            const currencyId = this.safeString (balance, 'ccy');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (balance, 'ccy'));
             const account = this.account ();
             // it may be incorrect to use total, free and used for swap accounts
             account['total'] = this.safeString (balance, 'bal');
@@ -3318,8 +3316,7 @@ export default class okx extends Exchange {
         if (spot) {
             if (margin) {
                 const defaultCurrency = (side === 'buy') ? market['quote'] : market['base'];
-                const currency = this.safeString (params, 'ccy', defaultCurrency);
-                request['ccy'] = this.safeCurrencyCode (currency);
+                request['ccy'] = this.safeCurrencyCode (this.safeString (params, 'ccy', defaultCurrency));
             }
             const tradeMode = (margin) ? marginMode : 'cash';
             request['tdMode'] = tradeMode;
@@ -4482,8 +4479,7 @@ export default class okx extends Exchange {
         let fee: Fee = undefined;
         if (feeCostString !== undefined) {
             const feeCostSigned = Precise.stringNeg (feeCostString);
-            const feeCurrencyId = this.safeString (order, 'feeCcy');
-            const feeCurrencyCode = this.safeCurrencyCode (feeCurrencyId);
+            const feeCurrencyCode = this.safeCurrencyCode (this.safeString (order, 'feeCcy'));
             fee = {
                 'cost': this.parseNumber (feeCostSigned),
                 'currency': feeCurrencyCode,
@@ -6381,8 +6377,7 @@ export default class okx extends Exchange {
             for (let i = 0; i < symbols.length; i++) {
                 const entry = symbols[i];
                 const market = this.market (entry);
-                const marketId: string = this.safeString (market, 'id', '');
-                marketIds.push (marketId);
+                marketIds.push (this.safeString (market, 'id', ''));
             }
             const marketIdsLength = marketIds.length;
             if (marketIdsLength > 0) {
@@ -6446,8 +6441,7 @@ export default class okx extends Exchange {
         const positions = this.safeList (response, 'data', []);
         const result: List = [];
         for (let i = 0; i < positions.length; i++) {
-            const parsedPosition = this.parsePosition (this.safeDict (positions, i, {}));
-            result.push (parsedPosition);
+            result.push (this.parsePosition (this.safeDict (positions, i, {})));
         }
         return this.filterByArrayPositions (result, 'symbol', this.marketSymbols (symbols));
     }
@@ -7152,7 +7146,7 @@ export default class okx extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true);
         if (symbolsNormalized !== undefined) {
             for (let i = 0; i < symbolsNormalized.length; i++) {
-                const market = this.market (symbolsNormalized[i]);
+                const market = this.market (this.safeString (symbolsNormalized, i));
                 const marketInfo = this.safeDict (market, 'info', {});
                 const ruleType = this.safeString (marketInfo, 'ruleType');
                 const isExtendedPerpetual = (ruleType === 'xperp'); // long-dated futures that still pay funding, e.g. ETH-USD_UM_XPERP-310404
@@ -8271,7 +8265,7 @@ export default class okx extends Exchange {
         if (symbolsNormalized !== undefined) {
             const normalizedLength = symbolsNormalized.length;
             if (normalizedLength > 0) {
-                market = this.market (symbolsNormalized[0]);
+                market = this.market (this.safeString (symbolsNormalized, 0));
             }
         }
         let marketType: Str = undefined;
@@ -8332,8 +8326,7 @@ export default class okx extends Exchange {
      */
     override async fetchOpenInterestHistory (symbol: string, timeframe: string = '1d', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         const options = this.safeDict (this.options, 'fetchOpenInterestHistory', {});
-        const timeframes = this.safeDict (options, 'timeframes', {});
-        const timeframeValue: string = this.safeString (timeframes, timeframe, timeframe);
+        const timeframeValue: string = this.safeString (this.safeDict (options, 'timeframes', {}), timeframe, timeframe);
         if (timeframeValue !== '5m' && timeframeValue !== '1H' && timeframeValue !== '1D') {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory cannot only use the 5m, 1h, and 1d timeframe');
         }
@@ -9033,7 +9026,7 @@ export default class okx extends Exchange {
         let market: Market = undefined;
         if (symbolsNormalized !== undefined) {
             if (symbolsLength === 1) {
-                market = this.market (symbolsNormalized[0]);
+                market = this.market (this.safeString (symbolsNormalized, 0));
                 const marketId = this.safeString (market, 'id', '');
                 const optionParts = marketId.split ('-');
                 const marketInfo = this.safeDict (market, 'info', {});

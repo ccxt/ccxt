@@ -2136,8 +2136,7 @@ export default class coinsph extends Exchange {
             }
         }
         const txid = this.safeString (transaction, 'txId');
-        const currencyId = this.safeString (transaction, 'coin');
-        const code = this.safeCurrencyCode (currencyId, currency);
+        const code = this.safeCurrencyCode (this.safeString (transaction, 'coin'), currency);
         let timestamp: Int = undefined;
         timestamp = this.safeInteger2 (transaction, 'insertTime', 'applyTime');
         let type: Str = undefined;

@@ -1412,8 +1412,7 @@ export default class interactivebrokers extends Exchange {
         const promises = [];
         let chunk: string[] = [];
         for (let k = 0; k < numDetails; k++) {
-            const detailId: string = this.safeString (detailIds, k, '');
-            chunk.push (detailId);
+            chunk.push (this.safeString (detailIds, k, ''));
             const chunkLength = chunk.length;
             if ((chunkLength === chunkSize) || (k === numDetails - 1)) {
                 const secdefRequest: Dict = {
@@ -1443,8 +1442,7 @@ export default class interactivebrokers extends Exchange {
             const secdefs = this.safeList (responses[i], 'secdef', []);
             for (let j = 0; j < secdefs.length; j++) {
                 const secdef = secdefs[j];
-                const conid: string = this.safeString (secdef, 'conid', '');
-                const entry = this.safeDict (plainEntries, conid);
+                const entry = this.safeDict (plainEntries, this.safeString (secdef, 'conid', ''));
                 entries.push (this.extend (entry, secdef));
             }
         }
@@ -2060,8 +2058,7 @@ export default class interactivebrokers extends Exchange {
                 const marketBase: string = this.safeString (market, 'base', '');
                 const marketId: string = this.safeString (market, 'id', '');
                 const marketQuote: string = this.safeString (market, 'quote', '');
-                const marketInfo = this.safeDict (market, 'info', {});
-                const listingExchange: string = this.safeString (marketInfo, 'exchange', 'SMART');
+                const listingExchange: string = this.safeString (this.safeDict (market, 'info', {}), 'exchange', 'SMART');
                 const base = marketBase + '-' + marketId;
                 symbol = base + '.' + listingExchange + '/' + marketQuote;
                 market = this.extend (market, {
@@ -4355,7 +4352,8 @@ export default class interactivebrokers extends Exchange {
         const positions: List = Array.isArray (response) ? response : [];
         const result: Position[] = [];
         for (let i = 0; i < positions.length; i++) {
-            const position = this.parsePosition (this.safeDict (positions, i, {}), market);
+            const rawPosition = this.safeDict (positions, i, {});
+            const position = this.parsePosition (rawPosition, market);
             if (Precise.stringGt (this.safeString (position, 'contracts', '0'), '0')) {
                 result.push (position);
             }

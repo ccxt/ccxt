@@ -2768,8 +2768,7 @@ export default class bingx extends Exchange {
         const contractBalances = this.safeList (response, 'data', []);
         const firstContractBalances = this.safeDict (contractBalances, 0);
         const isContract = firstContractBalances !== undefined;
-        const spotData = this.safeDict (response, 'data', {});
-        const spotBalances = this.safeList2 (spotData, 'balances', 'assets', []);
+        const spotBalances = this.safeList2 (this.safeDict (response, 'data', {}), 'balances', 'assets', []);
         if (isContract) {
             for (let i = 0; i < contractBalances.length; i++) {
                 const balance = this.safeDict (contractBalances, i);
@@ -5678,8 +5677,7 @@ export default class bingx extends Exchange {
                 return this.safeDict (addressStructures, defaultNetworkForCurrency) as DepositAddress;
             } else {
                 const keys = Object.keys (addressStructures);
-                const key = this.safeString (keys, 0);
-                return this.safeDict (addressStructures, key) as DepositAddress;
+                return this.safeDict (addressStructures, this.safeString (keys, 0)) as DepositAddress;
             }
         }
     }
@@ -7274,18 +7272,19 @@ export default class bingx extends Exchange {
         let result: string = '';
         for (let i = 0; i < rawKeysLength; i++) {
             const key = rawKeys[i];
-            const value = this.safeList (sortedParams, key);
+            const value = sortedParams[key];
+            const items: List | undefined = Array.isArray (value) ? value : undefined;
             let pair: string = this.safeString (sortedParams, key, '');
             const flag = this.safeBool (sortedParams, key);
             if (flag !== undefined) {
                 pair = flag ? 'true' : 'false';
             }
-            if (value !== undefined) {
+            if (Array.isArray (items)) {
                 let arrStr: string = '';
-                for (let j = 0; j < value.length; j++) {
-                    const arrayElement = value[j];
+                for (let j = 0; j < items.length; j++) {
+                    const arrayElement = items[j];
                     const isString = (typeof arrayElement === 'string');
-                    let piece: string = this.safeString (value, j, '');
+                    let piece: string = this.safeString (items, j, '');
                     if (isString) {
                         piece = '"' + piece + '"';
                     }

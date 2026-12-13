@@ -890,8 +890,7 @@ export default class independentreserve extends Exchange {
         const rows: Dict[] = this.toArray (response);
         for (let i = 0; i < rows.length; i++) {
             const fee = rows[i];
-            const currencyId = this.safeString (fee, 'CurrencyCode');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (fee, 'CurrencyCode'));
             const tradingFee = this.safeNumber (fee, 'Fee');
             if (code !== undefined) {
                 fees[code] = {
@@ -905,8 +904,7 @@ export default class independentreserve extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
-            const baseCode: string = this.safeString (market, 'base', '');
-            const fee = this.safeDict (fees, baseCode, {});
+            const fee = this.safeDict (fees, this.safeString (market, 'base', ''), {});
             result[symbol] = {
                 'info': this.safeDict (fee, 'info'),
                 'symbol': symbol,

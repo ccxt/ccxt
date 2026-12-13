@@ -2571,8 +2571,7 @@ export default class tokocrypto extends Exchange {
         if ((txid !== undefined) && (txid.indexOf ('Internal transfer ') >= 0)) {
             txid = txid.slice (18);
         }
-        const currencyId = this.safeString2 (transaction, 'coin', 'fiatCurrency');
-        const code = this.safeCurrencyCode (currencyId, currency);
+        const code = this.safeCurrencyCode (this.safeString2 (transaction, 'coin', 'fiatCurrency'), currency);
         let timestamp: Int = undefined;
         const insertTime = this.safeInteger (transaction, 'insertTime');
         const createTime = this.safeInteger2 (transaction, 'createTime', 'timestamp');
@@ -2603,8 +2602,7 @@ export default class tokocrypto extends Exchange {
         }
         let id = this.safeString (transaction, 'id');
         if (id === undefined) {
-            const data: Dict = this.safeDict (transaction, 'data', {});
-            id = this.safeString (data, 'withdrawId');
+            id = this.safeString (this.safeDict (transaction, 'data', {}), 'withdrawId');
             type = 'withdrawal';
         }
         return {

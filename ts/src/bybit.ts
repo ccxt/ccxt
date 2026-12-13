@@ -4120,8 +4120,7 @@ export default class bybit extends Exchange {
         const filled = this.safeString (order, 'cumExecQty');
         const remaining = this.safeString (order, 'leavesQty');
         const lastTradeTimestamp = this.safeInteger2 (order, 'updatedTime', 'updatedAt');
-        const rawStatus = this.safeString (order, 'orderStatus');
-        const status = this.parseOrderStatus (rawStatus);
+        const status = this.parseOrderStatus (this.safeString (order, 'orderStatus'));
         let fee: Fee = undefined;
         const cumFeeDetail = this.safeDict (order, 'cumFeeDetail', {});
         const feeCoins = Object.keys (cumFeeDetail);
@@ -4137,8 +4136,7 @@ export default class bybit extends Exchange {
             clientOrderId = undefined;
         }
         const avgPrice = this.omitZero (this.safeString (order, 'avgPrice'));
-        const rawTimeInForce = this.safeString (order, 'timeInForce');
-        const timeInForce = this.parseTimeInForce (rawTimeInForce);
+        const timeInForce = this.parseTimeInForce (this.safeString (order, 'timeInForce'));
         const triggerPrice = this.omitZero (this.safeString (order, 'triggerPrice'));
         const reduceOnly = this.safeBool (order, 'reduceOnly');
         let takeProfitPrice = this.omitZero (this.safeString (order, 'takeProfit'));
@@ -6924,11 +6922,9 @@ export default class bybit extends Exchange {
             if (('data' in rawPosition) && ('is_valid' in rawPosition)) {
                 // futures only
                 const futuresData: Dict = this.safeDict (rawPosition, 'data', {});
-                const futuresPosition = this.parsePosition (futuresData);
-                results.push (futuresPosition);
+                results.push (this.parsePosition (futuresData));
             } else {
-                const parsedPosition = this.parsePosition (this.safeDict (positions, i, {}));
-                results.push (parsedPosition);
+                results.push (this.parsePosition (this.safeDict (positions, i, {})));
             }
         }
         return this.filterByArrayPositions (results, 'symbol', symbolsNormalized);

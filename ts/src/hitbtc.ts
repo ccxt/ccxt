@@ -2920,7 +2920,7 @@ export default class hitbtc extends Exchange {
         if (symbolsNormalized !== undefined) {
             const normalizedLength = symbolsNormalized.length;
             if (normalizedLength > 0) {
-                market = this.market (symbolsNormalized[0]);
+                market = this.market (this.safeString (symbolsNormalized, 0));
                 const queryMarketIds = this.marketIds (symbolsNormalized);
                 request['symbols'] = queryMarketIds.join (',');
             }

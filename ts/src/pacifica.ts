@@ -3757,19 +3757,15 @@ export default class pacifica extends Exchange {
             }
             return result;
         }
-        if (Array.isArray (value)) {
-            return this.sortJsonArray ({ 'items': value });
+        const items: List | undefined = Array.isArray (value) ? value : undefined;
+        if (Array.isArray (items)) {
+            const sortedList: List = [];
+            for (let i = 0; i < items.length; i++) {
+                sortedList.push (this.sortJsonKeys (items[i]));
+            }
+            return sortedList;
         }
         return value;
-    }
-
-    sortJsonArray (container: Dict): List {
-        const items = this.safeList (container, 'items', []);
-        const sortedList: List = [];
-        for (let i = 0; i < items.length; i++) {
-            sortedList.push (this.sortJsonKeys (items[i]));
-        }
-        return sortedList;
     }
 
     prepareMessage (header: Dict, payload: Dict): string {

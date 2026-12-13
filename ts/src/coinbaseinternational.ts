@@ -3401,7 +3401,8 @@ export default class coinbaseinternational extends Exchange {
         }
         const apiKey: string = this.apiKey;
         const secret: string = this.secret;
-        if ((apiKey.indexOf ('organizations/') >= 0) || (secret.indexOf ('BEGIN') >= 0) || this.isEddsaSecret ()) {
+        const isOrganizationKey = apiKey.indexOf ('organizations/') >= 0;
+        if (isOrganizationKey || (secret.indexOf ('BEGIN') >= 0) || this.isEddsaSecret ()) {
             return false;
         }
         return (apiKey.length === 8) && (secret.length === 43);

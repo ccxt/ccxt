@@ -709,8 +709,7 @@ export default class backpack extends Exchange {
             if (!this.inArray (rawType, marketTypes)) {
                 continue;
             }
-            const baseId = this.safeString (rawMarket, 'baseSymbol');
-            const security = this.safeDict (securityById, baseId);
+            const security = this.safeDict (securityById, this.safeString (rawMarket, 'baseSymbol'));
             const marketData = (security === undefined) ? rawMarket : this.extend (rawMarket, { 'security': security });
             const market = this.parseMarket (marketData);
             if (market !== undefined) {
@@ -3416,8 +3415,7 @@ export default class backpack extends Exchange {
             const ts = this.numberToString (this.nonce ());
             const recvWindow = this.safeString2 (this.options, 'recvWindow', 'X-Window', '5000');
             const optionInstructions = this.safeDict (this.options, 'instructions', {});
-            const optionPathInstructions = this.safeDict (optionInstructions, path, {});
-            const instruction = this.safeString (optionPathInstructions, method, '');
+            const instruction = this.safeString (this.safeDict (optionInstructions, path, {}), method, '');
             let payload = '';
             if ((path === 'api/v1/orders') && (method === 'POST')) { // for createOrders
                 const batchParams: List = Array.isArray (sortedParams) ? sortedParams : [];
