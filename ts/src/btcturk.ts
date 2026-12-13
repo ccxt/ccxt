@@ -3,7 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/btcturk.js';
-import { BadRequest, ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
+import { ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, NullableDict, FeeString, Endpoint, List, NullableList } from './base/types.js';
@@ -735,12 +735,12 @@ export default class btcturk extends Exchange {
             'symbol': market['id'],
             'resolution': tf,
         };
-        const defaultLimit = 100;
-        const maxLimit = 10000;
+        const defaultLimit: Int = 100;
+        const maxLimit: Int = 10000;
         const now = this.milliseconds ();
         const until = this.safeInteger (params, 'until');
         const paramsWithoutUntil = this.omit (params, 'until');
-        const limitResolved = (limit !== undefined) ? Math.min (limit, maxLimit) : defaultLimit;
+        const limitResolved: Int = (limit !== undefined) ? Math.min (limit, maxLimit) as Int : defaultLimit;
         const duration = this.parseTimeframe (timeframe) * 1000;
         let sinceValue: Int = since;
         let untilValue: Int = until;
