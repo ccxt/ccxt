@@ -230,6 +230,9 @@ public class Bitstamp extends BitstampApi
                         put( "derivatives/market_hours/{market_symbol}/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
+                        put( "margin_tiers/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
                     }} );
                 }} );
                 put( "private", new HashMap<String, Object>() {{
@@ -249,6 +252,15 @@ public class Bitstamp extends BitstampApi
                         put( "travel_rule/address_verification/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
+                        put( "travel_rule/contacts/{contact_uuid}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "travel_rule/satoshi_test/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "travel_rule/satoshi_test/{satoshi_test_uid}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
                         put( "crypto-transactions/deposits/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
@@ -261,7 +273,40 @@ public class Bitstamp extends BitstampApi
                         put( "trade_history/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
-                        put( "trade_history/{pair}", new HashMap<String, Object>() {{
+                        put( "trade_history/{pair}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "my_markets/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "open_positions/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "open_positions/{market_symbol}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "position_status/{position_id}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "position_history/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "position_history/{market_symbol}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "position_settlement_transactions/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "position_settlement_transactions/{transaction_id}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "margin_info/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "leverage_settings/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "collateral_currencies/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                     }} );
@@ -293,10 +338,16 @@ public class Bitstamp extends BitstampApi
                         put( "crypto-transactions/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
+                        put( "crypto-transactions/deposits/{deposit_id}/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
                         put( "crypto-transactions/deposits/{deposit_id}/reject/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                         put( "open_order", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "open_orders/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                         put( "open_orders/all/", new HashMap<String, Object>() {{
@@ -350,7 +401,7 @@ public class Bitstamp extends BitstampApi
                         put( "fees/trading/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
-                        put( "fees/trading/{market_symbol}", new HashMap<String, Object>() {{
+                        put( "fees/trading/{market_symbol}/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                         put( "fees/withdrawal/", new HashMap<String, Object>() {{
@@ -377,6 +428,30 @@ public class Bitstamp extends BitstampApi
                         put( "liquidation_address/info/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
+                        put( "instant_convert_address/new/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "instant_convert_address/info/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "close_position/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "close_positions/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "adjust_position_collateral/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "collateral_change_impact/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "estimated_order_impact/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "leverage_settings/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
                         put( "btc_unconfirmed/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
@@ -393,6 +468,12 @@ public class Bitstamp extends BitstampApi
                             put( "cost", 1 );
                         }} );
                         put( "account_order_data/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "{currency}_withdrawal/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "{currency}_address/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                         put( "btc_withdrawal/", new HashMap<String, Object>() {{
@@ -884,6 +965,12 @@ public class Bitstamp extends BitstampApi
                         put( "travel_rule/contacts/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
+                        put( "travel_rule/addresses/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
+                        put( "travel_rule/satoshi_test/", new HashMap<String, Object>() {{
+                            put( "cost", 1 );
+                        }} );
                         put( "travel_rule/utxo/xpub_registrations/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
@@ -896,7 +983,7 @@ public class Bitstamp extends BitstampApi
                         put( "earn/subscriptions/setting/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
-                        put( "earn/unsubscribe", new HashMap<String, Object>() {{
+                        put( "earn/unsubscribe/", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                         put( "wecan_withdrawal/", new HashMap<String, Object>() {{
