@@ -810,7 +810,7 @@ export default class btcturk extends Exchange {
                 'volume': this.safeNumber (volume, i),
             });
         }
-        return this.parseOHLCVs (rows, market, timeframe, since, limitResolved);
+        return this.parseOHLCVs (rows, market, timeframe, since, limit);
     }
 
     override parseOHLCVs (ohlcvs: NullableList, market: Market = undefined, timeframe = '1m', since: Int = undefined, limit: Int = undefined, tail: Bool = false) {
