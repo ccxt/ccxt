@@ -646,6 +646,7 @@ function isDictCsType(csType: string): boolean {
 }
 
 const DICT_ROWS = 'List<Dictionary<string, object>>';
+const LIST_BUCKETS = 'Dictionary<string, IList<object>>';
 
 function isListCsType(csType: string): boolean {
     return csType === 'IList<object>' || csType === 'List<object>' || csType.startsWith('List<') || csType.startsWith('IList<');
@@ -1647,8 +1648,9 @@ export class CSharpPrinter implements IRPrinter {
             const sig = this.classMethodSignatures.get(m.name);
             if (!sig || sig.isOverride || this.paginatedCursorMethods.has(m.name)) continue;
             if (unwrapTaskType(sig.returnCs) === 'IDictionary<string, object>' && !this.typedCoreType(m.name)) {
-                if (this.cores?.collections?.[m.name] === 'Dictionary<string, object>') {
-                    sig.returnCs = sig.isAsync ? 'Task<Dictionary<string, object>>' : 'Dictionary<string, object>';
+                const mapped = this.cores?.collections?.[m.name];
+                if (mapped === 'Dictionary<string, object>' || mapped === LIST_BUCKETS) {
+                    sig.returnCs = sig.isAsync ? `Task<${mapped}>` : mapped;
                 } else {
                     pending.set(m, [...this.bodyStatements(m.body)]);
                 }
@@ -2168,6 +2170,11 @@ export class CSharpPrinter implements IRPrinter {
                 return;
             }
             let declType = this.returnLocalTypes.get(stmt.init) ?? this.wsLocalType(stmt.name, stmt.init) ?? this.chooseLocalVarType(stmt.varType, initCsType, stmt.isConst, stmt.rawTypeName);
+            // Dictionary value types are invariant: allocate the buckets with
+            // the parser's value type, not a map of boxes cast on return.
+            if (stmt.isConst && stmt.init.kind === 'dictLit' && !stmt.init.entries.length
+                && unwrapTaskType(this.currentMethodReturnCs) === LIST_BUCKETS
+                && this.localFlow(stmt.name)?.reads.some(({ parent }) => parent.kind === 'returnStmt')) declType = LIST_BUCKETS;
             // A response guarded as a list and also read as an envelope must
             // reach the guard before NarrowResponse<T> commits to either shape.
             if (stmt.isConst && isDictCsType(initCsType) && stmt.init.kind === 'awaitExpr' && stmt.init.expr.kind === 'methodCall' && stmt.init.expr.isImplicitApi) {
@@ -2918,6 +2925,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'dictLit': {
             if (expr.entries.length === 0) {
+                if (expectedCsType === LIST_BUCKETS) return `new ${LIST_BUCKETS}()`;
                 return 'new Dictionary<string, object>() {}';
             }
             const parts: string[] = [];
@@ -3029,7 +3037,7 @@ export class CSharpPrinter implements IRPrinter {
                 return this.printSafeDictLookup(this.printExpr(expr.target), expr.key, keyCode);
             }
             // Typed dictionaries: this.ohlcvs[symbol], this.clients[url], this.markets_by_id[id], etc.
-            if (tgtType === 'IDictionary<string, IDictionary<string, object>>'
+            if (tgtType === LIST_BUCKETS || tgtType === 'IDictionary<string, IDictionary<string, object>>'
                 || tgtType === 'IDictionary<string, List<object>>'
                 || tgtType === 'IDictionary<string, ccxt.pro.IOrderBook>'
                 || tgtType === 'IDictionary<string, ccxt.pro.ArrayCache>'
@@ -3099,7 +3107,7 @@ export class CSharpPrinter implements IRPrinter {
             const tgtType = this.inferExprCsType(expr.target);
             const k = this.coerceExpr(expr.key, 'string');
             const d = this.printExpr(expr.target);
-            if (tgtType.startsWith('IDictionary<') || isDictCsType(tgtType) || tgtType.startsWith('OwnedTable<')) {
+            if (tgtType === LIST_BUCKETS || tgtType.startsWith('IDictionary<') || isDictCsType(tgtType) || tgtType.startsWith('OwnedTable<')) {
                 // A nested lookup (e.g. ohlcvs[symbol]) binds its own out
                 // variables, and must not be evaluated twice in one scope.
                 if (expr.target.kind === 'dictGet' || expr.target.kind === 'methodCall') {
@@ -4850,6 +4858,7 @@ export class CSharpPrinter implements IRPrinter {
             if (tgtT === 'Dictionary<string, List<ccxt.OHLCV>>') return 'List<ccxt.OHLCV>';
             if (tgtT === 'IDictionary<string, IDictionary<string, object>>') return 'IDictionary<string, object>';
             if (tgtT === 'IDictionary<string, List<object>>') return 'List<object>';
+            if (tgtT === LIST_BUCKETS) return 'IList<object>';
             if (tgtT === 'IDictionary<string, ccxt.pro.IOrderBook>') return 'ccxt.pro.IOrderBook';
             if (tgtT === 'IDictionary<string, ccxt.pro.ArrayCache>') return 'ccxt.pro.ArrayCache';
             if (tgtT === 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>') return 'ccxt.pro.ArrayCache<ccxt.Liquidation>';
@@ -5451,6 +5460,7 @@ export class CSharpPrinter implements IRPrinter {
     }
 
     private coerceExpr(expr: IRExpr, targetCsType: string, knownSrcType?: string): string {
+        if (targetCsType === LIST_BUCKETS && expr.kind === 'dictLit' && !expr.entries.length) return this.printExpr(expr, LIST_BUCKETS);
         if (targetCsType === 'Dictionary<string, object>' && expr.kind === 'cast') {
             let source = expr.expr;
             while (source.kind === 'cast' || source.kind === 'paren') source = source.expr;
@@ -5709,7 +5719,7 @@ export class CSharpPrinter implements IRPrinter {
     private printDictTarget(expr: IRExpr): string {
         const t = this.inferExprCsType(expr);
         const code = this.printExpr(expr);
-        if (isDictCsType(t) || t.startsWith('IDictionary<') || t === 'ccxt.pro.IOrderBook') {
+        if (t === LIST_BUCKETS || isDictCsType(t) || t.startsWith('IDictionary<') || t === 'ccxt.pro.IOrderBook') {
             return code;
         }
         return `((IDictionary<string, object>)${code})`;
@@ -5728,6 +5738,7 @@ export class CSharpPrinter implements IRPrinter {
         const t = this.inferExprCsType(expr);
         if (t === 'IDictionary<string, IDictionary<string, object>>') return 'IDictionary<string, object>';
         if (t === 'IDictionary<string, List<object>>') return 'List<object>';
+        if (t === LIST_BUCKETS) return 'IList<object>';
         if (t === 'IDictionary<string, ccxt.pro.IOrderBook>') return 'ccxt.pro.IOrderBook';
         if (t === 'IDictionary<string, ccxt.pro.ArrayCache>') return 'ccxt.pro.ArrayCache';
         if (t === 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>') return 'ccxt.pro.ArrayCache<ccxt.Liquidation>';
