@@ -194,6 +194,9 @@ public partial class bitstamp : Exchange
                         { "derivatives/market_hours/{market_symbol}/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
+                        { "margin_tiers/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                     } },
                 } },
                 { "private", new Dictionary<string, object>() {
@@ -213,6 +216,15 @@ public partial class bitstamp : Exchange
                         { "travel_rule/address_verification/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
+                        { "travel_rule/contacts/{contact_uuid}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "travel_rule/satoshi_test/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "travel_rule/satoshi_test/{satoshi_test_uid}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                         { "crypto-transactions/deposits/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
@@ -225,7 +237,40 @@ public partial class bitstamp : Exchange
                         { "trade_history/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
-                        { "trade_history/{pair}", new Dictionary<string, object>() {
+                        { "trade_history/{pair}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "my_markets/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "open_positions/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "open_positions/{market_symbol}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "position_status/{position_id}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "position_history/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "position_history/{market_symbol}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "position_settlement_transactions/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "position_settlement_transactions/{transaction_id}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "margin_info/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "leverage_settings/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "collateral_currencies/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
                     } },
@@ -257,10 +302,16 @@ public partial class bitstamp : Exchange
                         { "crypto-transactions/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
+                        { "crypto-transactions/deposits/{deposit_id}/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                         { "crypto-transactions/deposits/{deposit_id}/reject/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
                         { "open_order", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "open_orders/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
                         { "open_orders/all/", new Dictionary<string, object>() {
@@ -314,7 +365,7 @@ public partial class bitstamp : Exchange
                         { "fees/trading/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
-                        { "fees/trading/{market_symbol}", new Dictionary<string, object>() {
+                        { "fees/trading/{market_symbol}/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
                         { "fees/withdrawal/", new Dictionary<string, object>() {
@@ -341,6 +392,30 @@ public partial class bitstamp : Exchange
                         { "liquidation_address/info/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
+                        { "instant_convert_address/new/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "instant_convert_address/info/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "close_position/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "close_positions/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "adjust_position_collateral/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "collateral_change_impact/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "estimated_order_impact/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "leverage_settings/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                         { "btc_unconfirmed/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
@@ -357,6 +432,12 @@ public partial class bitstamp : Exchange
                             { "cost", 1 },
                         } },
                         { "account_order_data/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "{currency}_withdrawal/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "{currency}_address/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
                         { "btc_withdrawal/", new Dictionary<string, object>() {
@@ -848,6 +929,12 @@ public partial class bitstamp : Exchange
                         { "travel_rule/contacts/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
+                        { "travel_rule/addresses/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "travel_rule/satoshi_test/", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                         { "travel_rule/utxo/xpub_registrations/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
@@ -860,7 +947,7 @@ public partial class bitstamp : Exchange
                         { "earn/subscriptions/setting/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
-                        { "earn/unsubscribe", new Dictionary<string, object>() {
+                        { "earn/unsubscribe/", new Dictionary<string, object>() {
                             { "cost", 1 },
                         } },
                         { "wecan_withdrawal/", new Dictionary<string, object>() {

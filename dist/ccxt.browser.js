@@ -46584,6 +46584,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    publicGetMarginTiers(params = {}) {
+        return this.request('margin_tiers/', [
+            'public'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     privateGetTravelRuleContacts(params = {}) {
         return this.request('travel_rule/contacts/', [
             'private'
@@ -46619,6 +46626,27 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privateGetTravelRuleContactsContactUuid(params = {}) {
+        return this.request('travel_rule/contacts/{contact_uuid}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetTravelRuleSatoshiTest(params = {}) {
+        return this.request('travel_rule/satoshi_test/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetTravelRuleSatoshiTestSatoshiTestUid(params = {}) {
+        return this.request('travel_rule/satoshi_test/{satoshi_test_uid}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     privateGetCryptoTransactionsDeposits(params = {}) {
         return this.request('crypto-transactions/deposits/', [
             'private'
@@ -46648,7 +46676,84 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         });
     }
     privateGetTradeHistoryPair(params = {}) {
-        return this.request('trade_history/{pair}', [
+        return this.request('trade_history/{pair}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetMyMarkets(params = {}) {
+        return this.request('my_markets/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetOpenPositions(params = {}) {
+        return this.request('open_positions/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetOpenPositionsMarketSymbol(params = {}) {
+        return this.request('open_positions/{market_symbol}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionStatusPositionId(params = {}) {
+        return this.request('position_status/{position_id}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionHistory(params = {}) {
+        return this.request('position_history/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionHistoryMarketSymbol(params = {}) {
+        return this.request('position_history/{market_symbol}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionSettlementTransactions(params = {}) {
+        return this.request('position_settlement_transactions/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionSettlementTransactionsTransactionId(params = {}) {
+        return this.request('position_settlement_transactions/{transaction_id}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetMarginInfo(params = {}) {
+        return this.request('margin_info/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetLeverageSettings(params = {}) {
+        return this.request('leverage_settings/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetCollateralCurrencies(params = {}) {
+        return this.request('collateral_currencies/', [
             'private'
         ], 'GET', params, {
             'cost': 1
@@ -46717,6 +46822,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privatePostCryptoTransactionsDepositsDepositId(params = {}) {
+        return this.request('crypto-transactions/deposits/{deposit_id}/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
     privatePostCryptoTransactionsDepositsDepositIdReject(params = {}) {
         return this.request('crypto-transactions/deposits/{deposit_id}/reject/', [
             'private'
@@ -46726,6 +46838,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
     }
     privatePostOpenOrder(params = {}) {
         return this.request('open_order', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostOpenOrders(params = {}) {
+        return this.request('open_orders/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -46851,7 +46970,7 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         });
     }
     privatePostFeesTradingMarketSymbol(params = {}) {
-        return this.request('fees/trading/{market_symbol}', [
+        return this.request('fees/trading/{market_symbol}/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -46913,6 +47032,62 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privatePostInstantConvertAddressNew(params = {}) {
+        return this.request('instant_convert_address/new/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostInstantConvertAddressInfo(params = {}) {
+        return this.request('instant_convert_address/info/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostClosePosition(params = {}) {
+        return this.request('close_position/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostClosePositions(params = {}) {
+        return this.request('close_positions/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostAdjustPositionCollateral(params = {}) {
+        return this.request('adjust_position_collateral/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostCollateralChangeImpact(params = {}) {
+        return this.request('collateral_change_impact/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostEstimatedOrderImpact(params = {}) {
+        return this.request('estimated_order_impact/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostLeverageSettings(params = {}) {
+        return this.request('leverage_settings/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
     privatePostBtcUnconfirmed(params = {}) {
         return this.request('btc_unconfirmed/', [
             'private'
@@ -46950,6 +47125,20 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
     }
     privatePostAccountOrderData(params = {}) {
         return this.request('account_order_data/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostCurrencyWithdrawal(params = {}) {
+        return this.request('{currency}_withdrawal/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostCurrencyAddress(params = {}) {
+        return this.request('{currency}_address/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -48096,6 +48285,20 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privatePostTravelRuleAddresses(params = {}) {
+        return this.request('travel_rule/addresses/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostTravelRuleSatoshiTest(params = {}) {
+        return this.request('travel_rule/satoshi_test/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
     privatePostTravelRuleUtxoXpubRegistrations(params = {}) {
         return this.request('travel_rule/utxo/xpub_registrations/', [
             'private'
@@ -48125,7 +48328,7 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         });
     }
     privatePostEarnUnsubscribe(params = {}) {
-        return this.request('earn/unsubscribe', [
+        return this.request('earn/unsubscribe/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -266171,6 +266374,9 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         },
                         'derivatives/market_hours/{market_symbol}/': {
                             'cost': 1
+                        },
+                        'margin_tiers/': {
+                            'cost': 1
                         }
                     }
                 },
@@ -266191,6 +266397,15 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'travel_rule/address_verification/': {
                             'cost': 1
                         },
+                        'travel_rule/contacts/{contact_uuid}/': {
+                            'cost': 1
+                        },
+                        'travel_rule/satoshi_test/': {
+                            'cost': 1
+                        },
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/': {
+                            'cost': 1
+                        },
                         'crypto-transactions/deposits/': {
                             'cost': 1
                         },
@@ -266203,7 +266418,40 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'trade_history/': {
                             'cost': 1
                         },
-                        'trade_history/{pair}': {
+                        'trade_history/{pair}/': {
+                            'cost': 1
+                        },
+                        'my_markets/': {
+                            'cost': 1
+                        },
+                        'open_positions/': {
+                            'cost': 1
+                        },
+                        'open_positions/{market_symbol}/': {
+                            'cost': 1
+                        },
+                        'position_status/{position_id}/': {
+                            'cost': 1
+                        },
+                        'position_history/': {
+                            'cost': 1
+                        },
+                        'position_history/{market_symbol}/': {
+                            'cost': 1
+                        },
+                        'position_settlement_transactions/': {
+                            'cost': 1
+                        },
+                        'position_settlement_transactions/{transaction_id}/': {
+                            'cost': 1
+                        },
+                        'margin_info/': {
+                            'cost': 1
+                        },
+                        'leverage_settings/': {
+                            'cost': 1
+                        },
+                        'collateral_currencies/': {
                             'cost': 1
                         }
                     },
@@ -266235,10 +266483,16 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'crypto-transactions/': {
                             'cost': 1
                         },
+                        'crypto-transactions/deposits/{deposit_id}/': {
+                            'cost': 1
+                        },
                         'crypto-transactions/deposits/{deposit_id}/reject/': {
                             'cost': 1
                         },
                         'open_order': {
+                            'cost': 1
+                        },
+                        'open_orders/': {
                             'cost': 1
                         },
                         'open_orders/all/': {
@@ -266292,7 +266546,7 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'fees/trading/': {
                             'cost': 1
                         },
-                        'fees/trading/{market_symbol}': {
+                        'fees/trading/{market_symbol}/': {
                             'cost': 1
                         },
                         'fees/withdrawal/': {
@@ -266319,6 +266573,30 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'liquidation_address/info/': {
                             'cost': 1
                         },
+                        'instant_convert_address/new/': {
+                            'cost': 1
+                        },
+                        'instant_convert_address/info/': {
+                            'cost': 1
+                        },
+                        'close_position/': {
+                            'cost': 1
+                        },
+                        'close_positions/': {
+                            'cost': 1
+                        },
+                        'adjust_position_collateral/': {
+                            'cost': 1
+                        },
+                        'collateral_change_impact/': {
+                            'cost': 1
+                        },
+                        'estimated_order_impact/': {
+                            'cost': 1
+                        },
+                        'leverage_settings/': {
+                            'cost': 1
+                        },
                         'btc_unconfirmed/': {
                             'cost': 1
                         },
@@ -266335,6 +266613,13 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                             'cost': 1
                         },
                         'account_order_data/': {
+                            'cost': 1
+                        },
+                        // the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/': {
+                            'cost': 1
+                        },
+                        '{currency}_address/': {
                             'cost': 1
                         },
                         // individual coins
@@ -266827,6 +267112,12 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'travel_rule/contacts/': {
                             'cost': 1
                         },
+                        'travel_rule/addresses/': {
+                            'cost': 1
+                        },
+                        'travel_rule/satoshi_test/': {
+                            'cost': 1
+                        },
                         'travel_rule/utxo/xpub_registrations/': {
                             'cost': 1
                         },
@@ -266839,7 +267130,7 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'earn/subscriptions/setting/': {
                             'cost': 1
                         },
-                        'earn/unsubscribe': {
+                        'earn/unsubscribe/': {
                             'cost': 1
                         },
                         'wecan_withdrawal/': {
