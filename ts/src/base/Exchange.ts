@@ -9031,9 +9031,9 @@ export class BaseExchange {
             }
         }
         // Measure each page from the same clock reading, overlapping adjacent pages by one millisecond.
-        const windowSize = current - firstSince;
+        const windowSize: Int = current - firstSince;
         for (let i = 0; i < maxCallsLimit; i++) {
-            const pageOffset = (i * (step - 1)) - windowSize;
+            const pageOffset: Int = (i * (step - 1)) - windowSize;
             const currentSince: number = pageOffset + current;
             if ((until !== undefined) && (currentSince >= until)) {
                 break;
