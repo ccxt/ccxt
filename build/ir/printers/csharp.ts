@@ -885,6 +885,7 @@ export class CSharpPrinter implements IRPrinter {
     private readonly nullPayloads = new WeakSet<IRExpr>();
     private readonly literalConsumers = new WeakMap<IRExpr, IRExpr | IRStmt>();
     private readonly cachedHandles = new Map<string, string>();
+    private positionPayload?: string;
     private paginatedCursorMethods = new Set<string>(); // own methods passed to fetchPaginatedCallCursor
 
     printModule(mod: IRModule, opts?: IRPrintOptions): string {
@@ -1528,12 +1529,26 @@ export class CSharpPrinter implements IRPrinter {
     private planResolvedRows(cls: IRClass): void {
         const lists = new Set<string>();
         const maps = new Set<string>();
+        const positions = new Set<string>();
         for (const handler of cls.methods) {
             if (!handler.name.startsWith('handle')) continue;
             const body = [...this.bodyStatements(handler.body)];
             for (const s of body) {
                 if (s.kind !== 'exprStmt' || s.expr.kind !== 'methodCall' || s.expr.method !== 'resolve') continue;
                 const [data] = s.expr.args;
+                // Some position streams resolve one parsed row per hash, not
+                // the list returned by the public method. Others return the
+                // live cache or a list of updates. Follow the actual resolver.
+                if (/^handle(?:\w*?)Positions?$/.test(handler.name)) {
+                    const decl = data?.kind === 'varRef' ? body.find(d => d.kind === 'varDecl' && d.name === data.name) : undefined;
+                    const value = decl?.kind === 'varDecl' ? decl.init : data;
+                    if (value?.kind === 'methodCall' && value.receiver.kind === 'thisRef' && /^parse(?:\w*?)Position$/.test(value.method)) {
+                        positions.add('Dictionary<string, object>');
+                    } else if (value?.kind === 'propGet' && value.target.kind === 'thisRef' && value.prop === 'positions') {
+                        positions.add('ccxt.pro.ArrayCache');
+                    } else if (value?.kind === 'arrayLit') positions.add('List<object>');
+                    else positions.add('IList<object>');
+                }
                 if (data?.kind === 'propGet' && data.target.kind === 'thisRef' && data.prop === 'tickers') maps.add(handler.name);
                 if (data?.kind !== 'varRef') continue;
                 const decls = body.filter(d => d.kind === 'varDecl' && d.name === data.name);
@@ -1543,6 +1558,7 @@ export class CSharpPrinter implements IRPrinter {
                 if (data.name === 'newPositions') lists.add('newPositions');
             }
         }
+        this.positionPayload = positions.size === 1 ? positions.values().next().value : undefined;
         for (const m of cls.methods) {
             if (!m.isAsync) continue;
             for (const s of this.bodyStatements(m.body)) {
@@ -2516,6 +2532,11 @@ export class CSharpPrinter implements IRPrinter {
                 return;
             }
             const valType = this.inferExprCsType(stmt.value);
+            if (rawRet === 'List<ccxt.Position>' && isDictCsType(valType) && stmt.value.kind === 'varRef'
+                && this.positionPayload === 'Dictionary<string, object>' && this.localFlow(stmt.value.name)?.init?.kind === 'awaitExpr') {
+                lines.push(`${ind}return new ${rawRet}() { new ccxt.Position(${this.printExpr(stmt.value)}) };`);
+                return;
+            }
             const element = isStructListCsType(rawRet);
             if (element && !BASE_TO_HELPERS[rawRet] && (valType === 'List<object>' || valType === 'IList<object>' || valType === 'object')
                 && stmt.value.kind !== 'arrayLit' && stmt.value.kind !== 'nullLit') {
@@ -5516,6 +5537,39 @@ export class CSharpPrinter implements IRPrinter {
         if (init.kind === 'awaitExpr' && init.expr.kind === 'methodCall') {
             const call = init.expr;
             const method = this.currentMethod?.name ?? '';
+            if (call.receiver.kind === 'thisRef' && !flow.writes.length && !flow.slots.length && flow.reads.length) {
+                const result = unwrapTaskType(this.currentMethodReturnCs);
+                const generic = this.genericWatches.has(call.method);
+                if (this.isWs && (generic || /^(watch|subscribe)/.test(call.method))) {
+                    const direct = flow.reads.every(({ parent }) => parent.kind === 'returnStmt');
+                    if (direct && result === 'List<ccxt.Position>') return generic ? (this.positionPayload ?? 'IList<object>') : 'IList<object>';
+                    if (direct && result === 'ccxt.Tickers') return generic ? 'Dictionary<string, object>' : 'IDictionary<string, object>';
+                    if (generic && result === 'ccxt.Ticker' && flow.reads.every(({ parent }) => parent.kind === 'cast'
+                        && parent.targetType.kind === 'struct' && parent.targetType.name === 'Ticker')) return 'Dictionary<string, object>';
+                    if (generic && result === 'ccxt.Tickers' && flow.reads.every(({ ref, parent }) => parent.kind === 'dictSet'
+                        && parent.value === ref)) return 'Dictionary<string, object>';
+                    if (generic && result === 'ccxt.OrderBook' && flow.reads.every(({ ref, parent }) => parent.kind === 'methodCall'
+                        && parent.receiver.kind === 'thisRef' && parent.method === 'extend' && parent.args[0] === ref)) return 'Dictionary<string, object>';
+                    if (generic && result === 'List<ccxt.Order>' && flow.reads.every(({ ref, parent }) => {
+                        if (parent.kind === 'dictLit') return parent.entries.some(e => e.key.kind === 'strLit' && e.key.value === 'info' && e.value === ref);
+                        if (parent.kind !== 'arrayLit' || parent.elements.length !== 1) return false;
+                        const consumer = this.literalConsumers.get(parent);
+                        return consumer?.kind === 'methodCall' && consumer.method === 'parseOrders' && consumer.args[0] === parent;
+                    })) return 'Dictionary<string, object>';
+                }
+                if (flow.reads.every(({ parent, ref }) => {
+                    if (parent.kind !== 'dictLit' || parent.entries.length !== 1 || parent.entries[0].value !== ref) return false;
+                    const key = parent.entries[0].key;
+                    const read = this.literalConsumers.get(parent);
+                    return read?.kind === 'methodCall' && read.receiver.kind === 'thisRef' && read.method === 'safeDict' && read.args[0] === parent
+                        && key.kind === 'strLit' && read.args[1]?.kind === 'strLit' && read.args[1].value === key.value;
+                })) return call.isImplicitApi ? 'Dictionary<string, object>' : 'IDictionary<string, object>';
+                // A dynamic endpoint wrapper with an explicit dictionary
+                // fallback and exclusively string-indexed response reads.
+                if (call.args.at(-1)?.kind === 'dictLit' && call.args.some(a => a.kind === 'strLit' && this.implicitApiReturns.has(a.value))
+                    && flow.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.method.startsWith('safe') && parent.args[0] === ref
+                        && parent.args[1] && this.inferExprCsType(parent.args[1]).startsWith('string'))) return 'IDictionary<string, object>';
+            }
             if (this.isPrediction && call.method === 'ethRpc' && ['ensureErc20Allowance', 'fetchBalance', 'fetchErc20Name', 'approve'].includes(method)) return 'string';
             if (call.receiver.kind === 'thisRef' && (call.isImplicitApi || this.genericWatches.has(call.method))) {
                 // A polymorphic transport can have multiple shapes even within
