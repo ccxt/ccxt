@@ -5672,7 +5672,7 @@ export default class bitget extends Exchange {
         } else {
             const feeDetailStr = this.safeString (order, 'feeDetail');
             if (feeDetailStr !== undefined) {
-                const parsedFeeDetail: Dict = JSON.parse (feeDetailStr);
+                const parsedFeeDetail: Dict = this.extend (JSON.parse (feeDetailStr));
                 const feeValues = Object.values (parsedFeeDetail);
                 let feeObject: NullableDict = undefined;
                 for (let i = 0; i < feeValues.length; i++) {
