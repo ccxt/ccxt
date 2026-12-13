@@ -21,6 +21,7 @@ import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./
 import { fileURLToPath } from 'url';
 import { createIRProgram, lowerSourceFile, type IRMethod, type IRType } from './ir/index.js';
 import { GoPrinter } from './ir/printers/go.js';
+import { GoTestPrinter, type GoTestMode } from './ir/printers/go/testPrinter.js';
 
 // The printer owns the core signatures. Wrappers need only the positional slots
 // and the element type of AsyncResult, not another copy of the signature tables.
@@ -13012,362 +13013,59 @@ func (this *${className}) Init(userConfig map[string]any) {
         if (goFolder) { overwriteFileAndFolder (`${goFolder}/${goFilename}`, go); }
     }
 
-    // The ws cache test files are split on their separator comments and re-joined: indent each
-    // separator to the block it introduces and blank whitespace-only lines, as gofmt would.
-    normalizeSectionSeparators (content: string, separator: string): string {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].trim () === separator) {
-                let j = i + 1;
-                while ((j < lines.length) && (lines[j].trim () === '')) { j++; }
-                const next = (j < lines.length) ? lines[j] : '';
-                const indent = next.match (/^[ \t]*/);
-                lines[i] = (indent ? indent[0] : '') + separator;
-            } else if (lines[i].trim () === '') { lines[i] = ''; }
-        }
-        return lines.join ('\n');
-    }
-
-    // one hand-assembled test file: `transform` turns the transpiled source into the file body
-    transpileGoTestFile (jsFile: string, goFile: string, stage: string, force: boolean, logLabel: string, pkg: string, transform: (content: string) => string) {
-        if (skipUpToDateStage ('go', stage, force, testStageInputs (), [ goFile ])) { return; }
-
-        log.magenta (logLabel, (jsFile as any).yellow);
-
-        const content = transform (this.transpiler.transpileGoByPath(jsFile).content).trim ();
-
-        const file = [pkg, '', this.createGeneratedHeader().join('\n'), content,].join('\n') + '\n';
-
-        log.magenta ('→', (goFile as any).yellow);
-
-        overwriteFileAndFolder (goFile, file);
-    }
-
-    // the two `package cache` ws test files: drop the text before the first separator, then `regexes`
-    transpileWsCacheTestFileToGo (jsFile: string, goFile: string, stage: string, force: boolean, separator: string, regexes: any[]) {
-        this.transpileGoTestFile (jsFile, goFile, stage, force, 'Transpiling from', 'package cache', (content: string) => {
-            const splitParts = content.split(separator);
-            splitParts.shift();
-            const body = this.regexAll (this.normalizeSectionSeparators (splitParts.join('\n' + separator + '\n'), separator), regexes);
-            const stdImports = [
-                /\bbytes\./.test (body) ? 'import "bytes"' : '',
-                /\bjson\./.test (body) ? 'import "encoding/json"' : '',
-                /\bfmt\./.test (body) ? 'import "fmt"' : '',
-                /\breflect\./.test (body) ? 'import "reflect"' : '',
-                /\bstrconv\./.test (body) ? 'import "strconv"' : '',
-            ].filter (Boolean);
-            return stdImports.length ? (stdImports.join ('\n') + '\n\n' + body) : body;
-        });
-    }
-
-    // the `.ts` sources of a test folder, extension stripped
-    listTsTestNames (folder: string): string[] { return fs.readdirSync (folder).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', '')); }
-
-    // the harness and exchange tests call through ccxt.ICoreExchange; the symbol-based methods trimmed
-    // from it assert to the per-method interface (ccxt.I<Method>) for exactly the method called
-    goTestExchangeRegexes (): any[] {
-        return [
-            [/exchange any([,)])/g, 'exchange ccxt.ICoreExchange$1'],
-            [/exchange\.(CreateOrder|CancelOrder|FetchL2OrderBook|FetchPositions|FetchTicker|FetchTickers|WatchTicker|WatchTickers|FetchOpenOrders|EditOrder|FetchOrder|CancelOrderWithClientOrderId|CancelOrdersWithClientOrderIds|EditOrderWithClientOrderId|FetchOrderWithClientOrderId|FetchBidsAsks|WatchBidsAsks|WatchOrderBookForSymbols|WatchPosition|WatchTradesForSymbols)(Async)?\(/g, 'exchange.(ccxt.I$1).$1$2('],
-            [/exchange\.(FetchTrades|FetchOrders|FetchClosedOrders|FetchOHLCV)(Async)?\(/g, 'exchange.(ccxt.I$1).$1$2('],
-            [/exchange\.(FetchTradingFee|FetchMyTrades|CreateOrders|CancelOrders|WatchMyTrades|WatchOHLCV|WatchOrders|WatchPositions|WatchTrades|FetchOrderBook|FetchStatus)(Async)?\(/g, 'exchange.(ccxt.I$1).$1$2('],
-            GO_TEST_ANY_RECEIVE_REGEX,
-        ];
-    }
-
-    // one { name, tsFile, goFile } entry per test name
-    goTestEntries (names: string[], tsFolder: string, goFolder: string): any[] {
-        return names.map ((name: string) => ({
-            name,
-            tsFile: `${tsFolder}/${name}.ts`,
-            goFile: `${goFolder}/${name}.go`,
-        }));
-    }
-
-    async transpileBaseTestsToGo (force = true) {
-        const outDir = BASE_TESTS_FOLDER;
-        await this.transpileBaseTests(outDir, force);
-        this.transpileGoTestFile ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.go`, 'crypto test', force, '[go] Transpiling from', 'package base\n\nimport ccxt "github.com/ccxt/ccxt/go/v4"', (content: string) => this.addPackagePrefix (this.regexAll (content, [
-            [ /func Equals\(.+\n.*\n.*\n.*}/gm, '' ], // remove equals
-        ]), this.extractTypeAndFuncNames (EXCHANGES_FOLDER), 'ccxt'));
-        this.transpileWsCacheTestFileToGo ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/cache/orderbook.go`, 'ws orderbook test', force,
-            '// --------------------------------------------------------------------------------------------------------------------', [
-                [/var (\w+) any = GetValue\((\w+), "bids"\)/gm, '$1 := $2.Bids'],
-                [/var (\w+) any = GetValue\((\w+), "asks"\)/gm, '$1 := $2.Asks'],
-                [/assert/g, 'Assert'],
-            ]);
-        let cacheLimitIdx = 0;
-        this.transpileWsCacheTestFileToGo ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/cache/cache.go`, 'ws cache test', force,
-            '// ----------------------------------------------------------------------------', [
-                [/assert/g, 'Assert'],
-                [/\bvar outsideLimit int = (\d+)/g, 'var outsideLimit int64 = $1'],
-                [/\.GetLimit\(([^,\n]+), outsideLimit\)/g, '.GetLimit($1, &outsideLimit)'],
-                [/^([ \t]*)([^\n]*\.GetLimit\([^,\n]+, )(\d+)(\)[^\n]*)$/gm, (_m: string, ind: string, pre: string, n: string, post: string) => {
-                    const name = `limitArg${++cacheLimitIdx}`;
-                    return `${ind}var ${name} int64 = ${n}\n${ind}${pre}&${name}${post}`;
-                }],
-            ]);
-    }
-
-    async transpileBaseTests (outDir: string, force = true) {
-
-        const baseFolders = { ts: './ts/src/test/base', };
-
-        const baseFunctionTests = this.listTsTestNames (baseFolders.ts);
-        // `// NO_AUTO_TRANSPILE` sources are emitted by their own stage (test.cryptography)
-        const eligible = baseFunctionTests.filter ((testName: string) => !fs.readFileSync (`${baseFolders.ts}/${testName}.ts`).toString ().includes ('// NO_AUTO_TRANSPILE'));
-        // the accumulator feeds createFunctionsMapFile(), which rewrites the whole FunctionsMap —
-        eligible.forEach ((testName: string) => goTests.push (capitalize (testName)));
-
-        if (skipUpToDateStage ('go', 'base tests', force, testStageInputs (), eligible.map ((testName: string) => `${outDir}/${testName}.go`))) { return; }
-
-        // route the ~61 sources through the worker pool instead of transpiling them one by
-        const paths = eligible.map ((testName: string) => `${baseFolders.ts}/${testName}.ts`);
-        const transpiled = await this.webworkerTranspile (paths, this.getTranspilerConfig ());
-
-        for (let i = 0; i < eligible.length; i++) {
-            const testName = eligible[i];
-            const tsFile = paths[i];
-
-            // const goFileName = capitalize(testName.replace ('test.', ''));
-            const goFile = `${outDir}/${testName}.go`;
-
-            log.magenta ('Transpiling from', (tsFile as any).yellow);
-
-            const go = transpiled[i];
-            let content = go.content;
-            content = this.regexAll (content, [
-                // the three statements this rewrite packs onto one line are exactly what gofmt
-                [/(\w+) := NewCcxt\.Exchange\(([\S\s]+?)\)/gm, (match: string, varName: string, args: string, offset: number, whole: string) => {
-                    const indent = statementIndent (whole, offset);
-                    return `${varName} := ccxt.NewExchange().(*ccxt.Exchange)\n${indent}${varName}.DerivedExchange = ${varName}\n${indent}${varName}.InitParent(${args}, map[string]any{}, ${varName})`;
-                }],
-                [/(\w+) := NewCcxt\.(\w+)\(([\S\s]+?)\)/gm, (match: string, varName: string, className: string, args: string, offset: number, whole: string) => {
-                    const indent = statementIndent (whole, offset);
-                    return `${varName} := ccxt.New${className}Core()\n${indent}${varName}.Init(${args})`;
-                }],
-                [/exchange any, /g,'exchange *ccxt.Exchange, '], // in arguments
-                [/ any(?= \= map\[string\]any )/g, ' map[string]any'],
-                [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
-                [/Precise\.String/gm, 'ccxt.Precise.String'],
-                // Base-test helpers and the Safe* accessors return `any`/typed pointers, so the
-                [/(?<![.\w])((?:exchange\.)?[A-Z]\w*\((?:[^()]|\([^()]*\))*\)) == (("(?:[^"\\]|\\.)*")|(?:ccxt\.)?OpNeg\([^()]*\)|-?\d+(?:\.\d+)?)/g, 'IsEqual($1, $2)'],
-                [ /testSharedMethods\./gm, '' ], // no need of class reference
-                [ /func Equals\(.+\n.*\n.*\n.*\}/gm, '' ], // remove equals
-                // the markers sit inside `// ` comments: drop the marker text and the space the comment left in front of it, so no `// ` trailing-space line survives
-                [ /[ \t]*\@SKIP_START_GO[\s\S]*?\@SKIP_END_GO/gm, '' ],
-                // Match ArrayCache variables and cast to appropriate type based on variable name Order matters: check most specific types first
-                [/(\w*ArrayCacheBySymbolBySide\w*)\.Hashmap/g, '$1.(*ccxt.ArrayCacheBySymbolBySide).Hashmap'],
-                [/(\w*ArrayCacheByTimestamp\w*)\.Hashmap/g, '$1.(*ccxt.ArrayCacheByTimestamp).Hashmap'],
-                [/(\w*ArrayCacheBySymbolById\w*)\.Hashmap/g, '$1.(*ccxt.ArrayCacheBySymbolById).Hashmap'],
-                [/(\w+ArrayCache(?!BySymbolBySide|ByTimestamp|BySymbolById)\w*)\.Hashmap/g, '$1.(*ccxt.ArrayCache).Hashmap'],
-                // Match stored/cached/orders patterns - explicit patterns for common variable names
-                [/\bstored\.Hashmap/g, 'stored.(*ccxt.ArrayCache).Hashmap'],
-                [/\bcached\.Hashmap/g, 'cached.(*ccxt.ArrayCache).Hashmap'],
-                [/\b([Oo]rders)\.Hashmap/g, '$1.(*ccxt.ArrayCache).Hashmap'],
-
-            ]).trim ();
-
-            if (testName !== 'tests.init') {
-                // Add package prefix to functions and types from the ccxt package
-                content = this.addPackagePrefix(content, this.extractTypeAndFuncNames(EXCHANGES_FOLDER), 'ccxt');
-            }
-
-            const file = [
-                'package base',
-                // gofmt always separates the package clause from the next declaration by one blank
-                '',
-                ...(testName.indexOf ('tests.init') === -1 ? [ 'import ccxt "github.com/ccxt/ccxt/go/v4"', '' ] : []),
-                this.createGeneratedHeader().join('\n'),
-                content,
-            ].join('\n') + '\n';
-
-            log.magenta ('→', (goFile as any).yellow);
-
-            overwriteFileAndFolder (goFile, file);
-        }
-    }
-
-    transpileMainTest(files: any) {
-        log.magenta ('[go] Transpiling from', files.tsFile.yellow);
-        let ts = fs.readFileSync (files.tsFile).toString ();
-
-        ts = this.regexAll (ts, [
-            [ /\'use strict\';?\s+/g, '' ],
-        ]);
-
-        const mainContent = ts;
-        const go = this.transpiler.transpileGo(mainContent);
-        let contentIndentend = go.content;
-
-        // ad-hoc fixes
-        contentIndentend = this.regexAll (contentIndentend, [
-            [/var (mockedExchange|exchange) any =/g, 'var $1 ccxt.ICoreExchange ='],
-            [/exchange\.Market\((?!SafeStringPtr\()([^)]+)\)/g, 'exchange.Market(SafeStringPtr($1))'],
-            ...this.goTestExchangeRegexes (),
-            // the (?!=) guard keeps the assignment rewrite off == comparisons
-            [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
-            [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
-            [/exchange\.([A-Z]\w+)\[/g, 'exchange.Get$1()['],
-            [/InitOfflineExchange\(exchangeName any, isWs bool\) any\s+{/g, 'InitOfflineExchange(exchangeName any, isWs bool) ccxt.ICoreExchange {'],
-            [/assert\(/g, 'Assert('],
-            [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
-        ]);
-
-        const file = [
-            'package base',
-            // gofmt always separates the package clause from the import clause by one blank line
-            '',
-            'import ccxt "github.com/ccxt/ccxt/go/v4"',
-            '',
-            this.createGeneratedHeader().join('\n'),
-            contentIndentend,
-        ].join('\n');
-
-        overwriteFileAndFolder (files.goFile, file);
-    }
-
-    async transpileExchangeTests(force = true){
-        const baseFolders = { ts: './ts/src/test/Exchange', tsBase: './ts/src/test/Exchange/base', goBase: './go/tests/base', go: './go/tests/base', };
-
-        // ignore throttle test for now
-        const baseTests = this.listTsTestNames (baseFolders.tsBase).filter (filename => filename !== 'test.throttle');
-        const exchangeTests = this.listTsTestNames (baseFolders.ts).filter (filename => filename !== 'test.proxies' &&  filename !== 'test.fetchLastPrices' && filename !== 'test.createOrder');
-        const tests = this.goTestEntries (baseTests, baseFolders.tsBase, baseFolders.goBase).concat (this.goTestEntries (exchangeTests, baseFolders.ts, baseFolders.go));
-
-        const testNames = tests.map (test => test.name);
-        // push before the gate: createFunctionsMapFile() rewrites the whole map from this accumulator, so a skipped stage must still contribute its names
-        testNames.forEach (test => goTests.push(test));
-
-        if (skipUpToDateStage ('go', 'exchange tests', force, testStageInputs (), [ BASE_TESTS_FILE ].concat (tests.map ((t: any) => t.goFile)))) { return; }
-
-        const baseTestsOnly = process.argv.includes ('--baseTests');
-        if (baseTestsOnly) return;
-
-        // remove above later debug only
-        this.transpileMainTest({ 'tsFile': './ts/src/test/tests.ts', 'goFile': BASE_TESTS_FILE, });
-        await this.transpileAndSaveGoExchangeTests (tests);
-    }
-
-    async transpileWsExchangeTests(force = true){
-
-        const baseFolders = {
-            ts: `./ts/src/pro/test/Exchange`,
-            go: `${GENERATED_TESTS_FOLDER}/base`,
-        };
-
-        const wsTests = this.listTsTestNames (baseFolders.ts);
-        const tests = this.goTestEntries (wsTests, baseFolders.ts, baseFolders.go);
-        wsTests.forEach (test => goWsTests.push(test));
-
-        if (skipUpToDateStage ('go', 'ws exchange tests', force, testStageInputs (), tests.map ((t: any) => t.goFile))) { return; }
-
-        const baseTestsOnly = process.argv.includes ('--baseTests');
-        if (baseTestsOnly) return;
-        await this.transpileAndSaveGoExchangeTests (tests, true);
-    }
-
-    async transpileAndSaveGoExchangeTests(tests: any[], isWs = false) {
-        const paths = tests.map(test => test.tsFile);
-        const flatResult = await this.webworkerTranspile (paths,  this.getTranspilerConfig());
-        flatResult.forEach((file, idx) => {
-            // the transpiled tests are top-level funcs: gofmt puts them in column 0, no indentation prefix
-            let contentIndentend = file.content;
-
-            let regexes = [
-                [/exchange := (?:&)?ccxt\.Exchange\{\}/g, 'exchange := ccxt.NewExchange()'],
-                [/exchange := (?:&)?ccxt\.Coinbase\{\}/g, 'exchange := ccxt.NewCoinbase()'],
-                ...this.goTestExchangeRegexes (),
-                [/testSharedMethods\./g, ''], // no need of class reference
-                [/assert/gm, 'Assert'],
-                [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
-                [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
-                [/exchange\.([A-Z]\w+)\[/g, 'exchange.Get$1()['],
-                [/\bexchange\.(Options|Markets|Has|Currencies)\[/g, 'exchange.Get$1()['],
-                [/Precise\./gm, 'ccxt.Precise.'],
-                // the spawned helper is an async test function, i.e. a suffixed channel trampoline
-                [/Spawn\(createOrderAfterDelay/g, `Spawn(CreateOrderAfterDelay${GO_ASYNC_SUFFIX}`],
-                [/(any\sfunc\sEquals.+\n.*\n.+\n.+|func Equals\(.+\n.*\n.*\n.*\})/gm, ''],
-                [/(\s+)(if IsTrue\(IsEqual\(success, true\)\) \{\s*\n[\s\S]*?)(\s+now = exchange\.Milliseconds\(\)\s*\n\s*\})/gm, '$1$2$1now = exchange.Milliseconds()$3'],
-                // apply 'getPreTranspilationRegexes' here, bcz in GO we don't have pre-transpilation regexes
-                [/await exchange.watchOrderBook\(symbol\)/g, '((IOrderBook)(await exchange.watchOrderBook(symbol))).Copy()'],
-                [/await exchange.watchOrderBookForSymbols\((.*?)\)/g, '((IOrderBook)(await exchange.watchOrderBookForSymbols($1))).Copy()'],
-                // runPublicTests hands these two tests a `[]any` symbol list (CallMethod passes it through reflect)
-                [/(func (?:T|t)estWatch(?:OrderBook|Trades)ForSymbols(?:Async|Body)\(.*skippedProperties (?:any|map\[string\]any), symbols) any\)/g, '$1 []any)'],
-            ];
-
-            contentIndentend = this.regexAll (contentIndentend, regexes);
-            if (tests[idx].name === 'test.sharedMethods') {
-                contentIndentend = this.regexAll (contentIndentend, [
-                    [/(func StringValue\(value any\) string \{\n)/, '$1\tvalue = DerefScalar(value)\n'],
-                    [/(func AssertCurrencyCode\([^\n]+\) \{\n)/, '$1\tactualCode = DerefScalar(actualCode)\n\texpectedCode = DerefScalar(expectedCode)\n'],
-                    [/(func AssertValidCurrencyIdAndCode\([^\n]+\) \{\n)/, '$1\tcurrencyId = DerefScalar(currencyId)\n'],
-                    [/Assert\(\(currencyByCode\["id"\] == currencyId\),/, 'Assert(IsEqual(currencyByCode["id"], currencyId),'],
-                    [/(var entryKeyVal any = exchange\.SafeValue\(entry, key\)\n\tvar formatKeyVal any = exchange\.SafeValue\(format, key\)\n)/, '$1\tentryKeyVal = DerefScalar(entryKeyVal)\n\tformatKeyVal = DerefScalar(formatKeyVal)\n'],
-                ]);
-            }
-            const namespace = 'package base';
-            let imports = 'import "github.com/ccxt/ccxt/go/v4"';
-            const fmtImport = (contentIndentend.indexOf('fmt.Println') > -1 && !/^import "fmt"$/m.test (contentIndentend)) ? 'import "fmt"' : '';
-            imports = [imports, fmtImport].filter(x => x).join('\n');
-            const fileHeaders = [
-                namespace,
-                // gofmt always separates the package clause from the import clause by one blank line
-                '',
-                imports,
-                '',
-                this.createGeneratedHeader().join('\n'),
-            ];
-            const go = [...fileHeaders, contentIndentend,].join('\n');
-            overwriteFileAndFolder (tests[idx].goFile, go);
-        });
-    }
-
-    async transpileTests(force = true){
+    async transpileTests (force = true) {
         if (!shouldTranspileTests) { log.bright.yellow ('Skipping tests transpilation'); return; }
-        // every stage is awaited: the test writers go through the pool, and floating them
-        // lets the WS stage start while test files are still printing (sticky-Program LRU thrash)
-        await this.transpileBaseTestsToGo(force);
-        await this.transpileExchangeTests(force);
-        await this.transpileWsExchangeTests(force);
-        this.createFunctionsMapFile(force);
-    }
 
-    createFunctionsMapFile(force = true) {
-        // derived purely from the test source listings collected above
-        if (skipUpToDateStage ('go', 'functions map file', force, testStageInputs (), [ `${BASE_TESTS_FOLDER}/test.functions.go` ])) { return; }
-        // an async test transpiles to `Test<Name>Async` (channel-returning); the map keeps the
-        // unified method name as key and points at whichever symbol the test file declares
-        const goTestSymbol = (test: string, methodName: string): string => {
-            const goFile = `${BASE_TESTS_FOLDER}/test.${methodName}.go`;
-            if (fs.existsSync (goFile) && fs.readFileSync (goFile, 'utf8').includes (`func ${test}${GO_ASYNC_SUFFIX}(`)) { return test + GO_ASYNC_SUFFIX; }
-            return test;
+        const testFile = (source: string, mode: GoTestMode, goFile = `${BASE_TESTS_FOLDER}/${basename (source, '.ts')}.go`) => ({
+            tsFile: resolve ('./ts/src', source), isWs: source.startsWith ('pro/'), mode, goFile,
+        });
+        const list = (folder: string, mode: GoTestMode, exclude: string[] = []) => fs.readdirSync (resolve ('./ts/src', folder))
+            .filter (name => name.endsWith ('.ts') && !exclude.includes (name))
+            .map (name => testFile (`${folder}/${name}`, mode));
+        const base = list ('test/base', 'base', [ 'test.cryptography.ts' ])
+            .filter (file => !fs.readFileSync (file.tsFile, 'utf8').includes ('// NO_AUTO_TRANSPILE'));
+        const exchange = [
+            ...list ('test/Exchange/base', 'exchange', [ 'test.throttle.ts' ]),
+            ...list ('test/Exchange', 'exchange', [ 'test.proxies.ts', 'test.fetchLastPrices.ts', 'test.createOrder.ts' ]),
+        ];
+        const ws = list ('pro/test/Exchange', 'exchange');
+        const baseOnly = process.argv.includes ('--baseTests');
+        const stages = [
+            { name: 'base tests', files: base },
+            { name: 'crypto test', files: [ testFile ('test/base/test.cryptography.ts', 'base') ] },
+            { name: 'ws orderbook test', files: [ testFile ('pro/test/base/test.orderBook.ts', 'cache', `${BASE_TESTS_FOLDER}/cache/orderbook.go`) ] },
+            { name: 'ws cache test', files: [ testFile ('pro/test/base/test.cache.ts', 'cache', `${BASE_TESTS_FOLDER}/cache/cache.go`) ] },
+            { name: 'exchange tests', files: [ testFile ('test/tests.ts', 'main', BASE_TESTS_FILE), ...exchange ], skip: baseOnly },
+            { name: 'ws exchange tests', files: ws, skip: baseOnly },
+        ];
+        const inputs = [ ...testStageInputs (), './build/ir/printers/go/testPrinter.ts' ];
+        const pending = stages.filter (({ name, files, skip }) => !skip && !skipUpToDateStage ('go', name, force, inputs, files.map (file => file.goFile)));
+        const registryFile = `${BASE_TESTS_FOLDER}/test.functions.go`;
+        const writeRegistry = !skipUpToDateStage ('go', 'functions map file', force, inputs, [ registryFile ]);
+        if (!pending.length && !writeRegistry) { return; }
+
+        // Stage gates control writes only: the printer and registry need every test signature.
+        const tests = stages.flatMap (stage => stage.files);
+        const { program, checker } = createIRProgram (tests.map (test => test.tsFile));
+        const modules = new Map (tests.map (test => {
+            const source = program.getSourceFile (test.tsFile);
+            if (!source) { throw new Error (`[go-ir] Source file not found in TS program: ${test.tsFile}`); }
+            return [ test, lowerSourceFile (source, checker, { strict: false, isWs: test.isWs }) ] as const;
+        }));
+        const moduleFor = (test: ReturnType<typeof testFile>) => modules.get (test)!;
+        const printer = new GoTestPrinter ([ ...modules.values () ], this.createGeneratedHeader ().join ('\n').trimEnd ());
+        const write = (goFile: string, content: string) => {
+            checkCreateFolder (goFile);
+            overwriteFile (goFile, content);
         };
-        // gofmt aligns every consecutive single-line entry of a composite literal to the widest key;
-        // alignGoCompositeEntries applies the printer's rule and renders the commas
-        const mapEntries = (tests: string[]): string[] => {
-            const entries: string[] = [];
-            for (let test of tests) {
-                if ((test === 'test.sharedMethods') || (test === 'Tests.init')) { continue; }
-                if (test === 'test.ohlcv') { test = 'test.OHLCV'; }
-                const methodName = test.replace('Test.', '').replace('test.', '');
-                entries.push (`\t"${methodName}": ${goTestSymbol ('Test' + capitalize(methodName), methodName)}`);
+        for (const { files } of pending) {
+            for (const test of files) {
+                write (test.goFile, printer.print (moduleFor (test), test.mode));
             }
-            return this.transpiler.goTranspiler.alignGoCompositeEntries (entries);
-        };
-        const file = [
-            'package base',
-            '',
-            this.createGeneratedHeader().join('\n'),
-            'var FunctionsMap = map[string]any{',
-            ...mapEntries (goTests),
-            '}',
-            '',
-            'var WsFunctionsMap = map[string]any{',
-            ...mapEntries (goWsTests),
-            '}',
-        ].join('\n') + '\n';
-        overwriteFileAndFolder (`${BASE_TESTS_FOLDER}/test.functions.go`, file);
+        }
+        if (writeRegistry) {
+            write (registryFile, printer.registry ([ ...base, ...exchange ].map (moduleFor), ws.map (moduleFor)));
+        }
     }
 
     transpileProTypes(force = true) {
