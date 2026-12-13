@@ -2196,7 +2196,9 @@ export class CSharpPrinter implements IRPrinter {
             // only forwarded to another object slot. Parsing it as double
             // loses the exact integer and can turn absence into zero.
             if (declType === 'double?' && (initCsType === 'object' || this.hasBoxedNumericWrite(stmt.name))) declType = 'object';
-            if (stmt.isConst && initCsType === 'object' && stmt.init.kind === 'ternary' && declType === 'Int64') declType = 'object';
+            if (stmt.isConst && initCsType === 'object' && this.isNumericCsType(declType)
+                && (stmt.init.kind === 'ternary' || (stmt.init.kind === 'methodCall'
+                    && stmt.init.receiver.kind === 'thisRef' && stmt.init.method === 'parseToNumeric'))) declType = 'object';
             if (declType === 'object' && initCsType === 'Int64' && stmt.init.kind === 'methodCall' && stmt.init.method === 'sum') {
                 const flow = this.localFlow(stmt.name);
                 if (flow && !flow.slots.length && flow.writes.every(w => w.kind === 'mathBinary' && this.inferExprCsType(w) === 'Int64')) declType = initCsType;
@@ -2329,11 +2331,12 @@ export class CSharpPrinter implements IRPrinter {
                 }
                 return;
             }
-            const initCsType = this.inferExprCsType(stmt.init);
+            const init = this.tupleInitializer(stmt);
+            const initCsType = this.inferExprCsType(init);
             const tmpName = this.nextTemp('_tuple');
             const tupleElems = this.parseCsTupleType(initCsType);
             if (tupleElems !== null) {
-                const initCode = this.printExpr(stmt.init);
+                const initCode = this.printExpr(init);
                 lines.push(`${ind}${initCsType} ${tmpName} = ${initCode};`);
                 for (let i = 0; i < stmt.targets.length; i++) {
                     const tgt = stmt.targets[i];
@@ -2357,7 +2360,7 @@ export class CSharpPrinter implements IRPrinter {
                     }
                 }
             } else {
-                const initCode = this.coerceExpr(stmt.init, 'IList<object>', initCsType);
+                const initCode = this.coerceExpr(init, 'IList<object>', initCsType);
                 lines.push(`${ind}IList<object> ${tmpName} = ${initCode};`);
                 for (let i = 0; i < stmt.targets.length; i++) {
                     const tgt = stmt.targets[i];
@@ -5173,6 +5176,21 @@ export class CSharpPrinter implements IRPrinter {
         }
         const flow = this.localUses.get(name);
         return flow && flow.declarations <= 1 ? flow : undefined;
+    }
+
+    // Keep an option nullable through its presence check. Select the integer
+    // tuple only if every value use requires Int64, never from a default alone.
+    private tupleInitializer({ init, targets, isConst }: Extract<IRStmt, { kind: 'arrayDestructure' }>): IRExpr {
+        const first = targets[0];
+        if (!isConst || !first || init.kind !== 'methodCall' || init.receiver.kind !== 'thisRef'
+            || init.method !== 'handleOptionAndParams' || init.args.length !== 3 || init.args[2].kind !== 'strLit') return init;
+        const flow = this.localFlow(first.name);
+        if (!flow || flow.writes.length || flow.slots.length !== 1 || flow.declarations) return init;
+        const values = flow.reads.filter(({ parent }) => !(parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
+            && !(parent.kind === 'typeCheck' && parent.check === 'isNull'));
+        if (!values.length || values.length === flow.reads.length || !values.every(({ ref, parent }) => parent.kind === 'methodCall'
+            && parent.receiver.kind === 'thisRef' && this.classMethodSignatures.get(parent.method)?.paramTypes[parent.args.indexOf(ref)] === 'Int64')) return init;
+        return { ...init, method: 'handleOptionIntegerAndParams' };
     }
 
     private slotType(expr: IRExpr, index: number, name: string): string | undefined {
