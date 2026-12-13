@@ -1989,7 +1989,7 @@ export default class bybit extends Exchange {
                 throw new ExchangeError (this.id + ' fetchMarkets() this.options fetchMarkets "' + marketType + '" is not a supported market type');
             }
         }
-        const promises = await Promise.all (promisesUnresolved);
+        const promises: List = await Promise.all (promisesUnresolved);
         let result: List = [];
         for (let i = 0; i < promises.length; i++) {
             const parsedMarket = promises[i];
@@ -4132,7 +4132,7 @@ export default class bybit extends Exchange {
                 'currency': feeCoinId,
             };
         }
-        let clientOrderId = this.safeString (order, 'orderLinkId');
+        let clientOrderId: Str = this.safeString (order, 'orderLinkId');
         if ((clientOrderId !== undefined) && (clientOrderId.length < 1)) {
             clientOrderId = undefined;
         }
@@ -5340,7 +5340,7 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'orderId': id,
         };
-        const result = await this.fetchOrdersClassic (symbol, undefined, undefined, this.extend (request, params));
+        const result: Order[] = await this.fetchOrdersClassic (symbol, undefined, undefined, this.extend (request, params));
         const length = result.length;
         if (length === 0) {
             const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
@@ -5588,7 +5588,7 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'orderId': id,
         };
-        const result = await this.fetchClosedOrders (symbol, undefined, undefined, this.extend (request, params));
+        const result: Order[] = await this.fetchClosedOrders (symbol, undefined, undefined, this.extend (request, params));
         const length = result.length;
         if (length === 0) {
             const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
@@ -5626,7 +5626,7 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'orderId': id,
         };
-        const result = await this.fetchOpenOrders (symbol, undefined, undefined, this.extend (request, params));
+        const result: Order[] = await this.fetchOpenOrders (symbol, undefined, undefined, this.extend (request, params));
         const length = result.length;
         if (length === 0) {
             const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
@@ -6917,7 +6917,7 @@ export default class bybit extends Exchange {
         //         "time": 1657713693182
         //     }
         //
-        const positions = this.addPaginationCursorToResult (response);
+        const positions: Dict[] = this.addPaginationCursorToResult (response);
         const results: List = [];
         for (let i = 0; i < positions.length; i++) {
             const rawPosition = positions[i];
@@ -9011,7 +9011,7 @@ export default class bybit extends Exchange {
             'category': subType,
         };
         const response = await this.publicGetV5MarketRiskLimit (this.extend (request, paramsSubType));
-        const result = this.addPaginationCursorToResult (response);
+        const result: Dict[] = this.addPaginationCursorToResult (response);
         const first = this.safeDict (result, 0);
         const total = result.length;
         const lastIndex = total - 1;
@@ -9082,7 +9082,7 @@ export default class bybit extends Exchange {
         const keys = Object.keys (grouped);
         for (let i = 0; i < keys.length; i++) {
             const marketId = keys[i];
-            const entry = grouped[marketId];
+            const entry: Dict[] = grouped[marketId];
             const normalizedEntry: Dict[] = [];
             for (let j = 0; j < entry.length; j++) {
                 const item: Dict = this.extend ({}, entry[j]);
@@ -9111,9 +9111,10 @@ export default class bybit extends Exchange {
         //  ]
         //
         const tiers: List = [];
+        const riskLimits: List = info;
         let minNotional: Num = this.parseNumber ('0');
-        for (let i = 0; i < info.length; i++) {
-            const tier = this.safeDict (info, i);
+        for (let i = 0; i < riskLimits.length; i++) {
+            const tier = this.safeDict (riskLimits, i);
             const marketId = this.safeString (tier, 'symbol');
             const marketResolved = this.safeMarket (marketId, market, undefined, 'contract');
             const tierMaxNotional = this.safeNumber (tier, 'riskLimitValue');

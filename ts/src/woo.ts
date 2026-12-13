@@ -1076,7 +1076,7 @@ export default class woo extends Exchange {
         const maker = this.safeString (data, 'makerFeeRate');
         const taker = this.safeString (data, 'takerFeeRate');
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         if (symbols === undefined) {
             return result;
         }
@@ -4800,7 +4800,7 @@ export default class woo extends Exchange {
 
     defaultNetworkCodeForCurrency (code: string): Str { // TODO: can be moved into base as an unified method
         const currencyItem = this.currency (code);
-        const networks = currencyItem['networks'];
+        const networks: Dict = currencyItem['networks'];
         const networkKeys = Object.keys (networks);
         for (let i = 0; i < networkKeys.length; i++) {
             const network = networkKeys[i];

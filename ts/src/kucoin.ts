@@ -11591,7 +11591,7 @@ export default class kucoin extends Exchange {
         return this.parseMarketLeverageTiers (data, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         /**
          * @ignore
          * @method
@@ -11700,7 +11700,7 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeList (response, 'data', []);
         const result: Dict = {};
-        const tiers = this.parseMarketLeverageTiers (data);
+        const tiers: LeverageTier[] = this.parseMarketLeverageTiers (data);
         for (let i = 0; i < tiers.length; i++) {
             const tier = this.safeDict (tiers, i);
             const symbol = this.safeString (tier, 'symbol');

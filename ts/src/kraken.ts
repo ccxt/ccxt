@@ -1506,14 +1506,15 @@ export default class kraken extends Exchange {
             marketResolved = this.resolveMarketByAltnameOrId (this.safeString (trade, 'pair'), market);
         }
         if (tradeIsList) {
-            timestamp = this.safeTimestamp (trade, 2);
-            side = (this.safeString (trade, 3) === 's') ? 'sell' : 'buy';
-            type = (this.safeString (trade, 4) === 'l') ? 'limit' : 'market';
-            price = this.safeString (trade, 0);
-            amount = this.safeString (trade, 1);
-            const tradeLength = trade.length;
+            const fields: List = trade;
+            timestamp = this.safeTimestamp (fields, 2);
+            side = (this.safeString (fields, 3) === 's') ? 'sell' : 'buy';
+            type = (this.safeString (fields, 4) === 'l') ? 'limit' : 'market';
+            price = this.safeString (fields, 0);
+            amount = this.safeString (fields, 1);
+            const tradeLength = fields.length;
             if (tradeLength > 6) {
-                id = this.safeString (trade, 6); // artificially added as per #1794
+                id = this.safeString (fields, 6); // artificially added as per #1794
             }
         } else if (tradeIsString) {
             id = trade;
@@ -3414,7 +3415,7 @@ export default class kraken extends Exchange {
         // if the user has specified an exchange-specific method in params
         // we pass it as is, otherwise we take the 'network' unified param
         if (depositMethod === undefined) {
-            const depositMethods = await this.fetchDepositMethods (codeResolved);
+            const depositMethods: Dict[] = await this.fetchDepositMethods (codeResolved);
             if (network !== undefined) {
                 // find best matching deposit method, or fallback to the first one
                 for (let i = 0; i < depositMethods.length; i++) {

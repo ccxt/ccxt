@@ -784,7 +784,7 @@ export default class hitbtc extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const response = await this.publicGetPublicSymbol (params);
+        const response: Dict = await this.publicGetPublicSymbol (params);
         //
         //     {
         //         "AAVEUSDT_PERP":{
@@ -1240,7 +1240,7 @@ export default class hitbtc extends Exchange {
             const delimited = marketIds.join (',');
             request['symbols'] = delimited;
         }
-        const response = await this.publicGetPublicTicker (this.extend (request, params));
+        const response: Dict = await this.publicGetPublicTicker (this.extend (request, params));
         //
         //     {
         //       "BTCUSDT": {
@@ -1341,7 +1341,7 @@ export default class hitbtc extends Exchange {
             const responseInner = await this.publicGetPublicTradesSymbol (this.extend (request, params));
             return this.parseTrades (responseInner, market) as Trade[];
         }
-        const response = await this.publicGetPublicTrades (this.extend (request, params));
+        const response: Dict = await this.publicGetPublicTrades (this.extend (request, params));
         let trades: Dict[] = [];
         const marketIds = Object.keys (response);
         for (let i = 0; i < marketIds.length; i++) {
@@ -1732,7 +1732,7 @@ export default class hitbtc extends Exchange {
         if (limit !== undefined) {
             request['depth'] = limit;
         }
-        const response = await this.publicGetPublicOrderbook (this.extend (request, params));
+        const response: Dict = await this.publicGetPublicOrderbook (this.extend (request, params));
         const result: Dict = {};
         const marketIds = Object.keys (response);
         for (let i = 0; i < marketIds.length; i++) {
@@ -1842,7 +1842,7 @@ export default class hitbtc extends Exchange {
             await this.loadMarkets ();
         }
         const [ marketType, query ] = this.handleMarketTypeAndParams ('fetchTradingFees', undefined, params);
-        let response: Dict;
+        let response: List;
         if (marketType === 'spot') {
             response = await this.privateGetSpotFee (query);
         } else if (marketType === 'swap') {
@@ -1860,7 +1860,7 @@ export default class hitbtc extends Exchange {
         //     ]
         //
         const result: Dict = {};
-        for (let i = 0; i < (response as List).length; i++) {
+        for (let i = 0; i < response.length; i++) {
             const fee = this.parseTradingFee (this.extend ({}, this.safeDict (response, i, {})));
             const symbol = this.safeString (fee, 'symbol');
             if (symbol !== undefined) {
@@ -2929,7 +2929,7 @@ export default class hitbtc extends Exchange {
         if (type !== 'swap') {
             throw new NotSupported (this.id + ' fetchFundingRates() does not support ' + type + ' markets');
         }
-        const response = await this.publicGetPublicFuturesInfo (this.extend (request, paramsMarketType));
+        const response: Dict = await this.publicGetPublicFuturesInfo (this.extend (request, paramsMarketType));
         //
         //     {
         //         "BTCUSDT_PERP": {
@@ -3005,7 +3005,7 @@ export default class hitbtc extends Exchange {
         if (limit !== undefined) {
             requestUntil['limit'] = limit;
         }
-        const response = await this.publicGetPublicFuturesHistoryFunding (this.extend (requestUntil, paramsUntil));
+        const response: Dict = await this.publicGetPublicFuturesHistoryFunding (this.extend (requestUntil, paramsUntil));
         //
         //    {
         //        "BTCUSDT_PERP": [
@@ -3326,7 +3326,7 @@ export default class hitbtc extends Exchange {
             marketIds = this.marketIds (symbolsNormalized);
             request['symbols'] = marketIds.join (',');
         }
-        const response = await this.publicGetPublicFuturesInfo (this.extend (request, params));
+        const response: Dict = await this.publicGetPublicFuturesInfo (this.extend (request, params));
         //
         //     {
         //         "BTCUSDT_PERP": {

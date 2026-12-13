@@ -774,7 +774,7 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const response = await this.v4PublicGetFee (params);
+        const response: Dict = await this.v4PublicGetFee (params);
         //
         //      {
         //          "1INCH":{
@@ -1016,7 +1016,7 @@ export default class whitebit extends Exchange {
         //      }
         //
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
@@ -1099,10 +1099,11 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        const marketIds = Object.keys (this.markets);
+        const markets: Dict = this.markets;
+        const marketIds = Object.keys (markets);
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
-            const market: NullableDict = this.safeDict (this.markets, marketId);
+            const market: NullableDict = this.safeDict (markets, marketId);
             const marketSymbol: Str = this.safeString (market, 'symbol');
             if ((market === undefined) || (market === null) || (marketSymbol === undefined) || (marketSymbol === '')) {
                 continue; // Skip invalid markets silently
@@ -2569,7 +2570,7 @@ export default class whitebit extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 100); // default 50 max 100
         }
-        const response = await this.v4PrivatePostTradeAccountOrderHistory (this.extend (request, params));
+        const response: Dict = await this.v4PrivatePostTradeAccountOrderHistory (this.extend (request, params));
         //
         //     {
         //         "BTC_USDT": [

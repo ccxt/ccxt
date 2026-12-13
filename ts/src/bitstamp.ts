@@ -625,7 +625,7 @@ export default class bitstamp extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const response = await this.fetchMarketsFromCache (params);
+        const response: Dict[] = await this.fetchMarketsFromCache (params);
         //
         //    [
         //

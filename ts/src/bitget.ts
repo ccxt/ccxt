@@ -2192,7 +2192,7 @@ export default class bitget extends Exchange {
         if (fetchMargins) {
             promises.push (this.publicUtaGetV3MarketInstruments ({ 'category': 'SPOT' }));
         }
-        const results = await Promise.all (promises);
+        const results: List = await Promise.all (promises);
         let spotInstruments: Dict = {};
         if (fetchMargins) {
             const instrumentsResponse = this.safeDict (results, spotInstrumentsIndex);
@@ -2513,7 +2513,7 @@ export default class bitget extends Exchange {
             });
             promises.push (this.publicUtaGetV3MarketInstruments (req));
         }
-        const results = await Promise.all (promises);
+        const results: List = await Promise.all (promises);
         let markets: Dict[] = [];
         for (let i = 0; i < results.length; i++) {
             const res = this.safeDict (results, i);
@@ -3051,7 +3051,7 @@ export default class bitget extends Exchange {
         return this.parseMarketLeverageTiers (result, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         //
         // swap and future
         //
@@ -5672,7 +5672,7 @@ export default class bitget extends Exchange {
         } else {
             const feeDetailStr = this.safeString (order, 'feeDetail');
             if (feeDetailStr !== undefined) {
-                const parsedFeeDetail = JSON.parse (feeDetailStr);
+                const parsedFeeDetail: Dict = JSON.parse (feeDetailStr);
                 const feeValues = Object.values (parsedFeeDetail);
                 let feeObject: NullableDict = undefined;
                 for (let i = 0; i < feeValues.length; i++) {

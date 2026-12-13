@@ -894,7 +894,7 @@ export default class cex extends Exchange {
                 result[parsedSymbol] = parsed;
             }
         }
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             if (!(symbol in result)) {

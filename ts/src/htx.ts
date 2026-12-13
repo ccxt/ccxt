@@ -1574,7 +1574,7 @@ export default class htx extends Exchange {
                 }
             }
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         for (let i = 0; i < responses.length; i++) {
             allMarkets = this.arrayConcat (allMarkets, responses[i]);
         }
@@ -1849,7 +1849,7 @@ export default class htx extends Exchange {
             let created: Int = undefined;
             let createdDate = this.safeString (market, 'create_date'); // i.e 20230101
             if (createdDate !== undefined) {
-                const createdArray = this.stringToCharsArray (createdDate);
+                const createdArray: string[] = this.stringToCharsArray (createdDate);
                 const createdLength = createdArray.length;
                 if (createdLength >= 8) {
                     const yearPart = this.safeString (createdArray, 0, '') + this.safeString (createdArray, 1, '') + this.safeString (createdArray, 2, '') + this.safeString (createdArray, 3, '');
@@ -3234,7 +3234,7 @@ export default class htx extends Exchange {
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
     async fetchAccountIdByType (type: string, marginMode: Str = undefined, symbol: Str = undefined, params: Dict = {}): Promise<Str> {
-        const accounts = await this.loadAccounts ();
+        const accounts: Account[] = await this.loadAccounts ();
         const accountId = this.safeString2 (params, 'accountId', 'account-id');
         if (accountId !== undefined) {
             return accountId;
@@ -4389,8 +4389,9 @@ export default class htx extends Exchange {
             if (accountId === undefined) {
                 // pick the first account
                 await this.loadAccounts ();
-                for (let i = 0; i < this.accounts.length; i++) {
-                    const account = this.accounts[i];
+                const accounts: Account[] = this.accounts;
+                for (let i = 0; i < accounts.length; i++) {
+                    const account = accounts[i];
                     if (this.safeString (account, 'type') === 'spot') {
                         accountId = this.safeString (account, 'id');
                         if (accountId !== undefined) {

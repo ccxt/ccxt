@@ -2129,7 +2129,7 @@ export default class coinsph extends Exchange {
         // todo: this is in progress
         const id = this.safeString (transaction, 'id');
         const address = this.safeString (transaction, 'address');
-        let tag = this.safeString (transaction, 'addressTag');
+        let tag: Str = this.safeString (transaction, 'addressTag');
         if (tag !== undefined) {
             if (tag.length < 1) {
                 tag = undefined;
@@ -2308,7 +2308,7 @@ export default class coinsph extends Exchange {
             };
             return { 'url': url, 'method': method, 'body': undefined, 'headers': signedHeaders };
         }
-        const encodedQuery = this.urlEncodeQuery (query);
+        const encodedQuery: string = this.urlEncodeQuery (query);
         if (encodedQuery.length !== 0) {
             url = apiUrl + '/' + endpoint + '?' + encodedQuery;
         }

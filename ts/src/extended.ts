@@ -3045,7 +3045,7 @@ export default class extended extends Exchange {
      */
     override async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
-        const clientOrderIds = this.safeStringList (params, [ 'clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids', 'clientOrderId', 'client_id' ]);
+        const clientOrderIds: Strings = this.safeStringList (params, [ 'clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids', 'clientOrderId', 'client_id' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderIds', 'client_order_ids', 'clientOrderId', 'client_id', 'externalOrderIds', 'external_order_ids', 'orderIds', 'order_ids', 'markets', 'cancelAll', 'cancel_all' ]);
         const request: Dict = {};
         const hasOrderIds = ids !== undefined;

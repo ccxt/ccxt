@@ -1458,8 +1458,9 @@ export default class gate extends Exchange {
         //     ]
         //
         const result: List = [];
-        for (let i = 0; i < spotMarketsResponse.length; i++) {
-            const spotMarket = this.safeDict (spotMarketsResponse, i, {});
+        const spotMarkets: List = spotMarketsResponse;
+        for (let i = 0; i < spotMarkets.length; i++) {
+            const spotMarket = this.safeDict (spotMarkets, i, {});
             const id = this.safeString (spotMarket, 'id');
             const marginMarket = this.safeDict (marginMarkets, id);
             const market = this.deepExtend (marginMarket, spotMarket);
@@ -1539,7 +1540,7 @@ export default class gate extends Exchange {
 
     async fetchSwapMarkets (params: Dict = {}): Promise<Market[]> {
         const result: List = [];
-        let swapSettlementCurrencies = this.getSettlementCurrencies ('swap', 'fetchMarkets');
+        let swapSettlementCurrencies: string[] = this.getSettlementCurrencies ('swap', 'fetchMarkets');
         if (this.safeBool (this.options, 'sandboxMode', false)) {
             swapSettlementCurrencies = [ 'usdt' ]; // gate sandbox only has usdt-margined swaps
         }
@@ -1548,7 +1549,7 @@ export default class gate extends Exchange {
             const request: Dict = {
                 'settle': settleId,
             };
-            const response = await this.publicFuturesGetSettleContracts (this.extend (request, params));
+            const response: List = await this.publicFuturesGetSettleContracts (this.extend (request, params));
             for (let i = 0; i < response.length; i++) {
                 const contract = this.safeDict (response, i, {});
                 const parsedMarket = this.parseContractMarket (contract, settleId);
@@ -1565,13 +1566,13 @@ export default class gate extends Exchange {
             return []; // right now sandbox does not have inverse swaps
         }
         const result: List = [];
-        const futureSettlementCurrencies = this.getSettlementCurrencies ('future', 'fetchMarkets');
+        const futureSettlementCurrencies: string[] = this.getSettlementCurrencies ('future', 'fetchMarkets');
         for (let c = 0; c < futureSettlementCurrencies.length; c++) {
             const settleId = this.safeString (futureSettlementCurrencies, c);
             const request: Dict = {
                 'settle': settleId,
             };
-            const response = await this.publicDeliveryGetSettleContracts (this.extend (request, params));
+            const response: List = await this.publicDeliveryGetSettleContracts (this.extend (request, params));
             for (let i = 0; i < response.length; i++) {
                 const contract = this.safeDict (response, i, {});
                 const parsedMarket = this.parseContractMarket (contract, settleId);
@@ -1784,12 +1785,12 @@ export default class gate extends Exchange {
 
     async fetchOptionMarkets (params: Dict = {}): Promise<Market[]> {
         const result: List = [];
-        const underlyings = await this.fetchOptionUnderlyings ();
+        const underlyings: string[] = await this.fetchOptionUnderlyings ();
         for (let i = 0; i < underlyings.length; i++) {
             const underlying = this.safeString (underlyings, i, '');
             const query: Dict = this.extend ({}, params);
             query['underlying'] = underlying;
-            const response = await this.publicOptionsGetContracts (query);
+            const response: List = await this.publicOptionsGetContracts (query);
             //
             //    [
             //        {
@@ -1918,7 +1919,7 @@ export default class gate extends Exchange {
     }
 
     async fetchOptionUnderlyings (): Promise<string[]> {
-        const underlyingsResponse = await this.publicOptionsGetUnderlyings ();
+        const underlyingsResponse: List = await this.publicOptionsGetUnderlyings ();
         //
         //    [
         //        {
@@ -2574,7 +2575,7 @@ export default class gate extends Exchange {
 
     parseTradingFees (response: Dict): TradingFees {
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
@@ -2640,7 +2641,7 @@ export default class gate extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const response = await this.privateWalletGetWithdrawStatus (params);
+        const response: List = await this.privateWalletGetWithdrawStatus (params);
         //
         //    {
         //        "currency": "MTN",
@@ -3019,7 +3020,7 @@ export default class gate extends Exchange {
         }
         const market = this.market (symbol);
         const [ request, query ] = this.prepareRequest (market, undefined, params);
-        let response: Dict;
+        let response: List;
         if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
             response = await this.publicSpotGetTickers (this.extend (request, query));
         } else if (this.safeBool (market, 'swap', false)) {
@@ -3037,7 +3038,7 @@ export default class gate extends Exchange {
         let ticker: NullableDict = undefined;
         if (this.safeBool (market, 'option', false)) {
             const optionMarketId = this.safeString (market, 'id');
-            for (let i = 0; i < (response as List).length; i++) {
+            for (let i = 0; i < response.length; i++) {
                 const entry = this.safeDict (response, i);
                 const entryName = this.safeString (entry, 'name');
                 if (entryName === optionMarketId) {
@@ -3660,7 +3661,7 @@ export default class gate extends Exchange {
         if (until !== undefined) {
             request['to'] = this.parseToInt (until / 1000);
         }
-        const response = await this.publicFuturesGetSettleFundingRate (this.extend (request, this.omit (paramsRequest, 'until')));
+        const response: List = await this.publicFuturesGetSettleFundingRate (this.extend (request, this.omit (paramsRequest, 'until')));
         //
         //     {
         //         "r": "0.00063521",
@@ -6891,8 +6892,9 @@ export default class gate extends Exchange {
         }
         let minNotional: number = 0;
         const tiers: object[] = [];
-        for (let i = 0; i < info.length; i++) {
-            const item = this.safeDict (info, i);
+        const rows: List = info;
+        for (let i = 0; i < rows.length; i++) {
+            const item = this.safeDict (rows, i);
             const maxNotional = this.safeNumber (item, 'risk_limit');
             tiers.push ({
                 'tier': this.sum (i, 1),
@@ -7234,7 +7236,7 @@ export default class gate extends Exchange {
     override sign (path: string, api: string[] = [], method: string = 'GET', params: Dict = {}): Dict {
         const authentication = api[0]; // public, private
         const type = api[1]; // spot, margin, future, delivery
-        let query = this.omit (params, this.extractParams (path));
+        let query: Dict = this.omit (params, this.extractParams (path));
         let pathImploded: string = '';
         let bodyJson: Str = undefined;
         let signedHeaders: NullableDict = undefined;
@@ -8041,7 +8043,7 @@ export default class gate extends Exchange {
         if (marketType !== 'option') {
             throw new NotSupported (this.id + ' fetchUnderlyingAssets() supports option markets only');
         }
-        const response = await this.publicOptionsGetUnderlyings (paramsMarketType);
+        const response: List = await this.publicOptionsGetUnderlyings (paramsMarketType);
         //
         //    [
         //        {
@@ -8292,7 +8294,7 @@ export default class gate extends Exchange {
         const request: Dict = {
             'underlying': this.safeString (market['info'], 'underlying'),
         };
-        const response = await this.publicOptionsGetTickers (this.extend (request, params));
+        const response: List = await this.publicOptionsGetTickers (this.extend (request, params));
         //
         //     [
         //         {

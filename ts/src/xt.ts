@@ -4677,7 +4677,7 @@ export default class xt extends Exchange {
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
-    override parseLeverageTiers (response: any, symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
+    override parseLeverageTiers (response: List, symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
         //
         //     {
         //         "symbol": "rad_usdt",
@@ -5112,7 +5112,7 @@ export default class xt extends Exchange {
         //
         const fee = this.safeDict (response, 'result', {});
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);

@@ -4215,7 +4215,7 @@ export default class binance extends Exchange {
             type = 'inverse';
             response = await this.dapiPrivateGetAccount (this.extend (request, query));
         } else if (marginMode === 'isolated') {
-            const paramSymbols = this.safeStringList (paramsSubType, [ 'symbols' ]);
+            const paramSymbols: Strings = this.safeStringList (paramsSubType, [ 'symbols' ]);
             query = this.omit (query, 'symbols');
             if (paramSymbols !== undefined) {
                 let symbols: string = '';
@@ -10001,7 +10001,7 @@ export default class binance extends Exchange {
         //
         const id = this.safeString2 (transaction, 'id', 'orderNo');
         const address = this.safeString (transaction, 'address');
-        let tag = this.safeString (transaction, 'addressTag'); // set but unused
+        let tag: Str = this.safeString (transaction, 'addressTag'); // set but unused
         if (tag !== undefined) {
             if (tag.length < 1) {
                 tag = undefined;
@@ -13489,8 +13489,9 @@ export default class binance extends Exchange {
                 query = this.urlencode (extendedParams);
             }
             let signature: Str = undefined;
-            if (this.secret.indexOf ('PRIVATE KEY') > -1) {
-                if (this.secret.length > 120) {
+            const secret: string = this.secret;
+            if (secret.indexOf ('PRIVATE KEY') > -1) {
+                if (secret.length > 120) {
                     signature = this.encodeURIComponent (rsa (query, this.secret, sha256));
                 } else {
                     signature = this.encodeURIComponent (eddsa (this.encode (query), this.secret, ed25519));
@@ -13645,9 +13646,10 @@ export default class binance extends Exchange {
         }
         if (Array.isArray (responseParsed)) {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            const arrayLength = responseParsed.length;
+            const errors: List = responseParsed;
+            const arrayLength = errors.length;
             if (arrayLength === 1) { // when there's a single error we can throw, otherwise we have a partial success
-                const element = this.safeDict (responseParsed, 0);
+                const element = this.safeDict (errors, 0);
                 const errorCode = this.safeString (element, 'code');
                 if (errorCode !== undefined) {
                     this.throwExactlyMatchedException (this.getExceptionsByUrl (url, 'exact'), errorCode, this.id + ' ' + body);
@@ -14540,7 +14542,7 @@ export default class binance extends Exchange {
         if (this.safeBool (market, 'option', false)) {
             const optionResponse = await this.eapiPublicGetOpenInterest (this.extend (request, params));
             const symbolValue: string = this.safeString (market, 'symbol', '');
-            const result = this.parseOpenInterestsHistory (optionResponse, market);
+            const result: OpenInterest[] = this.parseOpenInterestsHistory (optionResponse, market);
             for (let i = 0; i < result.length; i++) {
                 const item = this.safeDict (result, i);
                 if (this.safeString (item, 'symbol') === symbolValue) {
@@ -14989,7 +14991,7 @@ export default class binance extends Exchange {
 
     override async fetchTradingLimits (symbols: Strings = undefined, params: Dict = {}): Promise<Dict> {
         // this method should not be called directly, use loadTradingLimits () instead
-        const markets = await this.fetchMarkets ();
+        const markets: Market[] = await this.fetchMarkets ();
         const tradingLimits: Dict = {};
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeValue (markets, i);

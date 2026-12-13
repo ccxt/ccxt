@@ -1244,8 +1244,9 @@ export default class weex extends Exchange {
             response = [ response ];
         }
         const results: Dict[] = [];
-        for (let i = 0; i < response.length; i++) {
-            const rawTicker = this.safeDict (response, i, {});
+        const tickers: List = response;
+        for (let i = 0; i < tickers.length; i++) {
+            const rawTicker = this.safeDict (tickers, i, {});
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             const marketId = this.safeString (rawTicker, 'symbol');
             const tickerMarket = this.safeMarket (marketId, undefined, undefined, marketType);

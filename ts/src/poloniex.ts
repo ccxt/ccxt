@@ -2680,8 +2680,9 @@ export default class poloniex extends Exchange {
         };
         // for spot
         if (Array.isArray (response)) {
-            for (let i = 0; i < response.length; i++) {
-                const account = this.safeDict (response, i, {});
+            const accounts: List = response;
+            for (let i = 0; i < accounts.length; i++) {
+                const account = this.safeDict (accounts, i, {});
                 const balances = this.safeList (account, 'balances', []);
                 for (let j = 0; j < balances.length; j++) {
                     const balance = this.safeDict (balances, j);
@@ -2813,7 +2814,7 @@ export default class poloniex extends Exchange {
         //     }
         //
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             result[symbol] = {
@@ -3087,7 +3088,7 @@ export default class poloniex extends Exchange {
         const paramsValue = this.safeDict (prepared, 'query');
         const currency = this.currency (code);
         const networkEntry = this.safeDict (prepared, 'networkEntry');
-        const response = await this.privateGetWalletsAddresses (this.extend (request, paramsValue));
+        const response: Dict = await this.privateGetWalletsAddresses (this.extend (request, paramsValue));
         //
         //     {
         //         "USDTTRON" : "Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp"

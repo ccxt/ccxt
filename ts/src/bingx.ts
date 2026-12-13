@@ -6,7 +6,7 @@ import Exchange from './abstract/bingx.js';
 import { AuthenticationError, PermissionDenied, AccountSuspended, ExchangeError, InsufficientFunds, BadRequest, OrderNotFound, DDoSProtection, BadSymbol, ArgumentsRequired, NotSupported, OperationFailed, InvalidOrder, DuplicateOrderId } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ LeverageTier, TransferEntry, Int, OrderSide, OHLCV, FundingRateHistory, Order, OrderType, OrderRequest, Str, Trade, Balances, Transaction, Ticker, OrderBook, Tickers, Market, Strings, Currency, CurrencyInterface, Position, Dict, NullableDict, Leverage, MarginMode, Num, List, MarginModification, Currencies, int, TradingFeeInterface, FundingRate, FundingRates, DepositAddress, FundingHistory, DepositWithdrawFees, PositionModeInfo, Endpoint, DepositAddresses } from './base/types.js';
+import type{ LeverageTier, TransferEntry, Int, OrderSide, OHLCV, FundingRateHistory, Order, OrderType, OrderRequest, Str, Trade, Balances, Transaction, Ticker, OrderBook, Tickers, Market, Strings, Currency, CurrencyInterface, Position, Dict, NullableDict, Leverage, MarginMode, Num, List, MarginModification, Currencies, int, TradingFeeInterface, FundingRate, FundingRates, DepositAddress, FundingHistory, DepositWithdrawFees, PositionModeInfo, Endpoint, DepositAddresses, Dictionary } from './base/types.js';
 import type { Bool, Liquidation, OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
@@ -2765,11 +2765,11 @@ export default class bingx extends Exchange {
         //     }
         //
         const result: Dict = { 'info': response };
-        const contractBalances = this.safeList (response, 'data') as List;
+        const contractBalances = this.safeList (response, 'data', []);
         const firstContractBalances = this.safeDict (contractBalances, 0);
         const isContract = firstContractBalances !== undefined;
         const spotData = this.safeDict (response, 'data', {});
-        const spotBalances = this.safeList2 (spotData, 'balances', 'assets', []) as List;
+        const spotBalances = this.safeList2 (spotData, 'balances', 'assets', []);
         if (isContract) {
             for (let i = 0; i < contractBalances.length; i++) {
                 const balance = this.safeDict (contractBalances, i);
@@ -4115,7 +4115,7 @@ export default class bingx extends Exchange {
         const marketResolved: Market = this.safeMarket (marketIdOrUndefined, market, undefined, marketType);
         const side = this.safeStringLower2 (orderData, 'side', 'S');
         let timestamp = this.safeIntegerN (orderData, [ 'time', 'transactTime', 'E', 'createdTime' ]);
-        const transactTime = this.safeString (orderData, 'transactTime', '') as string;
+        const transactTime = this.safeString (orderData, 'transactTime', '');
         if (transactTime.length === 10) {
             // spot conditional orders are created with transactTime in seconds
             timestamp = this.safeTimestamp (orderData, 'transactTime');
@@ -5668,7 +5668,7 @@ export default class bingx extends Exchange {
     override async fetchDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
         const network = this.safeString (params, 'network');
         const paramsOmitted: Dict = this.omit (params, [ 'network' ]);
-        const addressStructures = await this.fetchDepositAddressesByNetwork (code, paramsOmitted);
+        const addressStructures: Dictionary<DepositAddress> = await this.fetchDepositAddressesByNetwork (code, paramsOmitted);
         if (network !== undefined) {
             return this.safeDict (addressStructures, network) as DepositAddress;
         } else {
@@ -6457,7 +6457,7 @@ export default class bingx extends Exchange {
         //
         // currencie structure
         //
-        const networks = this.safeDict (fee, 'networks', {}) as Dict;
+        const networks = this.safeDict (fee, 'networks', {});
         const networkCodes = Object.keys (networks);
         const networksLength = networkCodes.length;
         const result: Dict = {
@@ -6506,7 +6506,7 @@ export default class bingx extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const response = await this.fetchCurrencies (params);
+        const response: Dictionary<CurrencyInterface> = await this.fetchCurrencies (params);
         const depositWithdrawFees: Dict = {};
         const responseCodes = Object.keys (response);
         for (let i = 0; i < responseCodes.length; i++) {
@@ -6582,8 +6582,8 @@ export default class bingx extends Exchange {
         const rawKeysLength = rawKeys.length;
         for (let i = 0; i < rawKeysLength; i++) {
             const key = rawKeys[i];
-            const value = sortedParams[key];
-            if (Array.isArray (value)) {
+            const value = this.safeList (sortedParams, key);
+            if (value !== undefined) {
                 let arrStr = '[';
                 for (let j = 0; j < value.length; j++) {
                     const elementStr: string = this.safeString (value, j, '');
@@ -7274,13 +7274,13 @@ export default class bingx extends Exchange {
         let result: string = '';
         for (let i = 0; i < rawKeysLength; i++) {
             const key = rawKeys[i];
-            const value = sortedParams[key];
+            const value = this.safeList (sortedParams, key);
             let pair: string = this.safeString (sortedParams, key, '');
             const flag = this.safeBool (sortedParams, key);
             if (flag !== undefined) {
                 pair = flag ? 'true' : 'false';
             }
-            if (Array.isArray (value)) {
+            if (value !== undefined) {
                 let arrStr: string = '';
                 for (let j = 0; j < value.length; j++) {
                     const arrayElement = value[j];
@@ -7351,7 +7351,7 @@ export default class bingx extends Exchange {
         return this.parseMarketLeverageTiers (data, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         //
         //     [
         //         {

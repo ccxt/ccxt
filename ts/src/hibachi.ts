@@ -817,7 +817,7 @@ export default class hibachi extends Exchange {
         const makerFeeRate = this.safeNumber (response, 'tradeMakerFeeRate');
         const takerFeeRate = this.safeNumber (response, 'tradeTakerFeeRate');
         const result: Dict = {};
-        const symbols = this.symbols;
+        const symbols: string[] = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             result[symbol] = {

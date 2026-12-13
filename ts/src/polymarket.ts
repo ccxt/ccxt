@@ -1240,8 +1240,9 @@ export default class polymarket extends Exchange {
         }
         const fallback = this.safeDict (schedule, 0, {});
         const result: Dict = {};
-        for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.safeString (this.symbols, i, '');
+        const symbols: string[] = this.symbols;
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = this.safeString (symbols, i, '');
             const market = this.market (symbol);
             const category = this.safeString (market['info'], 'category');
             const entry = this.safeDict (byCategory, category, fallback);
@@ -1428,7 +1429,7 @@ export default class polymarket extends Exchange {
             'args': entries,
         };
         const signed = await this.signPerpsOp (signable, bodyOp, params);
-        const response = await this.tradePostTradeOrders (signed);
+        const response: List = await this.tradePostTradeOrders (signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "coid": "aabbccdd..." }
@@ -1496,7 +1497,7 @@ export default class polymarket extends Exchange {
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderIds', 'clientOrderId' ]);
         let signable: NullableList = undefined;
         let bodyOp: NullableDict = undefined;
-        let response = undefined;
+        let response: List;
         if (clientOrderIds !== undefined) {
             signable = [ 'cancelOrdersCOID', clientOrderIds ];
             bodyOp = {
@@ -2027,7 +2028,7 @@ export default class polymarket extends Exchange {
         const request: Dict = {
             'order_id': id,
         };
-        const response = await this.privateGetAccountOrders (this.extend (request, params));
+        const response: List = await this.privateGetAccountOrders (this.extend (request, params));
         // select the requested row explicitly in case the documented
         // order_id filter is ever ignored the way the tickers one is
         for (let i = 0; i < response.length; i++) {
@@ -2415,7 +2416,7 @@ export default class polymarket extends Exchange {
         const request: Dict = {
             'instrument_id': market['id'],
         };
-        const response = await this.privateGetAccountConfig (this.extend (request, params));
+        const response: List = await this.privateGetAccountConfig (this.extend (request, params));
         //
         //     [ { "instrument_id": 1, "leverage": 10, "cross": true } ]
         //

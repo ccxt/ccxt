@@ -1869,7 +1869,7 @@ export default class hashkey extends Exchange {
         const result: Dict = {
             'info': balance,
         };
-        const balances = this.safeList (balance, 'balances', []) as List;
+        const balances = this.safeList (balance, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
             const balanceEntry = this.safeDict (balances, i);
             const currencyId = this.safeString (balanceEntry, 'asset');
@@ -2979,7 +2979,7 @@ export default class hashkey extends Exchange {
             const marketTypeValue = this.safeString (market, 'type', '');
             throw new NotSupported (this.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets');
         }
-        const result = this.safeList (response, 'result', []) as List;
+        const result = this.safeList (response, 'result', []);
         const responseOrders: List = [];
         for (let i = 0; i < result.length; i++) {
             const responseEntry = this.safeDict (result, i, {});
@@ -4510,7 +4510,7 @@ export default class hashkey extends Exchange {
         //         "updateTimestamp": "1722320137809"
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const fee = this.safeDict (data, i, {});
@@ -4623,7 +4623,7 @@ export default class hashkey extends Exchange {
         let responseCodeString = this.safeString (response, 'code');
         const responseCodeInteger = this.safeInteger (response, 'code'); // some codes in response are returned as '0000' others as 0
         if (responseCodeInteger === 0) {
-            const result = this.safeList (response, 'result', []) as List; // for batch methods
+            const result = this.safeList (response, 'result', []); // for batch methods
             for (let i = 0; i < result.length; i++) {
                 const entry = this.safeDict (result, i);
                 const entryCodeInteger = this.safeInteger (entry, 'code');

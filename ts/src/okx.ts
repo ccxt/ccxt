@@ -1638,7 +1638,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const dataLength = data.length;
         const status = (dataLength === 0) ? 'ok' : 'maintenance';
         const update: Status = {
@@ -1775,7 +1775,7 @@ export default class okx extends Exchange {
         if (this.safeBool (this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference ();
         }
-        let types = [ 'spot', 'future', 'swap', 'option' ];
+        let types: string[] = [ 'spot', 'future', 'swap', 'option' ];
         const fetchMarketsOption = this.safeDict (this.options, 'fetchMarkets');
         if (fetchMarketsOption !== undefined) {
             types = this.safeList (fetchMarketsOption, 'types', types);
@@ -1787,7 +1787,7 @@ export default class okx extends Exchange {
         for (let i = 0; i < types.length; i++) {
             promises.push (this.fetchMarketsByType (this.safeString (types, i, ''), params));
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         for (let i = 0; i < responses.length; i++) {
             result = this.arrayConcat (result, responses[i]);
         }
@@ -1987,13 +1987,13 @@ export default class okx extends Exchange {
             'instType': this.convertToInstrumentType (type),
         };
         if (type === 'option') {
-            const optionsUnderlying = this.safeList (this.options, 'defaultUnderlying', [ 'BTC-USD', 'ETH-USD' ]) as List;
+            const optionsUnderlying = this.safeList (this.options, 'defaultUnderlying', [ 'BTC-USD', 'ETH-USD' ]);
             const promises: List = [];
             for (let i = 0; i < optionsUnderlying.length; i++) {
                 request['uly'] = this.safeString (optionsUnderlying, i);
                 promises.push (this.publicGetPublicInstruments (this.extend (request, params)));
             }
-            const promisesResult = await Promise.all (promises);
+            const promisesResult: List = await Promise.all (promises);
             let markets: List = [];
             for (let i = 0; i < promisesResult.length; i++) {
                 const res = this.safeDict (promisesResult, i, {});
@@ -2127,7 +2127,7 @@ export default class okx extends Exchange {
         const result: Dict = {};
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const chains = dataByCurrencyId[key];
+            const chains: Dict[] = dataByCurrencyId[key];
             const firstChain = this.safeDict (chains, 0, {});
             const currencyId = this.safeString (firstChain, 'ccy');
             const code = this.safeCurrencyCode (currencyId);
@@ -2926,7 +2926,7 @@ export default class okx extends Exchange {
         const data = this.safeList (response, 'data', []);
         const first = this.safeDict (data, 0, {});
         const timestamp = this.safeInteger (first, 'uTime');
-        const details = this.safeList (first, 'details', []) as List;
+        const details = this.safeList (first, 'details', []);
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict (details, i);
             const currencyId = this.safeString (balance, 'ccy');
@@ -2953,7 +2953,7 @@ export default class okx extends Exchange {
 
     parseFundingBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict (data, i);
             const currencyId = this.safeString (balance, 'ccy');
@@ -3407,7 +3407,7 @@ export default class okx extends Exchange {
             request['callbackSpread'] = trailingPrice;
             request['ordType'] = 'move_order_stop';
         } else if (hasStopLoss || hasTakeProfit) {
-            let attachAlgoOrd = {};
+            let attachAlgoOrd: Dict = {};
             if (hasStopLoss) {
                 const stopLossTriggerPrice = this.safeStringN (stopLoss, [ 'triggerPrice', 'stopPrice', 'slTriggerPx' ]);
                 if (stopLossTriggerPrice === undefined) {
@@ -4013,8 +4013,8 @@ export default class okx extends Exchange {
         const options = this.safeDict (this.options, 'cancelOrders', {});
         const defaultMethod = this.safeString (options, 'method', 'privatePostTradeCancelBatchOrders');
         let method = this.safeString (params, 'method', defaultMethod);
-        const clientOrderIds = this.parseIds (this.safeValue2 (params, 'clOrdId', 'clientOrderId'));
-        const algoIds = this.parseIds (this.safeValue (params, 'algoId'));
+        const clientOrderIds: Strings = this.parseIds (this.safeValue2 (params, 'clOrdId', 'clientOrderId'));
+        const algoIds: Strings = this.parseIds (this.safeValue (params, 'algoId'));
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const trailing = this.safeBool (params, 'trailing', false);
         const isTrigger = (trigger === true);
@@ -4022,7 +4022,7 @@ export default class okx extends Exchange {
             method = 'privatePostTradeCancelAlgos';
         }
         if (clientOrderIds === undefined) {
-            const orderIds = this.parseIds (ids);
+            const orderIds: Strings = this.parseIds (ids);
             if (algoIds !== undefined) {
                 for (let i = 0; i < algoIds.length; i++) {
                     request.push ({
@@ -4489,7 +4489,7 @@ export default class okx extends Exchange {
                 'currency': feeCurrencyCode,
             };
         }
-        let clientOrderId = this.safeString (order, 'clOrdId');
+        let clientOrderId: Str = this.safeString (order, 'clOrdId');
         if ((clientOrderId !== undefined) && (clientOrderId.length < 1)) {
             clientOrderId = undefined; // fix empty clientOrderId string
         }
@@ -6227,7 +6227,7 @@ export default class okx extends Exchange {
         //        "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         let marketId: Str = undefined;
         let rowMarginMode: Str = undefined;
         let longLeverage: Int = undefined;
@@ -6443,7 +6443,7 @@ export default class okx extends Exchange {
         //         ]
         //     }
         //
-        const positions = this.safeList (response, 'data', []) as List;
+        const positions = this.safeList (response, 'data', []);
         const result: List = [];
         for (let i = 0; i < positions.length; i++) {
             const parsedPosition = this.parsePosition (this.safeDict (positions, i, {}));
@@ -7430,7 +7430,7 @@ export default class okx extends Exchange {
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */
     override async fetchPositionMode (symbol: Str = undefined, params: Dict = {}): Promise<PositionModeInfo> {
-        const accounts = await this.fetchAccounts ();
+        const accounts: Account[] = await this.fetchAccounts ();
         const length = accounts.length;
         let selectedAccount: NullableDict = undefined;
         if (length > 1) {
@@ -7570,7 +7570,7 @@ export default class okx extends Exchange {
         //        ],
         //    }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         // code-keyed dict (CrossBorrowRates); base fetchCrossBorrowRate looks up by code
         const rates: CrossBorrowRates = {};
         for (let i = 0; i < data.length; i++) {
@@ -7969,7 +7969,7 @@ export default class okx extends Exchange {
         return this.parseMarketLeverageTiers (data, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         /**
          * @ignore
          * @method
@@ -8378,7 +8378,7 @@ export default class okx extends Exchange {
             //        "msg": ""
             //    }
             //
-            const instrumentData = this.safeList (response, 'data', []) as List;
+            const instrumentData = this.safeList (response, 'data', []);
             const instrumentInterests: OpenInterest[] = [];
             for (let i = 0; i < instrumentData.length; i++) {
                 instrumentInterests.push (this.parseOpenInterestRow (this.safeList (instrumentData, i, []), market));
@@ -8412,7 +8412,7 @@ export default class okx extends Exchange {
         //        "msg": ''
         //    }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const interests: OpenInterest[] = [];
         for (let i = 0; i < data.length; i++) {
             interests.push (this.parseOpenInterestRow (this.safeList (data, i, []), undefined));
@@ -8655,8 +8655,9 @@ export default class okx extends Exchange {
         const depositWithdrawFees: Dict = {};
         const codesValue: Strings = this.marketCodes (codes);
         if (Array.isArray (response)) {
-            for (let i = 0; i < response.length; i++) {
-                const feeInfo: Dict = this.extend ({}, this.safeDict (response, i));
+            const fees: List = response;
+            for (let i = 0; i < fees.length; i++) {
+                const feeInfo: Dict = this.extend ({}, this.safeDict (fees, i));
                 const currencyId = this.safeString (feeInfo, 'ccy');
                 const code = this.safeCurrencyCode (currencyId);
                 if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {
@@ -8874,7 +8875,7 @@ export default class okx extends Exchange {
         for (let i = 0; i < settlements.length; i++) {
             const entry = this.safeDict (settlements, i);
             const timestamp = this.safeInteger (entry, 'ts');
-            const details = this.safeList (entry, 'details', []) as List;
+            const details = this.safeList (entry, 'details', []);
             for (let j = 0; j < details.length; j++) {
                 const settlement = this.parseSettlement (this.extend ({}, details[j]), market);
                 result.push (this.extend (settlement, {
@@ -9717,7 +9718,7 @@ export default class okx extends Exchange {
         const codeError = this.safeString (response, 'code');
         if ((codeError !== '0') && (codeError !== '2')) { // 2 means that bulk operation partially succeeded
             const feedback = this.id + ' ' + body;
-            const data = this.safeList (response, 'data', []) as List;
+            const data = this.safeList (response, 'data', []);
             for (let i = 0; i < data.length; i++) {
                 const error = this.safeDict (data, i);
                 const errorCode = this.safeString (error, 'sCode');
@@ -9959,7 +9960,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (response, 'data', []);
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeList (data, i);
