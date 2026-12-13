@@ -108,11 +108,12 @@ class BaseContext extends JavaPrintContext {
         if (method === 'cleanCache' && name === 'client' && init?.kind === 'arrGet') return 'Client';
         // The sandbox entry is a boolean, filtered only after the lookup.
         if (method === 'featuresMapper' && name === 'featureBlock') return 'Object';
+        // Only the increment branch interprets an opaque cursor as a number.
+        if (method === 'fetchPaginatedCallCursor' && name === 'cursorValue') return 'Object';
         // Request bodies passed through option extraction can be lists as well as dictionaries.
         if (method === 'fetch2' && (name === 'requestParams' || slot === 1)) return 'Object';
-        if (method === 'handleParamString' && name === 'paramsOmitted') return 'Object';
-        if (method === 'handleOptionAndParams' && (slot === 1 || name === 'paramsOmitted')) return 'Object';
-        if (method === 'handleOptionIntegerAndParams' && slot === 1) return 'Object';
+        if (method?.startsWith('handleParam') && name === 'paramsOmitted') return 'Object';
+        if (method?.startsWith('handleOption') && method.includes('AndParams') && (slot === 1 || name === 'paramsOmitted')) return 'Object';
         return undefined;
     };
 
@@ -203,7 +204,37 @@ class BaseContext extends JavaPrintContext {
     };
 }
 
-// Java's legacy proxy field is a String, never a function.
+// The state owner must perform the read, increment and write as a single operation.
+function nonceStatements(body: IRStmt[]): IRStmt[] {
+    const [floor, lock, read, result, write, unlock, ret] = body;
+    const isCall = (s: IRStmt, name: string) => s.kind === 'exprStmt' && s.expr.kind === 'methodCall'
+        && s.expr.receiver.kind === 'thisRef' && s.expr.method === name;
+    if (body.length !== 7 || floor.kind !== 'varDecl' || !isCall(lock, 'lockLastNonce') || !isCall(unlock, 'unlockLastNonce')
+        || read.kind !== 'varDecl' || read.init?.kind !== 'methodCall' || read.init.method !== 'safeInteger'
+        || result.kind !== 'varDecl' || result.init?.kind !== 'ternary' || result.init.elseExpr.kind !== 'numAdd'
+        || write.kind !== 'exprStmt' || write.expr.kind !== 'dictSet' || write.expr.key.kind !== 'strLit'
+        || ret.kind !== 'returnStmt' || ret.value?.kind !== 'varRef' || ret.value.name !== result.name) {
+        throw new Error('Unrecognized incrementingNonce counter update');
+    }
+    const { thenExpr, elseExpr } = result.init;
+    const [target, key, initial] = read.init.args;
+    const cond = result.init.cond.kind === 'paren' ? result.init.cond.expr : result.init.cond;
+    const isRef = (e: IRExpr, name: string) => e.kind === 'varRef' && e.name === name;
+    const isOptions = (e: IRExpr) => e.kind === 'propGet' && e.target.kind === 'thisRef' && e.prop === 'options';
+    if (!isOptions(target) || !isOptions(write.expr.target) || key.kind !== 'strLit' || key.value !== write.expr.key.value
+        || initial.kind !== 'intLit' || initial.value !== 0 || !isRef(write.expr.value, result.name)
+        || cond.kind !== 'compare' || cond.op !== 'gt' || !isRef(cond.left, floor.name) || !isRef(cond.right, read.name)
+        || !isRef(thenExpr, floor.name) || !isRef(elseExpr.left, read.name) || elseExpr.right.kind !== 'intLit') {
+        throw new Error('Expected the options counter to advance by a fixed step or use the nonce floor');
+    }
+    const counter: IRExpr = {
+        kind: 'methodCall', receiver: read.init.receiver, method: 'nextCounterAbove', snakeMethod: 'next_counter_above',
+        isImplicitApi: false, args: [write.expr.key, elseExpr.right, thenExpr], type: { kind: 'int' },
+    };
+    return [floor, { ...ret, value: counter }];
+}
+
+// Java's proxy field is a String, never a function.
 function proxyStatements(body: IRStmt[]): IRStmt[] {
     return body.flatMap((stmt): IRStmt[] => {
         if (stmt.kind !== 'ifStmt') return [stmt];
@@ -250,7 +281,8 @@ export class JavaBasePrinter {
                 const param = paramNames[i];
                 lines.push(`${body}if (${param} == null) { ${param} = ${coerceExpr(ctx, def, paramTypes[i])}; }`);
             }
-            const statements = name === 'checkProxyUrlSettings' ? proxyStatements(m.body) : m.body;
+            const statements = name === 'checkProxyUrlSettings' ? proxyStatements(m.body)
+                : name === 'incrementingNonce' ? nonceStatements(m.body) : m.body;
             lines.push(...printStmtList(ctx, statements, 2));
             if (coreReturnType !== 'void' && !definitelyExits(m.body)) lines.push(`${body}return null;`);
         }

@@ -1299,7 +1299,7 @@ class NewTranspiler {
         if (cls.name === 'BaseExchange') imports.add('io.github.ccxt.types.AllGreeks');
         const withImports = ensureJavaImports(`${header}\n\n${shortened.source}\n}\n`, [...imports]);
         assertNoForbiddenHelpers(withImports, 'java', JAVA_FORBIDDEN_HELPERS, filename);
-        log.magenta('→', (filename as any).yellow);
+        log.magenta('→', filename);
         fs.writeFileSync(filename, withImports);
     }
     transpilePredictionBaseMethods(predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
