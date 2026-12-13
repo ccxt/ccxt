@@ -4261,7 +4261,7 @@ export default class aster extends Exchange {
 
     signHash (hash: string, privateKey: string): string {
         this.checkRequiredCredentials ();
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         const r = this.safeString (signature, 'r', '');
         const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));

@@ -3,7 +3,7 @@
 
 import bullishRest from '../bullish.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, List, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int } from '../base/types.js';
+import type { Balances, Dict, Dictionary, Int, List, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ExchangeError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -100,7 +100,7 @@ export default class bullish extends bullishRest {
             'params': request,
             'id': id,
         };
-        const wsUrl = this.safeString (this.urls['api']['ws'], 'public');
+        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
         }
@@ -121,7 +121,7 @@ export default class bullish extends bullishRest {
      * @returns {any} status of the unwatch request
      */
     async unsubscribePublic (url: string, topic: string, messageHash: string, symbol: string, request: Dict = {}, params: Dict = {}): Promise<any> {
-        const wsUrl = this.safeString (this.urls['api']['ws'], 'public');
+        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' unsubscribePublic() has no public websocket url');
         }
@@ -171,7 +171,8 @@ export default class bullish extends bullishRest {
     }
 
     async watchPrivate (messageHash: string, subscribeHash: string, request = {}, params = {}): Promise<any> {
-        const url = this.urls['api']['ws']['private'];
+        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
+        const url = wsUrls['private'];
         const token = await this.handleToken ();
         const cookies: Dict = {
             'JWT_COOKIE': token,
@@ -204,7 +205,8 @@ export default class bullish extends bullishRest {
      * @returns {any} status of the unwatch request
      */
     async unsubscribePrivate (topic: string, subscribeHash: string, request: Dict = {}, params: Dict = {}): Promise<any> {
-        const url = this.urls['api']['ws']['private'];
+        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
+        const url = wsUrls['private'];
         const token = await this.handleToken ();
         const cookies: Dict = {
             'JWT_COOKIE': token,
@@ -332,12 +334,13 @@ export default class bullish extends bullishRest {
         const market = this.market (symbol);
         const rawTrades = this.safeList (data, 'trades', []);
         const trades = this.parseTrades (rawTrades, market);
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            const tradesArrayCache = new ArrayCache (limit);
-            this.trades[symbol] = tradesArrayCache;
+            tradesBySymbol[symbol] = new ArrayCache (limit);
+            this.trades = tradesBySymbol;
         }
-        const tradesArray = this.trades[symbol];
+        const tradesArray: ArrayCache = tradesBySymbol[symbol];
         const tradesList = this.toArray (trades);
         for (let i = 0; i < tradesList.length; i++) {
             tradesArray.append (tradesList[i]);
@@ -362,7 +365,7 @@ export default class bullish extends bullishRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
-        const wsUrl = this.safeString (this.urls['api']['ws'], 'public');
+        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTicker() has no public websocket url');
         }
@@ -427,7 +430,7 @@ export default class bullish extends bullishRest {
         }
         this.tickers[symbol] = parsed;
         const messageHash = 'ticker::' + symbol;
-        client.resolve (this.tickers[symbol], messageHash);
+        client.resolve (parsed, messageHash);
     }
 
     /**
@@ -508,10 +511,12 @@ export default class bullish extends bullishRest {
         const symbol = this.safeSymbol (marketId);
         const messageHash = 'orderbook::' + symbol;
         const timestamp = this.safeInteger (data, 'timestamp');
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ();
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook ();
+            this.orderbooks = orderbooks;
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: WsOrderBook = orderbooks[symbol];
         const bids = this.separateBidsOrAsks (this.safeList (data, 'bids', []));
         const asks = this.separateBidsOrAsks (this.safeList (data, 'asks', []));
         const snapshot: Dict = {
@@ -919,8 +924,9 @@ export default class bullish extends bullishRest {
         }
         const messageHash = 'balance';
         const tradingAccountIdHash = '::' + tradingAccountId;
-        client.resolve (this.balance[tradingAccountId], messageHash);
-        client.resolve (this.balance[tradingAccountId], messageHash + tradingAccountIdHash);
+        const accountBalance = this.safeDict (this.balance, tradingAccountId);
+        client.resolve (accountBalance, messageHash);
+        client.resolve (accountBalance, messageHash + tradingAccountIdHash);
     }
 
     /**

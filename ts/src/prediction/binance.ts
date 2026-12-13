@@ -1709,7 +1709,7 @@ export default class binance extends Exchange {
      */
     override async createOrder (outcome: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         // markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
         // is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
         const marketSymbol = this.safeString (outcomeObj, 'market') as string;

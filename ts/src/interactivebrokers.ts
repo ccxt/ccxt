@@ -1467,7 +1467,7 @@ export default class interactivebrokers extends Exchange {
         const fxResults: List = await Promise.all (promises);
         for (let i = 0; i < fxResults.length; i++) {
             const pairsResponse = fxResults[i];
-            const fxCurrency = forexCurrencies[i];
+            const fxCurrency = this.safeString (forexCurrencies, i);
             const pairs = this.safeList (pairsResponse, fxCurrency, []);
             for (let j = 0; j < pairs.length; j++) {
                 const pair = this.safeDict (pairs, j, {});
