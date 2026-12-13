@@ -1140,7 +1140,17 @@ export default class gate extends gateRest {
         //     }]
         // }
         //
-        const result = this.safeList (message, 'result', [ this.safeDict (message, 'result') ]);
+        const rows = this.safeList (message, 'result');
+        let result: Dict[] = [];
+        if (rows !== undefined) {
+            result = rows;
+        } else {
+            const row = this.safeDict (message, 'result');
+            if (row === undefined) {
+                return;
+            }
+            result = [ row ];
+        }
         const parsedTrades = this.parseTrades (result);
         for (let i = 0; i < parsedTrades.length; i++) {
             const trade = parsedTrades[i];
@@ -1280,7 +1290,17 @@ export default class gate extends gateRest {
         if (rawMarketType === 'spot') {
             marketType = 'spot';
         }
-        const result: Dict[] = this.safeList (message, 'result', [ this.safeDict (message, 'result') ]);
+        const rows = this.safeList (message, 'result');
+        let result: Dict[] = [];
+        if (rows !== undefined) {
+            result = rows;
+        } else {
+            const row = this.safeDict (message, 'result');
+            if (row === undefined) {
+                return;
+            }
+            result = [ row ];
+        }
         const marketIds: Dict = {};
         for (let i = 0; i < result.length; i++) {
             const ohlcv = result[i];
