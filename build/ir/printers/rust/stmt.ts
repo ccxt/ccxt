@@ -59,7 +59,21 @@ export function printStmts(ctx: RustMethodContext, lines: string[], stmts: IRStm
         ctx.vars = new Map(outer);
         ctx.cacheRows = new Map(outerRows);
     }
-    for (const stmt of stmts) {
+    for (let i = 0; i < stmts.length; i++) {
+        const stmt = stmts[i];
+        const next = stmts[i + 1];
+        // `const col = result[key]; col.push(x)` must update the original
+        // dictionary's Arc, not a detached copy. Fold only single-use aliases.
+        if (ctx.base && stmt.kind === 'varDecl' && stmt.isConst && stmt.init?.kind === 'dictGet'
+            && stmt.init.target.kind === 'varRef' && ctx.vars.get(stmt.init.target.name) === 'Dict'
+            && (stmt.init.key.kind === 'varRef' || stmt.init.key.kind === 'strLit')
+            && next?.kind === 'exprStmt' && next.expr.kind === 'arrPush'
+            && next.expr.target.kind === 'varRef' && next.expr.target.name === stmt.name
+            && everyNode([next.expr.item, ...stmts.slice(i + 2)], n => n.kind !== 'varRef' || n.name !== stmt.name)) {
+            emitArrPush(ctx, lines, stmt.init, next.expr.item, level);
+            i++;
+            continue;
+        }
         printStmt(ctx, lines, stmt, level);
     }
     ctx.vars = outer;
