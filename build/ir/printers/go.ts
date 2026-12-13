@@ -7318,7 +7318,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                 const ir = emitExpr(ctx, stmt.init.init);
                 out.push(...ctx.drainPending(indent));
                 ctx.declareVar(stmt.init.name, ir.goType || 'int64');
-                const start = ctx.isPrediction && stmt.init.init.kind === 'intLit' ? `int64(${ir.code})` : ir.code;
+                const start = stmt.init.init.kind === 'intLit' ? `int64(${ir.code})` : ir.code;
                 initPart = `${gn} := ${start}`;
             } else {
                 const initLines = emitStmt(ctx, stmt.init, '');
