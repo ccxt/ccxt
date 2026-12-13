@@ -1087,9 +1087,9 @@ export default class sxbet extends Exchange {
      * @param {object} response the raw DELETE /orders-v3 response
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    parseSxbetCancelResponse (response: Dict): Dict[] {
+    parseSxbetCancelResponse (response: Dict): PredictionOrder[] {
         const data = this.safeDict (response, 'data', {});
-        const result: Dict[] = [];
+        const result: PredictionOrder[] = [];
         // by-id cancels report 'cancelled'; the /all and /event paths submit asynchronously and
         // report 'cancelledSubmitted' instead - treat both like cancelled
         const cancelled = this.safeList2 (data, 'cancelled', 'cancelledSubmitted', []);
@@ -1137,7 +1137,7 @@ export default class sxbet extends Exchange {
         this.checkRequiredCredentials ();
         const request: Dict = { 'orders': [ { 'orderId': id } ] };
         const response = await this.sxbetPrivateDeleteOrdersV3 (this.extend (request, params));
-        const orders: Dict[] = this.parseSxbetCancelResponse (response);
+        const orders: PredictionOrder[] = this.parseSxbetCancelResponse (response);
         const first = this.safeDict (orders, 0);
         return first as PredictionOrder;
     }
