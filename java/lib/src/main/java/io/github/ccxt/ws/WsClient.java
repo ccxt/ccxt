@@ -205,66 +205,33 @@ public class WsClient {
     // settles made while this thread runs a frame handler wait until the handler returns
     // (js resolves on a microtask): a waiter woken by the first of several hashes must not
     // re-watch and pick up a sibling future the same frame is about to settle
-    private final Object frameLock = new Object();
-    private final java.util.ArrayDeque<Runnable> deferredSettles = new java.util.ArrayDeque<>();
-    private boolean draining;
+    private static final ThreadLocal<java.util.ArrayList<Runnable>> deferredSettles = new ThreadLocal<>();
 
-    private void settle(Runnable r) {
-        if (Thread.holdsLock(frameLock)) {
-            deferredSettles.addLast(r);
+    private static void settle(Runnable r) {
+        var q = deferredSettles.get();
+        if (q != null) {
+            q.add(r);
         } else {
             r.run();
         }
     }
 
+    /** Runs the frame handler; futures it settles complete after it returns. */
     public void dispatchMessage(Object message) {
-        runFrame(() -> this.handleMessageCallback.accept(this, message));
-    }
-
-    /** Serialize snapshot commits with frames. Only the outermost call drains,
-     * in commit order, without holding the monitor across user continuations. */
-    public void runFrame(Runnable action) {
-        if (Thread.holdsLock(frameLock)) {
-            action.run();
+        if (deferredSettles.get() != null) {
+            this.handleMessageCallback.accept(this, message);
             return;
         }
-        boolean drain = false;
+        var q = new java.util.ArrayList<Runnable>();
+        deferredSettles.set(q);
         try {
-            synchronized (frameLock) {
-                try {
-                    action.run();
-                } finally {
-                    if (!draining && !deferredSettles.isEmpty()) {
-                        draining = true;
-                        drain = true;
-                    }
-                }
-            }
+            this.handleMessageCallback.accept(this, message);
         } finally {
-            if (drain) drainSettlements();
-        }
-    }
-
-    private void drainSettlements() {
-        Throwable failure = null;
-        while (true) {
-            Runnable next;
-            synchronized (frameLock) {
-                next = deferredSettles.pollFirst();
-                if (next == null) {
-                    draining = false;
-                    break;
-                }
-            }
-            try {
-                next.run();
-            } catch (RuntimeException | Error e) {
-                // A custom Future must not strand the other hashes on this client.
-                if (failure == null) failure = e;
+            deferredSettles.remove();
+            for (Runnable r : q) {
+                r.run();
             }
         }
-        if (failure instanceof RuntimeException e) throw e;
-        if (failure instanceof Error e) throw e;
     }
 
     public Future reusableFuture(String messageHash) {
@@ -291,8 +258,6 @@ public class WsClient {
         }
         if (f != null) {
             final Future done = f;
-            // Held books stay live. Readers take snapshots between frame commits.
-            if (content instanceof WsOrderBook book) book.bindFrameLock(frameLock);
             settle(() -> done.resolve(content));
         }
     }
@@ -762,7 +727,7 @@ public class WsClient {
             }
         }
         for (Future f : settled) {
-            settle(() -> f.reject(rejectionReason));
+            f.reject(rejectionReason);
         }
 
         messageExecutor.shutdown();
