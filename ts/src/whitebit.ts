@@ -1944,8 +1944,11 @@ export default class whitebit extends Exchange {
                     endTime = rangeEnd;
                 }
             }
-            if ((endTime !== undefined) && (this.parseToInt (this.sum (endTime, duration)) < this.seconds ())) {
-                request['end'] = endTime;
+            if (endTime !== undefined) {
+                const nextClose = this.parseToInt (this.sum (endTime, duration));
+                if (nextClose < this.seconds ()) {
+                    request['end'] = endTime;
+                }
             }
         }
         if ((since !== undefined) || (until !== undefined) || (limit !== undefined)) {

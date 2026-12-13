@@ -903,8 +903,11 @@ export default class paradex extends Exchange {
         const datetime = this.convertExpireDate (expiryDate);
         const timestamp = this.parse8601 (datetime);
         let active: Bool = undefined;
-        if ((timestamp !== undefined) && (this.parseToInt (this.sum (timestamp, 86400000)) <= this.milliseconds ())) {
-            active = false;
+        if (timestamp !== undefined) {
+            const nextDay = this.parseToInt (this.sum (timestamp, 86400000));
+            if (nextDay <= this.milliseconds ()) {
+                active = false;
+            }
         }
         const strikeInId = strike.replace ('.', '_');
         const idTail: string = '-' + strikeInId + '-' + optionType;
