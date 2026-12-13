@@ -80,6 +80,10 @@ export class JavaPrintContext {
     private anonClassDepth = 0;
     currentMethod: JavaMethodSpec | null = null;
     inAsyncCore = false;
+    baseExpr?: (expr: IRExpr) => string | undefined;
+    baseType?: (expr: IRExpr) => string | undefined;
+    baseReturn?: (expr: IRExpr) => string;
+    baseLocal?: (name: string, init?: IRExpr, slot?: number) => string | undefined;
 
     constructor(mod: IRModule, unit = '    ') {
         this.mod = mod;

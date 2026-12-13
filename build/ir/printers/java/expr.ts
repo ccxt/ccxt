@@ -139,6 +139,8 @@ export function coerceMapKey(ctx: JavaPrintContext, keyExpr: IRExpr, printStmtLi
 
 /** Exact static Java type of the expression emitted by printExpr(ctx, e). */
 export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
+    const baseType = ctx.baseType?.(e);
+    if (baseType !== undefined) return baseType;
     switch (e.kind) {
     case 'strLit': return 'String';
     case 'intLit': return 'long';
@@ -729,6 +731,8 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
 }
 
 export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn): string {
+    const baseExpr = ctx.baseExpr?.(e);
+    if (baseExpr !== undefined) return baseExpr;
     switch (e.kind) {
     case 'strLit':
         return escapeJavaString(e.value);
