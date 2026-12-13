@@ -6424,6 +6424,276 @@
         ],
         "fetchTrades": [
             {
+                "description": "spot history continues with the oldest trade ID",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    1797122940000,
+                    2,
+                    {
+                        "until": 1797122941000,
+                        "paginate": true,
+                        "maxEntriesPerRequest": 1,
+                        "paginationCalls": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "idLessThan=1515808967893958656": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797134401722,
+                        "data": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "tradeId": "1515808967877181440",
+                                "side": "Buy",
+                                "price": "47724.54",
+                                "size": "0.000028",
+                                "ts": "1797122940987"
+                            }
+                        ]
+                    },
+                    "fills-history": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797134400896,
+                        "data": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "tradeId": "1515808967893958656",
+                                "side": "Buy",
+                                "price": "47724.54",
+                                "size": "0.000033",
+                                "ts": "1797122940991"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "tradeId": "1515808967877181440",
+                            "side": "Buy",
+                            "price": "47724.54",
+                            "size": "0.000028",
+                            "ts": "1797122940987"
+                        },
+                        "id": "1515808967877181440",
+                        "symbol": "BTC/USDT",
+                        "side": "buy",
+                        "price": 47724.54,
+                        "amount": 2.8e-05,
+                        "cost": 1.33628712,
+                        "timestamp": 1797122940987,
+                        "datetime": "2026-12-13T00:49:00.987Z",
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "tradeId": "1515808967893958656",
+                            "side": "Buy",
+                            "price": "47724.54",
+                            "size": "0.000033",
+                            "ts": "1797122940991"
+                        },
+                        "id": "1515808967893958656",
+                        "symbol": "BTC/USDT",
+                        "side": "buy",
+                        "price": 47724.54,
+                        "amount": 3.3e-05,
+                        "cost": 1.57490982,
+                        "timestamp": 1797122940991,
+                        "datetime": "2026-12-13T00:49:00.991Z",
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": [],
+                        "order": null,
+                        "type": null,
+                        "takerOrMaker": null
+                    }
+                ]
+            },
+            {
+                "description": "take the first trades in a bounded swap history page",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1797122940000,
+                    2,
+                    {
+                        "until": 1797122941000
+                    }
+                ],
+                "httpResponse": {
+                    "code": "00000",
+                    "msg": "success",
+                    "requestTime": 1797133752683,
+                    "data": [
+                        {
+                            "tradeId": "1515808967877214208",
+                            "price": "47700",
+                            "size": "0.0002",
+                            "side": "Buy",
+                            "ts": "1797122940987",
+                            "symbol": "BTCUSDT"
+                        },
+                        {
+                            "tradeId": "1515808967826882560",
+                            "price": "47699.9",
+                            "size": "0.002",
+                            "side": "Buy",
+                            "ts": "1797122940975",
+                            "symbol": "BTCUSDT"
+                        },
+                        {
+                            "tradeId": "1515808966992216066",
+                            "price": "47699.8",
+                            "size": "0.002",
+                            "side": "Buy",
+                            "ts": "1797122940776",
+                            "symbol": "BTCUSDT"
+                        },
+                        {
+                            "tradeId": "1515808966992216064",
+                            "price": "47699.8",
+                            "size": "0.0209",
+                            "side": "Buy",
+                            "ts": "1797122940776",
+                            "symbol": "BTCUSDT"
+                        },
+                        {
+                            "tradeId": "1515808966887358466",
+                            "price": "47699.2",
+                            "size": "0.2689",
+                            "side": "Buy",
+                            "ts": "1797122940751",
+                            "symbol": "BTCUSDT"
+                        },
+                        {
+                            "tradeId": "1515808966887358464",
+                            "price": "47699.2",
+                            "size": "0.3695",
+                            "side": "Buy",
+                            "ts": "1797122940751",
+                            "symbol": "BTCUSDT"
+                        },
+                        {
+                            "tradeId": "1515808964601462784",
+                            "price": "47699.2",
+                            "size": "0.0841",
+                            "side": "Buy",
+                            "ts": "1797122940206",
+                            "symbol": "BTCUSDT"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "tradeId": "1515808964601462784",
+                            "price": "47699.2",
+                            "size": "0.0841",
+                            "side": "Buy",
+                            "ts": "1797122940206",
+                            "symbol": "BTCUSDT"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1797122940206,
+                        "datetime": "2026-12-13T00:49:00.206Z",
+                        "id": "1515808964601462784",
+                        "order": null,
+                        "side": "buy",
+                        "type": null,
+                        "takerOrMaker": null,
+                        "price": 47699.2,
+                        "amount": 0.0841,
+                        "cost": 4011.50272,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "tradeId": "1515808966887358464",
+                            "price": "47699.2",
+                            "size": "0.3695",
+                            "side": "Buy",
+                            "ts": "1797122940751",
+                            "symbol": "BTCUSDT"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1797122940751,
+                        "datetime": "2026-12-13T00:49:00.751Z",
+                        "id": "1515808966887358464",
+                        "order": null,
+                        "side": "buy",
+                        "type": null,
+                        "takerOrMaker": null,
+                        "price": 47699.2,
+                        "amount": 0.3695,
+                        "cost": 17624.8544,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "UTA recent fills newer than until are excluded",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    2,
+                    {
+                        "uta": true,
+                        "until": 1797122941000,
+                        "paginate": true
+                    }
+                ],
+                "httpResponse": {
+                    "code": "00000",
+                    "msg": "success",
+                    "requestTime": 1797133748589,
+                    "data": [
+                        {
+                            "execId": "1515854291039666176",
+                            "price": "48021.79",
+                            "size": "0.050835",
+                            "side": "sell",
+                            "ts": "1797133746871",
+                            "execLinkId": "1515854291039666177",
+                            "isRPI": "NO"
+                        },
+                        {
+                            "execId": "1515854282755915776",
+                            "price": "48021.80",
+                            "size": "0.000054",
+                            "side": "buy",
+                            "ts": "1797133744896",
+                            "execLinkId": "1515854282755915777",
+                            "isRPI": "NO"
+                        }
+                    ]
+                },
+                "parsedResponse": []
+            },
+            {
                 "description": "public spot trades",
                 "method": "fetchTrades",
                 "input": [
@@ -7892,7 +8162,663 @@
                 }
             }
         ],
+        "fetchLongShortRatioHistory": [
+            {
+                "description": "bound swap ratios locally before applying limit",
+                "method": "fetchLongShortRatioHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    1797124800000,
+                    2,
+                    {
+                        "until": 1797125400000
+                    }
+                ],
+                "httpResponse": {
+                    "code": "00000",
+                    "msg": "success",
+                    "requestTime": 1797133761169,
+                    "data": [
+                        {
+                            "longAccountRatio": "0.7089",
+                            "shortAccountRatio": "0.2911",
+                            "longShortAccountRatio": "2.4352",
+                            "ts": "1797124500000"
+                        },
+                        {
+                            "longAccountRatio": "0.7106",
+                            "shortAccountRatio": "0.2894",
+                            "longShortAccountRatio": "2.4554",
+                            "ts": "1797124800000"
+                        },
+                        {
+                            "longAccountRatio": "0.7092",
+                            "shortAccountRatio": "0.2908",
+                            "longShortAccountRatio": "2.4387",
+                            "ts": "1797125100000"
+                        },
+                        {
+                            "longAccountRatio": "0.7098",
+                            "shortAccountRatio": "0.2902",
+                            "longShortAccountRatio": "2.4458",
+                            "ts": "1797125400000"
+                        },
+                        {
+                            "longAccountRatio": "0.7101",
+                            "shortAccountRatio": "0.2899",
+                            "longShortAccountRatio": "2.4494",
+                            "ts": "1797125700000"
+                        },
+                        {
+                            "longAccountRatio": "0.7114",
+                            "shortAccountRatio": "0.2886",
+                            "longShortAccountRatio": "2.465",
+                            "ts": "1797126000000"
+                        },
+                        {
+                            "longAccountRatio": "0.7102",
+                            "shortAccountRatio": "0.2898",
+                            "longShortAccountRatio": "2.4506",
+                            "ts": "1797126300000"
+                        },
+                        {
+                            "longAccountRatio": "0.7107",
+                            "shortAccountRatio": "0.2893",
+                            "longShortAccountRatio": "2.4566",
+                            "ts": "1797126600000"
+                        },
+                        {
+                            "longAccountRatio": "0.7103",
+                            "shortAccountRatio": "0.2897",
+                            "longShortAccountRatio": "2.4518",
+                            "ts": "1797126900000"
+                        },
+                        {
+                            "longAccountRatio": "0.7104",
+                            "shortAccountRatio": "0.2896",
+                            "longShortAccountRatio": "2.453",
+                            "ts": "1797127200000"
+                        },
+                        {
+                            "longAccountRatio": "0.7115",
+                            "shortAccountRatio": "0.2885",
+                            "longShortAccountRatio": "2.4662",
+                            "ts": "1797127500000"
+                        },
+                        {
+                            "longAccountRatio": "0.7106",
+                            "shortAccountRatio": "0.2894",
+                            "longShortAccountRatio": "2.4554",
+                            "ts": "1797127800000"
+                        },
+                        {
+                            "longAccountRatio": "0.711",
+                            "shortAccountRatio": "0.289",
+                            "longShortAccountRatio": "2.4602",
+                            "ts": "1797128100000"
+                        },
+                        {
+                            "longAccountRatio": "0.7111",
+                            "shortAccountRatio": "0.2889",
+                            "longShortAccountRatio": "2.4614",
+                            "ts": "1797128400000"
+                        },
+                        {
+                            "longAccountRatio": "0.7105",
+                            "shortAccountRatio": "0.2895",
+                            "longShortAccountRatio": "2.4542",
+                            "ts": "1797128700000"
+                        },
+                        {
+                            "longAccountRatio": "0.7109",
+                            "shortAccountRatio": "0.2891",
+                            "longShortAccountRatio": "2.459",
+                            "ts": "1797129000000"
+                        },
+                        {
+                            "longAccountRatio": "0.7104",
+                            "shortAccountRatio": "0.2896",
+                            "longShortAccountRatio": "2.453",
+                            "ts": "1797129300000"
+                        },
+                        {
+                            "longAccountRatio": "0.7107",
+                            "shortAccountRatio": "0.2893",
+                            "longShortAccountRatio": "2.4566",
+                            "ts": "1797129600000"
+                        },
+                        {
+                            "longAccountRatio": "0.7102",
+                            "shortAccountRatio": "0.2898",
+                            "longShortAccountRatio": "2.4506",
+                            "ts": "1797129900000"
+                        },
+                        {
+                            "longAccountRatio": "0.7107",
+                            "shortAccountRatio": "0.2893",
+                            "longShortAccountRatio": "2.4566",
+                            "ts": "1797130200000"
+                        },
+                        {
+                            "longAccountRatio": "0.7107",
+                            "shortAccountRatio": "0.2893",
+                            "longShortAccountRatio": "2.4566",
+                            "ts": "1797130500000"
+                        },
+                        {
+                            "longAccountRatio": "0.7102",
+                            "shortAccountRatio": "0.2898",
+                            "longShortAccountRatio": "2.4506",
+                            "ts": "1797130800000"
+                        },
+                        {
+                            "longAccountRatio": "0.7101",
+                            "shortAccountRatio": "0.2899",
+                            "longShortAccountRatio": "2.4494",
+                            "ts": "1797131100000"
+                        },
+                        {
+                            "longAccountRatio": "0.7094",
+                            "shortAccountRatio": "0.2906",
+                            "longShortAccountRatio": "2.4411",
+                            "ts": "1797131400000"
+                        },
+                        {
+                            "longAccountRatio": "0.7095",
+                            "shortAccountRatio": "0.2905",
+                            "longShortAccountRatio": "2.4423",
+                            "ts": "1797131700000"
+                        },
+                        {
+                            "longAccountRatio": "0.7093",
+                            "shortAccountRatio": "0.2907",
+                            "longShortAccountRatio": "2.4399",
+                            "ts": "1797132000000"
+                        },
+                        {
+                            "longAccountRatio": "0.7092",
+                            "shortAccountRatio": "0.2908",
+                            "longShortAccountRatio": "2.4387",
+                            "ts": "1797132300000"
+                        },
+                        {
+                            "longAccountRatio": "0.7086",
+                            "shortAccountRatio": "0.2914",
+                            "longShortAccountRatio": "2.4317",
+                            "ts": "1797132600000"
+                        },
+                        {
+                            "longAccountRatio": "0.7083",
+                            "shortAccountRatio": "0.2917",
+                            "longShortAccountRatio": "2.4281",
+                            "ts": "1797132900000"
+                        },
+                        {
+                            "longAccountRatio": "0.7078",
+                            "shortAccountRatio": "0.2922",
+                            "longShortAccountRatio": "2.4223",
+                            "ts": "1797133200000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "longAccountRatio": "0.7106",
+                            "shortAccountRatio": "0.2894",
+                            "longShortAccountRatio": "2.4554",
+                            "ts": "1797124800000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1797124800000,
+                        "datetime": "2026-12-13T01:20:00.000Z",
+                        "timeframe": null,
+                        "longShortRatio": 2.4554
+                    },
+                    {
+                        "info": {
+                            "longAccountRatio": "0.7092",
+                            "shortAccountRatio": "0.2908",
+                            "longShortAccountRatio": "2.4387",
+                            "ts": "1797125100000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1797125100000,
+                        "datetime": "2026-12-13T01:25:00.000Z",
+                        "timeframe": null,
+                        "longShortRatio": 2.4387
+                    }
+                ]
+            }
+        ],
         "fetchFundingRateHistory": [
+            {
+                "description": "UTA funding skips a newer page before applying until",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796860800000,
+                    2,
+                    {
+                        "uta": true,
+                        "paginate": true,
+                        "maxEntriesPerRequest": 2,
+                        "paginationCalls": 2,
+                        "until": 1797062400000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "cursor=1": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797134403417,
+                        "data": {
+                            "resultList": [
+                                {
+                                    "symbol": "BTCUSDT",
+                                    "fundingRate": "0.000032",
+                                    "fundingRateTimestamp": "1797120000000"
+                                },
+                                {
+                                    "symbol": "BTCUSDT",
+                                    "fundingRate": "0.000029",
+                                    "fundingRateTimestamp": "1797091200000"
+                                }
+                            ]
+                        }
+                    },
+                    "cursor=2": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797134403978,
+                        "data": {
+                            "resultList": [
+                                {
+                                    "symbol": "BTCUSDT",
+                                    "fundingRate": "0.000046",
+                                    "fundingRateTimestamp": "1797062400000"
+                                },
+                                {
+                                    "symbol": "BTCUSDT",
+                                    "fundingRate": "0.000002",
+                                    "fundingRateTimestamp": "1797033600000"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000002",
+                            "fundingRateTimestamp": "1797033600000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 2e-06,
+                        "timestamp": 1797033600000,
+                        "datetime": "2026-12-12T00:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000046",
+                            "fundingRateTimestamp": "1797062400000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 4.6e-05,
+                        "timestamp": 1797062400000,
+                        "datetime": "2026-12-12T08:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "limit funding rates from since",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796860800000,
+                    2,
+                    {
+                        "uta": false,
+                        "until": 1796947200000
+                    }
+                ],
+                "httpResponse": {
+                    "code": "00000",
+                    "msg": "success",
+                    "requestTime": 1797133753652,
+                    "data": [
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000032",
+                            "fundingTime": "1797120000000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000029",
+                            "fundingTime": "1797091200000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000046",
+                            "fundingTime": "1797062400000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000002",
+                            "fundingTime": "1797033600000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000005",
+                            "fundingTime": "1797004800000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000033",
+                            "fundingTime": "1796976000000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000005",
+                            "fundingTime": "1796947200000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000029",
+                            "fundingTime": "1796918400000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000048",
+                            "fundingTime": "1796889600000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000018",
+                            "fundingTime": "1796860800000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000032",
+                            "fundingTime": "1796832000000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000018",
+                            "fundingTime": "1796803200000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.00004",
+                            "fundingTime": "1796774400000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000039",
+                            "fundingTime": "1796745600000"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000014",
+                            "fundingTime": "1796716800000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000018",
+                            "fundingTime": "1796860800000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796860800000,
+                        "datetime": "2026-12-10T00:00:00.000Z",
+                        "fundingRate": 1.8e-05
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000048",
+                            "fundingTime": "1796889600000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796889600000,
+                        "datetime": "2026-12-10T08:00:00.000Z",
+                        "fundingRate": 4.8e-05
+                    }
+                ]
+            },
+            {
+                "description": "take the last UTA rates up to until",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "uta": true,
+                        "until": 1796947200000
+                    }
+                ],
+                "httpResponse": {
+                    "code": "00000",
+                    "msg": "success",
+                    "requestTime": 1797133758011,
+                    "data": {
+                        "resultList": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000032",
+                                "fundingRateTimestamp": "1797120000000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000029",
+                                "fundingRateTimestamp": "1797091200000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000046",
+                                "fundingRateTimestamp": "1797062400000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000002",
+                                "fundingRateTimestamp": "1797033600000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000005",
+                                "fundingRateTimestamp": "1797004800000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000033",
+                                "fundingRateTimestamp": "1796976000000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000005",
+                                "fundingRateTimestamp": "1796947200000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000029",
+                                "fundingRateTimestamp": "1796918400000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000048",
+                                "fundingRateTimestamp": "1796889600000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000018",
+                                "fundingRateTimestamp": "1796860800000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000032",
+                                "fundingRateTimestamp": "1796832000000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000018",
+                                "fundingRateTimestamp": "1796803200000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.00004",
+                                "fundingRateTimestamp": "1796774400000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000039",
+                                "fundingRateTimestamp": "1796745600000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000014",
+                                "fundingRateTimestamp": "1796716800000"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000029",
+                            "fundingRateTimestamp": "1796918400000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796918400000,
+                        "datetime": "2026-12-10T16:00:00.000Z",
+                        "fundingRate": -2.9e-05
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000005",
+                            "fundingRateTimestamp": "1796947200000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796947200000,
+                        "datetime": "2026-12-11T00:00:00.000Z",
+                        "fundingRate": 5e-06
+                    }
+                ]
+            },
+            {
+                "description": "sort funding pages before limiting from since",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796860800000,
+                    2,
+                    {
+                        "paginate": true,
+                        "paginationCalls": 3,
+                        "maxEntriesPerRequest": 3
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "pageNo=1": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797133754439,
+                        "data": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000032",
+                                "fundingTime": "1797120000000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000029",
+                                "fundingTime": "1797091200000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000046",
+                                "fundingTime": "1797062400000"
+                            }
+                        ]
+                    },
+                    "pageNo=2": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797133754926,
+                        "data": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000002",
+                                "fundingTime": "1797033600000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000005",
+                                "fundingTime": "1797004800000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000033",
+                                "fundingTime": "1796976000000"
+                            }
+                        ]
+                    },
+                    "pageNo=3": {
+                        "code": "00000",
+                        "msg": "success",
+                        "requestTime": 1797133755434,
+                        "data": [
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000005",
+                                "fundingTime": "1796947200000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "-0.000029",
+                                "fundingTime": "1796918400000"
+                            },
+                            {
+                                "symbol": "BTCUSDT",
+                                "fundingRate": "0.000048",
+                                "fundingTime": "1796889600000"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "0.000048",
+                            "fundingTime": "1796889600000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796889600000,
+                        "datetime": "2026-12-10T08:00:00.000Z",
+                        "fundingRate": 4.8e-05
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingRate": "-0.000029",
+                            "fundingTime": "1796918400000"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796918400000,
+                        "datetime": "2026-12-10T16:00:00.000Z",
+                        "fundingRate": -2.9e-05
+                    }
+                ]
+            },
             {
                 "description": "paginate stops at the first empty page",
                 "method": "fetchFundingRateHistory",
