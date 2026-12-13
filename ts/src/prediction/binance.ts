@@ -365,20 +365,14 @@ export default class binance extends Exchange {
         if (userLimit !== undefined) {
             fetchCap = userLimit;
         }
-        const rest = this.omit (paramsOmitted, [ 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ]);
+        let rest: Dict = this.omit (paramsOmitted, [ 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ]);
         const eventId = this.safeString (paramsOmitted, 'eventId');
         const l1Category = this.safeString (paramsOmitted, 'l1Category');
         const l2Category = this.safeString (paramsOmitted, 'l2Category');
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        let rawTopics: Dict[] = [];
-        if (allQueriesLength > 0) {
-            rawTopics = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
-        } else if (eventId !== undefined) {
-            const detail = await this.fetchRawTopicDetail (eventId, rest);
-            rawTopics = [ detail ];
-        } else {
+        if ((allQueriesLength === 0) && (eventId === undefined)) {
             const listingRequest: Dict = {};
             if (l1Category !== undefined) {
                 listingRequest['l1Category'] = l1Category;
@@ -403,9 +397,9 @@ export default class binance extends Exchange {
                     postOmitKeys.push ('sortBy');
                 }
             }
-            const listed = await this.fetchRawTopics (fetchCap, this.extend (listingRequest, rest));
-            rawTopics = await this.completeRawTopics (listed);
+            rest = this.extend (listingRequest, rest);
         }
+        const rawTopics: Dict[] = await this.resolveEventTopics (allQueries, eventId, fetchCap, rest);
         const rawTopicsLength = rawTopics.length;
         const result: any[] = [];
         for (let i = 0; i < rawTopicsLength; i++) {
@@ -428,6 +422,19 @@ export default class binance extends Exchange {
         // title uses different words than the query
         const postParams = this.omit (paramsOmitted, postOmitKeys);
         return this.applyEventFetchParams (result, postParams, []);
+    }
+
+    async resolveEventTopics (queries: string[], eventId: Str, fetchCap: Int, rest: Dict): Promise<Dict[]> {
+        const queriesLength = queries.length;
+        if (queriesLength > 0) {
+            return await this.fetchEventsByQuery (queries, fetchCap, rest);
+        }
+        if (eventId !== undefined) {
+            const detail: Dict = await this.fetchRawTopicDetail (eventId, rest);
+            return [ detail ];
+        }
+        const listed: Dict[] = await this.fetchRawTopics (fetchCap, rest);
+        return await this.completeRawTopics (listed);
     }
 
     /**

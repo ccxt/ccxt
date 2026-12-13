@@ -337,17 +337,7 @@ export default class kalshi extends Exchange {
             if (isNo) {
                 baseTicker = outcomeSymbol.slice (0, -3);
             }
-            let response = undefined;
-            try {
-                response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
-            } catch (e) {
-                // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                // fall through to the search-driven base resolution; let network failures propagate
-                if (!(e instanceof BadSymbol)) {
-                    throw e;
-                }
-                response = undefined;
-            }
+            const response: NullableDict = await this.lookupOutcomeMarket (baseTicker);
             if (response !== undefined) {
                 const rawMarket = this.safeDict (response, 'market', response);
                 const parsed = this.parseMarket (rawMarket);
@@ -391,6 +381,19 @@ export default class kalshi extends Exchange {
         // through fetchEvents({query}) and re-checks the cache, throwing a guidance-rich BadSymbol
         // on a genuine miss
         return await super.fetchOutcome (outcomeSymbol);
+    }
+
+    async lookupOutcomeMarket (ticker: string): Promise<NullableDict> {
+        try {
+            return await this.kalshiPublicGetMarketsTicker ({ 'ticker': ticker });
+        } catch (e) {
+            // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
+            // fall through to the search-driven base resolution; let network failures propagate
+            if (!(e instanceof BadSymbol)) {
+                throw e;
+            }
+            return undefined;
+        }
     }
 
     /**
@@ -2122,10 +2125,14 @@ export default class kalshi extends Exchange {
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     override async cancelOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
-        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
+            const outcomeObj: Market = await this.loadOutcome (outcome);
+            return await this.deleteEventOrder (id, params, outcomeObj);
         }
+        return await this.deleteEventOrder (id, params);
+    }
+
+    async deleteEventOrder (id: string, params: Dict, outcomeObj: Market = undefined): Promise<PredictionOrder> {
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
         const response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId (this.extend ({ 'order_id': id }, params));
@@ -2200,7 +2207,6 @@ export default class kalshi extends Exchange {
         if (queries === undefined) {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
-        const queriesLength = queries.length;
         const paramsOmitted: fetchEventsParams = this.omit (params, [ 'query', 'queries' ]);
         const userLimit = this.safeInteger (paramsOmitted, 'limit');
         // bound how many events are actually FETCHED (not just returned) so a broad scope like
@@ -2226,24 +2232,7 @@ export default class kalshi extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        const eventId = this.safeString2 (paramsOmitted, 'eventId', 'slug');
-        let rawEvents: Dict[] = [];
-        if (queriesLength > 0) {
-            // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = await this.fetchEventsByQuery (queries, fetchCap, rest);
-        } else if (eventId !== undefined) {
-            // kalshi's event id (and slug) is the event_ticker — fetch it directly
-            const fullEvent = await this.fetchRawEventByTicker (eventId, rest);
-            rawEvents = [ fullEvent ];
-        } else {
-            // tags / category / series_ticker resolve to a set of series; fetch their events, capped
-            const seriesTickers: string[] = await this.resolveEventSeriesTickers (paramsOmitted);
-            const seriesTickersLength = seriesTickers.length;
-            if (seriesTickersLength === 0) {
-                this.requireEventQuery (paramsOmitted);
-            }
-            rawEvents = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
-        }
+        const rawEvents: Dict[] = await this.resolveScopedEvents (queries, paramsOmitted, status, fetchCap, rest);
         const rawEventsLength = rawEvents.length;
         const result: any[] = [];
         for (let di = 0; di < rawEventsLength; di++) {
@@ -2265,6 +2254,27 @@ export default class kalshi extends Exchange {
         // and its query filter would drop a "bitcoin"-searched event whose title only says "BTC"
         const postParams = this.omit (paramsOmitted, [ 'tags', 'category', 'series_ticker' ]);
         return this.applyEventFetchParams (result, postParams, []);
+    }
+
+    async resolveScopedEvents (queries: string[], params: Dict, status: Str, fetchCap: Int, rest: Dict): Promise<Dict[]> {
+        const queriesLength = queries.length;
+        const eventId = this.safeString2 (params, 'eventId', 'slug');
+        if (queriesLength > 0) {
+            // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
+            return await this.fetchEventsByQuery (queries, fetchCap, rest);
+        }
+        if (eventId !== undefined) {
+            // kalshi's event id (and slug) is the event_ticker — fetch it directly
+            const fullEvent: Dict = await this.fetchRawEventByTicker (eventId, rest);
+            return [ fullEvent ];
+        }
+        // tags / category / series_ticker resolve to a set of series; fetch their events, capped
+        const seriesTickers: string[] = await this.resolveEventSeriesTickers (params);
+        const seriesTickersLength = seriesTickers.length;
+        if (seriesTickersLength === 0) {
+            this.requireEventQuery (params);
+        }
+        return await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
     }
 
     /**

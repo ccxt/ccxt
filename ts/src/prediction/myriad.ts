@@ -223,12 +223,15 @@ export default class myriad extends Exchange {
         const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
         const queriesLength = queries.length;
-        let rawMarkets: Dict[] = [];
         if (queriesLength > 0) {
-            rawMarkets = await this.fetchRawMarketsBySearch (queries, rest);
-        } else {
-            rawMarkets = await this.fetchRawMarketsList (rest);
+            const matches: Dict[] = await this.fetchRawMarketsBySearch (queries, rest);
+            return this.parseMyriadMarkets (matches);
         }
+        const rawMarkets: Dict[] = await this.fetchRawMarketsList (rest);
+        return this.parseMyriadMarkets (rawMarkets);
+    }
+
+    parseMyriadMarkets (rawMarkets: Dict[]): Market[] {
         const flatMarkets: Market[] = [];
         const eventsDict: Dict = {};
         for (let i = 0; i < rawMarkets.length; i++) {
@@ -394,9 +397,8 @@ export default class myriad extends Exchange {
         const request: Dict = {
             'id': id,
         };
-        let result = undefined;
         try {
-            result = await this.myriadPublicGetQuestionsId (this.extend (request, params));
+            return await this.myriadPublicGetQuestionsId (this.extend (request, params));
         } catch (e) {
             if ((e instanceof RateLimitExceeded) || (e instanceof AuthenticationError)) {
                 throw e;
@@ -421,7 +423,6 @@ export default class myriad extends Exchange {
             }
             throw e;
         }
-        return result;
     }
 
     /**
@@ -1446,11 +1447,17 @@ export default class myriad extends Exchange {
         const request: Dict = {
             'address': trader,
         };
-        let outcomeObj: Market = undefined;
+        if (outcome !== undefined) {
+            const outcomeObj: Market = await this.loadOutcome (outcome);
+            return await this.requestAmmOrderHistory (request, since, limit, params, outcome, outcomeObj);
+        }
+        return await this.requestAmmOrderHistory (request, since, limit, params);
+    }
+
+    async requestAmmOrderHistory (request: Dict, since: Int, limit: Int, params: Dict, outcome: Str = undefined, outcomeObj: Market = undefined): Promise<PredictionOrder[]> {
         let outcomeSymbol: Str = undefined;
         let rowOutcomeId: Str = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
             outcomeSymbol = this.safeString (outcomeObj, 'outcome', outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['market_id'] = this.safeString (info, 'marketId');
@@ -1572,11 +1579,11 @@ export default class myriad extends Exchange {
         //
         const status = this.safeString (response, 'status', 'canceled');
         const wrapper = this.extend (fetched, { 'status': status, 'networkId': networkId });
-        let market: Market = undefined;
         if (outcome !== undefined) {
-            market = await this.loadOutcome (outcome);
+            const market: Market = await this.loadOutcome (outcome);
+            return this.parsePredictionOrder (wrapper, market);
         }
-        return this.parsePredictionOrder (wrapper, market);
+        return this.parsePredictionOrder (wrapper, undefined);
     }
 
     /**
@@ -1734,11 +1741,11 @@ export default class myriad extends Exchange {
         //         "cancelledAt": "2026-07-23T08:22:23.987Z"
         //     }
         //
-        let market: Market = undefined;
         if (outcome !== undefined) {
-            market = await this.loadOutcome (outcome);
+            const market: Market = await this.loadOutcome (outcome);
+            return this.parsePredictionOrder (response, market);
         }
-        return this.parsePredictionOrder (response, market);
+        return this.parsePredictionOrder (response, undefined);
     }
 
     /**
@@ -1766,10 +1773,9 @@ export default class myriad extends Exchange {
         }
         let requestedTradingModel = this.safeStringLower2 (params, 'tradingModel', 'trading_model');
         const paramsOmitted: Dict = this.omit (params, [ 'tradingModel', 'trading_model' ]);
-        let outcomeObj: NullableDict = undefined;
         let outcomeSymbol: Str = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
+            const outcomeObj: Market = await this.loadOutcome (outcome);
             outcomeSymbol = this.safeString (outcomeObj, 'outcome', outcome);
             if (requestedTradingModel === undefined) {
                 const info = this.safeDict (outcomeObj, 'info', {});

@@ -342,16 +342,53 @@ export default class predictfun extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        let rawTopics: Dict[] = [];
+        if ((slug === undefined) && (queriesLength === 0)) {
+            postOmitKeys.push ('limit');
+        }
+        const rawTopics: NullableDict[] = await this.resolveCategoryTopics (slug, queries, paramsValue, rest, fetchCap);
+        const rawTopicsLength = rawTopics.length;
+        const result: Dict[] = [];
+        for (let i = 0; i < rawTopicsLength; i++) {
+            const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
+            result.push (parsedEvent);
+            const parsedMarkets: Dict[] = this.safeList (parsedEvent, 'markets', []);
+            const parsedMarketsLength = parsedMarkets.length;
+            for (let mi = 0; mi < parsedMarketsLength; mi++) {
+                const m = parsedMarkets[mi];
+                // prediction market rows are keyed by the unified 'market' handle
+                const handle = this.safeString (m, 'market');
+                if (handle !== undefined) {
+                    this.markets[handle] = m;
+                }
+            }
+        }
+        this.populateOutcomes ();
+        // scoping already happened server-side: the tag filter needs an event-level tags field
+        // predictfun topics lack, and the query filter would drop semantic-search matches whose
+        // title uses different words than the query
+        let postParams: Dict = this.omit (paramsValue, postOmitKeys);
+        // status is documented as the venue enum ('OPEN' / 'RESOLVED') but the shared client-side
+        // pass speaks the unified vocabulary — translate so it doesn't discard every row it matched
+        const rawStatus = this.safeString (paramsValue, 'status');
+        if (rawStatus === 'OPEN') {
+            postParams = this.extend (postParams, { 'status': 'active' });
+        } else if (rawStatus === 'RESOLVED') {
+            postParams = this.extend (postParams, { 'status': 'closed' });
+        }
+        return this.applyEventFetchParams (result, postParams, queries);
+    }
+
+    async resolveCategoryTopics (slug: Str, queries: string[], paramsValue: fetchEventsParams, rest: Dict, fetchCap: int): Promise<NullableDict[]> {
+        const queriesLength = queries.length;
         if (slug !== undefined) {
             const response = await this.predictfunGetV1CategoriesSlug (this.extend ({ 'slug': slug }, rest));
-            const data: any = this.safeDict (response, 'data');
-            rawTopics = [ data ];
+            const data: NullableDict = this.safeDict (response, 'data');
+            return [ data ];
         } else if (queriesLength > 0) {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            rawTopics = await this.fetchRawTopicsByQueries (queries, paramsValue);
+            return await this.fetchRawTopicsByQueries (queries, paramsValue);
         } else {
             const request: Dict = {};
             const tags = this.safeList (paramsValue, 'tags', []);
@@ -364,7 +401,6 @@ export default class predictfun extends Exchange {
                 }
                 request['tagIds'] = tagIds.join (',');
             }
-            postOmitKeys.push ('limit');
             const paramsCategories: Dict = this.omit (paramsValue, [ 'limit', 'tags' ]);
             const extendedRequest: Dict = this.extend (request, paramsCategories);
             let rawTopicsResponse = await this.predictfunGetV1Categories (extendedRequest);
@@ -534,7 +570,7 @@ export default class predictfun extends Exchange {
             //     }
             //
             let data = this.safeList (rawTopicsResponse, 'data', []);
-            rawTopics = this.arrayConcat (rawTopics, data);
+            let rawTopics: Dict[] = this.arrayConcat ([], data);
             let topicsLength = rawTopics.length;
             while (topicsLength < fetchCap) {
                 const nextPageToken = this.safeString (rawTopicsResponse, 'cursor');
@@ -550,37 +586,8 @@ export default class predictfun extends Exchange {
             if (topicsLength > fetchCap) {
                 rawTopics = this.arraySlice (rawTopics, 0, fetchCap);
             }
+            return rawTopics;
         }
-        const rawTopicsLength = rawTopics.length;
-        const result: any[] = [];
-        for (let i = 0; i < rawTopicsLength; i++) {
-            const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
-            result.push (parsedEvent);
-            const parsedMarkets: Dict[] = this.safeList (parsedEvent, 'markets', []);
-            const parsedMarketsLength = parsedMarkets.length;
-            for (let mi = 0; mi < parsedMarketsLength; mi++) {
-                const m = parsedMarkets[mi];
-                // prediction market rows are keyed by the unified 'market' handle
-                const handle = this.safeString (m, 'market');
-                if (handle !== undefined) {
-                    this.markets[handle] = m;
-                }
-            }
-        }
-        this.populateOutcomes ();
-        // scoping already happened server-side: the tag filter needs an event-level tags field
-        // predictfun topics lack, and the query filter would drop semantic-search matches whose
-        // title uses different words than the query
-        let postParams: Dict = this.omit (paramsValue, postOmitKeys);
-        // status is documented as the venue enum ('OPEN' / 'RESOLVED') but the shared client-side
-        // pass speaks the unified vocabulary — translate so it doesn't discard every row it matched
-        const rawStatus = this.safeString (paramsValue, 'status');
-        if (rawStatus === 'OPEN') {
-            postParams = this.extend (postParams, { 'status': 'active' });
-        } else if (rawStatus === 'RESOLVED') {
-            postParams = this.extend (postParams, { 'status': 'closed' });
-        }
-        return this.applyEventFetchParams (result, postParams, queries);
     }
 
     /**
@@ -2117,20 +2124,7 @@ export default class predictfun extends Exchange {
             wantedOutcomes = this.toArray (outcomes);
         }
         const outcomesLength = wantedOutcomes.length;
-        const address = this.safeString (params, 'address');
-        let response = undefined;
-        if (address !== undefined) {
-            // the by-address endpoint reads any wallet and is happy with just the api key
-            const request: Dict = {
-                'address': address,
-            };
-            const rest: Dict = this.omit (params, 'address');
-            response = await this.predictfunGetV1PositionsAddress (this.extend (request, rest));
-        } else {
-            // the JWT is what names the wallet whose positions come back
-            await this.authenticate ();
-            response = await this.predictfunGetV1Positions (params);
-        }
+        const response: Dict = await this.requestPositions (params);
         //
         //     {
         //         "cursor": "eyJtYXJrZXRJZCI6MjAzMjU3OCwib3V0Y29tZUlkIjo0MDAyOTQ3fQ==",
@@ -2177,6 +2171,21 @@ export default class predictfun extends Exchange {
             }
         }
         return result;
+    }
+
+    async requestPositions (params: Dict): Promise<Dict> {
+        const address = this.safeString (params, 'address');
+        if (address !== undefined) {
+            // the by-address endpoint reads any wallet and is happy with just the api key
+            const request: Dict = {
+                'address': address,
+            };
+            const rest: Dict = this.omit (params, 'address');
+            return await this.predictfunGetV1PositionsAddress (this.extend (request, rest));
+        }
+        // the JWT is what names the wallet whose positions come back
+        await this.authenticate ();
+        return await this.predictfunGetV1Positions (params);
     }
 
     /**
