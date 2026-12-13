@@ -342,16 +342,19 @@ export default class predictfun extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        let rawTopics: Dict[] = [];
+        let rawTopics: NullableDict[] = [];
         if (slug !== undefined) {
             const response = await this.predictfunGetV1CategoriesSlug (this.extend ({ 'slug': slug }, rest));
-            const data: any = this.safeDict (response, 'data');
-            rawTopics = [ data ];
+            const data: NullableDict = this.safeDict (response, 'data');
+            rawTopics.push (data);
         } else if (queriesLength > 0) {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            rawTopics = await this.fetchRawTopicsByQueries (queries, paramsValue);
+            const matches: Dict[] = await this.fetchRawTopicsByQueries (queries, paramsValue);
+            for (let i = 0; i < matches.length; i++) {
+                rawTopics.push (matches[i]);
+            }
         } else {
             const request: Dict = {};
             const tags = this.safeList (paramsValue, 'tags', []);
@@ -552,7 +555,7 @@ export default class predictfun extends Exchange {
             }
         }
         const rawTopicsLength = rawTopics.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let i = 0; i < rawTopicsLength; i++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
             result.push (parsedEvent);
@@ -2117,20 +2120,7 @@ export default class predictfun extends Exchange {
             wantedOutcomes = this.toArray (outcomes);
         }
         const outcomesLength = wantedOutcomes.length;
-        const address = this.safeString (params, 'address');
-        let response = undefined;
-        if (address !== undefined) {
-            // the by-address endpoint reads any wallet and is happy with just the api key
-            const request: Dict = {
-                'address': address,
-            };
-            const rest: Dict = this.omit (params, 'address');
-            response = await this.predictfunGetV1PositionsAddress (this.extend (request, rest));
-        } else {
-            // the JWT is what names the wallet whose positions come back
-            await this.authenticate ();
-            response = await this.predictfunGetV1Positions (params);
-        }
+        const response: Dict = await this.requestPositions (params);
         //
         //     {
         //         "cursor": "eyJtYXJrZXRJZCI6MjAzMjU3OCwib3V0Y29tZUlkIjo0MDAyOTQ3fQ==",
@@ -2155,11 +2145,10 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const rows = this.safeList (response, 'data', []);
         if (outcomesLength === 0) {
-            return this.parsePredictionPositions (rows);
+            return this.parsePredictionPositions (this.safeList (response, 'data', []));
         }
-        const parsed: PredictionPosition[] = this.parsePredictionPositions (rows);
+        const parsed: PredictionPosition[] = this.parsePredictionPositions (this.safeList (response, 'data', []));
         // the venue filters by marketId only, so a set of outcome handles is applied here
         const wanted: Dict = {};
         for (let i = 0; i < outcomesLength; i++) {
@@ -2177,6 +2166,21 @@ export default class predictfun extends Exchange {
             }
         }
         return result;
+    }
+
+    async requestPositions (params: Dict): Promise<Dict> {
+        const address = this.safeString (params, 'address');
+        if (address !== undefined) {
+            // the by-address endpoint reads any wallet and is happy with just the api key
+            const request: Dict = {
+                'address': address,
+            };
+            const rest: Dict = this.omit (params, 'address');
+            return await this.predictfunGetV1PositionsAddress (this.extend (request, rest));
+        }
+        // the JWT is what names the wallet whose positions come back
+        await this.authenticate ();
+        return await this.predictfunGetV1Positions (params);
     }
 
     /**
