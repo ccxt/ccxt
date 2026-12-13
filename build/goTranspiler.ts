@@ -19,10 +19,35 @@ import os from 'os';
 import { isMainEntry } from "./transpile.js";
 import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
 import { fileURLToPath } from 'url';
-import { createIRProgram, lowerSourceFile } from './ir/index.js';
+import { createIRProgram, lowerSourceFile, type IRMethod, type IRType } from './ir/index.js';
 import { GoPrinter } from './ir/printers/go.js';
 
-const IR_GO_SLICE = new Set (['dydx', 'phemex']);
+// The printer owns the core signatures. Wrappers need only the positional slots
+// and the element type of AsyncResult, not another copy of the signature tables.
+interface GoWrapperCore {
+    readonly requiredCount: number;
+    readonly params: readonly { goType: string, wrapperType?: string }[];
+    readonly retGoType: string;
+}
+
+type GoPredictionBase = ReadonlyMap<string, { method: IRMethod, core: GoWrapperCore }>;
+
+// Preserve named annotations (Tickers, Str, etc.) where present; the checker
+// supplies structural IR for unannotated defaults and inferred returns.
+function goWrapperTypeName (type: IRType): string {
+    switch (type.kind) {
+        case 'promise': return `Promise<${goWrapperTypeName (type.inner)}>`;
+        case 'nullable': return goWrapperTypeName (type.inner);
+        case 'class': case 'struct': return type.name;
+        case 'array': return `${goWrapperTypeName (type.elem)}[]`;
+        case 'dict': return type.value.kind === 'any' ? 'Dict' : `Dictionary<${goWrapperTypeName (type.value)}>`;
+        case 'union': return type.members.map (goWrapperTypeName).join (' | ');
+        case 'float': return 'number';
+        case 'bool': return 'boolean';
+        case 'int': case 'string': return type.kind;
+        default: return 'any';
+    }
+}
 
 // ===== struct returns for Go row builders =====
 // Struct returns for the Go row builders (parseTicker / safeTicker / ...), a post-print pass over every
@@ -10764,11 +10789,10 @@ const GENERATED_TESTS_FOLDER = './go/tests';
 const goComments: { [key: string]: { [key: string]: string}} = {};
 
 const goTypeOptions: dict = {};
-// names of the options structs that live in the base ccxt package; used by the prediction pass to decide between aliasing (type X = ccxt.X) and emitting a local struct
-const baseGoTypeOptionNames = new Set<string>();
-// option struct/func names the prediction package declares locally (a renamed base param), keyed by method capName → [Options, OptionsStruct, WithXxx...]:
-// unqualified where the exchange defines the method, ccxt.-qualified where it is a base delegation (missing-method wrapper).
-const predictionLocalOptionStructs = new Map<string, string[]>();
+// Compare the parameter metadata, never the printed struct, to detect e.g.
+// prediction's FetchTickers(Outcomes) shadowing crypto FetchTickers(Symbols).
+const goOptionFields = new Map<string, Set<string>> ();
+const predictionLocalOptionStructs = new Set<string> ();
 
 const WRAPPER_METHODS: {} = {};
 
@@ -10874,9 +10898,7 @@ class NewTranspiler {
     // set once any stage skipped an up-to-date exchange: the shared exchange_wrapper_structs.go is rebuilt from the module-level `goTypeOptions` accumulator,
     // which only holds the structs of the exchanges transpiled in this process — rewriting it after a partial run would truncate it
     skippedUnchangedExchanges = false;
-    // parsed PredictionExchange method signatures; lets a prediction venue that doesn't override a unified method still emit the prediction-typed wrapper
-    // (resolving to the inherited base method) instead of the crypto-typed method promoted from BaseExchange
-    predictionBaseMethodsTypes: any[] = [];
+
     // names of the 62 symbol-based trading methods that live in `export default class Exchange
     // extends BaseExchange` in the TS source. They hang off *Exchange (not *BaseExchange), so
     exchangeTierMethods: Set<string> = new Set();
@@ -11253,21 +11275,21 @@ class NewTranspiler {
         return goReservedWordsReplacement[name] || name;
     }
 
-    convertParamsToGo(methodName: string, params: any[]): string {
+    convertParamsToGo(methodName: string, params: any[], optionPrefix = '', qualify = false): string {
         const needsVariadicOptions = params.some(param => this.isOptionalGoParam(param));
         if (needsVariadicOptions && params.length === 1 && params[0].name === 'params') {
             // handle params = {}
             return 'params ...any';
         }
-        const paramsParsed = params.map(param => this.convertJavascriptParamToGoParam(param, methodName)).join(', ');
-        if (!needsVariadicOptions) { return paramsParsed; }
+        const format = (param: any) => this.convertJavascriptParamToGoParam(param, methodName, qualify);
+        if (!needsVariadicOptions) { return params.map (format).join (', '); }
         const regularParams = params.filter(param => !this.isOptionalGoParam(param));
-        const regularParamsParsed = regularParams.map(param => this.convertJavascriptParamToGoParam(param, methodName));
-        const allParams =  regularParamsParsed.concat(['options ...' + capitalize(methodName) + 'Options']);
+        const regularParamsParsed = regularParams.map (format);
+        const allParams = regularParamsParsed.concat(['options ...' + optionPrefix + capitalize(methodName) + 'Options']);
         return allParams.join(', ');
     }
 
-    convertJavascriptParamToGoParam(param: any, methodName?: string): string | undefined {
+    convertJavascriptParamToGoParam(param: any, methodName?: string, qualify = false): string | undefined {
         const name = param.name;
         const safeName = this.safeGoName(name);
         // the async wrapper pair prints the Go type the core decided for a positional slot: the ast printer reports it
@@ -11278,8 +11300,10 @@ class NewTranspiler {
             || ((String (param?.type ?? '') === 'string[]') && (GO_UNIFIED_SLICE_PARAMS[methodName ?? '']?.[0] === '[]any')));
         // a declared unified struct the core takes as its map: the wrapper keeps the struct and converts it
         const structKeepsAnnotation = (decidedGoType === 'map[string]any') && (GO_CHAN3_STRUCT_LISTS[String (param?.type ?? '')]?.row?.endsWith ('ToMap') === true);
-        if ((typeof decidedGoType === 'string') && (decidedGoType.length > 0) && !wrapperKeepsAnnotation && !structKeepsAnnotation) { return `${safeName} ${decidedGoType}`; }
-        const paramType = (param.type == undefined) ? 'any' : this.jsTypeToGo(name, param.type);
+        const useCore = (typeof decidedGoType === 'string') && (decidedGoType.length > 0) && !wrapperKeepsAnnotation && !structKeepsAnnotation;
+        const type = useCore ? decidedGoType : this.jsTypeToGo(name, param.type ?? 'any');
+        const paramType = qualify ? this.qualifyBaseGoType (type) : type;
+        if (useCore) { return `${safeName} ${paramType}`; }
         return this.isOptionalGoParam(param) ? `${safeName} *${paramType}` : `${safeName} ${paramType}`;
     }
 
@@ -11382,10 +11406,10 @@ class NewTranspiler {
      */
     optionStructFieldGoType(param: any, qualify: (type: string | undefined) => string | undefined): string | undefined { return qualify(this.jsTypeToGo(param.name, param.type)); }
 
-    getDefaultParamsWrappers(name: string, rawParameters: any[]) {
+    getDefaultParamsWrappers(name: string, rawParameters: any[], optionPrefix = '') {
         let res: string[] = [];
         const i1 = '\t';
-        const structName = capitalize(name) + 'Options';
+        const structName = optionPrefix + capitalize(name) + 'Options';
         if (this.usesOptionsStruct(rawParameters)) {
             const initOptions = ['', 'opts := ' + structName + 'Struct{}', '', 'for _, opt := range options {', '\topt(&opts)', '}'].map(e => e!='' ? i1 + e : e);
             res = res.concat(initOptions);
@@ -11396,8 +11420,11 @@ class NewTranspiler {
     // qualifies base ccxt type names (e.g. Ticker -> ccxt.Ticker) for code generated into a sibling package (pro / prediction); primitives are left untouched
     qualifyBaseGoType(type: string | undefined): string | undefined {
         if (!type) { return type; }
-        const baseNames = this.extractTypeAndFuncNames(EXCHANGES_FOLDER);
-        return type.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (m) => baseNames.has(m) ? `ccxt.${capitalize(m)}` : m);
+        // A public wrapper's named value type belongs to ccxt, including the
+        // element of []T, *T or map[string]map[string][]T. Options are separate.
+        const start = Math.max (type.lastIndexOf (']'), type.lastIndexOf ('*')) + 1;
+        const name = type.slice (start);
+        return name[0] >= 'A' && name[0] <= 'Z' ? `${type.slice (0, start)}ccxt.${name}` : type;
     }
 
     createOptionsStruct(methodName: string, params: any[], isWs: boolean | 'prediction' = false) {
@@ -11406,17 +11433,16 @@ class NewTranspiler {
         // prediction is tracked via the instance flag; the isWs param is a plain boolean here
         const isPrediction = this.isPrediction || (isWs === 'prediction');
         if (!this.usesOptionsStruct(params)) { return; }
-        // reuse an already-generated struct, EXCEPT when a prediction method's optional params
-        let predictionLocalOverride = false;
-        if (capName in goTypeOptions) {
-            if (isPrediction) {
-                // `\s+` between name and `*` — the emitted field line is space-aligned (`Since  *int64`), so a single-space pattern would miss every field
-                const existingFields = (goTypeOptions[capName].match (/^\s+(\w+)\s+\*/gm) || []).map (s => s.trim ().split (/\s+/)[0]);
-                const predFields = optionalParams.map (param => capitalize (param.name));
-                predictionLocalOverride = predFields.some (f => existingFields.indexOf (f) === -1);
-            }
-            if (!predictionLocalOverride) { return; }
+        const fieldNames = optionalParams.map (param => capitalize (param.name));
+        const existingFields = goOptionFields.get (capName);
+        if (existingFields && (!isPrediction || fieldNames.every (name => existingFields.has (name)))) { return; }
+        if (isPrediction && !existingFields && (this.skippedUnchangedExchanges || !('Exchange' in WRAPPER_METHODS))) {
+            // A standalone or incremental prediction run can skip registration
+            // of the crypto base. Reuse it only if it exports every setter.
+            const names = this.extractTypeAndFuncNames (EXCHANGES_FOLDER);
+            if (fieldNames.every (name => names.has (`With${capName}${name}`))) { return; }
         }
+        goOptionFields.set (capName, new Set (fieldNames));
         // gofmt indents one tab per level and aligns the `Name Type` columns of a struct's
         const one = '';
         const two = '\t';
@@ -11425,14 +11451,10 @@ class NewTranspiler {
         const options = `${capName}Options`;
         const optionsStruct = `${capName}OptionsStruct`;
 
-        // the prediction package aliases the structs that already exist in the base package and declares local ones for prediction-only / param-renamed methods
-        const useAlias = (isWs === true) || (isPrediction && baseGoTypeOptionNames.has(capName) && !predictionLocalOverride);
-        if (isPrediction && !useAlias) {
-            // a locally-declared option struct (param-renamed base method, or a prediction-only
-            const localNames = [ options, optionsStruct ];
-            optionalParams.forEach ((param) => localNames.push (`With${capName}${capitalize (param.name)}`));
-            predictionLocalOptionStructs.set (capName, localNames);
-        }
+        // Pro aliases base types. Prediction reuses matching base options directly
+        // and declares its prediction-only and renamed options in ccxtprediction.
+        const useAlias = (isWs === true);
+        if (isPrediction && !useAlias) { predictionLocalOptionStructs.add (capName); }
         const qualify = (type: string | undefined) => (isPrediction ? this.qualifyBaseGoType(type) : type);
 
         if (useAlias) {
@@ -11444,7 +11466,6 @@ class NewTranspiler {
                 ...optionalParams.map(param => { const methodName = `With${capName}${capitalize(param.name)}`; return`var ${methodName} = ccxt.${methodName}` }),
             ].join('\n');
         } else {
-            const fieldNames = optionalParams.map((param) => capitalize(param.name));
             const fieldIndent = '\t';
             // gofmt aligns the field types in one space-padded column (longest name + 1)
             const fieldWidth = Math.max(...fieldNames.map((name) => name.length)) + 1;
@@ -11474,39 +11495,88 @@ class NewTranspiler {
         }
     }
 
-    createWrapper (exchangeName: string, methodWrapper: any, isWs: boolean | 'prediction' = false) {
+    // Unlike the legacy base wrapper, an IR wrapper is final Go: receive the
+    // typed result once and convert only when the public and core types differ.
+    irWrapperAwaitBody (call: string, method: string, coreType: string, resultType: string, empty: string, q: string): string[] {
+        const out = [ `\tr := <-${call}`, '\tif r.Err != nil {', `\t\treturn ${empty}, r.Err`, '\t}' ];
+        if (resultType === 'any') { return [ ...out, '\treturn r.Value, nil' ]; }
+        const target = resultType.replaceAll ('ccxt.', '');
+        const source = coreType.replaceAll ('ccxt.', '');
+        if (source === '*' + target) {
+            const zero = target === 'string' ? '"<nil>"' : (target === 'bool' ? 'false' : '0');
+            out.push (`\tvar res ${resultType} = ${zero}`, '\tif r.Value != nil {', '\t\tres = *r.Value', '\t}');
+        } else {
+            let value = 'r.Value';
+            const elem = goChan3StructMapElem (source);
+            if (elem && (GO_CHAN3_STRUCT_MAPS[elem] === target || (elem === 'Currency' && target === 'Currencies') || (elem === 'Balance' && target === 'Balances'))) {
+                value = `${resultType}{${GO_CHAN3_STRUCT_MAP_FIELDS[target] ?? target}: r.Value}`;
+            } else if (target === 'map[string]any' && goChan3IsStructType (source)) {
+                value = `${q}StructResultMap(r.Value, ${q}${goChan3StructHelper (source)}ToMap)`;
+            } else if (source !== target) {
+                if (method.startsWith ('watchOrderBook')) { value = `${q}New${target}FromWs(r.Value)`; }
+                else if (target === 'map[string]map[string][]OHLCV') { value = `${q}NewOHLCVForSymbolsMap(r.Value)`; }
+                else if (target === '[]map[string]any') { value = `${q}MapSliceFromList(r.Value)`; }
+                else if (target.startsWith ('[]')) {
+                    // A typed list is not a []any, even when both hold records.
+                    const item = goChan3ListElem (source);
+                    const rows = item ? `${q}${GO_CHAN3_STRUCT_LISTS[item].to}(r.Value)` : 'r.Value';
+                    value = `${q}New${capitalize (target.slice (2))}Array(${rows})`;
+                }
+                else if (source === 'any' && target === 'map[string]any') { value = `r.Value.(${resultType})`; }
+                else if (goChan3IsStructType (source)) { value = `${q}New${target}(${q}${goChan3StructHelper (source)}ToMap(r.Value))`; }
+                else { value = `${q}New${target}(r.Value)`; }
+            }
+            out.push (`\tvar res ${resultType} = ${value}`);
+        }
+        return [ ...out, '\treturn res, nil' ];
+    }
+
+    createWrapper (exchangeName: string, methodWrapper: any, isWs: boolean | 'prediction' = false, core?: GoWrapperCore) {
         // non-async methods with a declared Promise<T> return type (pure delegators) must be wrapped like async ones
         const isAsync = methodWrapper.async || (methodWrapper.returnType ?? '').startsWith ('Promise');
         const isExchange = exchangeName === 'Exchange';
         const methodName = methodWrapper.name;
-        if (!this.shouldCreateWrapper(methodName, isWs === true) || !isAsync) { return ''; } // skip aux methods like encodeUrl, parseOrder, etc
+        if (!isAsync || !this.shouldCreateWrapper(methodName, isWs === true)) { return ''; } // skip aux methods like encodeUrl, parseOrder, etc
 
         const methodNameCapitalized = capitalize(methodName);
         const returnType = this.jsTypeToGo(methodName, methodWrapper.returnType, true);
         let unwrappedType = this.unwrapTaskIfNeeded(returnType as string);
         // a core that carries *int64 (declared `Promise<int>`) returns int64: the wrapper derefs it instead of converting
-        const intCarrier = (unwrappedType === 'float64') && (goChan3Lookup (goChan3Table (), capitalize (exchangeName), capitalize (methodName)) === '*int64');
+        const intCarrier = (unwrappedType === 'float64') && ((core?.retGoType ?? goChan3Lookup (goChan3Table (), capitalize (exchangeName), methodNameCapitalized)) === '*int64');
         if (intCarrier) { unwrappedType = 'int64'; }
-        const stringArgs = this.convertParamsToGo(methodName, methodWrapper.parameters);
         this.createOptionsStruct(methodName, methodWrapper.parameters, isWs);
-        let params = methodWrapper.parameters.map((param: any) => {
+        const q = core && (isWs || this.isPrediction) ? 'ccxt.' : '';
+        if (q) { unwrappedType = this.qualifyBaseGoType (unwrappedType)!; }
+        const optionPrefix = this.isPrediction && predictionLocalOptionStructs.has (methodNameCapitalized) ? '' : q;
+        const stringArgs = this.convertParamsToGo(methodName, methodWrapper.parameters, optionPrefix, !!q);
+        const concreteParams = core ? core.params.slice (0, core.requiredCount).some ((p, i) => p.goType === 'map[string]any' && methodWrapper.parameters[i]?.name === 'params') : isH142G01ConcreteFetchMethod(methodName);
+        let params = methodWrapper.parameters.map((param: any, i: number) => {
+            const slot = core?.params[i]?.goType ?? GO_UNIFIED_SLICE_PARAMS[methodName]?.[i];
+            if (core && !this.isOptionalGoParam(param) && slot === `*${param.goType}`) {
+                return `&${this.safeGoName(param.name)}`;
+            }
             if (methodName === 'createOrders' && param.name === 'orders') {
                 // prediction venues batch PredictionOrderRequest (outcome) not OrderRequest (symbol)
-                return this.isPrediction ? 'ConvertPredictionOrderRequestListToMapRows(orders)' : 'ConvertOrderRequestListToMapRows(orders)';
+                const request = this.isPrediction ? 'PredictionOrderRequest' : 'OrderRequest';
+                const rows = slot === '[]any' ? 'Array' : 'MapRows';
+                return `${q}Convert${request}ListTo${rows}(orders)`;
             }
 
             const sliceConversion = GO_WRAPPER_SLICE_CONVERSIONS[String (param.type ?? '')];
-            if ((String (param.type ?? '') === 'OrderRequest[]') && (GO_UNIFIED_SLICE_PARAMS[methodName]?.[0] === '[]map[string]any') && (methodWrapper.parameters.indexOf (param) === 0)) {
-                return `ConvertOrderRequestListToMapRows(${this.safeGoName(param.name)})`;
+            if (param.type === 'OrderRequest[]' && slot === '[]map[string]any' && i === 0) {
+                return `${q}ConvertOrderRequestListToMapRows(${this.safeGoName(param.name)})`;
             }
-            if ((sliceConversion !== undefined) && /(?:\[\]any|\[\]map\[string\]any)$/.test (String (GO_UNIFIED_SLICE_PARAMS[methodName]?.[0])) && (methodWrapper.parameters.indexOf (param) === 0)) {
-                return `${sliceConversion}(${this.safeGoName(param.name)})`;
+            if (sliceConversion && i === 0 && GO_UNIFIED_SLICE_PARAMS[methodName]?.[0] && (slot === '[]any' || slot === '[][]any' || slot === '[]map[string]any')) {
+                const rows = `${q}${sliceConversion}(${this.safeGoName(param.name)})`;
+                if (slot === '[]any' && param.type === 'string[][]') { return `${q}AnyMatrixToList(${rows})`; }
+                if (slot === '[]any' && param.type === 'CancellationRequest[]') { return `${q}MapSliceToList(${rows})`; }
+                return rows;
             }
             const structRow = GO_CHAN3_STRUCT_LISTS[String (param.type ?? '')]?.row;
-            if ((param.goType === 'map[string]any') && (structRow?.endsWith ('ToMap') === true)) { return `${structRow}(${this.safeGoName(param.name)})`; }
+            if ((param.goType === 'map[string]any') && (structRow?.endsWith ('ToMap') === true)) { return `${q}${structRow}(${this.safeGoName(param.name)})`; }
             // optional params live on the options struct: hand the field straight to the core call instead of hopping through an identically-typed local
             if (this.usesOptionsStruct(methodWrapper.parameters) && this.isOptionalGoParam(param)) {
-                if ((methodName === 'fetchPaginatedCallDynamic' || isH142G01ConcreteFetchMethod(methodName)) && param.name === 'params') { return 'paramsArg'; }
+                if ((methodName === 'fetchPaginatedCallDynamic' || concreteParams) && param.name === 'params') { return 'paramsArg'; }
                 if (methodName === 'fetchPaginatedCallDynamic' && param.name === 'removeRepeated') { return 'removeRepeatedArg'; }
                 return `opts.${capitalize(param.name)}`;
             }
@@ -11518,15 +11588,24 @@ class NewTranspiler {
         const two = '\t';
         const three = '\t\t';
         const methodDoc = [] as any[];
-        if (goComments[exchangeName] && goComments[exchangeName][methodName]) {
+        if (core) {
+            for (const comment of methodWrapper.comments?.leading ?? []) {
+                if (comment.kind === 'jsdoc') {
+                    for (const line of comment.text.split ('\n')) {
+                        const text = line.trim ();
+                        methodDoc.push (text.startsWith ('*') ? ' ' + text : text);
+                    }
+                }
+            }
+        } else if (goComments[exchangeName] && goComments[exchangeName][methodName]) {
             // the wrapper is a top-level declaration: its doc comment sits at column 0 even when the source comment was written inside the method body
             methodDoc.push (goComments[exchangeName][methodName].replace (/^[ \t]+(?=\/\/|\/\*)/gm, '').replace (/^[ \t]+(?=\*)/gm, ' '));
         }
 
-        let emptyObject = `${unwrappedType}{}`;
+        let emptyObject = unwrappedType === 'bool' ? 'false' : `${unwrappedType}{}`;
         if (unwrappedType.startsWith('[]')) { emptyObject = 'nil' } else if (unwrappedType.includes('int64')) { emptyObject = '-1' } else if (unwrappedType.includes('float64')) { emptyObject = 'float64(-1)' } else if (unwrappedType === 'string') { emptyObject = '""' } else if (unwrappedType === 'any') { emptyObject = 'nil'; }
 
-        const defaultParams =  this.getDefaultParamsWrappers(methodName, methodWrapper.parameters);
+        const defaultParams = this.getDefaultParamsWrappers(methodName, methodWrapper.parameters, optionPrefix);
 
         if (stringArgs =='params ...any') { params = 'params...'; }
 
@@ -11541,16 +11620,18 @@ class NewTranspiler {
             `${two}if opts.RemoveRepeated != nil {`,
             `${three}removeRepeatedArg = *opts.RemoveRepeated`,
             `${two}}`,
-        ] : (isH142G01ConcreteFetchMethod(methodName) && hasOptionalParamsArg ? [
+        ] : (concreteParams && hasOptionalParamsArg ? [
             `${two}paramsArg := map[string]any{}`,
             `${two}if opts.Params != nil {`,
             `${three}paramsArg = *opts.Params`,
             `${two}}`,
         ] : []);
+        const call = `this.${methodNameCapitalized}${GO_ASYNC_SUFFIX}(${params})`;
         const body = [
            `${defaultParams}`,
             ...extraDefaults,
-            ...goNativeAwaitBody (two, unwrappedType, intCarrier ? 'ParseInt' : this.createReturnConverter (methodName, unwrappedType), `this.${methodNameCapitalized}${GO_ASYNC_SUFFIX}(${params})`, emptyObject),
+            ...(core ? this.irWrapperAwaitBody (call, methodName, core.retGoType, unwrappedType, emptyObject, q)
+                : goNativeAwaitBody (two, unwrappedType, intCarrier ? 'ParseInt' : this.createReturnConverter (methodName, unwrappedType), call, emptyObject)),
         ];
         const interfaceMethod = `${methodNameCapitalized}(${stringArgs}) (${unwrappedType}, error)`
         if (!WRAPPER_METHODS[exchangeName]) { WRAPPER_METHODS[exchangeName] = []; }
@@ -11580,38 +11661,47 @@ class NewTranspiler {
         }
     }
 
-    createGoWrappers(exchange: string, path: string, wrappers: any[], ws: boolean | 'prediction' = false): string {
-        // ast-transpiler drops the `= {}` default of a type-annotated params bag, which would emit it as a required positional arg ahead of the variadic options
-        restoreParamsBagInitializers(wrappers);
-        const isPrediction = (ws === 'prediction');
-        const isWs = (ws === true);
-        const methodsList = new Set(wrappers.map(wrapper => wrapper.name));
-        const missingMethods = INTERFACE_METHODS.filter(method => !methodsList.has(method));
-        const isAlias = this.isAlias(exchange);
-        let wrappersIndented = joinGoDeclarations (wrappers.map(wrapper => this.createWrapper(exchange, wrapper, ws)));
-        if (isWs && path === GLOBAL_WRAPPER_FILE) { return ''; }
-        let missingMethodsWrappers = '';
-        if (exchange !== 'Exchange' && this.isPrediction) {
-            this.requireBaseMethodsMetadata ();
-            // a unified method PredictionExchange retypes must be emitted on the venue, so it shadows the crypto-typed one promoted from BaseExchange
-            missingMethodsWrappers = joinGoDeclarations (missingMethods.map (m => { const predMethod = this.predictionBaseMethodsTypes.find ((w: any) => w.name === m); return predMethod ? this.createWrapper (exchange, predMethod, ws) : ''; }));
+    createGoWrappers (exchange: string, methods: IRMethod[], cores: ReadonlyMap<string, GoWrapperCore>, predictionBase: GoPredictionBase, ws: boolean): string {
+        const emit = (method: IRMethod, inherited?: GoWrapperCore): string => {
+            if (!method.isAsync && method.returnType.kind !== 'promise') { return ''; }
+            if (!this.shouldCreateWrapper (method.name, ws)) { return ''; }
+            const returnType = method.rawReturnTypeName ?? method.baseRawReturnTypeName ?? goWrapperTypeName (method.returnType);
+            const core = inherited ?? cores.get (method.name);
+            if (!core) { throw new Error (`[go-ir] Missing core signature for ${exchange}.${method.name}`); }
+            const parameters = method.params.map ((param, i) => {
+                const type = param.rawTypeName ?? goWrapperTypeName (param.type);
+                // Preserve the Go API: only an own `params: Dict` bag is an
+                // option. Named event filters, other defaulted maps and the
+                // inherited PredictionExchange params bag are positional.
+                const optional = param.defaultValue?.kind === 'dictLit' || (param.name === 'params' && type === 'Dict')
+                    ? !inherited && param.name === 'params' && type === 'Dict'
+                    : param.isOptional;
+                const positional = i < core.requiredCount ? core.params[i] : undefined;
+                const slot = positional?.wrapperType ?? positional?.goType;
+                const goType = slot && slot !== 'any' ? slot.replaceAll ('ccxt.', '') : undefined;
+                return { name: param.name, type, optional, goType };
+            });
+            return this.createWrapper (exchange, { name: method.name, async: true, returnType, parameters, comments: method.comments }, ws, core);
+        };
+        const own = joinGoDeclarations (methods.map (method => emit (method)));
+        const sections = [ '// typed methods', own ];
+        if (predictionBase.size && !ws) {
+            const names = new Set (methods.map (method => method.name));
+            const inherited = joinGoDeclarations (INTERFACE_METHODS.map (name => {
+                const base = predictionBase.get (name);
+                return base && !names.has (name) ? emit (base.method, base.core) : '';
+            }));
+            if (inherited) { sections.push ('', '// prediction-typed methods from base', inherited); }
         }
+        return sections.join ('\n').trimEnd ();
+    }
 
-        if (exchange !== 'Exchange') {
-            // the typed methods are appended to the exchange's own file by createGoExchange; only
-            const needsTypedBase = this.needsTypedBase (exchange, ws);
-            let section = [
-                '',
-                '// typed methods',
-                wrappersIndented,
-                // gofmt puts one blank line between the last wrapper and the doc comment group of the base-fallback wrappers (`min = 2` in go/printer declList)
-                '',
-                needsTypedBase && missingMethodsWrappers ? '// prediction-typed methods from base' : '',
-                needsTypedBase ? missingMethodsWrappers : '',
-            ].join('\n');
-            if (ws || this.isPrediction) { section = this.qualifyTypedSection (section, wrappers, missingMethods); }
-            return section;
-        }
+    createBaseGoWrappers (wrappers: any[], isWs: boolean) {
+        // Only the legacy Exchange base metadata needs its dropped `= {}` restored.
+        restoreParamsBagInitializers (wrappers);
+        const wrappersIndented = joinGoDeclarations (wrappers.map (wrapper => this.createWrapper ('Exchange', wrapper, isWs)));
+        if (isWs) { return; }
+        const path = GLOBAL_WRAPPER_FILE;
 
         const newMethod = [
             'func (this *BaseExchange) LoadMarkets(params ...any) (map[string]MarketInterface, error) {',
@@ -11645,26 +11735,6 @@ class NewTranspiler {
         log.magenta ('→', (path as any).yellow);
 
         this.writeGeneratedOnce (path, file);
-        return '';
-    }
-
-    // Aliases embed their parent and ws exchanges embed their REST twin, so only a non-alias REST
-    // exchange may need venue-level re-typings of base methods (prediction venues).
-    needsTypedBase (exchange: string, ws: boolean | 'prediction' = false): boolean { return (ws !== true) && !this.isAlias (exchange); }
-
-    // ccxt.-qualify the base package names inside a typed section emitted into package ccxtpro / ccxtprediction, keeping the prediction-local option structs unqualified.
-    qualifyTypedSection (section: string, wrappers: any[], missingMethods: string[]): string {
-        // copy — extractTypeAndFuncNames returns a CACHED Set; mutating it below would corrupt the cache for every later exchange/call
-        const baseNames = new Set (this.extractTypeAndFuncNames(EXCHANGES_FOLDER));
-        if (this.isPrediction) {
-            // keep renamed-param option structs unqualified so the wrapper binds to the local
-            const localMethodNames = wrappers.map ((w: any) => w.name) .concat (missingMethods.filter ((m: string) => this.predictionBaseMethodsTypes.some ((w: any) => w.name === m)));
-            for (const methodName of localMethodNames) {
-                const localNames = predictionLocalOptionStructs.get(capitalize(methodName));
-                if (localNames !== undefined) { for (const name of localNames) { baseNames.delete(name); } }
-            }
-        }
-        return this.addPackagePrefix(section, baseNames, 'ccxt');
     }
 
     transpileErrorHierarchy (force = true) {
@@ -11773,7 +11843,7 @@ ${constStatements.join('\n')}
 
         baseClass = this.dispatchVirtualBaseCalls (baseClass);
         // create wrappers with specific types
-        this.createGoWrappers('Exchange', GLOBAL_WRAPPER_FILE, baseFile.methodsTypes || [], isWs);
+        this.createBaseGoWrappers (baseFile.methodsTypes || [], isWs);
 
         // the `[ value, params ]` tuple helpers return a concrete `[]any` (see coerceTupleHelperSignatures) so the destructuring holders can carry the real slice type
         baseClass = this.coerceTupleHelperSignatures (baseClass);
@@ -11868,16 +11938,47 @@ ${constStatements.join('\n')}
         // (they are emitted by GoPrinter with full TS6 types, not ast-transpiler).
         const goT: any = this.transpiler.goTranspiler;
         const tsSrcRoot = resolve ('./ts/src');
-        if (typeof goT.goTsSrcTreeBuild === 'function' && goT.goTsSrcTreeCache && !goT.goTsSrcTreeCache.has (tsSrcRoot)) {
-            const tree = goT.goTsSrcTreeBuild (tsSrcRoot);
-            const skip = new Set<string> ();
-            for (const id of IR_GO_SLICE) {
-                skip.add (`${id}.ts`);
-                skip.add (`pro/${id}.ts`);
-            }
-            const fileText = new Map ([ ...tree.fileText ].filter (([ k ]: [ string, any ]) => !skip.has (k)));
-            const callIndex = new Map ([ ...tree.callIndex ].map (([ k, v ]: [ string, any[] ]) => [ k, v.filter ((s: any) => !skip.has (s.file)) ]));
-            goT.goTsSrcTreeCache.set (tsSrcRoot, { ...tree, fileText, callIndex });
+        const derived = new Set<string> ();
+        for (const [ folder, ids ] of [ [ '', exchangeIds ], [ 'pro/', exchangeIdsWs ], [ 'prediction/', predictionIds ], [ 'prediction/pro/', predictionWsIds ] ] as const) {
+            for (const id of ids) { derived.add (`${folder}${id}.ts`); }
+        }
+        const cached = goT.goTsSrcTreeCache.get (tsSrcRoot);
+        if (!cached || [ ...derived ].some (rel => cached.fileText.has (rel))) {
+            // Filter before indexing: goTsSrcTreeBuild would run the legacy
+            // call, declaration and class regexes over the full exchange tree.
+            const files = new Map<string, { rel: string, text: string }> ();
+            const collect = (folder: string) => {
+                for (const entry of fs.readdirSync (resolve (tsSrcRoot, folder), { withFileTypes: true })) {
+                    const name = entry.name;
+                    const rel = folder + name;
+                    if (entry.isDirectory ()) {
+                        if (name !== 'node_modules') { collect (rel + '/'); }
+                        continue;
+                    }
+                    if (!name.endsWith ('.ts') || name.endsWith ('.d.ts') || name.startsWith ('.') || derived.has (rel)) { continue; }
+                    if (name.includes ('.nooverloads.') && !name.endsWith (`.nooverloads.${process.pid}.ts`)) { continue; }
+                    const full = resolve (tsSrcRoot, rel);
+                    files.set (full, { rel, text: fs.readFileSync (full, 'utf8') });
+                }
+            };
+            collect ('');
+            goT.goTsSrcTreeCache.set (tsSrcRoot, goT.goTsSrcTreeIndex ({ files }));
+            // These public frame contracts no longer have legacy call sites
+            // to prove their parameter types; IR callers use concrete maps.
+            const previous = goT.goNativeParameterTypeOf;
+            const frameMethods = new Set ([ 'safePosition', 'safeTicker', 'parseBalance' ]);
+            goT.goNativeParameterTypeOf = function (param: any) {
+                const method = param?.parent;
+                if (frameMethods.has (method?.name?.text) && method.parameters[0] === param) { return 'map[string]any'; }
+                return previous.call (this, param);
+            };
+            // At the IR boundary, decoded endpoint rows are []any or
+            // map[string]any; the base Array.isArray guard can narrow them.
+            const decoded = goT.goIsArrayDecodedParameter;
+            const rowParsers = new Set ([ 'parseLeverageTiers', 'parseLastPrices', 'parseTickers', 'parseDepositWithdrawFees', 'parseAllGreeks' ]);
+            goT.goIsArrayDecodedParameter = function (method: any, param: any, depth: number) {
+                return (rowParsers.has (method?.name?.text) && method.parameters[0] === param) || decoded.call (this, method, param, depth);
+            };
         }
         const allVirtual = Object.keys(VIRTUAL_BASE_METHODS);
         this.transpiler.goTranspiler.wrapCallMethods = allVirtual;
@@ -11913,16 +12014,11 @@ ${constStatements.join('\n')}
         return goAnyLocalNativeNilCompares (goProvenParamNativeNilCompares (goBoxedPointerNilCompares (goParamNativeNilCompares (coerceGoBoolMethodReturns (file, CCXT_GO_BOOL_METHOD_NAMES), 'IsEqual('), 'IsEqual('), 'IsEqual('), 'IsEqual(');
     }
 
-    transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', registerOnly = false, force = true) {
+    transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
         // PredictionExchange is the base for prediction-market exchanges; it lives in
         const goPredictionBase = './go/v4/exchange_prediction.go';
-        // `registerOnly` writes nothing — it only captures predictionBaseMethodsTypes for this
-        if (registerOnly && this.predictionBaseMethodsTypes.length) { return; }
-        if (!registerOnly && skipUpToDateStage ('go', 'prediction base methods', force, [predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts',], [ goPredictionBase ])) { return; }
+        if (skipUpToDateStage ('go', 'prediction base methods', force, [predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts',], [ goPredictionBase ])) { return; }
         const baseFile = this.transpileVirtualBaseFile (predictionBaseFile);
-        // capture the signatures so createGoWrappers can emit prediction-typed wrappers for
-        this.predictionBaseMethodsTypes = baseFile.methodsTypes || [];
-        if (registerOnly) { return; }
         let baseClass = this.dispatchVirtualBaseCalls (baseFile.content);
         baseClass = this.regexAll (baseClass, [
             [/\=\snew\s/gm, "= "],
@@ -12139,12 +12235,9 @@ ${caseStatements.join('\n')}
         this.transpileBaseMethods (TS_BASE_FILE, false, force); // now we always need the baseMethods info
         // the dynamic-instance / typed-interface files belong to package ccxt; the prediction package reuses them and must not regenerate them
         if (!transpilingSingleExchange && !prediction) {
-            this.transpilePredictionBaseMethods (undefined, false, force);
+            this.transpilePredictionBaseMethods (undefined, force);
             this.createDynamicInstanceFile(false, false, force);
             this.createTypedInterfaceFile(force);
-        } else if (prediction) {
-            // capture-only: populate predictionBaseMethodsTypes (no ccxt-package file write) so inherited unified methods emit prediction-typed wrappers in this process
-            this.transpilePredictionBaseMethods (undefined, true);
         }
 
         if (!baseOnly && !examplesOnly) {
@@ -12214,8 +12307,6 @@ ${caseStatements.join('\n')}
 
     safeOptionsStructFile(ws: boolean = false) {
         if (this.isPrediction) {
-            // the prediction packages reuse the option structs of package ccxt (the
-            const ccxtNames = this.extractTypeAndFuncNames(EXCHANGES_FOLDER);
             const file = [
                 ws ? `package ${PREDICTION_WS_PACKAGE}` : `package ${PREDICTION_PACKAGE}`,
                 // gofmt wants exactly one blank line between the package (or import) clause and
@@ -12225,14 +12316,12 @@ ${caseStatements.join('\n')}
             ];
             for (const key in goTypeOptions) {
                 // emit param-renamed prediction overrides locally even though a same-named struct exists in base (e.g. FetchTickersOptionsStruct with Outcomes)
-                const isLocalOverride = predictionLocalOptionStructs.has(key);
-                if (!isLocalOverride && (ccxtNames.has(key + 'Options') || ccxtNames.has(key + 'OptionsStruct'))) { continue; }
-                // the option-struct strings end with a blank line of their own; drop it before
-                file.push(goTypeOptions[key].replace (/\n+$/, ''));
+                if (!predictionLocalOptionStructs.has (key)) { continue; }
+                file.push(goTypeOptions[key]);
                 file.push('');
             }
             const folder = ws ? EXCHANGES_PREDICTION_WS_FOLDER : EXCHANGES_PREDICTION_FOLDER;
-            fs.writeFileSync (`${folder}/exchange_wrapper_structs.go`, normalizeGoFileHeader (file.join('\n')));
+            fs.writeFileSync (`${folder}/exchange_wrapper_structs.go`, file.join ('\n'));
             return;
         }
         const EXCHANGE_OPTIONS_FILE = ws ? './go/v4/pro/exchange_wrapper_structs.go' : './go/v4/exchange_wrapper_structs.go';
@@ -12253,28 +12342,20 @@ ${caseStatements.join('\n')}
             file.push('');
         }
 
-        fs.writeFileSync (EXCHANGE_OPTIONS_FILE, formatGoSource (EXCHANGE_OPTIONS_FILE, normalizeGoFileHeader (alignGoTrailingComments (file.join('\n')))));
+        fs.writeFileSync (EXCHANGE_OPTIONS_FILE, file.join ('\n'));
     }
 
     async transpileDerivedExchangeFiles (jsFolder: string, options: any, pattern = '.ts', force = false, child = false, ws: boolean | 'prediction' = false) {
 
-        // todo normalize jsFolder and other arguments
-
-        // exchanges.json accounts for ids included in exchanges.cfg
-        let ids: string[] = [];
-        try { ids = this.isPrediction ? (ws ? predictionWsIds : predictionIds) : (exchanges as any).ids; } catch (e) {}
-
-        const regex = new RegExp (pattern.replace (/[.*+?^${}()|[\]\\]/g, '\\$&'));
-
-        // local file list — must NOT clobber the module-level `exchanges` (the parsed
-        let exchangeFiles: string[];
-        if (options.exchanges && options.exchanges.length) { exchangeFiles = options.exchanges.map ((x:string) => x + pattern); } else { exchangeFiles = fs.readdirSync (jsFolder).filter (file => file.match (regex) && (!ids || ids.includes (basename (file, '.ts')))); }
+        const ids: string[] = this.isPrediction ? (ws === true ? predictionWsIds : predictionIds) : (ws === true ? exchangeIdsWs : exchangeIds);
+        let exchangeFiles: string[] = options.exchanges?.length
+            ? options.exchanges.map ((id: string) => id + pattern)
+            : fs.readdirSync (jsFolder).filter (file => file.endsWith (pattern) && ids.includes (basename (file, pattern)));
 
         // Only process exchanges that are in transpiledExchanges (the prediction exchanges have their own id list and skip this gate)
         if (!this.isPrediction) { exchangeFiles = exchangeFiles.filter (file => { const exchangeName = basename (file, pattern); return transpiledExchanges.includes (exchangeName); }); }
 
-        // incremental gate: drop exchanges whose .go is newer than the ts source, before the pool
-        // is fed (`allFilesPath` is also the ts.Program root list); `--force` keeps everything.
+        // Drop up-to-date exchanges before constructing the shared TS6 program.
         const totalExchangeFiles = exchangeFiles.length;
         exchangeFiles = filterDirtyExchangeFiles ('go', exchangeFiles, force, (file: string) => {
             const extensionlessName = basename (file, pattern);
@@ -12287,86 +12368,68 @@ ${caseStatements.join('\n')}
         });
         if (exchangeFiles.length < totalExchangeFiles) { this.skippedUnchangedExchanges = true; }
 
-        if (!exchangeFiles.length) { return {}; }
-
-        if (!this.isPrediction && ws !== 'prediction') {
-            const irAll = process.env.CCXT_IR_GO === 'all';
-            const irFiles: string[] = [];
-            const legacyFiles: string[] = [];
-            for (const file of exchangeFiles) {
-                const exchangeName = basename (file, pattern);
-                if (irAll || IR_GO_SLICE.has (exchangeName)) {
-                    irFiles.push (file);
-                } else {
-                    legacyFiles.push (file);
-                }
-            }
-            if (irFiles.length > 0) {
-                const irPaths = irFiles.map ((file: string) => resolve (jsFolder, file));
-                log.blue ('[go-ir] Transpiling [', irFiles.join (', '), ']');
-                const irCtx = createIRProgram (irPaths);
-                const goPrinter = new GoPrinter ();
-                for (let i = 0; i < irFiles.length; i++) {
-                    const file = irFiles[i];
-                    const sf = irCtx.program.getSourceFile (irPaths[i]);
-                    if (!sf) {
-                        throw new Error (`[go-ir] Source file not found in TS program: ${irPaths[i]}`);
-                    }
-                    const mod = lowerSourceFile (sf, irCtx.checker, { strict: false, isWs: ws === true });
-                    // Register option structs for IR-routed modules so shared exchange_wrapper_structs.go stays complete
-                    const irCls = mod.classes[0];
-                    if (irCls) {
-                        for (const m of irCls.methods) {
-                            if (!m.isAsync || !this.shouldCreateWrapper (m.name, ws === true)) { continue; }
-                            const irParams = m.params.map ((p: any) => {
-                                let typeName = p.rawTypeName;
-                                if (!typeName) {
-                                    const inner = p.type?.kind === 'nullable' ? p.type.inner : p.type;
-                                    if (inner?.kind === 'string') { typeName = 'string'; }
-                                    else if (inner?.kind === 'int') { typeName = 'int'; }
-                                    else if (inner?.kind === 'float') { typeName = 'number'; }
-                                    else if (inner?.kind === 'bool') { typeName = 'boolean'; }
-                                    else if (inner?.kind === 'dict') { typeName = 'Dict'; }
-                                    else if (inner?.kind === 'array') { typeName = inner.elem?.kind === 'string' ? 'Strings' : 'List'; }
-                                    else { typeName = 'any'; }
-                                }
-                                return {
-                                    'name': p.name,
-                                    'type': typeName,
-                                    'optional': p.isOptional,
-                                    'initializer': p.defaultValue !== undefined ? true : undefined,
-                                };
-                            });
-                            this.createOptionsStruct (m.name, irParams, ws);
-                        }
-                    }
-                    const goCode = goPrinter.printModule (mod);
-                    if (options.goFolder) {
-                        const outPath = `${options.goFolder}/${file.replace ('.ts', '.go')}`;
-                        assertNoForbiddenHelpers (goCode, 'go', GO_FORBIDDEN_HELPERS, outPath);
-                        checkCreateFolder (options.goFolder);
-                        overwriteFile (outPath, goCode);
-                    }
-                }
-            }
-            exchangeFiles = legacyFiles;
-            if (!exchangeFiles.length) { return {}; }
+        if (!exchangeFiles.length) {
+            // An empty incremental set must not erase the previous registry.
+            if (!this.skippedUnchangedExchanges && !child && !ws && !this.isPrediction) { this.safeOptionsStructFile (false); }
+            return {};
         }
 
-        // transpile using webworker
-        const allFilesPath = exchangeFiles.map ((file: string) => `${jsFolder}/${file}` );
-        log.blue('[go] Transpiling [', exchangeFiles.join(', '), ']');
-        const transpiledFiles = allFilesPath.length > 1 ? await this.webworkerTranspile(allFilesPath, this.getTranspilerConfig()) : allFilesPath.map((file: string) => this.transpiler.transpileGoByPath(file));
-
-        const typedSections: string[] = [];
-        for (let i = 0; i < transpiledFiles.length; i++) {
-            const transpiled = transpiledFiles[i];
-            const exchangeName = exchangeFiles[i].replace('.ts','');
-            typedSections.push (this.createGoWrappers(exchangeName, '', transpiled.methodsTypes, ws));
+        log.blue ('[go-ir] Transpiling [', exchangeFiles.join (', '), ']');
+        const paths = exchangeFiles.map (file => resolve (jsFolder, file));
+        const predictionPath = resolve ('./ts/src/base/PredictionExchange.ts');
+        const { program, checker } = createIRProgram (this.isPrediction ? [ ...paths, predictionPath ] : paths);
+        const predictionBase = new Map<string, { method: IRMethod, core: GoWrapperCore }> ();
+        if (this.isPrediction) {
+            const sf = program.getSourceFile (predictionPath);
+            if (!sf) { throw new Error (`[go-ir] Missing prediction base: ${predictionPath}`); }
+            const minStartPos = sf.text.indexOf ('METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT');
+            const base = lowerSourceFile (sf, checker, { strict: true, isPrediction: true, minStartPos });
+            // Inherited methods have no signature in the venue's plan. Keep
+            // their IR parameters and use the base runtime's channel contract.
+            const channels = new Map (Object.entries (goChan3File ().async));
+            for (const method of base.classes[0].methods) {
+                const retGoType = goChan3Lookup (channels, 'Prediction', capitalize (method.name)) ?? 'any';
+                predictionBase.set (method.name, { method, core: { retGoType, requiredCount: 0, params: [] } });
+            }
         }
-        exchangeFiles.map ((file: string, idx: number) => this.transpileDerivedExchangeFile (jsFolder, file, options, transpiledFiles[idx], force, ws, typedSections[idx]));
+        const printer = new GoPrinter ();
+        // Resolve implicit endpoint channels from the API declarations, not
+        // from the return type of the awaiting expression (unions stay raw).
+        const api = h141g02ApiStubs ();
+        const scope = this.isPrediction ? 'pred:' : 'v4:';
+        const q = this.isPrediction || ws === true ? 'ccxt.' : '';
+        const byVenue = new Map<string, Map<string, string>> ();
+        for (const [ key, { carrier, elem } ] of api.byRecv) {
+            if (!key.startsWith (scope)) { continue; }
+            const [ venue, method ] = key.slice (scope.length).split ('.');
+            if (!byVenue.has (venue)) { byVenue.set (venue, new Map ()); }
+            byVenue.get (venue).set (method, `<-chan ${q}${carrier}[${elem}]`);
+        }
+        const namespace = this.isPrediction ? (ws === true ? PREDICTION_WS_PACKAGE : PREDICTION_PACKAGE) : (ws === true ? 'ccxtpro' : 'ccxt');
+        if (options.goFolder) { fs.mkdirSync (options.goFolder, { recursive: true }); }
+        for (const file of paths) {
+            const sf = program.getSourceFile (file);
+            if (!sf) { throw new Error (`[go-ir] Source file not found in TS program: ${file}`); }
+            const mod = lowerSourceFile (sf, checker, { strict: true, isWs: ws === true, isPrediction: this.isPrediction });
+            const exchange = basename (file, pattern);
+            // Rendering the typed section also registers this venue's shared
+            // options. Never silently write a partial registry if it is skipped.
+            let registered = false;
+            const typedWrappers = (cores: ReadonlyMap<string, GoWrapperCore>) => {
+                registered = true;
+                return this.createGoWrappers (exchange, mod.classes[0].methods, cores, predictionBase, ws === true);
+            };
+            const printOptions = { namespace, typedWrappers, apiChannels: byVenue.get (capitalize (exchange)) };
+            const goCode = printer.printModule (mod, printOptions);
+            if (!registered) { throw new Error (`[go-ir] GoPrinter did not call typedWrappers(ctx.ownSigs) for ${file}`); }
+            if (options.goFolder) {
+                const outPath = `${options.goFolder}/${exchange}.go`;
+                assertNoForbiddenHelpers (goCode, 'go', GO_FORBIDDEN_HELPERS, outPath);
+                overwriteFile (outPath, goCode);
+            }
+        }
         // prediction packages always need their own option-structs file even with a single exchange.
-        if (this.skippedUnchangedExchanges) { log.bright.cyan ('[go] Keeping exchange_wrapper_structs.go from the previous full run (incremental run, pass --force to regenerate)'); } else if (exchangeFiles.length > 1 || this.isPrediction) { this.safeOptionsStructFile(ws); }
+        if (this.skippedUnchangedExchanges) { log.bright.cyan ('[go] Keeping exchange_wrapper_structs.go from the previous full run (incremental run, pass --force to regenerate)'); } else if (exchangeFiles.length > 1 || this.isPrediction) { this.safeOptionsStructFile (ws === true); }
         return {};
     }
 
@@ -13453,7 +13516,7 @@ async function runMain () {
                 await transpiler.transpileEverything (force, false, examples, prediction);
                 // module-level accumulators dumped into exchange_wrapper_structs.go: the ws stage emits only ws structs
                 for (const k of Object.keys (goTypeOptions)) { delete goTypeOptions[k]; }
-                baseGoTypeOptionNames.clear ();
+                goOptionFields.clear ();
                 predictionLocalOptionStructs.clear ();
             }
             const predictionWsOnly = !restAndWs && prediction;
