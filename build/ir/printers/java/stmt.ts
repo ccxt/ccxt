@@ -610,7 +610,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         return out;
 
     case 'varDecl': {
-        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init, s.name, s.isConst);
+        const jType = ctx.baseLocal?.(s.name, s.init) ?? resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init, s.name, s.isConst);
         // Direct population for `Map<String, Object> x = { ... };` avoids a redundant temp map.
         if (
             jType === 'Map<String, Object>'
@@ -709,6 +709,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                     if (rawType !== 'Object') jType = rawType;
                     else if (uses?.size === 1 && s.isConst) jType = [...uses][0];
                 }
+                jType = ctx.baseLocal?.(target.name, s.init, i) ?? jType;
                 const val = coerceRawToType(ctx, rawRead, rawType, jType);
                 const binding = ctx.declareVar(target.name, jType, target.type);
                 out.push(`${ind}${jType} ${binding.javaName} = ${val};`);
@@ -832,7 +833,9 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             let val: string;
             const valType = exprJavaType(ctx, s.value);
             const watched = s.value.kind === 'awaitExpr' ? s.value.expr : s.value;
-            if (ctx.inAsyncCore && watched.kind === 'methodCall' && watched.receiver.kind === 'thisRef'
+            if (ctx.inAsyncCore && ctx.baseReturn) {
+                val = ctx.baseReturn(s.value);
+            } else if (ctx.inAsyncCore && watched.kind === 'methodCall' && watched.receiver.kind === 'thisRef'
                 && (watched.method === 'watch' || watched.method === 'watchMultiple')) {
                 // The wrapper creates DTOs after the core returns. The WS payload
                 // here is the raw collection, not an already-converted DTO.

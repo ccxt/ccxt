@@ -3,7 +3,6 @@ import path from 'path'
 import errors from "../js/src/base/errors.js"
 import { basename, join, resolve } from 'path'
 import { createFolderRecursively, replaceInFile, overwriteFile, checkCreateFolder } from './fsLocal.js'
-import { writeOverloadStrippedFile, removeOverloadStrippedFile } from './stripOverloads.js'
 import { writeFile } from 'fs/promises';
 import { platform } from 'process'
 import fs from 'fs'
@@ -106,8 +105,9 @@ import { installJ84j6StringListLocals } from './java-local-types.js';
 import { javaTsSrcTree, javaCachedSourceFile, javaRepoAstBundle } from './java-local-types.js';
 import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
 import { typeCoreReturns, typedReturnTable, JAVA_ASYNC_SUPPLIER, JAVA_ASYNC_SUPPLIER_IMPORT, isAsyncLambdaClose, javaTypedCoreDirectReturnSelfTest } from "./javaTypedCore.js";
-import { applyJavaImports, shortenJavaReferences, ensureJavaImports } from "./javaUtilImports.js";
-import { createIRProgram, lowerSourceFile, JavaPrinter } from "./ir/index.js";
+import { applyJavaImports, shortenJavaReferences, ensureJavaImports, javaImportsForSimpleNames } from "./javaUtilImports.js";
+import { createIRProgram, lowerSourceFile, JavaPrinter, type IRClass, type IRModule, type IRProgramContext } from "./ir/index.js";
+import { JavaBasePrinter } from './ir/printers/java/basePrinter.js';
 import { JavaTestPrinter, type JavaTestMode } from './ir/printers/java/testPrinter.js';
 import { readCoreParamTypes } from './generateJavaWrappers.js';
 ansi.nice
@@ -194,6 +194,7 @@ export function nativeJavaDeclaredElementReads (content: string): string {
 // this is necessary because for some reason pathname keeps the first '/' for windows paths making them invalid example: /C:Users/user/Desktop/
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 const ERRORS_FOLDER = './java/lib/src/main/java/io/github/ccxt/errors/';
+const JAVA_BASE_MARKER = '// METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT';
 const BASE_METHODS_FILE = './java/lib/src/main/java/io/github/ccxt/BaseExchange.java';
 // hand-written above the delimiter of BaseExchange.java with typed Pair returns
 const JAVA_HAND_WRITTEN_PAIR_METHODS = [
@@ -1090,8 +1091,6 @@ const JAVA_ALL_HOOK_INSTALLERS = [
 class NewTranspiler {
     transpiler!: Transpiler;
     oldTranspiler = new OldTranspiler();
-    // Cached transpiled body of the TS `Exchange extends BaseExchange` tier (the 62 trading methods), reused by both the Exchange.java injection and the PredictionExchange.java conven...
-    _exchangeTierBody: string | undefined;
     constructor() {
         // Snapshot declarations before any generated Java files are rewritten.
         javaDeclarationsIndex ();
@@ -1248,47 +1247,27 @@ class NewTranspiler {
             overwriteFileAndFolder(fileName, file)
         }
     }
-    // Common regex/AST-artifact fixes applied to the whole transpiled Exchange.ts output (both the BaseExchange class and the trailing Exchange class). Factored out so the Exchange-ti...
-    applyExchangeTierJavaFixes(baseClass: string): string {
-        // describe() is a dictionary on every tier (TS `describe (): Dict`); overrides are covariant-safe because every tier retypes it
-        baseClass = baseClass.replace(/(\s+public) Object describe\(\)/g, '$1 java.util.Map<String, Object> describe()');
-        // the transpiled base methods live on `BaseExchange` (Exchange is a thin subclass), so the qualified-this used inside anonymous-class initializers must name the enclosing class Ba...
-        baseClass = this.applyTierJavaFixes(baseClass, 'BaseExchange', [
-            [/(\b\w*)RestInstance.describe/g, "(\(BaseExchange\)$1RestInstance).describe"],
-            [/public Object setMarketsFromExchange\(Object sourceExchange\)/g, "public Object setMarketsFromExchange(BaseExchange sourceExchange)"],
-            // cast callDynamically to CompletableFuture when .join() is called on the result
-            [/\(Helpers\.callDynamically\(([^)]+(?:\([^)]*\))*[^)]*)\)\)\.join\(\)/g, '((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically($1)).join()'],
-            // Strip invalid parens around a method callee, e.g. `(this.handleSubTypeAndParams)(args)`
-            [/\((this\.[A-Za-z0-9_]+)\)\(/g, '$1('],
-        ]);
-        baseClass = nativeJavaNumericLocalsRetype(nativeJavaPrimitiveArithmetic(baseClass));
-        baseClass = nativeJavaIntegralMultiplySubtract(baseClass);
-        baseClass = nativeJavaNumberDivModNeg(baseClass, true);
-        baseClass = nativeJavaLongBoxLocals(baseClass, (c: string) => nativeJavaNumberDivModNeg(nativeJavaIntegralMultiplySubtract(nativeJavaNumericLocalsRetype(nativeJavaPrimitiveArithmetic(nativeJavaOrderedComparisons(c)))), true));
-        baseClass = nativeJavaMapLocalOps(baseClass);
-        return baseClass;
+    private lowerBaseModule(ctx: IRProgramContext, file: string, isPrediction: boolean): IRModule {
+        const sf = ctx.program.getSourceFile(resolve(ctx.repoRoot, file));
+        if (!sf) throw new Error(`[java-ir] Failed to load TS source file: ${file}`);
+        const marker = sf.text.indexOf(JAVA_BASE_MARKER);
+        if (marker < 0) throw new Error(`[java-ir] Missing '${JAVA_BASE_MARKER}' in ${file}`);
+        const minStartPos = marker + JAVA_BASE_MARKER.length;
+        return lowerSourceFile(sf, ctx.checker, { strict: false, isPrediction, minStartPos });
     }
-    // fixes shared by every transpiled base tier: the qualified-this inside anonymous-class initializers names the class the methods physically live on (`owner`), Client-typed params/...
-    applyTierJavaFixes(baseClass: string, owner: string, extraRules: any[]): string {
-        baseClass = baseClass.replace(/(put\("\w+",\s*)(this\.\w+)/gm, `$1${owner}.$2`);
-        baseClass = this.regexAll(baseClass, [ [/\(Object client, /g, '(Client client, '], [/Object client = (.+)/g, 'Client client = (Client)$1'], [/(\w+)(\.storeArray\(.+\))/gm, '((IOrderBookSide)$1)$2'], ...extraRules, ]);
-        // Remove unreachable "return null;" after throw statements / a throwing plain else
-        baseClass = baseClass.replace(/throw ([^;]+) ;\n\s*return null;/g, 'throw $1 ;');
-        baseClass = this.removeUnreachableReturnNull(baseClass);
-        return this.addDeprecatedAnnotations(baseClass);
+    private selectBaseClass(mod: IRModule, name: 'BaseExchange' | 'Exchange' | 'PredictionExchange'): IRClass {
+        const cls = mod.classes.find(c => c.name === name);
+        if (!cls) throw new Error(`[java-ir] Missing class ${name} in ${mod.fileName}`);
+        // Keep methods implemented above the Java marker out of the printer.
+        if (name === 'BaseExchange') {
+            return { ...cls, methods: cls.methods.filter(m => !JAVA_HAND_WRITTEN_PAIR_METHODS.includes(m.name)) };
+        }
+        if (name === 'Exchange') {
+            return { ...cls, methods: cls.methods.filter(m => m.name !== 'loadOrderBook') };
+        }
+        return cls;
     }
-    // Return the transpiled+fixed body (no outer braces) of the TS `Exchange extends BaseExchange` class — the 62 symbol-based trading methods. Cached on first call.
-    getExchangeTierBody(baseExchangeFile = './ts/src/base/Exchange.ts'): string {
-        if (this._exchangeTierBody !== undefined) { return this._exchangeTierBody; }
-        const strippedBaseFile = writeOverloadStrippedFile (baseExchangeFile);
-        const baseFile: any = this.transpiler.transpileJavaByPath(strippedBaseFile);
-        removeOverloadStrippedFile (strippedBaseFile, baseExchangeFile);
-        const baseClass = this.applyExchangeTierJavaFixes(baseFile.content as string);
-        const match = baseClass.match(/(?:public\s+)?class\s+Exchange\s+extends\s+BaseExchange\s*\{([\s\S]*)\}\s*$/);
-        this._exchangeTierBody = match ? match[1] : '';
-        return this._exchangeTierBody;
-    }
-    // Method names the prediction layer actually implements — PredictionExchange.ts plus every ts/src/prediction/*.ts venue. Used to keep only the prediction unified surface when inje...
+    // Include methods implemented by prediction venues as well as their base.
     getPredictionImplementedNames(): Set<string> {
         const names = new Set<string>();
         const files = [ './ts/src/base/PredictionExchange.ts' ];
@@ -1298,125 +1277,44 @@ class NewTranspiler {
         for (const file of files) { for (const line of fs.readFileSync(file, 'utf8').split('\n')) { const m = line.match(re); if (m) { names.add(m[1]); } } }
         return names;
     }
-    // Names of every method declared directly in a transpiled Java class body (indentation level 1, e.g. ` public ... foo(...)`).
-    extractJavaMethodNames(classBody: string): Set<string> {
-        const names = new Set<string>();
-        const re = /\n {4}(?:@[\w.]+\s*(?:\([^)]*\))?\s*)*(?:public|private|protected)\b[^\n(]*?([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
-        let m;
-        while ((m = re.exec(classBody)) !== null) { names.add(m[1]); }
-        return names;
-    }
-    // Remove a whole method (signature + brace-matched body) from a transpiled Java class body, by method name (first match only — the base tier has no overloaded trading-method names...
-    removeJavaMethod(classBody: string, methodName: string): string {
-        let out = this.removeFirstJavaMethod(classBody, methodName);
-        while (out !== classBody) { classBody = out; out = this.removeFirstJavaMethod(classBody, methodName); }
-        // an async method's private sync core goes with it
-        return methodName.endsWith('Core') ? out : this.removeJavaMethod(out, methodName + 'Core');
-    }
-    removeFirstJavaMethod(classBody: string, methodName: string): string {
-        const declRe = new RegExp('\\n {4}(?:@[\\w.]+\\s*(?:\\([^)]*\\))?\\s*)*(?:public|private|protected)\\b[^\\n(]*?\\b' + methodName + '\\s*\\(');
-        const m = declRe.exec(classBody);
-        if (!m) { return classBody; }
-        const start = m.index; // the '\n' before the declaration
-        let i = classBody.indexOf('{', m.index + m[0].length);
-        if (i < 0) { return classBody; }
-        let depth = 0;
-        let inStr: string | null = null;
-        let j = i;
-        for (; j < classBody.length; j++) {
-            const ch = classBody[j];
-            if (inStr) { if (ch === '\\') { j++; continue; } if (ch === inStr) inStr = null; continue; }
-            // comments may hold quotes or braces (`it's`)
-            if (ch === '/' && classBody[j + 1] === '/') { const e = classBody.indexOf ('\n', j); j = e < 0 ? classBody.length : e; continue; }
-            if (ch === '/' && classBody[j + 1] === '*') { const e = classBody.indexOf ('*/', j + 2); j = e < 0 ? classBody.length : e + 1; continue; }
-            if (ch === '"' || ch === '\'') { inStr = ch; continue; }
-            if (ch === '{') depth++; else if (ch === '}') { depth--; if (depth === 0) { j++; break; } }
-        }
-        return classBody.slice(0, start) + classBody.slice(j);
-    }
     transpileBaseMethods(baseExchangeFile: string, force = true) {
-        // both generated base files come out of this one pass; `exchanges.json` is listed as an input too — the wrapper generators keyed off the exchange list live in this stage, so addin...
+        // The wrapper generators in this stage also depend on the exchange list.
         if (skipUpToDateStage ('java', 'base methods', force, [ baseExchangeFile, './ts/src/base/types.ts', './exchanges.json', ], [ BASE_METHODS_FILE, EXCHANGE_METHODS_FILE, ])) { return; }
-        const javaExchangeBase = BASE_METHODS_FILE;
-        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
-        const strippedBaseFile = writeOverloadStrippedFile (baseExchangeFile);
-        const baseFile: any = this.transpiler.transpileJavaByPath(strippedBaseFile);
-        removeOverloadStrippedFile (strippedBaseFile, baseExchangeFile);
-        let baseClass = this.applyExchangeTierJavaFixes(baseFile.content as string);
-        const javaDelimiter = '// ' + delimiter + '\n';
-        const restOfFile = '([^\n]*\n)+'
-        const parts = baseClass.split(javaDelimiter)
-        if (parts.length > 1) {
-            // ts/src/base/Exchange.ts declares two classes — `class BaseExchange { ... }` and the `export default class Exchange extends BaseExchange { ...62 trading methods... }` — so the as...
-            let baseMethods = parts[1];
-            baseMethods = baseMethods.replace(/\n\s*(?:public\s+)?class\s+Exchange\s+extends\s+BaseExchange\s*\{[\s\S]*$/, '\n');
-            for (const name of JAVA_HAND_WRITTEN_PAIR_METHODS) { baseMethods = this.removeJavaMethod(baseMethods, name); }
-            baseMethods = typeCoreReturns(baseMethods, typedReturnTable('rest'));
-            log.magenta('→', (javaExchangeBase as any).yellow)
-            this.spliceTranspiledJavaBody(javaExchangeBase, javaDelimiter, restOfFile, baseMethods.trim() + '\n', false);
-        }
-        // Inject the Exchange-tier (62 trading methods) into Exchange.java below its delimiter.
-        const match = baseClass.match(/(?:public\s+)?class\s+Exchange\s+extends\s+BaseExchange\s*\{([\s\S]*)\}\s*$/);
-        if (match) {
-            let exchangeBody = match[1];
-            this._exchangeTierBody = exchangeBody;
-            // loadOrderBook is provided hand-written (void, WS-snapshot friendly) in Exchange.java; drop the transpiled CompletableFuture version to avoid a redundant overload.
-            exchangeBody = this.removeJavaMethod(exchangeBody, 'loadOrderBook');
-            exchangeBody = typeCoreReturns(exchangeBody, typedReturnTable('rest'));
-            log.magenta('→', (EXCHANGE_METHODS_FILE as any).yellow)
-            this.spliceTranspiledJavaBody(EXCHANGE_METHODS_FILE, javaDelimiter, restOfFile, exchangeBody.trim() + '\n}\n', true);
-        }
+        const ctx = createIRProgram([baseExchangeFile]);
+        const mod = this.lowerBaseModule(ctx, baseExchangeFile, false);
+        const base = this.selectBaseClass(mod, 'BaseExchange');
+        const exchange = this.selectBaseClass(mod, 'Exchange');
+        this.spliceTranspiledJavaBody(BASE_METHODS_FILE, mod, base);
+        this.spliceTranspiledJavaBody(EXCHANGE_METHODS_FILE, mod, exchange);
     }
-    // Replace everything below the transpile delimiter of a half hand-written base file (BaseExchange.java / Exchange.java / PredictionExchange.java) with `body`, shortened to simple ...
-    spliceTranspiledJavaBody(filename: string, javaDelimiter: string, restOfFile: string, body: string, literal: boolean) {
-        const pattern = new RegExp(javaDelimiter + restOfFile);
-        const shortened = shortenJavaReferences(javaBaseNativePasses(this, body, filename));
-        const replacement = javaDelimiter + '\n' + h145j02FormatLongLines(shortened.source);
+    private spliceTranspiledJavaBody(filename: string, mod: IRModule, cls: IRClass) {
         const existing = fs.readFileSync(filename, 'utf8');
-        const spliced = literal ? existing.replace(pattern, () => replacement) : existing.replace(pattern, replacement);
-        const withImports = nativeJavaInlineCompare(ensureJavaImports(spliced, shortened.imports));
-        if (isJavaGeneratedLibraryPath(filename)) {
-            assertNoForbiddenHelpers(withImports, 'java', JAVA_FORBIDDEN_HELPERS, filename);
-        }
+        const marker = existing.indexOf(JAVA_BASE_MARKER);
+        if (marker < 0) throw new Error(`[java-ir] Missing '${JAVA_BASE_MARKER}' in ${filename}`);
+        const header = existing.slice(0, marker + JAVA_BASE_MARKER.length);
+        const body = new JavaBasePrinter().printClassBody(mod, cls);
+        const shortened = shortenJavaReferences(body);
+        const imports = new Set([...shortened.imports, ...javaImportsForSimpleNames(shortened.source)]);
+        // The base's fetchAllGreeks return type is outside the simple-name allowlist.
+        if (cls.name === 'BaseExchange') imports.add('io.github.ccxt.types.AllGreeks');
+        const withImports = ensureJavaImports(`${header}\n\n${shortened.source}\n}\n`, [...imports]);
+        assertNoForbiddenHelpers(withImports, 'java', JAVA_FORBIDDEN_HELPERS, filename);
+        log.magenta('→', (filename as any).yellow);
         fs.writeFileSync(filename, withImports);
     }
     transpilePredictionBaseMethods(predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
-        // PredictionExchange is the base for prediction-market exchanges; it lives in io.github.ccxt (like Exchange) and is transpiled the same way as the base.
         const javaPredictionBase = './java/lib/src/main/java/io/github/ccxt/PredictionExchange.java';
-        // hidden inputs: the injected Exchange-tier body comes from ts/src/base/Exchange.ts (via getExchangeTierBody), the typed surface from types.ts, and the kept-method filter from get...
-        if (skipUpToDateStage ('java', 'prediction base methods', force, [ predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts', ].concat (predictionSourceFiles ()), [ javaPredictionBase ])) return;
-        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
-        const baseFile: any = this.transpiler.transpileJavaByPath(predictionBaseFile);
-        const baseClass = this.applyTierJavaFixes(baseFile.content as string, 'PredictionExchange', [
-            // cast callDynamically to CompletableFuture when .join() is called on the result
-            [/\(Helpers\.callDynamically\(([^)]+(?:\([^)]*\))*[^)]*)\)\)\.join\(\)/g, '((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically($1)).join()'],
-        ]);
-        const javaDelimiter = '// ' + delimiter + '\n';
-        const restOfFile = '([^\n]*\n)+'
-        const parts = baseClass.split(javaDelimiter)
-        if (parts.length > 1) {
-            // PredictionExchange extends BaseExchange (NOT Exchange), so it does not inherit the 62 trading methods that were moved to the Exchange tier. PredictionExchange.ts freshly (re)def...
-            let predictionBody = parts[1].trim();
-            const predictionOwnNames = this.extractJavaMethodNames('\n' + predictionBody);
-            let extras = this.getExchangeTierBody();
-            // The ast-transpiler qualifies `this` inside anonymous-class initializers with the lexically-enclosing TS class name (`Exchange.this.sortBy(...)`). Re-home those to PredictionExch...
-            extras = extras.replace(/\bExchange\.this\b/g, 'PredictionExchange.this');
-            // loadOrderBook is WS-snapshot infra prediction never invokes; drop it (mirrors Exchange.java).
-            extras = this.removeJavaMethod(extras, 'loadOrderBook');
-            // Drop every Exchange-tier method PredictionExchange already declares (avoids duplicate defs).
-            for (const name of predictionOwnNames) { extras = this.removeJavaMethod(extras, name); }
-            // Keep only the tier methods the prediction layer actually implements (createOrder, fetchTicker, ...); drop the symbol-based surface no prediction venue supports so PredictionExch...
-            const predImplemented = this.getPredictionImplementedNames();
-            const extrasNames = this.extractJavaMethodNames('\n' + extras);
-            for (const name of extrasNames) { if (!predImplemented.has(name) && !(name.endsWith('Core') && extrasNames.has(name.slice(0, -4)))) { extras = this.removeJavaMethod(extras, name); } }
-            // predictionBody ends with the class's closing brace — splice the extras in before it.
-            const withoutClose = predictionBody.replace(/\}\s*$/, '');
-            let merged = withoutClose.trimEnd() + '\n\n' + extras.trim() + '\n}\n';
-            merged = merged.replace(/(^|\s)public Object describe\(\)/g, '$1public java.util.Map<String, Object> describe()'); // describe(): Dict on the prediction base too (first method: no leading whitespace after trim)
-            merged = typeCoreReturns(merged, typedReturnTable('prediction'));
-            log.magenta('→', (javaPredictionBase as any).yellow)
-            this.spliceTranspiledJavaBody(javaPredictionBase, javaDelimiter, restOfFile, merged, true);
-        }
+        const baseExchangeFile = './ts/src/base/Exchange.ts';
+        if (skipUpToDateStage ('java', 'prediction base methods', force, [ predictionBaseFile, baseExchangeFile, './ts/src/base/types.ts', ].concat (predictionSourceFiles ()), [ javaPredictionBase ])) return;
+        const ctx = createIRProgram([predictionBaseFile, baseExchangeFile]);
+        const mod = this.lowerBaseModule(ctx, predictionBaseFile, true);
+        const prediction = this.selectBaseClass(mod, 'PredictionExchange');
+        // PredictionExchange is a sibling of Exchange. Supply only missing methods used by prediction venues.
+        const exchange = this.selectBaseClass(this.lowerBaseModule(ctx, baseExchangeFile, false), 'Exchange');
+        const own = new Set(prediction.methods.map(m => m.name));
+        const implemented = this.getPredictionImplementedNames();
+        const extras = exchange.methods.filter(m => implemented.has(m.name) && !own.has(m.name));
+        this.spliceTranspiledJavaBody(javaPredictionBase, mod, { ...prediction, methods: [...prediction.methods, ...extras] });
     }
     async transpileWS(force = false) {
         const tsFolder = './ts/src/pro/';
@@ -4002,31 +3900,6 @@ function javaParamCompareSelfTest (): string[] {
     const other = '    public Object fetchX(Object code)\n    {\n        if (Helpers.isEqual(code, 1)) {}\n    }\n';
     if (nativeJavaParamCompare (other) !== other) problems.push ('other methods keep the helper');
     return problems;
-}
-// The transpiled bodies of BaseExchange.java / Exchange.java / PredictionExchange.java get the same native post-passes createJavaClass runs on exchange files, in the same order
-function javaBaseNativePasses (transpiler: any, body: string, sourcePath?: string): string {
-    let content = body;
-    content = transpiler.retypeFinalVarDeclarations(content);
-    content = nativeJavaDeclaredElementReads(content);
-    content = nativeJavaElementReads(content);
-    content = nativeJavaLongLimitLocals(content);
-    content = nativeJavaTopLevelNewMap(content);
-    content = nativeJavaReassignedNewMap(content);
-    content = nativeJavaEqualTruthy(content);
-    content = nativeJavaOrderedComparisons(content);
-    content = nativeJavaNestedNewMaps(content);
-    content = nativeJavaTypedArithmetic(content);
-    content = nativeJavaBoxLocalsCoreArgs(content);
-    content = nativeJavaNumberProvenCompare(content);
-    content = nativeJavaRemainingCoreArgs(content);
-    content = nativeJavaInlineDivModNeg(content);
-    content = nativeJavaInlineCompare(content);
-    content = nativeJavaH144J03BlobElimination(content);
-    content = nativeJavaContainerOps(content);
-    content = nativeJavaCoreArgHelpers(nativeJavaStringAdd(content));
-    content = nativeJavaInlineCompare(nativeJavaInlineDivModNeg(content));
-    content = nativeJavaStringReplaceAll(content);
-    return content;
 }
 // Helpers.replaceAll(recv, find, repl) on three String-declared locals/params: null receiver -> null, null/empty find -> recv, else String.replace
 function nativeJavaStringReplaceAll (content: string): string {
