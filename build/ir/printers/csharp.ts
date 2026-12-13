@@ -466,6 +466,7 @@ const WRAPPER_STRUCT_DICT_FIELD: Record<string, { field: string; valType: string
 // Writable fields of the value types in Exchange.Types.cs. A dictionary view of
 // one of these values is a copy, so writes must go to the original local.
 const STRUCT_WRITE_TYPES: Record<string, Record<string, string>> = {
+    'ccxt.LedgerEntry': { info: 'Dictionary<string, object>' },
     'ccxt.Order': {
         id: 'string', clientOrderId: 'string', timestamp: 'Int64?', datetime: 'string',
         lastTradeTimestamp: 'Int64?', lastUpdateTimestamp: 'Int64?', symbol: 'string',
@@ -1102,6 +1103,7 @@ export class CSharpPrinter implements IRPrinter {
             innerCs = `List<ccxt.${retType.elem.name}>`;
         }
         if (m.name === 'filterTransfersByType') innerCs = '(List<ccxt.TransferEntry>, List<ccxt.TransferEntry>)';
+        if (this.className === 'bitget' && (m.name === 'fetchDeposit' || m.name === 'fetchWithdrawal')) innerCs = 'ccxt.Transaction';
         // Felt values exceed 64 bits. Do not send an inferred bigint through parseToInt.
         if (retType.kind === 'int' && m.body.some(s => s.kind === 'returnStmt' && s.value?.kind === 'methodCall' && s.value.method === 'convertToBigInt')) {
             innerCs = 'System.Numerics.BigInteger';
@@ -1426,7 +1428,7 @@ export class CSharpPrinter implements IRPrinter {
                 const paCode = this.printExpr(paArg);
                 const awaited = paArgT === 'List<Task<object>>'
                     ? `new List<object>(await Task.WhenAll(${paCode}))`
-                    : `new List<object>(await Task.WhenAll(((IList<object>)${paCode}).Select(_t => ccxt.BaseExchange.AsTaskOfObject(_t))))`;
+                    : `new List<object>(await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject)))`;
                 this.defineVar(csName, 'List<object>');
                 lines.push(`${ind}List<object> ${csName} = ${awaited};`);
                 return;
@@ -1476,6 +1478,11 @@ export class CSharpPrinter implements IRPrinter {
             // Nanosecond expiration values must stay integral through serialization.
             if (stmt.isConst && (stmt.name === 'expirationSeconds' || stmt.name === 'expiration') && (initCsType === 'Int64' || initCsType === 'Int64?')) declType = initCsType;
             if (this.currentMethod?.name === 'filterTransfersByType' && stmt.init.kind === 'arrayLit' && !stmt.init.elements.length) declType = 'List<ccxt.TransferEntry>';
+            if (stmt.init.kind === 'arrayLit' && !stmt.init.elements.length && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) =>
+                parent.kind === 'methodCall' && parent.method === 'filterByArrayADLRanks' && parent.args[0] === ref)) declType = 'List<ccxt.ADL>';
+            // A mutable TS any may replace a grouping string with a priority-fee
+            // object. Stringifying the later dictionary loses the wire shape.
+            if (!stmt.isConst && declType === 'string' && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'dictLit' || w.kind === 'arrayLit')) declType = 'object';
             if (!stmt.isConst && stmt.init.kind === 'intLit' && declType === 'Int64?') {
                 // Lowering narrows an integer seed before it sees later fractional writes.
                 for (const write of this.localFlow(stmt.name)?.writes ?? []) {
@@ -1556,7 +1563,7 @@ export class CSharpPrinter implements IRPrinter {
                 const tmpName = this.nextTemp('_whenAll');
                 const awaited = paArgT === 'List<Task<object>>'
                     ? `await Task.WhenAll(${paCode})`
-                    : `await Task.WhenAll(((IList<object>)${paCode}).Select(_t => ccxt.BaseExchange.AsTaskOfObject(_t)))`;
+                    : `await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject))`;
                 lines.push(`${ind}object[] ${tmpName} = ${awaited};`);
                 for (let i = 0; i < stmt.targets.length; i++) {
                     const tgt = stmt.targets[i];
@@ -1685,7 +1692,7 @@ export class CSharpPrinter implements IRPrinter {
                 if (paArgT === 'List<Task<object>>') {
                     lines.push(`${ind}await Task.WhenAll(${paCode});`);
                 } else {
-                    lines.push(`${ind}await Task.WhenAll(((IList<object>)${paCode}).Select(_t => ccxt.BaseExchange.AsTaskOfObject(_t)));`);
+                    lines.push(`${ind}await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject));`);
                 }
                 return;
             }
@@ -1722,6 +1729,23 @@ export class CSharpPrinter implements IRPrinter {
                 return;
             }
             const valType = this.inferExprCsType(stmt.value);
+            const element = isStructListCsType(rawRet);
+            if (element && !BASE_TO_HELPERS[rawRet] && (valType === 'List<object>' || valType === 'IList<object>' || valType === 'object')
+                && stmt.value.kind !== 'arrayLit' && stmt.value.kind !== 'nullLit') {
+                // Materialize the typed rows in the return statement. No synthetic
+                // conversion method, delegate or lambda; evaluate the source once.
+                const list = this.nextTemp('_rows');
+                const row = this.nextTemp('_row');
+                const typed = this.nextTemp('_typed');
+                const source = this.coerceExpr(stmt.value, 'IList<object>', valType);
+                lines.push(`${ind}${rawRet} ${list} = new ${rawRet}();`);
+                lines.push(`${ind}foreach (object ${row} in ${source})`);
+                lines.push(`${ind}{`);
+                lines.push(`${ind}${this.indentUnit}${list}.Add(${row} is ${element} ${typed} ? ${typed} : new ${element}(${row}));`);
+                lines.push(`${ind}}`);
+                lines.push(wrapTask ? `${ind}return Task.FromResult<${rawRet}>(${list});` : `${ind}return ${list};`);
+                return;
+            }
             // Returning a promise in JS implicitly waits for its result. Apply
             // conversions to the value, never to the Task or state machine.
             if (this.currentMethodUsesAsyncKw && stmt.value.kind === 'methodCall' && stmt.value.receiver.kind === 'thisRef' && valType.startsWith('Task<')) {
@@ -2013,7 +2037,7 @@ export class CSharpPrinter implements IRPrinter {
                 const paCode = this.printExpr(paArg);
                 const awaited = paArgT === 'List<Task<object>>'
                     ? `new List<object>(await Task.WhenAll(${paCode}))`
-                    : `new List<object>(await Task.WhenAll(((IList<object>)${paCode}).Select(_t => ccxt.BaseExchange.AsTaskOfObject(_t))))`;
+                    : `new List<object>(await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject)))`;
                 lines.push(`${ind}${csName} = ${this.coerceRaw(awaited, 'List<object>', varType)};`);
                 return;
             }
@@ -2468,7 +2492,7 @@ export class CSharpPrinter implements IRPrinter {
             if (paArgT === 'List<Task<object>>') {
                 return `Task.WhenAll(${a})`;
             }
-            return `Task.WhenAll(((IList<object>)${a}).Select(_t => ccxt.BaseExchange.AsTaskOfObject(_t)))`;
+            return `Task.WhenAll(((IList<object>)${a}).Select(ccxt.BaseExchange.AsTaskOfObject))`;
         }
         case 'mathUnary': {
             const fnMap: Record<typeof expr.op, string> = {
@@ -2951,8 +2975,9 @@ export class CSharpPrinter implements IRPrinter {
     private typedRead(expr: Extract<IRExpr, { kind: 'methodCall' }>): { type: string; render: () => string } | undefined {
         const [source, key, fallback] = expr.args;
         if (!source || !key || (!expr.method.startsWith('safe') && expr.method !== 'extend')) return undefined;
-        if (expr.method === 'extend' && source.kind === 'dictLit' && !source.entries.length && !fallback && this.inferExprCsType(key) === 'ccxt.DepositAddresses') {
-            return { type: 'ccxt.DepositAddresses', render: () => this.printExpr(key) };
+        if (expr.method === 'extend' && source.kind === 'dictLit' && !source.entries.length && !fallback) {
+            const result = this.inferExprCsType(key);
+            if (result === 'ccxt.DepositAddresses' || result === 'ccxt.LedgerEntry') return { type: result, render: () => this.printExpr(key) };
         }
         const type = this.inferExprCsType(source);
         if (expr.method === 'safeList' && type.startsWith('(')) {
@@ -2961,7 +2986,8 @@ export class CSharpPrinter implements IRPrinter {
             if (index !== null && elem && isListCsType(elem)) return { type: elem, render: () => `${this.printExpr(source)}.Item${index + 1}` };
         }
         if (expr.method === 'safeDict' && source.kind === 'varRef' && (key.kind === 'varRef' || key.kind === 'intLit')
-            && (type === 'List<ccxt.DepositAddress>' || type === 'List<ccxt.PredictionOrder>')) {
+            && ['List<ccxt.DepositAddress>', 'List<ccxt.PredictionOrder>', 'List<ccxt.PredictionPosition>', 'List<ccxt.LedgerEntry>',
+                'List<ccxt.Transaction>', 'List<ccxt.OpenInterest>', 'List<ccxt.LeverageTier>'].includes(type)) {
             const element = type.slice(5, -1);
             return { type: element, render: () => {
                 const list = this.printExpr(source);
@@ -2974,13 +3000,18 @@ export class CSharpPrinter implements IRPrinter {
         const fields: Record<string, string[]> = {
             'ccxt.PredictionOrder': ['id', 'type', 'timestamp', 'price', 'info', 'outcome', 'outcomeId', 'label', 'market', 'side', 'filled'],
             'ccxt.TransferEntry': ['fromAccount', 'toAccount', 'info'],
+            'ccxt.PredictionPosition': ['id', 'contracts'],
+            'ccxt.LedgerEntry': ['info'],
+            'ccxt.OpenInterest': ['symbol'],
+            'ccxt.LeverageTier': ['symbol'],
             'ccxt.Leverage': ['info', 'symbol', 'marginMode'],
             'ccxt.DepositAddress': ['network', 'address', 'currency', 'tag', 'info'],
         };
         if (!fields[type]?.includes(k)) return undefined;
-        const method = k === 'timestamp' ? 'safeInteger' : k === 'price' || k === 'filled' ? 'safeNumber' : k === 'info' ? 'safeDict' : 'safeString';
+        const numeric = k === 'price' || k === 'filled' || k === 'contracts';
+        const method = k === 'timestamp' ? 'safeInteger' : numeric ? 'safeNumber' : k === 'info' ? 'safeDict' : 'safeString';
         if (expr.method !== method) return undefined;
-        const result = k === 'timestamp' ? 'Int64?' : k === 'price' || k === 'filled' ? 'double?' : k === 'info' ? 'Dictionary<string, object>' : 'string';
+        const result = k === 'timestamp' ? 'Int64?' : numeric ? 'double?' : k === 'info' ? 'Dictionary<string, object>' : 'string';
         return { type: result, render: () => {
             const field = `(${this.printExpr(source)}).${k}`;
             return fallback ? `(${field} ?? ${this.printExpr(fallback)})` : field;
@@ -3157,7 +3188,7 @@ export class CSharpPrinter implements IRPrinter {
                 const arg = expr.args[0];
                 const argT = this.inferExprCsType(arg);
                 const argCode = this.printExpr(arg);
-                if (argT === 'List<ccxt.TransferEntry>') return argCode;
+                if (argT === 'List<ccxt.TransferEntry>' || argT === 'List<ccxt.LedgerEntry>') return argCode;
                 if (isStructListCsType(argT) !== null) {
                     const fh = BASE_FROM_HELPERS[argT];
                     return fh ? `${fh}(${argCode})` : `((IList<object>)ccxt.BaseExchange.FromTyped(${argCode}))`;
@@ -3395,7 +3426,7 @@ export class CSharpPrinter implements IRPrinter {
             if (isStructListCsType(argType) !== null) {
                 const fh = BASE_FROM_HELPERS[argType];
                 const raw = this.printExpr(arg);
-                return fh ? `${fh}(${raw})` : `(${raw}).Select(_x => ccxt.BaseExchange.FromTyped(_x)).ToList()`;
+                return fh ? `${fh}(${raw})` : `(${raw}).Cast<object>().Select(ccxt.BaseExchange.FromTyped).ToList()`;
             }
         }
         // Safe* methods key argument (usually string or IList<object>, keep string/object clean)
@@ -3792,7 +3823,10 @@ export class CSharpPrinter implements IRPrinter {
                 if (typedRead) return typedRead.type;
                 const wrapper = this.wrapperRead(expr);
                 if (wrapper) return wrapper.valType;
-                if (expr.method === 'toArray' && expr.args[0] && this.inferExprCsType(expr.args[0]) === 'List<ccxt.TransferEntry>') return 'List<ccxt.TransferEntry>';
+                if (expr.method === 'toArray' && expr.args[0]) {
+                    const list = this.inferExprCsType(expr.args[0]);
+                    if (list === 'List<ccxt.TransferEntry>' || list === 'List<ccxt.LedgerEntry>') return list;
+                }
                 if (expr.method === 'arraySlice' && expr.args.length === 3 && this.inferExprCsType(expr.args[0]) === 'byte[]') return 'byte[]';
                 if (expr.method === 'convertToBigInt') return 'System.Numerics.BigInteger';
                 if (expr.method === 'sort') return 'List<string>';
@@ -4280,8 +4314,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         const targetStructElem = isStructListCsType(tgt);
         if (targetStructElem !== null) {
-            const listExpr = isListCsType(srcType) ? raw : `((IList<object>)${raw})`;
-            return `(${listExpr}).Select(_item => _item is ${targetStructElem} _typed ? _typed : new ${targetStructElem}(_item)).ToList()`;
+            throw new Error(`C# ${this.className}.${this.currentMethod?.name}: ${srcType} -> ${tgt} requires statement-level list conversion`);
         }
 
         // Struct or List<Struct> -> Dict or List<object>
