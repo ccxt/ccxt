@@ -13,7 +13,11 @@ import {
 } from '../printer.js';
 import {
     assertNever,
+    isArrayIRType,
+    isBytesIRType,
     isNullableType,
+    isNumericType,
+    isStringIRType,
     type IRClass,
     type IRComment,
     type IRComments,
@@ -41,6 +45,8 @@ const PHP_THIS_CALL_ALIASES: Record<string, string> = {
     'binaryToBase16': 'bin2hex',
     'base64ToBinary': 'base64_decode',
     'base64ToString': 'base64_decode',
+    'strip': 'trim',
+    'binaryLength': 'strlen',
 };
 
 const CCXT_PHP_TYPES: Record<string, string> = {
@@ -1301,8 +1307,40 @@ class PhpPrintContext {
             return `${this.printExpr(expr.left, level)} ?? ${this.printExpr(expr.right, level)}`;
 
         case 'methodCall': {
-            const args = expr.args.map((a) => this.printExpr(a, level)).join(', ');
+            const parts = expr.args.map((a) => this.printExpr(a, level));
+            const args = parts.join(', ');
             if (expr.receiver.kind === 'thisRef') {
+                switch (expr.method) {
+                case 'binaryConcat':
+                    if (!parts.length) return "''";
+                    if (parts.length === 1) return this.groupOperand(expr.args[0], parts[0]);
+                    return `(${parts.map((p, i) => this.groupOperand(expr.args[i], p)).join(' . ')})`;
+                case 'inArray':
+                    return `in_array(${args}, true)`;
+                case 'arrayConcat': {
+                    // Untyped response fields may be non-arrays as well as null. Filter once,
+                    // just like Exchange::array_concat, without repeating a getter or call.
+                    if (expr.args.some((a) => !isArrayIRType(a.type) && a.type.kind !== 'null')) {
+                        return `array_merge(...array_filter(array(${args}), 'is_array'))`;
+                    }
+                    const arrays = parts.map((p, i) => isNullableType(expr.args[i].type)
+                        ? `(${this.groupOperand(expr.args[i], p)} ?? array())` : p);
+                    return `array_merge(${arrays.join(', ')})`;
+                }
+                case 'arraySlice':
+                    return this.printArraySlice(expr.args, parts);
+                case 'sum': {
+                    if (!parts.length) return '0';
+                    if (expr.args.some((a) => !isNumericType(a.type) && a.type.kind !== 'null')) {
+                        return `array_sum(array_filter(array(${args}), 'is_numeric'))`;
+                    }
+                    const terms = parts.map((p, i) => {
+                        const value = this.groupOperand(expr.args[i], p);
+                        return isNullableType(expr.args[i].type) ? `(${value} ?? 0)` : value;
+                    });
+                    return `(${terms.join(' + ')})`;
+                }
+                }
                 if (Object.prototype.hasOwnProperty.call(PHP_THIS_CALL_ALIASES, expr.method)) {
                     return `${PHP_THIS_CALL_ALIASES[expr.method]}(${args})`;
                 }
@@ -1432,6 +1470,33 @@ class PhpPrintContext {
         default:
             return assertNever(expr, 'PhpPrinter.printExpr');
         }
+    }
+
+    private groupOperand(expr: IRExpr, value: string): string {
+        switch (expr.kind) {
+        case 'strConcat': case 'numAdd': case 'arith': case 'compare': case 'logical':
+        case 'nullishCoalesce': case 'typeCheck': case 'ternary': case 'cast': case 'lambda':
+            return `(${value})`;
+        default:
+            return value;
+        }
+    }
+
+    private printArraySlice(args: IRExpr[], parts: string[]): string {
+        const [target, start, end] = args;
+        const [value, offset, limit] = parts;
+        const fn = isBytesIRType(target.type) || isStringIRType(target.type) ? 'substr' : 'array_slice';
+        if (!end || end.kind === 'nullLit') return `${fn}(${value}, ${offset})`;
+        // A prefix's length is its exclusive end. Negative PHP lengths already count from the end.
+        const first = this.evalIntConstant(start);
+        const last = this.evalIntConstant(end);
+        if (first === 0 || (last !== undefined && last < 0)) return `${fn}(${value}, ${offset}, ${limit})`;
+        if (first !== undefined && last !== undefined && first > last) return `${fn}(${value}, ${offset}, 0)`;
+        if ((start.kind !== 'varRef' && start.kind !== 'intLit') || isNullableType(end.type) || end.type.kind === 'any') {
+            // Take the prefix first so an effectful offset is evaluated only once, and null means no end.
+            return `${fn}(${fn}(${value}, 0, ${limit}), ${offset})`;
+        }
+        return `${fn}(${value}, ${offset}, ${this.groupOperand(end, limit)} - ${offset})`;
     }
 
     private tryPrintIndexOfCompare(
