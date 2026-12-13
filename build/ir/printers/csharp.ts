@@ -1844,14 +1844,7 @@ export class CSharpPrinter implements IRPrinter {
                     declType = this.seedType(stmt.name, declType);
                 }
                 if (this.currentMethod?.name === 'sign' && stmt.name === 'bodyRequest' && this.lookupVar('parameters') === 'object') declType = 'object';
-                if (isDictCsType(declType)) {
-                    const flow = this.localFlow(stmt.name);
-                    // A nullable dictionary annotation may describe the transport,
-                    // not the payload consumed by the array parser.
-                    if (flow?.writes.length && flow.writes.every(w => w.kind === 'awaitExpr'
-                        && (this.inferExprCsType(w) === 'List<object>' || (this.inferExprCsType(w) === 'object'
-                            && this.useType(stmt.name, flow) === 'IList<object>')))) declType = 'List<object>';
-                }
+                if (isDictCsType(declType)) declType = this.awaitedSeedType(stmt.name) ?? declType;
                 if (isDictCsType(declType)) declType = this.indexedStructSeed(stmt.name) ?? declType;
                 // A TS assertion does not parse a wire row. Retain the raw list until parseTrades.
                 if (declType === 'List<ccxt.Trade>' && this.localFlow(stmt.name)?.reads.some(({ parent }) => parent.kind === 'methodCall' && parent.method === 'parseTrades')) declType = 'List<object>';
@@ -1915,10 +1908,9 @@ export class CSharpPrinter implements IRPrinter {
                 const method = this.currentMethod?.name;
                 // A guarded safe* read in just one branch cannot prove the shape
                 // of a payload shared between spot, swap or acknowledgement paths.
-                if ((stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) => parent.kind === 'methodCall' && parent.method.startsWith('safe') && parent.args[0] === ref && parent.args.slice(2).some(a => a.kind === 'varRef' && a.name === stmt.name)))
-                    || (stmt.varType.kind === 'union' && stmt.init.kind === 'awaitExpr' && stmt.varType.members.some(isArrayIRType) && stmt.varType.members.some(isDictIRType)
-                    && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) => parent.kind === 'typeCheck'
-                        || (parent.kind === 'methodCall' && parent.args[0] === ref && parent.args.slice(2).some(a => a.kind === 'varRef' && a.name === stmt.name))))
+                if ((stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) => this.selfFallback(parent, ref)))
+                    || (this.isContainerUnion(stmt.init) && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) =>
+                        parent.kind === 'typeCheck' || this.selfFallback(parent, ref)))
                     || (stmt.name === 'url' && stmt.init.kind === 'dictGet' && stmt.init.key.kind === 'strLit' && stmt.init.key.value === 'ws' && !stmt.isConst)
                     || (method === 'watchMultiTickerHelper' && stmt.name === 'result')
                     || (stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && ((stmt.name === 'data' && ['fetchOpenOrders', 'fetchOrder', 'fetchFundingRateHistory'].includes(method ?? '')) || stmt.name === 'feeDetail'))) declType = 'object';
@@ -2017,6 +2009,14 @@ export class CSharpPrinter implements IRPrinter {
                     } else {
                         let declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
                         if (declType === 'object') declType = this.slotType(stmt.init, i, tgt.name) ?? declType;
+                        // A fallback does not constrain the type of the user's
+                        // option. A key into a lookup table can be a string even
+                        // when the default is the corresponding numeric code.
+                        if (i === 0 && stmt.init.kind === 'methodCall' && ['handleOptionAndParams', 'handleOptionAndParams2'].includes(stmt.init.method)) {
+                            const reads = this.localFlow(tgt.name)?.reads;
+                            if (reads?.length && reads.every(({ ref, parent }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+                                && parent.method.startsWith('safe') && parent.args[1] === ref && isDictCsType(this.inferExprCsType(parent.args[0])))) declType = 'object';
+                        }
                         const coerced = this.coerceRaw(itemExpr, 'object', declType);
                         this.defineVar(csName, declType);
                         lines.push(`${ind}${declType} ${csName} = ${coerced};`);
@@ -4745,6 +4745,36 @@ export class CSharpPrinter implements IRPrinter {
             return 'IDictionary<string, object>';
         }
         return undefined;
+    }
+
+    private isContainerUnion(value: IRExpr): boolean {
+        return value.kind === 'awaitExpr' && value.type.kind === 'union'
+            && value.type.members.some(isArrayIRType) && value.type.members.some(isDictIRType);
+    }
+
+    // safeList(x, key, x as any) unwraps either a response envelope or an
+    // already-bare list. Neither the key nor the erased cast proves a dict.
+    private selfFallback(parent: IRExpr | IRStmt, ref: IRExpr): boolean {
+        return ref.kind === 'varRef' && parent.kind === 'methodCall' && parent.method.startsWith('safe')
+            && parent.args[0] === ref && parent.args.slice(2).some(arg => {
+                while (arg.kind === 'cast' || arg.kind === 'paren') arg = arg.expr;
+                return arg.kind === 'varRef' && arg.name === ref.name;
+            });
+    }
+
+    // NullableDict can be a transport annotation rather than a payload
+    // guarantee. Join endpoint results before choosing callAsync<T>: mixed
+    // results and parsers accepting both wire shapes must not force a Dict.
+    private awaitedSeedType(name: string): string | undefined {
+        const flow = this.localFlow(name);
+        if (!flow?.writes.length || !flow.writes.every(w => w.kind === 'awaitExpr')) return;
+        const types = flow.writes.map(w => this.inferExprCsType(w));
+        const use = this.useType(name, flow);
+        if (types.every(t => t === 'List<object>' || (t === 'object' && use === 'IList<object>'))) return 'List<object>';
+        if (!flow.writes.some(w => this.isContainerUnion(w))) return;
+        if (types.some(isListCsType) || flow.reads.some(({ ref, parent }) => this.selfFallback(parent, ref))) return 'object';
+        if (!use && flow.reads.some(({ ref, parent }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && parent.args[0] === ref && this.selectBaseContract(parent.method)?.params[0]?.type === 'object')) return 'object';
     }
 
     private seedType(name: string, declared: string): string {
