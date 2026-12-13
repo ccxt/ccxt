@@ -1326,6 +1326,556 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "generation 2 since just after a candle open preserves the full limit",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/KRW",
+                    "1m",
+                    1797123480999,
+                    2,
+                    {
+                        "until": 1797123840000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T01:00:00",
+                        "candle_date_time_kst": "2026-12-13T10:00:00",
+                        "opening_price": 64525000,
+                        "high_price": 64572000,
+                        "low_price": 64490000,
+                        "trade_price": 64516000,
+                        "timestamp": 1797123659502,
+                        "candle_acc_trade_price": 9512008.68172,
+                        "candle_acc_trade_volume": 0.14742379,
+                        "unit": 1
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T00:59:00",
+                        "candle_date_time_kst": "2026-12-13T09:59:00",
+                        "opening_price": 64567000,
+                        "high_price": 64567000,
+                        "low_price": 64523000,
+                        "trade_price": 64567000,
+                        "timestamp": 1797123599990,
+                        "candle_acc_trade_price": 34978712.27536,
+                        "candle_acc_trade_volume": 0.54202703,
+                        "unit": 1
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1797123540000,
+                        64567000,
+                        64567000,
+                        64523000,
+                        64567000,
+                        0.54202703
+                    ],
+                    [
+                        1797123600000,
+                        64525000,
+                        64572000,
+                        64490000,
+                        64516000,
+                        0.14742379
+                    ]
+                ]
+            },
+            {
+                "description": "generation 2 paginated limit fits before the last page",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/KRW",
+                    "1m",
+                    1797123480000,
+                    2,
+                    {
+                        "until": 1797123840000,
+                        "paginate": true,
+                        "maxEntriesPerRequest": 3,
+                        "paginationCalls": 2
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T00:59:00",
+                        "candle_date_time_kst": "2026-12-13T09:59:00",
+                        "opening_price": 64567000,
+                        "high_price": 64567000,
+                        "low_price": 64523000,
+                        "trade_price": 64567000,
+                        "timestamp": 1797123599990,
+                        "candle_acc_trade_price": 34978712.27536,
+                        "candle_acc_trade_volume": 0.54202703,
+                        "unit": 1
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T00:58:00",
+                        "candle_date_time_kst": "2026-12-13T09:58:00",
+                        "opening_price": 64566000,
+                        "high_price": 64567000,
+                        "low_price": 64539000,
+                        "trade_price": 64563000,
+                        "timestamp": 1797123537732,
+                        "candle_acc_trade_price": 11352173.92245,
+                        "candle_acc_trade_volume": 0.17584223,
+                        "unit": 1
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T00:57:00",
+                        "candle_date_time_kst": "2026-12-13T09:57:00",
+                        "opening_price": 64528000,
+                        "high_price": 64583000,
+                        "low_price": 64513000,
+                        "trade_price": 64583000,
+                        "timestamp": 1797123475617,
+                        "candle_acc_trade_price": 6718588.71054,
+                        "candle_acc_trade_volume": 0.1040522,
+                        "unit": 1
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1797123480000,
+                        64566000,
+                        64567000,
+                        64539000,
+                        64563000,
+                        0.17584223
+                    ],
+                    [
+                        1797123540000,
+                        64567000,
+                        64567000,
+                        64523000,
+                        64567000,
+                        0.54202703
+                    ]
+                ]
+            },
+            {
+                "description": "generation 2 paginated range starts and ends between candle opens",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/KRW",
+                    "1m",
+                    1797123481000,
+                    10,
+                    {
+                        "until": 1797123841000,
+                        "paginate": true,
+                        "maxEntriesPerRequest": 3,
+                        "paginationCalls": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "to=2026-12-13%2010%3A02%3A00": [
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:01:00",
+                            "candle_date_time_kst": "2026-12-13T10:01:00",
+                            "opening_price": 64497000,
+                            "high_price": 64548000,
+                            "low_price": 64497000,
+                            "trade_price": 64512000,
+                            "timestamp": 1797123718567,
+                            "candle_acc_trade_price": 2839174.99726,
+                            "candle_acc_trade_volume": 0.04400265,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:00:00",
+                            "candle_date_time_kst": "2026-12-13T10:00:00",
+                            "opening_price": 64525000,
+                            "high_price": 64572000,
+                            "low_price": 64490000,
+                            "trade_price": 64516000,
+                            "timestamp": 1797123659502,
+                            "candle_acc_trade_price": 9512008.68172,
+                            "candle_acc_trade_volume": 0.14742379,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T00:59:00",
+                            "candle_date_time_kst": "2026-12-13T09:59:00",
+                            "opening_price": 64567000,
+                            "high_price": 64567000,
+                            "low_price": 64523000,
+                            "trade_price": 64567000,
+                            "timestamp": 1797123599990,
+                            "candle_acc_trade_price": 34978712.27536,
+                            "candle_acc_trade_volume": 0.54202703,
+                            "unit": 1
+                        }
+                    ],
+                    "to=2026-12-13%2010%3A04%3A01": [
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:04:00",
+                            "candle_date_time_kst": "2026-12-13T10:04:00",
+                            "opening_price": 64540000,
+                            "high_price": 64556000,
+                            "low_price": 64521000,
+                            "trade_price": 64556000,
+                            "timestamp": 1797123893773,
+                            "candle_acc_trade_price": 701629.52968,
+                            "candle_acc_trade_volume": 0.0108715,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:03:00",
+                            "candle_date_time_kst": "2026-12-13T10:03:00",
+                            "opening_price": 64520000,
+                            "high_price": 64561000,
+                            "low_price": 64489000,
+                            "trade_price": 64525000,
+                            "timestamp": 1797123835492,
+                            "candle_acc_trade_price": 16786793.37045,
+                            "candle_acc_trade_volume": 0.26017734,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:02:00",
+                            "candle_date_time_kst": "2026-12-13T10:02:00",
+                            "opening_price": 64513000,
+                            "high_price": 64521000,
+                            "low_price": 64498000,
+                            "trade_price": 64519000,
+                            "timestamp": 1797123777222,
+                            "candle_acc_trade_price": 2274062.66524,
+                            "candle_acc_trade_volume": 0.03524682,
+                            "unit": 1
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1797123540000,
+                        64567000,
+                        64567000,
+                        64523000,
+                        64567000,
+                        0.54202703
+                    ],
+                    [
+                        1797123600000,
+                        64525000,
+                        64572000,
+                        64490000,
+                        64516000,
+                        0.14742379
+                    ],
+                    [
+                        1797123660000,
+                        64497000,
+                        64548000,
+                        64497000,
+                        64512000,
+                        0.04400265
+                    ],
+                    [
+                        1797123720000,
+                        64513000,
+                        64521000,
+                        64498000,
+                        64519000,
+                        0.03524682
+                    ],
+                    [
+                        1797123780000,
+                        64520000,
+                        64561000,
+                        64489000,
+                        64525000,
+                        0.26017734
+                    ],
+                    [
+                        1797123840000,
+                        64540000,
+                        64556000,
+                        64521000,
+                        64556000,
+                        0.0108715
+                    ]
+                ]
+            },
+            {
+                "description": "generation 2 paginated candles with since equal to until",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/KRW",
+                    "1m",
+                    1797123840000,
+                    10,
+                    {
+                        "until": 1797123840000,
+                        "paginate": true,
+                        "maxEntriesPerRequest": 3,
+                        "paginationCalls": 1
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T01:04:00",
+                        "candle_date_time_kst": "2026-12-13T10:04:00",
+                        "opening_price": 64540000,
+                        "high_price": 64556000,
+                        "low_price": 64521000,
+                        "trade_price": 64556000,
+                        "timestamp": 1797123893773,
+                        "candle_acc_trade_price": 701629.52968,
+                        "candle_acc_trade_volume": 0.0108715,
+                        "unit": 1
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T01:03:00",
+                        "candle_date_time_kst": "2026-12-13T10:03:00",
+                        "opening_price": 64520000,
+                        "high_price": 64561000,
+                        "low_price": 64489000,
+                        "trade_price": 64525000,
+                        "timestamp": 1797123835492,
+                        "candle_acc_trade_price": 16786793.37045,
+                        "candle_acc_trade_volume": 0.26017734,
+                        "unit": 1
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "candle_date_time_utc": "2026-12-13T01:02:00",
+                        "candle_date_time_kst": "2026-12-13T10:02:00",
+                        "opening_price": 64513000,
+                        "high_price": 64521000,
+                        "low_price": 64498000,
+                        "trade_price": 64519000,
+                        "timestamp": 1797123777222,
+                        "candle_acc_trade_price": 2274062.66524,
+                        "candle_acc_trade_volume": 0.03524682,
+                        "unit": 1
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1797123840000,
+                        64540000,
+                        64556000,
+                        64521000,
+                        64556000,
+                        0.0108715
+                    ]
+                ]
+            },
+            {
+                "description": "generation 2 paginated candles include until on a page boundary",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/KRW",
+                    "1m",
+                    1797123480000,
+                    10,
+                    {
+                        "until": 1797123840000,
+                        "paginate": true,
+                        "maxEntriesPerRequest": 3,
+                        "paginationCalls": 3
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "to=2026-12-13%2010%3A01%3A00": [
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:00:00",
+                            "candle_date_time_kst": "2026-12-13T10:00:00",
+                            "opening_price": 64525000,
+                            "high_price": 64572000,
+                            "low_price": 64490000,
+                            "trade_price": 64516000,
+                            "timestamp": 1797123659502,
+                            "candle_acc_trade_price": 9512008.68172,
+                            "candle_acc_trade_volume": 0.14742379,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T00:59:00",
+                            "candle_date_time_kst": "2026-12-13T09:59:00",
+                            "opening_price": 64567000,
+                            "high_price": 64567000,
+                            "low_price": 64523000,
+                            "trade_price": 64567000,
+                            "timestamp": 1797123599990,
+                            "candle_acc_trade_price": 34978712.27536,
+                            "candle_acc_trade_volume": 0.54202703,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T00:58:00",
+                            "candle_date_time_kst": "2026-12-13T09:58:00",
+                            "opening_price": 64566000,
+                            "high_price": 64567000,
+                            "low_price": 64539000,
+                            "trade_price": 64563000,
+                            "timestamp": 1797123537732,
+                            "candle_acc_trade_price": 11352173.92245,
+                            "candle_acc_trade_volume": 0.17584223,
+                            "unit": 1
+                        }
+                    ],
+                    "to=2026-12-13%2010%3A04%3A00": [
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:03:00",
+                            "candle_date_time_kst": "2026-12-13T10:03:00",
+                            "opening_price": 64520000,
+                            "high_price": 64561000,
+                            "low_price": 64489000,
+                            "trade_price": 64525000,
+                            "timestamp": 1797123835492,
+                            "candle_acc_trade_price": 16786793.37045,
+                            "candle_acc_trade_volume": 0.26017734,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:02:00",
+                            "candle_date_time_kst": "2026-12-13T10:02:00",
+                            "opening_price": 64513000,
+                            "high_price": 64521000,
+                            "low_price": 64498000,
+                            "trade_price": 64519000,
+                            "timestamp": 1797123777222,
+                            "candle_acc_trade_price": 2274062.66524,
+                            "candle_acc_trade_volume": 0.03524682,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:01:00",
+                            "candle_date_time_kst": "2026-12-13T10:01:00",
+                            "opening_price": 64497000,
+                            "high_price": 64548000,
+                            "low_price": 64497000,
+                            "trade_price": 64512000,
+                            "timestamp": 1797123718567,
+                            "candle_acc_trade_price": 2839174.99726,
+                            "candle_acc_trade_volume": 0.04400265,
+                            "unit": 1
+                        }
+                    ],
+                    "to=2026-12-13%2010%3A04%3A01": [
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:04:00",
+                            "candle_date_time_kst": "2026-12-13T10:04:00",
+                            "opening_price": 64540000,
+                            "high_price": 64556000,
+                            "low_price": 64521000,
+                            "trade_price": 64556000,
+                            "timestamp": 1797123893773,
+                            "candle_acc_trade_price": 701629.52968,
+                            "candle_acc_trade_volume": 0.0108715,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:03:00",
+                            "candle_date_time_kst": "2026-12-13T10:03:00",
+                            "opening_price": 64520000,
+                            "high_price": 64561000,
+                            "low_price": 64489000,
+                            "trade_price": 64525000,
+                            "timestamp": 1797123835492,
+                            "candle_acc_trade_price": 16786793.37045,
+                            "candle_acc_trade_volume": 0.26017734,
+                            "unit": 1
+                        },
+                        {
+                            "market": "KRW-BTC",
+                            "candle_date_time_utc": "2026-12-13T01:02:00",
+                            "candle_date_time_kst": "2026-12-13T10:02:00",
+                            "opening_price": 64513000,
+                            "high_price": 64521000,
+                            "low_price": 64498000,
+                            "trade_price": 64519000,
+                            "timestamp": 1797123777222,
+                            "candle_acc_trade_price": 2274062.66524,
+                            "candle_acc_trade_volume": 0.03524682,
+                            "unit": 1
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1797123480000,
+                        64566000,
+                        64567000,
+                        64539000,
+                        64563000,
+                        0.17584223
+                    ],
+                    [
+                        1797123540000,
+                        64567000,
+                        64567000,
+                        64523000,
+                        64567000,
+                        0.54202703
+                    ],
+                    [
+                        1797123600000,
+                        64525000,
+                        64572000,
+                        64490000,
+                        64516000,
+                        0.14742379
+                    ],
+                    [
+                        1797123660000,
+                        64497000,
+                        64548000,
+                        64497000,
+                        64512000,
+                        0.04400265
+                    ],
+                    [
+                        1797123720000,
+                        64513000,
+                        64521000,
+                        64498000,
+                        64519000,
+                        0.03524682
+                    ],
+                    [
+                        1797123780000,
+                        64520000,
+                        64561000,
+                        64489000,
+                        64525000,
+                        0.26017734
+                    ],
+                    [
+                        1797123840000,
+                        64540000,
+                        64556000,
+                        64521000,
+                        64556000,
+                        0.0108715
+                    ]
+                ]
+            },
+            {
                 "description": "generation 1 fetch OHLCV",
                 "method": "fetchOHLCV",
                 "input": [
@@ -1717,6 +2267,265 @@
             }
         ],
         "fetchTrades": [
+            {
+                "description": "generation 2 fetchTrades applies limit after since",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/KRW",
+                    1797134194368,
+                    2,
+                    {
+                        "generation": 2
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "market": "KRW-BTC",
+                        "trade_date_utc": "2026-12-13",
+                        "trade_time_utc": "03:56:40",
+                        "timestamp": 1797134200536,
+                        "trade_price": 64777000,
+                        "trade_volume": 0.0002,
+                        "prev_closing_price": 64996000,
+                        "change_price": -219000,
+                        "ask_bid": "ASK",
+                        "sequential_id": 17971342005360000
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "trade_date_utc": "2026-12-13",
+                        "trade_time_utc": "03:56:40",
+                        "timestamp": 1797134200346,
+                        "trade_price": 64777000,
+                        "trade_volume": 0.00009423,
+                        "prev_closing_price": 64996000,
+                        "change_price": -219000,
+                        "ask_bid": "BID",
+                        "sequential_id": 17971342003460000
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "trade_date_utc": "2026-12-13",
+                        "trade_time_utc": "03:56:39",
+                        "timestamp": 1797134199590,
+                        "trade_price": 64777000,
+                        "trade_volume": 0.0049,
+                        "prev_closing_price": 64996000,
+                        "change_price": -219000,
+                        "ask_bid": "BID",
+                        "sequential_id": 17971341995900000
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "trade_date_utc": "2026-12-13",
+                        "trade_time_utc": "03:56:34",
+                        "timestamp": 1797134194368,
+                        "trade_price": 64761000,
+                        "trade_volume": 0.00007765,
+                        "prev_closing_price": 64996000,
+                        "change_price": -235000,
+                        "ask_bid": "ASK",
+                        "sequential_id": 17971341943680000
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "trade_date_utc": "2026-12-13",
+                        "trade_time_utc": "03:56:33",
+                        "timestamp": 1797134193983,
+                        "trade_price": 64777000,
+                        "trade_volume": 0.0173,
+                        "prev_closing_price": 64996000,
+                        "change_price": -219000,
+                        "ask_bid": "BID",
+                        "sequential_id": 17971341939830000
+                    },
+                    {
+                        "market": "KRW-BTC",
+                        "trade_date_utc": "2026-12-13",
+                        "trade_time_utc": "03:56:33",
+                        "timestamp": 1797134193865,
+                        "trade_price": 64760000,
+                        "trade_volume": 0.00586912,
+                        "prev_closing_price": 64996000,
+                        "change_price": -236000,
+                        "ask_bid": "ASK",
+                        "sequential_id": 17971341938650000
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "17971341943680000",
+                        "info": {
+                            "market": "KRW-BTC",
+                            "trade_date_utc": "2026-12-13",
+                            "trade_time_utc": "03:56:34",
+                            "timestamp": 1797134194368,
+                            "trade_price": 64761000,
+                            "trade_volume": 0.00007765,
+                            "prev_closing_price": 64996000,
+                            "change_price": -235000,
+                            "ask_bid": "ASK",
+                            "sequential_id": 17971341943680000
+                        },
+                        "timestamp": 1797134194368,
+                        "datetime": "2026-12-13T03:56:34.368Z",
+                        "symbol": "BTC/KRW",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 64761000,
+                        "amount": 0.00007765,
+                        "cost": 5028.69165,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "17971341995900000",
+                        "info": {
+                            "market": "KRW-BTC",
+                            "trade_date_utc": "2026-12-13",
+                            "trade_time_utc": "03:56:39",
+                            "timestamp": 1797134199590,
+                            "trade_price": 64777000,
+                            "trade_volume": 0.0049,
+                            "prev_closing_price": 64996000,
+                            "change_price": -219000,
+                            "ask_bid": "BID",
+                            "sequential_id": 17971341995900000
+                        },
+                        "timestamp": 1797134199590,
+                        "datetime": "2026-12-13T03:56:39.590Z",
+                        "symbol": "BTC/KRW",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 64777000,
+                        "amount": 0.0049,
+                        "cost": 317407.3,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "generation 1 fetchTrades applies limit after since",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/KRW",
+                    1797134194000,
+                    2,
+                    {
+                        "generation": 1
+                    }
+                ],
+                "httpResponse": {
+                    "status": "0000",
+                    "data": [
+                        {
+                            "transaction_date": "2026-12-13 12:56:33",
+                            "type": "ask",
+                            "units_traded": "0.00586912",
+                            "price": "64760000",
+                            "total": "380084"
+                        },
+                        {
+                            "transaction_date": "2026-12-13 12:56:33",
+                            "type": "bid",
+                            "units_traded": "0.0173",
+                            "price": "64777000",
+                            "total": "1120642"
+                        },
+                        {
+                            "transaction_date": "2026-12-13 12:56:34",
+                            "type": "ask",
+                            "units_traded": "0.00007765",
+                            "price": "64761000",
+                            "total": "5028"
+                        },
+                        {
+                            "transaction_date": "2026-12-13 12:56:39",
+                            "type": "bid",
+                            "units_traded": "0.0049",
+                            "price": "64777000",
+                            "total": "317407"
+                        },
+                        {
+                            "transaction_date": "2026-12-13 12:56:40",
+                            "type": "bid",
+                            "units_traded": "0.00009423",
+                            "price": "64777000",
+                            "total": "6103"
+                        },
+                        {
+                            "transaction_date": "2026-12-13 12:56:40",
+                            "type": "ask",
+                            "units_traded": "0.0002",
+                            "price": "64777000",
+                            "total": "12955"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": null,
+                        "info": {
+                            "transaction_date": "2026-12-13 12:56:34",
+                            "type": "ask",
+                            "units_traded": "0.00007765",
+                            "price": "64761000",
+                            "total": "5028"
+                        },
+                        "timestamp": 1797134194000,
+                        "datetime": "2026-12-13T03:56:34.000Z",
+                        "symbol": "BTC/KRW",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 64761000,
+                        "amount": 0.00007765,
+                        "cost": 5028,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": null,
+                        "info": {
+                            "transaction_date": "2026-12-13 12:56:39",
+                            "type": "bid",
+                            "units_traded": "0.0049",
+                            "price": "64777000",
+                            "total": "317407"
+                        },
+                        "timestamp": 1797134199000,
+                        "datetime": "2026-12-13T03:56:39.000Z",
+                        "symbol": "BTC/KRW",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 64777000,
+                        "amount": 0.0049,
+                        "cost": 317407,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
             {
                 "description": "generation 1 fetch trades",
                 "method": "fetchTrades",

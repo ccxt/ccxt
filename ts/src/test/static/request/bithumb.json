@@ -102,6 +102,20 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "generation 2 since just after a candle open preserves the full limit",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/KRW",
+                    "1m",
+                    1797123480999,
+                    2,
+                    {
+                        "until": 1797123840000
+                    }
+                ],
+                "url": "https://api.bithumb.com/v1/candles/minutes/1?market=KRW-BTC&count=2&to=2026-12-13%2010%3A00%3A01"
+            },
+            {
                 "description": "generation 1 fetchOHLCV",
                 "method": "fetchOHLCV",
                 "url": "https://api.bithumb.com/public/candlestick/USDC_BTC/1m",
@@ -211,6 +225,32 @@
             }
         ],
         "fetchTrades": [
+            {
+                "description": "generation 2 fetchTrades applies limit after since",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/KRW",
+                    1797134194368,
+                    2,
+                    {
+                        "generation": 2
+                    }
+                ],
+                "url": "https://api.bithumb.com/v1/trades/ticks?count=500&market=KRW-BTC"
+            },
+            {
+                "description": "generation 1 fetchTrades applies limit after since",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/KRW",
+                    1797134194000,
+                    2,
+                    {
+                        "generation": 1
+                    }
+                ],
+                "url": "https://api.bithumb.com/public/transaction_history/BTC_KRW?count=100"
+            },
             {
                 "description": "generation 1 fetchTrades",
                 "method": "fetchTrades",
