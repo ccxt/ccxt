@@ -981,8 +981,8 @@ export class CSharpPrinter implements IRPrinter {
                 if (dictMatch) return dictMatch;
             }
         }
-        // For overloaded virtuals (e.g. parseMarketLeverageTiers, parseDepositWithdrawFees, parseLeverageTiers, parseOrderBook),
-        // prefer the `object`-first-param base virtual (the IList<object> overload in Exchange.Options.cs forwards to it).
+        // The IList<object> overload forwards to the object virtual unless
+        // the parser and all of its callers agree on a row list.
         const paramCount = method?.params.length;
         const byCount = paramCount !== undefined ? list.filter((c) => c.params.length === paramCount) : list;
         const pool = byCount.length > 0 ? byCount : list;
@@ -1439,9 +1439,13 @@ export class CSharpPrinter implements IRPrinter {
         this.listParameters.clear();
         for (const m of cls.methods) {
             const param = m.params[0];
-            if (param?.type.kind !== 'any' || this.inheritedMethods.has(m.name)) continue;
-            if (!m.body.some(s => s.kind === 'varDecl' && s.init?.kind === 'methodCall' && s.init.receiver.kind === 'thisRef'
-                && (s.init.method === 'toArray' || s.init.method === 'filterByArray')
+            if (!param || this.inheritedMethods.has(m.name)) continue;
+            const listOverride = m.isOverride && this.getBaseVirtuals().get(m.name)?.some(c =>
+                c.params.length === m.params.length && c.params[0]?.type === 'IList<object>');
+            if (param.type.kind !== 'any' && !(listOverride && isArrayIRType(param.type))) continue;
+            if (!(listOverride && this.methodUsesParamAsArray(m.body, param.name))
+                && !m.body.some(s => s.kind === 'varDecl' && s.init?.kind === 'methodCall' && s.init.receiver.kind === 'thisRef'
+                && (s.init.method === 'toArray' || s.init.method === 'filterByArray' || s.init.method === 'indexBy')
                 && s.init.args[0]?.kind === 'varRef' && s.init.args[0].name === param.name)) continue;
             let seen = false;
             let valid = true;
@@ -1459,10 +1463,11 @@ export class CSharpPrinter implements IRPrinter {
                             const defs = stmts.filter(s => s.kind === 'varDecl' && s.name === name);
                             arg = defs.length === 1 && defs[0].kind === 'varDecl' && defs[0].isConst ? defs[0].init : undefined;
                         }
+                        while (arg?.kind === 'paren' || arg?.kind === 'cast') arg = arg.expr;
                         valid = arg?.kind === 'arrayLit' || (arg?.kind === 'methodCall' && arg.receiver.kind === 'thisRef'
-                            && ['safeList', 'safeList2', 'safeListN'].includes(arg.method))
+                            && ['safeList', 'safeList2', 'safeListN', 'sortBy'].includes(arg.method))
                             || (arg?.kind === 'awaitExpr' && arg.expr.kind === 'methodCall' && arg.expr.receiver.kind === 'thisRef'
-                                && this.paginatedCursorMethods.has(arg.expr.method) && isArrayIRType(arg.type));
+                                && (arg.expr.isImplicitApi || this.paginatedCursorMethods.has(arg.expr.method)) && isArrayIRType(arg.type));
                     }
                     for (const [k, child] of Object.entries(node)) {
                         if (k !== 'span' && k !== 'comments' && k !== 'calleeSig' && k !== 'type' && !k.endsWith('Type')) check(child);
