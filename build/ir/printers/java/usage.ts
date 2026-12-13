@@ -167,6 +167,7 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
     const result = returnKind(ctx);
     const returnsTickers = ctx.currentMethod?.typedInfo?.javaReturnType === 'Tickers';
     const tickerWrites = new Map<string, IRExpr[]>();
+    const guardedReads: [string, string][] = [];
     let branchDepth = 0;
 
     function bind(name: string): void {
@@ -177,7 +178,9 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
         // A safe reader inside one branch can probe a different shape than its
         // siblings (e.g. spot data is a list, swap data a dictionary).
         const e = expr && unwrap(expr);
-        if (e?.kind === 'varRef' && declared.get(e.name) === branchDepth) use(e, type);
+        if (e?.kind !== 'varRef' || !type) return;
+        if (declared.get(e.name) === branchDepth) use(e, type);
+        else guardedReads.push([e.name, type]);
     }
     function block(expr: IRExpr | undefined): void {
         const e = expr && unwrap(expr);
@@ -322,6 +325,9 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
         }
     }
     visit(body);
+    // Branch-local probes can disprove a candidate (e.g. data assigned to a
+    // dictionary in one branch, read at index 0 in another), not establish it.
+    for (const [name, type] of guardedReads) out.get(name)?.add(type);
     for (const name of blocked) out.delete(name);
     return out;
 }
