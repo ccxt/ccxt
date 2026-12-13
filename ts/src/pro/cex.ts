@@ -1117,27 +1117,25 @@ export default class cex extends cexRest {
             return;
         }
         const messageHash = 'orderbook:' + symbol;
-        let validUpdate = false;
         if (symbol in this.orderbooks) {
-            const nonce = this.safeInteger (this.orderbooks[symbol], 'nonce');
-            validUpdate = (nonce !== undefined) && (incrementalId === nonce + 1);
+            const storedOrderBook: Dict = this.orderbooks[symbol];
+            const nonce = this.safeInteger (storedOrderBook, 'nonce');
+            if ((nonce !== undefined) && (incrementalId === nonce + 1)) {
+                const timestamp = this.safeInteger (data, 'time');
+                const asks = this.safeList (data, 'asks', []);
+                const bids = this.safeList (data, 'bids', []);
+                this.handleDeltas (storedOrderBook['asks'], asks);
+                this.handleDeltas (storedOrderBook['bids'], bids);
+                storedOrderBook['timestamp'] = timestamp;
+                storedOrderBook['datetime'] = this.iso8601 (timestamp);
+                storedOrderBook['nonce'] = incrementalId;
+                client.resolve (storedOrderBook, messageHash);
+                return;
+            }
         }
-        if (!validUpdate) {
-            delete client.subscriptions[messageHash];
-            const error = new InvalidNonce (this.id + ' watchOrderBook() skipped a message');
-            client.reject (error, messageHash);
-            return;
-        }
-        const storedOrderBook: Dict = this.orderbooks[symbol];
-        const timestamp = this.safeInteger (data, 'time');
-        const asks = this.safeList (data, 'asks', []);
-        const bids = this.safeList (data, 'bids', []);
-        this.handleDeltas (storedOrderBook['asks'], asks);
-        this.handleDeltas (storedOrderBook['bids'], bids);
-        storedOrderBook['timestamp'] = timestamp;
-        storedOrderBook['datetime'] = this.iso8601 (timestamp);
-        storedOrderBook['nonce'] = incrementalId;
-        client.resolve (storedOrderBook, messageHash);
+        delete client.subscriptions[messageHash];
+        const error = new InvalidNonce (this.id + ' watchOrderBook() skipped a message');
+        client.reject (error, messageHash);
     }
 
     override handleDelta (bookside: any, delta: any) {
@@ -1659,7 +1657,8 @@ export default class cex extends cexRest {
         //
         const messageHash = 'authenticated';
         if (messageHash in client.futures) {
-            client.reusableFuture (messageHash).resolve (true);
+            const future = client.futures[messageHash];
+            future.resolve (true);
         }
     }
 

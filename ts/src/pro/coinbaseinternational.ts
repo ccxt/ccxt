@@ -1499,9 +1499,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const url = this.getWsUrl (true);
         const client = this.client (url);
         const messageHash = 'authenticated';
-        let future = (messageHash in client.futures) ? client.futures[messageHash] : undefined;
+        const pending = (messageHash in client.futures);
+        let future = pending ? client.futures[messageHash] : undefined;
         let subscribed = (messageHash in client.subscriptions);
-        if (subscribed && !this.valueIsDefined (future)) {
+        if (subscribed && !pending) {
             const refreshAt = this.safeInteger (this.options, 'wsAuthRefreshAt');
             if ((refreshAt !== undefined) && (this.milliseconds () >= refreshAt)) {
                 delete client.subscriptions[messageHash];

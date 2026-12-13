@@ -179,17 +179,17 @@ export default class hollaex extends hollaexRest {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
         }
-        const stored = this.trades[symbol];
+        const tradesBySymbol: Dict = this.extend ({}, this.trades);
         const data = this.safeList (message, 'data', []);
         const parsedTrades = this.parseTrades (data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
-            stored.append (parsedTrades[i]);
+            tradesBySymbol[symbol].append (parsedTrades[i]);
         }
         if (channel !== undefined) {
             const messageHash = channel + ':' + marketIdValue;
-            client.resolve (stored, messageHash);
+            client.resolve (tradesBySymbol[symbol], messageHash);
         }
-        client.resolve (stored, channel);
+        client.resolve (tradesBySymbol[symbol], channel);
     }
 
     /**
@@ -513,7 +513,7 @@ export default class hollaex extends hollaexRest {
         try {
             if (error !== undefined) {
                 const feedback = this.id + ' ' + this.json (message);
-                this.throwExactlyMatchedException (this.safeDict (this.exceptions['ws'], 'exact', {}), this.safeString (message, 'error'), feedback);
+                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], this.safeString (message, 'error'), feedback);
             }
         } catch (e) {
             if (e instanceof AuthenticationError) {

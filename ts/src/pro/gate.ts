@@ -772,8 +772,9 @@ export default class gate extends gateRest {
         orderbook['nonce'] = this.safeInteger (delta, 'u');
         const bids = this.safeList (delta, 'b', []);
         const asks = this.safeList (delta, 'a', []);
-        const storedBids = orderbook['bids'];
-        const storedAsks = orderbook['asks'];
+        const sides: Dict = orderbook;
+        const storedBids = sides['bids'];
+        const storedAsks = sides['asks'];
         this.handleBidAsks (storedBids, bids);
         this.handleBidAsks (storedAsks, asks);
     }
@@ -2171,11 +2172,10 @@ export default class gate extends gateRest {
         if (error !== undefined) {
             const messageHash = this.safeString (client.subscriptions, id);
             try {
-                const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
-                this.throwExactlyMatchedException (wsExceptions['exact'], code, this.json (message));
+                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], code, this.json (message));
                 this.throwExactlyMatchedException (this.exceptions['exact'], code, this.json (errs));
                 const errorMessage = this.safeString (error, 'message', this.safeString (errs, 'message'));
-                this.throwBroadlyMatchedException (wsExceptions['broad'], errorMessage, this.json (message));
+                this.throwBroadlyMatchedException (this.exceptions['ws']['broad'], errorMessage, this.json (message));
                 throw new ExchangeError (this.json (message));
             } catch (e) {
                 client.reject (e, messageHash);

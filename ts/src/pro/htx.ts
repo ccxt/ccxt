@@ -442,7 +442,8 @@ export default class htx extends htxRest {
             this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        const stored = this.ohlcvs[symbol][timeframe];
+        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        const stored: ArrayCacheByTimestamp = current[timeframe];
         const tick = this.safeDict (message, 'tick');
         const parsed = this.parseOHLCV (tick, market);
         stored.append (parsed);
@@ -2519,8 +2520,7 @@ export default class htx extends htxRest {
             if (subscription !== undefined) {
                 const errorCode = this.safeString (message, 'err-code');
                 try {
-                    const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
-                    this.throwExactlyMatchedException (wsExceptions['exact'], errorCode, this.json (message));
+                    this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorCode, this.json (message));
                     throw new ExchangeError (this.json (message));
                 } catch (e) {
                     const messageHash = this.safeString (subscription, 'messageHash');
@@ -2546,8 +2546,7 @@ export default class htx extends htxRest {
         if (code !== undefined && ((code !== '200') && (code !== '0'))) {
             const feedback = this.id + ' ' + this.json (message);
             try {
-                const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
-                this.throwExactlyMatchedException (wsExceptions['exact'], code, feedback);
+                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], code, feedback);
                 throw new ExchangeError (feedback);
             } catch (e) {
                 if (e instanceof AuthenticationError) {

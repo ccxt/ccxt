@@ -113,11 +113,11 @@ export default class kucoin extends kucoinRest {
         // The socket URL is not known yet. Share the in-flight negotiation on
         // a never-dialed client and cache only completed URLs in options.
         const client = this.client ('negotiationFlights');
-        if (connectId in client.futures) {
-            return await client.future (connectId);
-        }
+        const pending = (connectId in client.futures);
         const future = client.reusableFuture (connectId);
-        this.spawn (this.negotiateHelper, privateChannel, connectId, params);
+        if (!pending) {
+            await this.negotiateHelper (privateChannel, connectId, params);
+        }
         return await future;
     }
 
