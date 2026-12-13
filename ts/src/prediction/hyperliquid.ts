@@ -773,7 +773,8 @@ export default class hyperliquid extends Exchange {
         // Use synthetic mid if no l2Book
         let mid = this.safeNumber (raw, 'mid');
         if (mid === undefined && bid !== undefined && ask !== undefined) {
-            mid = this.parseToNumeric (this.sum (bid, ask)) / 2;
+            const sum = Precise.stringAdd (this.numberToString (bid), this.numberToString (ask));
+            mid = this.parseNumber (Precise.stringDiv (sum, '2'));
         }
         // day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         const parentSymbol = this.safeString (mkt, 'market');
