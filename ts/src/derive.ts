@@ -4268,8 +4268,8 @@ export default class derive extends Exchange {
     }
 
     handleDeriveSubaccountId (methodName: string, params: Dict): [Int, Dict] {
-        const [ derivesubAccountId, paramsSubaccountId ] = this.handleOptionAndParams (params, methodName, 'subaccount_id');
-        if ((derivesubAccountId !== undefined) && ((typeof derivesubAccountId !== 'string') || (derivesubAccountId !== ''))) {
+        const [ derivesubAccountId, paramsSubaccountId ]: [Int | Str, Dict] = this.handleOptionAndParams (params, methodName, 'subaccount_id');
+        if ((derivesubAccountId !== undefined) && (derivesubAccountId !== '')) {
             // the venue rejects a string subaccount_id ("expected i64"), so coerce early
             const subaccountIdInt = this.parseToInt (derivesubAccountId);
             if (!('subaccount_id' in this.options)) {
