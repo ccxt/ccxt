@@ -1,4 +1,4 @@
-import Transpiler, { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG, rustDispatch, rustDropUnusedMut } from "ast-transpiler";
+import { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG, rustDispatch, rustDropUnusedMut } from "ast-transpiler";
 import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename } from 'path';
@@ -14,6 +14,7 @@ import { createIRProgram, type IRProgramContext } from './ir/program.js';
 import type { IRModule } from './ir/types.js';
 import { lowerSourceFile } from './ir/lower.js';
 import { RustPrinter } from './ir/printers/rust.js';
+import { RustBasePrinter } from './ir/printers/rust/basePrinter.js';
 import { RustTestPrinter } from './ir/printers/rust/testPrinter.js';
 
 // All derived venues use the IR. Registries and implicit API wrappers are
@@ -23,6 +24,7 @@ function isIrRustExchange(exchangeName: string): boolean {
 }
 function isIrRustOutputPath(filePath: string): boolean {
     const norm = filePath.replace(/\\/g, '/');
+    if (/(?:^|\/)rust\/ccxt-common\/src\/(?:prediction_)?exchange_generated\.rs$/.test(norm)) return true;
     const m = norm.match(/(?:^|\/)rust\/(?:ccxt-base\/src\/(?:exchanges|prediction)|ccxt-pro\/src\/pro)\/([a-z0-9_]+)\.rs$/);
     return !!m && isIrRustExchange(m[1]);
 }
@@ -8216,11 +8218,10 @@ function assertRustLibraryNoForbiddenHelpers(filePath: string, content: string):
         assertNoForbiddenHelpers(content, 'rust', RUST_FORBIDDEN_HELPERS, filePath);
     }
 }
-function overwriteFileAndFolder(filePath: string, content: string, skipForbiddenCheck = false) {
+function overwriteFileAndFolder(filePath: string, content: string) {
     if (!fs.existsSync(filePath)) { checkCreateFolder(filePath); }
     content = applyRustWritePasses(content);
-    if (!skipForbiddenCheck) { assertRustLibraryNoForbiddenHelpers(filePath, content); }
-    if (filePath === BASE_METHODS_FILE) rustBaseFileCache = content;
+    assertRustLibraryNoForbiddenHelpers(filePath, content);
     writeFile(filePath, content);
 }
 function capitalize(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -8262,30 +8263,6 @@ export // The ast printer's numeric-comparison emission (`printNativeNumericComp
 // in ast-transpiler/src/rustTranspiler.ts) unwraps both operands with this accessor chain. It disappears for an operand that is already a native `f64`: a `Value::Int`/`Value::Floa...
 const RUST_FLOAT_NAN_UNWRAP = '.as_f64().unwrap_or(f64::NAN)';
 export class RustTranspilerBuilder {
-    transpiler!: Transpiler;
-    constructor() {
-        this.setupTranspiler();
-    }
-    setupTranspiler() { this.transpiler = new Transpiler(this.getTranspilerConfig()); this.transpiler.setVerboseMode(false); (this.transpiler.rustTranspiler as any).rustNonNumericInIsDict = true; (this.transpiler.rustTranspiler as any).rustScalarPrecisionSlot = true; (this.transpiler.rustTranspiler as any).rustTestNativeHelpers = true; }
-    getTranspilerConfig() {
-        return {
-            verbose: false,
-            // Unified methods whose core signature is typed (`&str`/`Option<i64>`/`Params` -> `Result<T>`).
-            rust: { typedUnified: ['loadMarkets', 'market', 'setSandboxMode', 'fetchTicker', 'fetchTickers', 'fetchOrderBook', 'fetchTrades', 'fetchOHLCV', 'fetchOrder', 'fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders', 'fetchMyTrades', 'createOrder', 'editOrder', 'cancelOrder', 'cancelAllOrders', 'fetchBalance', 'fetchMarkets', 'fetchCurrencies', 'fetchPositions', 'fetchPosition', 'watchTicker', 'watchTickers', 'watchOrderBook', 'watchTrades', 'watchOHLCV', 'watchOrders', 'watchBalance', 'fetchDeposits', 'fetchWithdrawals', 'fetchDepositsWithdrawals', 'fetchTransactions', 'fetchDepositAddress', 'fetchDepositAddresses', 'withdraw', 'transfer', 'fetchTransfers', 'fetchLedger', 'fetchTradingFee', 'fetchTradingFees', 'fetchDepositWithdrawFees',
-                'fetchFundingRate', 'fetchFundingRates', 'fetchFundingRateHistory', 'fetchFundingHistory', 'fetchLeverage', 'fetchLeverages', 'setLeverage', 'setMarginMode', 'setPositionMode', 'fetchMarginMode', 'fetchMarginModes', 'addMargin', 'reduceMargin', 'fetchOpenInterest', 'fetchOpenInterestHistory', 'fetchMarkPrice', 'fetchMarkPrices', 'fetchLiquidations', 'fetchMyLiquidations', 'fetchPositionsHistory', 'closePosition', 'closeAllPositions', 'fetchLeverageTiers', 'fetchMarketLeverageTiers', 'fetchGreeks', 'fetchOption', 'fetchOptionChain', 'fetchBidsAsks', 'fetchLastPrices', 'fetchStatus', 'fetchTime',
-                'watchTradesForSymbols', 'watchOrderBookForSymbols', 'watchOHLCVForSymbols', 'watchMyTrades', 'watchMyTradesForSymbols', 'watchOrdersForSymbols', 'watchPositions', 'watchPositionForSymbols', 'watchPosition', 'watchBidsAsks', 'watchLiquidations', 'watchLiquidationsForSymbols', 'watchMyLiquidations', 'watchMyLiquidationsForSymbols', 'watchFundingRate', 'watchFundingRates', 'watchFundingRatesForSymbols', 'watchMarkPrice', 'watchMarkPrices', 'unWatchBidsAsks', 'unWatchFundingRate', 'unWatchFundingRates', 'unWatchMarkPrice', 'unWatchMarkPrices', 'unWatchMyTrades', 'unWatchOHLCV', 'unWatchOHLCVForSymbols', 'unWatchOrderBook', 'unWatchOrderBookForSymbols', 'unWatchOrders', 'unWatchPositions', 'unWatchTicker', 'unWatchTickers', 'unWatchTrades', 'unWatchTradesForSymbols', 'cancelAllOrdersWs', 'cancelOrderWs', 'createOrderWs', 'editOrderWs', 'fetchBalanceWs', 'fetchClosedOrdersWs', 'fetchCurrenciesWs', 'fetchDepositsWs', 'fetchMarketsWs', 'fetchMyTradesWs', 'fetchOHLCVWs', 'fetchOpenOrdersWs', 'fetchOrderBookWs', 'fetchOrdersByStatusWs', 'fetchOrdersWs', 'fetchOrderWs', 'fetchPositionsForSymbolWs', 'fetchPositionsWs', 'fetchPositionWs', 'fetchTickersWs', 'fetchTickerWs', 'fetchTradesWs', 'fetchTradingFeesWs', 'fetchWithdrawalsWs', 'fetchEvents', 'fetchEvent', 'fetchSettlements',
-                'fetchOpenOrder', 'fetchClosedOrder', 'fetchCanceledOrders', 'fetchCanceledAndClosedOrders', 'fetchOrderTrades', 'cancelOrders', 'createOrders', 'editOrders', 'createLimitOrder', 'createMarketOrder', 'createLimitBuyOrder', 'createLimitSellOrder', 'createMarketBuyOrder', 'createMarketSellOrder', 'createMarketOrderWithCost', 'createMarketBuyOrderWithCost', 'createMarketSellOrderWithCost', 'createPostOnlyOrder', 'createReduceOnlyOrder', 'createStopOrder', 'createStopLimitOrder', 'createStopMarketOrder', 'createStopLossOrder', 'createTakeProfitOrder', 'createTriggerOrder', 'createTrailingAmountOrder', 'createTrailingPercentOrder', 'createOrderWithTakeProfitAndStopLoss', 'createTwapOrder',
-                'fetchDeposit',
-                'fetchWithdrawal',
-                'fetchTradingLimits',
-                'enableDemoTrading',
-                'fetchTransactionFees',
-                'fetchAccounts', 'fetchCrossBorrowRates', 'fetchIsolatedBorrowRates', 'fetchFundingIntervals', 'createDepositAddress', 'setMargin', 'fetchLongShortRatio', 'fetchLongShortRatioHistory', 'fetchMarginAdjustmentHistory', 'cancelAllOrdersAfter', 'fetchDepositAddressesByNetwork', 'fetchOpenInterests', 'repayCrossMargin', 'repayIsolatedMargin', 'borrowCrossMargin', 'borrowIsolatedMargin', 'borrowMargin', 'repayMargin', 'fetchSpotOHLCV', 'fetchContractOHLCV', 'fetchBorrowInterest', 'fetchLedgerEntry', 'fetchPartialBalance', 'fetchFreeBalance', 'fetchUsedBalance', 'fetchTotalBalance', 'fetchDepositWithdrawFee', 'fetchCrossBorrowRate', 'fetchIsolatedBorrowRate', 'fetchSpotTickers', 'fetchContractTickers', 'fetchOrderBooks', 'createConvertTrade', 'fetchConvertTrade', 'fetchConvertTradeHistory', 'fetchPositionMode', 'fetchADLRank', 'fetchPositionsADLRank', 'fetchPositionADLRank', 'createSpotOrders', 'createContractOrders', 'cancelSpotOrder', 'cancelContractOrder', 'cancelAllSpotOrders', 'cancelAllContractOrders', 'cancelOrdersForSymbols', 'fetchAllGreeks', 'fetchConvertQuote', 'fetchContractDepositAddress', 'fetchConvertCurrencies', 'fetchFundingInterval', 'fetchMarkOHLCV', 'fetchIndexOHLCV', 'fetchPremiumIndexOHLCV', 'fetchTransfer', 'fetchPositionHistory', 'fetchPositionsRisk', 'fetchPositionsForSymbol', 'fetchL3OrderBook', 'editLimitBuyOrder', 'editLimitSellOrder', 'editLimitOrder', 'editOrderWithClientOrderId', 'fetchOrderWithClientOrderId', 'fetchOrderStatus', 'fetchUnifiedOrder', 'cancelOrderWithClientOrderId', 'cancelOrdersWithClientOrderIds', 'cancelUnifiedOrder', 'createOrdersWs', 'cancelOrdersWs', 'withdrawWs', 'createLimitOrderWs', 'createMarketOrderWs', 'createLimitBuyOrderWs', 'createLimitSellOrderWs', 'createMarketBuyOrderWs', 'createMarketSellOrderWs', 'createMarketOrderWithCostWs', 'createPostOnlyOrderWs', 'createReduceOnlyOrderWs', 'createStopOrderWs', 'createStopLimitOrderWs', 'createStopMarketOrderWs', 'createStopLossOrderWs', 'createTakeProfitOrderWs', 'createTriggerOrderWs', 'createTrailingAmountOrderWs', 'createTrailingPercentOrderWs', 'createOrderWithTakeProfitAndStopLossWs'],
-                // base methods that ask the derived exchange first, and those printed with an `X_non_virtual` body
-                virtualDispatch: this.traitMethodSignatures(), nonVirtualShims: [ ...this.superShimmedVirtualMethods() ], lentSlots: [ ...this.lentTraitSlots() ],
-                errorClassesWithSubclasses: [ ...this.errorClassesWithSubclassesSet() ] },
-        };
-    }
     // ── helpers ───────────────────────────────────────────────────────────────
     regexAll(text: string, rules: any[]): string {
         for (const [pattern, replacement, guard] of rules) { if (guard !== undefined && !text.includes(guard)) continue; const rx = typeof pattern === 'string' ? new RegExp(pattern, 'g') : pattern; text = text.replace(rx, replacement); }
@@ -8617,7 +8594,6 @@ export class RustTranspilerBuilder {
                 'pub fn $1(&mut self,', '(&self,'],
             [/\bpub fn (set_sandbox_mode|set_markets|set_markets_from_exchange|set_currencies|set_proxy|set_default_options|set_api_key|set_secret|init_throttler|after_construct|init_rest_rate_limiter|features_generator|create_networks_by_id_object|enable_demo_trading|clean_cache|clean_rest_data|clean_ws_data|features_mapper|load_accounts|load_options|on_jsonresponse|on_restresponse|on_resterror|incrementing_nonce|has_autocorrect)\(&self\)/g,
                 'pub fn $1(&mut self)', '(&self)'],
-            // (`}\nimpl X {\n` collapse is applied per-call-site in transpileBaseMethods, not here, so derived exchanges keep their `struct ... } impl X { ... }` shape.)
             // super.x(...) → Self::x(self, ...) (no super in Rust). The transpiler emits `super.describe()` for base-class calls — we route to the hand-written Exchange impl via a placeholder...
             [/super\.([a-zA-Z_][a-zA-Z0-9_]*)\(/g, (_: string, name: string) => `self.super_${toSnakeCase(name)}(`, 'super.'],
             // `parseFloat(x)` / `parseInt(x)` → runtime helpers.
@@ -11435,6 +11411,15 @@ impl std::ops::DerefMut for ${coreName} {
         assembled = assembled.replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
         return assembled;
     }
+    // IR printers emit final Rust; never run the legacy text passes on it.
+    private writeIrLibrary(outPath: string, rustContent: string) {
+        const lexErr = this.detectLexicalErrors(rustContent);
+        if (lexErr) throw new Error(`[rust/ir] Lexically invalid Rust for '${outPath}': ${lexErr}`);
+        assertRustLibraryNoForbiddenHelpers(outPath, rustContent);
+        if (!fs.existsSync(outPath)) checkCreateFolder(outPath);
+        writeFile(outPath, rustContent);
+        log.magenta('→ [IR]', (outPath as any).yellow);
+    }
     // ── derived-exchange file transpilation ───────────────────────────────────
     async transpileDerivedExchangeFiles(
         tsFolder: string,
@@ -11454,175 +11439,20 @@ impl std::ops::DerefMut for ${coreName} {
         } else {
             files = fs.readdirSync(tsFolder).filter( f => f.match(regex) && ids.includes(basename(f, '.ts')) );
         }
+        files = files.filter(f => isIrRustExchange(basename(f, '.ts')));
         if (files.length === 0) return;
         const outFolder: string = isPrediction ? PREDICTION_EXCHANGES_FOLDER : (ws ? EXCHANGES_WS_FOLDER : EXCHANGES_FOLDER);
         log.blue(`[rust] Transpiling [${files.join(', ')}]`);
-        const written: string[] = [];
-        const irFiles = files.filter(f => isIrRustExchange(basename(f, '.ts')));
-        const irCtx = createIRProgram(irFiles.map(f => path.resolve(`${tsFolder}/${f}`)));
+        const irCtx = createIRProgram(files.map(f => path.resolve(tsFolder, f)));
         const irPrinter = new RustPrinter();
         for (const file of files) {
-            const tsPath = `${tsFolder}/${file}`;
+            const tsPath = path.resolve(tsFolder, file);
             const exchangeName = basename(file, '.ts');
             const outPath = `${outFolder}/${exchangeName}.rs`;
-            if (isIrRustExchange(exchangeName)) {
-                const absTsPath = path.resolve(tsPath);
-                const sf = irCtx.program.getSourceFile(absTsPath);
-                if (!sf) {
-                    throw new Error(`[rust/ir] Could not load TS source file: ${absTsPath}`);
-                }
-                const mod = lowerSourceFile(sf, irCtx.checker, { strict: true, isWs: ws });
-                const rustContent = irPrinter.printModule(mod);
-                const lexErr = this.detectLexicalErrors(rustContent);
-                if (lexErr) {
-                    let dumpPath = `/tmp/rust-broken-${exchangeName}.rs`;
-                    try { fs.writeFileSync(dumpPath, rustContent); } catch (_) { dumpPath = '(failed to write dump file)'; }
-                    throw new Error(`[rust/ir] Lexically invalid Rust for '${exchangeName}': ${lexErr} (dumped to ${dumpPath})`);
-                }
-                assertRustLibraryNoForbiddenHelpers(outPath, rustContent);
-                if (!fs.existsSync(outPath)) { checkCreateFolder(outPath); }
-                writeFile(outPath, rustContent);
-                log.magenta('→ [IR]', (outPath as any).yellow);
-                written.push(exchangeName);
-                continue;
-            }
-            // Phase 1 — run the transpiler. A throw here means the transpiler choked on a TypeScript construct; fail loudly with the underlying error rather than silently dropping the file.
-            let result: any;
-            let rustContent: string;
-            try {
-                result = this.transpiler.transpileRustByPath(tsPath);
-                rustContent = this.createRustExchange(exchangeName, result, ws, isPrediction);
-                rustContent = this.rewriteLiteralKeySafeCalls(rustContent);
-                rustContent = this.dropDeadFirstArgClones(rustContent);
-                // Last: narrow `Value::Bool` locals whose every sink takes a `bool`. Must see the final shape of the file.
-                rustContent = this.narrowBoolLocals(rustContent);
-                // Then retype `Value::Int/Float` locals read only as numbers and collapse the `as_f64()` boxes the compares wrap them in.
-                rustContent = this.narrowFloatLocals(rustContent);
-                rustContent = this.collapseNumericBoxAccessors(rustContent);
-                // Then drop the `is_true(&x)` those locals no longer need.
-                rustContent = this.dropRedundantIsTrue(rustContent);
-                // Then `is_true(&x)` over a local that can only hold a bool-valued `Value` (one decl, every assignment a `Value::Bool` box / `safe_bool*` default).
-                rustContent = this.dropBoolValuedIsTrue(rustContent);
-                // D-32: bool/`Option<bool>` callees and `Option`-typed shadow locals make the remaining `is_true` sites native.
-                rustContent = this.dropNativeCallIsTrue(rustContent);
-                rustContent = this.dropSelfBoolFieldIsTrue(rustContent);
-                rustContent = this.rustDropBoolBoxedIsTrue(rustContent);
-                rustContent = this.rustNativeBoolIsTrue(rustContent);
-                rustContent = this.rustInlineLiteralIsEqual(rustContent);
-                // Last: element writes into a fresh dict local go native. Last: payload accessors on a local whose declaration pins its variant (`Value::Map`/`List`/`Str`/`Bool`, never reassigned).
-                rustContent = this.nativePayloadAccessorDrops(rustContent);
-                // Last: retype `safe_list` locals whose every later use is a length sink or an index read. Must see the final text (the write-back pass appends `set_value(&mut X, ..)` lines those...
-                rustContent = arrOnlyVecPush(rustContent);
-                // append_to_array on a marker-free local receiver is a plain Vec push.
-                rustContent = rustVecPushInline(rustContent);
-                // Last: a `.clone()` in a by-value slot whose local is dead afterwards moves instead of copying (B-32).
-                rustContent = this.dropDeadValueSlotClones(rustContent);
-                rustContent = this.rustNativeTruthAndEquality(rustContent);
-                rustContent = nativeBoolCallee(rustContent);
-                // Last of all: native get_value on a receiver whose container shape the final text pins (needs the clone/write passes to be done).
-                rustContent = nativeInserts(rustContent);
-                rustContent = nativeContainerOps(rustContent);
-                // Typed locals run last, on the final text.
-                rustContent = rustTypedLocals(rustContent);
-                rustContent = fieldChainInserts(rustContent);
-                rustContent = plainDictChains(rustContent);
-                rustContent = this.splitLongIntegerRead(rustContent);
-                rustContent = rustIntLocalNullSinkOptionI64(rustContent);
-                rustContent = rustStrLiteralLocalNativeString(rustContent);
-                rustContent = rustTypedSafeContainerReads(rustContent);
-                rustContent = rustTypedMergeResults(rustContent);
-                rustContent = rustTypedImplicitApiResults(rustContent);
-                rustContent = rustTypedListAndOmitBranches(rustContent);
-                rustContent = rustTypedIndexBy(rustContent);
-                rustContent = rustTypedSafeOrder(rustContent);
-                rustContent = rustTypedSafeTrade(rustContent);
-                if (exchangeName === 'coinbaseinternational') rustContent = rustTypedRouteAndParams(rustContent);
-                rustContent = rustTypedMarketSymbols(rustContent);
-                rustContent = rustTypedSafeStringList(rustContent);
-                rustContent = rustTypedMarketIdsCodes(rustContent);
-                rustContent = rustTypedListNarrowers(rustContent);
-                rustContent = rustTypedListProducer(rustContent, 'add_pagination_cursor_to_result');
-                rustContent = rustStrParamCopyDrop(rustContent);
-                rustContent = rustSelfFieldReadClones(rustContent);
-                rustContent = rustKeyDictReads(rustContent);
-                // A trait override whose forwarder class is in `liftClasses` is printed once, inside the trait impl: the whole inherent item (signature line to its matching `}`) replaces its forw...
-                {
-                    const liftClasses = new Set<string>([ 'same', 'param-differs', 'slice-args', 'typed-return' ]);
-                    const norm = (t: string) => t.replace(/^crate::Value$/, 'Value');
-                    const forwarderClass = (sig: any, fact: { isAsync: boolean, isMut: boolean }, slots: string[]): string => {
-                        if (fact.isAsync) return 'async';
-                        const hasSlice = sig.params.some((p: any) => p.type === '&[Value]');
-                        if (fact.isMut && !this.mutReceiverTraitMethods().has(sig.name)) return 'mut-cast';
-                        // a slice the trait slot does not take carries extra arguments
-                        if (hasSlice && !slots.some(rustDispatch.isSlotSlice)) return 'arity';
-                        // a typed return lifts only when the trait slot carries the same typed signature
-                        const typedSlot = this.typedVirtualSlots().get(sig.name);
-                        if (sig.ret !== 'value' && sig.ret !== 'keptobool') return typedSlot !== undefined && sig.returns === typedSlot.ret && sig.params.map((p: any) => `${p.name}: ${p.type}`).join(', ') === typedSlot.params ? 'typed-return' : 'typed-differs';
-                        const types = (text: string) => text.split(', ').filter((s: string) => s.length > 0).map((s: string) => norm(s.slice(s.indexOf(': ') + 2)));
-                        const slotTypes = types(rustDispatch.slotParams(slots));
-                        if (slotTypes.length !== sig.params.length) return 'arity';
-                        if (sig.params.every((p: any, i: number) => norm(p.type) === slotTypes[i])) return hasSlice ? 'slice-args' : 'same';
-                        // a lent first slot is generic in the trait as in the inherent: the item moves unchanged
-                        const lentTypes = types(this.traitSlotParams(sig.name, slots));
-                        return sig.params.every((p: any, i: number) => norm(p.type) === lentTypes[i]) ? (hasSlice ? 'slice-args' : 'param-differs') : 'other';
-                    };
-                    const implHead = rustContent.match(/\nimpl crate::exchange::DerivedExchange for (\w+) \{\n/);
-                    const facts = this.receiverFacts(rustContent);
-                    const traitSigs = this.traitMethodSignatures();
-                    for (const sig of (implHead ? result.rustSignatures ?? [] : [])) {
-                        const fact = facts.get(sig.name);
-                        const slots = traitSigs[sig.name];
-                        if (fact === undefined || slots === undefined || !liftClasses.has(forwarderClass(sig, fact, slots))) continue;
-                        const recv = this.mutReceiverTraitMethods().has(sig.name) ? '&mut self' : '&self';
-                        const fwdOpen = `\n    fn ${sig.name}(${recv}`;
-                        const implAt = rustContent.indexOf(implHead![0]);
-                        const fwdAt = rustContent.indexOf(fwdOpen, implAt);
-                        const fwdBrace = rustContent.indexOf('{\n', fwdAt);
-                        const inhAt = rustContent.indexOf(`\n    pub fn ${sig.name}(${recv}`);
-                        if (fwdAt < 0 || inhAt < 0 || !rustContent.startsWith(`        // Forward to the inherent method on ${implHead![1]}.`, fwdBrace + 2)) continue;
-                        const inhBrace = rustContent.indexOf('{\n', inhAt);
-                        const inhEnd = this.findMatchingBrace(rustContent, inhBrace) + 1;
-                        const item = '\n    ' + rustContent.slice(inhAt + '\n    pub '.length, inhEnd);
-                        const fwdEnd = this.findMatchingBrace(rustContent, fwdBrace) + 1;
-                        // the inherent item sits after the trait impl, so cut it first
-                        rustContent = rustContent.slice(0, inhAt) + rustContent.slice(inhEnd);
-                        rustContent = rustContent.slice(0, fwdAt) + item + rustContent.slice(fwdEnd);
-                    }
-                }
-            } catch (e: any) {
-                const detail = (e && (e.stack || e.message)) ? (e.stack || e.message) : String(e);
-                throw new Error( `[rust] Failed to transpile exchange '${exchangeName}' (ts/src/${file}):\n` + `       the transpiler threw while generating Rust.\n\n${detail}` );
-            }
-            rustContent = rustTypedParseOrderBook(rustContent);
-            rustContent = rustTypedSign(rustContent);
-            rustContent = rustTypedParseOrder(rustContent);
-            rustContent = rustTypedParseTrade(rustContent);
-            rustContent = rustTypedParseTicker(rustContent);
-            rustContent = rustTypedParsePositionFamilies(rustContent);
-            rustContent = rustTypedParseOhlcv(rustContent);
-            rustContent = rustTypedRequestBuilders(rustContent);
-            rustContent = rustTypedVenueBuilders(rustContent, (isPrediction ? 'prediction/' : '') + exchangeName);
-            // the typed row parsers above borrow `Option<&Dict>`: drop the row copies they leave
-            rustContent = rustStrParamCopyDrop(rustContent);
-            // again on the final text: the typed passes above pin receivers the first run could not read
-            rustContent = nativeInserts(rustContent);
-            // Phase 2 — lexical sanity check. A file with mismatched delimiters would break the whole crate, so a failure here is a transpiler bug that must be fixed, not skipped. Dump the br...
-            const lexErr = this.detectLexicalErrors(rustContent);
-            if (lexErr) {
-                let dumpPath = `/tmp/rust-broken-${exchangeName}.rs`;
-                try { fs.writeFileSync(dumpPath, rustContent); } catch (_) { dumpPath = '(failed to write dump file)'; }
-                // Remove any stale .rs from a previous run so a broken exchange can't sneak back into mod.rs via existsSync().
-                try { fs.unlinkSync(outPath); } catch (_) { /* ignore */ }
-                throw new Error(
-                    `[rust] Failed to transpile exchange '${exchangeName}' (ts/src/${file}):\n` +
-                    `       the generated Rust is lexically invalid — ${lexErr}.\n` +
-                    `       This means the transpiler mishandled a TypeScript construct in that file.\n` +
-                    `       The broken output was dumped to ${dumpPath} for inspection.`
-                );
-            }
-            overwriteFileAndFolder(outPath, rustContent, true);
-            log.magenta('→', (outPath as any).yellow);
-            written.push(exchangeName);
+            const sf = irCtx.program.getSourceFile(tsPath);
+            if (!sf) throw new Error(`[rust/ir] Could not load TS source file: ${tsPath}`);
+            const ir = lowerSourceFile(sf, irCtx.checker, { strict: true, isWs: ws, isPrediction });
+            this.writeIrLibrary(outPath, irPrinter.printModule(ir));
         }
         // Prune orphans — on a FULL run (no explicit subset requested) any generated `<id>.rs` / `<id>_api.rs` whose exchange id is no longer in the current id list is a stale leftover fr...
         const isFullRun = !(options.exchanges && options.exchanges.length);
@@ -11800,256 +11630,23 @@ impl std::ops::DerefMut for ${coreName} {
         const content = [ ...this.createGeneratedHeader(), lines.join('\n'), '', ].join('\n');
         overwriteFileAndFolder(`${folder}/mod.rs`, content);
     }
-    // Strip TypeScript method *overload signatures* — bodyless class-member declarations like `safeDict (a, b): Dictionary<any>;` that precede the real implementation. The AST rust tr...
-    stripTsOverloadSignatures(content: string): string {
-        // Match a single-line bodyless overload signature: 4-space indent, method name, an optional generic clause (`<T>`, `<T extends X>`), the param list, and a return type terminated b...
-        const sigRe = /^ {4}(?:override )?(?:async )?[A-Za-z_][A-Za-z0-9_]*\s*(?:<[^>(){};]*>\s*)?\([^;{]*\)\s*:\s*[^;{]+;\s*$/;
-        return content .split('\n') .filter((line) => { return !sigRe.test(line) || line.indexOf('=>') !== -1 || line.indexOf(' = ') !== -1; }) .join('\n');
-    }
     // ── base methods transpilation ─────────────────────────────────────────────
-    transpileBaseMethods(baseFile: string, isWs = false, opts: { structName?: string, outFile?: string } = {}) {
-        // `structName`/`outFile` let the same pipeline emit the prediction tier (`impl PredictionExchange` → prediction_exchange_generated.rs) as well as the default `impl Exchange` → exc...
-        const structName = opts.structName ?? 'Exchange';
-        const outFile = opts.outFile ?? BASE_METHODS_FILE;
-        log.bright.cyan('Transpiling base methods →', baseFile.yellow, outFile.yellow);
+    transpileBaseMethods() {
         const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT';
-        // Strip bodyless TS overload signatures (which crash the AST rust transpiler) via a temp file in the same directory so the relative imports in Exchange.ts still resolve exactly as...
-        const rawTs = fs.readFileSync(baseFile, 'utf8');
-        const cleanedTs = this.stripTsOverloadSignatures(rawTs);
-        let result;
-        if (cleanedTs !== rawTs) {
-            const tmpFile = path.join(path.dirname(baseFile), '.__ExchangeNoOverloads.ts');
-            fs.writeFileSync(tmpFile, cleanedTs);
-            try { result = this.transpiler.transpileRustByPath(tmpFile); } finally { fs.unlinkSync(tmpFile); }
-        } else {
-            result = this.transpiler.transpileRustByPath(baseFile);
+        const bases = [
+            { baseFile: './ts/src/base/Exchange.ts', outFile: BASE_METHODS_FILE, isPrediction: false },
+            { baseFile: './ts/src/base/PredictionExchange.ts', outFile: PREDICTION_BASE_FILE, isPrediction: true },
+        ];
+        const { program, checker } = createIRProgram(bases.map(b => b.baseFile));
+        for (const { baseFile, outFile, isPrediction } of bases) {
+            const sf = program.getSourceFile(path.resolve(baseFile));
+            if (!sf) throw new Error(`[rust/ir] Could not load TS source file: ${baseFile}`);
+            const marker = sf.text.indexOf(delimiter);
+            if (marker < 0) throw new Error(`[rust/ir] Missing '${delimiter}' in ${baseFile}`);
+            const minStartPos = marker + delimiter.length;
+            const ir = lowerSourceFile(sf, checker, { strict: true, isPrediction, minStartPos });
+            this.writeIrLibrary(outFile, new RustBasePrinter().printModule(ir));
         }
-        let content: string = allocLiteralBoxes(result.content ?? '');
-        // ── 1. take only the slice below the marker ────────────────────────────
-        const jsDelimiter = '// ' + delimiter;
-        const parts = content.split(jsDelimiter);
-        let basePart = parts.length > 1 ? parts[1] : content;
-        // The transpiler may emit a top-level `pub struct Exchange { ... }` and free-standing `let mut X: Value = Value::Null;` declarations from the file header. Strip everything before ...
-        const firstFnIdx = basePart.indexOf('    pub fn');
-        if (firstFnIdx > 0) basePart = basePart.slice(firstFnIdx);
-        // Collect async methods (transpiler strips `async`; we re-add it)
-        const asyncMethods = new Set<string>( (result.methodsTypes || []) .filter((m: any) => m.async) .map((m: any) => m.name) );
-        // ── 2. apply post-processing regexes ──────────────────────────────────
-        basePart = this.regexAll(basePart, this.getRustRegexes(asyncMethods));
-        basePart = this.wrapBoolValueArgs(basePart);
-        // Collapse consecutive `impl Exchange { } impl Exchange { }` blocks into one (per-method `impl` blocks are an artifact of transpilation).
-        basePart = this.regexAll(basePart, [ [/^\}\s*\nimpl \w+ \{\s*\n/gm, ''], ]);
-        // Rewrite `Math.X(...)` and `Precise.X(...)` calls (paren-balanced).
-        // Try/catch handling: use `rewriteTryCatchAsync` (which lowers the AST's `catch_unwind` marker to `futures::FutureExt::catch_unwind` and, crucially, PRESERVES the catch body) — th...
-        basePart = this.rewriteTryCatchAsync(basePart);
-        // Clone bare identifier args in `ternary(cond, a, b)` calls.
-        // Auto-clone simple identifier args in every `self.X(...)` call.
-        basePart = this.autoCloneCallArgs(basePart);
-        // Auto-clone simple identifier args inside `Value::Array(vec![...])` literals (paren-balanced).
-        // Convert `<localVar>.<field>` (Value property access) to get_value. String-aware: skips contents of `"..."` literals.
-        basePart = this.rewriteValueFieldAccess(basePart);
-        // Clone bare identifier args in `ternary(...)` calls.
-        // `add_element_to_object(&mut X, K, v)` reading X binds v first in the printer (ral-67f).
-        basePart = this.stripMutSelfFieldClones(basePart);
-        // Same pattern but using get_value_mut(&mut X, ...) as the LHS. Paren-balanced walker (the old regex couldn't handle nested parens).
-        basePart = this.rewriteSelfFieldMutCloneCast(basePart);
-        // Write COW-detached `let x = get_value(&C,&K); mutate x` back to C[K] (the per-exchange pipeline already does this; the base needs it too for convertOHLCVToTradingView etc. — rev...
-        basePart = this.writeBackIndexedMutations(basePart);
-        basePart = this.rewriteInlineFieldAppends(basePart);
-        // The prediction tier has many methods that mutate instance state (set_events/set_outcomes/load_outcomes/index_market_outcomes/…). The `Exchange` base pins its `&mut self` receive...
-        if (structName !== 'Exchange') {
-            basePart = this.promoteSelfMutMethods(basePart);
-            // promoteSelfMutMethods just turned several `&self` methods into `&mut self` (set_events, index_market_outcomes, populate_outcomes, …). The earlier stripMutSelfFieldClones/borrow-...
-            basePart = this.stripMutSelfFieldClones(basePart);
-            basePart = this.rewriteSelfFieldMutCloneCast(basePart);
-            // The prediction base has `self.fetch(url, &[…, self.json(x)])` and `self.send_evm_transaction(url, self.parse_to_int(id), …)` shapes that borrow `*self` mutably and immutably at ...
-            basePart = this.hoistSelfArgFromMutCall(basePart);
-        }
-        // Add `.await` to `return self.X(...);` calls when X is async. The ast-transpiler only emits `.await` when the source had explicit `await`, but TS auto-awaits returns in async fun...
-        {
-            const asyncSnake = Array.from(asyncMethods).map(n => toSnakeCase(n));
-            let currentSet = new Set([...asyncSnake, ...this.asyncBaseMethods(), 'call_method', 'call_dynamic', 'call_dynamic_checked', 'fetch', 'load_markets', 'throttle']);
-            for (let iter = 0; iter < 8; iter++) {
-                const before = basePart;
-                basePart = this.appendAwaitToAsyncCalls(basePart, currentSet);
-                basePart = this.markMethodsAsyncIfBodyAwaits(basePart);
-                const found = new Set<string>(currentSet);
-                const re = /\bpub async fn ([a-zA-Z_][a-zA-Z0-9_]*)\(/g;
-                let m: RegExpExecArray | null;
-                while ((m = re.exec(basePart)) !== null) found.add(m[1]);
-                if (basePart === before && found.size === currentSet.size) break;
-                currentSet = found;
-            }
-            basePart = this.appendValueNullToVoidEnds(basePart);
-        }
-        // The prediction base has async cycles (loadOutcomes → … → loadOutcomes) that Rust rejects as infinitely-sized futures; box the recursive calls (same pass the venues use). Harmles...
-        if (structName !== 'Exchange') {
-            basePart = this.boxRecursiveAsyncCalls(basePart, /* isTrait */ true);
-        }
-        // Same regex shims as createRustExchange: wrap `error.clone()` in `Value::from(error.clone())` inside `client.reject(...)` arg slices (`error` is an `ExchangeError` local that can...
-        basePart = basePart.replace( /((?:client|__ch)\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
-        // Route Exchange.ts virtual methods through the derived dispatcher (Go-style: this.parseTicker(...) → this.DerivedExchange.ParseTicker(...)).
-        basePart = this.injectAsyncDispatchPreamble(basePart);
-        // Collision disambiguation (ExchangeBase trait only). ~33 base method names (parse_ticker, parse_order, sign, handle_errors, …) also name a `DerivedExchange` trait method, so a ba...
-        if (structName === 'Exchange') {
-            const traitNames = Object.keys(this.traitMethodSignatures());
-            const collide = traitNames.filter(n => new RegExp(`\\bfn\\s+${n}\\s*\\(`).test(basePart));
-            if (collide.length) { const re = new RegExp(`\\bself\\.(${collide.join('|')})\\(`, 'g'); basePart = basePart.replace(re, '<Self as crate::exchange_generated::ExchangeBase>::$1(self, '); }
-        } else if (structName === 'PredictionExchange') {
-            // Every method DEFINED in the prediction base overrides / shadows an ExchangeBase method of the same name (create_order, fetch_ohlcv, parse_prediction_*, …), so a bare `self.X(......
-            const predDefined = new Set<string>();
-            let mm: RegExpExecArray | null;
-            const defRe = /\bfn\s+([a-z_][a-z0-9_]*)\s*\(/g;
-            while ((mm = defRe.exec(basePart)) !== null) predDefined.add(mm[1]);
-            // Only qualify a call when it is genuinely AMBIGUOUS — i.e. the name exists in BOTH PredictionBase and (ExchangeBase or DerivedExchange). Qualifying a prediction-only method (load...
-            const exBase = new Set<string>();
-            try {
-                const src = fs.readFileSync(BASE_METHODS_FILE, 'utf8');
-                let em: RegExpExecArray | null;
-                const er = /\b(?:pub\s+)?(?:async\s+)?fn\s+([a-z_][a-z0-9_]*)\s*\(/g;
-                while ((em = er.exec(src)) !== null) exBase.add(em[1]);
-            } catch (_) { /* base not generated yet */ }
-            const derivedNames = new Set(Object.keys(this.traitMethodSignatures()));
-            for (const n of predDefined) {
-                if (['new', 'pred', 'pred_mut'].includes(n)) continue;
-                if (!exBase.has(n) && !derivedNames.has(n)) continue;      // not a collision
-                if (!new RegExp(`\\bself\\.${n}\\(`).test(basePart)) continue;
-                basePart = basePart.replace(new RegExp(`\\bself\\.(${n})\\(`, 'g'), '<Self as crate::prediction_exchange_generated::PredictionBase>::$1(self, ');
-            }
-            // DerivedExchange names NOT defined in the prediction tier (sign, parse_ticker) resolve to ExchangeBase.
-            for (const n of derivedNames) {
-                if (predDefined.has(n)) continue;
-                if (!new RegExp(`\\bself\\.${n}\\(`).test(basePart)) continue;
-                basePart = basePart.replace(new RegExp(`\\bself\\.(${n})\\(`, 'g'), '<Self as crate::exchange_generated::ExchangeBase>::$1(self, ');
-            }
-        }
-        // Drop base methods we keep as hand-written stubs in `exchange_stubs.rs`. `loadOrderBook` is a WS-only helper (its body uses the WS `client`, `stored['cache'].length = 0`, etc.) t...
-        for (const skip of this.baseMethodsKeptAsStubs()) { basePart = this.stripBaseMethod(basePart, skip); }
-        // Drop the trailing class-closing `}` — the transpiler emitted the methods inside `impl Exchange { ... }`, and we re-wrap them in our own `impl Exchange { ... }` below.
-        basePart = basePart.trimEnd();
-        if (basePart.endsWith('}')) basePart = basePart.slice(0, -1).trimEnd();
-        // ── 3. wrap in the base trait / impl and emit ───────────────────────── The Exchange base is emitted as a TRAIT (`ExchangeBase`) whose methods are default impls, so a concrete Co...
-        const isExchangeBase = structName === 'Exchange';
-        // Prediction tier: a SECOND base layer. Emitted as `trait PredictionBase: ExchangeBase` — prediction Cores `Deref` to `Exchange` (for the base), reach prediction methods via this ...
-        const isPredictionBase = structName === 'PredictionExchange';
-        const traitName = isPredictionBase ? 'PredictionBase' : 'ExchangeBase';
-        const PRED_FIELDS = ['outcomes', 'outcomes_by_id', 'events', 'events_by_slug'];
-        // Trait default methods can't be `pub`; strip the visibility.
-        let traitBody = (isExchangeBase || isPredictionBase) ? basePart.replace(/\bpub\s+(async\s+)?fn\s+/g, (_m, a) => `${a || ''}fn `) : basePart;
-        // Desugar the trait-default `async fn`s to `-> impl Future + Send` so the Send guarantee is part of the trait contract (see the pass doc). Keep the pre-desugar text: the `call_dyn...
-        const traitBodyForSigs = traitBody;
-        if (isExchangeBase || isPredictionBase) { traitBody = this.sendifyTraitAsyncFns(traitBody); }
-        if (isPredictionBase) {
-            // Route PredictionExchange field access through the accessors.
-            const f = PRED_FIELDS.join('|');
-            traitBody = traitBody
-                .replace(new RegExp(`&mut self\\.(${f})\\b`, 'g'), '&mut self.pred_mut().$1')
-                .replace(new RegExp(`\\bself\\.(${f})\\s*=(?!=)`, 'g'), 'self.pred_mut().$1 =')
-                .replace(new RegExp(`\\bself\\.(${f})\\b`, 'g'), 'self.pred().$1');
-        }
-        const wrapOpen = isExchangeBase
-            ? `pub trait ${traitName}:\n`
-              + `    crate::exchange::DerivedExchange\n`
-              + `    + std::ops::DerefMut<Target = Exchange>\n`
-              + `    + Send\n`
-              + `    + Sized\n`
-              + `{\n`
-              + this.emitBaseTraitScaffolding()
-            : isPredictionBase
-            ? `pub trait ${traitName}: crate::exchange_generated::ExchangeBase {\n`
-              + this.emitPredictionTraitScaffolding()
-            : `impl ${structName} {`;
-        const file = [
-            ...this.createGeneratedHeader(),
-            `// Generated from \`${baseFile.replace(/^\.\//, '')}\` — methods below the`,
-            '// "METHODS BELOW THIS LINE ARE TRANSPILED" marker. Everything',
-            `// above the marker is hand-written (src/exchange.rs / src/prediction_exchange.rs).`,
-            '',
-            '#![allow(unused, non_snake_case, clippy::all)]',
-            '',
-            'use crate::Value;',
-            'use crate::ExchangeError;',
-            'use crate::exchange::Exchange;',
-            // ExchangeRuntime holds base methods that reach derived overrides (fetch/fetch_typed/request_typed); base trait defaults call them on `self` (review #1). Blanket-impl'd, so any `S...
-            (isExchangeBase || isPredictionBase) ? 'use crate::exchange::ExchangeRuntime;' : '',
-            // Dynamic `this[method](...)` re-entries (fetchPaginatedCall*, fetchWebEndpoint) are emitted as `self.call_dynamic_checked(...)` so an unresolvable name raises NotSupported instea...
-            (isExchangeBase || isPredictionBase) ? 'use crate::exchange::CallDynamicChecked;' : '',
-            // Prediction base methods call Exchange base methods + dispatch, so they need ExchangeBase in scope (review #1).
-            isPredictionBase ? 'use crate::exchange_generated::ExchangeBase;' : '',
-            isPredictionBase ? 'use crate::prediction_exchange::PredictionRuntime;' : '',
-            structName !== 'Exchange' ? `use crate::prediction_exchange::${structName};` : '',
-            'use crate::runtime::*;',
-            '',
-            wrapOpen,
-            traitBody,
-            // call_dynamic_base — base-only async methods (cancelOrderWith…) that a core's `call_dynamic` falls through to.
-            isExchangeBase ? this.emitCallDynamicBaseTrait(result.rustSignatures, traitBodyForSigs)
-                : isPredictionBase ? this.emitCallDynamicPredictionBase(result.rustSignatures, traitBodyForSigs)
-                : this.emitCallDynamicForBase(result.rustSignatures, basePart),
-            '}',
-            '',
-        ].join('\n')
-            // Use IndexMap for Value::Map's backing store — see
-            // `createRustExchange` for the rationale (insertion-order
-            // serialization in URL/JSON payloads).
-            .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
-        let finalFile = this.rewriteLiteralKeySafeCalls(file);
-        finalFile = this.dropDeadFirstArgClones(finalFile);
-        finalFile = this.narrowBoolLocals(finalFile);
-        finalFile = this.narrowFloatLocals(finalFile);
-        finalFile = this.collapseNumericBoxAccessors(finalFile);
-        finalFile = this.dropRedundantIsTrue(finalFile);
-        finalFile = this.dropBoolValuedIsTrue(finalFile);
-        // D-32: bool/`Option<bool>` callees and `Option`-typed shadow locals.
-        finalFile = this.dropNativeCallIsTrue(finalFile);
-        finalFile = this.dropSelfBoolFieldIsTrue(finalFile);
-        finalFile = this.rustDropBoolBoxedIsTrue(finalFile);
-        finalFile = this.rustNativeBoolIsTrue(finalFile);
-        finalFile = this.rustInlineLiteralIsEqual(finalFile);
-        finalFile = this.nativePayloadAccessorDrops(finalFile);
-        // `append_to_array` on an Arr-only local is a plain `Vec` push.
-        finalFile = arrOnlyVecPush(finalFile);
-        finalFile = rustVecPushInline(finalFile);
-        // Last: the same dead-slot clone drop as the exchange pipeline (B-32).
-        finalFile = this.dropDeadValueSlotClones(finalFile);
-        finalFile = this.rustNativeTruthAndEquality(finalFile);
-        finalFile = nativeBoolCallee(finalFile);
-        // Last of all: native get_value on a pinned receiver.
-        finalFile = nativeInserts(finalFile);
-        finalFile = nativeContainerOps(finalFile);
-        finalFile = rustTypedLocals(finalFile);
-        finalFile = fieldChainInserts(finalFile);
-        finalFile = plainDictChains(finalFile);
-        finalFile = rustIntLocalNullSinkOptionI64(finalFile);
-        finalFile = rustStrLiteralLocalNativeString(finalFile);
-        finalFile = rustTypedSafeContainerReads(finalFile);
-        finalFile = rustTypedMergeResults(finalFile);
-        finalFile = rustTypedImplicitApiResults(finalFile);
-        finalFile = rustTypedListAndOmitBranches(finalFile);
-        finalFile = rustTypedIndexBy(finalFile);
-        finalFile = rustTypedParseOrderBook(finalFile);
-        finalFile = rustTypedSign(finalFile);
-        finalFile = rustTypedSafeOrder(finalFile);
-        finalFile = rustTypedParseOrder(finalFile);
-        finalFile = rustTypedParseTicker(finalFile);
-        finalFile = rustTypedParsePositionFamilies(finalFile);
-        finalFile = rustTypedParseOhlcv(finalFile);
-        finalFile = rustTypedSafeTrade(finalFile);
-        finalFile = rustTypedParseTrade(finalFile);
-        finalFile = rustTypedMarketSymbols(finalFile);
-        finalFile = rustTypedSafeStringList(finalFile);
-        finalFile = rustTypedMarketIdsCodes(finalFile);
-        finalFile = rustTypedListNarrowers(finalFile);
-        finalFile = rustStrParamCopyDrop(finalFile);
-        finalFile = rustSelfFieldReadClones(finalFile);
-        finalFile = rustKeyDictReads(finalFile);
-        finalFile = nativeInserts(finalFile);
-        // Since the prediction merge, `Exchange.ts` declares TWO classes: `export class BaseExchange { ... }` (holds the transpile marker) `export default class Exchange extends BaseExcha...
-        finalFile = finalFile.replace( /\n\}\n(?:#\[derive\([^)]*\)\]\n)?pub struct Exchange \{\s*(?:pub\s+)?fn new\(\) -> Self \{\s*Exchange \{\s*\}\s*\}\n/, '\n', );
-        const baseFinal = applyRustWritePasses(finalFile);
-        assertRustLibraryNoForbiddenHelpers(outFile, baseFinal);
-        fs.writeFileSync(outFile, baseFinal);
-        log.green('Transpiled base methods to', (outFile as any).yellow);
     }
     // ── error hierarchy ────────────────────────────────────────────────────────
     transpileErrorHierarchy() {
@@ -12449,7 +12046,7 @@ impl std::ops::DerefMut for ${coreName} {
     }
     /** Length sites of `impl Into` params proven by every caller in the crate (rest, pro and base files). */
     nativeContainerOpsCrate() {
-        const paths = [ BASE_METHODS_FILE, `${RUST_CORE}/exchange.rs` ];
+        const paths = [ `${RUST_CORE}/exchange.rs` ];
         for (const d of [ EXCHANGES_FOLDER, EXCHANGES_WS_FOLDER ]) if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.rs') && f !== 'mod.rs' && !f.endsWith('_api.rs') && !isIrRustOutputPath(`${d}/${f}`)) paths.push(`${d}/${f}`);
         for (const [f, src] of nativeContainerOpsCrate(paths)) { if (!isIrRustOutputPath(f)) fs.writeFileSync(f, src); }
     }
@@ -12484,15 +12081,11 @@ impl std::ops::DerefMut for ${coreName} {
     async transpileEverything(force = false, child = false, baseOnly = false) {
         const exchanges = process.argv.slice(2).filter(x => !x.startsWith('--'));
         const tsFolder = './ts/src';
-        const exchangeBase = './ts/src/base/Exchange.ts';
         if (!child) { createFolderRecursively(EXCHANGES_FOLDER); createFolderRecursively(EXCHANGES_WS_FOLDER); createFolderRecursively(BASE_TESTS_FOLDER); createFolderRecursively(GENERATED_TESTS_FOLDER); }
         const transpilingSingle = exchanges.length === 1;
         if (transpilingSingle) force = true;
         const options = { rustFolder: EXCHANGES_FOLDER, exchanges };
-        // Base methods are always needed for wrapper info
-        this.transpileBaseMethods(exchangeBase);
-        // Prediction tier base (impl PredictionExchange → prediction_exchange_generated.rs).
-        this.transpileBaseMethods('./ts/src/base/PredictionExchange.ts', false, { structName: 'PredictionExchange', outFile: PREDICTION_BASE_FILE, });
+        this.transpileBaseMethods();
         if (!baseOnly) {
             const predictionOnly = process.argv.includes('--prediction');
             if (!predictionOnly) { await this.transpileDerivedExchangeFiles(tsFolder, options, '.ts', force, false); }
@@ -13151,7 +12744,7 @@ if (isMainEntry(import.meta.url)) {
         }
         t.writeRustRegistries();
     } else if (baseOnly) {
-        t.transpileBaseMethods('./ts/src/base/Exchange.ts');
+        t.transpileBaseMethods();
         t.transpileErrorHierarchy();
     } else if (ws) {
         await t.transpileWS(force);

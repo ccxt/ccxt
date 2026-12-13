@@ -357,6 +357,14 @@ export function buildTypedParamSpec(p: IRParam, isLast: boolean): TypedParamSpec
 export interface NonUnifiedMethodSig {
     paramTys: RustTy[];
     retTy: RustTy;
+    /** Base traits pack the TS parameters after fixedArgs into optional_args. */
+    fixedArgs?: BaseDefArgKind[];
+    restKind?: BaseCallSpec['restKind'];
+    /** Trait output when it differs from the body/call carrier retTy. */
+    nativeRetType?: string;
+    isAsync?: boolean;
+    mutSelf?: boolean;
+    boxed?: boolean;
 }
 
 export function deriveNonUnifiedSig(params: Array<{ name: string; type: IRType; rawTypeName?: string; defaultValue?: unknown; isOptional?: boolean }>, returnType: IRType, rawReturnTypeName: string | undefined, methodName: string, isWs: boolean): NonUnifiedMethodSig {
@@ -1116,6 +1124,8 @@ export interface BaseCallSpec {
     isAsync?: boolean;
     /** RustTy of the call expression after any result adaptation. */
     retTy: RustTy;
+    /** Native trait result before wrapResult, when not expressible as a RustTy. */
+    nativeRetType?: string;
     /** Adapt a native result not represented in RustTy to the indicated type. */
     wrapResult?: (call: string) => string;
     /** If true, the Rust method returns `crate::Result<T>` and needs unwrap/panic on Err. */
@@ -1339,6 +1349,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     handleTriggerDirectionAndParams: { fixedArgs: ['into_val'], restKind: 'slice_val', retTy: 'TupleValDict' },
     handleTriggerPricesAndParams: {
         fixedArgs: ['val', 'into_val'], restKind: 'slice_val', retTy: 'List',
+        nativeRetType: '(Option<String>, Option<String>, Option<String>, crate::value::Dict)',
         // The TS four-tuple is also consumed by index, unlike the two-slot handle* pairs.
         wrapResult: (call) => `{ let (__trigger, __stop, __take, __params) = ${call}; std::sync::Arc::new(vec![Value::from(__trigger), Value::from(__stop), Value::from(__take), Value::Dict(__params)]) }`,
     },
@@ -1490,6 +1501,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     parsePredictionOrders: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
     parsePredictionPositions: {
         fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List',
+        nativeRetType: 'Vec<crate::value::Dict>',
         // PredictionBase returns Vec<Dict>, not the Arc<Vec<Value>> of ordinary parsers.
         wrapResult: (call) => `std::sync::Arc::new((${call}).into_iter().map(Value::Dict).collect::<Vec<Value>>())`,
     },
@@ -1548,6 +1560,118 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     sleep: { fixedArgs: ['val'], isAsync: true, retTy: 'Value' },
     initFileSystem: { fixedArgs: [], isAsync: true, retTy: 'Value' },
 };
+
+// ExchangeBase / PredictionBase definitions. The body sees the concrete RustTy
+// after binding an ABI operand (e.g. Into<Value>) or unpacking optional_args.
+export type BaseDefArgKind = BaseArgKind | 'borrow_val' | 'mut_book' | 'exchange' | 'exchange_base';
+const BASE_DEF_ARGS: Partial<Record<BaseDefArgKind, { ty: RustTy; syntax?: string; mut?: boolean }>> = {
+    val: { ty: 'Value', mut: true },
+    dict: { ty: 'Dict', mut: true },
+    side: { ty: 'Side', mut: true },
+    mut_side: { ty: 'SideRef' },
+    list: { ty: 'List' },
+    str: { ty: 'StrRef' }, opt_str: { ty: 'OptStrRef' },
+    opt_market: { ty: 'OptMarketRef' }, opt_currency: { ty: 'OptCurrencyRef' },
+    bool: { ty: 'bool' }, i64: { ty: 'i64' }, opt_i64: { ty: 'OptI64' },
+    f64: { ty: 'f64' }, opt_f64: { ty: 'OptF64' },
+    ref_val: { ty: 'Value', syntax: '&Value' },
+    borrow_val: { ty: 'Value', syntax: 'impl std::borrow::Borrow<Value>' },
+    into_val: { ty: 'Value', syntax: 'impl Into<crate::Value>' },
+    key_read: { ty: 'Value', syntax: 'impl KeyRead' },
+    scalar: { ty: 'Value', syntax: 'impl crate::value::ScalarArg' },
+    rows: { ty: 'Value', syntax: 'impl Rows' },
+    extend_head: { ty: 'Dict', syntax: 'impl crate::value::ExtendHead' },
+    err_msg: { ty: 'String', syntax: 'impl crate::exchange_errors::ToErrorMessage' },
+    ref_map: { ty: 'IndexMap', syntax: '&indexmap::IndexMap<String, Value>' },
+    opt_ref_map: { ty: 'OptDict', syntax: 'Option<&indexmap::IndexMap<String, Value>>' },
+    opt_vec_val: { ty: 'OptList', syntax: 'Option<&Vec<Value>>' },
+    ref_slice: { ty: 'VecValue', syntax: '&[crate::Value]' },
+    mut_book: { ty: 'OptBook', syntax: '&mut Option<crate::pro::order_book::Book>' },
+    exchange: { ty: 'RestInstance', syntax: '&crate::exchange::Exchange' },
+    exchange_base: { ty: 'RestInstance', syntax: '&impl crate::exchange_generated::ExchangeBase' },
+};
+
+// A few helpers have no venue call contract. Their required TS parameters
+// are dynamic except for readers, borrowed parser markets and native inputs.
+function baseFixedArgs({ name, params }: IRMethod, spec?: BaseCallSpec): BaseDefArgKind[] {
+    if (spec) {
+        const args: BaseDefArgKind[] = [...spec.fixedArgs];
+        if (name === 'isEmptyString' || name === 'throwExactlyMatchedException' || name === 'throwBroadlyMatchedException') {
+            args[0] = 'borrow_val';
+        }
+        return args;
+    }
+    switch (name) {
+    case 'handleBookDelta': return ['mut_book', 'val'];
+    case 'setMarketsFromExchange': return ['exchange'];
+    case 'getDescribeForExtendedWsExchange': return ['exchange_base', 'exchange_base', 'val'];
+    case 'calculateRateLimiterCost': return ['val', 'str', 'str', 'val'];
+    case 'createSubAccount': return ['str'];
+    case 'parseWsOHLCVs': case 'handleTriggerAndParams': return ['into_val'];
+    case 'safeDict': return ['key_read', 'into_val'];
+    }
+    const args: BaseDefArgKind[] = [];
+    for (const p of params) {
+        if (p.rawTypeName === 'Market') args.push('opt_market');
+        else if (p.isOptional || p.defaultValue || p.isRest) break;
+        else args.push('val');
+    }
+    if (name.startsWith('safe') && params[1]?.rawTypeName?.startsWith('NullableIndexType')) args[0] = 'key_read';
+    return args;
+}
+
+function baseReturnTy(method: IRMethod): RustTy {
+    if (method.returnType.kind === 'void') return 'Void';
+    if (method.name === 'safeDictN') return 'OptDict';
+    if (method.name === 'safeListN') return 'OptList';
+    switch (method.rawReturnTypeName) {
+    case 'Dict': case 'LongShortRatio': return 'Dict';
+    case 'OHLCV': case 'Dict[]': case 'Trade[]': case 'string[]': case 'any[][]': return 'List';
+    default: return 'Value';
+    }
+}
+
+export function deriveBaseSig(method: IRMethod, prediction: boolean): NonUnifiedMethodSig {
+    const spec = BASE_CALL_SPECS[method.name];
+    const fixedArgs = baseFixedArgs(method, spec);
+    const restKind = spec ? spec.restKind : fixedArgs.length < method.params.length ? 'slice_val' : undefined;
+    if (fixedArgs.length > method.params.length || (!restKind && fixedArgs.length !== method.params.length)) {
+        throw new Error(`Base argument contract out of sync for ${method.name}`);
+    }
+    const paramTys = method.params.map((_, i) => {
+        if (i >= fixedArgs.length) return 'Value';
+        const arg = BASE_DEF_ARGS[fixedArgs[i]];
+        if (!arg) throw new Error(`Unsupported base argument ${fixedArgs[i]} in ${method.name}`);
+        return arg.ty;
+    });
+    const retTy = spec?.retTy ?? baseReturnTy(method);
+    const nativeRetType = spec?.unwrapResult ? `crate::Result<${rustTyToSyntax(retTy)}>` : spec?.nativeRetType;
+    const isAsync = spec?.isAsync ?? method.isAsync;
+    const mutSelf = isAsync || !!method.mutatesThis || BASE_MUT_SELF_METHODS.has(method.name) || method.name === 'featuresMapper';
+    const boxed = prediction && method.name === 'loadOutcomes';
+    return { paramTys, retTy, nativeRetType, fixedArgs, restKind, isAsync, mutSelf, boxed };
+}
+
+export function formatBaseSignature(method: IRMethod, sig: NonUnifiedMethodSig, prediction: boolean, name: string): string {
+    if (!sig.fixedArgs) throw new Error(`Missing ${prediction ? 'Prediction' : 'Exchange'}Base plan for ${method.name}`);
+    const lifetime = sig.boxed ? "'ccxt_rec " : '';
+    const args = [`&${lifetime}${sig.mutSelf ? 'mut ' : ''}self`];
+    sig.fixedArgs.forEach((kind, i) => {
+        const arg = BASE_DEF_ARGS[kind]!;
+        const id = rustIdent(method.params[i].name);
+        args.push(`${arg.mut ? 'mut ' : ''}${id === 'str' ? 'str_val' : id}: ${arg.syntax ?? rustTyToSyntax(sig.paramTys[i])}`);
+    });
+    if (sig.restKind) {
+        const elem = sig.restKind === 'slice_ref_val' ? `&${lifetime}Value` : 'Value';
+        args.push(`optional_args: &${lifetime}[${elem}]`);
+    }
+    let ret = sig.nativeRetType ?? rustTyToSyntax(sig.retTy);
+    if (sig.isAsync) {
+        const future = `::std::future::Future<Output = ${ret}> + Send`;
+        ret = sig.boxed ? `::std::pin::Pin<Box<dyn ${future} + 'ccxt_rec>>` : `impl ${future}`;
+    }
+    return `fn ${name}${sig.boxed ? "<'ccxt_rec>" : ''}(${args.join(', ')})${ret === '()' ? '' : ` -> ${ret}`}`;
+}
 
 export function formatRustParamDecl(name: string, ty: RustTy): string {
     const rn = rustIdent(name);
