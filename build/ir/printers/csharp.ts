@@ -1890,7 +1890,7 @@ export class CSharpPrinter implements IRPrinter {
                 // filter that already accepts IList<T>. Do not retype raw rows
                 // used by other parsers or mutated through aliases.
                 if (flow && !flow.writes.length && !flow.slots.length && flow.reads.some(({ parent }) => parent.kind === 'arrPush')
-                    && (rows === 'List<ccxt.OHLCV>' || (rows === 'List<ccxt.Transaction>' && this.currentMethod?.params.some(p => this.lookupVar(csharpIdent(p.name)) === rows)))
+                    && (rows === 'List<string>' || rows === 'List<ccxt.OHLCV>' || (rows === 'List<ccxt.Transaction>' && this.currentMethod?.params.some(p => this.lookupVar(csharpIdent(p.name)) === rows)))
                     && flow.reads.every(({ ref, parent }) => (parent.kind === 'arrPush' && parent.target === ref)
                         || (parent.kind === 'returnStmt' && parent.value === ref)
                         || (parent.kind === 'methodCall' && parent.method === 'filterBySinceLimit' && parent.args[0] === ref))) declType = rows;
@@ -2836,7 +2836,7 @@ export class CSharpPrinter implements IRPrinter {
                 const slot = this.promisePushNames.get(expr.item);
                 return `${a}.Add(${slot ? `${slot} = ` : ''}${this.printExpr(expr.item)})`;
             }
-            const structElem = isStructListCsType(arrT);
+            const structElem = arrT === 'List<string>' ? 'string' : isStructListCsType(arrT);
             const item = structElem !== null ? this.coerceExpr(expr.item, structElem) : this.printPayload(expr.item);
             return `${a}.Add(${item})`;
         }
@@ -5127,7 +5127,9 @@ export class CSharpPrinter implements IRPrinter {
         if (tgt === 'bool') {
             if (srcType === 'bool?') return `(${raw} == true)`;
             if (this.isNumericCsType(srcType)) return `(${raw} != 0)`;
-            return `((bool)${raw})`;
+            // A missing dict key yields null. Unbox through Nullable<bool>
+            // before applying the nonnullable flag's false default.
+            return `(((bool?)${raw}) == true)`;
         }
         if (tgt === 'bool?') {
             if (srcType === 'bool') return raw;
