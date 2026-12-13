@@ -1529,9 +1529,12 @@ export class CSharpPrinter implements IRPrinter {
     private planResolvedRows(cls: IRClass): void {
         const lists = new Set<string>();
         const maps = new Set<string>();
+        const batches = new Set<string>();
         for (const handler of cls.methods) {
             if (!handler.name.startsWith('handle')) continue;
             const body = [...this.bodyStatements(handler.body)];
+            const batch = this.planCacheBatch(body);
+            if (batch) batches.add(batch);
             for (const s of body) {
                 if (s.kind !== 'exprStmt' || s.expr.kind !== 'methodCall' || s.expr.method !== 'resolve') continue;
                 const [data] = s.expr.args;
@@ -1546,6 +1549,21 @@ export class CSharpPrinter implements IRPrinter {
         }
         for (const m of cls.methods) {
             if (!m.isAsync) continue;
+            const rows = unwrapTaskType(this.classMethodSignatures.get(m.name)!.returnCs);
+            if (batches.has(rows)) {
+                this.currentMethod = m;
+                this.localUses = undefined;
+                for (const stmt of this.bodyStatements(m.body)) {
+                    if (stmt.kind !== 'returnStmt' || !stmt.value) continue;
+                    const source = this.returnedListSource(stmt.value);
+                    if (source?.kind !== 'awaitExpr' || source.expr.kind !== 'methodCall' || source.expr.receiver.kind !== 'thisRef'
+                        || !this.genericWatches.has(source.expr.method)) continue;
+                    this.cacheBatches.set(source.expr, rows);
+                    this.returnLocalTypes.set(source, rows);
+                }
+                this.currentMethod = null;
+                this.localUses = undefined;
+            }
             for (const s of this.bodyStatements(m.body)) {
                 if (s.kind !== 'varDecl' || !s.isConst || s.init?.kind !== 'awaitExpr' || s.init.expr.kind !== 'methodCall') continue;
                 const call = s.init.expr;
@@ -1562,6 +1580,68 @@ export class CSharpPrinter implements IRPrinter {
                 }
             }
         }
+    }
+
+    private readonly cacheBatches = new WeakMap<IRExpr, string>();
+
+    // watch<T> only casts the resolved value. A handler that appends to a
+    // typed cache must also publish List<T> updates, including singletons,
+    // filtered batches and per-key buckets. Never retype the raw input rows.
+    private planCacheBatch(body: IRStmt[]): string | undefined {
+        const caches = new Map<string, string>();
+        const locals = new Map<string, IRExpr>();
+        const calls = body.flatMap(s => s.kind === 'exprStmt' && s.expr.kind === 'methodCall' ? [s.expr] : []);
+        const payloads = calls.filter(c => c.method === 'resolve').map(c => c.args[0]);
+        if (!payloads.length) return;
+        for (const stmt of body) {
+            if (stmt.kind !== 'varDecl' || !stmt.init) continue;
+            locals.set(stmt.name, stmt.init);
+            if (stmt.init.kind !== 'propGet' && stmt.init.kind !== 'methodCall') continue;
+            const cache = /^ccxt\.pro\.ArrayCache<(ccxt\.\w+)>$/.exec(this.inferExprCsType(stmt.init));
+            if (cache) caches.set(stmt.name, cache[1]);
+        }
+        const types = new Set(caches.values());
+        if (types.size !== 1) return;
+        const [row] = types;
+        const rows = `List<${row}>`;
+        const appended = calls.flatMap(c => c.method === 'append' && c.receiver.kind === 'varRef' && caches.has(c.receiver.name) ? [c.args[0]] : []);
+        const pushed = (name: string) => body.flatMap(s => s.kind === 'exprStmt' && s.expr.kind === 'arrPush'
+            && s.expr.target.kind === 'varRef' && s.expr.target.name === name ? [s.expr.item] : []);
+        const cached = (item: IRExpr) => item.kind === 'varRef' && appended.some(a => a.kind === 'varRef' && a.name === item.name);
+        const plans = new Map<IRExpr, string>();
+        for (const payload of payloads) {
+            if (payload.kind === 'arrayLit' && payload.elements.length && payload.elements.every(e => !e.spread && cached(e.expr))) continue;
+            if (payload.kind === 'varRef' && caches.has(payload.name)) continue;
+            if (payload.kind === 'dictGet' && payload.target.kind === 'varRef') {
+                const table = payload.target.name;
+                const init = locals.get(table);
+                if (init?.kind !== 'dictLit' || init.entries.length) return;
+                const writes = body.flatMap(s => s.kind === 'exprStmt' && s.expr.kind === 'dictSet'
+                    && s.expr.target.kind === 'varRef' && s.expr.target.name === table ? [s.expr.value] : []);
+                if (!writes.length || !writes.every(w => {
+                    if (w.kind !== 'varRef') return false;
+                    const bucket = locals.get(w.name);
+                    const items = pushed(w.name);
+                    return bucket?.kind === 'methodCall' && bucket.method === 'safeList' && bucket.args[0]?.kind === 'varRef'
+                        && bucket.args[0].name === table && items.length && items.every(cached);
+                })) return;
+                plans.set(init, `Dictionary<string, ${rows}>`);
+                continue;
+            }
+            if (payload.kind !== 'varRef') return;
+            const expr = locals.get(payload.name);
+            const batch = expr?.kind === 'methodCall' && this.preservesListRows(expr, rows) ? expr.args[0] : payload;
+            if (batch.kind !== 'varRef') return;
+            const init = locals.get(batch.name);
+            const items = pushed(batch.name);
+            if (init?.kind !== 'arrayLit' || init.elements.length || !items.length || !(items.every(cached)
+                || (items.every(i => isDictCsType(this.inferExprCsType(i))) && appended.some(a => a.kind === 'arrGet'
+                    && a.target.kind === 'varRef' && a.target.name === batch.name)))) return;
+            plans.set(init, rows);
+        }
+        for (const [init, type] of plans) this.returnLocalTypes.set(init, type);
+        for (const payload of payloads) this.cacheBatches.set(payload, rows);
+        return rows;
     }
 
     private planWatchForwarders(cls: IRClass): void {
@@ -3984,9 +4064,10 @@ export class CSharpPrinter implements IRPrinter {
             const row = this.printExpr(source);
             const table = wrapper ? `(${row}).${wrapper.field}` : `(${row})`;
             const missing = !fallback || fallback.kind === 'nullLit' ? `default(${value})` : this.coerceExpr(fallback, value);
-            if (!wrapper && source.kind === 'varRef' && key.kind === 'varRef' && !fallback && this.inferExprCsType(key) === 'string') {
+            if (!wrapper && source.kind === 'varRef' && key.kind === 'varRef' && this.inferExprCsType(key) === 'string') {
                 const k = this.printExpr(key);
-                return `(${k} == null ? ${missing} : ${row}.GetValueOrDefault(${k}))`;
+                const item = this.nextTemp('_item');
+                return `(${k} != null && ${row}?.TryGetValue(${k}, out var ${item}) == true ? ${item} : ${missing})`;
             }
             return this.tableRead(table, key, missing);
         } };
@@ -4145,6 +4226,8 @@ export class CSharpPrinter implements IRPrinter {
         if (this.listEndpoints.has(expr)) return 'List<object>';
         if (this.mixedEndpoints.has(expr)) return 'object';
         if (this.genericWatches.has(expr.method)) {
+            const batch = this.cacheBatches.get(expr);
+            if (batch) return batch;
             // These handlers resolve parsed dictionaries (including FromPosition
             // for the initial position event). watch<T> only casts the payload;
             // construct the public struct after the await, not inside the cast.
@@ -4449,6 +4532,8 @@ export class CSharpPrinter implements IRPrinter {
         if (recvType === 'WebSocketClient' && (m === 'resolve' || m === 'reject' || m === 'future')) {
             const args = expr.args.map((a, idx) => {
                 if (idx === 0 && (m === 'resolve' || m === 'reject')) {
+                    const batch = this.cacheBatches.get(a);
+                    if (batch) return this.coerceExpr(a, batch);
                     const payload = this.wsPayloads.get(a);
                     if (payload) return payload;
                     const at = this.inferExprCsType(a);
