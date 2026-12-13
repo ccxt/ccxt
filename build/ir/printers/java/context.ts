@@ -10,10 +10,13 @@ import {
     type IRMethod,
     type IRModule,
     type IRParam,
+    type IRStmt,
     type IRType,
     unwrapNullable,
 } from '../../types.js';
 import type { MethodInfo } from '../../../generateJavaWrappers.js';
+import { collectLocalUsage } from './usage.js';
+import { boxedJavaType, exprJavaType } from './expr.js';
 import { typedReturnTable } from '../../../javaTypedCore.js';
 import { CCXT_TYPE_IMPORTS, JAVA_BARE_SIMPLE_IMPORTS, JAVA_UTIL_IMPORTS } from '../../../javaUtilImports.js';
 import {
@@ -23,6 +26,7 @@ import {
     capitalizeJava,
     javaIdent,
     javaTypeOf,
+    parsePairTypeArgs,
 } from './types.js';
 
 export interface JavaVarBinding {
@@ -61,8 +65,10 @@ export class JavaPrintContext {
     readonly typedTable: Map<string, MethodInfo>;
     readonly ownMethods = new Map<string, JavaMethodSpec>();
     readonly wsDynamicHandlers = new Set<string>();
-    readonly typeCheckedVars = new Set<string>();
+    readonly typeCheckedVars = new Map<string, Set<string>>();
     readonly varAssignedKinds = new Map<string, Set<string>>();
+    readonly varAssignedTypes = new Map<string, Set<string>>();
+    localUsage = new Map<string, Set<string>>();
     readonly neededImports = new Set<string>();
 
     private scopes: Array<Map<string, JavaVarBinding>> = [];
@@ -166,12 +172,12 @@ export class JavaPrintContext {
             paramNames.push(javaIdent(m.params[0].name), 'methodEndpoint', 'methodTimeframeEndpoint');
             paramTypes.push('Object', 'PagedEndpoint', 'TimeframeEndpoint');
             paramDefaults.push(m.params[0].defaultValue, undefined, undefined);
-            paramOptional.push(Boolean(m.params[0].optional || m.params[0].defaultValue !== undefined), false, false);
+            paramOptional.push(Boolean(m.params[0].isOptional || m.params[0].defaultValue !== undefined), false, false);
             for (let i = 1; i < m.params.length; i++) {
                 const p = m.params[i];
                 paramNames.push(javaIdent(p.name));
                 paramDefaults.push(p.defaultValue);
-                paramOptional.push(Boolean(p.optional || p.defaultValue !== undefined));
+                paramOptional.push(Boolean(p.isOptional || p.defaultValue !== undefined));
                 const pType = this.resolveParamType(m, p, i, effectiveAsync);
                 this.registerTypeImports(pType);
                 paramTypes.push(pType);
@@ -181,7 +187,7 @@ export class JavaPrintContext {
                 const p = m.params[i];
                 paramNames.push(javaIdent(p.name));
                 paramDefaults.push(p.defaultValue);
-                paramOptional.push(Boolean(p.optional || p.defaultValue !== undefined));
+                paramOptional.push(Boolean(p.isOptional || p.defaultValue !== undefined));
                 let pType: string;
                 if (baseSig && i < baseSig.params.length) {
                     pType = baseSig.params[i];
@@ -230,39 +236,23 @@ export class JavaPrintContext {
                 coreReturnType = 'Object';
             } else {
                 const inner = m.returnType.kind === 'promise' ? m.returnType.inner : m.returnType;
-                const innerJava = javaTypeOf(inner);
-                if (innerJava === 'void') {
-                    publicReturnType = 'CompletableFuture<Object>';
-                    coreReturnType = 'Object';
-                } else if (innerJava === 'Long') {
-                    publicReturnType = 'CompletableFuture<Long>';
-                    coreReturnType = 'Object';
-                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.longValue() : null)';
-                } else if (innerJava === 'Double') {
-                    publicReturnType = 'CompletableFuture<Double>';
-                    coreReturnType = 'Object';
-                    asyncConverter = '.thenApply(res -> (res instanceof Number n) ? n.doubleValue() : null)';
-                } else if (innerJava === 'String') {
-                    publicReturnType = 'CompletableFuture<String>';
-                    coreReturnType = 'Object';
-                    asyncConverter = '.thenApply(res -> (String) res)';
-                } else if (innerJava === 'Boolean') {
-                    publicReturnType = 'CompletableFuture<Boolean>';
-                    coreReturnType = 'Object';
-                    asyncConverter = '.thenApply(res -> (Boolean) res)';
-                } else if (innerJava === 'Map<String, Object>') {
-                    this.addImport('java.util.Map');
-                    publicReturnType = 'CompletableFuture<Map<String, Object>>';
-                    coreReturnType = 'Object';
-                    asyncConverter = '.thenApply(res -> (Map<String, Object>) res)';
-                } else if (innerJava === 'List<Object>') {
-                    this.addImport('java.util.List');
-                    publicReturnType = 'CompletableFuture<List<Object>>';
-                    coreReturnType = 'Object';
-                    asyncConverter = '.thenApply(res -> (List<Object>) res)';
-                } else {
-                    publicReturnType = 'CompletableFuture<Object>';
-                    coreReturnType = 'Object';
+                const raw = m.rawReturnTypeName?.match(/^Promise<(.+)>$/)?.[1];
+                const dto = !m.isOverride && raw ? UNIFIED_TYPED_MAP_RETURNS[raw.replace(/\[\]$/, '')] : undefined;
+                const isArray = raw?.endsWith('[]');
+                const inferred = javaTypeOf(inner, raw);
+                const innerJava = dto ? (isArray ? `List<${dto}>` : dto) : inferred === 'void' ? 'Object' : inferred;
+                this.registerTypeImports(innerJava);
+                publicReturnType = `CompletableFuture<${innerJava}>`;
+                coreReturnType = 'Object';
+                if (dto && isArray) {
+                    this.addImport('java.util.stream.Collectors');
+                    asyncConverter = `.thenApply(res -> res == null ? null : ((List<?>) res).stream().map(${dto}::new).collect(Collectors.toList()))`;
+                } else if (dto) {
+                    asyncConverter = `.thenApply(res -> res == null ? null : new ${dto}(res))`;
+                } else if (innerJava === 'Long' || innerJava === 'Double') {
+                    asyncConverter = `.thenApply(res -> (res instanceof Number n) ? n.${innerJava.toLowerCase()}Value() : null)`;
+                } else if (innerJava !== 'Object') {
+                    asyncConverter = `.thenApply(res -> (${innerJava}) res)`;
                 }
             }
         } else {
@@ -335,10 +325,7 @@ export class JavaPrintContext {
         this.methodUsedNames = new Set();
         this.typeCheckedVars.clear();
         this.varAssignedKinds.clear();
-        if (body) {
-            collectTypeCheckedVars(body, this.typeCheckedVars);
-            collectVarAssignedKinds(body, this.varAssignedKinds);
-        }
+        this.varAssignedTypes.clear();
         this.tempCounter = 0;
         const tsByJavaName = new Map<string, IRParam>();
         for (const p of params) {
@@ -356,6 +343,11 @@ export class JavaPrintContext {
                 });
             }
         }
+        if (body) {
+            collectTypeCheckedVars(body, this.typeCheckedVars);
+            collectVarAssignedKinds(this, body);
+            this.localUsage = collectLocalUsage(this, body);
+        }
     }
 
     endMethod(): void {
@@ -364,6 +356,8 @@ export class JavaPrintContext {
         this.methodUsedNames.clear();
         this.typeCheckedVars.clear();
         this.varAssignedKinds.clear();
+        this.varAssignedTypes.clear();
+        this.localUsage.clear();
     }
 
     pushScope(): void {
@@ -509,7 +503,13 @@ function bodyReturnsBigIntCall(node: unknown): boolean {
     return false;
 }
 
-function collectTypeCheckedVars(node: unknown, out: Set<string>): void {
+function record(types: Map<string, Set<string>>, name: string, value: string): void {
+    let set = types.get(name);
+    if (!set) types.set(name, set = new Set());
+    set.add(value);
+}
+
+function collectTypeCheckedVars(node: unknown, out: Map<string, Set<string>>): void {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
         for (const item of node) collectTypeCheckedVars(item, out);
@@ -520,7 +520,7 @@ function collectTypeCheckedVars(node: unknown, out: Set<string>): void {
         let tgt = rec.target as Record<string, unknown> | undefined;
         while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
         if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
-            out.add(tgt.name);
+            record(out, tgt.name, String(rec.check));
         }
     }
     for (const [k, v] of Object.entries(rec)) {
@@ -620,40 +620,45 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
     recordTypeKinds(cur.type, kinds);
 }
 
-function collectVarAssignedKinds(node: unknown, out: Map<string, Set<string>>): void {
+function collectVarAssignedKinds(ctx: JavaPrintContext, node: unknown): void {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
-        for (const item of node) collectVarAssignedKinds(item, out);
+        for (const item of node) collectVarAssignedKinds(ctx, item);
         return;
     }
-    const rec = node as Record<string, unknown>;
-    if (rec.kind === 'assign') {
-        let tgt = rec.target as Record<string, unknown> | undefined;
-        while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
-        if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
-            let kinds = out.get(tgt.name);
-            if (!kinds) {
-                kinds = new Set<string>();
-                out.set(tgt.name, kinds);
+    const stmt = node as IRStmt;
+    if (stmt.kind === 'assign' || stmt.kind === 'compoundAssign') {
+        let target = stmt.target;
+        while (target.kind === 'paren') target = target.expr;
+        if (target.kind === 'varRef') {
+            const name = target.name;
+            const rhs = stmt.value;
+            let type = boxedJavaType(exprJavaType(ctx, rhs));
+            if (stmt.kind === 'compoundAssign') {
+                if (stmt.op === 'div') type = 'Double';
+                else if (stmt.op === 'strConcat') type = 'String';
             }
-            addAssignedExprKinds(rec.value, kinds);
+            // Locals declared later in the traversal aren't in the Java scope yet.
+            if (type === 'Object' && rhs.kind === 'varRef') type = javaTypeOf(rhs.type);
+            if (type !== 'null') record(ctx.varAssignedTypes, name, type);
+            let kinds = ctx.varAssignedKinds.get(name);
+            if (!kinds) ctx.varAssignedKinds.set(name, kinds = new Set());
+            if (type === 'Long' || type === 'Integer') kinds.add('int');
+            else if (type === 'Double' || type === 'Number') kinds.add('float');
+            else addAssignedExprKinds(rhs, kinds);
         }
-    } else if (rec.kind === 'compoundAssign') {
-        let tgt = rec.target as Record<string, unknown> | undefined;
-        while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
-        if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
-            let kinds = out.get(tgt.name);
-            if (!kinds) {
-                kinds = new Set<string>();
-                out.set(tgt.name, kinds);
-            }
-            if (rec.op === 'div') kinds.add('float');
-            else if (rec.op === 'strConcat') kinds.add('string');
-            else addAssignedExprKinds(rec.value, kinds);
-        }
+    } else if (stmt.kind === 'arrayDestructure' && !stmt.isConst) {
+        // [x, params] = ... is a write to both bindings. Recover Pair slots even
+        // when TS inferred any from the original uninitialized declarations.
+        const pair = parsePairTypeArgs(exprJavaType(ctx, stmt.init));
+        stmt.targets.forEach((target, i) => {
+            if (!target) return;
+            const type = pair?.[i] ?? javaTypeOf(target.type);
+            record(ctx.varAssignedTypes, target.name, type);
+        });
     }
-    for (const [k, v] of Object.entries(rec)) {
+    for (const [k, v] of Object.entries(node)) {
         if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        collectVarAssignedKinds(v, out);
+        collectVarAssignedKinds(ctx, v);
     }
 }

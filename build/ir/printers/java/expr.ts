@@ -15,6 +15,7 @@ import {
     type IRTypeCheckKind,
 } from '../../types.js';
 import type { JavaPrintContext } from './context.js';
+import { implicitApiReturnType } from './implicit.js';
 import {
     BASE_CALL_PADS,
     BASE_FIELD_TYPES,
@@ -285,7 +286,7 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
         if (e.receiver.kind === 'thisRef') {
             const own = ctx.ownMethods.get(e.method);
             if (own) return own.publicReturnType;
-            if (e.isImplicitApi) return 'CompletableFuture<?>';
+            if (e.isImplicitApi) return implicitApiReturnType(ctx, e.method);
             const known = BASE_METHOD_RETURNS[e.method];
             if (known) return known;
             if (e.method === 'safeDict' || e.method === 'safeDict2') {
@@ -318,7 +319,8 @@ export function exprJavaType(ctx: JavaPrintContext, e: IRExpr): string {
             }
             if (e.method === 'spawn') return 'io.github.ccxt.ws.Future';
             if (e.method === 'watch' || e.method === 'watchMultiple') return 'CompletableFuture<Object>';
-            if (ctx.typedTable.has(e.method)) return 'CompletableFuture<?>';
+            const typed = ctx.typedTable.get(e.method);
+            if (typed) return `CompletableFuture<${typed.javaReturnType}>`;
             if (e.calleeSig && (e.calleeSig.isAsync || e.calleeSig.returnType.kind === 'promise')) {
                 return 'CompletableFuture<?>';
             }
@@ -453,6 +455,11 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
     if (targetType === 'Object' || targetType === 'void') {
         return printExpr(ctx, e, printStmtList);
     }
+    if (e.kind === 'awaitExpr' && e.expr.kind === 'methodCall' && e.expr.receiver.kind === 'thisRef'
+        && (e.expr.method === 'watch' || e.expr.method === 'watchMultiple') && javaTypeOf(e.type) === 'Object'
+        && !isPrimitiveNumericJavaType(targetType) && targetType !== 'boolean' && !UNIFIED_TYPED_MAP_CLASSES.has(targetType)) {
+        return printWatchJoin(ctx, e.expr, targetType, printStmtList);
+    }
     if (e.kind === 'nullLit') {
         if (targetType === 'int') return '0';
         if (targetType === 'long') return '0L';
@@ -476,6 +483,10 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
             return `((${v}) == null ? null : Long.valueOf((${v}).longValue()))`;
         }
         if (src === 'String') return `${ctx.thisRefExpr()}.parseToInt(${s})`;
+        if (src === 'Object') {
+            const v = ensureRepeatable(ctx, e, 'Number', `(Number) (${s})`, '_num');
+            return `((${v}) == null ? null : Long.valueOf((${v}).longValue()))`;
+        }
         const v = ensureRepeatable(ctx, e, src, s, '_num');
         return `((${v}) == null ? null : Long.valueOf(((Number) (${v})).longValue()))`;
     }
@@ -506,6 +517,10 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
             return `((${v}) == null ? null : Double.valueOf((${v}).doubleValue()))`;
         }
         if (src === 'String') return `${ctx.thisRefExpr()}.parseNumber(${s})`;
+        if (src === 'Object') {
+            const v = ensureRepeatable(ctx, e, 'Number', `(Number) (${s})`, '_num');
+            return `((${v}) == null ? null : Double.valueOf((${v}).doubleValue()))`;
+        }
         const v = ensureRepeatable(ctx, e, src, s, '_num');
         return `((${v}) == null ? null : Double.valueOf(((Number) (${v})).doubleValue()))`;
     }
@@ -573,6 +588,13 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         const src = exprJavaType(ctx, e);
         if (src === 'byte[]') return s;
         return castExpr(s, src, 'byte[]');
+    }
+    if ((targetType === 'Map<String, Object>' || targetType === 'List<Object>')
+        && (e.kind === 'dictGet' || e.kind === 'arrGet' || (e.kind === 'methodCall' && e.receiver.kind === 'thisRef'
+            && /^(?:omit|safeValue[2N]?|parseJson|handleOption|filter(?:Out)?ByArray)$/.test(e.method)))
+        && exprJavaType(ctx, e) === 'Object') {
+        ctx.registerTypeImports(targetType);
+        return `(${targetType}) (${printExpr(ctx, e, printStmtList)})`;
     }
     if (targetType === 'Map<String, Object>') {
         const s = printExpr(ctx, e, printStmtList);
@@ -957,12 +979,16 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const t = printExpr(ctx, e.target, printStmtList);
         const k = printExpr(ctx, e.key, printStmtList);
         const tt = exprJavaType(ctx, e.target);
-        const ref = ensureRepeatable(ctx, e.target, tt, t, '_d');
         if (MAP_SUBTYPE_CLASSES.has(tt) || tt.startsWith('Map<')) {
+            const ref = ensureRepeatable(ctx, e.target, tt, t, '_d');
             return `((${ref}) == null ? null : (${ref}).get(${k}))`;
         }
         ctx.addImport('java.util.Map');
-        return `((${ref}) == null ? null : ((Map<?, ?>) (${ref})).get(${k}))`;
+        if (!isSimpleRepeatable(e.target) && !ctx.inConditionalExpr) {
+            const ref = ensureRepeatable(ctx, e.target, 'Map<?, ?>', `(Map<?, ?>) (${t})`, '_d');
+            return `((${ref}) == null ? null : (${ref}).get(${k}))`;
+        }
+        return `((${t}) == null ? null : ((Map<?, ?>) (${t})).get(${k}))`;
     }
     case 'arrGet': {
         const t = printExpr(ctx, e.target, printStmtList);
@@ -1931,6 +1957,11 @@ export function printSpawnCall(
     }
     const allArgs = e.args.map((a) => printExpr(ctx, a, printStmtList));
     return `${self}.${isDelay ? 'scheduleCallback' : (asStmt ? 'spawn' : 'spawnWithResult')}(${allArgs.join(', ')})`;
+}
+
+export function printWatchJoin(ctx: JavaPrintContext, call: Extract<IRExpr, { kind: 'methodCall' }>, type: string, printStmtList?: PrintStmtListFn): string {
+    ctx.registerTypeImports(type);
+    return `(${printMethodCall(ctx, call, printStmtList, type)}).join()`;
 }
 
 function printMethodCall(
