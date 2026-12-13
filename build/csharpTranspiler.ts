@@ -4829,7 +4829,8 @@ class NewTranspiler {
             tests.push (...this.testEntries ('./ts/src/test/Exchange', EXCHANGE_GENERATED_FOLDER, 'rest'));
             tests.push (...this.testEntries ('./ts/src/pro/test/Exchange', join (EXCHANGE_GENERATED_FOLDER, 'Ws'), 'ws'));
         }
-        if (skipUpToDateStage ('csharp', 'tests', force, testStageInputs (), tests.map (test => test.csharpFile))) { return; }
+        const inputs = testStageInputs ().concat ('./build/ir/printers/csharp/testPrinter.ts', './build/ir/lower.ts');
+        if (skipUpToDateStage ('csharp', 'tests', force, inputs, tests.map (test => test.csharpFile))) { return; }
         const { program, checker } = createIRProgram (tests.map (test => test.tsFile), process.cwd ());
         const modules = tests.map (test => {
             const source = program.getSourceFile (test.tsFile);

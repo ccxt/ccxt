@@ -123,23 +123,29 @@ function signature(f: IRMethod, mode: CSharpTestMode): Signature {
     return { params: f.params.map(p => paramType(f.name, p, mode)), result: f.isAsync ? task(result) : result };
 }
 
-// Request bodies can decode to arrays even when a test starts with an empty dictionary.
-function jsonDestinations(body: IRStmt[], names = new Set<string>()): Set<string> {
+// Request bodies can decode to arrays; parsed numbers can be boxed as either integers or doubles.
+function parsedLocals(body: IRStmt[], locals = new Map<string, 'json' | 'numeric'>()) {
     for (const s of body) {
         switch (s.kind) {
         case 'assign':
-            if (s.target.kind === 'varRef' && (s.value.kind === 'jsonParse' || s.value.kind === 'funcCall' && s.value.name === 'jsonParse')) names.add(s.target.name);
+            if (s.target.kind !== 'varRef') break;
+            if (s.value.kind === 'jsonParse' || s.value.kind === 'funcCall' && s.value.name === 'jsonParse') locals.set(s.target.name, 'json');
+            if (s.value.kind === 'methodCall' && s.value.method === 'parseToNumeric') locals.set(s.target.name, 'numeric');
             break;
-        case 'forRange': case 'whileStmt': case 'blockStmt': jsonDestinations(s.body, names); break;
-        case 'ifStmt': jsonDestinations(s.thenBody, names); jsonDestinations(s.elseBody ?? [], names); break;
+        case 'forRange': case 'whileStmt': case 'blockStmt': parsedLocals(s.body, locals); break;
+        case 'ifStmt': parsedLocals(s.thenBody, locals); parsedLocals(s.elseBody ?? [], locals); break;
         case 'tryStmt':
-            jsonDestinations(s.tryBody, names);
-            jsonDestinations(s.catchBody ?? [], names);
-            jsonDestinations(s.finallyBody ?? [], names);
+            parsedLocals(s.tryBody, locals);
+            parsedLocals(s.catchBody ?? [], locals);
+            parsedLocals(s.finallyBody ?? [], locals);
             break;
+        case 'varDecl': case 'arrayDestructure': case 'objectDestructure': case 'compoundAssign':
+        case 'exprStmt': case 'returnStmt': case 'throwStmt': case 'breakStmt': case 'continueStmt':
+        case 'commentStmt': case 'forOf': case 'forIn': case 'forLoop': case 'switchStmt': break;
+        default: assertNever(s);
         }
     }
-    return names;
+    return locals;
 }
 
 export class CSharpTestPrinter {
@@ -147,7 +153,7 @@ export class CSharpTestPrinter {
     private methods = new Map<string, Signature>();
     private fields = new Map<string, string>();
     private vars = new Map<string, string>();
-    private decoded = new Set<string>();
+    private parsed = parsedLocals([]);
     private mode: CSharpTestMode = 'main';
     private lines: string[] = [];
     private depth = 0;
@@ -185,7 +191,8 @@ export class CSharpTestPrinter {
         }
         let gap = !!cls?.properties.length;
         for (const f of cls?.methods ?? mod.functions) {
-            if (f.name === 'equals') continue;
+            // Fixture equality is emitted at each call through JsonNode.DeepEquals.
+            if (base(mode) && f.name === 'equals') continue;
             if (gap) this.lines.push('');
             this.method(f);
             gap = true;
@@ -205,7 +212,7 @@ export class CSharpTestPrinter {
     }
     private method(f: IRMethod) {
         this.vars.clear();
-        this.decoded = jsonDestinations(f.body);
+        this.parsed = parsedLocals(f.body);
         this.tempId = 0;
         this.fn = f.name;
         const sig = signature(f, this.mode);
@@ -238,8 +245,7 @@ export class CSharpTestPrinter {
         if (name === 'sum') return 'long';
         if (name === 'priceDiff' && init.type === 'int') return 'double?';
         if (name === 'fetchedOrder') return MAP;
-        if (['globalSettings', 'localSettings', 'computedNumeric', 'storedNumeric', 'newOutputVal', 'frame'].includes(name)) return 'object';
-        if (this.decoded.has(name)) return 'object';
+        if (['globalSettings', 'localSettings', 'frame'].includes(name) || this.parsed.has(name)) return 'object';
         if (raw === 'Tickers' && this.mode === 'ws') return 'object';
         if (name === 'reqHeaders') return MAP;
         if (raw === 'Str') return 'string';
@@ -284,7 +290,12 @@ export class CSharpTestPrinter {
             this.line(`${this.expr(s.target).code} ${op}= ${this.expr(s.value).code};`);
             break;
         }
-        case 'exprStmt': this.line(this.expr(s.expr).code + ';'); break;
+        case 'exprStmt': {
+            const e = s.expr;
+            const expr = e.kind === 'awaitExpr' && e.expr.kind === 'promiseAll' ? `await ${this.expr(e.expr).code}` : this.expr(e).code;
+            this.line(expr + ';');
+            break;
+        }
         case 'returnStmt': this.line(s.value ? `return ${as(this.expr(s.value), this.result)};` : this.result === 'void' ? 'return;' : 'return null;'); break;
         case 'throwStmt': this.line(`throw ${this.expr(s.expr).code};`); break;
         case 'ifStmt':
@@ -457,6 +468,9 @@ export class CSharpTestPrinter {
             const x = a.type === 'null' ? b : a;
             const code = nullable(x.type) !== x.type ? `(object)${x.code}` : x.code;
             return value(`(${code} ${op} null)`, 'bool');
+        }
+        if (e.left.kind === 'varRef' && e.right.kind === 'varRef' && this.parsed.get(e.left.name) === 'numeric' && this.parsed.get(e.right.name) === 'numeric') {
+            return value(`(exchange.parseNumber(${a.code}) ${op} exchange.parseNumber(${b.code}))`, 'bool');
         }
         if (numeric(a.type) && numeric(b.type) || a.type === b.type && a.type !== 'object' || a.type.startsWith('bool') && b.type.startsWith('bool')) {
             return value(`(${a.code} ${op} ${b.code})`, 'bool');
