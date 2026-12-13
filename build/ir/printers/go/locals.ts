@@ -83,6 +83,10 @@ export class GoLocals {
     private readonly initializers = new Map<IRExpr, Binding>();
     private readonly indexedUses = new WeakMap<IRExpr, IRExpr | IRStmt>();
     private readonly shapeTargets: IRExpr[] = [];
+    private readonly guardedStrings = new WeakMap<IRExpr, IRExpr>();
+    private readonly copiedChecks = new WeakSet<IRExpr>();
+    readonly stringViews = new WeakMap<IRExpr, string>();
+    readonly sharedFlags = new WeakMap<IRExpr, string>();
     private readonly guardedSlices = new WeakMap<IRExpr, IRExpr>();
     private readonly sliceViews = new WeakMap<IRExpr, string>();
     private readonly shapeValues = new WeakSet<IRExpr>();
@@ -154,6 +158,34 @@ export class GoLocals {
         // Inspect the complete set of writes, including those after a guard
         // in a loop. A TS cast or fallback alias does not change a JSON value.
         for (const target of this.shapeTargets) this.traceShape(target);
+    }
+
+    copiesString(check: IRExpr): boolean {
+        return this.copiedChecks.has(check);
+    }
+
+    stringView(ref: Ref): string | undefined {
+        const check = this.guardedStrings.get(ref);
+        const binding = this.refs.get(ref);
+        return check && binding && !binding.unsupported && !binding.writes.length ? this.stringViews.get(check) : undefined;
+    }
+
+    // Market classification is stable across a request. Share repeated reads only on an unwritten market binding.
+    marketFlags(decl: Decl): Map<string, Call[]> {
+        const fields = new Map<string, Call[]>();
+        const b = this.bindings.get(decl);
+        if (!decl.isConst || !decl.init || !isThisCall(decl.init, 'market') || !b || b.unsupported || b.writes.length) return fields;
+        for (const { ref, parent: p } of b.reads) {
+            if ((p.kind === 'dictSet' || p.kind === 'propSet') && p.target === ref) return new Map();
+            if (p.kind !== 'methodCall' || !isThisCall(p, 'safeBool') || p.args[0] !== ref || p.args.length !== 3
+                || p.args[1].kind !== 'strLit' || p.args[2].kind !== 'boolLit' || p.args[2].value
+                || !['spot', 'swap', 'linear', 'inverse', 'future', 'option', 'contract', 'stock'].includes(p.args[1].value)) continue;
+            const key = p.args[1].value;
+            const calls = fields.get(key) ?? [];
+            calls.push(p);
+            fields.set(key, calls);
+        }
+        return fields;
     }
 
     recordSliceView(check: IRExpr, name: string): void {
@@ -228,13 +260,24 @@ export class GoLocals {
                 } else this.expr(s.target, s);
                 this.expr(s.value, s);
                 break;
-            case 'ifStmt':
+            case 'ifStmt': {
                 // A chained `else if` can bypass emitStmt entirely.
                 if (!elseBranch || body.length !== 1) this.guards.add(s.cond);
                 this.expr(s.cond, s);
                 // Only a copy under this binding's own Array.isArray guard
                 // proves the alternate shape; sibling scopes may reuse names.
-                if (s.cond.kind === 'typeCheck' && s.cond.check === 'isArray' && !s.cond.negated && s.cond.target.kind === 'varRef') {
+                const guard = s.cond.kind === 'varRef' ? this.refs.get(s.cond) : undefined;
+                const check = guard && !guard.unsupported && !guard.writes.length ? guard.init : s.cond;
+                if (check?.kind === 'typeCheck' && check.check === 'isString' && !check.negated && check.target.kind === 'varRef') {
+                    const source = this.refs.get(check.target);
+                    const start = source?.reads.length;
+                    this.block(s.thenBody);
+                    for (const { ref, parent } of source?.reads.slice(start) ?? []) {
+                        if (parent.kind !== 'assign' || parent.value !== ref || parent.target.kind !== 'varRef') continue;
+                        this.guardedStrings.set(ref, check);
+                        this.copiedChecks.add(check);
+                    }
+                } else if (s.cond.kind === 'typeCheck' && s.cond.check === 'isArray' && !s.cond.negated && s.cond.target.kind === 'varRef') {
                     const source = this.refs.get(s.cond.target);
                     const start = source?.reads.length;
                     this.block(s.thenBody);
@@ -250,6 +293,7 @@ export class GoLocals {
                 } else this.block(s.thenBody);
                 if (s.elseBody) this.block(s.elseBody, undefined, true);
                 break;
+            }
             case 'exprStmt':
                 if (s.expr.kind === 'dynamicCall') this.standaloneCalls.add(s.expr);
                 this.expr(s.expr, s);

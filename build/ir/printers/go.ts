@@ -4130,6 +4130,22 @@ function emitTypeCheck(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'typeCheck'
         }
         const plainString = expr.check === 'isString' && expr.target.kind === 'varRef'
             && (ctx.isDecodedPayload(expr.target.name) || ctx.hasPlainScalarWrites(expr.target.name));
+        if (expr.check === 'isString' && t.goType === 'any' && ctx.locals?.copiesString(expr)) {
+            const text = ctx.nextTmp('text');
+            const ok = ctx.nextTmp('isText');
+            ctx.hoist(`${text}, ${ok} := ${boxed}.(string)`);
+            if (plainString) {
+                ctx.locals.stringViews.set(expr, `&${text}`);
+                return { code: ok, goType: 'bool' };
+            }
+            const ptr = ctx.nextTmp('str');
+            ctx.hoist(`${ptr}, _ := ${boxed}.(*string)`);
+            ctx.hoist(`if ${ok} {`);
+            ctx.hoist(`\t${ptr} = &${text}`);
+            ctx.hoist('}');
+            ctx.locals.stringViews.set(expr, ptr);
+            return { code: `${ptr} != nil`, goType: 'bool' };
+        }
         if (plainString || (t.goType !== 'any' && types.length === 1)) {
             const ok = ctx.nextTmp('isScalar');
             ctx.hoist(`_, ${ok} := ${boxed}.(${types[0]})`);
@@ -4204,6 +4220,23 @@ function emitCompare(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'compare' }>,
 
     if (equality) {
         const isEq = expr.op === 'eq';
+        const literal = expr.right.kind === 'boolLit' ? expr.right : expr.left.kind === 'boolLit' ? expr.left : undefined;
+        if (literal) {
+            const value = literal === expr.right ? l : r;
+            const positive = literal.value === isEq;
+            if (value.goType === 'any' && value.indexed && !ctx.ownSigs.has('safeBool')) {
+                const { container, key } = value.indexed;
+                return { code: `${positive ? '' : '!'}*this.SafeBool(${container}, ${key}, ${!literal.value})`, goType: 'bool' };
+            }
+            if (value.goType === 'bool') return { code: positive ? value.code : `!(${value.code})`, goType: 'bool' };
+            if (value.goType === '*bool') {
+                const ptr = isSimpleIdentOrField(value.code) ? value.code : ctx.nextTmp('flag');
+                if (ptr !== value.code) ctx.hoist(`${ptr} := ${value.code}`);
+                const test = `${positive ? '' : '!'}*${ptr}`;
+                const checked = literal === expr.right ? leftChecked : rightChecked;
+                return { code: checked ? test : `(${ptr} ${isEq ? '!= nil &&' : '== nil ||'} ${test})`, goType: 'bool' };
+            }
+        }
         // Pointer vs Value scalar comparison
         if (isGoScalarPointer(l.goType) && !isGoScalarPointer(r.goType) && r.goType !== 'any') {
             const targetScalar = l.goType.slice(1);
@@ -4731,7 +4764,25 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
     const responsePair = pair && use?.decoded && !bag && obj.kind === 'varRef' && ctx.lookupVarType(obj.name) === 'map[string]any'
         && key.kind === 'strLit' && second?.kind === 'strLit' && (absent || fallback.kind === 'arrayLit' && !fallback.elements.length);
     const stringDefault = list && fallback?.kind === 'varRef' && ctx.lookupVarType(fallback.name) === '[]string';
-    if (list && (strings || (pair && !responsePair) || (sync || bag) && (use?.readOnlyList || !use?.decl && !use?.assignedTo && !stringDefault || many))) {
+    // A caller can supply a typed string slice even if the empty fallback is a List.
+    if (call.method === 'safeList' && (sync || bag) && use?.readOnlyList && use.decl && target === '[]any'
+        && key.kind === 'strLit' && !ctx.ownSigs.has('safeStringList') && !strings
+        && (ctx.locals?.stringReads(use.decl) === 'indexed' || use.membership || stringDefault
+            || fallback?.kind === 'arrayLit' && fallback.elements.length && fallback.elements.every(e => !e.spread && e.expr.kind === 'strLit'))
+        && (stringDefault || fallback?.kind === 'arrayLit' && fallback.elements.every(e => !e.spread && e.expr.kind === 'strLit'))) {
+        const source = emitExpr(ctx, obj);
+        const code = `this.SafeStringList(${source.code}, []any{${escapeGoString(key.value)}})`;
+        if (use.emptyAsNil && fallback.kind === 'arrayLit' && !fallback.elements.length) return { code, goType: '[]string' };
+        const values = ctx.nextTmp('values');
+        const defaultStrings = fallback.kind === 'varRef' ? safeGoName(fallback.name)
+            : `[]string{${fallback.elements.map(el => emitExpr(ctx, el.expr).code).join(', ')}}`;
+        ctx.hoist(`${values} := ${code}`);
+        ctx.hoist(`if ${values} == nil {`);
+        ctx.hoist(`\t${values} = ${defaultStrings}`);
+        ctx.hoist('}');
+        return { code: values, goType: '[]string' };
+    }
+    if (list && (strings || (pair && !responsePair) || (sync || bag) && (!use?.decl && !use?.assignedTo && !stringDefault || many))) {
         if (many && !strings && ctx.pkgPrefix) return;
         return emitListMember(ctx, call, strings);
     }
@@ -4874,19 +4925,21 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
         const stringCall = key.kind === 'methodCall' && key.receiver.kind === 'thisRef' && !ctx.ownSigs.has(key.method)
             && (key.method === 'safeString' || key.method === 'numberToString');
         const stringItem = key.kind === 'arrGet' && key.target.kind === 'varRef' && ctx.lookupVarType(key.target.name) === '[]string';
-        const dynamicItem = !ctx.pkgPrefix && dict && key.kind === 'dictGet' && key.target.kind === 'varRef'
+        const dynamicItem = !ctx.ownSigs.has('safeString') && dict && key.kind === 'dictGet' && key.target.kind === 'varRef'
             && ctx.lookupVarType(key.target.name) === 'map[string]any' && key.key.kind === 'strLit';
         if (!stringKey && !indexKey && keyType !== '*int64' && !stringCall && !stringItem && !dynamicItem && key.kind !== 'strConcat') return;
         if (pair && (!dict || (second?.kind !== 'strLit' && second?.kind !== 'varRef'))) return;
         if (pair && !stringKey) return;
-        const first = ctx.withExprDepth(1, () => emitExpr(ctx, key));
+        const first = dynamicItem && key.kind === 'dictGet'
+            ? { code: `this.SafeString(${emitExpr(ctx, key.target).code}, ${emitExpr(ctx, key.key).code})`, goType: '*string' }
+            : ctx.withExprDepth(1, () => emitExpr(ctx, key));
         const next = pair ? emitExpr(ctx, second) : undefined;
         if (next && next.goType !== 'string' && next.goType !== '*string') return;
         const pointer = first.goType === '*string' || first.goType === '*int64';
         let keyCode = first.code;
-        if (dynamicItem || pointer && !isSimpleIdentOrField(first.code)) {
+        if (pointer && !isSimpleIdentOrField(first.code)) {
             keyCode = ctx.nextTmp('key');
-            ctx.hoist(`${keyCode} := ${dynamicItem ? `derefScalar(${first.code})` : first.code}`);
+            ctx.hoist(`${keyCode} := ${first.code}`);
         }
         if (boxed) {
             container = ctx.nextTmp('object');
@@ -4894,10 +4947,7 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             if (sameObject) defaultCode = container;
         }
         let field = pointer ? `*${keyCode}` : keyCode;
-        if (dynamicItem) {
-            ctx.imports.useStd('fmt');
-            field = `fmt.Sprint(${keyCode})`;
-        } else if (key.kind === 'intLit') field = escapeGoString(String(key.value));
+        if (key.kind === 'intLit') field = escapeGoString(String(key.value));
         else if (indexKey || keyType === '*int64') {
             ctx.imports.useStd('strconv');
             field = `strconv.FormatInt(${first.goType === 'int' ? `int64(${field})` : field}, 10)`;
@@ -4913,7 +4963,7 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             ctx.hoist(`\t${name}, _ = ${value}.(${goType})`);
             ctx.hoist('}');
 
-        } else if (stringDefault && (bag || sync) && !pointer && !dynamicItem && !typed) {
+        } else if (stringDefault && (bag || sync) && !pointer && !typed) {
             const raw = ctx.nextTmp('field');
             ctx.hoist(`${raw} := ${read}`);
             ctx.hoist(`${name}, _ := ${raw}.([]any)`);
@@ -4922,7 +4972,7 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             ctx.hoist('}');
         } else if (sync?.isTyped) {
             ctx.hoist(`${name} := this.${capitalize(sync.prop)}.Get(${first.code})`);
-        } else if (pointer || dynamicItem) {
+        } else if (pointer) {
             ctx.hoist(`var ${name} ${goType}`);
             ctx.hoist(`if ${keyCode} != nil {`);
             ctx.hoist(typed ? `\t${name} = ${read}` : `\t${name}, _ = ${read}.(${goType})`);
@@ -5038,6 +5088,20 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
                 ctx.hoist(`\t${subscriptions} = ${client}.SubscriptionsSnapshot()`);
                 ctx.hoist('}');
                 return { code: subscriptions, goType: 'map[string]any' };
+            }
+        }
+        if (mName === 'safeDict' && !ctx.ownSigs.has(mName)) {
+            const [source, index, fallback] = expr.args;
+            if (source?.kind === 'methodCall' && source.receiver.kind === 'thisRef' && !ctx.ownSigs.has(source.method)
+                && ['handleOptionAndParams', 'handleOptionAndParams2'].includes(source.method)
+                && index?.kind === 'intLit' && index.value === 1 && fallback?.kind === 'dictLit' && !fallback.entries.length) {
+                const pair = ctx.unpackCall(source);
+                const params = ctx.nextTmp('params');
+                ctx.hoist(`_, ${params} := ${pair.code}`);
+                ctx.hoist(`if ${params} == nil {`);
+                ctx.hoist(`\t${params} = map[string]any{}`);
+                ctx.hoist('}');
+                return { code: params, goType: 'map[string]any' };
             }
         }
         if (!ctx.ownSigs.has(mName) && (mName === 'safeInteger' || mName === 'safeString')) {
@@ -5250,6 +5314,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             return { code: `this.${dict ? 'OmitDict' : 'Omit'}(${args.map(a => a.code).join(', ')})`, goType: dict ? 'map[string]any' : 'any' };
         }
         if ((mName === 'safeString' || mName === 'safeBool') && expr.args[0]?.kind === 'varRef') {
+            const shared = ctx.locals?.sharedFlags.get(expr);
+            if (shared) return { code: shared, goType: '*bool' };
             const receiver = stripPkgPrefix(ctx.lookupVarType(expr.args[0].name) ?? '');
             const stringField = !ctx.ownSigs.has(mName) && structStringField(expr, receiver);
             const read = receiver === 'MarketInterface' ? marketRead(expr) : stringField ? { field: stringField, type: '*string' } : undefined;
@@ -5443,9 +5509,8 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         const goMethod = isAsyncBase ? `${capitalize(mName)}Async` : capitalize(mName);
         if (mName === 'handleOption' && !ctx.ownSigs.has('handleOptionStringAndParams')
             && ((expr.args.length === 3 && expr.args[2].kind === 'strLit') || (expr.args.length === 2 && expected === '*string'))) {
-            // HandleOption consults the same option tables with empty params.
-            // Only a literal default guarantees a present string on success.
-            const params: IRExpr = { kind: 'dictLit', entries: [], type: { kind: 'dict', value: { kind: 'any' } } };
+            // No caller parameters participate in a standalone option lookup.
+            const params: IRExpr = { kind: 'nullLit', type: { kind: 'any' } };
             const args = emitBaseCallArgs(ctx, 'handleOptionStringAndParams', [params, ...expr.args]);
             const option = ctx.nextTmp('option');
             ctx.hoist(`${option}, _ := this.HandleOptionStringAndParams(${args.join(', ')})`);
@@ -5453,6 +5518,11 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             return { code: `*${option}`, goType: 'string' };
         }
         if (mName === 'sum') return emitSum(ctx, expr.args);
+        // TS numberToString is the identity on strings, including empty IDs.
+        if (mName === 'numberToString' && expr.args.length === 1 && expr.args[0].kind === 'varRef') {
+            const type = ctx.lookupVarType(expr.args[0].name);
+            if (type === 'string' || type === '*string') return emitExpr(ctx, expr.args[0]);
+        }
         if (mName === 'parseToInt' && expr.args.length === 1) {
             const arg = expr.args[0];
             const value = arg.kind === 'arith' && arg.op === 'div' ? emitArith(ctx, arg, 'truncate') : emitExpr(ctx, arg);
@@ -5468,6 +5538,9 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         const args = emitBaseCallArgs(ctx, mName, expr.args);
         const callCode = `this.${goMethod}(${args.join(', ')})`;
 
+        if (expected === '*string' && ['amountToPredictionPrecision', 'costToPredictionPrecision', 'priceToPredictionPrecision'].includes(mName)) {
+            return { code: `this.NumberToString(${callCode})`, goType: '*string' };
+        }
         if (mName === 'handleOption' && expr.args[2]?.kind === 'boolLit') {
             return { code: `${callCode} == true`, goType: 'bool' };
         }
@@ -5479,7 +5552,9 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         // The helper returns nil only for an empty list. A literal with at
         // least one non-spread item always returns an int64, not a float64.
         if (mName === 'findNearestCeiling' && expr.args[0]?.kind === 'arrayLit' && expr.args[0].elements.some(el => !el.spread)) {
-            return { code: `${callCode}.(int64)`, goType: 'int64' };
+            const ceiling = ctx.nextTmp('ceiling');
+            ctx.hoist(`${ceiling}, _ := ${callCode}.(int64)`);
+            return { code: ceiling, goType: 'int64' };
         }
         const knownRet = BASE_METHOD_GO_RET[mName];
         if (knownRet !== undefined) {
@@ -6770,6 +6845,14 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         } else {
             out.push(`${indent}var ${goName} ${finalType} = ${coerced}${trailSuffix}`);
         }
+        if (finalType === 'map[string]any' && stmt.init.kind === 'methodCall' && stmt.init.method === 'market' && !ctx.ownSigs.has('safeBool') && ctx.locals) {
+            for (const [field, calls] of ctx.locals.marketFlags(stmt)) {
+                if (calls.length < 2) continue;
+                const flag = ctx.nextTmp(field);
+                out.push(`${indent}${flag} := this.SafeBool(${goName}, ${escapeGoString(field)}, false)`);
+                for (const read of calls) ctx.locals.sharedFlags.set(read, flag);
+            }
+        }
         if (ctx.locals?.needsBlank(stmt)) out.push(`${indent}_ = ${goName}`);
         return out;
     }
@@ -6861,8 +6944,14 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             if (!t) continue;
             const goName = safeGoName(t.name);
             const slot = initRes.slotTypes?.[i];
+            if (slot && (!allSliceAlreadyDeclared || ctx.lookupVarType(t.name) === slot)) {
+                if (!allSliceAlreadyDeclared) ctx.declareVar(t.name, slot);
+                out.push(`${indent}${goName}, _ ${allSliceAlreadyDeclared ? '=' : ':='} ${tmpArr}[${i}].(${slot})`);
+                if (!allSliceAlreadyDeclared && ctx.locals?.needsBlank(t)) out.push(`${indent}_ = ${goName}`);
+                continue;
+            }
             const element = pair ? { code: `${tmpArr}.${i === 0 ? 'V' : 'P'}`, goType: pair[i] }
-                : { code: `${tmpArr}[${i}]${slot ? `.(${slot})` : ''}`, goType: slot ?? srcElemType, indexed: { container: tmpArr, key: String(i) } };
+                : { code: `${tmpArr}[${i}]`, goType: srcElemType, indexed: { container: tmpArr, key: String(i) } };
             if (allSliceAlreadyDeclared) {
                 const existingType = ctx.lookupVarType(t.name)!;
                 const valCode = ctx.coerceLocal(element, existingType);
@@ -6955,7 +7044,8 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         }
         if (lhs.goType === '*string') ctx.views.urlChoice(stmt.value);
         const hint = stmt.value.kind === 'arrayLit' || (stmt.value.kind === 'methodCall' && lhs.goType === '*string');
-        const rhs = emitExpr(ctx, stmt.value, hint ? lhs.goType : undefined);
+        const text = lhs.goType === '*string' && stmt.value.kind === 'varRef' && ctx.locals?.stringView(stmt.value);
+        const rhs = text ? { code: text, goType: '*string' } : emitExpr(ctx, stmt.value, hint ? lhs.goType : undefined);
         const coerced = ctx.coerceLocal(rhs, lhs.goType);
         out.push(...ctx.drainPending(indent));
         out.push(`${indent}${lhs.code} = ${coerced}${trailSuffix}`);

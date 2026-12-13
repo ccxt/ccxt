@@ -206,6 +206,8 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
                 mapRows,
                 dictElements,
                 readOnlyList,
+                membership: readOnlyList && refs?.every(p => p.kind === 'methodCall' && p.method === 'inArray'
+                    && p.args[1]?.kind === 'varRef' && p.args[1].name === decl.name && p.args[0].type.kind === 'string'),
                 indexed: refs?.some(p => p.kind === 'arrLen' || p.kind === 'arrGet'),
                 emptyAsNil: decl.isConst && !decl.isMutated && !observed.has(decl.name),
             });

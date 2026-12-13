@@ -35,7 +35,6 @@ export class GoSignatureFacts {
     private readonly dynamic = new WeakSet<IRParam>();
     private readonly inputs = new WeakMap<IRParam, IRType>();
     private readonly parameterRefs = new WeakMap<IRExpr, IRParam>();
-    private readonly envelopeFallback = new WeakSet<IRExpr>();
     private readonly integers = new WeakSet<IRParam>();
     private readonly integerResults = new Set<string>();
     private arrayPayload = false;
@@ -70,10 +69,10 @@ export class GoSignatureFacts {
                 testShape(expr.thenExpr, check);
                 // A wrapper's decoded data may be an array without making its envelope one.
                 const read = expr.thenExpr;
-                if (check === 'isArray' && read.kind === 'methodCall' && read.method === 'safeDict'
+                const envelope = check === 'isArray' && read.kind === 'methodCall' && read.method === 'safeDict'
                     && read.receiver.kind === 'thisRef' && scalar(expr.elseExpr)?.type.kind === 'dict'
-                    && read.args[0] && scalar(read.args[0]) === scalar(expr.elseExpr)) this.envelopeFallback.add(expr.elseExpr);
-                else testShape(expr.elseExpr, check);
+                    && read.args[0] && scalar(read.args[0]) === scalar(expr.elseExpr);
+                if (!envelope) testShape(expr.elseExpr, check);
             }
             const binding = refs.get(expr);
             if (binding?.init && !binding.writes && !binding.compound) testShape(binding.init, check);
@@ -335,7 +334,6 @@ export class GoSignatureFacts {
     }
 
     mixedInput(expr: Extract<IRExpr, { kind: 'ternary' }>): boolean {
-        if (this.envelopeFallback.has(expr.elseExpr)) return true;
         return expr.type.kind === 'string' && [expr.thenExpr, expr.elseExpr].some(arg => {
             const param = this.parameterRefs.get(arg);
             return param && this.inputs.get(param)?.kind === 'float';
