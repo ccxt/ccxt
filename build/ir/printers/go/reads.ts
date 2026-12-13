@@ -44,6 +44,8 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
         const returned = new Set<IRExpr>();
         const readers: Extract<IRExpr, { kind: 'methodCall' }>[] = [];
         const sources = new Map<string, IRExpr[]>();
+        const unknownSources = new Set(method.params.map(p => p.name));
+        const mutated = new Set<string>();
         const bags = new Set(method.params.filter(p => p.type.kind === 'dict' && (p.isOptional || p.defaultValue)).map(p => p.name));
         function source(name: string, value: IRExpr): void {
             const values = sources.get(name) ?? [];
@@ -73,20 +75,34 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
             default: return false;
             }
         }
+        // A Promise.all result is decoded only when all tasks, including
+        // conditional pushes, come from implicit endpoints.
+        function endpointTask(value: IRExpr, seen: Set<string>, batch: boolean): boolean {
+            if (value.kind === 'varRef') {
+                if (seen.has(value.name) || unknownSources.has(value.name)) return false;
+                const next = new Set(seen).add(value.name);
+                return !!sources.get(value.name)?.every(v => endpointTask(v, next, batch)) && (!batch || !!uses.get(value.name)?.every(p =>
+                    p.kind === 'promiseAll' || p.kind === 'arrPush' && p.target.kind === 'varRef' && p.target.name === value.name && endpointTask(p.item, next, false)));
+            }
+            if (batch) return value.kind === 'arrayLit' && value.elements.every(el => !el.spread && endpointTask(el.expr, seen, false));
+            return value.kind === 'methodCall' && value.isImplicitApi === true;
+        }
         // JSON arrays decode to []any. Every producer, including fallback
         // dictionaries and writes from sibling scopes, must agree.
         function decoded(value: IRExpr, seen: Set<string>): boolean {
             switch (value.kind) {
             case 'varRef': {
-                if (seen.has(value.name) || method.params.some(p => p.name === value.name)) return false;
+                if (seen.has(value.name) || unknownSources.has(value.name) || mutated.has(value.name)) return false;
                 const writes = sources.get(value.name);
                 return !!writes && writes.every(v => decoded(v, new Set(seen).add(value.name)));
             }
             case 'nullLit': case 'jsonParse': return true;
             case 'dictLit': return value.entries.length === 0;
+            case 'arrayLit': return value.elements.length === 0;
             case 'cast': case 'paren': return decoded(value.expr, seen);
             case 'dictGet': case 'arrGet': return decoded(value.target, seen);
-            case 'awaitExpr': return value.expr.kind === 'methodCall' && value.expr.isImplicitApi === true;
+            case 'awaitExpr': return value.expr.kind === 'promiseAll' ? endpointTask(value.expr.arg, seen, true)
+                : value.expr.kind === 'methodCall' && value.expr.isImplicitApi === true;
             case 'methodCall':
                 return value.receiver.kind === 'thisRef' && !methods.has(value.method) && /^safe(?:Dict|List|Value)$/.test(value.method)
                     && !!value.args[0] && decoded(value.args[0], seen) && (!value.args[2] || decoded(value.args[2], seen));
@@ -110,7 +126,21 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
                 return;
             }
             if (n.kind === 'returnStmt' && n.value) returned.add(n.value);
+            if ('varName' in n) unknownSources.add(n.varName);
+            if (n.kind === 'tryStmt' && n.catchVar) unknownSources.add(n.catchVar);
+            if (n.kind === 'lambda') for (const param of n.params) unknownSources.add(param.name);
+            if (n.kind === 'dictSet' || n.kind === 'arrSet' || n.kind === 'propSet' || n.kind === 'arrPush') {
+                let base = n.target;
+                while (base.kind === 'dictGet' || base.kind === 'arrGet') base = base.target;
+                if (base.kind === 'varRef') mutated.add(base.name);
+            }
             if (n.kind === 'varDecl' && n.init) source(n.name, n.init);
+            if (n.kind === 'arrayDestructure' || n.kind === 'objectDestructure') {
+                for (const target of n.targets) if (target) {
+                    if (n.kind === 'arrayDestructure' && n.init.kind === 'awaitExpr' && n.init.expr.kind === 'promiseAll') source(target.name, n.init);
+                    else unknownSources.add(target.name);
+                }
+            }
             if (n.kind === 'assign' && n.target.kind === 'varRef') source(n.target.name, n.value);
             if (n.kind === 'arrGet' && (parent?.kind === 'varDecl' && parent.varType.kind === 'dict'
                 || parent?.kind === 'dictGet' && parent.target === n)) mapReads.add(n);
@@ -133,6 +163,11 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
             }
         }
         visit(method.body);
+        // A write through an alias also invalidates its source's wire shape.
+        for (const name of mutated) for (let value of sources.get(name) ?? []) {
+            while (value.kind === 'cast' || value.kind === 'paren') value = value.expr;
+            if (value.kind === 'varRef') mutated.add(value.name);
+        }
         for (const decl of lists) {
             const refs = uses.get(decl.name);
             if (!refs?.length) continue;
@@ -178,7 +213,9 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
         for (const read of readers) {
             if (!read.args[0]) continue;
             if (fromBag(read.args[0], new Set())) index.set(read, { ...index.get(read), callerBag: true });
-            else if (read.method === 'safeList2' && decoded(read.args[0], new Set())) index.set(read, { ...index.get(read), decoded: true });
+            else if ((read.method === 'safeList2' || index.get(read)?.mapRows) && decoded(read.args[0], new Set())) {
+                index.set(read, { ...index.get(read), decoded: true });
+            }
         }
     }
     return index.get(call);

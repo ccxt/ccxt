@@ -140,6 +140,33 @@ export class GoViews {
     readonly entryReads = new WeakMap<IRExpr, IRExpr>();
     readonly entries = new WeakMap<IRExpr, string>();
 
+    // The two symbol indexes embed ArrayCache, but only the side index
+    // overrides Append. Resolve the writer without changing the stored cache.
+    cacheWrapper(source: IRExpr | undefined, methods: Map<string, IRMethod>): string | undefined {
+        if (!source) return;
+        if (source.kind === 'ternary') {
+            const first = this.cacheWrapper(source.thenExpr, methods);
+            return first && first === this.cacheWrapper(source.elseExpr, methods) ? first : undefined;
+        }
+        const field = thisCall(source, 'safeValue') ? source.args[0] : source.kind === 'dictGet' ? source.target : source;
+        if (field?.kind !== 'propGet' || field.target.kind !== 'thisRef') return;
+        const types = new Set<string>();
+        for (const method of methods.values()) {
+            const known = everyNode(method.body, n => {
+                const value = n.kind === 'propSet' && n.target.kind === 'thisRef' && n.prop === field.prop ? n.value
+                    : (n.kind === 'dictSet' || n.kind === 'assign') && thisField(n.target, field.prop) ? n.value : undefined;
+                if (!value || value.kind === 'nullLit') return true;
+                if (value.kind !== 'newExpr' || value.type.kind !== 'class') return false;
+                if (value.type.name === 'ArrayCache') return true;
+                if (value.type.name !== 'ArrayCacheBySymbolById' && value.type.name !== 'ArrayCacheBySymbolBySide') return false;
+                types.add(value.type.name);
+                return types.size === 1;
+            });
+            if (!known) return;
+        }
+        return types.values().next().value;
+    }
+
     // The guard covers the same index and slice header only while both bindings stay unchanged.
     planLoop(loop: Extract<IRStmt, { kind: 'forRange' }>, method: IRMethod): void {
         const { start, end, step, varName } = loop;

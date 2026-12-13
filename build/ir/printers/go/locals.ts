@@ -83,6 +83,8 @@ export class GoLocals {
     private readonly initializers = new Map<IRExpr, Binding>();
     private readonly indexedUses = new WeakMap<IRExpr, IRExpr | IRStmt>();
     private readonly shapeTargets: IRExpr[] = [];
+    private readonly guardedSlices = new WeakMap<IRExpr, IRExpr>();
+    private readonly sliceViews = new WeakMap<IRExpr, string>();
     private readonly shapeValues = new WeakSet<IRExpr>();
     private readonly firstSlots = new WeakMap<IRExpr, Binding>();
     private readonly projected = new Map<IRExpr, { ref: Ref; presence: boolean }>();
@@ -154,6 +156,16 @@ export class GoLocals {
         for (const target of this.shapeTargets) this.traceShape(target);
     }
 
+    recordSliceView(check: IRExpr, name: string): void {
+        this.sliceViews.set(check, name);
+    }
+
+    sliceView(ref: Ref): string | undefined {
+        const check = this.guardedSlices.get(ref);
+        const binding = this.refs.get(ref);
+        return check && binding && !binding.unsupported && !binding.writes.length ? this.sliceViews.get(check) : undefined;
+    }
+
     parameterUsage(name: string): 'read' | 'written' | 'unused' {
         const binding = this.parameters.get(name);
         if (!binding || binding.reads.length) return 'read';
@@ -220,14 +232,22 @@ export class GoLocals {
                 // A chained `else if` can bypass emitStmt entirely.
                 if (!elseBranch || body.length !== 1) this.guards.add(s.cond);
                 this.expr(s.cond, s);
-                this.block(s.thenBody);
                 // Only a copy under this binding's own Array.isArray guard
                 // proves the alternate shape; sibling scopes may reuse names.
                 if (s.cond.kind === 'typeCheck' && s.cond.check === 'isArray' && !s.cond.negated && s.cond.target.kind === 'varRef') {
                     const source = this.refs.get(s.cond.target);
+                    const start = source?.reads.length;
+                    this.block(s.thenBody);
+                    // Reuse the checked slice only for list operations dominated
+                    // by this guard. Other calls still receive the original box.
+                    for (const { ref, parent } of source?.reads.slice(start) ?? []) {
+                        if ((parent.kind === 'arrGet' || parent.kind === 'arrLen') && parent.target === ref
+                            || parent.kind === 'assign' && parent.value === ref && parent.target.type.kind === 'array'
+                            || parent.kind === 'varDecl' && parent.init === ref && parent.varType.kind === 'array') this.guardedSlices.set(ref, s.cond);
+                    }
                     if (source && s.thenBody.some(t => t.kind === 'assign' && t.target.kind === 'varRef' && t.target.type.kind === 'array'
                         && t.value.kind === 'varRef' && this.refs.get(t.value) === source)) source.guardedListCopy = true;
-                }
+                } else this.block(s.thenBody);
                 if (s.elseBody) this.block(s.elseBody, undefined, true);
                 break;
             case 'exprStmt':
@@ -416,6 +436,12 @@ export class GoLocals {
         return type;
     }
 
+    cacheSource(expr: IRExpr): IRExpr | undefined {
+        if (expr.kind !== 'varRef') return expr;
+        const binding = this.refs.get(expr);
+        if (binding && !binding.unsupported && !binding.writes.length) return binding.init;
+    }
+
     promiseConcat(decl: Decl): boolean {
         return this.bindings.get(decl)?.reads.some(({ ref, parent }) => parent.kind === 'methodCall'
             && isThisCall(parent, 'arraysConcat') && parent.args[0] === ref) ?? false;
@@ -548,16 +574,16 @@ export class GoLocals {
     }
 
     // Both branches replace the same slice. Select the list once before its string projection.
-    stringBranch(stmt: Extract<IRStmt, { kind: 'ifStmt' }>): { name: string; yes: Call; no: Call } | undefined {
+    stringBranch(stmt: Extract<IRStmt, { kind: 'ifStmt' }>, planned = false): { name: string; yes: Call; no: Call } | undefined {
         if (stmt.thenBody.length !== 1 || stmt.elseBody?.length !== 1) return;
         const a = stmt.thenBody[0], b = stmt.elseBody[0];
         if (a.kind !== 'assign' || b.kind !== 'assign' || a.target.kind !== 'varRef' || b.target.kind !== 'varRef'
-            || a.target.name !== b.target.name || this.ctx.lookupVarType(a.target.name) !== '[]string') return;
+            || a.target.name !== b.target.name || !planned && this.ctx.lookupVarType(a.target.name) !== '[]string') return;
         const yes = a.value.kind === 'cast' ? a.value.expr : a.value;
         const no = b.value.kind === 'cast' ? b.value.expr : b.value;
         if (!isThisCall(yes, 'safeList') || !isThisCall(no, 'safeList') || yes.args.length !== 3 || no.args.length !== 3
             || yes.args[2].kind !== 'varRef' || no.args[2].kind !== 'varRef' || yes.args[2].name !== no.args[2].name
-            || this.ctx.lookupVarType(yes.args[2].name) !== '[]string' || no.args[0].kind !== 'propGet'
+            || !planned && this.ctx.lookupVarType(yes.args[2].name) !== '[]string' || no.args[0].kind !== 'propGet'
             || no.args[0].target.kind !== 'thisRef' || no.args[0].prop !== 'options') return;
         return { name: a.target.name, yes, no };
     }
@@ -635,6 +661,52 @@ export class GoLocals {
     }
 
     readonly stringSlots = new WeakSet<IRExpr>();
+
+    readonly stringLoops = new WeakMap<IRStmt, { read: Call; source: string }>();
+    readonly stringCells = new WeakMap<IRExpr, string>();
+    readonly stringSources = new WeakMap<IRStmt, string>();
+
+    // Fuse a string projection with its only loop. Skipping non-string cells
+    // is observable if the index also escapes or the loop visits another list.
+    planStringLoop(decl: Decl, allocate: () => string): string | false {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || !decl.init || !this.method.body.includes(decl)) return false;
+        const direct = isThisCall(decl.init, 'safeList') && !b.writes.length && decl.init.args[2]?.kind === 'arrayLit'
+            && !decl.init.args[2].elements.length;
+        const branch = this.method.body.find(s => s.kind === 'ifStmt' && s.thenBody.length === 1 && s.elseBody?.length === 1
+            && s.thenBody[0].kind === 'assign' && s.elseBody[0].kind === 'assign'
+            && s.thenBody[0].value === b.writes[0]?.expr && s.elseBody[0].value === b.writes[1]?.expr);
+        if (!direct && (branch?.kind !== 'ifStmt' || b.writes.length !== 2 || !this.stringBranch(branch, true)
+            || !(decl.init.kind === 'nullLit' || decl.init.kind === 'arrayLit'))) return false;
+        const uses = b.reads.filter(({ parent, ref }) => !(parent.kind === 'methodCall' && parent.args[2] === ref
+            && b.writes.some(w => w.expr === parent || w.expr.kind === 'cast' && w.expr.expr === parent)));
+        if (uses.length !== 2 || !direct && (decl.init.kind === 'arrayLit') !== (uses.length < b.reads.length)) return false;
+        const [length, read] = uses.map(u => u.parent);
+        if (length.kind !== 'arrLen' || read.kind !== 'methodCall' || !isThisCall(read, 'safeString') || read.args[0] !== uses[1].ref
+            || read.args[1]?.kind !== 'varRef' || read.args.length > 3 || read.args[2] && read.args[2].kind !== 'strLit') return false;
+        const loop = this.method.body.find(s => s.kind === 'forRange' && s.end === length);
+        if (loop?.kind !== 'forRange' || loop.inclusive || loop.direction !== 'up' || loop.start.kind !== 'intLit' || loop.start.value !== 0
+            || loop.step.kind !== 'intLit' || loop.step.value !== 1 || this.method.body.indexOf(loop) <= this.method.body.indexOf(branch ?? decl)) return false;
+        const index = this.blockBindings.get(loop.body);
+        if (!index || index.unsupported || index.writes.length || index.reads.length !== 1 || index.reads[0].ref !== read.args[1]) return false;
+        const source = allocate();
+        this.stringLoops.set(loop, { read, source });
+        if (branch) this.stringSources.set(branch, source);
+        return source;
+    }
+
+    readonly stringJoins = new WeakSet<IRExpr>();
+
+    joinedOption(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || !b.init || !isThisCall(b.init, 'safeList2') || b.init.args.length !== 3
+            || !b.writes.every(w => w.slot === undefined && w.expr.kind === 'arrayLit' && w.expr.elements.every(e => !e.spread && e.expr.kind === 'strLit'))
+            || !b.reads.every(u => isNilTest(u) || u.parent.kind === 'arrJoin' && u.parent.target === u.ref && u.parent.sep.kind === 'strLit')) return false;
+        const join = b.reads.find(u => u.parent.kind === 'arrJoin')?.parent;
+        if (join?.kind !== 'arrJoin') return false;
+        for (const { parent } of b.reads) if (parent.kind === 'arrJoin') this.stringJoins.add(parent);
+        return true;
+    }
 
     stringReads(decl: Decl, paired = false): 'scalar' | 'indexed' | undefined {
         const b = this.bindings.get(decl);
