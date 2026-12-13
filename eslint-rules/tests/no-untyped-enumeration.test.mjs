@@ -27,6 +27,13 @@ test ('no-untyped-enumeration', () => {
             // homogeneous array return and async declared tuple
             wrap ("return [ this.safeString (response, 'a'), this.safeString (response, 'b') ];", 'ids (response: Dict)'),
             wrap ("return [ this.safeBool (response, 'a'), this.safeBool (response, 'b') ];", 'async isUnifiedEnabled (response: Dict): Promise<[boolean, boolean]>'),
+            // typed Exchange base fields
+            wrap ('const cs = Object.keys (this.currencies);\nconst n = this.symbols.length;\nconst k = this.privateKey.length;'),
+            // Array.isArray control-flow narrowing (branch and early-exit guard)
+            wrap ('if (Array.isArray (response)) { for (let i = 0; i < response.length; i++) { } }'),
+            wrap ('if (!Array.isArray (response)) { return []; }\nfor (let i = 0; i < response.length; i++) { }'),
+            // same-class declared method return type
+            'export default class x {\nasync helper (): Promise<string[]> { return []; }\nasync parse () {\nconst items = await this.helper ();\nreturn items.length;\n}\n}',
         ],
         'invalid': [
             // okx fetchDepositAddress: Object.keys on an untyped response
@@ -45,6 +52,12 @@ test ('no-untyped-enumeration', () => {
             { 'code': wrap ("const side = this.safeString (response, 'side');\nreturn [ side, false ];", 'parseOrderSideAndReduceOnly (response: any)'), 'errors': [ err ('tuple') ] },
             // poloniex: dict + unknown values, no declared return type
             { 'code': wrap ("const request: Dict = {};\nreturn [ request, params, response ];", 'prepareRequest (response: any, params: Dict = {})'), 'errors': [ err ('tuple') ] },
+            // negated Array.isArray branch does NOT narrow to list
+            { 'code': wrap ('if (!Array.isArray (response)) { const n = response.length; }'), 'errors': [ err ('length') ] },
+            // unawaited async method does NOT unwrap Promise<string[]>
+            { 'code': 'export default class x {\nasync helper (): Promise<string[]> { return []; }\nparse () {\nconst items = this.helper ();\nreturn items.length;\n}\n}', 'errors': [ err ('length') ] },
+            // reassigned local after Array.isArray guard loses narrowing
+            { 'code': wrap ('let x: any = response;\nif (Array.isArray (x)) { x = params; const n = x.length; }'), 'errors': [ err ('length') ] },
         ],
     });
 });

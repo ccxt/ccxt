@@ -29,6 +29,10 @@ const DICT_READERS = new Set ([ 'safeDict', 'safeDict2', 'safeDictN', 'indexBy',
 const LIST_READERS = new Set ([ 'safeList', 'safeList2', 'safeListN', 'toArray', 'sortBy', 'sortBy2', 'filterBy', 'filterByArray', 'arrayConcat', 'marketSymbols', 'marketIds', 'parseTrades', 'parseOrders', 'parseOHLCVs', 'parseLedger', 'parseTransactions', 'filterBySymbolSinceLimit', 'filterBySinceLimit', 'filterByValueSinceLimit', 'aggregate', 'parseBidsAsks' ]);
 const STRING_READERS = new Set ([ 'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringUpper', 'safeStringLower2', 'safeStringUpper2', 'json', 'urlencode', 'rawencode', 'encode', 'hmac', 'hash', 'stringToBase64', 'binaryToBase64', 'numberToString', 'decimalToPrecision', 'uuid', 'uuid22', 'uuid16', 'iso8601', 'ymdhms', 'yyyymmdd', 'implodeParams', 'safeCurrencyCode', 'safeSymbol' ]);
 const STRING_METHODS = new Set ([ 'toString', 'slice', 'substring', 'substr', 'toUpperCase', 'toLowerCase', 'trim', 'replace', 'replaceAll', 'padStart', 'padEnd', 'concat' ]);
+// typed Exchange fields that Go/Java/C#/Rust emit natively for Object.keys / .length
+const THIS_DICT_FIELDS = new Set ([ 'options', 'urls', 'exceptions', 'fees', 'userAgents', 'has', 'api', 'timeframes', 'precision', 'requiredCredentials', 'headers', 'commonCurrencies', 'features', 'markets', 'markets_by_id', 'currencies', 'currencies_by_id', 'streaming', 'clients' ]);
+const THIS_LIST_FIELDS = new Set ([ 'symbols', 'ids', 'codes', 'accounts' ]);
+const THIS_STRING_FIELDS = new Set ([ 'id', 'name', 'version', 'hostname', 'apiKey', 'secret', 'password', 'uid', 'privateKey' ]);
 
 function unwrapType (t) {
     // T | undefined, Promise<T>
@@ -104,8 +108,107 @@ function isThisCall (node) {
         (node.callee.object.type === 'ThisExpression' || node.callee.object.type === 'Super');
 }
 
+function isArrayCheck (expr, name) {
+    if (!expr) {
+        return undefined;
+    }
+    if (expr.type === 'UnaryExpression' && expr.operator === '!') {
+        const inner = isArrayCheck (expr.argument, name);
+        return inner === 'positive' ? 'negative' : undefined;
+    }
+    if (expr.type === 'LogicalExpression' && expr.operator === '&&') {
+        return (isArrayCheck (expr.left, name) === 'positive' || isArrayCheck (expr.right, name) === 'positive') ? 'positive' : undefined;
+    }
+    if (expr.type === 'CallExpression' && expr.arguments.length === 1 &&
+        expr.callee.type === 'MemberExpression' && !expr.callee.computed &&
+        expr.callee.object.type === 'Identifier' && expr.callee.object.name === 'Array' &&
+        expr.callee.property.type === 'Identifier' && expr.callee.property.name === 'isArray' &&
+        expr.arguments[0].type === 'Identifier' && expr.arguments[0].name === name) {
+        return 'positive';
+    }
+    return undefined;
+}
+
+function alwaysExits (stmt) {
+    if (!stmt) {
+        return false;
+    }
+    if (stmt.type === 'ReturnStatement' || stmt.type === 'ThrowStatement' || stmt.type === 'ContinueStatement' || stmt.type === 'BreakStatement') {
+        return true;
+    }
+    if (stmt.type === 'BlockStatement') {
+        return stmt.body.some (alwaysExits);
+    }
+    if (stmt.type === 'IfStatement') {
+        return alwaysExits (stmt.consequent) && alwaysExits (stmt.alternate);
+    }
+    return false;
+}
+
+function isArrayNarrowed (identNode, context) {
+    const variable = findVariable (identNode, context);
+    if (variable === undefined) {
+        return false;
+    }
+    const name = identNode.name;
+    const noWriteBetween = (guardEnd) => variable.references.every ((r) => !r.isWrite () || r.init || r.identifier.range[1] <= guardEnd || r.identifier.range[0] > identNode.range[1]);
+    let cur = identNode;
+    let parent = cur.parent;
+    while (parent && parent.type !== 'FunctionExpression' && parent.type !== 'FunctionDeclaration' && parent.type !== 'ArrowFunctionExpression') {
+        if (parent.type === 'IfStatement') {
+            if (cur === parent.consequent && isArrayCheck (parent.test, name) === 'positive' && noWriteBetween (parent.test.range[1])) {
+                return true;
+            }
+            if (cur === parent.alternate && isArrayCheck (parent.test, name) === 'negative' && noWriteBetween (parent.test.range[1])) {
+                return true;
+            }
+        } else if (parent.type === 'ConditionalExpression') {
+            if (cur === parent.consequent && isArrayCheck (parent.test, name) === 'positive' && noWriteBetween (parent.test.range[1])) {
+                return true;
+            }
+            if (cur === parent.alternate && isArrayCheck (parent.test, name) === 'negative' && noWriteBetween (parent.test.range[1])) {
+                return true;
+            }
+        } else if (parent.type === 'LogicalExpression' && parent.operator === '&&' && cur === parent.right) {
+            if (isArrayCheck (parent.left, name) === 'positive' && noWriteBetween (parent.left.range[1])) {
+                return true;
+            }
+        } else if (parent.type === 'BlockStatement') {
+            const idx = parent.body.indexOf (cur);
+            for (let i = idx - 1; i >= 0; i--) {
+                const s = parent.body[i];
+                if (s.type === 'IfStatement' && isArrayCheck (s.test, name) === 'negative' && alwaysExits (s.consequent) && noWriteBetween (s.range[1])) {
+                    return true;
+                }
+            }
+        }
+        cur = parent;
+        parent = parent.parent;
+    }
+    return false;
+}
+
+function sameClassMethodReturnKind (node, methodName, awaited) {
+    let p = node.parent;
+    while (p && p.type !== 'ClassBody') {
+        p = p.parent;
+    }
+    if (!p) {
+        return undefined;
+    }
+    for (const member of p.body) {
+        if (member.type === 'MethodDefinition' && !member.computed && member.key.type === 'Identifier' && member.key.name === methodName && member.value) {
+            if (member.value.async && !awaited) {
+                return undefined;
+            }
+            return kindOfType (returnTypeOf (member.value));
+        }
+    }
+    return undefined;
+}
+
 // kind of an expression known without a type checker (literals, typed readers, typed locals)
-function kindOfExpression (node, context, seen) {
+function kindOfExpression (node, context, seen, awaited = false) {
     if (node === undefined || node === null) {
         return undefined;
     }
@@ -128,9 +231,22 @@ function kindOfExpression (node, context, seen) {
         }
         return node.value === null ? 'undefined' : undefined;
     case 'AwaitExpression':
-        return kindOfExpression (node.argument, context, seen);
+        return kindOfExpression (node.argument, context, seen, true);
     case 'TSNonNullExpression':
-        return kindOfExpression (node.expression, context, seen);
+        return kindOfExpression (node.expression, context, seen, awaited);
+    case 'MemberExpression':
+        if (!node.computed && node.object.type === 'ThisExpression' && node.property.type === 'Identifier') {
+            if (THIS_DICT_FIELDS.has (node.property.name)) {
+                return 'dict';
+            }
+            if (THIS_LIST_FIELDS.has (node.property.name)) {
+                return 'list';
+            }
+            if (THIS_STRING_FIELDS.has (node.property.name)) {
+                return 'string';
+            }
+        }
+        return undefined;
     case 'BinaryExpression':
         if ([ '===', '!==', '==', '!=', '<', '>', '<=', '>=', 'in', 'instanceof' ].includes (node.operator)) {
             return 'boolean';
@@ -156,7 +272,7 @@ function kindOfExpression (node, context, seen) {
         if (node.name === 'undefined') {
             return 'undefined';
         }
-        return kindOfIdentifier (node, context, seen);
+        return kindOfIdentifier (node, context, seen) || (isArrayNarrowed (node, context) ? 'list' : undefined);
     case 'CallExpression': {
         if (isObjectCall (node, [ 'keys', 'values', 'entries', 'getOwnPropertyNames' ])) {
             return 'list';
@@ -178,7 +294,7 @@ function kindOfExpression (node, context, seen) {
             if (STRING_READERS.has (method)) {
                 return 'string';
             }
-            return undefined;
+            return sameClassMethodReturnKind (node, method, awaited);
         }
         if (method === 'split' || method === 'map' || method === 'filter') {
             return 'list';
