@@ -11,7 +11,7 @@ import type { OrderSide, OrderType, Int, int, Str, Num, Dict,
     PredictionOrderRequest, Balances,
     Strings, PredictionOpenInterest, PredictionTradingFee,
     PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition,
-    fetchEventsParams,Bool, NullableDict, Endpoint, List, Transaction, TransferEntry } from '../base/types.js';
+    fetchEventsParams, Bool, NullableDict, Endpoint, List, Transaction, TransferEntry } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 import { ArgumentsRequired, BadRequest, AuthenticationError, BadSymbol, InvalidOrder, InsufficientFunds, PermissionDenied, OrderNotFillable, ExchangeError, NotSupported, RateLimitExceeded } from '../base/errors.js';
 
@@ -1610,13 +1610,6 @@ export default class polymarket extends Exchange {
         return this.arrayConcat (rows, data);
     }
 
-    async loadOptionalOutcome (outcome: Str): Promise<Market> {
-        if (outcome !== undefined) {
-            return await this.loadOutcome (outcome);
-        }
-        return undefined;
-    }
-
     /**
      * @method
      * @name polymarket#fetchMyTrades
@@ -1631,7 +1624,7 @@ export default class polymarket extends Exchange {
     override async fetchMyTrades (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionTrade[]> {
         await this.loadApiCredentials ();
         const request: Dict = {};
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         if (outcome !== undefined) {
             request['asset_id'] = this.safeString (outcomeObj, 'outcomeId');
         }
@@ -2645,7 +2638,7 @@ export default class polymarket extends Exchange {
     override async fetchOpenOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiCredentials ();
         const request: Dict = {};
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         if (outcome !== undefined) {
             request['asset_id'] = this.safeString (outcomeObj, 'outcomeId');
         }
@@ -2830,7 +2823,12 @@ export default class polymarket extends Exchange {
             requests.push (this.safeDict (built, 'request', {}));
         }
         const response: List = await this.clobPrivatePostOrders (bodies);
-        return this.parseClobOrderBatch (response, requests, outcomes) as PredictionOrder[];
+        const parsedOrders: Dict[] = this.parseClobOrderBatch (response, requests, outcomes);
+        const result: PredictionOrder[] = [];
+        for (let i = 0; i < parsedOrders.length; i++) {
+            result.push (this.safeDict (parsedOrders, i) as PredictionOrder);
+        }
+        return result;
     }
 
     parseClobOrderBatch (response: List | Dict, requests: Dict[], outcomes: Dict[]): Dict[] {
@@ -3225,24 +3223,18 @@ export default class polymarket extends Exchange {
      */
     async cancelAllOrders (outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiCredentials ();
-        const response: Dict = await this.requestClobCancellations (outcome, params);
+        let request: Dict = params;
+        if (outcome !== undefined) {
+            const outcomeObj = await this.loadOutcome (outcome);
+            request = this.extend ({ 'asset_id': this.safeString (outcomeObj, 'outcomeId') }, params);
+        }
+        const response: Dict = (outcome !== undefined) ? await this.clobPrivateDeleteCancelMarketOrders (request) : await this.clobPrivateDeleteCancelAll (request);
         const canceled = this.safeList (response, 'canceled', []);
         const orders: PredictionOrder[] = [];
         for (let i = 0; i < canceled.length; i++) {
             orders.push (this.safePredictionOrder ({ 'id': this.safeString (canceled, i), 'status': 'canceled', 'info': response }));
         }
         return orders as PredictionOrder[];
-    }
-
-    async requestClobCancellations (outcome: Str, params: Dict): Promise<Dict> {
-        if (outcome !== undefined) {
-            // scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
-            const outcomeObj = await this.loadOutcome (outcome);
-            const request: Dict = { 'asset_id': this.safeString (outcomeObj, 'outcomeId') };
-            return await this.clobPrivateDeleteCancelMarketOrders (this.extend (request, params));
-        }
-        // cancel every open order via DELETE /cancel-all (no body, no market data needed)
-        return await this.clobPrivateDeleteCancelAll (params);
     }
 
     /**
@@ -3811,7 +3803,11 @@ export default class polymarket extends Exchange {
      */
     async createOrDeriveApiKey (params: Dict = {}): Promise<Dict> {
         const creds: Dict = await this.requestApiCredentials (params);
-        if (!this.valueIsDefined (creds)) {
+        return this.checkApiCredentials (creds);
+    }
+
+    checkApiCredentials (creds: NullableDict = undefined): Dict {
+        if (creds === undefined) {
             throw new ExchangeError (this.id + ' createOrDeriveApiKey() returned no credentials');
         }
         return creds;

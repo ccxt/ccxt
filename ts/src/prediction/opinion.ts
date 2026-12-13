@@ -1223,7 +1223,7 @@ export default class opinion extends Exchange {
      */
     override async fetchOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiKey ();
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const request: Dict = {};
         if (outcome !== undefined) {
             const info = this.safeDict (outcomeObj, 'info', {});
@@ -1233,13 +1233,6 @@ export default class opinion extends Exchange {
         const result = this.safeDict (response, 'result', {});
         const orders = this.safeList (result, 'list', []);
         return this.parsePredictionOrders (orders, outcomeObj, since, limit);
-    }
-
-    async loadOptionalOutcome (outcome: Str): Promise<Market> {
-        if (outcome !== undefined) {
-            return await this.loadOutcome (outcome);
-        }
-        return undefined;
     }
 
     /**
@@ -1254,7 +1247,7 @@ export default class opinion extends Exchange {
      */
     async fetchOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadApiKey ();
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const response = await this.opinionPrivateGetOrderOrderId (this.extend ({ 'orderId': id }, params));
         const result = this.safeDict (response, 'result', {});
         const orderData = this.safeDict (result, 'orderData', {});
@@ -1311,7 +1304,7 @@ export default class opinion extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a walletAddress');
         }
         await this.loadApiKey ();
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const request: Dict = { 'walletAddress': this.walletAddress };
         if (outcome !== undefined) {
             const info = this.safeDict (outcomeObj, 'info', {});

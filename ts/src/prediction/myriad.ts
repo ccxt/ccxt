@@ -1446,7 +1446,7 @@ export default class myriad extends Exchange {
         const request: Dict = {
             'address': trader,
         };
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         let outcomeSymbol: Str = undefined;
         let rowOutcomeId: Str = undefined;
         if (outcome !== undefined) {
@@ -1512,13 +1512,6 @@ export default class myriad extends Exchange {
         }
         const sorted = this.sortBy (result, 'timestamp', true);
         return this.filterByOutcomeSinceLimit (sorted, outcomeSymbol, since, limit) as PredictionOrder[];
-    }
-
-    async loadOptionalOutcome (outcome: Str): Promise<Market> {
-        if (outcome !== undefined) {
-            return await this.loadOutcome (outcome);
-        }
-        return undefined;
     }
 
     /**

@@ -627,7 +627,7 @@ export default class mexc extends mexcRest {
                 'symbol': market['id'],
                 'interval': timeframeId,
             };
-            const ohlcv: ArrayCacheByTimestamp = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            const ohlcv = await this.watchSwapPublic (channel, messageHash, requestParams, params);
             this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
             if (this.newUpdates) {
                 limitResolved = ohlcv.getLimit (symbolValue, limit);
@@ -1050,7 +1050,7 @@ export default class mexc extends mexcRest {
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            const trades: ArrayCache = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            const trades = await this.watchSwapPublic (channel, messageHash, requestParams, params);
             this.requireValue (trades, 'watchTrades() trades is required');
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolValue, limit);

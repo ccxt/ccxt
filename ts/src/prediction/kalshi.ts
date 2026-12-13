@@ -2120,7 +2120,7 @@ export default class kalshi extends Exchange {
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     override async cancelOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
-        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
         const response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId (this.extend ({ 'order_id': id }, params));
@@ -2134,13 +2134,6 @@ export default class kalshi extends Exchange {
             order['status'] = 'canceled';
         }
         return order;
-    }
-
-    async loadOptionalOutcome (outcome: Str): Promise<Market> {
-        if (outcome !== undefined) {
-            return await this.loadOutcome (outcome);
-        }
-        return undefined;
     }
 
     /**

@@ -946,7 +946,7 @@ export default class kucoin extends kucoinRest {
             }
             const marketId = this.safeString (market, 'id', '');
             const topic = channelName + marketId + '_' + period;
-            const ohlcv: ArrayCacheByTimestamp = await this.subscribe (url, messageHash, topic, paramsUta);
+            const ohlcv = await this.subscribe (url, messageHash, topic, paramsUta);
             if (this.newUpdates) {
                 limitResolved = ohlcv.getLimit (symbolValue, limit);
             }
@@ -2026,7 +2026,7 @@ export default class kucoin extends kucoinRest {
             if (symbolResolved === undefined) {
                 channel += 'All';
             }
-            const orders: ArrayCacheBySymbolById = await this.subscribePrivateUta ([ messageHash ], messageHash, channel, symbolResolved, paramsExtended);
+            const orders = await this.subscribePrivateUta ([ messageHash ], messageHash, channel, symbolResolved, paramsExtended);
             if (this.newUpdates) {
                 limitResolved = orders.getLimit (symbolResolved, limit);
             }
@@ -2051,7 +2051,7 @@ export default class kucoin extends kucoinRest {
             const request: Dict = {
                 'privateChannel': true,
             };
-            const orders: ArrayCacheBySymbolById = await this.subscribe (url, messageHash, topic, this.extend (request, paramsMarketType));
+            const orders = await this.subscribe (url, messageHash, topic, this.extend (request, paramsMarketType));
             if (this.newUpdates) {
                 limitResolved = orders.getLimit (symbolResolved, limit);
             }
@@ -2457,7 +2457,7 @@ export default class kucoin extends kucoinRest {
             });
             messageHash = 'uta:' + messageHash;
             const channel = 'execution.lite';
-            const trades: ArrayCacheBySymbolById = await this.subscribePrivateUta ([ messageHash ], channel, channel, undefined, paramsExtended);
+            const trades = await this.subscribePrivateUta ([ messageHash ], channel, channel, undefined, paramsExtended);
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolResolved, limit);
             }
@@ -2480,7 +2480,7 @@ export default class kucoin extends kucoinRest {
                 const suffix = this.getMyTradesMessageHashSuffix (topic);
                 messageHash += suffix;
             }
-            const trades: ArrayCacheBySymbolById = await this.subscribe (url, messageHash, topic, this.extend (request, paramsTopic));
+            const trades = await this.subscribe (url, messageHash, topic, this.extend (request, paramsTopic));
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolResolved, limit);
             }
@@ -2933,11 +2933,13 @@ export default class kucoin extends kucoinRest {
         }
         const url = await this.negotiate (true);
         const market = this.market (symbol);
-        const topic = '/contract/position:' + this.safeString (market, 'id', '');
+        const marketId = this.safeString (market, 'id', '');
+        const topic = '/contract/position:' + marketId;
         const request: Dict = {
             'privateChannel': true,
         };
-        const messageHash = 'position:' + this.safeString (market, 'symbol', '');
+        const symbolValue = this.safeString (market, 'symbol', '');
+        const messageHash = 'position:' + symbolValue;
         const client = this.client (url);
         this.setPositionCache (client, symbol);
         const fetchPositionSnapshot: Bool = this.handleOption ('watchPosition', 'fetchPositionSnapshot', true);

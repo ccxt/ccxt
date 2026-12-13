@@ -559,11 +559,11 @@ export default class bithumb extends bithumbRest {
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'trade:' + symbolValue;
+        let limitResolved: Int = limit;
         if (isGenerationTwo) {
             const marketIdRequest = this.getGen2MarketId (market);
             const frames: Dict[] = this.gen2Subscription ('trade', [ marketIdRequest ], paramsGeneration);
             const trades: ArrayCache = await this.watch (url, messageHash, frames, messageHash);
-            let limitResolved = limit;
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolValue, limit);
             }
@@ -574,7 +574,6 @@ export default class bithumb extends bithumbRest {
                 'symbols': [ this.safeString (market, 'base', '') + '_' + this.safeString (market, 'quote', '') ],
             };
             const trades: ArrayCache = await this.watch (url, messageHash, this.extend (request, paramsGeneration), messageHash);
-            let limitResolved = limit;
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolValue, limit);
             }
