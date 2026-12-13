@@ -1675,12 +1675,12 @@ export class BaseExchange {
         }
     }
 
-    remove0xPrefix (hexData: any): string {
-        const hex: string = hexData;
-        if (hex.slice (0, 2) === '0x') {
-            return hex.slice (2);
+    remove0xPrefix (value: any): string {
+        const hexData: string = value;
+        if (hexData.slice (0, 2) === '0x') {
+            return hexData.slice (2);
         }
-        return hex;
+        return hexData;
     }
 
     mapToSafeMap (dict: any) {
@@ -2057,12 +2057,11 @@ export class BaseExchange {
         return value !== undefined && value !== null;
     }
 
-    arraySlice (array: any, first: number, second: Int = undefined): any {
-        const items: List | Uint8Array = array;
+    arraySlice (array: List | Uint8Array | string | Dict, first: number, second: Int = undefined): any {
         if (second === undefined) {
-            return items.slice (first);
+            return array.slice (first);
         }
-        return items.slice (first, second);
+        return array.slice (first, second);
     }
 
     getProperty (obj: any, property: any, defaultValue: any = undefined) {
@@ -4208,14 +4207,8 @@ export class BaseExchange {
         return (remainder === '0') || (remainder === '-0');
     }
 
-    isEmptyString (value: any): boolean {
-        if (!this.valueIsDefined (value)) {
-            return true;
-        }
-        if (typeof value === 'string') {
-            return value === '';
-        }
-        return false;
+    isEmptyString (value: unknown): boolean {
+        return !this.valueIsDefined (value) || value === '';
     }
 
     safeNumberOmitZero (obj: any, key: NullableIndexType, defaultValue: Num = undefined): Num {
@@ -5168,14 +5161,14 @@ export class BaseExchange {
         }
         trades = numericTrades;
         let timeInForce = this.safeString (orderDict, 'timeInForce');
-        let postOnly = this.safeBool (orderDict, 'postOnly');
+        let postOnly: Bool = this.safeBool (orderDict, 'postOnly');
         // timeInForceHandling
         if (timeInForce === undefined) {
             if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
-            if (postOnly === true) {
+            if (postOnly) {
                 timeInForce = 'PO';
             }
         } else if (postOnly === undefined) {
@@ -9014,7 +9007,7 @@ export class BaseExchange {
         const maxEntriesPerRequestValue: Int = this.requireValue (maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required');
         const step = time * this.parseToInt (maxEntriesPerRequestValue);
         const until = this.safeInteger2 (paramsOmitted, 'until', 'till'); // do not omit it here
-        let currentSince: number = current - (maxCallsLimit * step) - 1;
+        let currentSince: Int = current - (maxCallsLimit * step) - 1;
         if (since !== undefined) {
             if (until !== undefined) {
                 // the recent-window floor below would jump past a fully-historical [ since, until ]
