@@ -872,17 +872,18 @@ export default class btcbox extends Exchange {
         if (text === undefined) {
             return response;
         }
-        if (!this.isJsonEncodedObject (text)) {
-            throw new ExchangeError (this.id + ' ' + text);
-        }
         return JSON.parse (text);
     }
 
     getResponseText (response: Dict | List | string): Str {
-        // sometimes the exchange returns whitespace prepended to json
-        if (typeof response === 'string') {
-            return this.strip (response);
+        if (typeof response !== 'string') {
+            return undefined;
         }
-        return undefined;
+        // sometimes the exchange returns whitespace prepended to json
+        const strippedResponse = this.strip (response);
+        if (!this.isJsonEncodedObject (strippedResponse)) {
+            throw new ExchangeError (this.id + ' ' + strippedResponse);
+        }
+        return strippedResponse;
     }
 }

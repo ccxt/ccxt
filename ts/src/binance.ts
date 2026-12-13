@@ -4827,9 +4827,11 @@ export default class binance extends Exchange {
             }
         }
         if (type === 'option') {
-            return this.parseBookTickers (await this.eapiPublicGetTicker (paramsSubType), symbolsNormalized);
+            const optionRows = this.getBookTickerRows (await this.eapiPublicGetTicker (paramsSubType));
+            return this.parseTickers (optionRows, symbolsNormalized);
         } else if (this.isLinear (type, subType)) {
-            return this.parseBookTickers (await this.fapiPublicGetTickerBookTicker (this.extend (request, paramsSubType)), symbolsNormalized);
+            const linearRows = this.getBookTickerRows (await this.fapiPublicGetTickerBookTicker (this.extend (request, paramsSubType)));
+            return this.parseTickers (linearRows, symbolsNormalized);
         }
         const inverse = this.isInverse (type, subType);
         if (!inverse && (type !== 'spot')) {
@@ -4846,11 +4848,14 @@ export default class binance extends Exchange {
         return this.parseTickers ([ response ], symbolsNormalized);
     }
 
-    parseBookTickers (response: Dict | List, symbols: Strings): Tickers {
+    getBookTickerRows (response: Dict | List): List {
+        let rows: List = [];
         if (Array.isArray (response)) {
-            return this.parseTickers (response, symbols);
+            rows = response;
+        } else {
+            rows.push (response);
         }
-        return this.parseTickers ([ response ], symbols);
+        return rows;
     }
 
     /**
@@ -10811,14 +10816,9 @@ export default class binance extends Exchange {
             }
             return this.parseTradingFeeResponse (await this.dapiPrivateGetCommissionRate (query), market);
         }
-        const fees: NullableDict | List = await this.sapiGetAssetTradeFee (query);
-        if (fees === undefined) {
-            throw new NullResponse (this.id + ' parseTradingFee() returned empty response');
-        }
-        if (this.isDictionary (fees)) {
-            return this.parseTradingFee (this.extend ({}, fees), market);
-        }
-        return this.parseTradingFee (this.extend ({}, this.safeDict (fees, 0, {})), market);
+        // sapiGetAssetTradeFee is declared as a dictionary, but spot returns an array even for one symbol.
+        // Keep the decoded body intact until the parser can handle both shapes.
+        return this.parseTradingFeeResponse (await this.request ('asset/tradeFee', [ 'sapi' ], 'GET', query, { 'cost': 0.1 }), market);
     }
 
     parseTradingFeeResponse (response: NullableDict | List, market: Market): TradingFeeInterface {
@@ -14580,15 +14580,13 @@ export default class binance extends Exchange {
             } else {
                 rows = this.safeList (response, 'rows', []);
             }
-        } else if (subType === 'linear') {
-            const response: Dict | List = isPortfolioMargin ? await this.papiGetUmForceOrders (query) : await this.fapiPrivateGetForceOrders (query);
-            if (Array.isArray (response)) {
-                rows = response;
-            } else {
-                rows = this.safeList (response, 'rows', []);
-            }
-        } else if (subType === 'inverse') {
-            const response: Dict | List = isPortfolioMargin ? await this.papiGetCmForceOrders (query) : await this.dapiPrivateGetForceOrders (query);
+        } else if ((subType === 'linear') || (subType === 'inverse')) {
+            // The four contract forceOrders wrappers are declared as dictionaries. Read the raw
+            // response so a bare list reaches the parser without a dictionary conversion.
+            const api = (subType === 'linear') ? 'fapiPrivate' : 'dapiPrivate';
+            const path = (subType === 'linear') ? 'um/forceOrders' : 'cm/forceOrders';
+            const config: Dict = { 'cost': 20, 'noSymbol': 50 };
+            const response: Dict | List = isPortfolioMargin ? await this.request (path, [ 'papi' ], 'GET', query, config) : await this.request ('forceOrders', [ api ], 'GET', query, config);
             if (Array.isArray (response)) {
                 rows = response;
             } else {
