@@ -1944,7 +1944,7 @@ export default class whitebit extends Exchange {
                     endTime = rangeEnd;
                 }
             }
-            if ((endTime !== undefined) && ((endTime + duration) < this.seconds ())) {
+            if ((endTime !== undefined) && (this.parseToInt (this.sum (endTime, duration)) < this.seconds ())) {
                 request['end'] = endTime;
             }
         }
