@@ -884,6 +884,7 @@ export class CSharpPrinter implements IRPrinter {
     private presenceReads = new WeakSet<IRExpr>();
     private readonly nullPayloads = new WeakSet<IRExpr>();
     private readonly literalConsumers = new WeakMap<IRExpr, IRExpr | IRStmt>();
+    private readonly cachedHandles = new Map<string, string>();
     private paginatedCursorMethods = new Set<string>(); // own methods passed to fetchPaginatedCallCursor
 
     printModule(mod: IRModule, opts?: IRPrintOptions): string {
@@ -1639,6 +1640,7 @@ export class CSharpPrinter implements IRPrinter {
 
     private inferBodyReturns(cls: IRClass): void {
         this.returnLocalTypes.clear();
+        this.cachedHandles.clear();
         // A runtime handle has both a concrete factory and an asynchronous
         // loader in the C# base. The TS declarations can erase both to any.
         const contracts = new Set(this.getBaseReturns().values());
@@ -1711,6 +1713,8 @@ export class CSharpPrinter implements IRPrinter {
                             && s.expr.args.some(a => a.kind === 'dictLit' && a.entries.some(e => e.key.kind === 'strLit' && e.key.value === key.value
                                 && e.value.kind === 'varRef' && e.value.name === v.name)))) {
                         locals.set(init, types[0]);
+                        const previous = this.cachedHandles.get(key.value);
+                        this.cachedHandles.set(key.value, previous && previous !== types[0] ? 'object' : types[0]);
                         return types[0];
                     }
                     if (init && init.kind !== 'nullLit') types.push(this.inferExprCsType(init));
@@ -2223,6 +2227,12 @@ export class CSharpPrinter implements IRPrinter {
             }
             if (stmt.isConst && stmt.init.kind === 'arrGet' && this.inferExprCsType(stmt.init.target) === 'List<Int64>') declType = 'Int64';
             if (declType === 'object' && initCsType === 'object') {
+                const read = this.projectedLocalRead(stmt.name, stmt.init);
+                if (read) {
+                    this.defineVar(csName, read.type);
+                    lines.push(`${ind}${read.type} ${csName} = ${read.code};`);
+                    return;
+                }
                 declType = this.erasedLocalType(stmt.name, stmt.init) ?? declType;
                 if (declType === 'presence') {
                     this.defineVar(csName, 'bool');
@@ -5407,6 +5417,73 @@ export class CSharpPrinter implements IRPrinter {
         if (hints.size === 1) return hints.values().next().value;
         if (hints.size === 0 && (this.isWs || this.isPrediction) && name === 'url') return 'string';
         return undefined;
+    }
+
+    // Narrow the producer, not an arbitrary boxed value. Null checks do not
+    // constrain the payload, and a conflicting write or use vetoes the read.
+    private projectedLocalRead(name: string, init: IRExpr): { type: string; code: string } | undefined {
+        const flow = this.localFlow(name);
+        if (!flow || flow.writes.length || flow.slots.length) return;
+        const uses = this.valueReads(flow);
+        if (!uses.length) return;
+        const dict = 'IDictionary<string, object>';
+        const list = 'List<object>';
+        if (init.kind === 'dictGet') {
+            if (uses.every(({ parent }) => parent.kind === 'staticCall' && parent.className === 'Precise' && parent.method.startsWith('string'))) {
+                return { type: 'string?', code: `this.safeString(${this.printExpr(init.target)}, ${this.printExpr(init.key)})` };
+            }
+            // Only a live order book has IOrderBookSide objects; a REST book
+            // contains ordinary list rows under the same two keys.
+            if (init.target.kind === 'varRef' && init.key.kind === 'strLit' && ['asks', 'bids'].includes(init.key.value)) {
+                const book = this.localFlow(init.target.name);
+                const table = book?.init?.kind === 'methodCall' && book.init.method === 'safeDict' ? book.init.args[0] : undefined;
+                if (book && !book.writes.length && !book.slots.length && table?.kind === 'propGet' && table.target.kind === 'thisRef' && table.prop === 'orderbooks') {
+                    const type = 'ccxt.pro.IOrderBookSide';
+                    return { type, code: `this.safeValue<${type}>(${this.printExpr(init.target)}, ${this.printExpr(init.key)})` };
+                }
+            }
+        }
+        if (init.kind === 'arrGet' && init.target.kind === 'varRef' && init.index.kind === 'intLit') {
+            const batch = this.localFlow(init.target.name);
+            if (batch?.init?.kind === 'awaitExpr' && batch.init.expr.kind === 'promiseAll' && !batch.writes.length && !batch.slots.length
+                && uses.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === ref
+                    && parent.args.length === 1 && isDictCsType(this.inferExprCsType(parent)) && /Dict$/.test(parent.method))) {
+                return { type: dict, code: `this.safeDict(${this.printExpr(init.target)}, ${this.printExpr(init.index)})` };
+            }
+        }
+        if (init.kind !== 'methodCall' || init.receiver.kind !== 'thisRef') return;
+        const [source, key] = init.args;
+        if (init.method === 'safeValue2' && init.args.length === 3 && uses.every(({ ref, parent }) => parent.kind === 'methodCall'
+            && parent.receiver.kind === 'thisRef' && /^(?:price|amount|cost|fee)ToPrecision$/.test(parent.method) && parent.args[1] === ref)) {
+            return { type: 'string?', code: this.printExpr({ ...init, method: 'safeString2' }) };
+        }
+        if (init.method === 'sum' && init.args.length === 2 && source.kind === 'intLit' && key.kind === 'dictGet'
+            && uses.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+                && parent.method === 'intToBase16' && parent.args[0] === ref)) {
+            const integer = `this.safeInteger(${this.printExpr(key.target)}, ${this.printExpr(key.key)})`;
+            return { type: 'Int64', code: `this.sum(${this.printExpr(source, 'Int64')}, ${integer})` };
+        }
+        if (init.method !== 'safeValue' || init.args.length !== 2) return;
+        const handle = key.kind === 'strLit' && this.cachedHandles.get(key.value);
+        if (handle && handle !== 'object' && uses.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && parent.args[0] === ref && this.getBaseReturns().has(parent.method))) {
+            return { type: handle, code: `this.safeValue<${handle}>(${this.printExpr(source)}, ${this.printExpr(key)})` };
+        }
+        if (uses.every(({ parent, ref }) => (parent.kind === 'assign' && parent.value === ref && isDictCsType(this.inferExprCsType(parent.target)))
+            || (parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === ref && parent.args[1]?.kind === 'strLit'
+                && /^safe(?:List|String|Dict|Number|Integer|Bool)$/.test(parent.method) && !this.selfFallback(parent, ref)))) {
+            return { type: dict, code: this.printExpr({ ...init, method: 'safeDict' }) };
+        }
+        if (uses.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && ((parent.method === 'inArray' && parent.args[1] === ref)
+                || this.classMethodSignatures.get(parent.method)?.paramTypes[parent.args.indexOf(ref)] === 'IList<object>'))) {
+            return { type: list, code: this.printExpr({ ...init, method: 'safeList' }) };
+        }
+        if (uses.some(({ ref, parent }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
+            && parent.method === 'numberToString' && parent.args[0] === ref)
+            && uses.every(({ parent }) => parent.kind === 'dictLit' || (parent.kind === 'methodCall' && parent.method === 'numberToString'))) {
+            return { type: 'double?', code: this.printExpr({ ...init, method: 'safeNumber' }) };
+        }
     }
 
     private erasedLocalType(name: string, init: IRExpr): string | undefined {
