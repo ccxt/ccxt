@@ -2933,7 +2933,7 @@ export default class predictfun extends Exchange {
         if (marketId === undefined) {
             throw new ArgumentsRequired (this.id + ' watchOrderBook() could not resolve the market id of ' + outcome);
         }
-        const outcomeHandle = this.safeOutcomeSymbol (undefined, outcomeObj);
+        const outcomeHandle = this.safeString (outcomeObj, 'outcome', '');
         // the venue publishes one book per market, quoted on the yes side, and the no side is its
         // complement - so a single subscription serves both outcomes and each waits on its own hash
         const topic = 'predictOrderbook/' + marketId;
@@ -3007,7 +3007,7 @@ export default class predictfun extends Exchange {
             'messageHashes': messageHashes,
             'subscribeHash': topic,
         };
-        const outcomeHandle = this.safeOutcomeSymbol (undefined, outcomeObj);
+        const outcomeHandle = this.safeString (outcomeObj, 'outcome', '');
         const messageHash = 'unsubscribe::orderbook::' + outcomeHandle;
         const url = this.socketUrl ();
         return await this.watch (url, messageHash, this.extend (request, params), messageHash, subscription);

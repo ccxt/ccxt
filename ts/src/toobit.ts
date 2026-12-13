@@ -1048,7 +1048,7 @@ export default class toobit extends Exchange {
         let symbol = base + '/' + quote;
         const isContract = (this.safeString (market, 'contractMultiplier') !== undefined);
         const inverse = this.safeBool2 (market, 'isInverse', 'inverse');
-        if (isContract) {
+        if (isContract && (settle !== undefined)) {
             symbol = base + '/' + quote + ':' + settle;
         }
         const marketType = isContract ? 'swap' : 'spot';

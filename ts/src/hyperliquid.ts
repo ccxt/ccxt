@@ -629,7 +629,7 @@ export default class hyperliquid extends Exchange {
             // python transpiler collapses every for-loop bound to an exclusive
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
-            const maxIteration = this.sum (maxLimit, 1);
+            const maxIteration = maxLimit + 1;
             for (let i = 1; i < maxIteration; i++) {
                 if (i >= fetchDexesLength) {
                     break;
@@ -935,6 +935,9 @@ export default class hyperliquid extends Exchange {
             const mappedQuoteId = this.safeString (spotCurrencyMapping, quoteId, quoteId);
             const mappedBase = this.safeCurrencyCode (mappedBaseName);
             const mappedQuote = this.safeCurrencyCode (mappedQuoteId);
+            if ((mappedBase === undefined) || (mappedQuote === undefined)) {
+                continue;
+            }
             const mappedSymbol: string = mappedBase + '/' + mappedQuote;
             const innerBaseTokenInfo = this.safeDict (baseTokenInfo, 'spec', baseTokenInfo);
             // const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
@@ -1067,7 +1070,7 @@ export default class hyperliquid extends Exchange {
         const contract = true;
         const swap = true;
         if (contract) {
-            if (swap) {
+            if (swap && (settle !== undefined)) {
                 symbol = symbolBase + ':' + settle;
             }
         }

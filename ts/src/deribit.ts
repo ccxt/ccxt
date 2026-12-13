@@ -1014,7 +1014,9 @@ export default class deribit extends Exchange {
                             }
                         }
                     }
-                    symbol = base + '/' + quote + ':' + settle + symbolSuffix;
+                    if (settle !== undefined) {
+                        symbol = base + '/' + quote + ':' + settle + symbolSuffix;
+                    }
                     inverse = (quote !== settle);
                     linear = (settle === quote);
                 }

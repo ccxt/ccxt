@@ -745,10 +745,10 @@ export default class bigone extends Exchange {
             const marketId = this.safeString (market, 'symbol');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
+            const settle = this.safeCurrencyCode (settleId);
+            if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
                 continue;
             }
-            const settle = this.safeCurrencyCode (settleId);
             const inverse = this.safeBool (market, 'isInverse');
             result.push (this.safeMarketStructure ({
                 'id': marketId,

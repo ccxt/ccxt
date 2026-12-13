@@ -1957,10 +1957,10 @@ export default class kucoin extends Exchange {
             const settleId = this.safeString (market, 'settleCurrency');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
+            const settle = this.safeCurrencyCode (settleId);
+            if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
                 continue;
             }
-            const settle = this.safeCurrencyCode (settleId);
             let symbol = base + '/' + quote + ':' + settle;
             let type = 'swap';
             if (future) {

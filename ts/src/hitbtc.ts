@@ -852,6 +852,9 @@ export default class hitbtc extends Exchange {
                 contractSize = this.parseNumber ('1');
                 settleId = feeCurrencyId;
                 const settleCode = this.safeCurrencyCode (settleId);
+                if (settleCode === undefined) {
+                    continue;
+                }
                 settle = settleCode;
                 linear = (quote === settleCode);
                 inverse = !linear;

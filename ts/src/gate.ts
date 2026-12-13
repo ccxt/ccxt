@@ -1694,10 +1694,10 @@ export default class gate extends Exchange {
         const date = this.safeString (parts, 2);
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
-        if ((base === undefined) || (quote === undefined)) {
+        const settle = this.safeCurrencyCode (settleId);
+        if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
             return undefined;
         }
-        const settle = this.safeCurrencyCode (settleId);
         const expiry = this.safeTimestamp (market, 'expire_time');
         let symbol: string = '';
         let marketType: MarketType = 'swap';

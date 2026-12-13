@@ -4,7 +4,7 @@
 import polymarketRest from '../polymarket.js';
 import { ExchangeError, NotSupported, AuthenticationError } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
-import type { Int, Str, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances, int } from '../base/types.js';
+import type { Int, Str, Bool, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances, int } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 
 //  ---------------------------------------------------------------------------
@@ -874,8 +874,8 @@ export default class polymarket extends polymarketRest {
         const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         this.setPositionsCache (client, symbolsNormalized);
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
-        const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (this.positions === undefined)) {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest
@@ -895,7 +895,7 @@ export default class polymarket extends polymarketRest {
         if (this.positions !== undefined) {
             return;
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {
@@ -936,8 +936,8 @@ export default class polymarket extends polymarketRest {
         const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         this.setBalanceCache (client);
-        const fetchBalanceSnapshot = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
-        const awaitBalanceSnapshot = this.handleOption ('watchBalance', 'awaitBalanceSnapshot', true);
+        const fetchBalanceSnapshot: Bool = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
+        const awaitBalanceSnapshot: Bool = this.handleOption ('watchBalance', 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot === true) && (awaitBalanceSnapshot === true) && !('info' in this.balance)) {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest
@@ -953,7 +953,7 @@ export default class polymarket extends polymarketRest {
         if ('info' in this.balance) {
             return;
         }
-        const fetchBalanceSnapshot = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
+        const fetchBalanceSnapshot: Bool = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
         if (fetchBalanceSnapshot === true) {
             const messageHash = 'fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {

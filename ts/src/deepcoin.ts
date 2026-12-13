@@ -3128,6 +3128,9 @@ export default class deepcoin extends Exchange {
             this.checkRequiredCredentials ();
             const timestamp = this.milliseconds ();
             const dateTime = this.iso8601 (timestamp);
+            if (dateTime === undefined) {
+                throw new ExchangeError (this.id + ' sign() requires a valid timestamp');
+            }
             let payload: string = dateTime + method + '/' + requestPath;
             const privateHeaders: Dict = {
                 'DC-ACCESS-KEY': this.apiKey,

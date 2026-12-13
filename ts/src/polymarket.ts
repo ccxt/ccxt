@@ -529,6 +529,9 @@ export default class polymarket extends Exchange {
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
         const settle = this.safeCurrencyCode (settleId);
+        if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
+            return undefined;
+        }
         const crossAllowed = !(this.safeBool (market, 'isolated_only', false));
         return this.safeMarketStructure ({
             'id': numericId,

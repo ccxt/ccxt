@@ -3334,8 +3334,9 @@ export default class myriad extends Exchange {
         const networkId = this.safeString (info, 'networkId', '');
         const marketId = this.safeString (info, 'marketId', '');
         const sym = this.safeOutcomeSymbol (outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'orderbook:' + networkId + ':' + marketId;
-        const messageHash = 'orderbook::' + sym;
+        const messageHash = 'orderbook::' + symStr;
         const url = this.safeString (this.urls['api'], 'ws');
         // finish the connect handshake first so the client exists and the subscribe follows the connect reply
         await this.connectCentrifugo (url);
@@ -3417,8 +3418,9 @@ export default class myriad extends Exchange {
         const networkId = this.safeString (info, 'networkId', '');
         const marketId = this.safeString (info, 'marketId', '');
         const sym = this.safeOutcomeSymbol (outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'trades:' + networkId + ':' + marketId;
-        const messageHash = 'trades::' + sym;
+        const messageHash = 'trades::' + symStr;
         const trades = await this.subscribeMyriadChannel (messageHash, channel, params);
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true) as PredictionTrade[];
     }
@@ -3580,8 +3582,9 @@ export default class myriad extends Exchange {
         const networkId = this.safeString (info, 'networkId', '');
         const marketId = this.safeString (info, 'marketId', '');
         const sym = this.safeOutcomeSymbol (outcome, outcomeObj);
+        const symStr = (sym !== undefined) ? sym : '';
         const channel = 'prices:' + networkId + ':' + marketId;
-        const messageHash = 'ticker::' + sym;
+        const messageHash = 'ticker::' + symStr;
         return await this.subscribeMyriadChannel (messageHash, channel, params);
     }
 

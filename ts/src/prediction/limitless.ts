@@ -3180,8 +3180,9 @@ export default class limitless extends Exchange {
             }
             this.checkRequiredCredentials ();
             const timestamp = this.iso8601 (this.milliseconds ());
+            const timestampStr = (timestamp !== undefined) ? timestamp : '';
             const newline = "\n"; // eslint-disable-line quotes
-            const payload = timestamp + newline + method + newline + url + newline + bodyString;
+            const payload = timestampStr + newline + method + newline + url + newline + bodyString;
             const signature = this.hmac (this.encode (payload), this.base64ToBinary (this.secret), sha256, 'base64');
             headersValue = this.extend (headersValue, {
                 'lmts-timestamp': timestamp,

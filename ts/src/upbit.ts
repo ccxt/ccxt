@@ -956,7 +956,8 @@ export default class upbit extends Exchange {
             timestamp = this.parse8601 (this.safeString (trade, 'created_at'));
         }
         let side: Str = undefined;
-        const askOrBid = this.safeStringLower2 (trade, 'ask_bid', 'side', '');
+        const tradeSide = this.safeString2 (trade, 'ask_bid', 'side', '');
+        const askOrBid = tradeSide.toLowerCase ();
         if (askOrBid === 'ask') {
             side = 'sell';
         } else if (askOrBid === 'bid') {

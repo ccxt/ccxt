@@ -789,7 +789,9 @@ export default class woo extends Exchange {
             margin = false;
             settleId = this.safeString (parts, 2);
             settle = this.safeCurrencyCode (settleId);
-            symbol = base + '/' + quote + ':' + settle;
+            if (settle !== undefined) {
+                symbol = base + '/' + quote + ':' + settle;
+            }
             contractSize = this.parseNumber ('1');
             linear = true;
             inverse = false;

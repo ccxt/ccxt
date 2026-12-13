@@ -903,8 +903,11 @@ export default class paradex extends Exchange {
         const datetime = this.convertExpireDate (expiryDate);
         const timestamp = this.parse8601 (datetime);
         let active: Bool = undefined;
-        if ((timestamp !== undefined) && (this.sum (timestamp, 86400000) <= this.milliseconds ())) {
-            active = false;
+        if (timestamp !== undefined) {
+            const nextDay = this.parseToInt (this.sum (timestamp, 86400000));
+            if (nextDay <= this.milliseconds ()) {
+                active = false;
+            }
         }
         const strikeInId = strike.replace ('.', '_');
         const idTail: string = '-' + strikeInId + '-' + optionType;
@@ -1141,8 +1144,8 @@ export default class paradex extends Exchange {
         if (since !== undefined) {
             requestUntil['start_at'] = since;
             // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
-            const barWindowEnd = this.sum (this.parseToInt (since), windowLength - 1);
-            const clampedEndAt = this.safeInteger (requestUntil, 'end_at', barWindowEnd) as number;
+            const barWindowEnd = this.parseToInt (this.sum (since, windowLength - 1));
+            const clampedEndAt = this.safeInteger (requestUntil, 'end_at', barWindowEnd);
             if (!hasEnd || (clampedEndAt > barWindowEnd)) {
                 requestUntil['end_at'] = barWindowEnd;
             }
@@ -2034,7 +2037,7 @@ export default class paradex extends Exchange {
         return Precise.stringMul (num, '100000000');
     }
 
-    encodeTimeInForce (timeInForce: Str): Str {
+    encodeTimeInForce (timeInForce: string): Str {
         const timeInForces: Dict = {
             'GTC': 'GTC',
             'IOC': 'IOC',
@@ -4030,8 +4033,8 @@ export default class paradex extends Exchange {
             requestUntil['start_at'] = since;
             // a page holds the newest rows of its range, so a range wider than one page would return the latest
             // rows and skip since, the range is cut to one page of rows from since
-            const pageWindowEnd = this.sum (this.parseToInt (since), pageSize * rowSpacing);
-            const pageEndAt = this.safeInteger (requestUntil, 'end_at', pageWindowEnd) as number;
+            const pageWindowEnd = this.parseToInt (this.sum (since, pageSize * rowSpacing));
+            const pageEndAt = this.safeInteger (requestUntil, 'end_at', pageWindowEnd);
             if ((this.safeInteger (requestUntil, 'end_at') === undefined) || (pageEndAt > pageWindowEnd)) {
                 requestUntil['end_at'] = pageWindowEnd;
             }

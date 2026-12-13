@@ -987,7 +987,9 @@ export default class poloniex extends Exchange {
         const linear = this.safeString (market, 'ctType') === 'LINEAR';
         let symbol = base + '/' + quote;
         if (linear) {
-            symbol = base + '/' + quote + ':' + settle;
+            if (settle !== undefined) {
+                symbol = base + '/' + quote + ':' + settle;
+            }
         } else {
             // actually, exchange does not have any inverse future now
             symbol = base + '/' + quote + ':' + base;

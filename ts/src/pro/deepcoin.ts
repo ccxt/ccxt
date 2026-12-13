@@ -650,8 +650,10 @@ export default class deepcoin extends deepcoinRest {
             const ohlcv = this.parseWsOHLCV (data, market);
             stored.append (ohlcv);
         }
-        const messageHash = 'ohlcv' + '::' + symbol + '::' + timeframe;
-        client.resolve (stored, messageHash);
+        if (timeframe !== undefined) {
+            const messageHash = 'ohlcv' + '::' + symbol + '::' + timeframe;
+            client.resolve (stored, messageHash);
+        }
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {

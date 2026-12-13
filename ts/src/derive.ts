@@ -859,7 +859,7 @@ export default class derive extends Exchange {
             expiry = this.safeTimestamp (optionDetails, 'expiry');
             strike = this.safeNumber (optionDetails, 'strike'); // strikes can be fractional, e.g. XRP-20261225-0_5-P is a 0.5 strike
             optionLetter = this.safeString (optionDetails, 'option_type');
-            if (settle !== undefined) {
+            if ((settle !== undefined) && (expiry !== undefined) && (strike !== undefined) && (optionLetter !== undefined)) {
                 symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + this.numberToString (strike) + '-' + optionLetter;
             }
             if (optionLetter === 'P') {
@@ -4268,7 +4268,7 @@ export default class derive extends Exchange {
     }
 
     handleDeriveSubaccountId (methodName: string, params: Dict): [Int, Dict] {
-        const [ derivesubAccountId, paramsSubaccountId ] = this.handleOptionAndParams (params, methodName, 'subaccount_id');
+        const [ derivesubAccountId, paramsSubaccountId ]: [Int | Str, Dict] = this.handleOptionAndParams (params, methodName, 'subaccount_id');
         if ((derivesubAccountId !== undefined) && (derivesubAccountId !== '')) {
             // the venue rejects a string subaccount_id ("expected i64"), so coerce early
             const subaccountIdInt = this.parseToInt (derivesubAccountId);

@@ -1482,7 +1482,7 @@ export default class paradex extends paradexRest {
         let messageHash = 'orders';
         let channel = 'orders.ALL';
         const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
-        if (symbol !== undefined) {
+        if (symbolResolved !== undefined) {
             const market = this.market (symbol);
             const marketId: string = this.safeString (market, 'id', '');
             channel = 'orders.' + marketId;
@@ -1566,7 +1566,7 @@ export default class paradex extends paradexRest {
         let messageHash = 'myTrades';
         let channel = 'fills.ALL';
         const symbolResolved: Str = (symbol !== undefined) ? this.symbol (symbol) : symbol;
-        if (symbol !== undefined) {
+        if (symbolResolved !== undefined) {
             const market = this.market (symbol);
             const marketId: string = this.safeString (market, 'id', '');
             channel = 'fills.' + marketId;
@@ -2054,7 +2054,8 @@ export default class paradex extends paradexRest {
         const blockLength = this.parseToInt (this.sbeReadUint (frameHex, 0, 2));
         const templateId = this.parseToInt (this.sbeReadUint (frameHex, 2, 2));
         const schemaId = this.parseToInt (this.sbeReadUint (frameHex, 4, 2));
-        if ((schemaId !== 1) || (frameLength < this.sum (blockLength, 8))) {
+        const minimumFrameLength = blockLength + 8;
+        if ((schemaId !== 1) || (frameLength < minimumFrameLength)) {
             return {};
         }
         let channel: Str = undefined;

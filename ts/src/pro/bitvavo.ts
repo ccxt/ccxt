@@ -832,6 +832,9 @@ export default class bitvavo extends bitvavoRest {
         // multi-symbol watches share one subscription object without a marketId,
         // in that case the buffered delta message identifies the market
         const marketId = this.safeString2 (subscription, 'marketId', 'market', this.safeString (message, 'market'));
+        if (marketId === undefined) {
+            return undefined;
+        }
         const snapshotSymbol = this.safeSymbol (marketId, undefined, '-');
         if (!(snapshotSymbol in this.orderbooks)) {
             // this snapshot fetch was scheduled before an unsubscribe removed the

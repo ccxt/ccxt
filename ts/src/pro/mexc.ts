@@ -716,7 +716,6 @@ export default class mexc extends mexcRest {
             parsed = this.parseWsOHLCV (rawOhlcv, market);
         }
         const symbol = this.safeString (market, 'symbol', '');
-        const messageHash = 'candles:' + symbol + ':' + timeframe;
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
         if (stored === undefined) {
@@ -727,7 +726,10 @@ export default class mexc extends mexcRest {
             }
         }
         stored.append (parsed);
-        client.resolve (stored, messageHash);
+        if (timeframe !== undefined) {
+            const messageHash = 'candles:' + symbol + ':' + timeframe;
+            client.resolve (stored, messageHash);
+        }
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {

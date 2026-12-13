@@ -1204,7 +1204,7 @@ export default class binance extends binanceRest {
                                 client.resolve (orderbook, messageHash);
                             }
                         } else {
-                            const checksum = this.handleOption ('watchOrderBook', 'checksum', true);
+                            const checksum: Bool = this.handleOption ('watchOrderBook', 'checksum', true);
                             if (checksum === true) {
                                 // todo: client.reject from handleOrderBookMessage properly
                                 throw new ChecksumError (this.id + ' ' + this.orderbookChecksumMessage (symbol));
@@ -1224,7 +1224,7 @@ export default class binance extends binanceRest {
                                 client.resolve (orderbook, messageHash);
                             }
                         } else {
-                            const checksum = this.handleOption ('watchOrderBook', 'checksum', true);
+                            const checksum: Bool = this.handleOption ('watchOrderBook', 'checksum', true);
                             if (checksum === true) {
                                 // todo: client.reject from handleOrderBookMessage properly
                                 throw new ChecksumError (this.id + ' ' + this.orderbookChecksumMessage (symbol));
@@ -2035,7 +2035,6 @@ export default class binance extends binanceRest {
             this.safeFloat (kline, 'c'),
             this.safeFloat (kline, volumeKey),
         ];
-        const messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe;
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), unifiedTimeframe);
         if (stored === undefined) {
@@ -2046,8 +2045,11 @@ export default class binance extends binanceRest {
             }
         }
         stored.append (parsed);
-        const resolveData = [ symbol, unifiedTimeframe, stored ];
-        client.resolve (resolveData, messageHash);
+        if (unifiedTimeframe !== undefined) {
+            const messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe;
+            const resolveData = [ symbol, unifiedTimeframe, stored ];
+            client.resolve (resolveData, messageHash);
+        }
     }
 
     /**
@@ -5275,8 +5277,8 @@ export default class binance extends binanceRest {
         const client = this.client (url);
         this.setBalanceCache (client, type, isPortfolioMargin);
         this.setPositionsCache (client, type, symbolsNormalized, isPortfolioMargin);
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
-        const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
+        const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         const cache = this.safeValue (this.positionsByType, type);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future (type + ':fetchPositionsSnapshot');
@@ -5293,7 +5295,7 @@ export default class binance extends binanceRest {
         if (type === 'spot') {
             return;
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (type in this.positionsByType) {
             // a fresh client has no snapshot future yet, which means the
             // connection was re-established after a disconnect: positions

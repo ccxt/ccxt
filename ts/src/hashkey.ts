@@ -2342,7 +2342,7 @@ export default class hashkey extends Exchange {
             label = 'sub';
         }
         const accountType = this.parseAccountType (this.safeString (account, 'accountType'));
-        const type = label + ' ' + accountType;
+        const type = (accountType !== undefined) ? (label + ' ' + accountType) : label;
         return {
             'id': this.safeString (account, 'accountId'),
             'type': type,
@@ -4582,12 +4582,12 @@ export default class hashkey extends Exchange {
             if ((method === 'POST') && ((path === 'api/v1/spot/batchOrders') || (path === 'api/v1/futures/batchOrders'))) {
                 headersSigned['Content-Type'] = 'application/json';
                 bodySigned = this.json (this.safeList (params, 'orders'));
-                signature = this.hmac (this.encode (this.customUrlencode (additionalParams) as string), this.encode (this.secret), sha256);
+                signature = this.hmac (this.encode (this.customUrlencode (additionalParams)), this.encode (this.secret), sha256);
                 query = this.customUrlencode (this.extend (additionalParams, { 'signature': signature }));
                 url = apiUrl + '/' + path + '?' + query;
             } else {
                 const totalParams = this.extend (additionalParams, params);
-                signature = this.hmac (this.encode (this.customUrlencode (totalParams) as string), this.encode (this.secret), sha256);
+                signature = this.hmac (this.encode (this.customUrlencode (totalParams)), this.encode (this.secret), sha256);
                 totalParams['signature'] = signature;
                 query = this.customUrlencode (totalParams);
                 if (method === 'GET') {
@@ -4609,7 +4609,7 @@ export default class hashkey extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    customUrlencode (params: Dict = {}): Str {
+    customUrlencode (params: Dict = {}): string {
         let result = this.urlencode (params);
         result = result.replace ('%2C', ',');
         return result;

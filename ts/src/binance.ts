@@ -3832,15 +3832,17 @@ export default class binance extends Exchange {
         let symbol: string = base + '/' + quote;
         let strike: Str = undefined;
         if (contract) {
-            if (swap) {
+            if (swap && (settle !== undefined)) {
                 symbol = base + '/' + quote + ':' + settle;
-            } else if (future) {
+            } else if (future && (settle !== undefined)) {
                 symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
             } else if (option) {
                 const strikeString: string = this.numberToString (this.parseToNumeric (this.safeString (market, 'strikePrice')));
                 const optionType: string = this.safeString (optionParts, 3, '');
-                strike = this.numberToString (this.parseToNumeric (this.safeString (market, 'strikePrice')));
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + strikeString + '-' + optionType;
+                strike = strikeString;
+                if (settle !== undefined) {
+                    symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + strikeString + '-' + optionType;
+                }
             }
             contractSize = this.safeNumber2 (market, 'contractSize', 'unit', this.parseNumber ('1'));
             linear = settle === quote;
@@ -5904,7 +5906,7 @@ export default class binance extends Exchange {
         let triggerPriceIsRequired = false;
         let quantityIsRequired = false;
         if (uppercaseType === 'MARKET') {
-            const quoteOrderQty = this.handleOption ('createOrder', 'quoteOrderQty', true);
+            const quoteOrderQty: Bool = this.handleOption ('createOrder', 'quoteOrderQty', true);
             if (quoteOrderQty === true) {
                 const quoteOrderQtyNew = this.safeString2 (params, 'quoteOrderQty', 'cost');
                 const precision = this.safeValue (market['precision'], 'price');
@@ -7681,7 +7683,7 @@ export default class binance extends Exchange {
         // unified stp
         const [ selfTradePrevention, paramsStp ] = this.handleOptionStringAndParams (paramsPapi, 'createOrder', 'selfTradePrevention');
         if (selfTradePrevention !== undefined) {
-            const warnOnStpForInverse = this.handleOption ('createOrder', 'warnOnSTPForInverse');
+            const warnOnStpForInverse: Bool = this.handleOption ('createOrder', 'warnOnSTPForInverse');
             if ((this.safeBool (market, 'inverse', false)) && (warnOnStpForInverse === true)) {
                 throw new NotSupported (this.id + ' createOrder() selfTradePrevention is not supported for inverse markets. selfTradePrevention for inverse markets is taken from linear market. To disable this warning set the .options["createOrder"]["warnOnSTPForInverse"] to false.');
             }
@@ -9571,12 +9573,15 @@ export default class binance extends Exchange {
         const tradedCurrency = this.safeCurrencyCode (currencyId);
         const bnb = this.currency ('BNB');
         const earnedCurrency = bnb['code'];
-        const applicantSymbol = earnedCurrency + '/' + tradedCurrency;
+        let symbol: Str = undefined;
         let tradedCurrencyIsQuote = false;
-        if ((this.markets !== undefined) && (earnedCurrency !== undefined) && (tradedCurrency !== undefined)) {
+        if ((earnedCurrency !== undefined) && (tradedCurrency !== undefined)) {
             const knownSymbol = earnedCurrency + '/' + tradedCurrency;
-            if (knownSymbol in this.markets) {
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
                 tradedCurrencyIsQuote = true;
+                symbol = knownSymbol;
+            } else {
+                symbol = tradedCurrency + '/' + earnedCurrency;
             }
         }
         const feeCostString = this.safeString (trade, 'serviceChargeAmount');
@@ -9584,17 +9589,14 @@ export default class binance extends Exchange {
             'currency': earnedCurrency,
             'cost': this.parseNumber (feeCostString),
         };
-        let symbol: Str = undefined;
         let amountString: Str = undefined;
         let costString: Str = undefined;
         let side: Str = undefined;
         if (tradedCurrencyIsQuote) {
-            symbol = applicantSymbol;
             amountString = this.safeString (trade, 'transferedAmount');
             costString = this.safeString (trade, 'amount');
             side = 'buy';
         } else {
-            symbol = tradedCurrency + '/' + earnedCurrency;
             amountString = this.safeString (trade, 'amount');
             costString = this.safeString (trade, 'transferedAmount');
             side = 'sell';
@@ -11632,7 +11634,7 @@ export default class binance extends Exchange {
             const rounderString = rounder.toString ();
             const liquidationPriceRoundedString = Precise.stringAdd (rounderString, liquidationPriceStringRaw);
             let truncatedLiquidationPrice = Precise.stringDiv (liquidationPriceRoundedString, '1', pricePrecision);
-            if (truncatedLiquidationPrice !== undefined && this.safeValue (truncatedLiquidationPrice, 0) === '-') {
+            if (truncatedLiquidationPrice !== undefined && truncatedLiquidationPrice.startsWith ('-')) {
                 // user cannot be liquidated
                 // since he has more collateral than the size of the position
                 truncatedLiquidationPrice = undefined;
@@ -12775,7 +12777,7 @@ export default class binance extends Exchange {
             // POST https://fapi.binance.com/fapi/v1/marginType 400 Bad Request
             // binanceusdm
             if (e instanceof MarginModeAlreadySet) {
-                const throwMarginModeAlreadySet = this.handleOption ('setMarginMode', 'throwMarginModeAlreadySet', false);
+                const throwMarginModeAlreadySet: Bool = this.handleOption ('setMarginMode', 'throwMarginModeAlreadySet', false);
                 if (throwMarginModeAlreadySet === true) {
                     throw e;
                 } else {
@@ -13942,9 +13944,10 @@ export default class binance extends Exchange {
         };
         if (since !== undefined) {
             request['startTime'] = since;
-            const endTime = this.sum (since, limitResolved * 86400000) - 1; // required when startTime is further than 93 days in the past
+            const endTime = this.parseToInt (this.sum (since, limitResolved * 86400000 - 1)); // required when startTime is further than 93 days in the past
             const now = this.milliseconds ();
-            request['endTime'] = Math.min (endTime, now); // cannot have an endTime later than current time
+            const clampedEndTime = (endTime < now) ? endTime : now; // cannot have an endTime later than current time
+            request['endTime'] = clampedEndTime;
         }
         const response = await this.sapiGetMarginInterestRateHistory (this.extend (request, params));
         //

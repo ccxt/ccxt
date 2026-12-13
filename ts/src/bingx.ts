@@ -7281,7 +7281,7 @@ export default class bingx extends Exchange {
                 pair = flag ? 'true' : 'false';
             }
             if (Array.isArray (value)) {
-                let arrStr: Str = undefined;
+                let arrStr: string = '';
                 for (let j = 0; j < value.length; j++) {
                     const arrayElement = value[j];
                     const isString = (typeof arrayElement === 'string');
@@ -7394,7 +7394,7 @@ export default class bingx extends Exchange {
         if ((isSandbox) && url === undefined) {
             throw new NotSupported (this.id + ' does not have a testnet/sandbox URL for ' + type + ' endpoints');
         }
-        const pathValue: any = this.implodeParams (path, params);
+        const pathValue: string = this.implodeParams (path, params);
         const versionIsTransfer = (version === 'transfer');
         const versionIsAsset = (version === 'asset');
         if (versionIsTransfer || versionIsAsset) {

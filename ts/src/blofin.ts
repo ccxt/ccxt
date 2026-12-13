@@ -650,7 +650,7 @@ export default class blofin extends Exchange {
             return undefined;
         }
         let symbol = base + '/' + quote;
-        if (swap) {
+        if (swap && (settle !== undefined)) {
             symbol = base + '/' + quote + ':' + settle;
         }
         const tickSize = this.safeString (market, 'tickSize');
@@ -2398,7 +2398,8 @@ export default class blofin extends Exchange {
         const first = this.safeDict (data, 0, {});
         const numAddresses = data.length;
         if (numAddresses === 0) {
-            throw new InvalidAddress (this.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + this.safeString (request, 'chain', chain));
+            const chainId = (chain !== undefined) ? chain : this.safeString (request, 'chain', '');
+            throw new InvalidAddress (this.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + chainId);
         }
         return this.parseDepositAddress (first, currency);
     }
@@ -2891,7 +2892,7 @@ export default class blofin extends Exchange {
         }
         const market = this.market (symbol);
         const request: List = [];
-        let method = this.handleOption ('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders');
+        let method: Str = this.handleOption ('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders');
         const clientOrderIds = this.parseIds (this.safeValue (params, 'clientOrderId'));
         const tpslIds = this.parseIds (this.safeValue (params, 'tpslId'));
         const trigger = this.safeBoolN (params, [ 'stop', 'trigger', 'tpsl' ]);

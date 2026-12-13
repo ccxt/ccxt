@@ -652,7 +652,8 @@ export default class binance extends Exchange {
             const rawOutcome = this.safeDict (rawOutcomes, oi);
             const label = this.safeStringUpper (rawOutcome, 'name');
             const tokenId = this.safeString (rawOutcome, 'tokenId');
-            const outcomeHandle = marketSymbol + ':' + label;
+            const labelStr = (label !== undefined) ? label : '';
+            const outcomeHandle = marketSymbol + ':' + labelStr;
             const price = this.safeString (rawOutcome, 'price');
             let winnerRaw: Bool = undefined;
             let settleFractionRaw: Int = undefined;
@@ -992,8 +993,10 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (order, 'outcome');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            const outcomeKey: string = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome (outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey: string = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome (outcomeKey);
+            }
         }
         const side = this.safeStringLower (order, 'side');
         const timestamp = this.safeInteger (order, 'createTime');
@@ -1354,8 +1357,10 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (position, 'outcomeName');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            const outcomeKey: string = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome (outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey: string = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome (outcomeKey);
+            }
         }
         const timestamp = this.safeInteger (position, 'createdTime');
         const totalCost = this.parseNumber (this.safeString (position, 'totalCost'));
@@ -1525,8 +1530,10 @@ export default class binance extends Exchange {
             const outcome = this.safeStringUpper (trade, 'outcome');
             const market = this.safeMarket (marketId);
             const marketName = this.safeString (market, 'market', marketId);
-            const outcomeKey: string = marketName + ':' + outcome;
-            outcomeObjResolved = this.safeOutcome (outcomeKey);
+            if ((marketName !== undefined) && (outcome !== undefined)) {
+                const outcomeKey: string = marketName + ':' + outcome;
+                outcomeObjResolved = this.safeOutcome (outcomeKey);
+            }
         }
         const timestamp = this.safeInteger (trade, 'createTime');
         const filled = this.safeString (trade, 'filledShareQty');

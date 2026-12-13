@@ -2013,7 +2013,7 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'category': 'spot',
         };
-        const usePrivateInstrumentsInfo = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
+        const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
         let response: Dict;
         if (usePrivateInstrumentsInfo === true) {
             response = await this.privateGetV5MarketInstrumentsInfo (this.extend (request, params));
@@ -2131,7 +2131,7 @@ export default class bybit extends Exchange {
         const paramsExtended: Dict = this.extend (params, {});
         paramsExtended['limit'] = 1000; // minimize number of requests
         let preLaunchMarkets: Dict = [];
-        const usePrivateInstrumentsInfo = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
+        const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
         let response: NullableDict = undefined;
         if (usePrivateInstrumentsInfo === true) {
             response = await this.privateGetV5MarketInstrumentsInfo (paramsExtended);
@@ -2267,9 +2267,11 @@ export default class bybit extends Exchange {
                 }
             }
             const expiryDatetime = this.iso8601 (expiry);
-            symbol = base + '/' + quote + ':' + settle;
-            if (expiry !== undefined) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+            if (settle !== undefined) {
+                symbol = base + '/' + quote + ':' + settle;
+                if (expiry !== undefined) {
+                    symbol = symbol + '-' + this.yymmdd (expiry);
+                }
             }
             const contractSize = inverse ? this.safeNumber2 (lotSizeFilter, 'minTradingQty', 'minOrderQty') : this.parseNumber ('1');
             const costLimits: Dict = {
@@ -2336,7 +2338,7 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'category': 'option',
         };
-        const usePrivateInstrumentsInfo = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
+        const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
         let response: Dict;
         if (usePrivateInstrumentsInfo === true) {
             response = await this.privateGetV5MarketInstrumentsInfo (this.extend (request, params));
@@ -2345,7 +2347,7 @@ export default class bybit extends Exchange {
         }
         const data = this.safeDict (response, 'result', {});
         let markets: Dict[] = this.safeList (data, 'list', []);
-        const loadAllOptions = this.handleOption ('fetchMarkets', 'loadAllOptions');
+        const loadAllOptions: Bool = this.handleOption ('fetchMarkets', 'loadAllOptions');
         if (loadAllOptions === true) {
             request['limit'] = 1000;
             let paginationCursor = this.safeString (data, 'nextPageCursor');
@@ -2413,10 +2415,10 @@ export default class bybit extends Exchange {
             const settleId = this.safeString (market, 'settleCoin');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
+            const settle = this.safeCurrencyCode (settleId);
+            if ((base === undefined) || (quote === undefined) || (settle === undefined)) {
                 continue;
             }
-            const settle = this.safeCurrencyCode (settleId);
             const lotSizeFilter = this.safeDict (market, 'lotSizeFilter', {});
             const priceFilter = this.safeDict (market, 'priceFilter', {});
             const status = this.safeString (market, 'status');
@@ -2429,7 +2431,7 @@ export default class bybit extends Exchange {
             const optionLetter = this.safeString (splitId, 3, '');
             const isActive = (status === 'Trading');
             const isInverse = base === settle;
-            const loadExpiredOptions = this.handleOption ('fetchMarkets', 'loadExpiredOptions');
+            const loadExpiredOptions: Bool = this.handleOption ('fetchMarkets', 'loadExpiredOptions');
             if (isActive || (loadAllOptions === true) || (loadExpiredOptions === true)) {
                 result.push (this.safeMarketStructure ({
                     'id': id,

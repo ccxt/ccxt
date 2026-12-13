@@ -1036,7 +1036,9 @@ export default class onetrading extends onetradingRest {
             symbol = this.safeString (parsed, 'symbol', '');
             orders.append (parsed);
         }
-        client.resolve (this.orders, 'orders:' + symbol);
+        if (symbol !== undefined) {
+            client.resolve (this.orders, 'orders:' + symbol);
+        }
         client.resolve (this.orders, 'orders');
         // update balance
         const balanceKeys = [ 'locked', 'unlocked', 'spent', 'spent_on_fees', 'credited', 'deducted' ];
@@ -1208,7 +1210,6 @@ export default class onetrading extends onetradingRest {
         const timeframeId = this.safeDict (message, 'granularity', {});
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const timeframe = this.findTimeframeByGranularity (timeframeId, timeframes);
-        const channel = 'ohlcv.' + symbol + '.' + timeframe;
         const parsed = [
             this.parse8601 (dateTime),
             this.safeNumber (message, 'open'),
@@ -1226,8 +1227,9 @@ export default class onetrading extends onetradingRest {
         stored.append (parsed);
         if (symbol !== undefined && timeframe !== undefined) {
             this.ohlcvs[symbol][timeframe] = stored;
+            const channel = 'ohlcv.' + symbol + '.' + timeframe;
+            client.resolve (stored, channel);
         }
-        client.resolve (stored, channel);
     }
 
     findTimeframeByGranularity (timeframe: Dict, timeframes: NullableDict = undefined): Str {

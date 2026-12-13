@@ -472,9 +472,11 @@ export default class apex extends apexRest {
         const timestamp = this.safeIntegerProduct (message, 'ts', 0.001);
         parsed['timestamp'] = timestamp;
         parsed['datetime'] = this.iso8601 (timestamp);
-        this.tickers[symbol as string] = parsed;
-        const messageHash = 'ticker:' + symbol;
-        client.resolve (this.tickers[symbol as string], messageHash);
+        if (symbol !== undefined) {
+            this.tickers[symbol] = parsed;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve (this.tickers[symbol], messageHash);
+        }
     }
 
     /**
@@ -581,9 +583,11 @@ export default class apex extends apexRest {
             const parsed = this.parseWsOHLCV (data[i]);
             stored.append (parsed);
         }
-        const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
-        const resolveData = [ symbol, timeframe, stored ];
-        client.resolve (resolveData, messageHash);
+        if (timeframe !== undefined) {
+            const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
+            const resolveData = [ symbol, timeframe, stored ];
+            client.resolve (resolveData, messageHash);
+        }
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {

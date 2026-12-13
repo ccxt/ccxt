@@ -1055,7 +1055,6 @@ export default class kucoin extends kucoinRest {
         const timeframe = this.findTimeframe (interval);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        const messageHash = 'candles:' + symbol + ':' + timeframe;
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
         if (stored === undefined) {
@@ -1077,7 +1076,10 @@ export default class kucoin extends kucoinRest {
             this.safeNumber (candles, baseVolumeIndex),
         ];
         stored.append (parsed);
-        client.resolve (stored, messageHash);
+        if (timeframe !== undefined) {
+            const messageHash = 'candles:' + symbol + ':' + timeframe;
+            client.resolve (stored, messageHash);
+        }
     }
 
     handleUtaOHLCV (client: Client, message: Dict) {
@@ -1106,7 +1108,6 @@ export default class kucoin extends kucoinRest {
         const symbol = this.safeString (market, 'symbol', '');
         const interval = this.safeString (data, 'i');
         const timeframe = this.findTimeframe (interval);
-        const messageHash = 'uta:candles:' + symbol + ':' + timeframe;
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
         if (stored === undefined) {
@@ -1123,7 +1124,10 @@ export default class kucoin extends kucoinRest {
             this.safeNumber (data, 'v'),
         ];
         stored.append (parsed);
-        client.resolve (stored, messageHash);
+        if (timeframe !== undefined) {
+            const messageHash = 'uta:candles:' + symbol + ':' + timeframe;
+            client.resolve (stored, messageHash);
+        }
     }
 
     /**
