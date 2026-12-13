@@ -4577,8 +4577,11 @@ export default class bitget extends Exchange {
         const data: Dict[] = this.safeList (response, 'data', []);
         const rows: Dict[] = [];
         const seen: Dict = {};
-        for (let i = 0; i < data.length; i = i + 1) {
-            const entry = data[i];
+        let i = 0;
+        const dataLength = data.length;
+        while (i < dataLength) {
+            const entry = this.safeDict (data, i, {});
+            i = i + 1;
             const timestamp = this.safeInteger (entry, 'ts');
             const tradeId = this.safeString (entry, 'tradeId');
             if ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until))) {
@@ -4612,7 +4615,7 @@ export default class bitget extends Exchange {
         if (previous !== undefined) {
             request['idLessThan'] = previous;
         }
-        const maxCalls: int = (paginate === true) ? calls : 1;
+        const maxCalls = this.parseToInt ((paginate === true) ? calls : 1);
         if (paginate === true) {
             const sizeKey = (trades || uta) ? 'limit' : 'pageSize';
             const size: int = this.parseToInt (pageSize);
@@ -4656,7 +4659,7 @@ export default class bitget extends Exchange {
             if (paginate === false) {
                 return { 'data': batch };
             }
-            page = this.parseToInt (this.sum (page, 1));
+            page = page + 1;
             const batchSize = batch.length;
             if (batchSize === 0) {
                 break;
@@ -9647,7 +9650,8 @@ export default class bitget extends Exchange {
         const productKey = (uta === true) ? 'category' : 'productType';
         request[productKey] = productType;
         const endpoint = (uta === true) ? 'publicUtaGetV3MarketHistoryFundRate' : 'publicMixGetV2MixMarketHistoryFundRate';
-        const response = await this.loadPublicHistoryPages (endpoint, this.extend (request, paramsUntil), paginate, since, limit);
+        let response = undefined;
+        response = await this.loadPublicHistoryPages (endpoint, this.extend (request, paramsUntil), paginate, since, limit);
         const result: Dict[] = this.safeList (response, 'data', []);
         const seen: Dict = {};
         const rates: List = [];
@@ -12377,8 +12381,11 @@ export default class bitget extends Exchange {
         }
         const data: Dict[] = this.safeList (response, 'data', []);
         const ratios: Dict[] = [];
-        for (let i = 0; i < data.length; i = i + 1) {
-            const entry = data[i];
+        let i = 0;
+        const dataLength = data.length;
+        while (i < dataLength) {
+            const entry = this.safeDict (data, i, {});
+            i = i + 1;
             const timestamp = this.safeInteger (entry, 'ts');
             if ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until))) {
                 ratios.push (entry);
