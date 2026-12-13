@@ -1348,8 +1348,7 @@ export default class aster extends asterRest {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture (messageHash);
             try {
-                const response: Dict = await this.requestListenKey (type, params);
-                const listenKey = this.safeString (response, 'listenKey');
+                const listenKey = this.safeString (await this.requestListenKey (type, params), 'listenKey');
                 if (listenKey === undefined) {
                     // reject instead of caching an empty credential, so
                     // waiters retry rather than proceed unauthenticated

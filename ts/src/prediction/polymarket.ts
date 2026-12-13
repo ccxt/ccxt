@@ -416,7 +416,7 @@ export default class polymarket extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
-        const rawEvents: Dict[] = await this.fetchRawEvents (queries, rest);
+        const rawEvents: Dict[] = await this.fetchRawEventsList (rest, queries);
         const flatMarkets: Market[] = [];
         const eventsDict: Dict = {};
         for (let rei = 0; rei < rawEvents.length; rei++) {
@@ -436,29 +436,12 @@ export default class polymarket extends Exchange {
         return flatMarkets;
     }
 
-    async fetchRawEvents (queries: string[], params: Dict, eventId: Str = undefined, slug: Str = undefined): Promise<Dict[]> {
-        if ((eventId !== undefined) || (slug !== undefined)) {
-            // Direct lookups take precedence over a search or listing.
-            const lookup: Dict = {};
-            if (eventId !== undefined) {
-                lookup['id'] = eventId;
-            } else {
-                lookup['slug'] = slug;
-            }
-            const response = await this.gammaPublicGetEvents (lookup);
-            return this.parseGammaEvents (response);
-        }
-        const queriesLength = queries.length;
-        if (queriesLength > 0) {
-            return await this.fetchRawEventsBySearch (queries, params);
-        }
-        return await this.fetchRawEventsList (params);
-    }
-
-    parseGammaEvents (response: List | Dict): Dict[] {
-        let rows: Dict[] = [];
+    parseGammaEvents (response: List): Dict[] {
+        const rows: Dict[] = [];
         if (Array.isArray (response)) {
-            rows = response;
+            for (let i = 0; i < response.length; i++) {
+                rows.push (this.safeDict (response, i, {}));
+            }
         }
         return rows;
     }
@@ -604,7 +587,22 @@ export default class polymarket extends Exchange {
      * @param {int} [params.limit] max number of events to fetch (default options.fetchMarketsLimit); the listing is ordered by 24h volume so the most active markets come first
      * @returns {object[]} an array of raw gamma event objects
      */
-    async fetchRawEventsList (params: Dict = {}): Promise<Dict[]> {
+    async fetchRawEventsList (params: Dict = {}, queries: string[] = [], requestedEventId: Str = undefined, requestedSlug: Str = undefined): Promise<Dict[]> {
+        if ((requestedEventId !== undefined) || (requestedSlug !== undefined)) {
+            // Direct lookups take precedence over a search or listing.
+            const lookup: Dict = {};
+            if (requestedEventId !== undefined) {
+                lookup['id'] = requestedEventId;
+            } else {
+                lookup['slug'] = requestedSlug;
+            }
+            const response = await this.gammaPublicGetEvents (lookup);
+            return this.parseGammaEvents (response);
+        }
+        const queriesLength = queries.length;
+        if (queriesLength > 0) {
+            return await this.fetchRawEventsBySearch (queries, params);
+        }
         // gamma hard-caps each response at 100 events regardless of the requested limit, so the
         // page size must be that cap or pagination never advances (the > check below stays false)
         const pageSize = this.safeInteger (this.options, 'eventsPageSize', 100);
@@ -1613,11 +1611,14 @@ export default class polymarket extends Exchange {
 
     // The public API returns a bare list; CLOB trades can also be paginated under data.
     parseTradeRows (response: List | Dict): Dict[] {
-        let rows: Dict[] = [];
+        const rows: Dict[] = [];
+        let items: Dict[] = [];
         if (Array.isArray (response)) {
-            rows = response;
-        } else {
-            rows = this.safeList (response, 'data', []);
+            items = response;
+        }
+        const data = this.safeList (response, 'data', items);
+        for (let i = 0; i < data.length; i++) {
+            rows.push (this.safeDict (data, i, {}));
         }
         return rows;
     }
@@ -3291,7 +3292,7 @@ export default class polymarket extends Exchange {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
         const queriesLength = queries.length;
-        const rawEvents: Dict[] = await this.fetchRawEvents (queries, rest, requestedEventId, requestedSlug);
+        const rawEvents: Dict[] = await this.fetchRawEventsList (rest, queries, requestedEventId, requestedSlug);
         // Parse and merge into class-level caches
         if (this.events === undefined) {
             this.events = {};
@@ -3310,11 +3311,9 @@ export default class polymarket extends Exchange {
                 const eventKey = this.safeString2 (rawEvent, 'id', 'slug');
                 if (eventKey !== undefined) {
                     const isSlug = (this.safeString (rawEvent, 'id') === undefined);
-                    const details: Dict = await this.fetchRawEvent (eventKey, isSlug);
-                    if (details !== undefined) {
-                        eventForParsing = this.safeDict (details, 'event', details);
-                        ccxtMarkets = this.parseEventToMarkets (eventForParsing);
-                    }
+                    const response: Dict = await this.fetchRawEvent (eventKey, isSlug, {}, rawEvent);
+                    eventForParsing = this.safeDict (response, 'event', response);
+                    ccxtMarkets = this.parseEventToMarkets (eventForParsing);
                 }
             }
             for (let mi = 0; mi < ccxtMarkets.length; mi++) {
@@ -3359,21 +3358,24 @@ export default class polymarket extends Exchange {
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const isSlug = (id.indexOf ('-') >= 0);
         const response: Dict = await this.fetchRawEvent (id, isSlug, params);
-        let eventForParsing = this.safeDict (response, 'event', response);
-        if (eventForParsing === undefined) {
-            eventForParsing = {};
-        }
+        const eventForParsing: Dict = this.safeDict (response, 'event', response);
         const event: PredictionEvent = this.parseEvent (this.extend ({}, eventForParsing));
         this.indexEventOutcomes (event);
         return event;
     }
 
-    async fetchRawEvent (id: string, isSlug: boolean, params: Dict = {}): Promise<Dict> {
+    async fetchRawEvent (id: string, isSlug: boolean, params: Dict = {}, fallback: Dict = {}): Promise<Dict> {
         if (isSlug) {
             const bySlug: Dict = await this.gammaPublicGetEventsSlugSlug (this.extend ({ 'slug': id }, params));
+            if (bySlug === undefined) {
+                return this.extend ({}, fallback);
+            }
             return bySlug;
         }
         const byId: Dict = await this.gammaPublicGetEventsId (this.extend ({ 'id': id }, params));
+        if (byId === undefined) {
+            return this.extend ({}, fallback);
+        }
         return byId;
     }
 

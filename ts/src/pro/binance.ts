@@ -3172,11 +3172,10 @@ export default class binance extends binanceRest {
 
     async requestListenKey (type: string, isPortfolioMargin: boolean, params: Dict): Promise<Dict> {
         if (type === 'stock') {
-            const requestParams: Dict = this.omit (params, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]);
-            const stockResponse: Dict = await this.sapiPostEquityListenKey (requestParams);
+            const stockResponse: Dict = await this.sapiPostEquityListenKey (this.omit (params, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]));
             return stockResponse;
         }
-        if (isPortfolioMargin) {
+        if (isPortfolioMargin === true) {
             const portfolioResponse: Dict = await this.papiPostListenKey (params);
             return portfolioResponse;
         }
@@ -3253,8 +3252,7 @@ export default class binance extends binanceRest {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture (messageHash);
             try {
-                const response: Dict = await this.requestListenKey (type, isPortfolioMargin, paramsOmitted);
-                const listenKey = this.safeString (response, 'listenKey');
+                const listenKey = this.safeString (await this.requestListenKey (type, isPortfolioMargin, paramsOmitted), 'listenKey');
                 if (listenKey === undefined) {
                     // reject the flight BEFORE any cache write: a hollow 200
                     // otherwise caches an empty credential AND stamps

@@ -3034,9 +3034,13 @@ export default class limitless extends Exchange {
 
     // Categories and the per-outcome historical price series arrive as bare lists.
     parseListResponse (response: List | Dict): Dict[] {
-        let rows: Dict[] = [];
+        const rows: Dict[] = [];
+        let items: Dict[] = [];
         if (Array.isArray (response)) {
-            rows = response;
+            items = response;
+        }
+        for (let i = 0; i < items.length; i++) {
+            rows.push (this.safeDict (items, i, {}));
         }
         return rows;
     }

@@ -607,7 +607,10 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const symbolValue = this.safeString (market, 'symbol', '');
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribeOHLCV (market, symbolValue, timeframe, params);
+        const messageHash = 'candles:' + symbolValue + ':' + timeframe;
+        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframeId = this.safeString (timeframes, timeframe);
+        const ohlcv: ArrayCacheByTimestamp = await this.subscribeOHLCV (market, messageHash, timeframeId, params);
         this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -616,19 +619,16 @@ export default class mexc extends mexcRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    async subscribeOHLCV (market: MarketInterface, symbolValue: string, timeframe: string, params: Dict): Promise<ArrayCacheByTimestamp> {
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
-        const timeframeId = this.safeString (timeframes, timeframe);
-        const messageHash = 'candles:' + symbolValue + ':' + timeframe;
+    async subscribeOHLCV (market: MarketInterface, messageHash: string, timeframeId: Str, params: Dict): Promise<ArrayCacheByTimestamp> {
+        const marketId = this.safeString (market, 'id', '');
         if (this.safeBool (market, 'spot', false)) {
-            const spotTimeframeId: string = this.safeString (timeframes, timeframe, '');
-            const marketId = this.safeString (market, 'id', '');
+            const spotTimeframeId = (timeframeId !== undefined) ? timeframeId : '';
             const spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId;
             return await this.watchSpotPublic (spotChannel, messageHash, params);
         }
         const channel = 'sub.kline';
         const requestParams: Dict = {
-            'symbol': market['id'],
+            'symbol': marketId,
             'interval': timeframeId,
         };
         return await this.watchSwapPublic (channel, messageHash, requestParams, params);
@@ -1043,14 +1043,14 @@ export default class mexc extends mexcRest {
 
     async subscribeTrades (market: MarketInterface, symbolValue: string, params: Dict): Promise<ArrayCache> {
         const messageHash = 'trades:' + symbolValue;
+        const marketId = this.safeString (market, 'id', '');
         if (this.safeBool (market, 'spot', false)) {
-            const marketId = this.safeString (market, 'id', '');
             const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
             return await this.watchSpotPublic (spotChannel, messageHash, params);
         }
         const channel = 'sub.deal';
         const requestParams: Dict = {
-            'symbol': market['id'],
+            'symbol': marketId,
         };
         return await this.watchSwapPublic (channel, messageHash, requestParams, params);
     }

@@ -458,7 +458,11 @@ export default class sxbet extends Exchange {
         } else if (sportId !== undefined) {
             request = this.extend ({ 'sportId': sportId }, rest);
         }
-        let rawMarkets: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
+        const page: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
+        let rawMarkets: Dict[] = [];
+        for (let i = 0; i < page.length; i++) {
+            rawMarkets.push (page[i]);
+        }
         if (eventId !== undefined) {
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
@@ -525,7 +529,13 @@ export default class sxbet extends Exchange {
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const page: Dict[] = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': id }, params), undefined);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        const rawMarkets: Dict[] = this.filterRawMarketsByFixture (page, id);
+        const rawMarkets: Dict[] = [];
+        for (let i = 0; i < page.length; i++) {
+            const raw = this.safeDict (page, i, {});
+            if (this.safeString (raw, 'sportXeventId') === id) {
+                rawMarkets.push (raw);
+            }
+        }
         const rawMarketsLength = rawMarkets.length;
         if (rawMarketsLength === 0) {
             throw new BadSymbol (this.id + ' fetchEvent() could not find an active fixture ' + id);
@@ -1077,9 +1087,9 @@ export default class sxbet extends Exchange {
      * @param {object} response the raw DELETE /orders-v3 response
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    parseSxbetCancelResponse (response: Dict): PredictionOrder[] {
+    parseSxbetCancelResponse (response: Dict): Dict[] {
         const data = this.safeDict (response, 'data', {});
-        const result: PredictionOrder[] = [];
+        const result: Dict[] = [];
         // by-id cancels report 'cancelled'; the /all and /event paths submit asynchronously and
         // report 'cancelledSubmitted' instead - treat both like cancelled
         const cancelled = this.safeList2 (data, 'cancelled', 'cancelledSubmitted', []);
@@ -1127,7 +1137,8 @@ export default class sxbet extends Exchange {
         this.checkRequiredCredentials ();
         const request: Dict = { 'orders': [ { 'orderId': id } ] };
         const response = await this.sxbetPrivateDeleteOrdersV3 (this.extend (request, params));
-        const first = this.safeDict (this.parseSxbetCancelResponse (response), 0);
+        const orders: Dict[] = this.parseSxbetCancelResponse (response);
+        const first = this.safeDict (orders, 0);
         return first as PredictionOrder;
     }
 
