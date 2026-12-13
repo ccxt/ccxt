@@ -452,6 +452,7 @@ export class JavaTestPrinter {
                 return expr(`${neg}Objects.equals(${a.code}, ${b.code})`, 'boolean');
             }
             const op = { gt: '>', gte: '>=', lt: '<', lte: '<=' }[e.op];
+            if (a.type === 'String' && b.type === 'String') return expr(`(${a.code}.compareTo(${b.code}) ${op} 0)`, 'boolean');
             return expr(`(${number(a)} ${op} ${number(b)})`, 'boolean');
         }
         case 'logical': {
@@ -522,10 +523,16 @@ export class JavaTestPrinter {
         const core = this.core.get(name);
         if (core && receiver.type === 'BaseExchange' && !this.shared.has(name)) return this.dynamic(receiver.code, quote(name), e.args);
         const pad = BASE_CALL_PADS[name];
-        const args = e.args.map((a, i) => this.value(a, core?.[i] ?? pad?.paramTypes?.[i]));
-        const arity = name === 'fetch' ? args.length : core?.length ?? pad?.arity ?? (['featureValue', 'checkProxySettings', 'checkProxyUrlSettings'].includes(name) ? 4 : args.length);
-        for (let i = args.length; i < arity; i++) {
-            args.push(pad?.defaults[i] ?? (core?.[i] === MAP ? 'new HashMap<String, Object>()' : name === 'fetchOpenInterestHistory' && i === 1 ? '"1h"' : 'null'));
+        const arity = name === 'fetch' ? e.args.length : core?.length ?? pad?.arity ?? (['featureValue', 'checkProxySettings', 'checkProxyUrlSettings'].includes(name) ? 4 : e.args.length);
+        const args: string[] = [];
+        for (let i = 0; i < Math.max(arity, e.args.length); i++) {
+            const type = core?.[i] ?? pad?.paramTypes?.[i];
+            const arg = e.args[i];
+            // A bare null is ambiguous between the String[] convenience overload
+            // and the List<String> core, even when supplying the full arity.
+            if (type === STRINGS && (!arg || unwrapped(arg).kind === 'nullLit')) args.push(`(${STRINGS}) null`);
+            else if (arg) args.push(this.value(arg, type));
+            else args.push(pad?.defaults[i] ?? (core?.[i] === MAP ? 'new HashMap<String, Object>()' : name === 'fetchOpenInterestHistory' && i === 1 ? '"1h"' : 'null'));
         }
         let type = core ? FUTURE : BASE_METHOD_RETURNS[name];
         if (type?.startsWith('Pair<') || type === 'Ticker' || type === 'BigInteger') type = 'Object';
