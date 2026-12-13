@@ -2265,7 +2265,7 @@ export default class xt extends Exchange {
         return this.parseTrades (trades, market, since, limit);
     }
 
-    async fetchMyTradesResponse (market: Market, request: Dict, limit: Int = undefined, params: Dict = {}): Promise<Dict> {
+    async fetchMyTradesResponse (market: Market, request: Dict, limit: Int, params: Dict = {}): Promise<Dict> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchMyTrades', market, paramsMarketType);
         if ((subType !== undefined) || (type === 'swap') || (type === 'future')) {
@@ -2759,7 +2759,7 @@ export default class xt extends Exchange {
         return this.parseOrder (this.extend ({}, response), market);
     }
 
-    async createContractOrderResponse (market: Market, symbol: string, orderType: OrderType, side: OrderSide, request: Dict, price: Num = undefined, params: Dict = {}): Promise<Dict> {
+    async createContractOrderResponse (market: Market, symbol: string, orderType: OrderType, side: OrderSide, request: Dict, price: Num, params: Dict = {}): Promise<Dict> {
         let timeInForce = this.safeStringUpper (params, 'timeInForce');
         const [ postOnly, paramsPostOnly ] = this.handlePostOnly (orderType === 'market', timeInForce === 'GTX', params);
         if (postOnly) {

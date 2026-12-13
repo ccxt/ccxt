@@ -1214,7 +1214,8 @@ export default class tokocrypto extends Exchange {
                 'startTime': since,
                 'endTime': this.sum (since, 3600000),
             };
-            return await this.binanceGetAggTrades (this.extend (request, timeRange, params));
+            const rangedRequest: Dict = this.extend (request, timeRange);
+            return await this.binanceGetAggTrades (this.extend (rangedRequest, params));
         }
         return await this.binanceGetTrades (this.extend (request, params));
     }
