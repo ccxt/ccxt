@@ -2956,15 +2956,15 @@ export default class binance extends binanceRest {
         extendedParams = this.keysort (extendedParams);
         const query = this.rawencode (extendedParams);
         let signature: Str = undefined;
-        const secret: string = this.secret;
-        if (secret.indexOf ('PRIVATE KEY') > -1) {
-            if (secret.length > 120) {
-                signature = rsa (query, secret, sha256);
+        if (this.secret.indexOf ('PRIVATE KEY') > -1) {
+            const privateKey: string = this.secret;
+            if (privateKey.length > 120) {
+                signature = rsa (query, privateKey, sha256);
             } else {
-                signature = eddsa (this.encode (query), secret, ed25519);
+                signature = eddsa (this.encode (query), privateKey, ed25519);
             }
         } else {
-            signature = this.hmac (this.encode (query), this.encode (secret), sha256);
+            signature = this.hmac (this.encode (query), this.encode (this.secret), sha256);
         }
         extendedParams['signature'] = signature;
         return extendedParams;
