@@ -2237,6 +2237,21 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('ohlcv-direct-no-to', directOut.includes ('ToOHLCVList'), false);
     return problems
 }
+// Reuse the driver's program when a scoped Pro build needs an inherited
+// signature. No generated exchange files (possibly from an old run) are read.
+export function createCSharpIRPrinter (venueParents: Record<string, string>, program: ReturnType<typeof createIRProgram>) {
+    return new CSharpPrinter ({
+        base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES,
+        venue: VENUE_TYPED_CORES, sync: SYNC_TYPED_CORES, venueParents,
+        parentClass (name, isWs, isPrediction) {
+            const file = resolve ('ts/src', isWs ? 'pro' : isPrediction ? 'prediction' : '', name + '.ts');
+            const source = program.program.getSourceFile (file);
+            if (!source) return undefined;
+            return lowerSourceFile (source, program.checker, { strict: true, isWs, isPrediction }).classes.find (c => c.name === name);
+        },
+    });
+}
+
 class NewTranspiler {
     transpiler!: Transpiler;
     pythonStandardLibraries;
@@ -4702,7 +4717,7 @@ class NewTranspiler {
         log.blue ('[csharp-ir] Transpiling [', exchangeFiles.join (', '), ']');
         const irAbsPaths = exchangeFiles.map ((file: string) => resolve (jsFolder + file));
         const irProg = createIRProgram (irAbsPaths, process.cwd ());
-        const irPrinter = new CSharpPrinter ();
+        const irPrinter = createCSharpIRPrinter (this.venueParents, irProg);
         for (let i = 0; i < exchangeFiles.length; i++) {
             const file = exchangeFiles[i];
             const absPath = irAbsPaths[i];
