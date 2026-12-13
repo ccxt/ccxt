@@ -964,12 +964,18 @@ function alignGoKeyedLines(entries: Array<{ keyText: string; valText: string; le
     return out;
 }
 
+export { GoEmitCtx, GoImportTracker, emitMethod, emitExpr, emitArgsForSig, coerceGoExpr, capitalize, safeGoName, BASE_METHOD_GO_RET, type GoMethodSig, type GoExprResult };
+
 class GoEmitCtx {
     readonly isWs: boolean;
     readonly pkgPrefix: string;
     readonly className: string;
     readonly superClass: string;
-    readonly imports = new GoImportTracker();
+    // A base module can have multiple receivers in one Go package. Keep
+    // their scopes separate while collecting imports for the whole file.
+    readonly imports: GoImportTracker;
+    baseExpr?(expr: IRExpr, expected?: string): GoExprResult | undefined;
+    baseStmt?(stmt: IRStmt, indent: string): string[] | undefined;
     readonly ownMethods = new Map<string, IRMethod>();
     readonly ownSigs = new Map<string, GoMethodSig>();
     readonly signatureFacts: GoSignatureFacts;
@@ -1014,10 +1020,11 @@ class GoEmitCtx {
     readonly parentExchange: boolean;
     readonly restImports: Map<string, string>;
 
-    constructor(mod: IRModule, cls: IRClass, readonly apiChannels?: ReadonlyMap<string, string>) {
+    constructor(mod: IRModule, cls: IRClass, readonly apiChannels?: ReadonlyMap<string, string>, baseImports?: GoImportTracker) {
+        this.imports = baseImports ?? new GoImportTracker();
         this.isWs = mod.isWs;
         this.isPrediction = mod.isPrediction;
-        this.pkgPrefix = mod.isWs || mod.isPrediction ? 'ccxt.' : '';
+        this.pkgPrefix = !baseImports && (mod.isWs || mod.isPrediction) ? 'ccxt.' : '';
         this.className = capitalize(cls.name);
         this.superClass = capitalize(cls.superClass ?? 'Exchange');
         this.parentExchange = mod.isWs ? cls.superClass !== `${cls.name}Rest` : !mod.metadata.superClassIsExchangeBase && !mod.isPrediction;
@@ -2529,6 +2536,8 @@ function isSyncMapProp(expr: IRExpr): { prop: string; isTyped: boolean; valueGoT
 }
 
 function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResult {
+    const base = ctx.baseExpr?.(expr, returnType);
+    if (base) return base;
     const p = ctx.pkgPrefix;
     switch (expr.kind) {
     case 'strLit':
@@ -6542,6 +6551,9 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     const trail = formatTrailingComment(stmt.comments);
     const trailSuffix = trail ? ` ${trail}` : '';
 
+    const base = ctx.baseStmt?.(stmt, indent);
+    if (base) return out.concat(base);
+
     switch (stmt.kind) {
     case 'commentStmt':
         return out;
@@ -7643,7 +7655,10 @@ function emitOptionalArgExtract(ctx: GoEmitCtx, param: GoParamPlan, indent: stri
     } else {
         const def = defExprCode || 'nil';
         if (goType === 'any') {
-            out.push(`${indent}var ${goName} any = ${p}GetArg(optionalArgs, ${idx}, ${def})`);
+            // Untyped base options keep the runtime's native GetArg binding:
+            // union keys, request bodies and arbitrary fallbacks are not maps.
+            const binding = ctx.baseExpr ? `${goName} :=` : `var ${goName} any =`;
+            out.push(`${indent}${binding} ${p}GetArg(optionalArgs, ${idx}, ${def})`);
         } else {
             const tmp = ctx.nextTmp('optVal');
             out.push(`${indent}${tmp} := ${p}GetArg(optionalArgs, ${idx}, ${def})`);

@@ -4,7 +4,7 @@ import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
 import { createFolderRecursively, overwriteFile, checkCreateFolder } from './fsLocal.js';
 import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06, installH145G04, installH145G05, installH145G06 } from './go-worker.js';
-import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
+import { printGoBase } from './ir/printers/go/basePrinter.js';
 // import { writeFile } from 'fs/promises';
 import { platform } from 'process';
 import { spawnSync } from 'child_process';
@@ -11696,10 +11696,41 @@ class NewTranspiler {
         return sections.join ('\n').trimEnd ();
     }
 
-    createBaseGoWrappers (wrappers: any[], isWs: boolean) {
-        // Only the legacy Exchange base metadata needs its dropped `= {}` restored.
-        restoreParamsBagInitializers (wrappers);
-        const wrappersIndented = joinGoDeclarations (wrappers.map (wrapper => this.createWrapper ('Exchange', wrapper, isWs)));
+    createBaseGoWrappers (methods: IRMethod[], isWs: boolean, cores: ReadonlyMap<string, GoWrapperCore>): void {
+        const wrappers: string[] = [];
+        type WrapperParam = { name: string, type: string, optional: boolean, goType?: string };
+        const emit = (name: string, returnType: string, parameters: WrapperParam[], core: GoWrapperCore) => {
+            // Pro needs the aliases, but the shared Exchange interface always
+            // belongs to package ccxt. Register the aliases before createWrapper
+            // reuses the option fields and records the unqualified signature.
+            if (isWs) { this.createOptionsStruct (name, parameters, true); }
+            wrappers.push (this.createWrapper ('Exchange', { name, async: true, returnType, parameters }, false, core));
+        };
+
+        // These two public methods precede the transpilation marker. Their
+        // hand-written async cores take a variadic params bag in exchange.go.
+        const channels = goChan3File ().async;
+        for (const [ name, returnType ] of [ [ 'fetchCurrencies', 'Promise<Currencies>' ], [ 'fetchMarkets', 'Promise<Market[]>' ] ]) {
+            const retGoType = channels[capitalize (name)];
+            if (!retGoType) { throw new Error (`[go-ir] Missing runtime channel for Exchange.${name}`); }
+            emit (name, returnType, [ { name: 'params', type: 'Dict', optional: true } ], { requiredCount: 0, params: [], retGoType });
+        }
+        for (const method of methods) {
+            if (!method.isAsync && method.returnType.kind !== 'promise') { continue; }
+            if (!this.shouldCreateWrapper (method.name, isWs)) { continue; }
+            const core = cores.get (method.name);
+            if (!core) { throw new Error (`[go-ir] Missing core signature for Exchange.${method.name}`); }
+            const parameters = method.params.map ((param, i) => {
+                const type = param.rawTypeName ?? goWrapperTypeName (param.type);
+                // Only the params bag is optional among defaulted dictionaries;
+                // e.g. fetch2's config remains positional in the public API.
+                const optional = (param.name === 'params' && type === 'Dict') || (param.isOptional && param.defaultValue?.kind !== 'dictLit');
+                const slot = i < core.requiredCount ? core.params[i] : undefined;
+                const goType = slot?.wrapperType ?? slot?.goType;
+                return { name: param.name, type, optional, goType: goType === 'any' ? undefined : goType };
+            });
+            emit (method.name, method.rawReturnTypeName ?? method.baseRawReturnTypeName ?? goWrapperTypeName (method.returnType), parameters, core);
+        }
         if (isWs) { return; }
         const path = GLOBAL_WRAPPER_FILE;
 
@@ -11717,7 +11748,12 @@ class NewTranspiler {
             '\t\t\tparamsMap = m',
             '\t\t}',
             '\t}',
-            ...goNativeAwaitBody ('\t', 'map[string]MarketInterface', 'NewMarketsMap', `this.LoadMarkets${GO_ASYNC_SUFFIX}(reload, paramsMap)`, 'nil'),
+            `\tr := <-this.LoadMarkets${GO_ASYNC_SUFFIX}(reload, paramsMap)`,
+            '\tif r.Err != nil {',
+            '\t\treturn nil, r.Err',
+            '\t}',
+            '\tvar res map[string]MarketInterface = NewMarketsMap(r.Value)',
+            '\treturn res, nil',
             '}',
         ].join('\n');
 
@@ -11728,13 +11764,16 @@ class NewTranspiler {
             '',
             ...this.createGeneratedHeader().filter (line => line !== ''),
             '',
-            wrappersIndented,
-            // blank line before the doc comment group of the base-fallback wrappers, as gofmt
-            // spaces every doc-commented top-level declaration (go/printer declList min = 2)
+            joinGoDeclarations (wrappers),
         ].join('\n') + '\n';
+        // IR wrappers are final Go. The legacy writer would re-plan their
+        // channel conversions using generated endpoint files.
+        if (this._lastWrittenContent[path] === file) { return; }
+        assertNoForbiddenHelpers (file, 'go', GO_FORBIDDEN_HELPERS, path);
         log.magenta ('→', (path as any).yellow);
-
-        this.writeGeneratedOnce (path, file);
+        checkCreateFolder (path);
+        overwriteFile (path, file);
+        this._lastWrittenContent[path] = file;
     }
 
     transpileErrorHierarchy (force = true) {
@@ -11821,115 +11860,14 @@ ${constStatements.join('\n')}
         log.bright.cyan ('Transpiling base methods →', baseExchangeFile.yellow, BASE_METHODS_FILE.yellow);
         // REST, the recursive prediction pass and WS all reach this with the same source file and
         // the transpile is pure: transpile once per process, replay the emit from the cached result
-        let baseFile = this._baseMethodsTranspileCache[baseExchangeFile];
-        if (!baseFile) {
-            const strippedBaseFile = writeOverloadStrippedFile (baseExchangeFile);
-            baseFile = this.transpileVirtualBaseFile (strippedBaseFile);
-            removeOverloadStrippedFile (strippedBaseFile, baseExchangeFile);
-            this._baseMethodsTranspileCache[baseExchangeFile] = baseFile;
-        }
-        let baseClass = baseFile.content as any; // remove this later
-
-        // capture the 62 symbol-based method names from the TS `Exchange extends BaseExchange` tier,
-        // so the wrappers keep them on Exchange (regular venues) and off prediction venues.
-        const tsRaw = fs.readFileSync (baseExchangeFile, 'utf8');
-        const exTierMatch = tsRaw.match (/export default class Exchange extends BaseExchange \{([\s\S]*?)\n\}/);
-        this.exchangeTierMethods = new Set ();
-        if (exTierMatch) {
-            const methodNameRe = /^ {4}(?:async )?([a-zA-Z][a-zA-Z0-9]*) \(/gm;
-            let mm;
-            while ((mm = methodNameRe.exec (exTierMatch[1])) !== null) { this.exchangeTierMethods.add (mm[1]); }
-        }
-
-        baseClass = this.dispatchVirtualBaseCalls (baseClass);
-        // create wrappers with specific types
-        this.createBaseGoWrappers (baseFile.methodsTypes || [], isWs);
-
-        // the `[ value, params ]` tuple helpers return a concrete `[]any` (see coerceTupleHelperSignatures) so the destructuring holders can carry the real slice type
-        baseClass = this.coerceTupleHelperSignatures (baseClass);
-
-        // custom transformations needed for go
-        baseClass = this.regexAll (baseClass, [
-            [/\=\snew\s/gm, "= "],
-            [/callDynamically\(/gm, 'this.CallDynamically('],
-            [/currentRestInstance any,/g, "currentRestInstance Exchange,"],
-            [/parentRestInstance any,/g, "parentRestInstance Exchange,"],
-            [/client any,/g, "client *Client,"],
-            [/this.Number = String/g, 'this.Number = "string"'],
-            [/(\w+)(\.StoreArray\(.+\))/gm, '($1.(*OrderBookSide))$2'], // tmp fix for c#
-            [/ch <- nil\s+\/\/.+/g, ''],
-
-            [/currentRestInstance Exchange, parentRestInstance Exchange/g, 'currentRestInstance *Exchange, parentRestInstance *Exchange'],
-            ["client.futures", "client.Futures"],
-            ["((object)this).number = String;", "this.Number = \"string\""],
-            ["((object)this).number = float;", "this.Number = 0"],
-            // --- WebSocket related fixes specific to **Go** ----------------------
-            // 3) Promise-style resolver calls don't exist in Go – comment them.
-            ["client.resolve", "// client.resolve"],
-            ["this.number = Number;", "this.number = typeof(float);"],
-            [/NewNotSupported/g, 'NotSupported'],
-            [/NewInvalidNonce/g, 'InvalidNonce'],
-            [/\(object client,/gm, '(WebSocketClient client,'],
-            [/Dictionary<string,object>\)client\.futures/gm, 'Dictionary<string, ccxt.Exchange.Future>)client.futures'],
-            [/(\b\w*)RestInstance.describe/g, "(\(Exchange\)$1RestInstance).describe"],
-            // WS fixes
-            [/GetDescribeForExtendedWsExchange\(currentRestInstance \*Exchange, parentRestInstance \*Exchange/g, 'GetDescribeForExtendedWsExchange(currentRestInstance Describer, parentRestInstance Describer'],
-            [/(var \w+ any) = client.Futures/g, '$1 = (client.(Client)).Futures'], // tmp fix for go not needed after ws-merge
-            [/if InOp\(client\.Futures, ("[^"\\]*")\)/g, 'if _, ok := (client.(Client)).Futures[$1]; ok'],
-            [/Remove\(client\.Futures, ("[^"\\]*")\)/g, 'delete((client.(Client)).Futures, $1)'],
-            // Symbols is a typed []string field on BaseExchange; TS `this.symbols = []` transpiles
-            // to an untyped []any{} literal which cannot be assigned to the typed field.
-            [/this\.Symbols = \[\]any\{\}/g, 'this.Symbols = []string{}'],
-            // ParseToInt delegates to the hand-written int64 ParseInt and never returns nil
-            [/func\s+\(this \*BaseExchange\)\s+ParseToInt\(number any\)\s+any\s*\{/g, 'func (this *BaseExchange) ParseToInt(number any) int64 {'],
-            // Fix setMarketsFromExchange parameter type (base methods now hang off *BaseExchange)
-            [/func\s+\(this \*BaseExchange\)\s+SetMarketsFromExchange\(sourceExchange any\)/g, 'func (this *BaseExchange) SetMarketsFromExchange(sourceExchange *BaseExchange)'],
-            // Drop the generated Exchange struct + NewExchange: both are hand-written in exchange.go.
-            [/type Exchange struct \{\s*BaseExchange\s*\}/g, ''],
-            [/func NewExchange\(\) \*Exchange \{[\s\S]*?\n\}/g, ''],
-            [/(var \w+ any = )(this\.SafeBool(?:2|N)?\((?:[^()]|\([^()]*\))*\))/g, '$1DerefScalar($2)'],
-            // loadOrderBook is hand-written on *Exchange in exchange.go: drop the transpiled trampoline + body pair, up to the next EXPORTED *Exchange method
-            [new RegExp(`func\\s+\\(this \\*Exchange\\)\\s+LoadOrderBook${GO_ASYNC_SUFFIX}\\([\\s\\S]*?(?=\\nfunc\\s+\\(this \\*Exchange\\)\\s+[A-Z])`, 'g'), ''],
-            // safeBool/safeBool2/safeBoolN have hand-written *bool twins in exchange_safe.go:
-            // drop the printer's `any` copies (a rename in Exchange.ts fails the build loudly)
-            [new RegExp ('func\\s+\\(this \\*BaseExchange\\)\\s+SafeBool(?:N|2)?\\([^)]*\\)\\s+any\\s*\\{[\\s\\S]*?(?=\\nfunc )', 'g'), ''],
-            // regular-only dispatch sites reach callees trimmed from IDerivedExchange (so prediction cores satisfy it) through the per-method interface I<Method>
-            [new RegExp(`this\\.DerivedExchange\\.(${[ 'CreateOrder', 'CancelOrder', 'EditOrder', 'FetchOrder', 'FetchTickers', 'CancelOrderWs', 'CreateOrderWs', 'FetchOrdersWs', 'FetchTickersWs',
-                'FetchPositionsHistory', 'FetchTrades', 'FetchOrders', 'FetchClosedOrders', 'FetchOHLCV', 'FetchTradingFee', 'FetchMyTrades', 'CreateOrders', 'CancelOrders',
-                'WatchMyTrades', 'WatchOHLCV', 'WatchOrders', 'WatchPositions', 'WatchTrades', 'FetchOrderBook', 'FetchStatus' ].join ('|')})${GO_ASYNC_SUFFIX}\\(`, 'g'), `this.DerivedExchange.(I$1).$1${GO_ASYNC_SUFFIX}(`],
-            // parseMarketLeverageTiers is trimmed from IDerivedExchange so list-only overrides take []any
-            [/this\.DerivedExchange\.ParseMarketLeverageTiers\(/g, 'this.DerivedExchange.(IParseMarketLeverageTiers).ParseMarketLeverageTiers('],
-            // hand-written in go/v4 (exchange_safe.go *float64 SafeNumber*, exchange_market_type.go
-            // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
-            [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
-                'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'FilterByArray', 'FilterOutByArray', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds', 'CreateOHLCVObject' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
-            // forceString is hand-written in exchange_number.go with its *string answer: drop the copy
-            [/func\s+\(this \*BaseExchange\)\s+ForceString\([^{]*\{[\s\S]*?\n\}\n/g, ''],
-            // safeStringList is hand-written in exchange_safe.go with its []string answer: drop the copy
-            [/func\s+\(this \*BaseExchange\)\s+SafeStringList\([^{]*\{[\s\S]*?\n\}\n/g, ''],
-            // safeIntegerOmitZero is hand-written in exchange_safe.go with its *int64 answer: drop the copy
-            [/func\s+\(this \*BaseExchange\)\s+SafeIntegerOmitZero\([^{]*\{[\s\S]*?\n\}\n/g, ''],
-        ]);
-
-        // SafeCurrencyCode / SafeSymbol carry the `*string` shape the hand-written Safe*
-        baseClass = this.coerceTypedStringAccessors (baseClass);
-        baseClass = this.coerceStringPtrMethods (baseClass, CCXT_GO_STRING_PTR_METHOD_NAMES, true);
-    baseClass = this.coerceTypedMapAccessors (baseClass);
-        baseClass = this.retypeGoMapMethod (baseClass, 'BaseExchange', 'ConvertTradingViewToOHLCV', undefined, true, '[]any');
-
-        const baseMethods = this.transpiledBaseMethodsBody (baseClass);
-        if (baseMethods !== undefined) {
-            const file = this.baseFileNilCompares (this.goBaseFileHeader () + baseMethods + "\n");
-            // repeated base passes (REST / prediction recursion / WS) emit identical bytes —
-            const baseStringReturns = { 'OrderbookChecksumMessage': [ 'return *symbol + " : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options[\\"watchOrderBook\\"][\\"checksum\\"] = false"' ],
-                // never nil: a nil symbol panics first, and the SafeString default is that symbol
-                'Symbol': [ 'return *this.SafeString(market, "symbol", symbol)' ],
-                // never nil: a nil key panics first, and the SafeString default is that key
-                'GetSupportedMapping': [ 'return *this.SafeString(mapping, key, key)' ],
-                // never nil: both SafeString defaults are the string account parameter
-                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ] };
-            this.writeGeneratedOnce (BASE_METHODS_FILE, goRetypeStringReturns (this.declareBaseFileStdlibImports (goBaseNativePasses (file), baseFile.stdlibImports), 'BaseExchange', baseStringReturns));
-        }
+        const baseFile: ReturnType<typeof printGoBase> = this._baseMethodsTranspileCache[baseExchangeFile] ??= printGoBase (baseExchangeFile, VIRTUAL_BASE_METHODS);
+        this.exchangeTierMethods = baseFile.exchangeTierMethods;
+        this.createBaseGoWrappers (baseFile.methods, isWs, baseFile.cores);
+        if (this._lastWrittenContent[BASE_METHODS_FILE] === baseFile.content) { return; }
+        assertNoForbiddenHelpers (baseFile.content, 'go', GO_FORBIDDEN_HELPERS, BASE_METHODS_FILE);
+        checkCreateFolder (BASE_METHODS_FILE);
+        overwriteFile (BASE_METHODS_FILE, baseFile.content);
+        this._lastWrittenContent[BASE_METHODS_FILE] = baseFile.content;
     }
 
     // transpiles a base file with every virtual base method wrapped as a callInternal dispatch
@@ -12018,56 +11956,11 @@ ${constStatements.join('\n')}
         // PredictionExchange is the base for prediction-market exchanges; it lives in
         const goPredictionBase = './go/v4/exchange_prediction.go';
         if (skipUpToDateStage ('go', 'prediction base methods', force, [predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts',], [ goPredictionBase ])) { return; }
-        const baseFile = this.transpileVirtualBaseFile (predictionBaseFile);
-        let baseClass = this.dispatchVirtualBaseCalls (baseFile.content);
-        baseClass = this.regexAll (baseClass, [
-            [/\=\snew\s/gm, "= "],
-            [/callDynamically\(/gm, 'this.CallDynamically('],
-            [/NewNotSupported/g, 'NotSupported'],
-            // super.method() in the outcome-stub overrides → the embedded BaseExchange
-            [/\bbase\./gm, 'this.BaseExchange.'],
-            // the base parse loops (parsePredictionTrades→parsePredictionTrade, etc.) must reach the
-            [/this\.(ParsePredictionOrder|ParsePredictionTrade|ParsePredictionPosition)\(/g, 'this.DerivedExchange.(IPredictionDispatch).$1('],
-            // createOrder/cancelOrder are trimmed from IDerivedExchange (regular venues carry them as
-            [/this\.DerivedExchange\.(CreateOrder|CancelOrder)Async\(/g, 'this.DerivedExchange.(IPrediction$1).$1Async('],
-            [/(var \w+ any = )(this\.SafeBool(?:2|N)?\((?:[^()]|\([^()]*\))*\))/g, '$1DerefScalar($2)'],
-        ]);
-        // outcome/safeOutcome (: PredictionOutcomeMarket) and parseSearchQueries (: string[]) have no venue override
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'Outcome', (expr: string) => expr === 'outcome', false);
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'SafeOutcome', (expr: string) => (expr === 'outcome') || (expr === 'market') || (expr === 'outcomeObjValue'), false);
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'ParseSearchQueries', undefined, true, '[]string');
-        // applyEventFetchParams (: any[]) has no venue override: every return is the events list (ListTyped), so fetchEvents cores send []any
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'ApplyEventFetchParams', undefined, true, '[]any');
-        // the event filters (: any[], no override) return their `[]any` events parameter or `[]any` result local
-        for (const m of [ 'FilterEventsByStatus', 'FilterEventsByTags', 'FilterEventsBySearchIn' ]) {
-            baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', m, (expr: string) => (expr === 'events') || (expr === 'result'), true, '[]any');
-        }
-        // setEvents (: Dictionary<any>) has no venue override: its only return is this.events, a field the struct declares map[string]any, so loadEvents cores send map[string]any
-        baseClass = this.retypeGoMapMethod (baseClass, 'PredictionExchange', 'SetEvents', (expr: string) => GO_PREDICTION_MAP_FIELDS.some ((f) => expr === 'this.' + f), false);
-        const methods = this.transpiledBaseMethodsBody (baseClass);
-        if (methods !== undefined) {
-            // gofmt aligns the type column of every typed struct field at (longest field name + 1); this write never goes through
-            // formatGoSource(), so the literal is emitted pre-aligned. Fields come from GO_PREDICTION_STRUCT_FIELDS.
-            const structFields = GO_PREDICTION_STRUCT_FIELDS;
-            const fieldTypeColumn = Math.max (...structFields.filter ((f) => f[1]).map ((f) => f[0].length)) + 1;
-            const structDef = ['type PredictionExchange struct {', ...structFields.map ((f) => f[1] ? '\t' + f[0].padEnd (fieldTypeColumn) + f[1] : '\t' + f[0]), '}', '',].join('\n');
-            const fileHeader = this.goBaseFileHeader ();
-            // prediction exchanges live in package ccxtprediction and can only reach exported
-            const shims = [
-                '', 'func (this *PredictionExchange) CallEndpointAsync(endpointName string, args ...any) <-chan any {',
-                '\treturn this.callEndpointAsync(endpointName, args...)', '}', '',
-            ].join('\n');
-            // `shims` ends with the single trailing newline gofmt wants at EOF (the caller-fed `any` parameters keep the helper here too — see goParamNativeNilCompares)
-            const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
-            // this is the one generated .go write that does not go through
-            const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            const predictionFinal = goThreadSafeOptionsFormatted (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns));
-            if (isGoGeneratedLibraryPath (goPredictionBase)) {
-                assertNoForbiddenHelpers (predictionFinal, 'go', GO_FORBIDDEN_HELPERS, goPredictionBase);
-            }
-            fs.writeFileSync (goPredictionBase, predictionFinal);
-            log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
-        }
+        const { content } = printGoBase (predictionBaseFile, VIRTUAL_BASE_METHODS, GO_PREDICTION_STRUCT_FIELDS);
+        assertNoForbiddenHelpers (content, 'go', GO_FORBIDDEN_HELPERS, goPredictionBase);
+        checkCreateFolder (goPredictionBase);
+        overwriteFile (goPredictionBase, content);
+        log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow);
     }
 
     createDynamicInstanceFile(ws = false, prediction = false, force = true){
