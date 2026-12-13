@@ -3,7 +3,7 @@
 import toobitRest from '../toobit.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Bool, Ticker, OrderBook, Order, Trade, OHLCV, Dict, List, Market, Strings, Tickers, Balances, Position, Fee } from '../base/types.js';
+import type { Int, Str, Bool, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Dictionary, List, Market, Strings, Tickers, Balances, Position, Fee } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -100,8 +100,8 @@ export default class toobit extends toobitRest {
             'outboundContractPositionInfo': this.handlePositions,
         };
         const event = this.safeString (item, 'e');
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, item);
         }
     }
@@ -170,8 +170,8 @@ export default class toobit extends toobitRest {
             'ticketInfo': this.handleMyTrade,
             'outboundContractPositionInfo': this.handlePositions,
         };
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
+        if ((topic !== undefined) && (topic in methods)) {
+            const method = methods[topic];
             method.call (this, client, message);
         }
     }
@@ -380,10 +380,9 @@ export default class toobit extends toobitRest {
         const params = this.safeDict (message, 'params', {});
         const timeframeId = this.safeString (params, 'klineType');
         const timeframe = this.findTimeframe (timeframeId);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options['ws'], 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -1070,11 +1069,11 @@ export default class toobit extends toobitRest {
         const url = this.getUserStreamUrl ();
         const client = this.client (url);
         this.setPositionsCache (client, type, symbolsNormalized);
-        const cache = this.safeValue (this.positionsByType, type);
-        if (cache === undefined) {
+        if (!(type in this.positionsByType)) {
             const snapshot = await client.future (type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
+        const cache = this.positionsByType[type];
         const newPositions = await this.watch (url, messageHash, undefined, messageHash);
         if (this.newUpdates) {
             return newPositions;

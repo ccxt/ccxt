@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import hollaexRest from '../hollaex.js';
 import { AuthenticationError, BadSymbol, BadRequest } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Balances, Dict } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Balances, Dict, Dictionary } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import Client from '../base/ws/Client.js';
 
@@ -175,7 +175,8 @@ export default class hollaex extends hollaexRest {
         const market = this.safeMarket (marketId);
         const marketIdValue = this.safeString (market, 'id', '');
         const symbol = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -184,7 +185,7 @@ export default class hollaex extends hollaexRest {
         const data = this.safeList (message, 'data', []);
         const parsedTrades = this.parseTrades (data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
-            stored.append (this.safeDict (parsedTrades, i));
+            stored.append (parsedTrades[i]);
         }
         if (channel !== undefined) {
             const messageHash = channel + ':' + marketIdValue;
@@ -626,8 +627,8 @@ export default class hollaex extends hollaexRest {
             'usertrade': this.handleMyTrades,
         };
         const topic = this.safeString (message, 'topic');
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
+        if ((topic !== undefined) && (topic in methods)) {
+            const method = methods[topic];
             method.call (this, client, message);
         }
     }

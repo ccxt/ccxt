@@ -1035,7 +1035,7 @@ export default class deribit extends deribitRest {
         //         }
         //     }
         //
-        const error = this.safeValue (message, 'error');
+        const error = this.safeDict (message, 'error');
         if (error !== undefined) {
             throw new ExchangeError (this.id + ' ' + this.json (error));
         }
@@ -1043,22 +1043,22 @@ export default class deribit extends deribitRest {
         const channel = this.safeString (params, 'channel');
         if (channel !== undefined) {
             const parts = channel.split ('.');
-            const channelId = this.safeString (parts, 0);
-            const userHandlers: Dict = {
-                'trades': this.handleMyTrades,
-                'portfolio': this.handleBalance,
-                'orders': this.handleOrders,
-            };
+            let channelId = this.safeString (parts, 0, '');
+            if (channelId === 'user') {
+                channelId += '.' + this.safeString (parts, 1, '');
+            }
             const handlers: Dict = {
                 'ticker': this.handleTicker,
                 'quote': this.handleBidAsk,
                 'book': this.handleOrderBook,
                 'trades': this.handleTrades,
                 'chart': this.handleOHLCV,
-                'user': this.safeValue (userHandlers, this.safeString (parts, 1)),
+                'user.trades': this.handleMyTrades,
+                'user.portfolio': this.handleBalance,
+                'user.orders': this.handleOrders,
             };
-            const handler = this.safeValue (handlers, channelId);
-            if (handler !== undefined) {
+            if (channelId in handlers) {
+                const handler = handlers[channelId];
                 handler.call (this, client, message);
                 return;
             }
@@ -1101,7 +1101,8 @@ export default class deribit extends deribitRest {
         const timeString = this.numberToString (time);
         const nonce = timeString;
         const messageHash = 'authenticated';
-        let future = this.safeValue (client.subscriptions, messageHash);
+        const subscriptions: Dict = client.subscriptions;
+        let future = (messageHash in subscriptions) ? subscriptions[messageHash] : undefined;
         if (future === undefined) {
             this.checkRequiredCredentials ();
             const requestId = this.requestId ();

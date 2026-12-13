@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import blofinRest from '../blofin.js';
 import { NotSupported, ArgumentsRequired, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, IndexType, Dict, NullableList } from '../base/types.js';
+import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, IndexType, Dict, Dictionary, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -169,7 +169,8 @@ export default class blofin extends blofinRest {
             const rawTrade = this.safeDict (data, i, {});
             const trade = this.parseWsTrade (rawTrade);
             const symbol = this.safeString (trade, 'symbol', '');
-            let stored = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 stored = new ArrayCache (limit);
@@ -289,7 +290,7 @@ export default class blofin extends blofinRest {
         const market = this.market (symbol);
         const symbolValue = this.safeString (market, 'symbol', '');
         const result = await this.watchTickers ([ symbolValue ], params);
-        return this.safeValue (result, symbolValue);
+        return this.safeDict (result, symbolValue) as Ticker;
     }
 
     /**
@@ -454,10 +455,10 @@ export default class blofin extends blofinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const result = await this.watchMultipleWrapper (true, 'candle', 'watchOHLCVForSymbols', symbolsAndTimeframes, params);
+        const result: [string, Str, ArrayCacheByTimestamp] = await this.watchMultipleWrapper (true, 'candle', 'watchOHLCVForSymbols', symbolsAndTimeframes, params);
         const symbol = this.safeString (result, 0, '');
         const timeframe = this.safeString (result, 1, '');
-        const candles = this.safeValue (result, 2);
+        const candles = result[2];
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = candles.getLimit (symbol, limit);
@@ -520,12 +521,13 @@ export default class blofin extends blofinRest {
         const symbol: string = this.safeString (market, 'symbol', '');
         const interval = (channelName as string).replace ('candle', '');
         const unifiedTimeframe = this.findTimeframe (interval);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], unifiedTimeframe);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        let stored = ((unifiedTimeframe !== undefined) && (unifiedTimeframe in symbolOhlcvs)) ? symbolOhlcvs[unifiedTimeframe] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][unifiedTimeframe as IndexType] = stored;
+            symbolOhlcvs[unifiedTimeframe as IndexType] = stored;
+            this.ohlcvs[symbol] = symbolOhlcvs;
         }
         for (let i = 0; i < data.length; i++) {
             const candle = this.safeList (data, i);
@@ -989,7 +991,7 @@ export default class blofin extends blofinRest {
         //
         // incoming data updates' examples can be seen under each handler method
         //
-        const methods = {
+        const methods: Dict = {
             // public
             'trades': this.handleTrades,
             'books': this.handleOrderBook,
@@ -1002,7 +1004,6 @@ export default class blofin extends blofinRest {
             'positions': this.handlePositions,
             'funding-rate': this.handleFundingRate,
         };
-        let method: any = undefined;
         const event = this.safeString (message, 'event');
         if (event === 'subscribe') {
             return;
@@ -1010,20 +1011,24 @@ export default class blofin extends blofinRest {
             this.handleUnsubscription (client, message);
             return;
         } else if (event === 'login') {
-            const future = this.safeValue (client.futures, 'authenticate_hash');
-            future.resolve (true);
+            if ('authenticate_hash' in client.futures) {
+                const future = client.reusableFuture ('authenticate_hash');
+                future.resolve (true);
+            }
             return;
         } else if (event === 'error') {
             throw new ExchangeError (this.id + ' error: ' + this.json (message));
         }
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        method = this.safeValue (methods, channelName);
-        if ((method === undefined) && ((channelName as string).indexOf ('candle') >= 0)) {
-            method = methods['candle'];
+        if (channelName === undefined) {
+            return;
         }
-        if (method !== undefined) {
+        if (channelName in methods) {
+            const method = methods[channelName];
             method.call (this, client, message);
+        } else if (channelName.indexOf ('candle') >= 0) {
+            this.handleOHLCV (client, message);
         }
     }
 
@@ -1035,7 +1040,7 @@ export default class blofin extends blofinRest {
         const url = this.safeString (typeUrls, 'private');
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const milliseconds = this.milliseconds ();
             const timestamp = milliseconds.toString ();

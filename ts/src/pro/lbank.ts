@@ -2,7 +2,7 @@
 import lbankRest from '../lbank.js';
 import { BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade, int } from '../base/types.js';
+import type { Balances, Dict, Dictionary, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -291,8 +291,12 @@ export default class lbank extends lbankRest {
             }
         }
         const timeframe = this.findTimeframe (timeframeId, timeframes);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = symbolOhlcvs;
+        let stored: ArrayCacheByTimestamp | undefined = undefined;
+        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
+            stored = symbolOhlcvs[timeframe];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -586,23 +590,21 @@ export default class lbank extends lbankRest {
             // a trade lbank pushed before it processed an unWatchTrades, which it does not acknowledge
             return;
         }
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades) || (this.trades[symbol] === undefined)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const rawTrades: Dict[] = this.safeList (message, 'trades', [ rawTrade ]);
         for (let i = 0; i < rawTrades.length; i++) {
             const trade = this.parseWsTrade (rawTrades[i], market);
             trade['symbol'] = symbol;
             stored.append (trade);
         }
-        this.trades[symbol] = stored;
         let messageHash = 'trades:' + symbol;
-        client.resolve (this.trades[symbol], messageHash);
+        client.resolve (stored, messageHash);
         messageHash = 'fetchTrades:' + symbol;
-        client.resolve (this.trades[symbol], messageHash);
+        client.resolve (stored, messageHash);
     }
 
     override parseWsTrade (trade: Dict | List, market: Market = undefined): Trade {
@@ -1066,8 +1068,8 @@ export default class lbank extends lbankRest {
             'orderUpdate': this.handleOrders,
             'assetUpdate': this.handleBalance,
         };
-        const handler = this.safeValue (handlers, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in handlers)) {
+            const handler = handlers[type];
             handler.call (this, client, message);
         }
     }

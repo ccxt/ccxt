@@ -3,7 +3,7 @@
 import p2bRest from '../p2b.js';
 import { BadRequest, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers } from '../base/types.js';
+import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Dictionary, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -295,9 +295,10 @@ export default class p2b extends p2bRest {
         const timeframe = this.findTimeframe (channel, timeframes);
         const symbol = this.safeString (market, 'symbol');
         const parsed = this.parseOHLCV (data, market);
-        this.ohlcvs[symbol as string] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol as string], timeframe);
         if (symbol !== undefined) {
+            const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol] = ohlcvs;
+            let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
@@ -337,11 +338,12 @@ export default class p2b extends p2bRest {
         const marketId = this.safeString (data, 0);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        let tradesArray = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (tradesArray === undefined) {
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             tradesArray = new ArrayCache (tradesLimit);
-            this.trades[symbol as string] = tradesArray;
+            this.trades[symbol] = tradesArray;
         }
         for (let i = 0; i < trades.length; i++) {
             const trade = this.parseTrade (this.safeDict (trades, i, {}), market);
@@ -442,10 +444,11 @@ export default class p2b extends p2bRest {
         const messageHash = 'orderbook::' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
         const limit = this.safeInteger (subscription, 'limit');
-        let orderbook = this.safeValue (this.orderbooks, symbol);
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        let orderbook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
         if (orderbook === undefined) {
-            this.orderbooks[symbol] = this.orderBook ({}, limit);
-            orderbook = this.orderbooks[symbol];
+            orderbook = this.orderBook ({}, limit);
+            this.orderbooks[symbol] = orderbook;
         }
         if (isFullUpdate) {
             // the first parameter signals whether the message carries all
@@ -493,8 +496,8 @@ export default class p2b extends p2bRest {
             'state.update': this.handleTicker,
             'deals.update': this.handleTrade,
         };
-        const endpoint = this.safeValue (methods, method);
-        if (endpoint !== undefined) {
+        if ((method !== undefined) && (method in methods)) {
+            const endpoint = methods[method];
             endpoint.call (this, client, message);
         }
     }

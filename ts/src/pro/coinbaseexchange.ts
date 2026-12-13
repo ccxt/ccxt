@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import coinbaseexchangeRest from '../coinbaseexchange.js';
 import { AuthenticationError, ExchangeError, BadSymbol, BadRequest, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Tickers, Int, Ticker, Str, Strings, OrderBook, Trade, Order, Dict, Market } from '../base/types.js';
+import type { Tickers, Int, Ticker, Str, Strings, OrderBook, Trade, Order, Dict, Dictionary, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import Precise from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -449,7 +449,8 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             // therefore we resolve 'matches' here instead of 'match'
             const type = 'matches';
             const messageHash = type + ':' + marketId;
-            let tradesArray = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let tradesArray = ((symbol !== undefined) && (symbol in tradesBySymbol)) ? tradesBySymbol[symbol] : undefined;
             if (tradesArray === undefined) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 tradesArray = new ArrayCache (tradesLimit);
@@ -939,8 +940,9 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const messageHash = name + ':' + this.safeString (market, 'id', '');
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
         const limit = this.safeInteger (subscription, 'limit');
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
         if (type === 'snapshot') {
-            if (!(symbol in this.orderbooks)) {
+            if (!(symbol in orderbooks)) {
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
             }
             const orderbook = this.orderbooks[symbol];
@@ -948,7 +950,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             orderbook.reset (snapshot);
             client.resolve (orderbook, messageHash);
         } else if (type === 'l2update') {
-            const orderbook = this.orderbooks[symbol];
+            const orderbook = orderbooks[symbol];
             const timestamp = this.parse8601 (this.safeString (message, 'time'));
             const changes: Dict[] = this.safeList (message, 'changes', []);
             const sides: Dict = {
@@ -961,7 +963,10 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
                 const side = this.safeString (sides, key);
                 const price = this.safeNumber (change, 1);
                 const amount = this.safeNumber (change, 2);
-                const bookside = this.safeValue (orderbook, side);
+                if ((side !== 'asks') && (side !== 'bids')) {
+                    throw new ExchangeError (this.id + ' invalid order book side');
+                }
+                const bookside = orderbook[side];
                 bookside.store (price, amount);
             }
             orderbook['timestamp'] = timestamp;
@@ -1029,18 +1034,16 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             'error': this.handleErrorMessage,
         };
         const authenticated = client.url.endsWith ('?');
-        const method = this.safeValue (methods, type);
-        if (method === undefined) {
-            if (type === 'match') {
-                if (authenticated) {
-                    this.handleMyTrade (client, message);
-                    this.handleOrder (client, message);
-                } else {
-                    this.handleTrade (client, message);
-                }
-            }
-        } else {
+        if ((type !== undefined) && (type in methods)) {
+            const method = methods[type];
             method.call (this, client, message);
+        } else if (type === 'match') {
+            if (authenticated) {
+                this.handleMyTrade (client, message);
+                this.handleOrder (client, message);
+            } else {
+                this.handleTrade (client, message);
+            }
         }
     }
 }

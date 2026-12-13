@@ -259,13 +259,15 @@ export default class woo extends wooRest {
                 }
             }
         } else {
-            if (!(symbol in this.orderbooks)) {
+            const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+            let orderbook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
+            if (orderbook === undefined) {
                 const defaultLimit = this.safeInteger (this.options, 'watchOrderBookLimit', 1000);
                 const subscription = this.safeDict (client.subscriptions, topic);
                 const limit = this.safeInteger (subscription, 'limit', defaultLimit);
-                this.orderbooks[symbol] = this.orderBook ({}, limit);
+                orderbook = this.orderBook ({}, limit);
+                this.orderbooks[symbol] = orderbook;
             }
-            const orderbook = this.orderbooks[symbol];
             const timestamp = this.safeInteger (message, 'ts');
             const snapshot = this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks');
             orderbook.reset (snapshot);
@@ -302,11 +304,11 @@ export default class woo extends wooRest {
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
             const params = this.safeDict (subscription, 'params');
             const snapshot = await this.fetchRestOrderBookSafe (symbol, limit, params);
-            if (this.safeDict (this.orderbooks, symbol) === undefined) {
+            if (!(symbol in this.orderbooks)) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            const orderbook = this.safeValue (this.orderbooks, symbol);
+            const orderbook = this.orderbooks[symbol];
             orderbook.reset (snapshot);
             const messages: List = orderbook.cache;
             for (let i = 0; i < messages.length; i++) {
@@ -754,8 +756,9 @@ export default class woo extends wooRest {
             this.safeFloat (data, 'close'),
             this.safeFloat (data, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -840,13 +843,14 @@ export default class woo extends wooRest {
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
         const trade = this.parseWsTrade (this.extend (data, { 'timestamp': timestamp }), market);
-        let tradesArray = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (tradesArray === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             tradesArray = new ArrayCache (limit);
+            this.trades[symbol] = tradesArray;
         }
         tradesArray.append (trade);
-        this.trades[symbol] = tradesArray;
         client.resolve (tradesArray, topic);
     }
 
@@ -948,7 +952,7 @@ export default class woo extends wooRest {
         const messageHash = 'authenticated';
         const event = 'auth';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeDict (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const ts = this.nonce ().toString ();
             const auth = '|' + ts;
@@ -1259,7 +1263,7 @@ export default class woo extends wooRest {
             const orders = this.safeDict (cachedOrders.hashmap, symbol, {});
             const order = this.safeDict (orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue (order, 'fee');
+                const fee = this.safeDict (order, 'fee') as Fee;
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -1267,7 +1271,7 @@ export default class woo extends wooRest {
                 if (fees !== undefined) {
                     (parsed as Dict)['fees'] = fees;
                 }
-                parsed['trades'] = this.safeValue (order, 'trades');
+                parsed['trades'] = this.safeList (order, 'trades') as Trade[];
                 parsed['timestamp'] = this.safeInteger (order, 'timestamp');
                 parsed['datetime'] = this.safeString (order, 'datetime');
             }
@@ -1654,40 +1658,24 @@ export default class woo extends wooRest {
             'bbos': this.handleBidAsk,
             'estfundingrate': this.handleFundingRate,
         };
-        const event = this.safeString (message, 'event');
-        let method = this.safeValue (methods, event);
-        if (method !== undefined) {
-            method.call (this, client, message);
-            return;
+        let name = this.safeString (message, 'event', '');
+        if (!(name in methods)) {
+            name = this.safeString (message, 'topic', '');
         }
-        const topic = this.safeString (message, 'topic');
-        if (topic !== undefined) {
-            method = this.safeValue (methods, topic);
-            if (method !== undefined) {
-                method.call (this, client, message);
+        if (!(name in methods)) {
+            const splitTopic = name.split ('@');
+            const splitLength = splitTopic.length;
+            if (splitLength !== 2) {
                 return;
             }
-            const splitTopic = topic.split ('@');
-            const splitLength = splitTopic.length;
-            if (splitLength === 2) {
-                const name = this.safeString (splitTopic, 1);
-                if (name === undefined) {
-                    return;
-                }
-                method = this.safeValue (methods, name);
-                if (method !== undefined) {
-                    method.call (this, client, message);
-                    return;
-                }
-                const splitName = name.split ('_');
-                const splitNameLength = splitTopic.length;
-                if (splitNameLength === 2) {
-                    method = this.safeValue (methods, this.safeString (splitName, 0));
-                    if (method !== undefined) {
-                        method.call (this, client, message);
-                    }
-                }
+            name = this.safeString (splitTopic, 1, '');
+            if (!(name in methods)) {
+                name = this.safeString (name.split ('_'), 0, '');
             }
+        }
+        if (name in methods) {
+            const method = methods[name];
+            method.call (this, client, message);
         }
     }
 
@@ -1722,9 +1710,8 @@ export default class woo extends wooRest {
         //
         const id = this.safeString (message, 'id');
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
-        const subscription = this.safeDict (subscriptionsById, id, {});
-        const method = this.safeValue (subscription, 'method');
-        if (method !== undefined) {
+        const subscription: Dict = this.safeDict (subscriptionsById, id, {});
+        if ('method' in subscription) {
             this.handleOrderBookSubscription (client, message, subscription);
         }
         return message;
@@ -1742,7 +1729,7 @@ export default class woo extends wooRest {
         const success = this.safeBool (message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = this.safeValue (client.futures, 'authenticated');
+            const future = client.reusableFuture (messageHash);
             future.resolve (true);
         } else {
             const error = new AuthenticationError (this.json (message));

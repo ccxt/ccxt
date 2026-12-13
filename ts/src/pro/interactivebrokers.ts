@@ -4,7 +4,7 @@
 import interactivebrokersRest from '../interactivebrokers.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, NullableList, List } from '../base/types.js';
+import type { Balances, Dict, Dictionary, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -172,8 +172,8 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {undefined}
      */
     async ibkrKeepAliveSession (client: Client): Promise<any> {
-        const current = this.safeValue (this.clients, client.url);
-        if (current !== client) {
+        const clients: Dictionary<Client> = this.clients;
+        if (!(client.url in clients) || (clients[client.url] !== client)) {
             return undefined; // the connection was closed or replaced
         }
         try {
@@ -627,13 +627,15 @@ export default class interactivebrokers extends interactivebrokersRest {
         if (subscription === undefined) {
             return;
         }
-        const symbol = this.safeString (subscription, 'symbol') as string;
-        const timeframe = this.safeString (subscription, 'timeframe') as string;
+        const symbol = this.safeString (subscription, 'symbol');
+        const timeframe = this.safeString (subscription, 'timeframe');
         const market = this.safeMarket (marketId);
-        const stored: NullableList = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        if ((symbol === undefined) || (timeframe === undefined) || !(timeframe in symbolOhlcvs) || (symbolOhlcvs[timeframe] === undefined)) {
             return;
         }
+        const liveCache: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
+        const stored: List = this.toArray (liveCache);
         const data = this.safeList (message, 'data', []);
         const bars: OHLCV[] = [];
         let lastHistoryTimestamp: Int = undefined;
@@ -957,7 +959,11 @@ export default class interactivebrokers extends interactivebrokersRest {
         client.subscriptions[messageHash] = subscription;
         const timestamp = this.milliseconds ();
         const snapshot = this.parseOrderBook ({ 'bids': bids, 'asks': asks }, symbol, timestamp);
-        let orderbook = this.safeValue (this.orderbooks, symbol);
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        let orderbook: WsOrderBook | undefined = undefined;
+        if (symbol in orderbooks) {
+            orderbook = orderbooks[symbol];
+        }
         if (orderbook === undefined) {
             orderbook = this.orderBook ({});
             this.orderbooks[symbol] = orderbook;

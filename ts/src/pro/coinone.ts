@@ -3,7 +3,7 @@
 
 import coinoneRest from '../coinone.js';
 import { AuthenticationError } from '../base/errors.js';
-import type { Dict, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/types.js';
+import type { Dict, Dictionary, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -117,7 +117,8 @@ export default class coinone extends coinoneRest {
         const marketSymbol = base + '/' + quote;
         const symbol = this.symbol (marketSymbol);
         const timestamp = this.safeInteger (data, 'timestamp');
-        let orderbook = this.safeValue (this.orderbooks, symbol);
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        let orderbook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
         if (orderbook === undefined) {
             orderbook = this.orderBook ();
         } else {
@@ -324,11 +325,12 @@ export default class coinone extends coinoneRest {
         const data = this.safeDict (message, 'data', {});
         const trade = this.parseWsTrade (data);
         const symbol = this.safeString (trade, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
-            this.trades[(symbol as string)] = stored;
+            this.trades[symbol] = stored;
         }
         stored.append (trade);
         const messageHash = 'trade:' + symbol;
@@ -412,9 +414,9 @@ export default class coinone extends coinoneRest {
                 'TICKER': this.handleTicker,
                 'TRADE': this.handleTrades,
             };
-            const exacMethod = this.safeValue (methods, topic);
-            if (exacMethod !== undefined) {
-                exacMethod.call (this, client, message);
+            if (topic in methods) {
+                const exactMethod = methods[topic];
+                exactMethod.call (this, client, message);
                 return;
             }
             const keys = Object.keys (methods);

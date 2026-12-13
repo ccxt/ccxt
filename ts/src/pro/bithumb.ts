@@ -1091,8 +1091,8 @@ export default class bithumb extends bithumbRest {
                 'myAsset': this.handleBalance,
                 'myOrder': this.handleOrders,
             };
-            const method = this.safeValue (methods, topic);
-            if (method !== undefined) {
+            if (topic in methods) {
+                const method = methods[topic];
                 method.call (this, client, message);
             }
         }

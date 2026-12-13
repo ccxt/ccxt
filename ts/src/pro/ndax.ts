@@ -3,7 +3,7 @@
 
 import ndaxRest from '../ndax.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int, List } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, Dictionary, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -185,18 +185,18 @@ export default class ndax extends ndaxRest {
         for (let i = 0; i < payload.length; i++) {
             const trade = this.parseTrade (payload[i]);
             const symbol = this.safeString (trade, 'symbol');
-            let tradesArray = (symbol === undefined) ? undefined : this.safeValue (this.trades, symbol);
+            if (symbol === undefined) {
+                continue;
+            }
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
             if (tradesArray === undefined) {
                 const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 tradesArray = new ArrayCache (limit);
-            }
-            tradesArray.append (trade);
-            if (symbol !== undefined) {
                 this.trades[symbol] = tradesArray;
             }
-            if (symbol !== undefined) {
-                updates[symbol] = true;
-            }
+            tradesArray.append (trade);
+            updates[symbol] = true;
         }
         const symbols = Object.keys (updates);
         for (let i = 0; i < symbols.length; i++) {
@@ -204,7 +204,8 @@ export default class ndax extends ndaxRest {
             const market = this.market (symbol);
             const marketId = this.safeString (market, 'id', '');
             const messageHash = name + ':' + marketId;
-            const symbolTrades = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            const symbolTrades = tradesBySymbol[symbol];
             client.resolve (symbolTrades, messageHash);
         }
     }
@@ -307,7 +308,8 @@ export default class ndax extends ndaxRest {
                     this.safeFloat (ohlcv, 4),
                     this.safeFloat (ohlcv, 5),
                 ];
-                let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+                const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+                let stored = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
                 if (stored === undefined) {
                     const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                     stored = new ArrayCacheByTimestamp (limit);
@@ -315,7 +317,7 @@ export default class ndax extends ndaxRest {
                 }
                 const candles: List = this.toArray (stored);
                 const length: number = candles.length;
-                const previous = this.safeValue (stored, length - 1);
+                const previous = this.safeList (candles, length - 1);
                 const previousTimestamp = this.safeInteger (previous, 0);
                 if ((length > 0) && (previousTimestamp !== undefined) && (previousTimestamp === candleTimestamp)) {
                     const parsedHigh = this.safeFloat (ohlcv, 1);
@@ -373,8 +375,10 @@ export default class ndax extends ndaxRest {
                 const messageHash = name + ':' + timeframe + ':' + marketId;
                 const market = this.safeMarket (marketId);
                 const symbol = this.safeString (market, 'symbol', '');
-                const symbolOhlcv = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-                client.resolve (symbolOhlcv, messageHash);
+                const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+                if (timeframe in ohlcvs) {
+                    client.resolve (ohlcvs[timeframe], messageHash);
+                }
             }
         }
     }
@@ -460,10 +464,11 @@ export default class ndax extends ndaxRest {
         }
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        const orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
             return;
         }
+        const orderbook = orderbooks[symbol];
         // seeded from the first entry so the locals keep a typed initializer (the loop re-reads it as a no-op)
         let timestamp = this.safeInteger (firstBidAsk, 2);
         let nonce = this.safeInteger (firstBidAsk, 0);
@@ -565,12 +570,9 @@ export default class ndax extends ndaxRest {
         //
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
         const id = this.safeInteger (message, 'i');
-        const subscription = this.safeDict (subscriptionsById, id);
-        if (subscription !== undefined) {
-            const method = this.safeValue (subscription, 'method');
-            if (method !== undefined) {
-                this.handleOrderBookSubscription (client, message, subscription);
-            }
+        const subscription: Dict = this.safeDict (subscriptionsById, id, {});
+        if ('method' in subscription) {
+            this.handleOrderBookSubscription (client, message, subscription);
         }
     }
 
@@ -613,8 +615,8 @@ export default class ndax extends ndaxRest {
             'TickerDataUpdateEvent': this.handleOHLCV,
         };
         const event = this.safeString (message, 'n');
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, message);
         }
     }

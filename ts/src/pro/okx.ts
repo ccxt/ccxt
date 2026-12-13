@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import okxRest from '../okx.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, AuthenticationError, InvalidNonce } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, List, Liquidation, Market, int } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Dictionary, List, Liquidation, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -352,7 +352,8 @@ export default class okx extends okxRest {
         const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseTrade (this.safeDict (data, i, {}));
-            let stored = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
             if (stored === undefined) {
                 stored = new ArrayCache (tradesLimit);
                 this.trades[symbol] = stored;
@@ -380,7 +381,7 @@ export default class okx extends okxRest {
         }
         const symbolValue: string = this.symbol (symbol);
         const fr = await this.watchFundingRates ([ symbolValue ], params);
-        return this.safeValue (fr, symbolValue);
+        return this.safeDict (fr, symbolValue) as FundingRate;
     }
 
     /**
@@ -480,7 +481,7 @@ export default class okx extends okxRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const ticker = await this.watchTickers ([ symbolValue ], this.extend (paramsChannel, { 'channel': channel }));
-        return this.safeValue (ticker, symbolValue);
+        return this.safeDict (ticker, symbolValue) as Ticker;
     }
 
     /**
@@ -538,7 +539,7 @@ export default class okx extends okxRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const ticker = await this.watchMarkPrices ([ symbolValue ], this.extend (paramsChannel, { 'channel': channel }));
-        return this.safeValue (ticker, symbolValue);
+        return this.safeDict (ticker, symbolValue) as Ticker;
     }
 
     /**
@@ -1283,8 +1284,9 @@ export default class okx extends okxRest {
         const timeframe = this.findTimeframe (interval);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseOHLCV (data[i], market);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+            const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol] = ohlcvs;
+            let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
@@ -1698,7 +1700,7 @@ export default class okx extends okxRest {
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const timestamp = this.seconds ().toString ();
             const method = 'GET';
@@ -1856,7 +1858,7 @@ export default class okx extends okxRest {
             if (this.inArray (key, reserved)) {
                 continue;
             }
-            this.balance[key] = this.safeValue (balance, key);
+            this.balance[key] = balance[key];
         }
         this.balance = this.safeBalance (this.balance);
         client.resolve (this.balance, channel);
@@ -2628,7 +2630,7 @@ export default class okx extends okxRest {
         //
         //     { event: "login", success: true }
         //
-        const future = this.safeValue (client.futures, 'authenticated');
+        const future = client.reusableFuture ('authenticated');
         future.resolve (true);
     }
 
@@ -2764,8 +2766,8 @@ export default class okx extends okxRest {
                 'batch-cancel-orders': this.handleCancelOrders,
                 'mass-cancel': this.handleCancelAllOrders,
             };
-            const method = this.safeValue (methods, event);
-            if (method !== undefined) {
+            if (event in methods) {
+                const method = methods[event];
                 method.call (this, client, message);
             }
         } else {
@@ -2797,13 +2799,11 @@ export default class okx extends okxRest {
                 'liquidation-orders': this.handleLiquidation,
                 'balance_and_position': this.handleBalanceAndPosition,
             };
-            const method = this.safeValue (methods, channel);
-            if (method === undefined) {
-                if (channel.indexOf ('candle') === 0) {
-                    this.handleOHLCV (client, message);
-                }
-            } else {
+            if (channel in methods) {
+                const method = methods[channel];
                 method.call (this, client, message);
+            } else if (channel.indexOf ('candle') === 0) {
+                this.handleOHLCV (client, message);
             }
         }
     }

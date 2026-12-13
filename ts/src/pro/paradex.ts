@@ -4,7 +4,7 @@
 import paradexRest from '../paradex.js';
 import Precise from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, int, Str, Trade, Order, Dict, NullableDict, OrderBook, Ticker, Strings, Tickers, Market, FundingRate, FundingRates, Position, Balances, Liquidation } from '../base/types.js';
+import type { Int, int, Str, Trade, Order, Dict, Dictionary, NullableDict, OrderBook, Ticker, Strings, Tickers, Market, FundingRate, FundingRates, Position, Balances, Liquidation } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, ExchangeError, RequestTimeout } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -413,7 +413,7 @@ export default class paradex extends paradexRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture ('authenticated');
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeDict (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const token = await this.authenticateRest ();
             const requestId = this.requestId ();
@@ -442,8 +442,9 @@ export default class paradex extends paradexRest {
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        const future = this.safeValue (client.futures, 'authenticated');
-        if (future !== undefined) {
+        const futures: Dict = client.futures;
+        if ('authenticated' in futures) {
+            const future = client.reusableFuture ('authenticated');
             future.resolve (true);
         }
     }
@@ -739,12 +740,13 @@ export default class paradex extends paradexRest {
         const params: Dict = this.safeDict (message, 'params', {});
         const data: Dict = this.safeDict (params, 'data', {});
         const parsedTrade = this.parseTrade (data);
-        const symbol = this.safeString (parsedTrade, 'symbol');
+        const symbol = this.safeString (parsedTrade, 'symbol', '');
         const messageHash = this.safeString (params, 'channel');
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             stored = new ArrayCache (this.safeInteger (this.options, 'tradesLimit', 1000));
-            this.trades[(symbol as string)] = stored;
+            this.trades[symbol] = stored;
         }
         stored.append (parsedTrade);
         client.resolve (stored, messageHash);
@@ -752,8 +754,8 @@ export default class paradex extends paradexRest {
             // one cache per market, kept in the options next to the request id counter: this.liquidations
             // is typed as a single cache in some languages and initialized as a map in others
             const liquidation = this.parseWsLiquidation (data);
-            const caches = this.safeDict (this.options, 'liquidationsBySymbol', {});
-            let liquidations = this.safeValue (caches, symbol);
+            const caches: Dictionary<ArrayCache> = this.safeDict (this.options, 'liquidationsBySymbol', {});
+            let liquidations = (symbol in caches) ? caches[symbol] : undefined;
             if (liquidations === undefined) {
                 liquidations = new ArrayCache (this.safeInteger (this.options, 'liquidationsLimit', 1000));
                 caches[(symbol as string)] = liquidations;
@@ -984,11 +986,12 @@ export default class paradex extends paradexRest {
         }
         if (this.safeString (data, 'update_type') === 'd') {
             const deltasChannel = this.getOrderBookChannel (this.safeString (data, 'market', ''), true);
-            const stored = this.safeValue (this.orderbooks, symbol);
             // a delta applies only to the book of the deltas feed
-            if ((stored === undefined) || !(deltasChannel in client.subscriptions)) {
+            const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+            if (!(symbol in orderbooks) || !(deltasChannel in client.subscriptions)) {
                 return;
             }
+            const stored = orderbooks[symbol];
             const storedNonce = this.safeInteger (stored, 'nonce');
             // no book to apply it to: before the first snapshot, and between a resync and its snapshot
             if ((storedNonce === undefined) || (nonce === undefined) || (nonce <= storedNonce)) {
@@ -2761,8 +2764,8 @@ export default class paradex extends paradexRest {
                 'positions': this.handlePositions,
                 'account': this.handleBalance,
             };
-            const method = this.safeValue (methods, name);
-            if (method !== undefined) {
+            if ((name !== undefined) && (name in methods)) {
+                const method = methods[name];
                 method.call (this, client, message);
             }
         }

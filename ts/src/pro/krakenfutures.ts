@@ -5,7 +5,7 @@ import krakenfuturesRest from '../krakenfutures.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Dictionary, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -80,7 +80,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const messageHash = 'challenge';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const request: Dict = {
                 'event': 'challenge',
@@ -574,9 +574,11 @@ export default class krakenfutures extends krakenfuturesRest {
             const market = this.market (marketId);
             const symbol = market['symbol'];
             const messageHash = this.getMessageHash ('trade', undefined, symbol);
-            // safeValue, not safeList: the values are ArrayCache instances, and
-            // the typed accessor casts them to a plain list in c#, which throws
-            let tradesArray = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let tradesArray: ArrayCache | undefined = undefined;
+            if (symbol in tradesBySymbol) {
+                tradesArray = tradesBySymbol[symbol];
+            }
             if (tradesArray === undefined) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 tradesArray = new ArrayCache (tradesLimit);
@@ -1786,8 +1788,8 @@ export default class krakenfutures extends krakenfuturesRest {
                 'balances_snapshot': this.handleBalance,
                 'open_positions': this.handlePositions,
             };
-            const method = this.safeValue (methods, feed);
-            if (method !== undefined) {
+            if ((feed !== undefined) && (feed in methods)) {
+                const method = methods[feed];
                 method.call (this, client, message);
             }
         }
@@ -1814,12 +1816,14 @@ export default class krakenfutures extends krakenfuturesRest {
             const signature = this.hmac (hashedChallenge, base64Secret, sha512, 'base64');
             this.options['challenge'] = challenge;
             this.options['signedChallenge'] = signature;
-            const future = this.safeValue (client.futures, messageHash);
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                const future = client.reusableFuture (messageHash);
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
-            if (messageHash in client.subscriptions) {
+            if (this.safeBool (client.subscriptions, messageHash) !== undefined) {
                 delete client.subscriptions[messageHash];
             }
         }

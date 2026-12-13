@@ -2,7 +2,7 @@
 
 import Precise from '../base/Precise.js';
 import { ExchangeError, NotSupported, UnsubscribeError } from '../base/errors.js';
-import type { Balances, Dict, FeeString, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num, int } from '../base/types.js';
+import type { Balances, Dict, Dictionary, FeeString, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num, int } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import lighterRest from '../lighter.js';
@@ -589,7 +589,11 @@ export default class lighter extends lighterRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored: ArrayCache | undefined = undefined;
+        if (symbol in tradesBySymbol) {
+            stored = tradesBySymbol[symbol];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             // keyed by trade id so a trade resent by the exchange (e.g. in the
@@ -977,17 +981,17 @@ export default class lighter extends lighterRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol');
-        let stored = this.safeValue (this.liquidations, symbol);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
-            this.liquidations = new ArrayCache (limit);
-            stored = this.liquidations;
-        }
+        // watchLiquidations returns the batch directly, without filtering other symbols.
+        const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
+        this.liquidations = new ArrayCache (limit);
+        const stored = this.liquidations;
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt (dataLength - 1 - i);
             const liquidation = this.parseWsLiquidation (this.safeDict (data, iReversed, {}), market);
-            stored.append (liquidation);
+            if (liquidation !== undefined) {
+                stored.append (liquidation);
+            }
         }
         const messageHash = this.getMessageHash ('liquidations', symbol);
         client.resolve (stored, messageHash);

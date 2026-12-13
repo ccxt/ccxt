@@ -2142,9 +2142,9 @@ export default class hyperliquid extends hyperliquidRest {
             'clearinghouseState': this.handleBalance,
             'spotState': this.handleBalance,
         };
-        const exacMethod = this.safeValue (methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call (this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call (this, client, message);
             return;
         }
         const keys = Object.keys (methods);

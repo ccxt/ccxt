@@ -99,7 +99,7 @@ export default class hitbtc extends hitbtcRest {
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const timestamp = this.milliseconds ();
             const timestampString = this.numberToString (timestamp);
@@ -412,7 +412,7 @@ export default class hitbtc extends hitbtcRest {
      */
     override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         const ticker = await this.watchTickers ([ symbol ], this.extend (params, { 'callerMethodName': 'watchTicker' }));
-        return this.safeValue (ticker, symbol);
+        return this.safeDict (ticker, symbol) as Ticker;
     }
 
     /**
@@ -779,7 +779,8 @@ export default class hitbtc extends hitbtcRest {
             const market = this.safeMarket (marketId);
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const symbol = this.safeSymbol (marketId, market);
-            let stored = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
             if (stored === undefined) {
                 stored = new ArrayCache (tradesLimit);
                 this.trades[symbol] = stored;
@@ -936,13 +937,14 @@ export default class hitbtc extends hitbtcRest {
             const marketId = marketIds[i];
             const market = this.safeMarket (marketId);
             const symbol = this.safeSymbol (marketId, market);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+            const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+            let stored = (timeframe in symbolOhlcvs) ? symbolOhlcvs[timeframe] : undefined;
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                symbolOhlcvs[timeframe] = stored;
             }
+            this.ohlcvs[symbol] = symbolOhlcvs;
             // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
             const rawOhlcvs = this.safeList (data, marketId, []);
             for (let j = 0; j < rawOhlcvs.length; j++) {
@@ -1525,12 +1527,12 @@ export default class hitbtc extends hitbtcRest {
                 'spot_balance': this.handleBalance,
                 'futures_balance': this.handleBalance,
             };
-            const method = this.safeValue (methods, channel);
-            if (method !== undefined) {
+            if ((channel !== undefined) && (channel in methods)) {
+                const method = methods[channel];
                 method.call (this, client, message);
             }
         } else {
-            const result = this.safeValue (message, 'result');
+            const result = this.safeDict (message, 'result');
             const resultChannel = this.safeString (result, 'ch');
             if (resultChannel !== undefined) {
                 this.handleUnSubscription (client, message);
@@ -1599,7 +1601,7 @@ export default class hitbtc extends hitbtcRest {
         const success = this.safeBool (message, 'result', false);
         const messageHash = 'authenticated';
         if (success) {
-            const future = this.safeValue (client.futures, messageHash);
+            const future = client.reusableFuture (messageHash);
             future.resolve (true);
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));

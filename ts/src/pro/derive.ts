@@ -4,7 +4,7 @@ import deriveRest from '../derive.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, AuthenticationError, UnsubscribeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCache } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, int } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, Dictionary, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -533,7 +533,8 @@ export default class derive extends deriveRest {
         const marketId = this.safeString (parsedTopic, 1);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        let tradesArray = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (tradesArray === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             tradesArray = new ArrayCache (limit);
@@ -552,7 +553,7 @@ export default class derive extends deriveRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeDict (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const requestId = this.requestId (url);
             const now = this.numberToString (this.nonce ());
@@ -938,23 +939,22 @@ export default class derive extends deriveRest {
         if (!(subaccountIdKey in this.positionsByType)) {
             this.positionsByType[subaccountIdKey] = new ArrayCacheBySymbolBySide ();
         }
-        const loadedSnapshots = this.safeDict (this.options, 'loadedPositionsSnapshots', {});
+        const loadedSnapshots: Dict = this.safeDict (this.options, 'loadedPositionsSnapshots', {});
         if (fetchSnapshot && !(subaccountIdKey in loadedSnapshots)) {
             const snapshotRequest: Dict = {
                 'subaccount_id': subaccountId,
             };
             const snapshotParams = this.extend (snapshotRequest, paramsDeriveSubaccountId);
             const positionsSnapshot: Position[] = await this.fetchPositions (undefined, snapshotParams);
-            const cache = this.safeValue (this.positionsByType, subaccountIdKey);
+            const snapshotCaches: Dictionary<ArrayCache> = this.positionsByType;
+            const cache = snapshotCaches[subaccountIdKey];
             for (let i = 0; i < positionsSnapshot.length; i++) {
-                const snapshotPosition = this.safeDict (positionsSnapshot, i);
-                cache.append (snapshotPosition);
+                cache.append (positionsSnapshot[i]);
             }
             loadedSnapshots[subaccountIdKey] = true;
             this.options['loadedPositionsSnapshots'] = loadedSnapshots;
         }
-        const subaccountIdString = this.numberToString (subaccountId) as string;
-        const topic = subaccountIdString + '.balances';
+        const topic = subaccountIdKey + '.balances';
         const messageHash = 'positions:' + topic;
         const request: Dict = {
             'method': 'subscribe',
@@ -973,7 +973,9 @@ export default class derive extends deriveRest {
         if (this.newUpdates) {
             return newPositions;
         }
-        return this.filterBySymbolsSinceLimit (this.safeValue (this.positionsByType, subaccountIdKey), symbolsResolved, since, limit, true);
+        const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
+        const positions = (subaccountIdKey in positionsByType) ? positionsByType[subaccountIdKey] : undefined;
+        return this.filterBySymbolsSinceLimit (positions, symbolsResolved, since, limit, true);
     }
 
     handlePositionDelta (subaccountIdKey: string, entry: Dict): Position {
@@ -984,7 +986,8 @@ export default class derive extends deriveRest {
         const isShort = Precise.stringLt (newSize, '0');
         const side = isShort ? 'short' : 'long';
         const contracts = Precise.stringAbs (newSize);
-        const cache = this.safeValue (this.positionsByType, subaccountIdKey);
+        const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
+        const cache = positionsByType[subaccountIdKey];
         const symbolPositions = this.safeDict (cache.hashmap, symbol, {});
         // a fill through zero flattens the opposite side first
         const oppositeSide = isShort ? 'long' : 'short';
@@ -1074,7 +1077,7 @@ export default class derive extends deriveRest {
         }
         if (updated) {
             this.balance[subaccountIdKey] = this.safeBalance (subBalance);
-            client.resolve (this.safeValue (this.balance, subaccountIdKey), topic);
+            client.resolve (this.safeDict (this.balance, subaccountIdKey), topic);
         }
         const positionUpdatesLength = positionUpdates.length;
         if (positionUpdatesLength > 0) {
@@ -1145,8 +1148,8 @@ export default class derive extends deriveRest {
                 }
             }
         }
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, message);
             return;
         }
@@ -1193,9 +1196,10 @@ export default class derive extends deriveRest {
         const ids = this.safeList (message, 'result', []);
         const idsLength = ids.length;
         if (idsLength > 0) {
-            // client.resolve (message, messageHash);
-            const future = this.safeValue (client.futures, 'authenticated');
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                const future = client.reusableFuture (messageHash);
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);

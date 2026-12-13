@@ -4,7 +4,7 @@
 import bittradeRest from '../bittrade.js';
 import { ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int, List } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, Dictionary, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -199,7 +199,8 @@ export default class bittrade extends bittradeRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let tradesCache = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let tradesCache = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (tradesCache === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             tradesCache = new ArrayCache (limit);
@@ -286,12 +287,13 @@ export default class bittrade extends bittradeRest {
         const symbol: string = this.safeString (market, 'symbol', '');
         const interval = this.safeString (parts, 3);
         const timeframe = this.findTimeframe (interval);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][(timeframe as string)] = stored;
+            symbolOhlcvs[timeframe as string] = stored;
+            this.ohlcvs[symbol] = symbolOhlcvs;
         }
         const tick = this.safeDict (message, 'tick');
         const parsed = this.parseOHLCV (tick, market);
@@ -369,11 +371,12 @@ export default class bittrade extends bittradeRest {
         const symbol = this.safeString (subscription, 'symbol');
         const messageHash = this.safeString (subscription, 'messageHash');
         const timestamp = this.safeInteger (message, 'ts');
-        const orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if ((symbol === undefined) || !(symbol in orderbooks)) {
             // the book was removed (unwatch/cleanCache) before the snapshot arrived
             return;
         }
+        const orderbook = orderbooks[symbol];
         const data = this.safeDict (message, 'data');
         const snapshot = this.parseOrderBook (data, symbol);
         snapshot['nonce'] = this.safeInteger (data, 'seqNum');
@@ -386,7 +389,7 @@ export default class bittrade extends bittradeRest {
             const messageItem = this.safeDict (messages, i, {});
             this.handleOrderBookMessage (client, messageItem, orderbook);
         }
-        this.orderbooks[(symbol as string)] = orderbook;
+        this.orderbooks[symbol] = orderbook;
         client.resolve (orderbook, messageHash);
     }
 
@@ -504,11 +507,12 @@ export default class bittrade extends bittradeRest {
         const parts = ch.split ('.');
         const marketId = this.safeString (parts, 1);
         const symbol = this.safeSymbol (marketId);
-        const orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
             // no active subscription holds a book for this symbol, drop the delta
             return;
         }
+        const orderbook = orderbooks[symbol];
         if (this.safeInteger (orderbook, 'nonce') === undefined) {
             orderbook.cache.push (message);
         } else {
@@ -614,8 +618,8 @@ export default class bittrade extends bittradeRest {
                 'kline': this.handleOHLCV,
                 // ...
             };
-            const method = this.safeValue (methods, methodName);
-            if (method !== undefined) {
+            if ((methodName !== undefined) && (methodName in methods)) {
+                const method = methods[methodName];
                 method.call (this, client, message);
             }
         }

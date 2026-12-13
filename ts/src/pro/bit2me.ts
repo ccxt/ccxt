@@ -750,12 +750,11 @@ export default class bit2me extends bit2meRest {
      * @returns {object} the authentication message
      */
     async authenticate (params = {}) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool (client.subscriptions, messageHash) === undefined) {
             // the token is valid for one minute, it is only used to open the session
             const response = await this.privatePostV1SigninApikey (params);
             //
@@ -780,7 +779,7 @@ export default class bit2me extends bit2meRest {
         const error = this.safeString (message, 'error');
         if (error === undefined) {
             // the future is reusable, every later authenticate() call awaits the same resolved value
-            const future = this.safeValue (client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve (message);
         } else {
             const exception = new AuthenticationError (this.id + ' ' + this.json (message));
@@ -880,8 +879,7 @@ export default class bit2me extends bit2meRest {
             this.handleAuthenticate (client, message);
             return;
         }
-        const error = this.safeValue (message, 'error');
-        if (error !== undefined) {
+        if ((this.safeDict (message, 'error') !== undefined) || (this.safeString (message, 'error') !== undefined)) {
             this.handleErrorMessage (client, message);
             return;
         }
@@ -898,8 +896,8 @@ export default class bit2me extends bit2meRest {
             'subscribe': this.handleSubscriptionStatus,
             'unsubscribe': this.handleSubscriptionStatus,
         };
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, message);
         }
     }

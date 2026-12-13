@@ -3,7 +3,7 @@
 
 import coincheckRest from '../coincheck.js';
 import { AuthenticationError } from '../base/errors.js';
-import type { Int, Market, OrderBook, Trade, Dict, List } from '../base/types.js';
+import type { Int, Market, OrderBook, Trade, Dict, Dictionary, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -152,14 +152,15 @@ export default class coincheck extends coincheckRest {
         //
         const first = this.safeList (message, 0, []);
         const symbol = this.safeString (this.market (this.safeString (first, 2)), 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
             this.trades[symbol] = stored;
         }
         for (let i = 0; i < message.length; i++) {
-            const data = this.safeValue (message, i);
+            const data = this.safeList (message, i, []);
             const trade = this.parseWsTrade (data);
             stored.append (trade);
         }

@@ -106,8 +106,8 @@ export default class grvt extends grvtRest {
             return;
         }
         const channel = this.safeString (message, 'stream');
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, message);
         }
     }

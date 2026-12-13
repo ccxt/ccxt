@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import cryptocomRest from '../cryptocom.js';
 import { AuthenticationError, ArgumentsRequired, ChecksumError, ExchangeError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Dictionary, Tickers, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -425,7 +425,8 @@ export default class cryptocom extends cryptocomRest {
         const symbolSpecificMessageHash = this.safeString (message, 'subscription');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -438,7 +439,7 @@ export default class cryptocom extends cryptocomRest {
         }
         const parsedTrades = this.parseTrades (data, market);
         for (let j = 0; j < parsedTrades.length; j++) {
-            stored.append (this.safeDict (parsedTrades, j));
+            stored.append (parsedTrades[j]);
         }
         const channelName: string = this.safeString (message, 'channel', '');
         const marketIdName: string = this.safeString (message, 'instrument_name', '');
@@ -817,8 +818,9 @@ export default class cryptocom extends cryptocomRest {
         const symbol = market['symbol'];
         const interval = this.safeString (message, 'interval');
         const timeframe = this.findTimeframe (interval);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -1405,8 +1407,8 @@ export default class cryptocom extends cryptocomRest {
             // channel might be user.order.BTC_USDT
             this.handleOrders (client, result);
         }
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, result);
         }
     }
@@ -1461,8 +1463,8 @@ export default class cryptocom extends cryptocomRest {
             'subscribe': this.handleSubscribe,
             'unsubscribe': this.handleUnsubscribe,
         };
-        const callMethod = this.safeValue (methods, method);
-        if (callMethod !== undefined) {
+        if ((method !== undefined) && (method in methods)) {
+            const callMethod = methods[method];
             callMethod.call (this, client, message);
         }
     }
@@ -1473,7 +1475,7 @@ export default class cryptocom extends cryptocomRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const method = 'public/auth';
             const nonceValue = this.incrementingNonce ();
@@ -1501,8 +1503,11 @@ export default class cryptocom extends cryptocomRest {
         //
         //  { id: 1648132625434, method: "public/auth", code: 0 }
         //
-        const future = this.safeValue (client.futures, 'authenticated');
-        future.resolve (true);
+        const futures: Dict = client.futures;
+        if ('authenticated' in futures) {
+            const future = client.reusableFuture ('authenticated');
+            future.resolve (true);
+        }
     }
 
     handleUnsubscribe (client: Client, message: Dict) {
@@ -1516,7 +1521,7 @@ export default class cryptocom extends cryptocomRest {
                 // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (messageHash.startsWith ('unsubscribe')) {
-                const subscription = this.safeValue (client.subscriptions, messageHash);
+                const subscription = this.safeDict (client.subscriptions, messageHash);
                 const subId = this.safeString (subscription, 'id');
                 if (id !== subId) {
                     continue;

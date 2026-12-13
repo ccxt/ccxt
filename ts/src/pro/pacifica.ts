@@ -3,7 +3,7 @@
 import pacificaRest from '../pacifica.js';
 import { ArgumentsRequired, ExchangeError, NotSupported } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
-import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type int } from '../base/types.js';
+import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Dictionary, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type int } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -1177,10 +1177,9 @@ export default class pacifica extends pacificaRest {
             return;
         }
         const messageHash = 'candles:' + timeframe + ':' + symbol;
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let ohlcv = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let ohlcv = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
         if (ohlcv === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             ohlcv = new ArrayCacheByTimestamp (limit);
@@ -1511,9 +1510,9 @@ export default class pacifica extends pacificaRest {
             'subscribe': this.handleSubscriptionResponse,
             'unsubscribe': this.handleSubscriptionResponse,
         };
-        const exacMethod = this.safeValue (methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call (this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call (this, client, message);
             return;
         }
         if (postType !== undefined) {

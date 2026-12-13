@@ -950,10 +950,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             const market = this.market (this.safeString (current, 0));
             channels.push ('chart.trades.' + this.safeString (market, 'id', '') + '.' + resolution);
         }
-        const resolved = await this.subscribe (channels, channels, false, paramsResolved);
+        const resolved: [ string, Str, ArrayCacheByTimestamp ] = await this.subscribe (channels, channels, false, paramsResolved);
         const symbol = this.safeString (resolved, 0);
         const timeframe = this.safeString (resolved, 1);
-        const ohlcv = this.safeValue (resolved, 2);
+        const ohlcv = resolved[2];
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbol, limit);
@@ -1018,12 +1018,14 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const wsOptions = this.safeDict (this.options, 'ws', {});
         const timeframes = this.safeDict (wsOptions, 'timeframes', {});
         const timeframe = this.findTimeframe (resolution, timeframes);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        if (this.safeValue (this.ohlcvs[symbol], timeframe) === undefined) {
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
+        if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            this.ohlcvs[symbol][(timeframe as string)] = new ArrayCacheByTimestamp (limit);
+            stored = new ArrayCacheByTimestamp (limit);
+            this.ohlcvs[symbol][(timeframe as string)] = stored;
         }
-        const stored = this.ohlcvs[symbol][(timeframe as string)];
         const data = this.safeDict (params, 'data', {});
         const parsed = this.parseWsOHLCV (data, market);
         stored.append (parsed);
@@ -1417,14 +1419,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const channel = this.safeString (params, 'channel');
         if (channel !== undefined) {
             const parts = channel.split ('.');
-            const channelId = this.safeString (parts, 0);
-            const userChannel = this.safeString (parts, 1);
-            const userHandlers: Dict = {
-                'portfolio': this.handleBalance,
-                'trades': this.handleMyTrades,
-                'orders': this.handleOrders,
-                'changes': this.handlePositions,
-            };
+            let channelId = this.safeString (parts, 0, '');
+            if (channelId === 'user') {
+                channelId += '.' + this.safeString (parts, 1, '');
+            }
             const handlers: Dict = {
                 'ticker': this.handleTicker,
                 'incremental_ticker': this.handleTicker,
@@ -1432,12 +1430,15 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
                 'book': this.handleOrderBook,
                 'trades': this.handleTrades,
                 'chart': this.handleOHLCV,
-                'user': this.safeValue (userHandlers, userChannel),
+                'user.portfolio': this.handleBalance,
+                'user.trades': this.handleMyTrades,
+                'user.orders': this.handleOrders,
+                'user.changes': this.handlePositions,
             };
-            const handler = this.safeValue (handlers, channelId);
-            if (handler === undefined) {
+            if (!(channelId in handlers)) {
                 throw new NotSupported (this.id + ' no handler found for websocket channel ' + channel);
             }
+            const handler = handlers[channelId];
             handler.call (this, client, message);
             return;
         }
@@ -1452,10 +1453,12 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
                 this.handleAuthenticationMessage (client, message);
                 return;
             }
-            if ('result' in message) {
-                client.resolve (this.safeValue (message, 'result'), requestId);
-            } else {
+            if (!('result' in message)) {
                 client.resolve (message, requestId);
+            } else if (this.isEmptyString (message['result'])) {
+                client.resolve (undefined, requestId);
+            } else {
+                client.resolve (message['result'], requestId);
             }
         }
     }
@@ -1480,6 +1483,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const now = this.milliseconds ();
         this.options['wsAuthRefreshAt'] = this.sum (now, this.parseToInt (expiresIn * 1000 * refreshRatio));
         client.lastPong = now;
+        client.subscriptions['authenticated'] = result;
         client.resolve (result, 'authenticated');
     }
 
@@ -1499,40 +1503,40 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const url = this.getWsUrl (true);
         const client = this.client (url);
         const messageHash = 'authenticated';
-        let future = this.safeValue (client.subscriptions, messageHash);
-        let subscribed: boolean = (future !== undefined);
-        if (subscribed) {
+        const futures: Dict = client.futures;
+        if (messageHash in futures) {
+            return await client.reusableFuture (messageHash);
+        }
+        const authenticated = this.safeDict (client.subscriptions, messageHash);
+        if (authenticated !== undefined) {
             const refreshAt = this.safeInteger (this.options, 'wsAuthRefreshAt');
-            if ((refreshAt !== undefined) && (this.milliseconds () >= refreshAt) && !(messageHash in client.futures)) {
-                delete client.subscriptions[messageHash];
-                subscribed = false;
+            if ((refreshAt === undefined) || (this.milliseconds () < refreshAt)) {
+                return authenticated;
             }
+            delete client.subscriptions[messageHash];
         }
-        if (!subscribed) {
-            this.checkRequiredCredentials ();
-            const requestId = this.requestId ();
-            this.options['wsAuthRequestId'] = requestId;
-            let paramsAuth: Dict = {
-                'grant_type': 'client_credentials',
-                'client_id': this.apiKey,
-                'client_secret': this.secret,
+        this.checkRequiredCredentials ();
+        const requestId = this.requestId ();
+        this.options['wsAuthRequestId'] = requestId;
+        let paramsAuth: Dict = {
+            'grant_type': 'client_credentials',
+            'client_id': this.apiKey,
+            'client_secret': this.secret,
+        };
+        if (this.isNativeDeribitCredentials () === false) {
+            paramsAuth = {
+                'grant_type': 'coinbase_cdp',
+                'token': this.createAuthToken (this.seconds (), undefined, undefined, this.isEddsaSecret ()),
             };
-            if (this.isNativeDeribitCredentials () === false) {
-                paramsAuth = {
-                    'grant_type': 'coinbase_cdp',
-                    'token': this.createAuthToken (this.seconds (), undefined, undefined, this.isEddsaSecret ()),
-                };
-            }
-            const request: Dict = {
-                'jsonrpc': '2.0',
-                'id': requestId,
-                'method': 'public/auth',
-                'params': paramsAuth,
-            };
-            future = client.reusableFuture (messageHash);
-            this.watch (url, messageHash, this.extend (request, paramsResolved), messageHash);
-            client.subscriptions[messageHash] = future;
         }
+        const request: Dict = {
+            'jsonrpc': '2.0',
+            'id': requestId,
+            'method': 'public/auth',
+            'params': paramsAuth,
+        };
+        const future = client.reusableFuture (messageHash);
+        this.watch (url, messageHash, this.extend (request, paramsResolved), messageHash);
         return await future;
     }
 

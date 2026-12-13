@@ -4,7 +4,7 @@
 import onetradingRest from '../onetrading.js';
 import { ArgumentsRequired, NotSupported, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, NullableDict, List, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, Dictionary, NullableDict, List, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -408,10 +408,8 @@ export default class onetrading extends onetradingRest {
         const dateTime = this.safeString (message, 'time');
         const timestamp = this.parse8601 (dateTime);
         const channel = 'book:' + symbol;
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
-        }
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        const orderbook = (symbol in orderbooks) ? orderbooks[symbol] : this.orderBook ({});
         if (type === 'ORDER_BOOK_SNAPSHOT') {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks');
             orderbook.reset (snapshot);
@@ -1116,10 +1114,11 @@ export default class onetrading extends onetradingRest {
         }
         const messageHash = 'ohlcv.' + symbolValue + '.' + timeframe;
         const subscriptionHash = 'CANDLESTICKS';
-        const client = this.safeValue (this.clients, url);
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
-        if (client !== undefined) {
+        const clients: Dictionary<Client> = this.clients;
+        if ((url !== undefined) && (url in clients)) {
+            const client = clients[url];
             subscription = this.safeDict (client.subscriptions, subscriptionHash) as Dict;
             if (subscription !== undefined) {
                 const ohlcvMarket = this.safeDict (subscription, marketId, {});
@@ -1218,8 +1217,9 @@ export default class onetrading extends onetradingRest {
             this.safeNumber (message, 'close'),
             this.safeNumber (message, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -1323,8 +1323,8 @@ export default class onetrading extends onetradingRest {
             'STOP_TRACKED': this.handleTrading,
             'STOP_TRIGGERED': this.handleTrading,
         };
-        const handler = this.safeValue (handlers, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in handlers)) {
+            const handler = handlers[type];
             handler.call (this, client, message);
         }
     }
@@ -1359,8 +1359,9 @@ export default class onetrading extends onetradingRest {
         //        "time": "2022-06-24T20:45:25.447488Z"
         //    }
         //
-        const future = this.safeValue (client.futures, 'authenticated');
-        if (future !== undefined) {
+        const futures: Dict = client.futures;
+        if ('authenticated' in futures) {
+            const future = client.reusableFuture ('authenticated');
             future.resolve (true);
         }
         return message;
@@ -1379,10 +1380,11 @@ export default class onetrading extends onetradingRest {
             marketIds = this.marketIds (symbols);
         }
         const url = this.safeString (this.urls['api'], 'ws');
-        const client = this.safeValue (this.clients, url);
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
-        if (client !== undefined) {
+        const clients: Dictionary<Client> = this.clients;
+        if ((url !== undefined) && (url in clients)) {
+            const client = clients[url];
             subscription = this.safeDict (client.subscriptions, subscriptionHash) as Dict;
             if (subscription !== undefined) {
                 for (let i = 0; i < marketIds.length; i++) {

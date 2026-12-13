@@ -3,8 +3,8 @@ import type { Market } from './../base/types.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import coinbaseRest from '../coinbase.js';
 import { ArgumentsRequired, ExchangeError, NotSupported } from '../base/errors.js';
-import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import { Strings, Tickers, Ticker, Int, Trade, OrderBook, Order, Str, Dict, OHLCV } from '../base/types.js';
+import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
+import { Strings, Tickers, Ticker, Int, Trade, OrderBook, Order, Str, Dict, Dictionary, OHLCV } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -601,8 +601,9 @@ export default class coinbase extends coinbaseRest {
                     this.safeNumber (candle, 'close'),
                     this.safeNumber (candle, 'volume'),
                 ];
-                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-                let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+                const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol] = ohlcvs;
+                let stored = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
                 if (stored === undefined) {
                     const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                     stored = new ArrayCacheByTimestamp (limit);
@@ -834,7 +835,8 @@ export default class coinbase extends coinbaseRest {
         const marketId = this.safeString (trade, 'product_id');
         const symbol = this.safeSymbol (marketId);
         const messageHash = 'market_trades::' + symbol;
-        let tradesArray = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (tradesArray === undefined) {
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             tradesArray = new ArrayCacheBySymbolById (tradesLimit);
@@ -976,14 +978,17 @@ export default class coinbase extends coinbaseRest {
         });
     }
 
-    handleOrderBookHelper (orderbook: any, updates: any[]) {
+    handleOrderBookHelper (orderbook: WsOrderBook, updates: Dict[]) {
         for (let i = 0; i < updates.length; i++) {
             const trade = this.safeDict (updates, i);
             const sideId = this.safeString (trade, 'side');
             const side = this.safeString (this.options['sides'], sideId);
             const price = this.safeNumber (trade, 'price_level');
             const amount = this.safeNumber (trade, 'new_quantity');
-            const orderbookSide = this.safeValue (orderbook, side);
+            if ((side !== 'asks') && (side !== 'bids')) {
+                throw new ExchangeError (this.id + ' invalid order book side');
+            }
+            const orderbookSide = orderbook[side];
             orderbookSide.store (price, amount);
         }
     }
@@ -1145,8 +1150,8 @@ export default class coinbase extends coinbaseRest {
             }
             throw new ExchangeError (errorMessageValue);
         }
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, message);
         }
     }

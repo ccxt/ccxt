@@ -4,7 +4,7 @@ import lunoRest from '../luno.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, InvalidNonce } from '../base/errors.js';
 import { ArrayCache } from '../base/ws/Cache.js';
-import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str, List } from '../base/types.js';
+import type { Int, Trade, OrderBook, IndexType, Dict, Dictionary, Market, Str, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -105,7 +105,11 @@ export default class luno extends lunoRest {
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbolValue;
-        let stored = this.safeValue (this.trades, symbolValue);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored: ArrayCache | undefined = undefined;
+        if (symbolValue in tradesBySymbol) {
+            stored = tradesBySymbol[symbolValue];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);

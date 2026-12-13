@@ -5,7 +5,7 @@ import whitebitRest from '../whitebit.js';
 import { Precise } from '../base/Precise.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Fee, FeeString, List, Market, NullableDict, Strings, Tickers } from '../base/types.js';
+import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Fee, FeeString, List, Market, NullableDict, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -409,7 +409,8 @@ export default class whitebit extends whitebitRest {
         const marketId = this.safeString (params, 0);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored: ArrayCache = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -916,10 +917,10 @@ export default class whitebit extends whitebitRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const id = this.incrementingNonce ();
-        const client = this.safeValue (this.clients, url);
         let request: NullableDict = undefined;
         let marketIds: List = [];
-        if (client === undefined) {
+        const clients: Dictionary<Client> = this.clients;
+        if ((url === undefined) || !(url in clients)) {
             const subscription: Dict = {};
             const market = this.market (symbol);
             const marketId: Str = this.safeString (market, 'id');
@@ -938,6 +939,7 @@ export default class whitebit extends whitebitRest {
             const message = this.extend (request, params);
             return await this.watch (url, messageHash, message, method, subscription);
         } else {
+            const client = clients[url];
             const subscription = this.safeDict (client.subscriptions, method, {});
             let hasSymbolSubscription = true;
             const market = this.market (symbol);
@@ -1011,7 +1013,7 @@ export default class whitebit extends whitebitRest {
             await client.future (messageHash);
             return authorized;
         }
-        const authenticated = this.safeValue (client.subscriptions, subscribeHash);
+        const authenticated = this.safeDict (client.subscriptions, subscribeHash);
         if (authenticated !== undefined) {
             // a previous flight already completed the handshake on the client
             return authorized;
@@ -1144,8 +1146,8 @@ export default class whitebit extends whitebitRest {
             'deals_update': this.handleMyTrades,
         };
         const topic = this.safeString (message, 'method');
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
+        if ((topic !== undefined) && (topic in methods)) {
+            const method = methods[topic];
             method.call (this, client, message);
         }
     }
@@ -1157,16 +1159,11 @@ export default class whitebit extends whitebitRest {
         const subs: Dict = client.subscriptions;
         const values = Object.values (subs);
         for (let i = 0; i < values.length; i++) {
-            const subscription = this.safeDict (values, i);
-            if (subscription !== undefined) {
-                const subId = this.safeInteger (subscription, 'id');
-                if ((subId !== undefined) && (subId === id)) {
-                    const method = this.safeValue (subscription, 'method');
-                    if (method !== undefined) {
-                        this.handleAuthenticate (client, message);
-                        return;
-                    }
-                }
+            const subscription: Dict = this.safeDict (values, i, {});
+            const subId = this.safeInteger (subscription, 'id');
+            if ((subId !== undefined) && (subId === id) && ('method' in subscription)) {
+                this.handleAuthenticate (client, message);
+                return;
             }
         }
     }

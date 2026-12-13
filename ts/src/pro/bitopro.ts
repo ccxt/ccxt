@@ -5,7 +5,7 @@ import { sha384 } from '@noble/hashes/sha2.js';
 import bitoproRest from '../bitopro.js';
 import { ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Ticker, Balances, Market, Str, Dict, FeeString } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, Balances, Market, Str, Dict, Dictionary, FeeString } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -120,10 +120,8 @@ export default class bitopro extends bitoproRest {
         const market = this.safeMarket (marketId, undefined, '_');
         const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
-        }
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        const orderbook = (symbol in orderbooks) ? orderbooks[symbol] : this.orderBook ({});
         const timestamp = this.safeInteger (message, 'timestamp');
         const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'price', 'amount');
         orderbook.reset (snapshot);
@@ -186,14 +184,10 @@ export default class bitopro extends bitoproRest {
         const event = this.safeString (message, 'event');
         const rawData = this.safeList (message, 'data', []);
         const trades = this.parseTrades (rawData, market);
-        let tradesCache = this.safeValue (this.trades, symbol);
-        if (tradesCache === undefined) {
-            const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesCache = new ArrayCache (limit);
-        }
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        const tradesCache = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : new ArrayCache (this.safeInteger (this.options, 'tradesLimit', 1000));
         for (let i = 0; i < trades.length; i++) {
-            const trade = trades[i];
-            tradesCache.append (trade);
+            tradesCache.append (trades[i]);
         }
         this.trades[symbol] = tradesCache;
         if (event !== undefined) {
@@ -542,8 +536,8 @@ export default class bitopro extends bitoproRest {
             'USER_TRADE': this.handleMyTrade,
         };
         const event = this.safeString (message, 'event');
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, message);
         }
     }

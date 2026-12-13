@@ -4,7 +4,7 @@
 import bitstampRest from '../bitstamp.js';
 import { ArgumentsRequired, AuthenticationError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, FundingRate, List } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Dict, Dictionary, NullableDict, Market, FundingRate, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -164,7 +164,11 @@ export default class bitstamp extends bitstampRest {
         const parts = channel.split ('_');
         const marketId = this.safeString (parts, 3);
         const symbol = this.safeSymbol (marketId);
-        const storedOrderBook = this.safeValue (this.orderbooks, symbol);
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            return;
+        }
+        const storedOrderBook = orderbooks[symbol];
         const nonce = this.safeInteger (storedOrderBook, 'nonce');
         const delta = this.safeDict (message, 'data');
         const deltaNonce = this.safeInteger (delta, 'microtimestamp');
@@ -358,7 +362,8 @@ export default class bitstamp extends bitstampRest {
         const messageHash = 'trades:' + symbol;
         const data = this.safeDict (message, 'data');
         const trade = this.parseWsTrade (data, market);
-        let tradesArray = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (tradesArray === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             tradesArray = new ArrayCache (limit);

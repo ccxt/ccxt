@@ -2,7 +2,7 @@
 
 import extendedRest from '../extended.js';
 import { ExchangeError, InvalidNonce } from '../base/errors.js';
-import type { Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import type { Balances, Dict, Dictionary, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 
@@ -732,7 +732,8 @@ export default class extended extends extendedRest {
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const defaultLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
@@ -836,14 +837,15 @@ export default class extended extends extendedRest {
             cacheKey = cacheKey + ':' + candleType;
         }
         const messageHash = this.safeString (subscription, 'messageHash');
-        this.ohlcvs[symbol as string] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol as string], cacheKey);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        let stored = (cacheKey in symbolOhlcvs) ? symbolOhlcvs[cacheKey] : undefined;
         if (stored === undefined) {
             const defaultLimit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
             stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol as string][cacheKey as string] = stored;
+            symbolOhlcvs[cacheKey] = stored;
         }
+        this.ohlcvs[symbol as string] = symbolOhlcvs;
         const previousNonce = this.safeInteger (subscription, 'nonce');
         const nonce = this.safeInteger (message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {

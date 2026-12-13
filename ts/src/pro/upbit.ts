@@ -4,7 +4,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import upbitRest from '../upbit.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, Order, OrderBook, Trade, Ticker, Dict, Balances, Tickers, Strings, OHLCV, Market, FeeString } from '../base/types.js';
+import type { Int, Str, Order, OrderBook, Trade, Ticker, Dict, Dictionary, Balances, Tickers, Strings, OHLCV, Market, Fee, FeeString } from '../base/types.js';
 import { jwt } from '../base/functions/rsa.js';
 import { Precise } from '../base/Precise.js';
 import Client from '../base/ws/Client.js';
@@ -316,7 +316,8 @@ export default class upbit extends upbitRest {
         if (symbol === undefined) {
             return;
         }
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -650,7 +651,7 @@ export default class upbit extends upbitRest {
             // paid_fee is cumulative, so the cached fee is only a fallback
             const parsedFee = this.safeDict (parsed, 'fee');
             if (parsedFee === undefined) {
-                const fee = this.safeValue (order, 'fee');
+                const fee = this.safeDict (order, 'fee') as Fee;
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -659,7 +660,7 @@ export default class upbit extends upbitRest {
                     parsed['fees'] = fees;
                 }
             }
-            parsed['trades'] = this.safeValue (order, 'trades');
+            parsed['trades'] = this.safeList (order, 'trades') as Trade[];
             const lastTradeTimestamp = this.safeInteger (parsed, 'lastTradeTimestamp');
             if (lastTradeTimestamp === undefined) {
                 parsed['lastTradeTimestamp'] = this.safeInteger (order, 'lastTradeTimestamp');
@@ -754,8 +755,8 @@ export default class upbit extends upbitRest {
             'candle.1s': this.handleOHLCV,
         };
         const methodName = this.safeString (message, 'type');
-        const method = this.safeValue (methods, methodName);
-        if (method !== undefined) {
+        if ((methodName !== undefined) && (methodName in methods)) {
+            const method = methods[methodName];
             method.call (this, client, message);
         }
     }

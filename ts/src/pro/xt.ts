@@ -2,7 +2,7 @@
 
 import xtRest from '../xt.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import { Balances, Bool, Dict, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
+import { Balances, Bool, Dict, Dictionary, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -1089,8 +1089,9 @@ export default class xt extends xtRest {
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
             const parsed = this.parseOHLCV (data, market);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+            const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol] = ohlcvs;
+            let stored = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
@@ -1149,7 +1150,8 @@ export default class xt extends xtRest {
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
             const event = this.safeString (message, 'event');
-            let tradesArray = this.safeValue (this.trades, symbol);
+            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+            let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
             if (tradesArray === undefined) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 tradesArray = new ArrayCache (tradesLimit);
@@ -1605,7 +1607,7 @@ export default class xt extends xtRest {
             client.onPong ();
         } else if (event !== undefined) {
             const topic = this.safeString (message, 'topic');
-            const methods = {
+            const methods: Dict = {
                 'kline': this.handleOHLCV,
                 'depth': this.handleOrderBook,
                 'depth_update': this.handleOrderBook,
@@ -1618,16 +1620,15 @@ export default class xt extends xtRest {
                 'position': this.handlePosition,
                 'fund_rate': this.handleFundingRate,
             };
-            let method = (topic === undefined) ? undefined : this.safeValue (methods, topic);
             if (topic === 'trade') {
                 const data = this.safeDict (message, 'data');
                 if ((data !== undefined) && (('oi' in data) || ('orderId' in data))) {
-                    method = this.handleMyTrades;
+                    this.handleMyTrades (client, message);
                 } else {
-                    method = this.handleTrade;
+                    this.handleTrade (client, message);
                 }
-            }
-            if (method !== undefined) {
+            } else if ((topic !== undefined) && (topic in methods)) {
+                const method = methods[topic];
                 method.call (this, client, message);
             }
         } else {

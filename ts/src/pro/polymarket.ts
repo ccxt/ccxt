@@ -464,7 +464,10 @@ export default class polymarket extends polymarketRest {
         if (dataList !== undefined) {
             rows = dataList;
         } else {
-            rows.push (this.safeValue (message, 'data'));
+            const data = this.safeDict (message, 'data');
+            if (data !== undefined) {
+                rows.push (data);
+            }
         }
         const rowsLength = rows.length;
         if (rowsLength === 0) {
@@ -649,7 +652,7 @@ export default class polymarket extends polymarketRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const id = this.requestId ();
             const pending: Dict = {
@@ -827,7 +830,10 @@ export default class polymarket extends polymarketRest {
         if (dataList !== undefined) {
             rows = dataList;
         } else {
-            rows.push (this.safeValue (message, 'data'));
+            const data = this.safeDict (message, 'data');
+            if (data !== undefined) {
+                rows.push (data);
+            }
         }
         const rowsLength = rows.length;
         if (rowsLength === 0) {
@@ -1071,8 +1077,9 @@ export default class polymarket extends polymarketRest {
                         if (authStatus === 'ok') {
                             // resolve the future object directly so it stays
                             // cached and later authenticate calls reuse it
-                            const future = this.safeValue (client.futures, 'authenticated');
-                            if (future !== undefined) {
+                            const futures: Dict = client.futures;
+                            if ('authenticated' in futures) {
+                                const future = client.reusableFuture ('authenticated');
                                 future.resolve (true);
                             }
                         } else {
@@ -1182,8 +1189,8 @@ export default class polymarket extends polymarketRest {
             'fills': this.handleMyTrades,
             'portfolio': this.handlePortfolio,
         };
-        const method = this.safeValue (methods, family);
-        if (method !== undefined) {
+        if ((family !== undefined) && (family in methods)) {
+            const method = methods[family];
             method.call (this, client, message);
         }
     }

@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import mexcRest from '../mexc.js';
 import { ArgumentsRequired, AuthenticationError, NotSupported, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Fee, Market, MarketInterface } from '../base/types.js';
+import type { Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, Dictionary, NullableDict, Tickers, Strings, FundingRate, Fee, Market, MarketInterface } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import Client from '../base/ws/Client.js';
 
@@ -699,7 +699,7 @@ export default class mexc extends mexcRest {
         //    }
         // }
         //
-        let parsed: Dict;
+        let parsed: OHLCV;
         let market: Market = undefined;
         let timeframe: Str = undefined;
         if ('publicSpotKline' in message) {
@@ -719,8 +719,12 @@ export default class mexc extends mexcRest {
             parsed = this.parseWsOHLCV (rawOhlcv, market);
         }
         const symbol = this.safeString (market, 'symbol', '');
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = symbolOhlcvs;
+        let stored: ArrayCacheByTimestamp | undefined = undefined;
+        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
+            stored = symbolOhlcvs[timeframe];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -1111,7 +1115,11 @@ export default class mexc extends mexcRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored: ArrayCache | undefined = undefined;
+        if (symbol in tradesBySymbol) {
+            stored = tradesBySymbol[symbol];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -2201,13 +2209,8 @@ export default class mexc extends mexcRest {
         } else if (msg.indexOf ('@') > -1) {
             const parts = msg.split ('@');
             const channel = this.safeString (parts, 1);
-            const methods: Dict = {
-                'public.increase.depth.v3.api': this.handleOrderBookSubscription,
-                'public.aggre.depth.v3.api.pb': this.handleOrderBookSubscription,
-            };
-            const method = this.safeValue (methods, channel);
-            if (method !== undefined) {
-                method.call (this, client, message);
+            if ((channel === 'public.increase.depth.v3.api') || (channel === 'public.aggre.depth.v3.api.pb')) {
+                this.handleOrderBookSubscription (client, message);
             }
         }
     }
@@ -2298,8 +2301,8 @@ export default class mexc extends mexcRest {
             'pong': this.handlePong,
             'push.funding.rate': this.handleFundingRate,
         };
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, message);
         }
     }

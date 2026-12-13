@@ -5,7 +5,7 @@ import kucoinRest from '../kucoin.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, FundingRate, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
+import type { Balances, Bool, Dict, Dictionary, FundingRate, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -106,20 +106,24 @@ export default class kucoin extends kucoinRest {
             connectId += 'Futures';
         }
         const urls = this.safeDict (this.options, 'urls', {});
-        let future: Promise<string> = this.safeValue (urls, connectId);
-        if (future !== undefined) {
-            return await future;
+        const url = this.safeString (urls, connectId);
+        if (url !== undefined) {
+            return url;
         }
-        // we store an awaitable to the url
-        // so that multiple calls don't asynchronously
-        // fetch different urls and overwrite each other
-        urls[connectId] = this.spawn (this.negotiateHelper, privateChannel, connectId, params);
-        this.options['urls'] = urls;
-        future = urls[connectId];
+        // The socket URL is not known yet. Share the in-flight negotiation on
+        // a never-dialed client and cache only completed URLs in options.
+        const client = this.client ('negotiationFlights');
+        const futures: Dict = client.futures;
+        if (connectId in futures) {
+            return await client.future (connectId);
+        }
+        const future = client.reusableFuture (connectId);
+        this.spawn (this.negotiateHelper, privateChannel, connectId, params);
         return await future;
     }
 
     async negotiateHelper (privateChannel: any, connectId: string, params: Dict = {}): Promise<Str> {
+        const flights = this.client ('negotiationFlights');
         try {
             let data: Dict;
             if (connectId === 'private') {
@@ -167,12 +171,13 @@ export default class kucoin extends kucoinRest {
             });
             const client = this.client (result);
             client.keepAlive = pingInterval as number;
+            const urls: Dict = this.safeDict (this.options, 'urls', {});
+            urls[connectId] = result;
+            this.options['urls'] = urls;
+            flights.resolve (result, connectId);
             return result;
         } catch (e) {
-            const urls = this.safeDict (this.options, 'urls', {});
-            const future = this.safeValue (urls, connectId);
-            future.reject (e);
-            this.options['urls'] = this.omit (urls, connectId);
+            flights.reject (e, connectId);
         }
         return undefined;
     }
@@ -1064,8 +1069,12 @@ export default class kucoin extends kucoinRest {
         const timeframe = this.findTimeframe (interval);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = symbolOhlcvs;
+        let stored: ArrayCacheByTimestamp | undefined = undefined;
+        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
+            stored = symbolOhlcvs[timeframe];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -1117,8 +1126,12 @@ export default class kucoin extends kucoinRest {
         const symbol = this.safeString (market, 'symbol', '');
         const interval = this.safeString (data, 'i');
         const timeframe = this.findTimeframe (interval);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = symbolOhlcvs;
+        let stored: ArrayCacheByTimestamp | undefined = undefined;
+        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
+            stored = symbolOhlcvs[timeframe];
+        }
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);
@@ -1926,8 +1939,7 @@ export default class kucoin extends kucoinRest {
         const subscriptionHash = this.safeString (client.subscriptions, id);
         const subscription = this.safeDict (client.subscriptions, subscriptionHash);
         delete client.subscriptions[(id as string)];
-        const method = this.safeValue (subscription, 'method');
-        if ((subscription !== undefined) && (method !== undefined)) {
+        if ((subscription !== undefined) && ('method' in subscription) && (subscription['method'] !== undefined)) {
             this.handleOrderBookSubscription (client, message, subscription);
         }
         const isUnSub = this.safeBool (subscription, 'unsubscribe', false);
@@ -3538,8 +3550,8 @@ export default class kucoin extends kucoinRest {
             'funding-fee': this.handleUtaFundingRate,
             'mark-price': this.handleUtaTicker,
         };
-        const method = this.safeValue (methods, subject);
-        if (method !== undefined) {
+        if ((subject !== undefined) && (subject in methods)) {
+            const method = methods[subject];
             method.call (this, client, message);
         }
     }
@@ -3603,8 +3615,8 @@ export default class kucoin extends kucoinRest {
             'pong': this.handlePong,
             'error': this.handleErrorMessage,
         };
-        const method = this.safeValue (methods, type);
-        if (method !== undefined) {
+        if ((type !== undefined) && (type in methods)) {
+            const method = methods[type];
             method.call (this, client, message);
         } else if ('T' in message) { // uta messages
             this.handleSubject (client, message);

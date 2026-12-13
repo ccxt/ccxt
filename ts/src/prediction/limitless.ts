@@ -1492,7 +1492,10 @@ export default class limitless extends Exchange {
         }
         const result: OHLCV[] = [];
         for (let i = 0; i < bucketOrder.length; i++) {
-            result.push (this.safeValue (candles, bucketOrder[i]));
+            const candle = this.safeList (candles, bucketOrder[i]);
+            if (candle !== undefined) {
+                result.push ([ candle[0], candle[1], candle[2], candle[3], candle[4], candle[5] ]);
+            }
         }
         return this.filterBySinceLimit (result, since, limit, 0) as OHLCV[];
     }

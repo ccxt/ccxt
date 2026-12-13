@@ -4,7 +4,7 @@ import bitrueRest from '../bitrue.js';
 import { AuthenticationError, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import Precise from '../base/Precise.js';
-import type { Balances, Dict, Int, Market, Num, OHLCV, Order, OrderBook, Str, Ticker, Trade, List, Endpoint } from '../base/types.js';
+import type { Balances, Dict, Dictionary, Int, Market, Num, OHLCV, Order, OrderBook, Str, Ticker, Trade, List, Endpoint } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 
 //  ---------------------------------------------------------------------------
@@ -436,7 +436,7 @@ export default class bitrue extends bitrueRest {
         const symbols = Object.keys (markets);
         for (let i = 0; i < symbols.length; i++) {
             const symbolId: string = symbols[i];
-            const candidate = this.safeValue (markets, symbolId);
+            const candidate = this.safeDict (markets, symbolId);
             if (!this.safeBool (candidate, 'swap', false)) {
                 continue;
             }
@@ -627,7 +627,8 @@ export default class bitrue extends bitrueRest {
         const tick = this.safeDict (message, 'tick', {});
         const data: Dict[] = this.safeList (tick, 'data', []);
         let appended = false;
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         for (let i = 0; i < data.length; i++) {
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -975,13 +976,10 @@ export default class bitrue extends bitrueRest {
             this.handlePing (client, message);
         } else {
             const event = this.safeString (message, 'e');
-            const handlers: Dict = {
-                'BALANCE': this.handleBalance,
-                'ORDER': this.handleOrder,
-            };
-            const handler = this.safeValue (handlers, event);
-            if (handler !== undefined) {
-                handler.call (this, client, message);
+            if (event === 'BALANCE') {
+                this.handleBalance (client, message);
+            } else if (event === 'ORDER') {
+                this.handleOrder (client, message);
             }
         }
     }

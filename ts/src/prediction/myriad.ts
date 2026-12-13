@@ -770,14 +770,21 @@ export default class myriad extends Exchange {
     override async ethRpc (rpcUrl: Str, method: string, rpcParams: any[]) {
         const payload: Dict = { 'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': rpcParams };
         const headers: Dict = { 'Content-Type': 'application/json' };
-        const response = await this.fetch (rpcUrl, 'POST', headers, this.json (payload));
-        const rpcError = this.safeValue (response, 'error');
+        const response: Dict = await this.fetch (rpcUrl, 'POST', headers, this.json (payload));
+        const rpcError = this.safeDict (response, 'error');
         if (rpcError !== undefined) {
             throw new ExchangeError (this.id + ' rpc ' + method + ' error: ' + this.json (rpcError));
         }
-        // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        // safeString would coerce a receipt object to "[object Object]"
-        return this.safeValue (response, 'result');
+        // A transaction receipt is an object; the other calls return hex strings.
+        const receipt = this.safeDict (response, 'result');
+        if (receipt !== undefined) {
+            return receipt;
+        }
+        const hex = this.safeString (response, 'result');
+        if (hex !== undefined) {
+            return hex;
+        }
+        return undefined;
     }
 
     async ensureErc20Allowance (rpcUrl: Str, networkId: Str, token: Str, owner: Str, spender: Str): Promise<any> {
@@ -1965,7 +1972,11 @@ export default class myriad extends Exchange {
         const callData = '0x70a08231' + this.padHexAddress (owner);
         const callParams = [ { 'to': token, 'data': callData }, 'latest' ];
         const raw = await this.ethRpc (rpcUrl, 'eth_call', callParams);
-        const balanceString = this.fromWeiWithDecimals (raw, decimals);
+        const balanceHex = this.safeString ([ raw ], 0);
+        if (balanceHex === undefined) {
+            throw new ExchangeError (this.id + ' fetchBalance() expected a hex string from eth_call');
+        }
+        const balanceString = this.fromWeiWithDecimals (balanceHex, decimals);
         const result: Dict = {
             'info': { 'balanceHex': raw, 'token': token, 'networkId': networkId },
         };
@@ -2251,8 +2262,9 @@ export default class myriad extends Exchange {
      */
     override async fetchTicker (outcome: string, params: Dict = {}): Promise<PredictionTicker> {
         const outcomeObj = await this.loadOutcome (outcome);
-        const networkId = this.safeString (outcomeObj['info'], 'networkId');
-        const marketId = this.safeString (outcomeObj['info'], 'marketId');
+        const info = this.safeDict (outcomeObj, 'info');
+        const networkId = this.safeString (info, 'networkId');
+        const marketId = this.safeString (info, 'marketId');
         const request: Dict = {
             'id': marketId,
             'network_id': networkId,
@@ -3200,17 +3212,13 @@ export default class myriad extends Exchange {
     }
 
     requestId (url: Str): int {
-        const existing = this.safeValue (this.options, 'requestId');
-        if (existing === undefined) {
-            this.options['requestId'] = this.createSafeDictionary ();
-        }
         const options: Dict = this.safeDict (this.options, 'requestId', {});
         const previousValue = this.safeInteger (options, url, 0);
         const newValue = this.sum (previousValue, 1);
         if (url !== undefined) {
             options[url] = newValue;
-            this.options['requestId'] = options;
         }
+        this.options['requestId'] = options;
         return newValue;
     }
 
@@ -3356,7 +3364,11 @@ export default class myriad extends Exchange {
         const future = this.watch (url, messageHash, subscribeMsg, channel);
         if (isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next delta
-            client.resolve (this.safeValue (this.orderbooks, sym), messageHash);
+            if (sym !== undefined) {
+                client.resolve (this.orderbooks[sym], messageHash);
+            } else {
+                client.resolve (undefined, messageHash);
+            }
         }
         const orderbook: WsOrderBook = await future;
         return orderbook.limit ();
@@ -3384,7 +3396,7 @@ export default class myriad extends Exchange {
             if (sym === undefined) {
                 continue;
             }
-            if (this.safeValue (this.orderbooks, sym) === undefined) {
+            if (!(sym in this.orderbooks)) {
                 continue;
             }
             const orderbook = this.orderbooks[sym];
@@ -3507,7 +3519,7 @@ export default class myriad extends Exchange {
         if (this.trades === undefined) {
             this.trades = this.createSafeDictionary ();
         }
-        if (this.safeValue (this.trades, sym) === undefined) {
+        if (!(sym in this.trades)) {
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[sym] = new ArrayCache (tradesLimit);
         }
@@ -3661,7 +3673,7 @@ export default class myriad extends Exchange {
         const ts = this.safeInteger (data, 'ts');
         const outcomes: Dict[] = this.safeList (data, 'outcomes', []);
         const outcomesLength = outcomes.length;
-        const cachedTickers = this.safeDict (this.options, 'wsTickers', {});
+        const cachedTickers: Dict = this.safeDict (this.options, 'wsTickers', {});
         for (let i = 0; i < outcomesLength; i++) {
             const oc = outcomes[i];
             const outcomeId = this.safeString (oc, 'outcome');

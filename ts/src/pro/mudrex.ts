@@ -4,7 +4,7 @@
 import mudrexRest from '../mudrex.js';
 import { ExchangeError, NotSupported, RateLimitExceeded } from '../base/errors.js';
 import { ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Strings, Ticker, Tickers, Dict, int } from '../base/types.js';
+import type { Int, OHLCV, Strings, Ticker, Tickers, Dict, Dictionary, int } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 
 // ---------------------------------------------------------------------------
@@ -216,8 +216,9 @@ export default class mudrex extends mudrexRest {
             this.safeNumber (data, 'c'),
             this.safeNumber (data, 'v'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), tf);
+        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = ohlcvs;
+        let stored = ((tf !== undefined) && (tf in ohlcvs)) ? ohlcvs[tf] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp (limit);

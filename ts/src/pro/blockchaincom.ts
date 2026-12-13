@@ -3,7 +3,7 @@
 import blockchaincomRest from '../blockchaincom.js';
 import { NotSupported, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -199,12 +199,13 @@ export default class blockchaincom extends blockchaincomRest {
             const timeframeId = this.safeString (request, 'granularity');
             const timeframe = this.findTimeframe (timeframeId);
             const ohlcv = this.safeList (message, 'price', []);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
+            const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+            let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe as string] = stored;
+                symbolOhlcvs[timeframe as string] = stored;
+                this.ohlcvs[symbol] = symbolOhlcvs;
             }
             stored.append (ohlcv);
             client.resolve (stored, messageHash);
@@ -382,7 +383,8 @@ export default class blockchaincom extends blockchaincomRest {
         const symbol = this.safeSymbol (marketId);
         const market = this.safeMarket (marketId);
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
@@ -786,8 +788,8 @@ export default class blockchaincom extends blockchaincomRest {
         if (event !== 'subscribed') {
             throw new AuthenticationError (this.id + ' received an authentication error: ' + this.json (message));
         }
-        const future = this.safeValue (client.futures, 'authenticated');
-        if (future !== undefined) {
+        if ('authenticated' in client.futures) {
+            const future = client.reusableFuture ('authenticated');
             future.resolve (true);
         }
     }
@@ -797,7 +799,7 @@ export default class blockchaincom extends blockchaincomRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const isAuthenticated = this.safeValue (client.subscriptions, messageHash);
+        const isAuthenticated = this.safeBool (client.subscriptions, messageHash);
         if (isAuthenticated === undefined) {
             this.checkRequiredCredentials ();
             const request: Dict = {
