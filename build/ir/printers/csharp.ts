@@ -81,158 +81,179 @@ function escapeCSharpString(value: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Base virtual method signature contracts (Exchange.TradingMethods / BaseMethods / WsBridge)
+// Base virtual & instance method contracts loaded directly from C# base files
 // ---------------------------------------------------------------------------
 
 interface CSharpParamContract {
+    readonly name: string;
     readonly type: string;
     readonly defaultVal?: string;
 }
 
 interface CSharpMethodContract {
     readonly csName: string;
+    readonly typeParams?: string;
     readonly returnType: string;
     readonly isAsync: boolean;
     readonly params: readonly CSharpParamContract[];
 }
 
-const PARAMS_OPT: CSharpParamContract = { type: 'IDictionary<string, object>', defaultVal: 'null' };
-const MARKET_OPT: CSharpParamContract = { type: 'IDictionary<string, object>', defaultVal: 'null' };
-const CURRENCY_OPT: CSharpParamContract = { type: 'IDictionary<string, object>', defaultVal: 'null' };
-const SYM_REQ: CSharpParamContract = { type: 'string' };
-const SYM_OPT: CSharpParamContract = { type: 'string', defaultVal: 'null' };
-const SYM_Q_REQ: CSharpParamContract = { type: 'string?' };
-const SYM_Q_OPT: CSharpParamContract = { type: 'string?', defaultVal: 'null' };
-const SYMS_OPT: CSharpParamContract = { type: 'IList<object>', defaultVal: 'null' };
-const SINCE_OPT: CSharpParamContract = { type: 'Int64?', defaultVal: 'null' };
-const LIMIT_OPT: CSharpParamContract = { type: 'Int64?', defaultVal: 'null' };
-const TF_OPT: CSharpParamContract = { type: 'string', defaultVal: 'null' };
-const DICT_REQ: CSharpParamContract = { type: 'IDictionary<string, object>' };
-const OBJ_REQ: CSharpParamContract = { type: 'object' };
+interface LoadedBaseContracts {
+    readonly exchangeVirtuals: Map<string, CSharpMethodContract[]>;
+    readonly predictionVirtuals: Map<string, CSharpMethodContract[]>;
+    readonly exchangeReturns: Map<string, string>;
+    readonly predictionReturns: Map<string, string>;
+}
 
-// Canonical base class virtual method contracts keyed by TS method name.
-const BASE_METHOD_CONTRACTS: Record<string, CSharpMethodContract> = {
-    // Core lifecycle & signing
-    describe: { csName: 'describe', returnType: 'Dictionary<string, object>', isAsync: false, params: [] },
-    nonce: { csName: 'nonce', returnType: 'Int64', isAsync: false, params: [] },
-    setSandboxMode: { csName: 'setSandboxMode', returnType: 'void', isAsync: false, params: [{ type: 'bool?' }] },
-    sign: {
-        csName: 'sign',
-        returnType: 'Dictionary<string, object>',
-        isAsync: false,
-        params: [
-            { type: 'string' },
-            { type: 'IList<object>' },
-            { type: 'string' },
-            { type: 'Dictionary<string, object>' },
-        ],
-    },
-    handleErrors: {
-        csName: 'handleErrors',
-        returnType: 'bool?',
-        isAsync: false,
-        params: [
-            { type: 'Int64?' },
-            { type: 'string' },
-            { type: 'string' },
-            { type: 'string' },
-            { type: 'IDictionary<string, object>' },
-            { type: 'string' },
-            { type: 'object' },
-            { type: 'Dictionary<string, object>' },
-            { type: 'string' },
-        ],
-    },
-    // Base parse* virtuals (camelCase)
-    parseMarket: { csName: 'parseMarket', returnType: 'Dictionary<string, object>', isAsync: false, params: [OBJ_REQ] },
-    parseCurrency: { csName: 'parseCurrency', returnType: 'Dictionary<string, object>', isAsync: false, params: [OBJ_REQ] },
-    parseTrade: { csName: 'parseTrade', returnType: 'ccxt.Trade', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parseOrder: { csName: 'parseOrder', returnType: 'ccxt.Order', isAsync: false, params: [DICT_REQ, MARKET_OPT] },
-    parseTicker: { csName: 'parseTicker', returnType: 'ccxt.Ticker', isAsync: false, params: [DICT_REQ, MARKET_OPT] },
-    parseOHLCV: { csName: 'parseOHLCV', returnType: 'IList<object>', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parsePosition: { csName: 'parsePosition', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, MARKET_OPT] },
-    parseLedgerEntry: { csName: 'parseLedgerEntry', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, CURRENCY_OPT] },
-    parseTransfer: { csName: 'parseTransfer', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, CURRENCY_OPT] },
-    parseTransaction: { csName: 'parseTransaction', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, CURRENCY_OPT] },
-    parseBalance: { csName: 'parseBalance', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ] },
-    parseFundingRate: { csName: 'parseFundingRate', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, MARKET_OPT] },
-    parseFundingRateHistory: { csName: 'parseFundingRateHistory', returnType: 'Dictionary<string, object>', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parseMarginModification: { csName: 'parseMarginModification', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, MARKET_OPT] },
-    parseOpenInterest: { csName: 'parseOpenInterest', returnType: 'Dictionary<string, object>', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parseConversion: { csName: 'parseConversion', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, CURRENCY_OPT, CURRENCY_OPT] },
-    parseADLRank: { csName: 'parseADLRank', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, MARKET_OPT] },
-    parseDepositAddress: { csName: 'parseDepositAddress', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ, { type: 'Dictionary<string, object>', defaultVal: 'null' }] },
-    parseAccount: { csName: 'parseAccount', returnType: 'Dictionary<string, object>', isAsync: false, params: [DICT_REQ] },
-    parseMarketLeverageTiers: { csName: 'parseMarketLeverageTiers', returnType: 'List<ccxt.LeverageTier>', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parseWsTrade: { csName: 'parseWsTrade', returnType: 'ccxt.Trade', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parseWsOrder: { csName: 'parseWsOrder', returnType: 'ccxt.Order', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    parseWsOHLCV: { csName: 'parseWsOHLCV', returnType: 'List<object>', isAsync: false, params: [OBJ_REQ, MARKET_OPT] },
-    // WS base handlers & unWatch* (camelCase)
-    handleMessage: { csName: 'handleMessage', returnType: 'void', isAsync: false, params: [{ type: 'WebSocketClient' }, DICT_REQ] },
-    handleDelta: { csName: 'handleDelta', returnType: 'void', isAsync: false, params: [{ type: 'ccxt.pro.IOrderBookSide' }, OBJ_REQ] },
-    handleDeltas: { csName: 'handleDeltas', returnType: 'void', isAsync: false, params: [{ type: 'ccxt.pro.IOrderBookSide' }, { type: 'IList<object>' }] },
-    unWatchTrades: { csName: 'unWatchTrades', returnType: 'Task<object>', isAsync: true, params: [SYM_Q_REQ, PARAMS_OPT] },
-    unWatchOrderBook: { csName: 'unWatchOrderBook', returnType: 'Task<object>', isAsync: true, params: [SYM_Q_REQ, PARAMS_OPT] },
-    unWatchOHLCV: { csName: 'unWatchOHLCV', returnType: 'Task<object>', isAsync: true, params: [SYM_Q_REQ, TF_OPT, PARAMS_OPT] },
-    unWatchTicker: { csName: 'unWatchTicker', returnType: 'Task<object>', isAsync: true, params: [SYM_Q_REQ, PARAMS_OPT] },
-    unWatchOrders: { csName: 'unWatchOrders', returnType: 'Task<object>', isAsync: true, params: [SYM_Q_OPT, PARAMS_OPT] },
-    unWatchMyTrades: { csName: 'unWatchMyTrades', returnType: 'Task<object>', isAsync: true, params: [SYM_Q_OPT, PARAMS_OPT] },
-    unWatchPositions: { csName: 'unWatchPositions', returnType: 'Task<object>', isAsync: true, params: [SYMS_OPT, PARAMS_OPT] },
-    fetchCurrencies: { csName: 'fetchCurrencies', returnType: 'Task<IDictionary<string, object>>', isAsync: true, params: [PARAMS_OPT] },
-    // Unified async REST & WS typed cores (PascalCase)
-    fetchTime: { csName: 'FetchTime', returnType: 'Task<Int64>', isAsync: true, params: [PARAMS_OPT] },
-    fetchMarkets: { csName: 'FetchMarkets', returnType: 'Task<List<MarketInterface>>', isAsync: true, params: [PARAMS_OPT] },
-    fetchTrades: { csName: 'FetchTrades', returnType: 'Task<List<ccxt.Trade>>', isAsync: true, params: [SYM_REQ, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchMyTrades: { csName: 'FetchMyTrades', returnType: 'Task<List<ccxt.Trade>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchOHLCV: { csName: 'FetchOHLCV', returnType: 'Task<List<ccxt.OHLCV>>', isAsync: true, params: [SYM_REQ, TF_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchOrderBook: { csName: 'FetchOrderBook', returnType: 'Task<ccxt.OrderBook>', isAsync: true, params: [SYM_REQ, LIMIT_OPT, PARAMS_OPT] },
-    fetchTicker: { csName: 'FetchTicker', returnType: 'Task<ccxt.Ticker>', isAsync: true, params: [SYM_REQ, PARAMS_OPT] },
-    fetchTickers: { csName: 'FetchTickers', returnType: 'Task<ccxt.Tickers>', isAsync: true, params: [SYMS_OPT, PARAMS_OPT] },
-    fetchOrder: { csName: 'FetchOrder', returnType: 'Task<ccxt.Order>', isAsync: true, params: [{ type: 'string' }, SYM_OPT, PARAMS_OPT] },
-    fetchOrders: { csName: 'FetchOrders', returnType: 'Task<List<ccxt.Order>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchOpenOrders: { csName: 'FetchOpenOrders', returnType: 'Task<List<ccxt.Order>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchClosedOrders: { csName: 'FetchClosedOrders', returnType: 'Task<List<ccxt.Order>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    createOrder: { csName: 'CreateOrder', returnType: 'Task<ccxt.Order>', isAsync: true, params: [SYM_REQ, { type: 'string' }, { type: 'string' }, { type: 'double' }, { type: 'double?', defaultVal: 'null' }, PARAMS_OPT] },
-    editOrder: { csName: 'EditOrder', returnType: 'Task<ccxt.Order>', isAsync: true, params: [{ type: 'string' }, SYM_REQ, { type: 'string' }, { type: 'string' }, { type: 'double?', defaultVal: 'null' }, { type: 'double?', defaultVal: 'null' }, PARAMS_OPT] },
-    cancelOrder: { csName: 'CancelOrder', returnType: 'Task<ccxt.Order>', isAsync: true, params: [{ type: 'string' }, SYM_OPT, PARAMS_OPT] },
-    cancelOrders: { csName: 'CancelOrders', returnType: 'Task<List<ccxt.Order>>', isAsync: true, params: [{ type: 'IList<object>' }, SYM_OPT, PARAMS_OPT] },
-    cancelAllOrders: { csName: 'CancelAllOrders', returnType: 'Task<List<ccxt.Order>>', isAsync: true, params: [SYM_OPT, PARAMS_OPT] },
-    fetchPosition: { csName: 'FetchPosition', returnType: 'Task<ccxt.Position>', isAsync: true, params: [SYM_REQ, PARAMS_OPT] },
-    fetchPositions: { csName: 'FetchPositions', returnType: 'Task<List<ccxt.Position>>', isAsync: true, params: [SYMS_OPT, PARAMS_OPT] },
-    fetchPositionHistory: { csName: 'FetchPositionHistory', returnType: 'Task<List<ccxt.Position>>', isAsync: true, params: [SYM_REQ, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchPositionsADLRank: { csName: 'FetchPositionsADLRank', returnType: 'Task<List<ccxt.ADL>>', isAsync: true, params: [SYMS_OPT, PARAMS_OPT] },
-    fetchBalance: { csName: 'FetchBalance', returnType: 'Task<ccxt.Balances>', isAsync: true, params: [PARAMS_OPT] },
-    fetchAccounts: { csName: 'FetchAccounts', returnType: 'Task<List<ccxt.Account>>', isAsync: true, params: [PARAMS_OPT] },
-    fetchLedger: { csName: 'FetchLedger', returnType: 'Task<List<ccxt.LedgerEntry>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    transfer: { csName: 'Transfer', returnType: 'Task<ccxt.TransferEntry>', isAsync: true, params: [{ type: 'string' }, { type: 'double' }, { type: 'string' }, { type: 'string' }, PARAMS_OPT] },
-    fetchTransfers: { csName: 'FetchTransfers', returnType: 'Task<List<ccxt.TransferEntry>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    withdraw: { csName: 'Withdraw', returnType: 'Task<ccxt.Transaction>', isAsync: true, params: [{ type: 'string' }, { type: 'double' }, { type: 'string' }, PARAMS_OPT] },
-    fetchWithdrawals: { csName: 'FetchWithdrawals', returnType: 'Task<List<ccxt.Transaction>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchDeposits: { csName: 'FetchDeposits', returnType: 'Task<List<ccxt.Transaction>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchDepositsWithdrawals: { csName: 'FetchDepositsWithdrawals', returnType: 'Task<List<ccxt.Transaction>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchDepositAddress: { csName: 'FetchDepositAddress', returnType: 'Task<ccxt.DepositAddress>', isAsync: true, params: [{ type: 'string' }, PARAMS_OPT] },
-    fetchFundingRate: { csName: 'FetchFundingRate', returnType: 'Task<ccxt.FundingRate>', isAsync: true, params: [SYM_REQ, PARAMS_OPT] },
-    fetchFundingRateHistory: { csName: 'FetchFundingRateHistory', returnType: 'Task<List<ccxt.FundingRateHistory>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchFundingHistory: { csName: 'FetchFundingHistory', returnType: 'Task<List<ccxt.FundingHistory>>', isAsync: true, params: [SYM_Q_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    fetchLeverageTiers: { csName: 'FetchLeverageTiers', returnType: 'Task<ccxt.LeverageTiers>', isAsync: true, params: [SYMS_OPT, PARAMS_OPT] },
-    setLeverage: { csName: 'SetLeverage', returnType: 'Task<IDictionary<string, object>>', isAsync: true, params: [{ type: 'Int64' }, SYM_OPT, PARAMS_OPT] },
-    setMargin: { csName: 'SetMargin', returnType: 'Task<ccxt.MarginModification>', isAsync: true, params: [SYM_REQ, { type: 'double' }, PARAMS_OPT] },
-    setMarginMode: { csName: 'SetMarginMode', returnType: 'Task<IDictionary<string, object>>', isAsync: true, params: [{ type: 'string' }, SYM_OPT, PARAMS_OPT] },
-    setPositionMode: { csName: 'SetPositionMode', returnType: 'Task<Dictionary<string, object>>', isAsync: true, params: [{ type: 'bool' }, SYM_OPT, PARAMS_OPT] },
-    fetchOpenInterest: { csName: 'FetchOpenInterest', returnType: 'Task<ccxt.OpenInterest>', isAsync: true, params: [SYM_REQ, PARAMS_OPT] },
-    fetchConvertQuote: { csName: 'FetchConvertQuote', returnType: 'Task<ccxt.Conversion>', isAsync: true, params: [{ type: 'string' }, { type: 'string' }, { type: 'double?', defaultVal: 'null' }, PARAMS_OPT] },
-    createConvertTrade: { csName: 'CreateConvertTrade', returnType: 'Task<ccxt.Conversion>', isAsync: true, params: [{ type: 'string' }, { type: 'string' }, { type: 'string' }, { type: 'double?', defaultVal: 'null' }, PARAMS_OPT] },
-    fetchConvertTradeHistory: { csName: 'FetchConvertTradeHistory', returnType: 'Task<List<ccxt.Conversion>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    // Pro watch* cores (PascalCase)
-    watchTrades: { csName: 'WatchTrades', returnType: 'Task<List<ccxt.Trade>>', isAsync: true, params: [SYM_REQ, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    watchMyTrades: { csName: 'WatchMyTrades', returnType: 'Task<List<ccxt.Trade>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    watchOrderBook: { csName: 'WatchOrderBook', returnType: 'Task<ccxt.pro.IOrderBook>', isAsync: true, params: [SYM_REQ, LIMIT_OPT, PARAMS_OPT] },
-    watchOHLCV: { csName: 'WatchOHLCV', returnType: 'Task<List<ccxt.OHLCV>>', isAsync: true, params: [SYM_REQ, TF_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-    watchBalance: { csName: 'WatchBalance', returnType: 'Task<ccxt.Balances>', isAsync: true, params: [PARAMS_OPT] },
-    watchTicker: { csName: 'WatchTicker', returnType: 'Task<ccxt.Ticker>', isAsync: true, params: [SYM_REQ, PARAMS_OPT] },
-    watchTickers: { csName: 'WatchTickers', returnType: 'Task<ccxt.Tickers>', isAsync: true, params: [SYMS_OPT, PARAMS_OPT] },
-    watchOrders: { csName: 'WatchOrders', returnType: 'Task<List<ccxt.Order>>', isAsync: true, params: [SYM_OPT, SINCE_OPT, LIMIT_OPT, PARAMS_OPT] },
-};
+function lcFirst(s: string): string {
+    return s.length > 0 ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
+function splitCSharpParamList(paramStr: string): string[] {
+    const trimmed = paramStr.trim();
+    if (trimmed.length === 0) return [];
+    const parts: string[] = [];
+    let depth = 0;
+    let cur = '';
+    for (let i = 0; i < trimmed.length; i++) {
+        const ch = trimmed[i];
+        if (ch === '<' || ch === '(' || ch === '[') depth++;
+        else if (ch === '>' || ch === ')' || ch === ']') depth--;
+        else if (ch === ',' && depth === 0) {
+            parts.push(cur.trim());
+            cur = '';
+            continue;
+        }
+        cur += ch;
+    }
+    if (cur.trim().length > 0) parts.push(cur.trim());
+    return parts;
+}
+
+function parseCSharpParam(rawParam: string): CSharpParamContract {
+    let s = rawParam.trim();
+    if (s.startsWith('params ')) s = s.slice('params '.length).trim();
+    let defaultVal: string | undefined;
+    const eqIdx = s.indexOf('=');
+    if (eqIdx >= 0) {
+        defaultVal = s.slice(eqIdx + 1).trim();
+        s = s.slice(0, eqIdx).trim();
+    }
+    // Split off the trailing identifier name (everything before the last space is the type)
+    const lastSpace = s.lastIndexOf(' ');
+    const type = lastSpace >= 0 ? s.slice(0, lastSpace).trim() : s;
+    const name = lastSpace >= 0 ? s.slice(lastSpace + 1).trim() : 'arg';
+    return defaultVal !== undefined ? { name, type, defaultVal } : { name, type };
+}
+
+let cachedBaseContracts: LoadedBaseContracts | null = null;
+
+function getBaseContracts(cwd: string): LoadedBaseContracts {
+    if (cachedBaseContracts !== null) return cachedBaseContracts;
+
+    const baseExchangeVirtuals = new Map<string, CSharpMethodContract[]>();
+    const exchangeOnlyVirtuals = new Map<string, CSharpMethodContract[]>();
+    const predictionOnlyVirtuals = new Map<string, CSharpMethodContract[]>();
+    const baseExchangeReturns = new Map<string, string>();
+    const exchangeOnlyReturns = new Map<string, string>();
+    const predictionOnlyReturns = new Map<string, string>();
+
+    const baseFiles = [
+        'cs/ccxt/base/Exchange.cs',
+        'cs/ccxt/base/Exchange.BaseMethods.cs',
+        'cs/ccxt/base/Exchange.TradingMethods.cs',
+        'cs/ccxt/base/Exchange.Options.cs',
+        'cs/ccxt/base/Exchange.Misc.cs',
+        'cs/ccxt/base/Exchange.Number.cs',
+        'cs/ccxt/base/Exchange.Time.cs',
+        'cs/ccxt/base/Exchange.Crypto.cs',
+        'cs/ccxt/base/Exchange.Encode.cs',
+        'cs/ccxt/base/Exchange.ETH.cs',
+        'cs/ccxt/base/Exchange.Functions.cs',
+        'cs/ccxt/base/Exchange.SafeMethods.cs',
+        'cs/ccxt/base/Exchange.Generic.cs',
+        'cs/ccxt/base/Exchange.Lighter.cs',
+        'cs/ccxt/ws/Exchange.WsBridge.cs',
+        'cs/ccxt/base/PredictionExchange.cs',
+    ];
+
+    const classRe = /^public\s+(?:partial\s+)?class\s+(\w+)/;
+    const methodRe = /^\s+public\s+((?:(?:async|virtual|override|new)\s+)*)(.+?)\s+(\w+)\s*(<[^>]+>)?\s*\(([^)]*)\)(?:\s*=>|\s*$)/;
+
+    for (const rel of baseFiles) {
+        const abs = path.resolve(cwd, rel);
+        if (!fs.existsSync(abs)) continue;
+        const src = fs.readFileSync(abs, 'utf8');
+        let curClass = '';
+        for (const line of src.split('\n')) {
+            // Match only top-level class declarations so nested helper classes (e.g. DynamicInvoker inside BaseExchange) do not clobber curClass
+            const cm = classRe.exec(line);
+            if (cm) {
+                curClass = cm[1];
+                continue;
+            }
+            if (curClass !== 'BaseExchange' && curClass !== 'Exchange' && curClass !== 'PredictionExchange') {
+                continue;
+            }
+            if (!/^\s+public\s+/.test(line) || /\b(?:class|struct|interface|delegate|static|const)\b/.test(line)) {
+                continue;
+            }
+            const m = methodRe.exec(line);
+            if (!m) continue;
+            const mods = m[1];
+            const returnType = m[2].trim();
+            const csName = m[3];
+            const typeParams = m[4];
+            const paramsRaw = m[5];
+            if (returnType === curClass || csName === curClass) continue;
+            const isAsync = mods.includes('async') || returnType === 'Task' || returnType.startsWith('Task<');
+            const isVirtualOrOverride = /\b(?:virtual|override)\b/.test(mods);
+            const key = lcFirst(csName);
+            const retMap = curClass === 'PredictionExchange'
+                ? predictionOnlyReturns
+                : (curClass === 'Exchange' ? exchangeOnlyReturns : baseExchangeReturns);
+            if (!retMap.has(key)) {
+                retMap.set(key, returnType);
+            }
+            if (!isVirtualOrOverride) continue;
+            const contract: CSharpMethodContract = {
+                csName,
+                ...(typeParams ? { typeParams } : {}),
+                returnType,
+                isAsync,
+                params: splitCSharpParamList(paramsRaw).map(parseCSharpParam),
+            };
+            const vMap = curClass === 'PredictionExchange'
+                ? predictionOnlyVirtuals
+                : (curClass === 'Exchange' ? exchangeOnlyVirtuals : baseExchangeVirtuals);
+            let arr = vMap.get(key);
+            if (!arr) {
+                arr = [];
+                vMap.set(key, arr);
+            }
+            arr.push(contract);
+        }
+    }
+
+    // Merge BaseExchange + Exchange (Exchange overrides BaseExchange on same key)
+    const exchangeVirtuals = new Map<string, CSharpMethodContract[]>();
+    for (const [k, v] of baseExchangeVirtuals) exchangeVirtuals.set(k, [...v]);
+    for (const [k, v] of exchangeOnlyVirtuals) exchangeVirtuals.set(k, [...v]);
+
+    // Merge BaseExchange + PredictionExchange (PredictionExchange overrides BaseExchange on same key)
+    const predictionVirtuals = new Map<string, CSharpMethodContract[]>();
+    for (const [k, v] of baseExchangeVirtuals) predictionVirtuals.set(k, [...v]);
+    for (const [k, v] of predictionOnlyVirtuals) predictionVirtuals.set(k, [...v]);
+
+    const exchangeReturns = new Map<string, string>(baseExchangeReturns);
+    for (const [k, v] of exchangeOnlyReturns) exchangeReturns.set(k, v);
+
+    const predictionReturns = new Map<string, string>(baseExchangeReturns);
+    for (const [k, v] of predictionOnlyReturns) predictionReturns.set(k, v);
+
+    cachedBaseContracts = { exchangeVirtuals, predictionVirtuals, exchangeReturns, predictionReturns };
+    return cachedBaseContracts;
+}
 
 // ---------------------------------------------------------------------------
 // Base helper return types & typed-core conversion helpers
@@ -374,7 +395,9 @@ const BASE_METHOD_CS_RETURN: Record<string, string> = {
     omitZero: 'string',
     inArray: 'bool',
     isEmpty: 'bool',
-    arrayConcat: 'IList<object>',
+    arrayConcat: 'List<object>',
+    arraysConcat: 'List<object>',
+    createSafeDictionary: 'IDictionary<string, object>',
     stringToBase64: 'string',
     base64ToBinary: 'byte[]',
     binaryToBase64: 'string',
@@ -406,12 +429,12 @@ const BASE_METHOD_CS_RETURN: Record<string, string> = {
     parseTickers: 'Dictionary<string, ccxt.Ticker>',
     parseLeverageTiers: 'Dictionary<string, object>',
     loadMarkets: 'Dictionary<string, object>',
-    watch: 'object',
-    watchMultiple: 'object',
-    unWatch: 'object',
+    watch: 'Task<object>',
+    watchMultiple: 'Task<object>',
+    unWatch: 'Task<object>',
 };
 
-// BaseExchange.To* helpers that ACTUALLY exist in cs/ccxt/base/Exchange.TypedCores.cs
+// BaseExchange.To* helpers that ACTUALLY exist in cs/ccxt/base/Exchange.TypedCores.cs & Exchange.TranspileHelpers.cs
 const BASE_TO_HELPERS: Record<string, string> = {
     'ccxt.Balances': 'ccxt.BaseExchange.ToBalances',
     'List<MarketInterface>': 'ccxt.BaseExchange.ToMarketInterfaceList',
@@ -425,6 +448,50 @@ const BASE_TO_HELPERS: Record<string, string> = {
     'List<ccxt.Trade>': 'ccxt.BaseExchange.ToTradeList',
     'ccxt.Transaction': 'ccxt.BaseExchange.ToTransaction',
     'List<ccxt.Transaction>': 'ccxt.BaseExchange.ToTransactionList',
+    'List<Dictionary<string, object>>': 'ccxt.BaseExchange.ToDictList',
+};
+
+// Wrapper structs backed by an inner typed Dictionary<string, T> field
+const WRAPPER_STRUCT_DICT_FIELD: Record<string, { field: string; valType: string }> = {
+    'ccxt.DepositAddresses': { field: 'depositAddresses', valType: 'ccxt.DepositAddress' },
+    'ccxt.Tickers': { field: 'tickers', valType: 'ccxt.Ticker' },
+    'ccxt.FundingRates': { field: 'fundingRates', valType: 'ccxt.FundingRate' },
+    'ccxt.Balances': { field: 'balances', valType: 'ccxt.Balance' },
+    'ccxt.LeverageTiers': { field: 'tiers', valType: 'List<ccxt.LeverageTier>' },
+    'ccxt.MarginModes': { field: 'marginModes', valType: 'ccxt.MarginMode' },
+    'ccxt.OpenInterests': { field: 'openInterests', valType: 'ccxt.OpenInterest' },
+    'ccxt.TradingFees': { field: 'tradingFees', valType: 'ccxt.TradingFeeInterface' },
+};
+
+// Writable fields of the value types in Exchange.Types.cs. A dictionary view of
+// one of these values is a copy, so writes must go to the original local.
+const STRUCT_WRITE_TYPES: Record<string, Record<string, string>> = {
+    'ccxt.LedgerEntry': { info: 'Dictionary<string, object>' },
+    'ccxt.Order': {
+        id: 'string', clientOrderId: 'string', timestamp: 'Int64?', datetime: 'string',
+        lastTradeTimestamp: 'Int64?', lastUpdateTimestamp: 'Int64?', symbol: 'string',
+        type: 'string', timeInForce: 'string', side: 'string', status: 'string', marginMode: 'string',
+        price: 'double?', cost: 'double?', average: 'double?', amount: 'double?', filled: 'double?',
+        triggerPrice: 'double?', stopPrice: 'double?', stopLossPrice: 'double?', takeProfitPrice: 'double?',
+        remaining: 'double?', leverage: 'double?', reduceOnly: 'bool?', postOnly: 'bool?', hedged: 'bool?',
+        fee: 'ccxt.Fee?', fees: 'List<ccxt.Fee>', trades: 'IEnumerable<ccxt.Trade>', info: 'Dictionary<string, object>',
+    },
+    'ccxt.OrderBook': {
+        bids: 'List<List<double>>', asks: 'List<List<double>>', symbol: 'string',
+        timestamp: 'Int64?', datetime: 'string', nonce: 'Int64?', info: 'Dictionary<string, object>',
+    },
+    'ccxt.Ticker': {
+        symbol: 'string', timestamp: 'Int64?', datetime: 'string', info: 'Dictionary<string, object>',
+        high: 'double?', low: 'double?', bid: 'double?', bidVolume: 'double?', ask: 'double?', askVolume: 'double?',
+        vwap: 'double?', open: 'double?', close: 'double?', last: 'double?', previousClose: 'double?',
+        change: 'double?', percentage: 'double?', average: 'double?', baseVolume: 'double?', quoteVolume: 'double?',
+        indexPrice: 'double?', markPrice: 'double?',
+    },
+    'ccxt.Trade': {
+        amount: 'double?', price: 'double?', cost: 'double?', id: 'string', order: 'string',
+        timestamp: 'Int64?', datetime: 'string', symbol: 'string', type: 'string', side: 'string',
+        takerOrMaker: 'string', fee: 'ccxt.Fee?', fees: 'List<ccxt.Fee>', info: 'Dictionary<string, object>',
+    },
 };
 
 // BaseExchange.From* helpers that exist in cs/ccxt/base/Exchange.TypedCores.cs
@@ -441,6 +508,7 @@ const BASE_FROM_HELPERS: Record<string, string> = {
     'ccxt.OrderBook': 'ccxt.BaseExchange.FromOrderBook',
     'ccxt.Position': 'ccxt.BaseExchange.FromPosition',
     'List<ccxt.Position>': 'ccxt.BaseExchange.FromPositionList',
+    'List<ccxt.PredictionEvent>': 'ccxt.BaseExchange.FromPredictionEventList',
     'ccxt.Ticker': 'ccxt.BaseExchange.FromTicker',
     'ccxt.Tickers': 'ccxt.BaseExchange.FromTickers',
     'ccxt.Trade': 'ccxt.BaseExchange.FromTrade',
@@ -469,56 +537,111 @@ const PRECISION_CONSTANTS = new Set<string>([
     'NO_PADDING', 'PAD_WITH_ZERO',
 ]);
 
-// Base Exchange fields with specific C# types
+// Base Exchange & PredictionExchange fields with specific C# types (matching Exchange.Options.cs & PredictionExchange.cs)
 const THIS_FIELD_CS_TYPES: Record<string, string> = {
     id: 'string',
-    name: 'string',
+    name: 'object',
     hostname: 'string',
+    version: 'string',
+    url: 'string',
+    proxy: 'string',
     apiKey: 'string',
     secret: 'string',
     password: 'string',
     uid: 'string',
+    login: 'string',
+    accountId: 'string',
+    twofa: 'string',
     walletAddress: 'string',
     privateKey: 'string',
-    markets: 'Dictionary<string, object>',
-    markets_by_id: 'Dictionary<string, object>',
+    token: 'object',
+    timeout: 'object',
+    markets: 'IDictionary<string, object>',
+    markets_by_id: 'IDictionary<string, List<object>>',
     currencies: 'object',
-    currencies_by_id: 'Dictionary<string, object>',
+    currencies_by_id: 'IDictionary<string, object>',
+    baseCurrencies: 'IDictionary<string, object>',
+    quoteCurrencies: 'IDictionary<string, object>',
+    symbols: 'List<object>',
+    codes: 'List<object>',
+    ids: 'List<object>',
+    accounts: 'List<object>',
+    accountsById: 'object',
     timeframes: 'Dictionary<string, object>',
+    has: 'Dictionary<string, object>',
+    features: 'Dictionary<string, object>',
+    api: 'Dictionary<string, object>',
+    transformedApi: 'Dictionary<string, object>',
+    commonCurrencies: 'Dictionary<string, object>',
     options: 'System.Collections.Concurrent.ConcurrentDictionary<string, object>',
     urls: 'IDictionary<string, object>',
     exceptions: 'IDictionary<string, object>',
+    headers: 'IDictionary<string, object>',
+    requiredCredentials: 'IDictionary<string, object>',
     networkAliases: 'Dictionary<string, object>',
-    fees: 'Dictionary<string, object>',
-    precisionMode: 'int',
+    fees: 'IDictionary<string, object>',
+    streaming: 'Dictionary<string, object>',
+    precisionMode: 'Int64?',
     paddingMode: 'int',
-    rateLimit: 'Int64',
+    rateLimit: 'double',
     enableRateLimit: 'bool',
     verbose: 'bool',
+    isSandboxModeEnabled: 'bool',
+    reduceFees: 'bool',
+    returnResponseHeaders: 'bool',
+    last_http_response: 'string',
+    last_response_headers: 'object',
+    last_json_response: 'object',
+    last_request_headers: 'IDictionary<string, object>',
+    last_request_url: 'object',
     // WS fields
     orderbooks: 'IDictionary<string, object>',
     trades: 'IDictionary<string, object>',
     ohlcvs: 'IDictionary<string, IDictionary<string, object>>',
     tickers: 'IDictionary<string, object>',
+    fundingRates: 'IDictionary<string, object>',
+    bidsasks: 'IDictionary<string, object>',
     orders: 'ccxt.pro.ArrayCache',
     myTrades: 'ccxt.pro.ArrayCache',
     balance: 'IDictionary<string, object>',
-    positions: 'ccxt.pro.ArrayCacheBySymbolBySide',
+    positions: 'ccxt.pro.ArrayCache',
+    positionsByType: 'IDictionary<string, ccxt.pro.ArrayCache>',
+    liquidations: 'ccxt.pro.ArrayCache<ccxt.Liquidation>',
+    myLiquidations: 'ccxt.pro.ArrayCache<ccxt.Liquidation>',
+    liquidationsBySymbol: 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>',
     clients: 'IDictionary<string, WebSocketClient>',
     newUpdates: 'bool',
+    transactions: 'object',
+    triggerOrders: 'object',
+    // PredictionExchange fields
+    outcomes: 'Dictionary<string, object>',
+    outcomes_by_id: 'IDictionary<string, object>',
+    events: 'IDictionary<string, object>',
+    events_by_slug: 'IDictionary<string, object>',
+    reloadingEvents: 'bool',
+    eventsLoading: 'Task<object>',
 };
 
 // ---------------------------------------------------------------------------
 // Type conversion utilities
 // ---------------------------------------------------------------------------
 
+const NON_STRUCT_CS_TYPES = new Set<string>([
+    'Int64', 'Int32', 'Double', 'Boolean', 'String', 'Object', 'Task', 'Exception',
+    'Type', 'Byte', 'Precise', 'WebSocketClient', 'Delegate', 'Action', 'Func', 'T',
+]);
+
 function isStructCsType(csType: string): boolean {
+    if (csType === 'MarketInterface') return true;
     return csType.startsWith('ccxt.') && !csType.startsWith('ccxt.pro.') && !csType.startsWith('ccxt.BaseExchange');
 }
 
 function isStructListCsType(csType: string): string | null {
     const m = /^List<((?:ccxt\.)?[A-Z][A-Za-z0-9_]*)>$/.exec(csType);
-    return m ? m[1] : null;
+    if (!m) return null;
+    const elem = m[1];
+    if (NON_STRUCT_CS_TYPES.has(elem)) return null;
+    return elem;
 }
 
 function isDictCsType(csType: string): boolean {
@@ -604,7 +727,9 @@ function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: b
         if (t.name === 'ArrayCache') return 'ccxt.pro.ArrayCache';
         if (t.name === 'ArrayCacheByTimestamp') return 'ccxt.pro.ArrayCacheByTimestamp';
         if (t.name === 'ArrayCacheBySymbolById') return 'ccxt.pro.ArrayCacheBySymbolById';
+        if (t.name === 'ArrayCacheByOutcomeById') return 'ccxt.pro.ArrayCacheByOutcomeById';
         if (t.name === 'ArrayCacheBySymbolBySide') return 'ccxt.pro.ArrayCacheBySymbolBySide';
+        if (t.name === 'WsOrderBook') return 'ccxt.pro.IOrderBook';
         if (t.name === 'Precise') return 'Precise';
         return 'object';
     }
@@ -640,6 +765,13 @@ function irTypeToCSharp(t: IRType, opts?: { nullableValue?: boolean; asParam?: b
 // CSharpPrinter: Class & Method Emission
 // ---------------------------------------------------------------------------
 
+interface LocalFlow {
+    reads: Array<{ ref: IRExpr; parent: IRExpr | IRStmt }>;
+    writes: IRExpr[];
+    slots: Array<{ expr: IRExpr; index: number }>;
+    declarations: number;
+}
+
 interface VarScope {
     readonly vars: Map<string, string>; // csVarName -> csType
 }
@@ -649,6 +781,8 @@ export class CSharpPrinter implements IRPrinter {
 
     private indentUnit = '    ';
     private isWs = false;
+    private isPrediction = false;
+    private baseContracts: LoadedBaseContracts | null = null;
     private className = '';
     private scopes: VarScope[] = [];
     private currentMethod: IRMethod | null = null;
@@ -656,17 +790,35 @@ export class CSharpPrinter implements IRPrinter {
     private currentMethodIsAsync = false;
     private classMethodSignatures = new Map<string, { csName: string; returnCs: string; isAsync: boolean; paramTypes: string[] }>();
     private implicitApiReturns = new Map<string, string>();
+    private hasBatchBodies = false;
+    private restImports = new Map<string, string>();
     private tempCounter = 0;
     private paramShadowMap = new Map<string, string>(); // original param name -> shadowed local name when param has non-null default
+    private promiseListVars = new Set<string>(); // local vars in current method passed to Promise.all(var)
+    private localUses?: Map<string, LocalFlow>;
+    private presenceReads = new WeakSet<IRExpr>();
+    private paginatedCursorMethods = new Set<string>(); // own methods passed to fetchPaginatedCallCursor
 
     printModule(mod: IRModule, opts?: IRPrintOptions): string {
         this.indentUnit = opts?.indentUnit ?? '    ';
         this.isWs = mod.isWs;
+        this.restImports.clear();
+        for (const imp of mod.imports) {
+            const rest = /^\.\.\/(\w+)\.js$/.exec(imp.moduleSpecifier);
+            if (mod.isWs && imp.defaultImport?.endsWith('Rest') && rest) {
+                this.restImports.set(imp.defaultImport, `ccxt.${rest[1]}`);
+            }
+        }
+        this.isPrediction = mod.isPrediction;
+        this.baseContracts = getBaseContracts(process.cwd());
         this.tempCounter = 0;
 
         const lines: string[] = [];
-        const ns = opts?.namespace ?? (mod.isWs ? 'ccxt.pro' : 'ccxt');
+        const ns = opts?.namespace ?? (mod.isPrediction ? 'ccxt.prediction' : (mod.isWs ? 'ccxt.pro' : 'ccxt'));
         lines.push(`namespace ${ns};`);
+        if (mod.isPrediction) {
+            lines.push('using ccxt.pro;');
+        }
         lines.push('');
         if (opts?.includeHeader !== false) {
             lines.push('// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:');
@@ -679,6 +831,125 @@ export class CSharpPrinter implements IRPrinter {
         }
 
         return lines.join('\n') + '\n';
+    }
+
+    private getBaseVirtuals(): Map<string, CSharpMethodContract[]> {
+        const bc = this.baseContracts ?? getBaseContracts(process.cwd());
+        return this.isPrediction ? bc.predictionVirtuals : bc.exchangeVirtuals;
+    }
+
+    private getBaseReturns(): Map<string, string> {
+        const bc = this.baseContracts ?? getBaseContracts(process.cwd());
+        return this.isPrediction ? bc.predictionReturns : bc.exchangeReturns;
+    }
+
+    private methodUsesParamAsArray(stmts: readonly IRStmt[], paramName?: string): boolean {
+        let found = false;
+        const walk = (n: unknown): void => {
+            if (found || !n || typeof n !== 'object') return;
+            if (Array.isArray(n)) {
+                for (const item of n) walk(item);
+                return;
+            }
+            const rec = n as Record<string, unknown>;
+            if (paramName === undefined && rec.kind === 'methodCall' && rec.isImplicitApi) {
+                const arg = (rec.args as IRExpr[])[0];
+                if (arg && (arg.kind === 'arrayLit' || isArrayIRType(arg.type))) {
+                    found = true;
+                    return;
+                }
+            }
+            if (rec.kind === 'typeCheck' && rec.check === 'isArray') {
+                const tgt = rec.target as Record<string, unknown> | undefined;
+                if (tgt?.kind === 'varRef' && tgt.name === paramName) {
+                    found = true;
+                    return;
+                }
+            }
+            if (rec.kind === 'arrGet' || rec.kind === 'arrLen') {
+                const tgt = rec.target as Record<string, unknown> | undefined;
+                if (tgt?.kind === 'varRef' && tgt.name === paramName) {
+                    found = true;
+                    return;
+                }
+            }
+            for (const [k, v] of Object.entries(rec)) {
+                if (k !== 'span' && k !== 'comments' && k !== 'type') walk(v);
+            }
+        };
+        walk(stmts);
+        return found;
+    }
+
+    private selectBaseContract(methodName: string, method?: IRMethod): CSharpMethodContract | undefined {
+        const list = this.getBaseVirtuals().get(methodName);
+        if (!list || list.length === 0) return undefined;
+        if (list.length === 1) return list[0];
+        if (methodName === 'sign') {
+            const pName = method?.params[3]?.name;
+            const wantsObj = this.hasBatchBodies || (pName !== undefined && method !== undefined && this.methodUsesParamAsArray(method.body, pName));
+            if (wantsObj) {
+                const objMatch = list.find((c) => c.params.length === 4 && c.params[3].type === 'object');
+                if (objMatch) return objMatch;
+            } else {
+                const dictMatch = list.find((c) => c.params.length === 4 && c.params[3].type === 'Dictionary<string, object>');
+                if (dictMatch) return dictMatch;
+            }
+        }
+        // For overloaded virtuals (e.g. parseMarketLeverageTiers, parseDepositWithdrawFees, parseLeverageTiers, parseOrderBook),
+        // prefer the `object`-first-param base virtual (the IList<object> overload in Exchange.Options.cs forwards to it).
+        const paramCount = method?.params.length;
+        const byCount = paramCount !== undefined ? list.filter((c) => c.params.length === paramCount) : list;
+        const pool = byCount.length > 0 ? byCount : list;
+        const objFirst = pool.find((c) => c.params[0]?.type === 'object');
+        return objFirst ?? pool[0];
+    }
+
+    private collectPromiseListVars(stmts: readonly IRStmt[]): Set<string> {
+        const vars = new Set<string>();
+        const walk = (n: unknown): void => {
+            if (!n || typeof n !== 'object') return;
+            if (Array.isArray(n)) {
+                for (const item of n) walk(item);
+                return;
+            }
+            const rec = n as Record<string, unknown>;
+            if (rec.kind === 'promiseAll') {
+                const arg = rec.arg as Record<string, unknown> | undefined;
+                if (arg?.kind === 'varRef' && typeof arg.name === 'string') {
+                    vars.add(csharpIdent(arg.name));
+                }
+            }
+            for (const [k, v] of Object.entries(rec)) {
+                if (k !== 'span' && k !== 'comments' && k !== 'type') walk(v);
+            }
+        };
+        walk(stmts);
+        return vars;
+    }
+
+    private collectPaginatedCursorMethods(cls: IRClass): Set<string> {
+        const targets = new Set<string>();
+        const walk = (n: unknown): void => {
+            if (!n || typeof n !== 'object') return;
+            if (Array.isArray(n)) {
+                for (const item of n) walk(item);
+                return;
+            }
+            const rec = n as Record<string, unknown>;
+            if (rec.kind === 'methodCall' && (rec.receiver as Record<string, unknown> | undefined)?.kind === 'thisRef'
+                && rec.method === 'fetchPaginatedCallCursor' && Array.isArray(rec.args) && rec.args.length >= 1) {
+                const a0 = rec.args[0] as Record<string, unknown>;
+                if (a0?.kind === 'strLit' && typeof a0.value === 'string') {
+                    targets.add(a0.value);
+                }
+            }
+            for (const [k, v] of Object.entries(rec)) {
+                if (k !== 'span' && k !== 'comments' && k !== 'type') walk(v);
+            }
+        };
+        for (const m of cls.methods) walk(m.body);
+        return targets;
     }
 
     private pushScope(): void {
@@ -720,45 +991,80 @@ export class CSharpPrinter implements IRPrinter {
 
     private resolveMethodSignature(m: IRMethod): {
         csName: string;
+        typeParams?: string;
         returnCs: string;
         isAsync: boolean;
         isOverride: boolean;
         paramTypes: string[];
         paramDefaults: Array<string | undefined>;
+        resolvedParams: Array<{ name: string; type: string; defaultVal?: string; irParam?: IRMethod['params'][number] }>;
     } {
-        const baseContract = BASE_METHOD_CONTRACTS[m.name];
+        const baseContract = this.selectBaseContract(m.name, m);
         if (m.isOverride && baseContract !== undefined) {
             const paramTypes: string[] = [];
             const paramDefaults: Array<string | undefined> = [];
-            for (let i = 0; i < m.params.length; i++) {
-                const pc = baseContract.params[i];
-                if (pc !== undefined) {
-                    paramTypes.push(pc.type);
-                    paramDefaults.push(pc.defaultVal);
-                } else {
+            const resolvedParams: Array<{ name: string; type: string; defaultVal?: string; irParam?: IRMethod['params'][number] }> = [];
+            const hasInjectedDelegates = baseContract.params.length > m.params.length
+                && baseContract.params.some((pc) => /^(?:Paged|Timeframe|Symbols|SymbolsPaged|Accounts|WebApi)Endpoint</.test(pc.type));
+            if (hasInjectedDelegates) {
+                let tsIdx = 0;
+                for (const pc of baseContract.params) {
+                    if (/^(?:Paged|Timeframe|Symbols|SymbolsPaged|Accounts|WebApi)Endpoint</.test(pc.type)) {
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: pc.name, type: pc.type, defaultVal: pc.defaultVal });
+                    } else if (tsIdx < m.params.length) {
+                        const p = m.params[tsIdx++];
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: csharpIdent(p.name), type: pc.type, defaultVal: pc.defaultVal, irParam: p });
+                    } else {
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: pc.name, type: pc.type, defaultVal: pc.defaultVal });
+                    }
+                }
+            } else {
+                for (let i = 0; i < m.params.length; i++) {
                     const p = m.params[i];
-                    const pt = this.irType(p.type, { asParam: true, nullableValue: p.isOptional || p.defaultValue !== undefined, rawTypeName: p.rawTypeName });
-                    paramTypes.push(pt);
-                    paramDefaults.push(p.isOptional || p.defaultValue !== undefined ? 'null' : undefined);
+                    const pc = baseContract.params[i];
+                    if (pc !== undefined) {
+                        paramTypes.push(pc.type);
+                        paramDefaults.push(pc.defaultVal);
+                        resolvedParams.push({ name: csharpIdent(p.name), type: pc.type, defaultVal: pc.defaultVal, irParam: p });
+                    } else {
+                        const pt = this.irType(p.type, { asParam: true, nullableValue: p.isOptional || p.defaultValue !== undefined, rawTypeName: p.rawTypeName });
+                        const defVal = p.isOptional || p.defaultValue !== undefined ? 'null' : undefined;
+                        paramTypes.push(pt);
+                        paramDefaults.push(defVal);
+                        resolvedParams.push({ name: csharpIdent(p.name), type: pt, defaultVal: defVal, irParam: p });
+                    }
                 }
             }
             return {
                 csName: baseContract.csName,
+                typeParams: baseContract.typeParams,
                 returnCs: baseContract.returnType,
                 isAsync: baseContract.isAsync,
                 isOverride: true,
                 paramTypes,
                 paramDefaults,
+                resolvedParams,
             };
         }
 
         const isAsync = m.isAsync;
         const paramTypes: string[] = [];
         const paramDefaults: Array<string | undefined> = [];
+        const resolvedParams: Array<{ name: string; type: string; defaultVal?: string; irParam?: IRMethod['params'][number] }> = [];
         for (const p of m.params) {
             const isOpt = p.isOptional || p.defaultValue !== undefined;
             let pt = this.irType(p.type, { asParam: true, nullableValue: isOpt, rawTypeName: p.rawTypeName });
-            // If a default value is null/undefined or a non-compile-time constant (like {}), use nullable/reference default = null
+            // These private conversion helpers receive parsed rows, not their wire dictionaries.
+            if (this.isPrediction && m.name === 'orderToTrade' && p.name === 'order') pt = 'ccxt.PredictionOrder';
+            if (m.name === 'filterTransfersByType' && p.name === 'transfers') pt = 'List<ccxt.TransferEntry>';
+            // C# CS1763: compile-time default parameter values for reference types other than string can ONLY be null.
+            // For any non-matching literal default (e.g. `object priceKey = "price"` or `object thirdKey = 2`), emit `= null` and initialize in body with `??=`.
             let defVal: string | undefined;
             if (isOpt) {
                 if (p.defaultValue === undefined || p.defaultValue.kind === 'nullLit') {
@@ -766,16 +1072,16 @@ export class CSharpPrinter implements IRPrinter {
                     if (pt === 'Int64') pt = 'Int64?';
                     if (pt === 'double') pt = 'double?';
                     if (pt === 'bool') pt = 'bool?';
-                } else if (p.defaultValue.kind === 'boolLit') {
+                } else if (p.defaultValue.kind === 'boolLit' && (pt === 'bool' || pt === 'bool?')) {
                     defVal = p.defaultValue.value ? 'true' : 'false';
-                } else if (p.defaultValue.kind === 'intLit') {
+                } else if (p.defaultValue.kind === 'intLit' && (pt === 'Int64' || pt === 'Int64?' || pt === 'int' || pt === 'double' || pt === 'double?')) {
                     defVal = String(p.defaultValue.value);
-                } else if (p.defaultValue.kind === 'floatLit') {
+                } else if (p.defaultValue.kind === 'floatLit' && (pt === 'double' || pt === 'double?')) {
                     defVal = String(p.defaultValue.value);
-                } else if (p.defaultValue.kind === 'strLit') {
+                } else if (p.defaultValue.kind === 'strLit' && (pt === 'string' || pt === 'string?')) {
                     defVal = escapeCSharpString(p.defaultValue.value);
                 } else {
-                    // Non-constant default (e.g. {}, [], expression): pass = null and initialize inside body
+                    // Non-constant or type-mismatched default (e.g. {}, [], object = "asks", object = 2): pass = null and initialize inside body
                     defVal = 'null';
                     if (pt === 'Int64') pt = 'Int64?';
                     if (pt === 'double') pt = 'double?';
@@ -784,6 +1090,7 @@ export class CSharpPrinter implements IRPrinter {
             }
             paramTypes.push(pt);
             paramDefaults.push(defVal);
+            resolvedParams.push({ name: csharpIdent(p.name), type: pt, defaultVal: defVal, irParam: p });
         }
 
         // Own method return type
@@ -792,6 +1099,19 @@ export class CSharpPrinter implements IRPrinter {
             retType = retType.inner;
         }
         let innerCs = this.irType(retType, { nullableValue: true, rawTypeName: m.rawReturnTypeName });
+        if (retType.kind === 'array' && retType.elem.kind === 'struct' && ['TransferEntry', 'PredictionOrder'].includes(retType.elem.name)) {
+            innerCs = `List<ccxt.${retType.elem.name}>`;
+        }
+        if (m.name === 'filterTransfersByType') innerCs = '(List<ccxt.TransferEntry>, List<ccxt.TransferEntry>)';
+        if (this.className === 'bitget' && (m.name === 'fetchDeposit' || m.name === 'fetchWithdrawal')) innerCs = 'ccxt.Transaction';
+        // Felt values exceed 64 bits. Do not send an inferred bigint through parseToInt.
+        if (retType.kind === 'int' && m.body.some(s => s.kind === 'returnStmt' && s.value?.kind === 'methodCall' && s.value.method === 'convertToBigInt')) {
+            innerCs = 'System.Numerics.BigInteger';
+        }
+        // Own methods passed to fetchPaginatedCallCursor with untyped list return must match SymbolObjectEndpoint (`Task<IList<object>>`)
+        if (isAsync && this.paginatedCursorMethods.has(m.name) && innerCs === 'List<object>') {
+            innerCs = 'IList<object>';
+        }
         // Preserve exact struct returns for own helpers returning Ticker / Order / Trade / Balances
         if (m.rawReturnTypeName === 'Balances' || (retType.kind === 'struct' && retType.name === 'Balances')) {
             innerCs = 'Dictionary<string, object>';
@@ -811,6 +1131,7 @@ export class CSharpPrinter implements IRPrinter {
             isOverride: m.isOverride,
             paramTypes,
             paramDefaults,
+            resolvedParams,
         };
     }
 
@@ -823,23 +1144,37 @@ export class CSharpPrinter implements IRPrinter {
         return false;
     }
 
-    private loadImplicitApiReturns(exchangeId: string): void {
+    private loadImplicitApiReturns(exchangeId: string, superClass?: string): void {
         this.implicitApiReturns.clear();
-        const apiPath = path.resolve(process.cwd(), 'cs', 'ccxt', 'api', `${exchangeId}.cs`);
-        if (!fs.existsSync(apiPath)) return;
-        const src = fs.readFileSync(apiPath, 'utf8');
-        const re = /public\s+async\s+(Task<(?:Dictionary<string, object>|List<object>|object)>)\s+(\w+)\s*\(/g;
-        let match: RegExpExecArray | null;
-        while ((match = re.exec(src)) !== null) {
-            this.implicitApiReturns.set(match[2], match[1]);
+        const idsToLoad: string[] = [];
+        if (superClass && superClass !== 'Exchange' && superClass !== 'PredictionExchange') {
+            const supId = superClass.endsWith('Rest') ? superClass.slice(0, -4) : superClass;
+            if (supId !== exchangeId) idsToLoad.push(supId);
+        }
+        idsToLoad.push(exchangeId);
+        const re = /public\s+async\s+(Task<(?:Dictionary<string, object>|List<object>|string|object)>)\s+(\w+)\s*\(/g;
+        for (const id of idsToLoad) {
+            const apiPath = this.isPrediction
+                ? path.resolve(process.cwd(), 'cs', 'ccxt', 'api', 'prediction', `${id}.cs`)
+                : path.resolve(process.cwd(), 'cs', 'ccxt', 'api', `${id}.cs`);
+            if (!fs.existsSync(apiPath)) continue;
+            const src = fs.readFileSync(apiPath, 'utf8');
+            let match: RegExpExecArray | null;
+            while ((match = re.exec(src)) !== null) {
+                this.implicitApiReturns.set(match[2], match[1]);
+            }
         }
     }
 
     private printClass(cls: IRClass, mod: IRModule, lines: string[]): void {
         this.className = cls.name;
         this.classMethodSignatures.clear();
+        this.paginatedCursorMethods = this.collectPaginatedCursorMethods(cls);
+        // A batch endpoint can pass an array through fetch2 even when sign itself
+        // only serializes the payload and never explicitly indexes the parameter.
+        this.hasBatchBodies = cls.methods.some(m => m.name === 'sign') && cls.methods.some(m => this.methodUsesParamAsArray(m.body));
         const apiExchangeId = mod.isWs && cls.superClass?.endsWith('Rest') ? cls.superClass.slice(0, -4) : cls.name;
-        this.loadImplicitApiReturns(apiExchangeId);
+        this.loadImplicitApiReturns(apiExchangeId, cls.superClass);
 
         // Pre-pass: register all method signatures in this class so intra-class calls know exact C# types
         for (const m of cls.methods) {
@@ -857,8 +1192,12 @@ export class CSharpPrinter implements IRPrinter {
             const parentRaw = cls.superClass ?? 'Exchange';
             const parentCs = parentRaw.endsWith('Rest')
                 ? `ccxt.${parentRaw.slice(0, -4)}`
-                : (parentRaw === 'Exchange' ? 'Exchange' : `ccxt.${parentRaw}`);
+                : parentRaw;
             lines.push(`public partial class ${cls.name} { public ${cls.name}(object args = null) : base(args) { } }`);
+            lines.push(`public partial class ${cls.name} : ${parentCs}`);
+        } else if (mod.isPrediction) {
+            const parentRaw = cls.superClass ?? 'Exchange';
+            const parentCs = parentRaw === 'Exchange' ? 'PredictionExchange' : parentRaw;
             lines.push(`public partial class ${cls.name} : ${parentCs}`);
         } else {
             const parentCs = cls.superClass ?? 'Exchange';
@@ -892,9 +1231,11 @@ export class CSharpPrinter implements IRPrinter {
 
         const sig = this.resolveMethodSignature(m);
         this.currentMethod = m;
+        this.localUses = undefined;
         this.currentMethodReturnCs = sig.returnCs;
         this.currentMethodIsAsync = sig.isAsync;
         this.paramShadowMap.clear();
+        this.promiseListVars = this.collectPromiseListVars(m.body);
         this.scopes = [];
         this.pushScope();
 
@@ -902,26 +1243,33 @@ export class CSharpPrinter implements IRPrinter {
         const paramStrs: string[] = [];
         const defaultInitLines: string[] = [];
 
-        for (let i = 0; i < m.params.length; i++) {
-            const p = m.params[i];
-            const csParamName = csharpIdent(p.name);
-            const csParamType = sig.paramTypes[i];
-            const csDef = sig.paramDefaults[i];
-            paramStrs.push(csDef !== undefined ? `${csParamType} ${csParamName} = ${csDef}` : `${csParamType} ${csParamName}`);
+        for (const rp of sig.resolvedParams) {
+            const csParamName = rp.name;
+            const csParamType = rp.type;
+            const csDef = rp.defaultVal;
+            const delegateParam = this.paginatedCursorMethods.has(m.name) && sig.returnCs === 'Task<IList<object>>'
+                && (csParamType === 'string' || csParamType === 'IDictionary<string, object>');
+            const annotation = delegateParam ? `${csParamType}?` : csParamType;
+            paramStrs.push(csDef !== undefined ? `${annotation} ${csParamName} = ${csDef}` : `${annotation} ${csParamName}`);
             this.defineVar(csParamName, csParamType);
 
-            // Check if TS default differs from C# compile-time default
-            if (p.defaultValue !== undefined) {
+            const p = rp.irParam;
+            // Check if TS default differs from C# compile-time default (or base override has no default but callers pass null)
+            if (p !== undefined && p.defaultValue !== undefined) {
                 const dv = p.defaultValue;
-                if (dv.kind === 'dictLit' && dv.entries.length === 0 && csDef === 'null') {
+                // Dynamic callers pad omitted arguments with null. A signature default
+                // alone only works at statically compiled call sites.
+                const needsNullFallback = csDef === 'null' || csDef === undefined || isNullableValueCsType(csParamType)
+                    || csParamType === 'string' || csParamType === 'string?';
+                if (dv.kind === 'dictLit' && dv.entries.length === 0 && needsNullFallback) {
                     defaultInitLines.push(`${bodyInd}${csParamName} ??= new Dictionary<string, object>();`);
-                } else if (dv.kind === 'arrayLit' && csDef === 'null') {
+                } else if (dv.kind === 'arrayLit' && needsNullFallback) {
                     const arrCode = this.printExpr(dv, 'IList<object>');
                     defaultInitLines.push(`${bodyInd}${csParamName} ??= ${arrCode};`);
-                } else if (csDef === 'null' && dv.kind !== 'nullLit') {
-                    // Non-null default (e.g. timeframe = '1m' on FetchOHLCV where base default is null)
+                } else if (needsNullFallback && dv.kind !== 'nullLit') {
+                    // Non-null default (e.g. timeframe = '1m' on FetchOHLCV where base default is null, or method = 'GET' on sign)
                     const valCode = this.printExpr(dv, csParamType);
-                    if (csParamType === 'string' || csParamType === 'Int64?' || csParamType === 'double?' || csParamType === 'bool?' || isDictCsType(csParamType) || isListCsType(csParamType)) {
+                    if (csParamType === 'string' || csParamType === 'string?' || csParamType === 'object' || csParamType === 'Int64?' || csParamType === 'double?' || csParamType === 'bool?' || isDictCsType(csParamType) || isListCsType(csParamType)) {
                         defaultInitLines.push(`${bodyInd}${csParamName} ??= ${valCode};`);
                     }
                 }
@@ -940,7 +1288,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         mods.push(sig.isOverride ? 'override' : 'virtual');
 
-        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}(${paramStrs.join(', ')})`);
+        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}${sig.typeParams ?? ''}(${paramStrs.join(', ')})`);
         lines.push(`${ind}{`);
 
         for (const dl of defaultInitLines) {
@@ -972,6 +1320,10 @@ export class CSharpPrinter implements IRPrinter {
         if (!node || typeof node !== 'object') return false;
         const rec = node as Record<string, unknown>;
         if (rec.kind === 'awaitExpr') return true;
+        if (rec.kind === 'returnStmt' && rec.value) {
+            const returned = rec.value as IRExpr;
+            if (returned.kind === 'methodCall' && returned.receiver.kind === 'thisRef' && this.inferExprCsType(returned).startsWith('Task<')) return true;
+        }
         if (rec.kind === 'lambda') return false; // await inside nested lambda doesn't count for outer method
         for (const val of Object.values(rec)) {
             if (Array.isArray(val)) {
@@ -1022,60 +1374,210 @@ export class CSharpPrinter implements IRPrinter {
         switch (stmt.kind) {
         case 'varDecl': {
             const csName = csharpIdent(stmt.name);
+            // Promise list variable later passed to Promise.all(var): type as List<Task<object>>
+            if (this.promiseListVars.has(csName)) {
+                this.defineVar(csName, 'List<Task<object>>');
+                if (stmt.init === undefined || stmt.init.kind === 'nullLit') {
+                    lines.push(`${ind}List<Task<object>> ${csName} = null;`);
+                } else if (stmt.init.kind === 'arrayLit') {
+                    const elems = stmt.init.elements.map((el) => `ccxt.BaseExchange.AsTaskOfObject(${this.printExpr(el.expr)})`);
+                    const lit = elems.length === 0 ? 'new List<Task<object>>() {}' : `new List<Task<object>>() { ${elems.join(', ')} }`;
+                    lines.push(`${ind}List<Task<object>> ${csName} = ${lit};`);
+                } else {
+                    const rhs = this.printExpr(stmt.init);
+                    lines.push(`${ind}List<Task<object>> ${csName} = ${rhs};`);
+                }
+                return;
+            }
+            // Native Task.WhenAll hoisting for `const results = await Promise.all(...)` (zero Func<> lambda)
+            if (stmt.init !== undefined && stmt.init.kind === 'awaitExpr' && stmt.init.expr.kind === 'promiseAll') {
+                const paArg = stmt.init.expr.arg;
+                if (paArg.kind === 'arrayLit') {
+                    const elems = paArg.elements;
+                    const taskNames: string[] = [];
+                    const taskResultExprs: string[] = [];
+                    for (let i = 0; i < elems.length; i++) {
+                        const elExpr = elems[i].expr;
+                        const et = this.inferExprCsType(elExpr);
+                        let tn: string;
+                        if (elExpr.kind === 'varRef') {
+                            tn = csharpIdent(elExpr.name);
+                        } else {
+                            tn = this.nextTemp('_pt');
+                            lines.push(`${ind}var ${tn} = ${this.printExpr(elExpr)};`);
+                        }
+                        taskNames.push(tn);
+                        if (et === 'Task') {
+                            taskResultExprs.push('null');
+                        } else {
+                            const innerT = unwrapTaskType(et);
+                            if (isStructCsType(innerT) || isStructListCsType(innerT) !== null) {
+                                const fh = BASE_FROM_HELPERS[innerT];
+                                taskResultExprs.push(fh ? `${fh}(${tn}.Result)` : `ccxt.BaseExchange.FromTyped(${tn}.Result)`);
+                            } else {
+                                taskResultExprs.push(`${tn}.Result`);
+                            }
+                        }
+                    }
+                    lines.push(`${ind}await Task.WhenAll(${taskNames.join(', ')});`);
+                    this.defineVar(csName, 'List<object>');
+                    lines.push(`${ind}List<object> ${csName} = new List<object>() { ${taskResultExprs.join(', ')} };`);
+                    return;
+                }
+                const paArgT = this.inferExprCsType(paArg);
+                const paCode = this.printExpr(paArg);
+                const awaited = paArgT === 'List<Task<object>>'
+                    ? `new List<object>(await Task.WhenAll(${paCode}))`
+                    : `new List<object>(await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject)))`;
+                this.defineVar(csName, 'List<object>');
+                lines.push(`${ind}List<object> ${csName} = ${awaited};`);
+                return;
+            }
             if (stmt.init === undefined || stmt.init.kind === 'nullLit') {
                 let declType = this.irType(stmt.varType, { nullableValue: true, asParam: true, rawTypeName: stmt.rawTypeName });
                 if (isStructCsType(declType)) {
                     declType = 'object';
                 }
+                if (declType === 'object' || declType === 'ccxt.pro.IOrderBook' || stmt.name === 'txType' || stmt.name === 'txInfo') {
+                    declType = this.seedType(stmt.name, declType);
+                }
+                if (this.currentMethod?.name === 'sign' && stmt.name === 'bodyRequest' && this.lookupVar('parameters') === 'object') declType = 'object';
+                if (stmt.name === 'response' && isDictCsType(declType)) {
+                    const flow = this.localFlow(stmt.name);
+                    // Several NullableDict declarations actually carry array-shaped endpoint data.
+                    if ((flow?.writes.length && flow.writes.every(w => w.kind === 'awaitExpr' && this.inferExprCsType(w) === 'List<object>'))
+                        || (this.className === 'aster' && this.currentMethod?.name === 'fetchTickers')) declType = 'List<object>';
+                }
+                // A TS assertion does not parse a wire row. Retain the raw list until parseTrades.
+                if (declType === 'List<ccxt.Trade>' && this.localFlow(stmt.name)?.reads.some(({ parent }) => parent.kind === 'methodCall' && parent.method === 'parseTrades')) declType = 'List<object>';
+                if (stmt.name === 'response' && this.localFlow(stmt.name)?.reads.some(({ parent }) =>
+                    (parent.kind === 'typeCheck' && parent.check === 'isArray') || (parent.kind === 'methodCall' && parent.method === 'safeDict' && parent.args[1]?.kind === 'intLit' && isDictCsType(declType)))) declType = 'object';
                 this.defineVar(csName, declType);
                 lines.push(`${ind}${declType} ${csName} = null;`);
                 return;
             }
             const initCsType = this.inferExprCsType(stmt.init);
-            if (stmt.isConst && (initCsType === 'Task' || initCsType.startsWith('Task<'))) {
+            const isRestImport = stmt.init.kind === 'newExpr' && this.restImports.has(stmt.init.className);
+            if (stmt.isConst && (isRestImport || initCsType === 'Task' || initCsType.startsWith('Task<'))) {
                 const rhs = this.printExpr(stmt.init);
                 this.defineVar(csName, initCsType);
                 lines.push(`${ind}var ${csName} = ${rhs};`);
                 return;
             }
-            const declType = this.chooseLocalVarType(stmt.varType, initCsType, stmt.isConst, stmt.rawTypeName);
+            let declType = this.wsLocalType(stmt.name, stmt.init) ?? this.chooseLocalVarType(stmt.varType, initCsType, stmt.isConst, stmt.rawTypeName);
+            if (declType === 'object' && initCsType === 'object') {
+                declType = this.erasedLocalType(stmt.name, stmt.init) ?? declType;
+                if (declType === 'presence') {
+                    this.defineVar(csName, 'bool');
+                    lines.push(`${ind}bool ${csName} = (${this.printExpr(stmt.init)}) != null;`);
+                    return;
+                }
+            }
+            if (CCXT_ERROR_CLASSES.has(initCsType) || initCsType === 'System.Numerics.BigInteger') declType = initCsType;
+            if (stmt.isConst && stmt.init.kind === 'methodCall' && ['seconds', 'milliseconds', 'microseconds'].includes(stmt.init.method) && initCsType === 'Int64') declType = initCsType;
+            // Nanosecond expiration values must stay integral through serialization.
+            if (stmt.isConst && (stmt.name === 'expirationSeconds' || stmt.name === 'expiration') && (initCsType === 'Int64' || initCsType === 'Int64?')) declType = initCsType;
+            if (this.currentMethod?.name === 'filterTransfersByType' && stmt.init.kind === 'arrayLit' && !stmt.init.elements.length) declType = 'List<ccxt.TransferEntry>';
+            if (stmt.init.kind === 'arrayLit' && !stmt.init.elements.length && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) =>
+                parent.kind === 'methodCall' && parent.method === 'filterByArrayADLRanks' && parent.args[0] === ref)) declType = 'List<ccxt.ADL>';
+            // A mutable TS any may replace a grouping string with a priority-fee
+            // object. Stringifying the later dictionary loses the wire shape.
+            if (!stmt.isConst && declType === 'string' && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'dictLit' || w.kind === 'arrayLit')) declType = 'object';
+            if (!stmt.isConst && stmt.init.kind === 'intLit' && declType === 'Int64?') {
+                // Lowering narrows an integer seed before it sees later fractional writes.
+                for (const write of this.localFlow(stmt.name)?.writes ?? []) {
+                    if (write.kind !== 'methodCall') continue;
+                    if (write.method === 'sum' && write.args.some(a => a.kind === 'methodCall' && a.method.startsWith('safeNumber'))) declType = 'double';
+                    if (write.method === 'parseNumber' || write.method.startsWith('safeNumber')) declType = 'double?';
+                }
+            }
+            if (!stmt.isConst && isDictCsType(declType) && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'arrayLit')) declType = 'object';
+            if (!stmt.isConst && initCsType.startsWith('ccxt.pro.ArrayCache') && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'arrayLit')) declType = 'IList<object>';
+            if (this.currentMethod?.name === 'sign' && initCsType === 'object' && stmt.init.kind === 'methodCall' && stmt.init.method === 'omit') declType = 'object';
+            if (initCsType === 'object' && (isDictCsType(declType) || isListCsType(declType) || declType === 'string')) {
+                const method = this.currentMethod?.name;
+                // A guarded safe* read in just one branch cannot prove the shape
+                // of a payload shared between spot, swap or acknowledgement paths.
+                if ((stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) => parent.kind === 'methodCall' && parent.method.startsWith('safe') && parent.args[0] === ref && parent.args.slice(2).some(a => a.kind === 'varRef' && a.name === stmt.name)))
+                    || (stmt.varType.kind === 'union' && stmt.init.kind === 'awaitExpr' && stmt.varType.members.some(isArrayIRType) && stmt.varType.members.some(isDictIRType)
+                    && (this.className === 'btse' || this.localFlow(stmt.name)?.reads.some(({ parent }) => parent.kind === 'typeCheck')))
+                    || (stmt.name === 'url' && stmt.init.kind === 'dictGet' && stmt.init.key.kind === 'strLit' && stmt.init.key.value === 'ws' && !stmt.isConst)
+                    || (method === 'watchMultiTickerHelper' && stmt.name === 'result')
+                    || (stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && ((stmt.name === 'data' && ['fetchOpenOrders', 'fetchOrder', 'fetchFundingRateHistory'].includes(method ?? '')) || stmt.name === 'feeDetail'))) declType = 'object';
+            }
+            if (stmt.init.kind === 'methodCall' && stmt.init.method === 'encode') {
+                const flow = this.localFlow(stmt.name);
+                if (flow && !flow.writes.length && flow.reads.length && flow.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.method === 'hash' && parent.args[0] === ref)) {
+                    this.defineVar(csName, 'string');
+                    lines.push(`${ind}string ${csName} = ${this.coerceExpr(stmt.init.args[0], 'string')};`);
+                    return;
+                }
+            }
             const rhs = this.coerceExpr(stmt.init, declType, initCsType);
             this.defineVar(csName, declType);
             lines.push(`${ind}${declType} ${csName} = ${rhs};`);
             return;
         }
         case 'arrayDestructure': {
-            // Native Task.WhenAll lowering for `const [a, b] = await Promise.all([t1, t2])` (zero Func<> lambda)
-            if (stmt.init.kind === 'awaitExpr' && stmt.init.expr.kind === 'promiseAll' && stmt.init.expr.arg.kind === 'arrayLit') {
-                const elems = stmt.init.expr.arg.elements;
-                const taskNames: string[] = [];
-                const taskElemTypes: string[] = [];
-                for (let i = 0; i < elems.length; i++) {
-                    const elExpr = elems[i].expr;
-                    const et = this.inferExprCsType(elExpr);
-                    taskElemTypes.push(et === 'Task' ? 'object' : unwrapTaskType(et));
-                    if (elExpr.kind === 'varRef') {
-                        taskNames.push(csharpIdent(elExpr.name));
-                    } else {
-                        const tn = this.nextTemp('_pt');
-                        lines.push(`${ind}var ${tn} = ${this.printExpr(elExpr)};`);
-                        taskNames.push(tn);
+            // Native Task.WhenAll lowering for `const [a, b] = await Promise.all(...)` (zero Func<> lambda)
+            if (stmt.init.kind === 'awaitExpr' && stmt.init.expr.kind === 'promiseAll') {
+                const paArg = stmt.init.expr.arg;
+                if (paArg.kind === 'arrayLit') {
+                    const elems = paArg.elements;
+                    const taskNames: string[] = [];
+                    const taskElemTypes: string[] = [];
+                    for (let i = 0; i < elems.length; i++) {
+                        const elExpr = elems[i].expr;
+                        const et = this.inferExprCsType(elExpr);
+                        taskElemTypes.push(et === 'Task' ? 'object' : unwrapTaskType(et));
+                        if (elExpr.kind === 'varRef') {
+                            taskNames.push(csharpIdent(elExpr.name));
+                        } else {
+                            const tn = this.nextTemp('_pt');
+                            lines.push(`${ind}var ${tn} = ${this.printExpr(elExpr)};`);
+                            taskNames.push(tn);
+                        }
                     }
+                    lines.push(`${ind}await Task.WhenAll(${taskNames.join(', ')});`);
+                    for (let i = 0; i < stmt.targets.length; i++) {
+                        const tgt = stmt.targets[i];
+                        if (tgt === null) continue;
+                        const csName = csharpIdent(tgt.name);
+                        const elemSrcType = taskElemTypes[i] ?? 'object';
+                        const rawItem = i < taskNames.length && elemSrcType !== 'void' ? `${taskNames[i]}.Result` : 'null';
+                        if (this.hasVarInScope(csName)) {
+                            const existingType = this.lookupVar(csName)!;
+                            const coerced = this.coerceRaw(rawItem, elemSrcType, existingType);
+                            lines.push(`${ind}${csName} = ${coerced};`);
+                        } else {
+                            const declType = this.chooseLocalVarType(tgt.type, elemSrcType, stmt.isConst);
+                            const coerced = this.coerceRaw(rawItem, elemSrcType, declType);
+                            this.defineVar(csName, declType);
+                            lines.push(`${ind}${declType} ${csName} = ${coerced};`);
+                        }
+                    }
+                    return;
                 }
-                lines.push(`${ind}await Task.WhenAll(${taskNames.join(', ')});`);
+                const paArgT = this.inferExprCsType(paArg);
+                const paCode = this.printExpr(paArg);
+                const tmpName = this.nextTemp('_whenAll');
+                const awaited = paArgT === 'List<Task<object>>'
+                    ? `await Task.WhenAll(${paCode})`
+                    : `await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject))`;
+                lines.push(`${ind}object[] ${tmpName} = ${awaited};`);
                 for (let i = 0; i < stmt.targets.length; i++) {
                     const tgt = stmt.targets[i];
                     if (tgt === null) continue;
                     const csName = csharpIdent(tgt.name);
-                    const elemSrcType = taskElemTypes[i] ?? 'object';
-                    const itemExpr = i < taskNames.length ? `${taskNames[i]}.Result` : 'null';
+                    const itemExpr = `${tmpName}[${i}]`;
                     if (this.hasVarInScope(csName)) {
                         const existingType = this.lookupVar(csName)!;
-                        const coerced = this.coerceRaw(itemExpr, elemSrcType, existingType);
+                        const coerced = this.coerceRaw(itemExpr, 'object', existingType);
                         lines.push(`${ind}${csName} = ${coerced};`);
                     } else {
-                        const declType = this.chooseLocalVarType(tgt.type, elemSrcType, stmt.isConst);
-                        const coerced = this.coerceRaw(itemExpr, elemSrcType, declType);
+                        let declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
+                        if (declType === 'object') declType = this.slotType(stmt.init, i, tgt.name) ?? declType;
+                        const coerced = this.coerceRaw(itemExpr, 'object', declType);
                         this.defineVar(csName, declType);
                         lines.push(`${ind}${declType} ${csName} = ${coerced};`);
                     }
@@ -1087,7 +1589,7 @@ export class CSharpPrinter implements IRPrinter {
             const tupleElems = this.parseCsTupleType(initCsType);
             if (tupleElems !== null) {
                 const initCode = this.printExpr(stmt.init);
-                lines.push(`${ind}var ${tmpName} = ${initCode};`);
+                lines.push(`${ind}${initCsType} ${tmpName} = ${initCode};`);
                 for (let i = 0; i < stmt.targets.length; i++) {
                     const tgt = stmt.targets[i];
                     if (tgt === null) continue;
@@ -1121,7 +1623,8 @@ export class CSharpPrinter implements IRPrinter {
                         const coerced = this.coerceRaw(itemExpr, 'object', existingType);
                         lines.push(`${ind}${csName} = ${coerced};`);
                     } else {
-                        const declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
+                        let declType = this.irType(tgt.type, { nullableValue: true, asParam: true });
+                        if (declType === 'object') declType = this.slotType(stmt.init, i, tgt.name) ?? declType;
                         const coerced = this.coerceRaw(itemExpr, 'object', declType);
                         this.defineVar(csName, declType);
                         lines.push(`${ind}${declType} ${csName} = ${coerced};`);
@@ -1177,6 +1680,22 @@ export class CSharpPrinter implements IRPrinter {
             return;
         }
         case 'exprStmt': {
+            if (stmt.expr.kind === 'awaitExpr' && stmt.expr.expr.kind === 'promiseAll') {
+                const paArg = stmt.expr.expr.arg;
+                if (paArg.kind === 'arrayLit') {
+                    const tasks = paArg.elements.map((el) => this.printExpr(el.expr));
+                    lines.push(`${ind}await Task.WhenAll(new Task[] { ${tasks.join(', ')} });`);
+                    return;
+                }
+                const paArgT = this.inferExprCsType(paArg);
+                const paCode = this.printExpr(paArg);
+                if (paArgT === 'List<Task<object>>') {
+                    lines.push(`${ind}await Task.WhenAll(${paCode});`);
+                } else {
+                    lines.push(`${ind}await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject));`);
+                }
+                return;
+            }
             if (stmt.expr.kind === 'dictSet') {
                 this.printAssignStmt({ kind: 'dictGet', target: stmt.expr.target, key: stmt.expr.key, type: stmt.expr.type }, stmt.expr.value, ind, lines);
                 return;
@@ -1210,6 +1729,33 @@ export class CSharpPrinter implements IRPrinter {
                 return;
             }
             const valType = this.inferExprCsType(stmt.value);
+            const element = isStructListCsType(rawRet);
+            if (element && !BASE_TO_HELPERS[rawRet] && (valType === 'List<object>' || valType === 'IList<object>' || valType === 'object')
+                && stmt.value.kind !== 'arrayLit' && stmt.value.kind !== 'nullLit') {
+                // Materialize the typed rows in the return statement. No synthetic
+                // conversion method, delegate or lambda; evaluate the source once.
+                const list = this.nextTemp('_rows');
+                const row = this.nextTemp('_row');
+                const typed = this.nextTemp('_typed');
+                const source = this.coerceExpr(stmt.value, 'IList<object>', valType);
+                lines.push(`${ind}${rawRet} ${list} = new ${rawRet}();`);
+                lines.push(`${ind}foreach (object ${row} in ${source})`);
+                lines.push(`${ind}{`);
+                lines.push(`${ind}${this.indentUnit}${list}.Add(${row} is ${element} ${typed} ? ${typed} : new ${element}(${row}));`);
+                lines.push(`${ind}}`);
+                lines.push(wrapTask ? `${ind}return Task.FromResult<${rawRet}>(${list});` : `${ind}return ${list};`);
+                return;
+            }
+            // Returning a promise in JS implicitly waits for its result. Apply
+            // conversions to the value, never to the Task or state machine.
+            if (this.currentMethodUsesAsyncKw && stmt.value.kind === 'methodCall' && stmt.value.receiver.kind === 'thisRef' && valType.startsWith('Task<')) {
+                lines.push(`${ind}return ${this.coerceRaw(`(await ${this.printExpr(stmt.value)})`, unwrapTaskType(valType), rawRet)};`);
+                return;
+            }
+            if (rawRet === 'ccxt.pro.IOrderBook' && stmt.value.kind === 'methodCall' && stmt.value.method === 'limit' && this.currentMethod?.name.startsWith('watchOrderBook')) {
+                lines.push(`${ind}return ${this.printExpr(stmt.value)}.Copy();`);
+                return;
+            }
             const coerced = this.coerceExpr(stmt.value, rawRet, valType);
             lines.push(wrapTask ? `${ind}return Task.FromResult<${rawRet}>(${coerced});` : `${ind}return ${coerced};`);
             return;
@@ -1416,11 +1962,85 @@ export class CSharpPrinter implements IRPrinter {
         }
     }
 
+    private printStructWrite(target: IRExpr, key: IRExpr, value: IRExpr, valueType?: string): string | undefined {
+        if (key.kind !== 'strLit') return undefined;
+        // `(parsed as Dict)['fees']` has the same storage as `parsed['fees']`.
+        while (target.kind === 'paren' || (target.kind === 'cast' && target.targetType.kind === 'dict')) {
+            target = target.expr;
+        }
+        if (target.kind !== 'varRef') return undefined;
+        const fields = STRUCT_WRITE_TYPES[this.inferExprCsType(target)];
+        if (!fields || !Object.prototype.hasOwnProperty.call(fields, key.value)) return undefined;
+        const fieldType = fields[key.value];
+        const lhs = `${this.printExpr(target)}.${key.value}`;
+        const src = valueType ?? this.inferExprCsType(value);
+        if (src === 'null') return `${lhs} = null`;
+        if (fieldType === 'List<List<double>>' && value.kind === 'methodCall'
+            && value.receiver.kind === 'thisRef' && value.method === 'arraySlice' && value.args.length === 3) {
+            const [side, start, end] = value.args;
+            if (side.kind === 'dictGet' && side.target.kind === 'varRef' && side.target.name === target.name
+                && side.key.kind === 'strLit' && side.key.value === key.value && start.kind === 'intLit' && start.value === 0) {
+                return `${lhs} = ${lhs}?.Take(${this.coerceExpr(end, 'int')}).ToList()`;
+            }
+        }
+        if (fieldType === 'IEnumerable<ccxt.Trade>' && src !== fieldType) {
+            return `${lhs} = ${this.coerceExpr(value, 'List<ccxt.Trade>', src)}`;
+        }
+        if (fieldType === 'ccxt.Fee?' && src !== fieldType && src !== 'ccxt.Fee' && value.kind !== 'dictLit') {
+            const fee = this.nextTemp('_fee');
+            return `${lhs} = ((${this.printExpr(value)}) is object ${fee} ? ${this.coerceRaw(fee, 'object', 'ccxt.Fee')} : (ccxt.Fee?)null)`;
+        }
+        // Reuse the struct constructors' existing readers for boxed fee rows
+        // and for raw info that may be a list rather than a dictionary.
+        if (fieldType === 'List<ccxt.Fee>' && src !== fieldType) {
+            return `${lhs} = ccxt.Helper.GetFees(new Dictionary<string, object>() { { "fees", ${this.printExpr(value)} } })`;
+        }
+        if (key.value === 'info' && (src === 'object' || isListCsType(src))) {
+            return `${lhs} = ccxt.Helper.GetInfo(new Dictionary<string, object>() { { "info", ${this.printExpr(value)} } })`;
+        }
+        return `${lhs} = ${this.coerceExpr(value, fieldType, src)}`;
+    }
+
     private printAssignStmt(target: IRExpr, value: IRExpr, ind: string, lines: string[]): void {
         const valType = this.inferExprCsType(value);
         if (target.kind === 'varRef') {
             const csName = csharpIdent(target.name);
             const varType = this.lookupVar(csName) ?? 'object';
+            if (varType === 'List<Task<object>>' && value.kind === 'arrayLit') {
+                const elems = value.elements.map((el) => `ccxt.BaseExchange.AsTaskOfObject(${this.printExpr(el.expr)})`);
+                const lit = elems.length === 0 ? 'new List<Task<object>>() {}' : `new List<Task<object>>() { ${elems.join(', ')} }`;
+                lines.push(`${ind}${csName} = ${lit};`);
+                return;
+            }
+            if (value.kind === 'awaitExpr' && value.expr.kind === 'promiseAll') {
+                const paArg = value.expr.arg;
+                if (paArg.kind === 'arrayLit') {
+                    const elems = paArg.elements;
+                    const taskNames: string[] = [];
+                    const taskResultExprs: string[] = [];
+                    for (let i = 0; i < elems.length; i++) {
+                        const elExpr = elems[i].expr;
+                        const et = this.inferExprCsType(elExpr);
+                        const tn = elExpr.kind === 'varRef' ? csharpIdent(elExpr.name) : this.nextTemp('_pt');
+                        if (elExpr.kind !== 'varRef') {
+                            lines.push(`${ind}var ${tn} = ${this.printExpr(elExpr)};`);
+                        }
+                        taskNames.push(tn);
+                        taskResultExprs.push(et === 'Task' ? 'null' : `${tn}.Result`);
+                    }
+                    lines.push(`${ind}await Task.WhenAll(${taskNames.join(', ')});`);
+                    const rhsList = `new List<object>() { ${taskResultExprs.join(', ')} }`;
+                    lines.push(`${ind}${csName} = ${this.coerceRaw(rhsList, 'List<object>', varType)};`);
+                    return;
+                }
+                const paArgT = this.inferExprCsType(paArg);
+                const paCode = this.printExpr(paArg);
+                const awaited = paArgT === 'List<Task<object>>'
+                    ? `new List<object>(await Task.WhenAll(${paCode}))`
+                    : `new List<object>(await Task.WhenAll(((IList<object>)${paCode}).Select(ccxt.BaseExchange.AsTaskOfObject)))`;
+                lines.push(`${ind}${csName} = ${this.coerceRaw(awaited, 'List<object>', varType)};`);
+                return;
+            }
             const rhs = this.coerceExpr(value, varType, valType);
             lines.push(`${ind}${csName} = ${rhs};`);
             return;
@@ -1455,18 +2075,23 @@ export class CSharpPrinter implements IRPrinter {
             return;
         }
         if (target.kind === 'dictGet') {
+            const write = this.printStructWrite(target.target, target.key, value, valType);
+            if (write !== undefined) {
+                lines.push(`${ind}${write};`);
+                return;
+            }
             const dictCode = this.printDictTarget(target.target);
             const keyCode = this.coerceExpr(target.key, 'string');
             // Special typed WS dictionary values (e.g. this.orderbooks[symbol] = IOrderBook, this.trades[symbol] = ArrayCache)
             const elemType = this.inferDictValueCsType(target.target);
-            const rhs = this.coerceExpr(value, elemType, valType);
+            const rhs = elemType === 'object' ? this.printPayload(value) : this.coerceExpr(value, elemType, valType);
             lines.push(`${ind}${dictCode}[${keyCode}] = ${rhs};`);
             return;
         }
         if (target.kind === 'arrGet') {
             const arrCode = this.printListTarget(target.target);
             const idxCode = this.coerceExpr(target.index, 'int');
-            const rhs = this.printExpr(value);
+            const rhs = this.coerceExpr(value, this.inferExprCsType(target), valType);
             lines.push(`${ind}${arrCode}[${idxCode}] = ${rhs};`);
             return;
         }
@@ -1512,10 +2137,7 @@ export class CSharpPrinter implements IRPrinter {
             const parts: string[] = [];
             for (const entry of expr.entries) {
                 const k = this.coerceExpr(entry.key, 'string');
-                let v = this.printExpr(entry.value);
-                if (entry.value.kind === 'propGet' && entry.value.target.kind === 'thisRef' && entry.value.isMethodRef) {
-                    v = this.wrapMethodGroupAsDelegate(entry.value.prop, v);
-                }
+                const v = this.printPayload(entry.value);
                 parts.push(`{ ${k}, ${v} }`);
             }
             return `new Dictionary<string, object>() { ${parts.join(', ')} }`;
@@ -1539,7 +2161,7 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.target.kind === 'thisRef') {
                 if (expr.isMethodRef) {
                     const clsSig = this.classMethodSignatures.get(expr.prop);
-                    const baseContract = BASE_METHOD_CONTRACTS[expr.prop];
+                    const baseContract = this.selectBaseContract(expr.prop);
                     const methodName = clsSig?.csName ?? baseContract?.csName ?? csharpIdent(expr.prop);
                     return `this.${methodName}`;
                 }
@@ -1612,10 +2234,18 @@ export class CSharpPrinter implements IRPrinter {
         case 'dictGet': {
             const tgtType = this.inferExprCsType(expr.target);
             const keyCode = this.coerceExpr(expr.key, 'string');
-            // Typed WS dictionaries: this.ohlcvs[symbol], this.clients[url], etc.
-            if (tgtType === 'IDictionary<string, IDictionary<string, object>>' || tgtType === 'IDictionary<string, ccxt.pro.IOrderBook>' || tgtType === 'IDictionary<string, ccxt.pro.ArrayCache>' || tgtType === 'IDictionary<string, WebSocketClient>') {
+            if (tgtType === 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>' || tgtType === 'Dictionary<string, List<ccxt.OHLCV>>') {
+                return this.printSafeDictLookup(this.printExpr(expr.target), expr.key, keyCode);
+            }
+            // Typed dictionaries: this.ohlcvs[symbol], this.clients[url], this.markets_by_id[id], etc.
+            if (tgtType === 'IDictionary<string, IDictionary<string, object>>'
+                || tgtType === 'IDictionary<string, List<object>>'
+                || tgtType === 'IDictionary<string, ccxt.pro.IOrderBook>'
+                || tgtType === 'IDictionary<string, ccxt.pro.ArrayCache>'
+                || tgtType === 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>'
+                || tgtType === 'IDictionary<string, WebSocketClient>') {
                 const d = this.printExpr(expr.target);
-                return `(${d}.ContainsKey(${keyCode}) ? ${d}[${keyCode}] : null)`;
+                return this.printSafeDictLookup(d, expr.key, keyCode);
             }
             if (tgtType === 'ccxt.pro.IOrderBook') {
                 const d = this.printExpr(expr.target);
@@ -1623,13 +2253,17 @@ export class CSharpPrinter implements IRPrinter {
             }
             if (isDictCsType(tgtType) && this.isSimpleTarget(expr.target)) {
                 const d = this.printExpr(expr.target);
-                return `(${d}.ContainsKey(${keyCode}) ? ${d}[${keyCode}] : null)`;
+                return this.printSafeDictLookup(d, expr.key, keyCode);
             }
-            const d = this.printExpr(expr.target);
+            const d = this.printPayload(expr.target);
             return `this.safeValue(${d}, ${keyCode})`;
         }
         case 'arrGet': {
             const tt = this.inferExprCsType(expr.target);
+            const index = this.extractConstInt(expr.index);
+            if (index !== null && this.parseCsTupleType(tt)?.[index]) {
+                return `${this.printExpr(expr.target)}.Item${index + 1}`;
+            }
             const idx = this.coerceExpr(expr.index, 'int');
             if (tt === 'byte[]') {
                 return `(${this.printExpr(expr.target)})[${idx}]`;
@@ -1643,6 +2277,8 @@ export class CSharpPrinter implements IRPrinter {
             return `(${s})[${idx}].ToString()`;
         }
         case 'dictSet': {
+            const write = this.printStructWrite(expr.target, expr.key, expr.value);
+            if (write !== undefined) return `(${write})`;
             const d = this.printDictTarget(expr.target);
             const k = this.coerceExpr(expr.key, 'string');
             const elemType = this.inferDictValueCsType(expr.target);
@@ -1668,12 +2304,30 @@ export class CSharpPrinter implements IRPrinter {
         case 'dictHasKey': {
             const tgtType = this.inferExprCsType(expr.target);
             const k = this.coerceExpr(expr.key, 'string');
-            if (tgtType === 'IDictionary<string, IDictionary<string, object>>' || tgtType === 'IDictionary<string, ccxt.pro.IOrderBook>' || tgtType === 'IDictionary<string, ccxt.pro.ArrayCache>' || tgtType === 'IDictionary<string, WebSocketClient>' || isDictCsType(tgtType) || tgtType === 'OwnedTable<object>') {
-                const d = this.printExpr(expr.target);
-                return `(${d} != null && ${d}.ContainsKey(${k}))`;
-            }
             const d = this.printExpr(expr.target);
-            return `(((object)(${d})) switch { IDictionary<string, object> _dk => _dk.ContainsKey(${k}), _ => false })`;
+            if (tgtType.startsWith('IDictionary<') || isDictCsType(tgtType) || tgtType.startsWith('OwnedTable<')) {
+                if (expr.key.kind === 'strLit') {
+                    return `(${d} != null && ${d}.ContainsKey(${k}))`;
+                }
+                if (this.isSimpleTarget(expr.key)) {
+                    return `(${d} != null && ${k} != null && ${d}.ContainsKey(${k}))`;
+                }
+                const tmpK = this.nextTemp('_hk');
+                return `(${d} != null && (${k}) is string ${tmpK} && ${d}.ContainsKey(${tmpK}))`;
+            }
+            const tmpD = this.nextTemp('_dk');
+            const wrapper = WRAPPER_STRUCT_DICT_FIELD[tgtType];
+            const hasDict = wrapper
+                ? `(${d}).${wrapper.field} is { } ${tmpD}`
+                : `(${d}) is IDictionary<string, object> ${tmpD}`;
+            if (expr.key.kind === 'strLit') {
+                return `(${hasDict} && ${tmpD}.ContainsKey(${k}))`;
+            }
+            if (this.isSimpleTarget(expr.key)) {
+                return `(${hasDict} && ${k} != null && ${tmpD}.ContainsKey(${k}))`;
+            }
+            const tmpK = this.nextTemp('_hk');
+            return `(${hasDict} && (${k}) is string ${tmpK} && ${tmpD}.ContainsKey(${tmpK}))`;
         }
         case 'strIndexOf': {
             const s = this.coerceExpr(expr.target, 'string');
@@ -1760,17 +2414,20 @@ export class CSharpPrinter implements IRPrinter {
         case 'arrPush': {
             const arrT = this.inferExprCsType(expr.target);
             const a = this.printListTarget(expr.target);
+            if (arrT === 'List<Task<object>>') {
+                return `${a}.Add(ccxt.BaseExchange.AsTaskOfObject(${this.printExpr(expr.item)}))`;
+            }
             const structElem = isStructListCsType(arrT);
-            const item = structElem !== null ? this.coerceExpr(expr.item, structElem) : this.printExpr(expr.item);
+            const item = structElem !== null ? this.coerceExpr(expr.item, structElem) : this.printPayload(expr.item);
             return `${a}.Add(${item})`;
         }
         case 'arrPop': {
             const a = this.printListTarget(expr.target);
-            return `((Func<IList<object>, object>)(_l => { var _v = _l[_l.Count - 1]; _l.RemoveAt(_l.Count - 1); return _v; }))(${a})`;
+            return `this.arrayPop(${a})`;
         }
         case 'arrShift': {
             const a = this.printListTarget(expr.target);
-            return `((Func<IList<object>, object>)(_l => { var _v = _l[0]; _l.RemoveAt(0); return _v; }))(${a})`;
+            return `this.arrayShift(${a})`;
         }
         case 'arrReverse': {
             const a = this.printListTarget(expr.target);
@@ -1782,6 +2439,15 @@ export class CSharpPrinter implements IRPrinter {
             return `this.arrayConcat(${a}, ${b})`;
         }
         case 'dictKeys': {
+            const type = this.inferExprCsType(expr.target);
+            const wrapper = WRAPPER_STRUCT_DICT_FIELD[type];
+            if (wrapper) {
+                const dict = this.nextTemp('_keys');
+                return `((${this.printExpr(expr.target)}).${wrapper.field} is { } ${dict} ? new List<object>(${dict}.Keys) : new List<object>())`;
+            }
+            if (STRUCT_WRITE_TYPES[type] && BASE_FROM_HELPERS[type]) {
+                return `new List<object>(${BASE_FROM_HELPERS[type]}(${this.printExpr(expr.target)}).Keys)`;
+            }
             const d = this.printDictTarget(expr.target);
             return `new List<object>(${d}.Keys)`;
         }
@@ -1792,10 +2458,24 @@ export class CSharpPrinter implements IRPrinter {
         case 'dictDelete': {
             const d = this.printDictTarget(expr.target);
             const k = this.coerceExpr(expr.key, 'string');
+            // ConcurrentDictionary exposes single-key Remove through IDictionary only.
+            const targetType = this.inferExprCsType(expr.target);
+            if (targetType === THIS_FIELD_CS_TYPES.options) {
+                return `((IDictionary<string, object>)${d}).Remove(${k})`;
+            }
+            if (targetType === THIS_FIELD_CS_TYPES.clients) {
+                return `((IDictionary<string, WebSocketClient>)${d}).Remove(${k})`;
+            }
             return `${d}.Remove(${k})`;
         }
         case 'jsonParse': {
             const a = this.coerceExpr(expr.arg, 'string');
+            if (expectedCsType === 'Dictionary<string, object>' || expectedCsType === 'IDictionary<string, object>') {
+                return `JsonHelper.DeserializeDict(${a})`;
+            }
+            if (expectedCsType === 'List<object>' || expectedCsType === 'IList<object>') {
+                return `JsonHelper.DeserializeList(${a})`;
+            }
             return `JsonHelper.Deserialize(${a})`;
         }
         case 'jsonStringify': {
@@ -1804,21 +2484,15 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'promiseAll': {
             if (expr.arg.kind === 'arrayLit') {
-                const elems = expr.arg.elements;
-                const decls: string[] = [];
-                const names: string[] = [];
-                const results: string[] = [];
-                for (let i = 0; i < elems.length; i++) {
-                    const n = `_pt${i}`;
-                    const et = this.inferExprCsType(elems[i].expr);
-                    decls.push(`var ${n} = ${this.printExpr(elems[i].expr)};`);
-                    names.push(n);
-                    results.push(et === 'Task' ? 'null' : `${n}.Result`);
-                }
-                return `((Func<Task<IList<object>>>)(async () => { ${decls.join(' ')} await Task.WhenAll(${names.join(', ')}); return new List<object>() { ${results.join(', ')} }; }))()`;
+                const tasks = expr.arg.elements.map((el) => `ccxt.BaseExchange.AsTaskOfObject(${this.printExpr(el.expr)})`);
+                return `Task.WhenAll(new List<Task<object>>() { ${tasks.join(', ')} })`;
             }
+            const paArgT = this.inferExprCsType(expr.arg);
             const a = this.printExpr(expr.arg);
-            return `((Func<Task<IList<object>>>)(async () => { var _tasks = ((IList<object>)${a}).Cast<Task>().ToList(); await Task.WhenAll(_tasks); return _tasks.Select(_t => _t.GetType().GetProperty("Result")?.GetValue(_t)).ToList(); }))()`;
+            if (paArgT === 'List<Task<object>>') {
+                return `Task.WhenAll(${a})`;
+            }
+            return `Task.WhenAll(((IList<object>)${a}).Select(ccxt.BaseExchange.AsTaskOfObject))`;
         }
         case 'mathUnary': {
             const fnMap: Record<typeof expr.op, string> = {
@@ -1862,8 +2536,18 @@ export class CSharpPrinter implements IRPrinter {
         case 'dateNow':
             return 'this.milliseconds()';
         case 'numberIsInteger': {
+            const argT = this.inferExprCsType(expr.arg);
             const a = this.printExpr(expr.arg);
-            return `(((object)(${a})) switch { Int64 or int => true, double _ni => (_ni % 1) == 0, _ => false })`;
+            if (argT === 'Int64' || argT === 'int') return 'true';
+            if (argT === 'double') return `(((${a}) % 1) == 0)`;
+            if (argT === 'Int64?') return `((${a}) != null)`;
+            if (argT === 'double?') {
+                const tmpD = this.nextTemp('_nid');
+                return `((${a}) is double ${tmpD} && (${tmpD} % 1) == 0)`;
+            }
+            const tmpO = this.nextTemp('_nio');
+            const tmpD = this.nextTemp('_nid');
+            return `((${a}) is object ${tmpO} && (${tmpO} is Int64 or int || (${tmpO} is double ${tmpD} && (${tmpD} % 1) == 0)))`;
         }
         case 'typeCheck':
             return this.printTypeCheck(expr);
@@ -1893,7 +2577,7 @@ export class CSharpPrinter implements IRPrinter {
             return `(${l} ?? ${r})`;
         }
         case 'methodCall':
-            return this.printMethodCall(expr);
+            return this.printMethodCall(expr, expectedCsType);
         case 'superCall':
             return this.printSuperCall(expr);
         case 'staticCall':
@@ -1903,7 +2587,7 @@ export class CSharpPrinter implements IRPrinter {
         case 'dynamicCall':
             return this.printDynamicCall(expr);
         case 'newExpr':
-            return this.printNewExpr(expr);
+            return this.printNewExpr(expr, expectedCsType);
         case 'awaitExpr':
             return `await ${this.printExpr(expr.expr)}`;
         case 'ternary': {
@@ -1938,10 +2622,16 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.targetType.kind === 'dict' && (srcT === 'IDictionary<string, object>' || srcT === 'Dictionary<string, object>')) {
                 return this.printExpr(expr.expr);
             }
+            if (expr.targetType.kind === 'dict' && srcT.startsWith('Dictionary<string, ccxt.')) return this.printExpr(expr.expr);
             if (expr.targetType.kind === 'dict' && expr.targetType.value.kind === 'struct' && expr.targetType.value.name === 'Balance') {
                 return this.printExpr(expr.expr);
             }
             const targetT = this.irType(expr.targetType, { nullableValue: true });
+            // Nullable numeric conversions may be implicit under assignment, but
+            // a standalone cast must also select the matching C# overload.
+            if (isNullableValueCsType(targetT) && isValueCsType(srcT)) {
+                return `((${targetT})${this.coerceExpr(expr.expr, targetT, srcT)})`;
+            }
             return this.coerceExpr(expr.expr, targetT, srcT);
         }
         case 'paren':
@@ -1972,6 +2662,17 @@ export class CSharpPrinter implements IRPrinter {
     // Slice, typeCheck, compare, arith, truthy helpers
     // -----------------------------------------------------------------------
 
+    private printSafeDictLookup(dictCode: string, keyExpr: IRExpr, keyCode: string): string {
+        if (keyExpr.kind === 'strLit') {
+            return `(${dictCode} != null && ${dictCode}.ContainsKey(${keyCode}) ? ${dictCode}[${keyCode}] : null)`;
+        }
+        if (this.isSimpleTarget(keyExpr)) {
+            return `(${dictCode} != null && ${keyCode} != null && ${dictCode}.ContainsKey(${keyCode}) ? ${dictCode}[${keyCode}] : null)`;
+        }
+        const tmpK = this.nextTemp('_k');
+        return `(${dictCode} != null && (${keyCode}) is string ${tmpK} && ${dictCode}.ContainsKey(${tmpK}) ? ${dictCode}[${tmpK}] : null)`;
+    }
+
     private extractConstInt(expr: IRExpr): number | null {
         if (expr.kind === 'intLit') return expr.value;
         if (expr.kind === 'arith' && expr.op === 'neg' && expr.left.kind === 'intLit') return -expr.left.value;
@@ -1981,40 +2682,101 @@ export class CSharpPrinter implements IRPrinter {
     private printStringSlice(s: string, start: IRExpr, end?: IRExpr, isSimple = false): string {
         const stConst = this.extractConstInt(start);
         const st = this.coerceExpr(start, 'int');
+        const sRef = isSimple ? s : this.nextTemp('_ss');
+        const wrapS = (body: string, extraBind?: string): string => {
+            if (isSimple && !extraBind) {
+                return `((${s} == null) ? null : ${body})`;
+            }
+            if (isSimple && extraBind) {
+                return `((${s} != null && ${extraBind}) ? ${body} : null)`;
+            }
+            const cond = extraBind ? `((${s}) is string ${sRef} && ${extraBind})` : `((${s}) is string ${sRef})`;
+            return `(${cond} ? ${body} : null)`;
+        };
         if (end === undefined) {
             if (stConst !== null && stConst >= 0) {
-                return `(${s}).Substring(${stConst})`;
+                return wrapS(`${sRef}.Substring(Math.Min(${stConst}, ${sRef}.Length))`);
             }
-            if (stConst !== null && stConst < 0 && isSimple) {
+            if (stConst !== null && stConst < 0) {
                 const n = -stConst;
-                return `((${s}).Length > ${n} ? (${s}).Substring((${s}).Length - ${n}) : (${s}))`;
+                return wrapS(`${sRef}.Substring(Math.Max(${sRef}.Length - ${n}, 0))`);
             }
-            return `((Func<string, int, string>)((_s, _i) => { if (_i < 0) _i = Math.Max(0, _s.Length + _i); return _i >= _s.Length ? "" : _s.Substring(_i); }))(${s}, ${st})`;
+            const stSimple = this.isSimpleTarget(start);
+            const stRef = stSimple ? st : this.nextTemp('_si');
+            const bindSt = stSimple ? undefined : `(${st}) is var ${stRef}`;
+            const clampedSt = `Math.Max(Math.Min((${stRef} < 0 ? ${sRef}.Length + ${stRef} : ${stRef}), ${sRef}.Length), 0)`;
+            return wrapS(`${sRef}.Substring(${clampedSt})`, bindSt);
         }
         const enConst = this.extractConstInt(end);
         const en = this.coerceExpr(end, 'int');
-        if (stConst !== null && stConst >= 0 && enConst !== null && enConst >= stConst) {
-            return `(${s}).Substring(${stConst}, ${enConst - stConst})`;
+        if (stConst === 0) {
+            if (enConst !== null && enConst >= 0) {
+                return wrapS(`${sRef}.Substring(0, Math.Min(${enConst}, ${sRef}.Length))`);
+            }
+            if (enConst !== null && enConst < 0) {
+                const n = -enConst;
+                return wrapS(`${sRef}.Substring(0, Math.Max(${sRef}.Length - ${n}, 0))`);
+            }
+            const enSimple = this.isSimpleTarget(end);
+            const enRef = enSimple ? en : this.nextTemp('_se');
+            const bindEn = enSimple ? undefined : `(${en}) is var ${enRef}`;
+            const clampedEn = `Math.Max(Math.Min((${enRef} < 0 ? ${sRef}.Length + ${enRef} : ${enRef}), ${sRef}.Length), 0)`;
+            return wrapS(`${sRef}.Substring(0, ${clampedEn})`, bindEn);
         }
-        return `((Func<string, int, int, string>)((_s, _a, _b) => { if (_a < 0) _a = Math.Max(0, _s.Length + _a); if (_b < 0) _b = Math.Max(0, _s.Length + _b); if (_a > _s.Length) _a = _s.Length; if (_b > _s.Length) _b = _s.Length; return _b <= _a ? "" : _s.Substring(_a, _b - _a); }))(${s}, ${st}, ${en})`;
+        if (stConst !== null && stConst >= 0 && enConst !== null && enConst >= stConst) {
+            return wrapS(`${sRef}.Substring(Math.Min(${stConst}, ${sRef}.Length), Math.Max(0, Math.Min(${enConst}, ${sRef}.Length) - Math.Min(${stConst}, ${sRef}.Length)))`);
+        }
+        if (stConst !== null && stConst >= 0 && enConst !== null && enConst < 0) {
+            const n = -enConst;
+            return wrapS(`${sRef}.Substring(Math.Min(${stConst}, ${sRef}.Length), Math.Max(0, (${sRef}.Length - ${n}) - Math.Min(${stConst}, ${sRef}.Length)))`);
+        }
+        const binds: string[] = [];
+        let stRef = st;
+        if (stConst === null && !this.isSimpleTarget(start)) {
+            stRef = this.nextTemp('_si');
+            binds.push(`(${st}) is var ${stRef}`);
+        }
+        let enRef = en;
+        if (enConst === null && !this.isSimpleTarget(end)) {
+            enRef = this.nextTemp('_se');
+            binds.push(`(${en}) is var ${enRef}`);
+        }
+        const clampedSt = stConst !== null && stConst >= 0
+            ? `Math.Min(${stConst}, ${sRef}.Length)`
+            : `Math.Max(Math.Min((${stRef} < 0 ? ${sRef}.Length + ${stRef} : ${stRef}), ${sRef}.Length), 0)`;
+        const clampedEn = enConst !== null && enConst >= 0
+            ? `Math.Min(${enConst}, ${sRef}.Length)`
+            : `Math.Max(Math.Min((${enRef} < 0 ? ${sRef}.Length + ${enRef} : ${enRef}), ${sRef}.Length), 0)`;
+        return wrapS(`${sRef}.Substring(${clampedSt}, Math.Max(0, ${clampedEn} - ${clampedSt}))`, binds.length > 0 ? binds.join(' && ') : undefined);
     }
 
     private printArraySlice(a: string, start: IRExpr, end?: IRExpr): string {
         const st = this.coerceExpr(start, 'int');
         if (end === undefined) {
-            return `((Func<IList<object>, int, IList<object>>)((_a, _i) => { if (_i < 0) _i = Math.Max(0, _a.Count + _i); if (_i >= _a.Count) return new List<object>(); return new List<object>(_a).GetRange(_i, _a.Count - _i); }))(${a}, ${st})`;
+            return `this.arraySlice(${a}, ${st})`;
         }
         const en = this.coerceExpr(end, 'int');
-        return `((Func<IList<object>, int, int, IList<object>>)((_a, _s, _e) => { if (_s < 0) _s = Math.Max(0, _a.Count + _s); if (_e < 0) _e = Math.Max(0, _a.Count + _e); if (_s > _a.Count) _s = _a.Count; if (_e > _a.Count) _e = _a.Count; return _e <= _s ? new List<object>() : new List<object>(_a).GetRange(_s, _e - _s); }))(${a}, ${st}, ${en})`;
+        return `this.arraySlice(${a}, ${st}, ${en})`;
     }
 
     private printBytesSlice(b: string, start: IRExpr, end?: IRExpr): string {
         const st = this.coerceExpr(start, 'int');
         if (end === undefined) {
-            return `((Func<byte[], int, byte[]>)((_b, _i) => { if (_i < 0) _i = Math.Max(0, _b.Length + _i); if (_i >= _b.Length) return Array.Empty<byte>(); var _r = new byte[_b.Length - _i]; Array.Copy(_b, _i, _r, 0, _r.Length); return _r; }))(${b}, ${st})`;
+            const tmp = this.nextTemp('_bs');
+            return `(this.arraySlice(${b}, ${st}) is byte[] ${tmp} ? ${tmp} : ((List<byte>)this.arraySlice(${b}, ${st})).ToArray())`;
         }
         const en = this.coerceExpr(end, 'int');
-        return `((Func<byte[], int, int, byte[]>)((_b, _s, _e) => { if (_s < 0) _s = Math.Max(0, _b.Length + _s); if (_e < 0) _e = Math.Max(0, _b.Length + _e); if (_s > _b.Length) _s = _b.Length; if (_e > _b.Length) _e = _b.Length; if (_e <= _s) return Array.Empty<byte>(); var _r = new byte[_e - _s]; Array.Copy(_b, _s, _r, 0, _r.Length); return _r; }))(${b}, ${st}, ${en})`;
+        return `((byte[])this.arraySlice(${b}, ${st}, ${en}))`;
+    }
+
+    private printNullCheck(code: string, type: string, negated: boolean): string {
+        // Null returns for a non-nullable struct are emitted as default(T).
+        // Keep the test non-constant and evaluate the operand even for scalars.
+        if (isStructCsType(type)) {
+            return `${negated ? '!' : ''}EqualityComparer<${type}>.Default.Equals(${code}, default(${type}))`;
+        }
+        if (isValueCsType(type)) return `${negated ? '!' : ''}Object.Equals(${code}, null)`;
+        return `(${code} ${negated ? '!=' : '=='} null)`;
     }
 
     private printTypeCheck(expr: Extract<IRExpr, { kind: 'typeCheck' }>): string {
@@ -2033,12 +2795,14 @@ export class CSharpPrinter implements IRPrinter {
         case 'isBool':
             checkExpr = `((${t}) is bool)`;
             break;
-        case 'isDict':
-            checkExpr = `((${t}) is IDictionary<string, object>)`;
+        case 'isDict': {
+            const wrapper = WRAPPER_STRUCT_DICT_FIELD[this.inferExprCsType(expr.target)];
+            checkExpr = wrapper ? `((${t}).${wrapper.field} != null)` : `((${t}) is IDictionary<string, object>)`;
             break;
+        }
         case 'isNull':
-            checkExpr = `((${t}) == null)`;
-            break;
+            if (this.presenceReads.has(expr.target)) return expr.negated ? t : `!${t}`;
+            return this.printNullCheck(`(${t})`, this.inferExprCsType(expr.target), !!expr.negated);
         case 'instanceOf': {
             const cls = expr.className ?? 'object';
             checkExpr = `((${t}) is ${cls})`;
@@ -2067,13 +2831,9 @@ export class CSharpPrinter implements IRPrinter {
 
         if ((expr.op === 'eq' || expr.op === 'neq') && (isNullL || isNullR)) {
             const other = isNullR ? expr.left : expr.right;
+            if (this.presenceReads.has(other)) return `${expr.op === 'neq' ? '' : '!'}${this.printExpr(other)}`;
             const otherT = isNullR ? lt : rt;
-            const otherCode = this.printExpr(other);
-            if (isValueCsType(otherT) || isStructCsType(otherT)) {
-                // Non-nullable value/struct can never be null; avoid CS0472/CS8073
-                return expr.op === 'eq' ? 'false' : 'true';
-            }
-            return `(${otherCode} ${csOp} null)`;
+            return this.printNullCheck(this.printExpr(other), otherT, expr.op === 'neq');
         }
 
         if (expr.op === 'eq' || expr.op === 'neq') {
@@ -2187,90 +2947,370 @@ export class CSharpPrinter implements IRPrinter {
             return `(${code} != 0)`;
         }
         if (t === 'Int64?' || t === 'double?') {
-            return `((${code}) switch { null => false, var _nz => _nz != 0 })`;
+            const tmp = this.nextTemp('_nz');
+            if (t === 'double?') {
+                return `((${code}) is double ${tmp} && ${tmp} != 0.0 && !Double.IsNaN(${tmp}))`;
+            }
+            return `((${code}) is Int64 ${tmp} && ${tmp} != 0L)`;
         }
-        if (isDictCsType(t) || isListCsType(t) || t === 'byte[]' || t.startsWith('ccxt.pro.') || t === 'WebSocketClient' || t.startsWith('IDictionary<')) {
+        if (isDictCsType(t) || isListCsType(t) || t === 'byte[]' || t.startsWith('ccxt.pro.') || t === 'WebSocketClient' || t.startsWith('IDictionary<') || t.startsWith('OwnedTable<')) {
             return `(${code} != null)`;
         }
         if (isStructCsType(t)) {
             return 'true';
         }
-        // Fallback for `object`: JS truthiness (null/false/0/""/NaN are falsy), single evaluation
-        return `(((object)(${code})) switch { null => false, bool _b => _b, int _i => _i != 0, Int64 _l => _l != 0L, double _d => _d != 0.0 && !Double.IsNaN(_d), string _s => _s.Length > 0, _ => true })`;
+        // Fallback for `object`: JS truthiness (null/false/0/""/NaN are falsy), single evaluation, zero switch
+        const tmp = this.nextTemp('_tv');
+        const tmpD = this.nextTemp('_td');
+        return `((${code}) is object ${tmp} && !(${tmp} is false) && !(${tmp} is 0) && !(${tmp} is 0L) && !(${tmp} is 0.0) && !(${tmp} is double ${tmpD} && Double.IsNaN(${tmpD})) && !(${tmp} is ""))`;
     }
 
     // -----------------------------------------------------------------------
     // Call & construction emission
     // -----------------------------------------------------------------------
 
-    private wrapMethodGroupAsDelegate(propName: string, methodExpr: string): string {
-        const sig = this.classMethodSignatures.get(propName);
-        if (sig !== undefined) {
-            const ret = sig.returnCs;
-            if (ret === 'void') {
-                return sig.paramTypes.length === 0
-                    ? `new Action(${methodExpr})`
-                    : `new Action<${sig.paramTypes.join(', ')}>(${methodExpr})`;
-            }
-            const typeArgs = [...sig.paramTypes, ret];
-            return `new Func<${typeArgs.join(', ')}>(${methodExpr})`;
+    // At typed core boundaries the backing value may be a struct or tuple, not
+    // the IDictionary/IList consumed by Exchange.SafeMethods. Match the same
+    // contract when inferring the call's result and when printing the access.
+    private typedRead(expr: Extract<IRExpr, { kind: 'methodCall' }>): { type: string; render: () => string } | undefined {
+        const [source, key, fallback] = expr.args;
+        if (!source || !key || (!expr.method.startsWith('safe') && expr.method !== 'extend')) return undefined;
+        if (expr.method === 'extend' && source.kind === 'dictLit' && !source.entries.length && !fallback) {
+            const result = this.inferExprCsType(key);
+            if (result === 'ccxt.DepositAddresses' || result === 'ccxt.LedgerEntry') return { type: result, render: () => this.printExpr(key) };
         }
-        const base = BASE_METHOD_CONTRACTS[propName];
-        if (base !== undefined) {
-            const pTypes = base.params.map((p) => p.type);
-            if (base.returnType === 'void') {
-                return pTypes.length === 0
-                    ? `new Action(${methodExpr})`
-                    : `new Action<${pTypes.join(', ')}>(${methodExpr})`;
-            }
-            return `new Func<${[...pTypes, base.returnType].join(', ')}>(${methodExpr})`;
+        const type = this.inferExprCsType(source);
+        if (expr.method === 'safeList' && type.startsWith('(')) {
+            const index = this.extractConstInt(key);
+            const elem = index === null ? undefined : this.parseCsTupleType(type)?.[index];
+            if (index !== null && elem && isListCsType(elem)) return { type: elem, render: () => `${this.printExpr(source)}.Item${index + 1}` };
         }
-        return methodExpr;
+        if (expr.method === 'safeDict' && source.kind === 'varRef' && (key.kind === 'varRef' || key.kind === 'intLit')
+            && ['List<ccxt.DepositAddress>', 'List<ccxt.PredictionOrder>', 'List<ccxt.PredictionPosition>', 'List<ccxt.LedgerEntry>',
+                'List<ccxt.Transaction>', 'List<ccxt.OpenInterest>', 'List<ccxt.LeverageTier>'].includes(type)) {
+            const element = type.slice(5, -1);
+            return { type: element, render: () => {
+                const list = this.printExpr(source);
+                const idx = this.coerceExpr(key, 'Int64');
+                return `(${list} != null && ${idx} >= 0 && ${idx} < ${list}.Count ? ${list}[(int)${idx}] : default(${element}))`;
+            } };
+        }
+        if (key.kind !== 'strLit') return undefined;
+        const k = key.value;
+        const fields: Record<string, string[]> = {
+            'ccxt.PredictionOrder': ['id', 'type', 'timestamp', 'price', 'info', 'outcome', 'outcomeId', 'label', 'market', 'side', 'filled'],
+            'ccxt.TransferEntry': ['fromAccount', 'toAccount', 'info'],
+            'ccxt.PredictionPosition': ['id', 'contracts'],
+            'ccxt.LedgerEntry': ['info'],
+            'ccxt.OpenInterest': ['symbol'],
+            'ccxt.LeverageTier': ['symbol'],
+            'ccxt.Leverage': ['info', 'symbol', 'marginMode'],
+            'ccxt.DepositAddress': ['network', 'address', 'currency', 'tag', 'info'],
+        };
+        if (!fields[type]?.includes(k)) return undefined;
+        const numeric = k === 'price' || k === 'filled' || k === 'contracts';
+        const method = k === 'timestamp' ? 'safeInteger' : numeric ? 'safeNumber' : k === 'info' ? 'safeDict' : 'safeString';
+        if (expr.method !== method) return undefined;
+        const result = k === 'timestamp' ? 'Int64?' : numeric ? 'double?' : k === 'info' ? 'Dictionary<string, object>' : 'string';
+        return { type: result, render: () => {
+            const field = `(${this.printExpr(source)}).${k}`;
+            return fallback ? `(${field} ?? ${this.printExpr(fallback)})` : field;
+        } };
     }
 
-    private printMethodCall(expr: Extract<IRExpr, { kind: 'methodCall' }>): string {
+    private wrapperRead(expr: Extract<IRExpr, { kind: 'methodCall' }>) {
+        if (expr.receiver.kind !== 'thisRef' || !['safeDict', 'safeValue', 'safeList'].includes(expr.method) || expr.args.length < 2) return undefined;
+        const type = this.inferExprCsType(expr.args[0]);
+        return BASE_FROM_HELPERS[type] ? undefined : WRAPPER_STRUCT_DICT_FIELD[type];
+    }
+
+    private webEndpointContract(expr: Extract<IRExpr, { kind: 'methodCall' }>): { name: string; result: string } {
+        // The typed adapters are for a directly awaited result. A pending promise
+        // (e.g. one passed to Promise.all) keeps the Task<object> contract.
+        const json = expr.args[2];
+        if (json?.kind === 'boolLit' && this.currentMethod) {
+            for (const stmt of this.currentMethod.body) {
+                if (stmt.kind === 'varDecl' && stmt.init?.kind === 'awaitExpr' && stmt.init.expr === expr) {
+                    return json.value
+                        ? { name: 'fetchWebEndpointDict', result: 'Task<Dictionary<string, object>>' }
+                        : { name: 'fetchWebEndpointString', result: 'Task<string?>' };
+                }
+            }
+        }
+        return { name: 'fetchWebEndpoint', result: 'Task<object>' };
+    }
+
+    // Bind the first argument and result together, before the name-only base
+    // contracts erase overloads or expose a declaration's unbound T at a call.
+    private collectionCallContract(expr: Extract<IRExpr, { kind: 'methodCall' }>):
+        { input: 'direct' | 'list' | 'array'; result: string } | undefined {
+        const m = expr.method;
+        if ((!m.startsWith('filterBy') && m !== 'sortBy' && m !== 'indexBy') || !expr.args.length) return undefined;
+        const src = this.inferExprCsType(expr.args[0]);
+        // ArrayCache and its subclasses inherit List<object>; ArrayCache<X> inherits List<X>.
+        const list = isListCsType(src) ? (src.startsWith('IList<') ? src.slice(1) : src)
+            : src.startsWith('ccxt.pro.ArrayCache<') ? `List${src.slice('ccxt.pro.ArrayCache'.length)}`
+            : src.startsWith('ccxt.pro.ArrayCache') ? 'List<object>' : undefined;
+        const row = list && isStructListCsType(list);
+        if (m === 'sortBy' || m === 'filterBy') {
+            return { input: 'direct', result: list && (m === 'sortBy' || row) ? list : 'List<object>' };
+        }
+        if (m === 'indexBy') {
+            // Exchange.Generic.cs has typed overloads only for these two rows.
+            if ((row === 'ccxt.DepositAddress' || row === 'ccxt.Account') && expr.args[1]) {
+                const key = this.inferExprCsType(expr.args[1]);
+                if (key === 'string' || key === 'string?' || key === 'null') {
+                    return { input: 'direct', result: `Dictionary<string, ${row}>` };
+                }
+            }
+            return { input: list && BASE_FROM_HELPERS[list] ? 'list' : 'direct', result: 'Dictionary<string, object>' };
+        }
+        if (m === 'filterBySymbol' || m === 'filterBySymbolsSinceLimit' || m === 'filterByArrayPositions') {
+            // The generic overloads of these helpers are constrained to structs.
+            if (list && row) return { input: 'direct', result: list };
+            if (m === 'filterByArrayPositions') return { input: 'array', result: 'object' };
+            return { input: 'list', result: 'IList<object>' };
+        }
+        if (m === 'filterByArray' || m === 'filterByArrayTickers') {
+            if (m === 'filterByArray' && list === 'List<ccxt.Transaction>' && expr.args.length === 4 && this.inferExprCsType(expr.args[3]) === 'bool') {
+                return { input: 'direct', result: list };
+            }
+            const indexed = m === 'filterByArray' && expr.args.length === 3;
+            return { input: 'array', result: indexed ? 'Dictionary<string, object>' : 'object' };
+        }
+        if (this.selectBaseContract(m)?.params[0]?.type === 'IList<T>') {
+            return { input: list ? 'direct' : 'list', result: list ?? 'List<object>' };
+        }
+        return undefined;
+    }
+
+    private printCollectionInput(arg: IRExpr, input: 'direct' | 'list' | 'array'): string {
+        if (input === 'direct') return this.printExpr(arg);
+        const src = this.inferExprCsType(arg);
+        if (input === 'array' && src === 'Dictionary<string, ccxt.Ticker>') {
+            return `ccxt.BaseExchange.FromTickerMap(${this.printExpr(arg)})`;
+        }
+        if (input === 'array' && (isDictCsType(src) || src === 'ccxt.Tickers' || (src === 'object' && isDictIRType(arg.type)))) {
+            return this.coerceExpr(arg, 'IDictionary<string, object>', src);
+        }
+        if (input === 'array' && src === 'object' && !isArrayIRType(arg.type)) {
+            // Untyped watch results can carry either shape. Mirror the dictionary
+            // overload's Values conversion, evaluating a non-local input just once.
+            const raw = this.printExpr(arg);
+            const map = this.nextTemp('_map');
+            const value = arg.kind === 'varRef' ? raw : this.nextTemp('_rows');
+            const rows = `(${value} is IDictionary<string, object> ${map} ? new List<object>(${map}.Values) : (IList<object>)${value})`;
+            return arg.kind === 'varRef' ? rows : `((${raw}) is object ${value} ? ${rows} : null)`;
+        }
+        if (src.startsWith('IList<') && BASE_FROM_HELPERS[src.slice(1)]) {
+            return `${BASE_FROM_HELPERS[src.slice(1)]}((${this.printExpr(arg)})?.ToList())`;
+        }
+        if (src === 'null' || arg.type.kind === 'null') return '((IList<object>)null)';
+        return this.coerceExpr(arg, 'IList<object>', src);
+    }
+
+    private printMethodCall(expr: Extract<IRExpr, { kind: 'methodCall' }>, expectedCsType?: string): string {
         const m = expr.method;
         const recv = expr.receiver;
 
         // Calls on `this`
         if (recv.kind === 'thisRef') {
+            if (m === 'safeValue') {
+                const wsType = this.wsExprType(expr);
+                const [source, key] = expr.args;
+                if (wsType === 'ccxt.BaseExchange.Future' && source.kind === 'propGet') {
+                    return `${this.printExpr(source.target)}.getFuture(${this.coerceExpr(key, 'string')})`;
+                }
+                if (wsType === 'ccxt.pro.IOrderBook') {
+                    const args = expr.args.map((a) => this.printExpr(a));
+                    return `this.safeOrderBook(${args.join(', ')})`;
+                }
+                if (wsType === THIS_FIELD_CS_TYPES.liquidations && source.kind === 'propGet' && source.prop === 'liquidations') {
+                    // This is a single cache in C#, not a symbol-indexed dictionary.
+                    return this.printExpr(source);
+                }
+                if (wsType !== undefined) {
+                    return `this.safeValue<${wsType}>(${this.printExpr(source)}, ${this.printExpr(key)})`;
+                }
+            }
+            // Inside generic safeDeterministicCall<T> overrides, route endpoint calls through the injected typed delegates
+            if (this.currentMethod?.name === 'safeDeterministicCall' && this.currentMethodReturnCs === 'Task<List<T>>') {
+                if (m === 'fetchOHLCV' && expr.args.length === 5 && this.lookupVar('methodTimeframeEndpoint') !== undefined) {
+                    return `methodTimeframeEndpoint(${this.coerceExpr(expr.args[0], 'string')}, ${this.coerceExpr(expr.args[1], 'string')}, ${this.coerceExpr(expr.args[2], 'Int64?')}, ${this.coerceExpr(expr.args[3], 'Int64?')}, ${this.coerceExpr(expr.args[4], 'IDictionary<string, object>')})`;
+                }
+                if ((m === 'fetchFundingRateHistory' || m === 'fetchTrades') && expr.args.length === 4 && this.lookupVar('methodEndpoint') !== undefined) {
+                    return `methodEndpoint(${this.coerceExpr(expr.args[0], 'string')}, ${this.coerceExpr(expr.args[1], 'Int64?')}, ${this.coerceExpr(expr.args[2], 'Int64?')}, ${this.coerceExpr(expr.args[3], 'IDictionary<string, object>')})`;
+                }
+            }
+            const typedRead = this.typedRead(expr);
+            if (typedRead) return typedRead.render();
+            const wrapper = this.wrapperRead(expr);
+            if (wrapper) {
+                const map = this.nextTemp('_map');
+                const key = this.nextTemp('_key');
+                const item = this.nextTemp('_value');
+                const fallback = expr.args.length === 3 && wrapper.valType.startsWith('List<') ? `new ${wrapper.valType}()` : `default(${wrapper.valType})`;
+                return `((${this.printExpr(expr.args[0])}).${wrapper.field} is Dictionary<string, ${wrapper.valType}> ${map} && (${this.printExpr(expr.args[1])}) is string ${key} && ${map}.TryGetValue(${key}, out ${wrapper.valType} ${item}) ? ${item} : ${fallback})`;
+            }
+            // Hash expects text (except binary keccak); encoding is a no-op at this boundary.
+            if (m === 'jwt' && expr.args[1]?.kind === 'methodCall' && expr.args[1].method === 'encode'
+                && expr.args[4]?.kind === 'dictLit' && expr.args[4].entries.some(e => e.key.kind === 'strLit' && e.key.value === 'alg' && e.value.kind === 'strLit' && e.value.value === 'ES256')) {
+                // SignP256 reads the PEM as text; EdDSA accepts a binary seed instead.
+                const args = [...expr.args];
+                args[1] = expr.args[1].args[0];
+                return `this.jwt(${args.map(a => this.printExpr(a)).join(', ')})`;
+            }
+            if (m === 'hash' && expr.args[0]?.kind === 'methodCall' && expr.args[0].method === 'encode') {
+                const args = [this.coerceExpr(expr.args[0].args[0], 'string'), ...expr.args.slice(1).map(a => this.printExpr(a))];
+                return `this.hash(${args.join(', ')})`;
+            }
+            if (m === 'arraySlice' && expr.args.length === 3 && this.inferExprCsType(expr.args[0]) === 'byte[]') {
+                return `((byte[])this.arraySlice(${expr.args.map(a => this.printExpr(a)).join(', ')}))`;
+            }
             // Special case: this.encode(str) -> UTF8 byte[] (no instance encode() on C# Exchange)
             if (m === 'encode' && expr.args.length >= 1) {
                 const argCode = this.coerceExpr(expr.args[0], 'string');
                 return `System.Text.Encoding.UTF8.GetBytes((${argCode}) ?? "")`;
             }
-            // Special case: fetchPaginatedCallDynamic in TS omits the C# PagedEndpoint<T> delegate arg
-            if (m === 'fetchPaginatedCallDynamic' && expr.args.length >= 1 && expr.args[0].kind === 'strLit') {
+            // Special case: this.parseJson(x) -> JsonHelper.Deserialize* (parseJson is a forbidden deleted helper)
+            if (m === 'parseJson' && expr.args.length >= 1) {
+                const argCode = this.coerceExpr(expr.args[0], 'string');
+                if (expectedCsType === 'Dictionary<string, object>' || expectedCsType === 'IDictionary<string, object>') {
+                    return `JsonHelper.DeserializeDict(${argCode})`;
+                }
+                if (expectedCsType === 'List<object>' || expectedCsType === 'IList<object>') {
+                    return `JsonHelper.DeserializeList(${argCode})`;
+                }
+                return `JsonHelper.Deserialize(${argCode})`;
+            }
+            // Special case: this.toArray(x) -> native list/dict-values conversion (toArray is a forbidden deleted helper)
+            if (m === 'toArray' && expr.args.length >= 1) {
+                const arg = expr.args[0];
+                const argT = this.inferExprCsType(arg);
+                const argCode = this.printExpr(arg);
+                if (argT === 'List<ccxt.TransferEntry>' || argT === 'List<ccxt.LedgerEntry>') return argCode;
+                if (isStructListCsType(argT) !== null) {
+                    const fh = BASE_FROM_HELPERS[argT];
+                    return fh ? `${fh}(${argCode})` : `((IList<object>)ccxt.BaseExchange.FromTyped(${argCode}))`;
+                }
+                if (isListCsType(argT) || argT.includes('ArrayCache')) {
+                    return argCode;
+                }
+                if (isDictCsType(argT) || argT.startsWith('IDictionary<')) {
+                    if (this.isSimpleTarget(arg)) {
+                        return `(${argCode} == null ? null : new List<object>(${argCode}.Values))`;
+                    }
+                    const tmpD = this.nextTemp('_tad');
+                    return `((${argCode}) is IDictionary<string, object> ${tmpD} ? new List<object>(${tmpD}.Values) : null)`;
+                }
+                const tmpO = this.nextTemp('_tao');
+                const tmpL = this.nextTemp('_tal');
+                const tmpD = this.nextTemp('_tad');
+                return `((${argCode}) is object ${tmpO} ? (${tmpO} is IList<object> ${tmpL} ? ${tmpL} : (${tmpO} is IDictionary<string, object> ${tmpD} ? new List<object>(${tmpD}.Values) : null)) : null)`;
+            }
+            // Special case: this.spawn(fn, ...args) -> this.spawn(fn, new object[] { ...args })
+            if (m === 'spawn' && expr.args.length >= 1) {
+                const fnCode = this.printExpr(expr.args[0]);
+                if (expr.args.length === 1) {
+                    return `this.spawn(${fnCode})`;
+                }
+                const rest = expr.args.slice(1).map((a) => this.printExpr(a));
+                return `this.spawn(${fnCode}, new object[] { ${rest.join(', ')} })`;
+            }
+            // Special case: this.delay(timeout, fn, ...args) -> this.delay(timeout, fn, new object[] { ...args })
+            if (m === 'delay' && expr.args.length >= 2) {
+                const timeoutCode = this.printExpr(expr.args[0]);
+                const fnCode = this.printExpr(expr.args[1]);
+                if (expr.args.length === 2) {
+                    return `this.delay(${timeoutCode}, ${fnCode})`;
+                }
+                const rest = expr.args.slice(2).map((a) => this.printExpr(a));
+                return `this.delay(${timeoutCode}, ${fnCode}, new object[] { ${rest.join(', ')} })`;
+            }
+            // Special case: fetchPaginatedCall* in TS omits the C# delegate arg (`this.<Endpoint>`)
+            if ((m === 'fetchPaginatedCallDynamic' || m === 'fetchPaginatedCallDeterministic' || m === 'fetchPaginatedCallCursor' || m === 'fetchPaginatedCallIncremental')
+                && expr.args.length >= 1 && expr.args[0].kind === 'strLit') {
                 const hasDelegateArg = expr.args.length >= 2 && expr.args[1].kind === 'propGet' && expr.args[1].target.kind === 'thisRef';
                 if (!hasDelegateArg) {
                     const targetMethod = expr.args[0].value;
-                    const targetSig = this.classMethodSignatures.get(targetMethod) ?? BASE_METHOD_CONTRACTS[targetMethod];
-                    const csEndpoint = targetSig?.csName ?? csharpIdent(targetMethod);
+                    const targetOwn = this.classMethodSignatures.get(targetMethod);
+                    const targetBase = this.selectBaseContract(targetMethod);
+                    const csEndpoint = targetOwn?.csName ?? targetBase?.csName ?? csharpIdent(targetMethod);
+                    const targetParams = targetOwn?.paramTypes ?? targetBase?.params.map((p) => p.type) ?? [];
+                    let csCallName = m;
+                    if (m === 'fetchPaginatedCallCursor' && targetParams.length === 4 && targetParams[0] === 'IList<object>') {
+                        csCallName = 'fetchPaginatedCallCursorSymbols';
+                    }
                     const printedArgs: string[] = [
                         this.printExpr(expr.args[0]),
                         `this.${csEndpoint}`,
                     ];
                     for (let i = 1; i < expr.args.length; i++) {
-                        printedArgs.push(this.printExpr(expr.args[i]));
+                        const arg = expr.args[i];
+                        // Match C# parameter types for known paginated helper positions
+                        if (m === 'fetchPaginatedCallIncremental' && i === 1) {
+                            printedArgs.push(this.coerceExpr(arg, 'string'));
+                        } else if ((i === 2 || i === 3) && (m === 'fetchPaginatedCallDynamic' || m === 'fetchPaginatedCallCursor' || m === 'fetchPaginatedCallIncremental' || m === 'fetchPaginatedCallDeterministic')) {
+                            printedArgs.push(this.coerceExpr(arg, 'Int64?'));
+                        } else if (m === 'fetchPaginatedCallDeterministic' && i === 4) {
+                            printedArgs.push(this.coerceExpr(arg, 'string'));
+                        } else if (m === 'fetchPaginatedCallCursor' && (i === 5 || i === 6)) {
+                            printedArgs.push(this.coerceExpr(arg, 'string'));
+                        } else if (m === 'fetchPaginatedCallIncremental' && i === 5) {
+                            printedArgs.push(this.coerceExpr(arg, 'string'));
+                        } else if (m === 'fetchPaginatedCallDynamic' && i === 6) {
+                            printedArgs.push(this.coerceExpr(arg, 'bool?'));
+                        } else {
+                            printedArgs.push(this.printExpr(arg));
+                        }
                     }
-                    return `this.fetchPaginatedCallDynamic(${printedArgs.join(', ')})`;
+                    return `this.${csCallName}(${printedArgs.join(', ')})`;
                 }
             }
-            // Special case: this.extend / this.omit / this.keysort / etc. need struct->dict conversion if given a struct
             const ownSig = this.classMethodSignatures.get(m);
-            const baseContract = BASE_METHOD_CONTRACTS[m];
-            const csMethodName = ownSig?.csName ?? baseContract?.csName ?? csharpIdent(m);
-            const paramTypes = ownSig?.paramTypes ?? baseContract?.params.map((p) => p.type);
+            const baseList = this.getBaseVirtuals().get(m);
+            const singleBase = baseList && baseList.length === 1 ? baseList[0] : undefined;
+            const baseContract = singleBase ?? this.selectBaseContract(m);
+            const web = m === 'fetchWebEndpoint' ? this.webEndpointContract(expr) : undefined;
+            const collection = this.collectionCallContract(expr);
+            const csMethodName = web?.name ?? ownSig?.csName ?? baseContract?.csName ?? csharpIdent(m);
+            // A Pro exchange inherits venue-specific helpers from its REST class.
+            // These have no Exchange contract, but use the same signature mapping
+            // as other non-override methods when that class is printed separately.
+            const inherited = this.isWs && !ownSig && !baseContract && !expr.isImplicitApi && expr.calleeSig?.declaringClass === this.className
+                ? expr.calleeSig.params.map(p => this.irType(p.type, { asParam: true, nullableValue: p.isOptional || p.hasDefault, rawTypeName: p.rawTypeName }))
+                : undefined;
+            const paramTypes = ownSig?.paramTypes ?? singleBase?.params.map((p) => p.type) ?? inherited;
 
             const printedArgs: string[] = [];
             for (let i = 0; i < expr.args.length; i++) {
                 const arg = expr.args[i];
                 const expectedParamT = paramTypes?.[i];
-                if (expectedParamT !== undefined) {
+                if (web && i === 1) {
+                    // WebApiEndpoint<T> is inferred from the endpoint method group.
+                    if (arg.kind === 'strLit') {
+                        const name = this.classMethodSignatures.get(arg.value)?.csName ?? this.selectBaseContract(arg.value)?.csName ?? csharpIdent(arg.value);
+                        printedArgs.push(`this.${name}`);
+                    } else {
+                        printedArgs.push(this.printExpr(arg));
+                    }
+                } else if (m === 'selectNetworkKeyFromNetworks' && i === 2 && this.inferExprCsType(arg) === 'ccxt.DepositAddresses') {
+                    printedArgs.push(`(${this.printExpr(arg)}).depositAddresses`);
+                } else if (m === 'getListFromObjectValues' && i === 0 && this.inferExprCsType(arg) === 'List<ccxt.TransferEntry>') {
+                    printedArgs.push(this.printExpr(arg));
+                } else if (collection && i === 0) {
+                    printedArgs.push(this.printCollectionInput(arg, collection.input));
+                } else if (expectedParamT !== undefined && expectedParamT !== 'object') {
                     printedArgs.push(this.coerceExpr(arg, expectedParamT));
                 } else {
                     printedArgs.push(this.printCallArgForBase(m, i, arg));
                 }
+            }
+            // SafeValue(Order, ...) doesn't expose status. Use the dictionary overload
+            // for this filter and restore the typed result at the call boundary.
+            if (m === 'filterBy' && collection?.result === 'List<ccxt.Order>' && expr.args[1]?.kind === 'strLit' && expr.args[1].value === 'status') {
+                printedArgs[0] = `ccxt.BaseExchange.FromOrderList(${printedArgs[0]})`;
+                return `ccxt.BaseExchange.ToOrderList(this.filterBy(${printedArgs.join(', ')}))`;
             }
             return `this.${csMethodName}(${printedArgs.join(', ')})`;
         }
@@ -2285,11 +3325,16 @@ export class CSharpPrinter implements IRPrinter {
             if (arg !== undefined) {
                 const argT = this.inferExprCsType(arg);
                 let argCode = this.printExpr(arg);
+                if (recvType === THIS_FIELD_CS_TYPES.liquidations) {
+                    const item = argT === 'ccxt.Liquidation' ? argCode : `new ccxt.Liquidation(${argCode})`;
+                    return `${recvCode}.append(${item})`;
+                }
                 if (isStructCsType(argT)) {
                     const fromHelper = BASE_FROM_HELPERS[argT];
                     argCode = fromHelper ? `${fromHelper}(${argCode})` : `ccxt.BaseExchange.FromTyped(${argCode})`;
                 }
-                const castRecv = recvType.includes('ArrayCache') ? recvCode : `((ccxt.pro.ArrayCache)${recvCode})`;
+                // ArrayCacheByTimestamp and ArrayCache are siblings, not subclasses of one another.
+                const castRecv = recvType.includes('ArrayCache') ? recvCode : `((ccxt.pro.BaseCache)${recvCode})`;
                 return `${castRecv}.append(${argCode})`;
             }
         }
@@ -2308,13 +3353,13 @@ export class CSharpPrinter implements IRPrinter {
         // IOrderBook methods: reset, limit, cache
         if ((m === 'reset' || m === 'limit') && (recvType === 'ccxt.pro.IOrderBook' || recvType === 'object')) {
             const castRecv = recvType === 'ccxt.pro.IOrderBook' ? recvCode : `((ccxt.pro.IOrderBook)${recvCode})`;
-            const args = expr.args.map((a) => this.printExpr(a));
+            const args = expr.args.map((a) => this.printPayload(a));
             return `${castRecv}.${m}(${args.join(', ')})`;
         }
 
         // ArrayCache.getLimit(symbol, limit)
         if (m === 'getLimit' && (recvType.includes('ArrayCache') || recvType === 'object')) {
-            const castRecv = recvType.includes('ArrayCache') ? recvCode : `((ccxt.pro.ArrayCache)${recvCode})`;
+            const castRecv = recvType.includes('ArrayCache') ? recvCode : `((ccxt.pro.BaseCache)${recvCode})`;
             const sym = expr.args[0] ? this.coerceExpr(expr.args[0], 'string') : 'null';
             const lim = expr.args[1] ? this.coerceExpr(expr.args[1], 'Int64?') : 'null';
             return `${castRecv}.getLimit(${sym}, ${lim})`;
@@ -2349,8 +3394,23 @@ export class CSharpPrinter implements IRPrinter {
         return `${recvCode}.${csharpIdent(m)}(${args.join(', ')})`;
     }
 
+    // Generic containers and safe readers expect dictionary/list payloads rather
+    // than boxed value structs. Convert only types with an actual runtime adapter.
+    private printPayload(arg: IRExpr): string {
+        const type = this.inferExprCsType(arg);
+        const helper = BASE_FROM_HELPERS[type];
+        const raw = this.printExpr(arg);
+        return helper ? `${helper}(${raw})` : raw;
+    }
+
     private printCallArgForBase(methodName: string, argIdx: number, arg: IRExpr): string {
         const argType = this.inferExprCsType(arg);
+        if (argIdx === 0 && methodName.startsWith('safe') && argType === 'Dictionary<string, ccxt.Ticker>') {
+            return `ccxt.BaseExchange.FromTickerMap(${this.printExpr(arg)})`;
+        }
+        if (argIdx === 0 && (methodName.startsWith('safe') || methodName === 'orderBook' || methodName === 'countedOrderBook') && BASE_FROM_HELPERS[argType]) {
+            return this.printPayload(arg);
+        }
         // Methods that expect IDictionary<string, object> or dict-compatible values
         if ((methodName === 'extend' || methodName === 'deepExtend' || methodName === 'omit' || methodName === 'keysort' || methodName === 'urlencode' || methodName === 'urlencodeWithArrayRepeat')
             && isStructCsType(argType)) {
@@ -2366,7 +3426,7 @@ export class CSharpPrinter implements IRPrinter {
             if (isStructListCsType(argType) !== null) {
                 const fh = BASE_FROM_HELPERS[argType];
                 const raw = this.printExpr(arg);
-                return fh ? `${fh}(${raw})` : `(${raw}).Select(_x => ccxt.BaseExchange.FromTyped(_x)).ToList()`;
+                return fh ? `${fh}(${raw})` : `(${raw}).Cast<object>().Select(ccxt.BaseExchange.FromTyped).ToList()`;
             }
         }
         // Safe* methods key argument (usually string or IList<object>, keep string/object clean)
@@ -2390,11 +3450,10 @@ export class CSharpPrinter implements IRPrinter {
                 return fh ? `${fh}(${raw})` : `ccxt.BaseExchange.FromTyped(${raw})`;
             }
         }
-        // filterBy* / sortBy / indexBy / groupBy on struct lists: BaseExchange overloads handle IList<object> or generic List<T>
-        if ((methodName === 'filterBySymbolSinceLimit' || methodName === 'filterBySinceLimit' || methodName === 'filterByValueSinceLimit'
-            || methodName === 'filterBySymbolsSinceLimit' || methodName === 'filterBySymbol' || methodName === 'sortBy')
-            && argIdx === 0 && isStructListCsType(argType) !== null) {
-            return this.printExpr(arg);
+        // The list and dictionary overloads agree on the key and indexed slots.
+        if (methodName === 'filterByArray' || methodName === 'filterByArrayTickers' || methodName === 'filterByArrayPositions') {
+            if (argIdx === 1) return this.coerceExpr(arg, 'string', argType);
+            if (argIdx === 3) return this.coerceExpr(arg, 'bool?', argType);
         }
         // parseCurrencies / parseLedger expect IReadOnlyList<object> (List<object> implements it, IList<object> does not)
         if ((methodName === 'parseCurrencies' || methodName === 'parseLedger') && argIdx === 0) {
@@ -2427,26 +3486,22 @@ export class CSharpPrinter implements IRPrinter {
             return this.coerceExpr(arg, 'string');
         }
         // handleMarketTypeAndParams / handleSubTypeAndParams / handleOption* / handleParam*: ensure dict param is IDictionary<string, object>
-        if (methodName === 'fetchPaginatedCallDynamic' && argIdx === 1 && arg.kind === 'propGet' && arg.target.kind === 'thisRef') {
+        if ((methodName === 'fetchPaginatedCallDynamic' || methodName === 'fetchPaginatedCallDeterministic' || methodName === 'fetchPaginatedCallCursor' || methodName === 'fetchPaginatedCallIncremental')
+            && argIdx === 1 && arg.kind === 'propGet' && arg.target.kind === 'thisRef') {
             const clsSig = this.classMethodSignatures.get(arg.prop);
-            const baseContract = BASE_METHOD_CONTRACTS[arg.prop];
+            const baseContract = this.selectBaseContract(arg.prop);
             const csName = clsSig?.csName ?? baseContract?.csName ?? csharpIdent(arg.prop);
             return `this.${csName}`;
-        }
-        // If passing a method ref as an argument to any other method, wrap as Delegate
-        if (arg.kind === 'propGet' && arg.target.kind === 'thisRef' && arg.isMethodRef) {
-            const raw = this.printExpr(arg);
-            return this.wrapMethodGroupAsDelegate(arg.prop, raw);
         }
         return this.printExpr(arg);
     }
 
     private printSuperCall(expr: Extract<IRExpr, { kind: 'superCall' }>): string {
-        const baseContract = BASE_METHOD_CONTRACTS[expr.method];
+        const baseContract = this.selectBaseContract(expr.method);
         const csName = baseContract?.csName ?? csharpIdent(expr.method);
         const args = expr.args.map((a, i) => {
             const pt = baseContract?.params[i]?.type;
-            return pt ? this.coerceExpr(a, pt) : this.printExpr(a);
+            return pt && pt !== 'object' ? this.coerceExpr(a, pt) : this.printExpr(a);
         });
         return `base.${csName}(${args.join(', ')})`;
     }
@@ -2473,11 +3528,13 @@ export class CSharpPrinter implements IRPrinter {
         return `DynamicInvoker.InvokeMethod(${delExpr}, new object[] { ${args.join(', ')} })`;
     }
 
-    private printNewExpr(expr: Extract<IRExpr, { kind: 'newExpr' }>): string {
-        const cls = expr.className;
-        if (cls === 'ArrayCache' || cls === 'ArrayCacheByTimestamp' || cls === 'ArrayCacheBySymbolById' || cls === 'ArrayCacheBySymbolBySide') {
+    private printNewExpr(expr: Extract<IRExpr, { kind: 'newExpr' }>, expectedCsType?: string): string {
+        const cls = this.restImports.get(expr.className) ?? expr.className;
+        if (cls === 'ArrayCache' || cls === 'ArrayCacheByTimestamp' || cls === 'ArrayCacheBySymbolById' || cls === 'ArrayCacheByOutcomeById' || cls === 'ArrayCacheBySymbolBySide') {
             const args = expr.args.map((a) => this.printExpr(a));
-            return `new ccxt.pro.${cls}(${args.join(', ')})`;
+            const cacheType = cls === 'ArrayCache' && expectedCsType === THIS_FIELD_CS_TYPES.liquidations
+                ? expectedCsType : `ccxt.pro.${cls}`;
+            return `new ${cacheType}(${args.join(', ')})`;
         }
         if (cls === 'Precise') {
             const args = expr.args.map((a) => this.printExpr(a));
@@ -2500,7 +3557,103 @@ export class CSharpPrinter implements IRPrinter {
     // Expression C# type inference & coercion helpers
     // -----------------------------------------------------------------------
 
+    // Only claim the static type emitted by the WS bridge or printMethodCall here.
+    // Object-valued lookups and awaited payloads are narrowed at the local instead.
+    private wsExprType(expr: IRExpr): string | undefined {
+        if (!this.isWs && !this.isPrediction) return undefined;
+        if (expr.kind === 'awaitExpr') {
+            // Future.GetAwaiter() returns TaskAwaiter<object>, not Future or a TS Dict.
+            return this.inferExprCsType(expr.expr) === 'ccxt.BaseExchange.Future' ? 'object' : undefined;
+        }
+        if (expr.kind === 'propGet' && expr.prop === 'cache' && this.inferExprCsType(expr.target) === 'ccxt.pro.IOrderBook') {
+            return 'IList<object>';
+        }
+        if (expr.kind !== 'methodCall') return undefined;
+        const m = expr.method;
+        if (expr.receiver.kind !== 'thisRef') {
+            if ((m === 'future' || m === 'reusableFuture' || m === 'getFuture') && this.inferExprCsType(expr.receiver) === 'WebSocketClient') {
+                return 'ccxt.BaseExchange.Future';
+            }
+            if (m === 'getLimit' && this.inferExprCsType(expr.receiver) === 'object') return 'Int64?';
+            return undefined;
+        }
+        if (m === 'watch' || m === 'watchMultiple') return 'Task<object>';
+        if (m === 'getOrderBook' || m === 'safeOrderBook') return 'ccxt.pro.IOrderBook';
+        if (m !== 'safeValue' || expr.args.length < 2) return undefined;
+        const source = expr.args[0];
+        if (source.kind === 'propGet' && source.target.kind === 'thisRef' && source.prop === 'orderbooks') {
+            if (expr.args.length === 2 || (expr.args.length === 3 && this.inferExprCsType(expr.args[2]) === 'ccxt.pro.IOrderBook')) {
+                return 'ccxt.pro.IOrderBook';
+            }
+        }
+        // The typed safeValue<T> overload has no default-value parameter.
+        if (expr.args.length !== 2) return undefined;
+        if (source.kind === 'propGet') {
+            if (source.prop === 'futures' && this.inferExprCsType(source.target) === 'WebSocketClient') return 'ccxt.BaseExchange.Future';
+            if (source.target.kind !== 'thisRef') return undefined;
+            if (source.prop === 'clients') return 'WebSocketClient';
+            if (source.prop === 'positionsByType' || source.prop === 'trades') return 'ccxt.pro.ArrayCache';
+            if (source.prop === 'liquidationsBySymbol') return THIS_FIELD_CS_TYPES.liquidations;
+            const key = expr.args[1];
+            if (source.prop === 'liquidations' && key.kind === 'varRef' && key.name === 'symbol') return THIS_FIELD_CS_TYPES.liquidations;
+        }
+        // The first OHLCV key selects the symbol's dictionary; only the second selects a cache.
+        const rows = source.kind === 'dictGet' ? source.target
+            : source.kind === 'methodCall' && source.receiver.kind === 'thisRef' && source.method === 'safeDict' ? source.args[0] : undefined;
+        if (rows?.kind === 'propGet' && rows.target.kind === 'thisRef' && rows.prop === 'ohlcvs') return 'ccxt.pro.ArrayCacheByTimestamp';
+        return undefined;
+    }
+
+    private wsLocalType(name: string, init: IRExpr): string | undefined {
+        if (!this.isWs && !this.isPrediction) return undefined;
+        if (init.kind === 'dictGet') {
+            const source = init.target;
+            if (source.kind === 'propGet') {
+                if (source.prop === 'futures' && this.inferExprCsType(source.target) === 'WebSocketClient') return 'ccxt.BaseExchange.Future';
+                if (source.target.kind !== 'thisRef') return undefined;
+                if (source.prop === 'orderbooks') return 'ccxt.pro.IOrderBook';
+                if (source.prop === 'trades') return 'ccxt.pro.ArrayCache';
+            }
+            if (source.kind === 'dictGet' && source.target.kind === 'propGet' && source.target.target.kind === 'thisRef' && source.target.prop === 'ohlcvs') {
+                return 'ccxt.pro.ArrayCacheByTimestamp';
+            }
+        }
+        if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef' && init.method === 'safeValue') {
+            const source = init.args[0];
+            // Some venues cache a reusable authentication Future in subscriptions.
+            // Other subscription entries are plain records or boolean sentinels.
+            if (source?.kind === 'propGet' && source.prop === 'subscriptions' && this.inferExprCsType(source.target) === 'WebSocketClient') {
+                const flow = this.localFlow(name);
+                if (flow?.writes.length && flow.writes.every(v => this.wsExprType(v) === 'ccxt.BaseExchange.Future')) return 'ccxt.BaseExchange.Future';
+            }
+            // The negotiation URL table holds spawn() futures, not Task<string>.
+            if (name === 'future' && source?.kind === 'varRef' && source.name === 'urls') return 'ccxt.BaseExchange.Future';
+            if (name === 'liquidations' && source?.kind === 'varRef' && source.name === 'caches') return THIS_FIELD_CS_TYPES.liquidations;
+        }
+        if (init.kind === 'awaitExpr') {
+            const call = init.expr;
+            const result = this.inferExprCsType(call);
+            const future = result === 'ccxt.BaseExchange.Future';
+            const watch = result === 'Task<object>' && call.kind === 'methodCall' && call.receiver.kind === 'thisRef'
+                && (call.method.startsWith('watch') || call.method.startsWith('subscribe'));
+            if (future || watch) {
+                if (name === 'orderbook' || name === 'orderBook') return 'ccxt.pro.IOrderBook';
+                // REST-over-WS calls also use watch(), but resolve plain lists rather than caches.
+                const method = this.currentMethod?.name;
+                if (name === 'ohlcv' && (future || method === 'watchOHLCV')) return 'ccxt.pro.ArrayCacheByTimestamp';
+                if (name === 'orders' && (future || method === 'watchOrders' || method === 'watchOrdersForSymbols')) return 'ccxt.pro.ArrayCache';
+                if (name === 'trades' && (future || method === 'watchTrades' || method === 'watchTradesForSymbols'
+                    || method === 'watchMyTrades' || method === 'watchMyTradesForSymbols')) return 'ccxt.pro.ArrayCache';
+                if (name === 'liquidations' && method === 'watchLiquidations') return THIS_FIELD_CS_TYPES.liquidations;
+            }
+            return future ? 'object' : undefined;
+        }
+        return this.wsExprType(init);
+    }
+
     private inferExprCsType(expr: IRExpr): string {
+        const wsType = this.wsExprType(expr);
+        if (wsType !== undefined) return wsType;
         switch (expr.kind) {
         case 'strLit':
         case 'strConcat':
@@ -2618,15 +3771,22 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'dictGet': {
             const tgtT = this.inferExprCsType(expr.target);
+            if (tgtT === 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>') return 'Dictionary<string, List<ccxt.OHLCV>>';
+            if (tgtT === 'Dictionary<string, List<ccxt.OHLCV>>') return 'List<ccxt.OHLCV>';
             if (tgtT === 'IDictionary<string, IDictionary<string, object>>') return 'IDictionary<string, object>';
+            if (tgtT === 'IDictionary<string, List<object>>') return 'List<object>';
             if (tgtT === 'IDictionary<string, ccxt.pro.IOrderBook>') return 'ccxt.pro.IOrderBook';
             if (tgtT === 'IDictionary<string, ccxt.pro.ArrayCache>') return 'ccxt.pro.ArrayCache';
+            if (tgtT === 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>') return 'ccxt.pro.ArrayCache<ccxt.Liquidation>';
             if (tgtT === 'IDictionary<string, WebSocketClient>') return 'WebSocketClient';
             return 'object';
         }
         case 'arrGet': {
             const tgtT = this.inferExprCsType(expr.target);
             if (tgtT === 'byte[]') return 'int';
+            const index = this.extractConstInt(expr.index);
+            if (index !== null && tgtT.startsWith('(')) return this.parseCsTupleType(tgtT)?.[index] ?? 'object';
+            if (tgtT === THIS_FIELD_CS_TYPES.liquidations) return 'ccxt.Liquidation';
             const elemStruct = isStructListCsType(tgtT);
             if (elemStruct !== null) return elemStruct;
             return 'object';
@@ -2651,6 +3811,39 @@ export class CSharpPrinter implements IRPrinter {
         }
         case 'methodCall': {
             if (expr.receiver.kind === 'thisRef') {
+                if (this.currentMethod?.name === 'safeDeterministicCall' && this.currentMethodReturnCs === 'Task<List<T>>') {
+                    if ((expr.method === 'fetchOHLCV' && expr.args.length === 5 && this.lookupVar('methodTimeframeEndpoint') !== undefined)
+                        || ((expr.method === 'fetchFundingRateHistory' || expr.method === 'fetchTrades') && expr.args.length === 4 && this.lookupVar('methodEndpoint') !== undefined)) {
+                        return 'Task<List<T>>';
+                    }
+                }
+                // Overloaded helpers must be resolved from the argument types,
+                // not the first declaration in Exchange.Generic.cs.
+                const typedRead = this.typedRead(expr);
+                if (typedRead) return typedRead.type;
+                const wrapper = this.wrapperRead(expr);
+                if (wrapper) return wrapper.valType;
+                if (expr.method === 'toArray' && expr.args[0]) {
+                    const list = this.inferExprCsType(expr.args[0]);
+                    if (list === 'List<ccxt.TransferEntry>' || list === 'List<ccxt.LedgerEntry>') return list;
+                }
+                if (expr.method === 'arraySlice' && expr.args.length === 3 && this.inferExprCsType(expr.args[0]) === 'byte[]') return 'byte[]';
+                if (expr.method === 'convertToBigInt') return 'System.Numerics.BigInteger';
+                if (expr.method === 'sort') return 'List<string>';
+                if (expr.method === 'filterOutByArray' && expr.args.length === 3) return 'Dictionary<string, object>';
+                if (expr.method === 'arrayConcat' && expr.args.length === 2) {
+                    const [left, right] = expr.args.map(a => this.inferExprCsType(a));
+                    if (left === right && isStructListCsType(left)) return left;
+                    return 'List<object>';
+                }
+                if (expr.method === 'sum') {
+                    if (expr.args.length === 2) {
+                        const [a, b] = expr.args.map(arg => this.inferExprCsType(arg));
+                        if ([a, b].every(t => t === 'Int64' || t === 'Int64?' || t === 'int')) return 'Int64';
+                        if ((a === 'double' || a === 'Int64' || a === 'int') && this.isNumericCsType(b)) return 'double';
+                    }
+                    return 'object';
+                }
                 if (expr.method === 'parseToInt' && expr.args.length >= 1) {
                     const a0 = this.inferExprCsType(expr.args[0]);
                     if (a0 === 'Int64' || a0 === 'int' || a0 === 'double') {
@@ -2658,53 +3851,45 @@ export class CSharpPrinter implements IRPrinter {
                     }
                     return 'Int64?';
                 }
-                if (expr.method === 'fetchPaginatedCallDynamic' && expr.args.length >= 1 && expr.args[0].kind === 'strLit') {
+                if (expr.method === 'toArray' && expr.args.length >= 1) {
+                    return 'IList<object>';
+                }
+                if (expr.method === 'parseJson') {
+                    return 'object';
+                }
+                if ((expr.method === 'fetchPaginatedCallDynamic' || expr.method === 'fetchPaginatedCallDeterministic' || expr.method === 'fetchPaginatedCallCursor' || expr.method === 'fetchPaginatedCallIncremental')
+                    && expr.args.length >= 1 && expr.args[0].kind === 'strLit') {
                     const targetMethod = expr.args[0].value;
-                    const targetContract = BASE_METHOD_CONTRACTS[targetMethod];
-                    if (targetContract !== undefined) return targetContract.returnType;
                     const targetOwn = this.classMethodSignatures.get(targetMethod);
                     if (targetOwn !== undefined) return targetOwn.returnCs;
+                    const targetContract = this.selectBaseContract(targetMethod);
+                    if (targetContract !== undefined) return targetContract.returnType;
                 }
+                if (expr.method === 'fetchWebEndpoint') return this.webEndpointContract(expr).result;
+                if (expr.method === 'omit' && expr.args.length) {
+                    // omit(object, ...) can pass an IList through unchanged.
+                    const src = this.inferExprCsType(expr.args[0]);
+                    return isDictCsType(src) || (isStructCsType(src) && BASE_FROM_HELPERS[src]) ? 'Dictionary<string, object>' : 'object';
+                }
+                const collection = this.collectionCallContract(expr);
+                if (collection) return collection.result;
                 const ownSig = this.classMethodSignatures.get(expr.method);
                 if (ownSig !== undefined) return ownSig.returnCs;
-                const baseContract = BASE_METHOD_CONTRACTS[expr.method];
+                const baseContract = this.selectBaseContract(expr.method);
                 if (baseContract !== undefined) return baseContract.returnType;
                 const baseRet = BASE_METHOD_CS_RETURN[expr.method];
                 if (baseRet !== undefined) {
                     return expr.calleeSig?.isAsync ? `Task<${baseRet}>` : baseRet;
                 }
+                const loadedBaseRet = this.getBaseReturns().get(expr.method);
+                if (loadedBaseRet !== undefined) {
+                    return loadedBaseRet;
+                }
                 if (expr.isImplicitApi) {
                     return this.implicitApiReturns.get(expr.method) ?? 'Task<object>';
                 }
-                if (expr.method === 'filterByArray' && expr.args.length === 3) return 'Dictionary<string, object>';
-                if (expr.method === 'filterBySymbolSinceLimit' || expr.method === 'filterBySinceLimit' || expr.method === 'filterByValueSinceLimit' || expr.method === 'sortBy' || expr.method === 'filterBy') {
-                    const a0 = expr.args[0] ? this.inferExprCsType(expr.args[0]) : 'object';
-                    if (isStructListCsType(a0) !== null) return a0;
-                    return 'List<object>';
-                }
-                if (expr.method === 'filterBySymbolsSinceLimit' || expr.method === 'filterBySymbol') {
-                    const a0 = expr.args[0] ? this.inferExprCsType(expr.args[0]) : 'object';
-                    if (isStructListCsType(a0) !== null) return a0;
-                    return 'IList<object>';
-                }
-                if (expr.method === 'filterByArrayPositions') {
-                    const a0 = expr.args[0] ? this.inferExprCsType(expr.args[0]) : 'object';
-                    if (isStructListCsType(a0) !== null) return a0;
-                    return 'IList<object>';
-                }
-                if (expr.method === 'sum') {
-                    if (expr.args.length === 2) {
-                        const a0 = this.inferExprCsType(expr.args[0]);
-                        const a1 = this.inferExprCsType(expr.args[1]);
-                        if ((a0 === 'Int64' || a0 === 'Int64?' || a0 === 'int') && (a1 === 'Int64' || a1 === 'Int64?' || a1 === 'int')) {
-                            return 'Int64';
-                        }
-                        if (a0 === 'double' && (a1 === 'double' || a1 === 'double?' || a1 === 'Int64' || a1 === 'int')) {
-                            return 'double';
-                        }
-                    }
-                    return 'object';
-                }
+
+
             }
             const recvT = this.inferExprCsType(expr.receiver);
             if (expr.method === 'limit' && recvT === 'ccxt.pro.IOrderBook') return 'ccxt.pro.IOrderBook';
@@ -2714,22 +3899,24 @@ export class CSharpPrinter implements IRPrinter {
             return this.irType(expr.type, { nullableValue: true });
         }
         case 'superCall': {
-            const baseContract = BASE_METHOD_CONTRACTS[expr.method];
+            const baseContract = this.selectBaseContract(expr.method);
             if (baseContract !== undefined) return baseContract.returnType;
-            return BASE_METHOD_CS_RETURN[expr.method] ?? this.irType(expr.type, { nullableValue: true });
+            return BASE_METHOD_CS_RETURN[expr.method] ?? this.getBaseReturns().get(expr.method) ?? this.irType(expr.type, { nullableValue: true });
         }
         case 'staticCall': {
-            if (expr.className === 'Precise') return 'string';
+            if (expr.className === 'Precise') {
+                return /^(?:stringEq|stringEquals|stringGt|stringGe|stringLt|stringLe)$/.test(expr.method) ? 'bool' : 'string';
+            }
             return this.irType(expr.type, { nullableValue: true });
         }
         case 'funcCall':
             return this.irType(expr.type, { nullableValue: true });
         case 'newExpr': {
-            const cls = expr.className;
-            if (cls === 'ArrayCache' || cls === 'ArrayCacheByTimestamp' || cls === 'ArrayCacheBySymbolById' || cls === 'ArrayCacheBySymbolBySide') {
+            const cls = this.restImports.get(expr.className) ?? expr.className;
+            if (cls === 'ArrayCache' || cls === 'ArrayCacheByTimestamp' || cls === 'ArrayCacheBySymbolById' || cls === 'ArrayCacheByOutcomeById' || cls === 'ArrayCacheBySymbolBySide') {
                 return `ccxt.pro.${cls}`;
             }
-            if (cls === 'Precise') return 'Precise';
+            if (cls === 'Precise' || this.restImports.has(expr.className)) return cls;
             if (CCXT_ERROR_CLASSES.has(cls)) return cls;
             return 'object';
         }
@@ -2765,6 +3952,7 @@ export class CSharpPrinter implements IRPrinter {
             if (expr.targetType.kind === 'dict' && isDictCsType(srcT)) {
                 return srcT;
             }
+            if (expr.targetType.kind === 'dict' && srcT.startsWith('Dictionary<string, ccxt.')) return srcT;
             return this.irType(expr.targetType, { nullableValue: true });
         }
         case 'paren':
@@ -2776,8 +3964,195 @@ export class CSharpPrinter implements IRPrinter {
         }
     }
 
+    // Collect evidence once, and only for methods containing an erased local.
+    // Do not mix sibling block declarations that happen to have the same name.
+    private localFlow(name: string): LocalFlow | undefined {
+        if (!this.localUses) {
+            const locals = new Map<string, LocalFlow>();
+            const get = (n: string): LocalFlow => {
+                let flow = locals.get(n);
+                if (!flow) {
+                    flow = { reads: [], writes: [], slots: [], declarations: 0 };
+                    locals.set(n, flow);
+                }
+                return flow;
+            };
+            const visit = (value: unknown, parent?: IRExpr | IRStmt): void => {
+                if (!value || typeof value !== 'object') return;
+                if (Array.isArray(value)) {
+                    for (const item of value) visit(item, parent);
+                    return;
+                }
+                const node = value as IRExpr | IRStmt;
+                if (node.kind === 'varDecl') get(node.name).declarations++;
+                if (node.kind === 'arrayDestructure') {
+                    node.targets.forEach((slot, index) => {
+                        if (slot) get(slot.name).slots.push({ expr: node.init, index });
+                    });
+                }
+                if (node.kind === 'varRef' && parent) {
+                    const flow = get(node.name);
+                    if (parent.kind === 'assign' && parent.target === node) flow.writes.push(parent.value);
+                    else flow.reads.push({ ref: node, parent });
+                    return;
+                }
+                for (const [k, child] of Object.entries(value)) {
+                    if (k === 'span' || k === 'comments' || k === 'calleeSig' || k.endsWith('Type') || k === 'type') continue;
+                    visit(child, node);
+                }
+            };
+            visit(this.currentMethod?.body);
+            this.localUses = locals;
+        }
+        const flow = this.localUses.get(name);
+        return flow && flow.declarations <= 1 ? flow : undefined;
+    }
+
+    private slotType(expr: IRExpr, index: number, name: string): string | undefined {
+        const tuple = this.parseCsTupleType(this.inferExprCsType(expr));
+        if (tuple) return tuple[index];
+        // Every OHLCV-for-symbols subscription resolves a [symbol, timeframe, cache] row.
+        if (this.currentMethod?.name === 'watchOHLCVForSymbols' && this.isWs) {
+            if (index < 2 && /(?:symbol|timeframe)$/i.test(name)) return 'string';
+            if (index === 2 && /^(?:stored|candles|stockCandles)$/.test(name)) return 'ccxt.pro.ArrayCacheByTimestamp';
+        }
+        const call = expr.kind === 'awaitExpr' ? expr.expr : expr;
+        if (call.kind !== 'methodCall') return undefined;
+        if (call.method.startsWith('handle') && call.method.endsWith('AndParams') && name.startsWith('params') && index > 0) {
+            return 'IDictionary<string, object>';
+        }
+        if (this.className === 'lighter' && (call.method.startsWith('lighterSign') || call.method.startsWith('signAnd'))) {
+            if (index === 0 && name === 'txType') return 'byte';
+            if (index === 1 && name === 'txInfo') return 'string';
+        }
+        return undefined;
+    }
+
+    private seedType(name: string, declared: string): string {
+        const flow = this.localFlow(name);
+        if (!flow) return declared;
+        const types = flow.writes.filter(v => v.kind !== 'nullLit').map(v => this.wsLocalType(name, v) ?? this.inferExprCsType(v));
+        for (const { expr, index } of flow.slots) types.push(this.slotType(expr, index, name) ?? 'object');
+        // A parsed REST snapshot is not the mutable book stored in this.orderbooks.
+        if (declared === 'ccxt.pro.IOrderBook' && types.includes('ccxt.OrderBook')) return 'Dictionary<string, object>';
+        if (types.length && types.every(t => t === 'byte')) return 'byte?';
+        if (types.length && types.every(t => t === 'string') && flow.slots.length) return 'string';
+        if (declared !== 'object') return declared;
+        if (name.startsWith('params') && flow.slots.length && flow.slots.every(s => s.index > 0)
+            && types.every(t => t === 'object' || isDictCsType(t))) return 'IDictionary<string, object>';
+        const joined = types.reduce((a, b) => this.commonTernaryType(a, b), 'null');
+        if (joined !== 'null' && joined !== 'object') {
+            if (isStructCsType(joined)) return BASE_FROM_HELPERS[joined] ? 'IDictionary<string, object>' : declared;
+            return joined;
+        }
+        if (types.length && !types.every(t => t === 'object')) return declared;
+        return this.useType(name, flow) ?? declared;
+    }
+
+    // A TS any may be a genuine union. Preserve the box on conflicting evidence,
+    // especially for polymorphic endpoints tested with Array.isArray.
+    private useType(name: string, flow: LocalFlow): string | undefined {
+        const hints = new Set<string>();
+        const dict = 'IDictionary<string, object>';
+        const list = 'IList<object>';
+        for (const { ref, parent: p } of flow.reads) {
+            if (p.kind === 'typeCheck' && p.check !== 'isNull') return undefined;
+            // A safe reader tolerates boolean acknowledgements as well as payloads.
+            if (p.kind === 'compare' && (p.left.kind === 'boolLit' || p.right.kind === 'boolLit')) return undefined;
+            if (p.kind === 'dynamicCall' && p.callee === ref) hints.add('Delegate');
+            if (p.kind === 'cast' && p.expr === ref) {
+                const t = this.irType(p.targetType, { nullableValue: true, asParam: true });
+                if (t === dict || t === list || t === 'string' || t.startsWith('ccxt.pro.')) hints.add(t);
+            }
+            if ('target' in p && p.target === ref) {
+                if (p.kind.startsWith('arr')) hints.add(list);
+                if (p.kind.startsWith('dict')) hints.add(dict);
+                if (p.kind.startsWith('str')) hints.add('string');
+            }
+            if (p.kind === 'methodCall') {
+                if (p.receiver === ref && (p.method === 'store' || p.method === 'storeArray')) hints.add('ccxt.pro.IOrderBookSide');
+                if (p.receiver === ref && p.method === 'getLimit') hints.add('ccxt.pro.BaseCache');
+                if (p.args[0] !== ref || p.receiver.kind !== 'thisRef') continue;
+                if (/^safe(?:String|Integer|Number|Bool|Dict|List|Value|Timestamp|Float)/.test(p.method)) {
+                    if (p.args[1]?.kind === 'strLit') hints.add(dict);
+                    if (p.args[1]?.kind === 'intLit') hints.add(list);
+                }
+                if (['watch', 'watchMultiple', 'unWatch', 'client', 'clientForUrl'].includes(p.method)) hints.add('string');
+                if (['filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterBySymbolsSinceLimit', 'filterByValueSinceLimit'].includes(p.method)) hints.add(list);
+            }
+        }
+        if (hints.has('ccxt.pro.BaseCache')) hints.delete(list);
+        if (hints.size === 1) return hints.values().next().value;
+        if (hints.size === 0 && (this.isWs || this.isPrediction) && name === 'url') return 'string';
+        return undefined;
+    }
+
+    private erasedLocalType(name: string, init: IRExpr): string | undefined {
+        const flow = this.localFlow(name);
+        if (!flow) return undefined;
+        if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef') {
+            if (init.method === 'handleOption' && init.args[2]) {
+                const fallback = this.inferExprCsType(init.args[2]);
+                if (init.args[2].kind === 'arrayLit') return 'IList<object>';
+                if (fallback === 'bool' || fallback === 'string') return fallback;
+                if (fallback === 'int' || fallback === 'Int64') return 'Int64?';
+            }
+            if (init.method === 'filterByArray' && init.args[3]?.kind === 'boolLit') {
+                return init.args[3].value ? 'IDictionary<string, object>' : 'IList<object>';
+            }
+            if (init.method === 'sum' && init.args.every(arg => this.isNumericCsType(this.inferExprCsType(arg)))) return 'double';
+        }
+        if (init.kind === 'awaitExpr' && init.expr.kind === 'methodCall') {
+            const call = init.expr;
+            const method = this.currentMethod?.name ?? '';
+            if (this.isPrediction && call.method === 'ethRpc' && ['ensureErc20Allowance', 'fetchBalance', 'fetchErc20Name', 'approve'].includes(method)) return 'string';
+            if (this.isWs && call.method === 'watchRequest' && ['fetchWithdrawalsWs', 'fetchDepositsWs'].includes(method)) return 'IList<object>';
+            if (this.isWs && call.method === 'requestPrivate' && this.className === 'gate' && name === 'rawOrder') return 'IDictionary<string, object>';
+            if (this.isWs && call.method === 'requestWs' && this.className === 'coinbaseinternational') {
+                if (method === 'fetchOpenOrdersWs') return 'IList<object>';
+                if (method === 'cancelOrderWs' || method === 'fetchOrderWs') return 'IDictionary<string, object>';
+            }
+            if (this.isWs && call.method === 'watch' && this.className === 'cex' && method.endsWith('OrderWs')) return 'IList<object>';
+            // publicPostInfo multiplexes unrelated endpoint shapes via the request's
+            // type field. Only narrow callers which fix the operation unconditionally.
+            if (this.className === 'hyperliquid' && call.method === 'publicPostInfo') {
+                if (['fetchLeverage', 'fetchTicker', 'fetchTickers', 'fetchOrder'].includes(method)) return 'IDictionary<string, object>';
+                if (['fetchHip3Markets', 'fetchFundingRates', 'fetchOHLCV', 'fetchTrades', 'fetchFundingRateHistory',
+                    'fetchOpenOrders', 'fetchOrders', 'fetchMyTrades', 'fetchMyLiquidations', 'fetchLedger', 'fetchDeposits',
+                    'fetchWithdrawals', 'fetchFundingHistory', 'fetchApprovedBuilders', 'fetchStakingDelegations',
+                    'fetchStakingHistory', 'fetchStakingRewards', 'fetchAccounts', 'fetchCrossBorrowRates'].includes(method)) return 'IList<object>';
+            }
+            if (this.isWs && call.receiver.kind === 'thisRef' && /^(?:watch|subscribe)/.test(call.method)) {
+                // watchPositions handlers resolve lists or ArrayCache (also IList<object>).
+                // Symbol-specific channels can instead resolve a single position.
+                if (method === 'watchPositions' && (name === 'positions' || name === 'newPositions')) {
+                    if (this.className === 'blofin' || this.className === 'hashkey') return 'IDictionary<string, object>';
+                    if (!['aster', 'modetrade', 'woo', 'woofipro'].includes(this.className)) return 'IList<object>';
+                }
+                if (call.method === 'watchPublic' && ['modetrade', 'woo', 'woofipro'].includes(this.className)
+                    && (method === 'watchTickers' || method === 'watchBidsAsks')) return 'IList<object>';
+                if (call.method === 'watchMultiTickerHelper' || (this.className === 'lighter' && name === 'rawMessage')) return 'IDictionary<string, object>';
+                if ((name === 'ticker' || name === 'tickers' || name === 'newTickers') && ['watchTickers', 'watchBidsAsks', 'ibkrWatchMarketData', 'watchUtaTickers', 'watchMarkPrices', 'fetchTickerWs'].includes(method)) return 'IDictionary<string, object>';
+            }
+            if (this.className === 'lighter' && call.method === 'loadAccount') return 'LighterSigner.Signer';
+            if (call.method === 'future' && name === 'snapshot' && this.currentMethod?.name === 'watchPositions') return 'ccxt.pro.ArrayCache';
+        }
+        if (this.isWs && name === 'url' && (init.kind === 'dictGet' || init.kind === 'ternary')) return 'string';
+        if (flow.writes.length && !flow.writes.every(v => this.inferExprCsType(v) === 'object')) return undefined;
+        if (flow.reads.length && !flow.writes.length && !flow.slots.length && flow.reads.every(({ parent }) =>
+            (parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
+            || (parent.kind === 'typeCheck' && parent.check === 'isNull'))) {
+            for (const { ref } of flow.reads) this.presenceReads.add(ref);
+            return 'presence';
+        }
+        return this.useType(name, flow);
+    }
+
     private chooseLocalVarType(varType: IRType, initCsType: string, isConst: boolean, rawTypeName?: string): string {
         // If initializer is a known concrete C# type (struct, List<struct>, WS cache, Precise, ConcurrentDictionary, byte[], tuple), preserve it
+        if (this.parseCsTupleType(initCsType) || initCsType.startsWith('Dictionary<string, ccxt.') || initCsType === 'ccxt.BaseExchange.Future'
+            || initCsType === 'List<string>' || initCsType === 'byte[]' || initCsType === 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>'
+            || initCsType === 'Dictionary<string, List<ccxt.OHLCV>>') return initCsType;
         if (initCsType === 'Precise' || initCsType === 'WebSocketClient' || initCsType.startsWith('ccxt.pro.') || initCsType === 'byte[]' || initCsType === 'Delegate') {
             return initCsType;
         }
@@ -2787,7 +4162,12 @@ export class CSharpPrinter implements IRPrinter {
         if (isStructCsType(initCsType) || isStructListCsType(initCsType) !== null) {
             return initCsType;
         }
-        if (initCsType === 'IDictionary<string, IDictionary<string, object>>' || initCsType === 'IDictionary<string, ccxt.pro.IOrderBook>' || initCsType === 'IDictionary<string, ccxt.pro.ArrayCache>' || initCsType === 'IDictionary<string, WebSocketClient>') {
+        if (initCsType === 'IDictionary<string, IDictionary<string, object>>'
+            || initCsType === 'IDictionary<string, List<object>>'
+            || initCsType === 'IDictionary<string, ccxt.pro.IOrderBook>'
+            || initCsType === 'IDictionary<string, ccxt.pro.ArrayCache>'
+            || initCsType === 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>'
+            || initCsType === 'IDictionary<string, WebSocketClient>') {
             return initCsType;
         }
         // Mutable `let` variables that may be assigned null or other numeric types: use nullable value type
@@ -2859,8 +4239,22 @@ export class CSharpPrinter implements IRPrinter {
             }
             return 'null';
         }
-        // Handle arrayLit when target is a typed struct list (e.g. `return [ this.safeOrder({...}) ]`)
+        // Both arms are already coerced to the contextual type by printExpr.
+        // Coercing the result again would apply ?? to non-nullable numerics.
+        if (expr.kind === 'ternary' && targetCsType !== 'object') return this.printExpr(expr, targetCsType);
+        if (expr.kind === 'paren') return `(${this.coerceExpr(expr.expr, targetCsType)})`;
+        if (expr.kind === 'cast' && expr.targetType.kind === 'array' && targetCsType === 'List<object>' && this.inferExprCsType(expr.expr) === 'List<object>') return this.printExpr(expr.expr);
+        if (expr.kind === 'newExpr' && expr.className === 'ArrayCache' && targetCsType === THIS_FIELD_CS_TYPES.liquidations) {
+            return this.printNewExpr(expr, targetCsType);
+        }
         if (expr.kind === 'arrayLit') {
+            if (targetCsType === 'IList<Int64>' || targetCsType === 'List<Int64>') {
+                return `new List<Int64>() { ${expr.elements.map(el => this.coerceExpr(el.expr, 'Int64')).join(', ')} }`;
+            }
+            const tuple = this.parseCsTupleType(targetCsType);
+            if (tuple && tuple.length === expr.elements.length) {
+                return `(${expr.elements.map((el, i) => this.coerceExpr(el.expr, tuple[i])).join(', ')})`;
+            }
             const structElem = isStructListCsType(targetCsType);
             if (structElem !== null) {
                 if (expr.elements.length === 0) {
@@ -2869,10 +4263,13 @@ export class CSharpPrinter implements IRPrinter {
                 const items = expr.elements.map((el) => this.coerceExpr(el.expr, structElem));
                 return `new List<${structElem}>() { ${items.join(', ')} }`;
             }
+            if (expr.elements.length === 0 && targetCsType.startsWith('List<') && targetCsType.endsWith('>')) {
+                return `new ${targetCsType}()`;
+            }
         }
-        // Handle method group ref when target is Delegate
+        // Handle method group ref when target is Delegate or object
         if (expr.kind === 'propGet' && expr.target.kind === 'thisRef' && expr.isMethodRef && (targetCsType === 'Delegate' || targetCsType === 'object')) {
-            return this.wrapMethodGroupAsDelegate(expr.prop, this.printExpr(expr));
+            return this.printExpr(expr);
         }
         const raw = this.printExpr(expr, targetCsType);
         return this.coerceRaw(raw, srcType, targetCsType);
@@ -2894,16 +4291,30 @@ export class CSharpPrinter implements IRPrinter {
         if (BASE_TO_HELPERS[tgt] !== undefined) {
             return `${BASE_TO_HELPERS[tgt]}(${raw})`;
         }
+        if (tgt === 'List<ccxt.Liquidation>' && srcType === THIS_FIELD_CS_TYPES.liquidations) return raw;
         if (isStructCsType(tgt)) {
-            if (isDictCsType(srcType)) {
+            const wrapper = WRAPPER_STRUCT_DICT_FIELD[tgt];
+            if (wrapper && srcType === `Dictionary<string, ${wrapper.valType}>`) {
+                return `new ${tgt} { ${wrapper.field} = ${raw} }`;
+            }
+            // limit() on a dynamic receiver also emits an IOrderBook call.
+            // Snapshot the live book once before constructing the value type.
+            if ((tgt === 'ccxt.OrderBook' || tgt === 'ccxt.PredictionOrderBook')
+                && (srcType === 'ccxt.pro.IOrderBook' || raw.endsWith('.limit()'))) {
+                const book = raw.startsWith('await ') ? `(${raw})` : raw;
+                return `new ${tgt}(${book}.Copy())`;
+            }
+            // An erased `as any` on a fee literal still leaves a concrete dictionary.
+            if (isDictCsType(srcType) || (tgt === 'ccxt.PredictionTradingFee' && raw.startsWith('new Dictionary<string, object>'))) {
                 return `new ${tgt}(${raw})`;
             }
-            return `(((${raw}) is ${tgt} _st) ? _st : new ${tgt}(${raw}))`;
+            const tmpS = this.nextTemp('_st');
+            const payload = this.nextTemp('_payload');
+            return `((${raw}) is object ${payload} ? (${payload} is ${tgt} ${tmpS} ? ${tmpS} : new ${tgt}(${payload})) : default(${tgt}))`;
         }
         const targetStructElem = isStructListCsType(tgt);
         if (targetStructElem !== null) {
-            const listExpr = isListCsType(srcType) ? raw : `((IList<object>)${raw})`;
-            return `(${listExpr}).Select(_item => _item is ${targetStructElem} _typed ? _typed : new ${targetStructElem}(_item)).ToList()`;
+            throw new Error(`C# ${this.className}.${this.currentMethod?.name}: ${srcType} -> ${tgt} requires statement-level list conversion`);
         }
 
         // Struct or List<Struct> -> Dict or List<object>
@@ -2923,41 +4334,61 @@ export class CSharpPrinter implements IRPrinter {
 
         // ConcurrentDictionary<string, object>
         if (tgt === 'System.Collections.Concurrent.ConcurrentDictionary<string, object>') {
-            return `(((object)(${raw})) switch { null => null, System.Collections.Concurrent.ConcurrentDictionary<string, object> _cd => _cd, IDictionary<string, object> _id => new System.Collections.Concurrent.ConcurrentDictionary<string, object>(_id), var _o => new System.Collections.Concurrent.ConcurrentDictionary<string, object>((IDictionary<string, object>)_o) })`;
+            const tmpO = this.nextTemp('_cdo');
+            const tmpC = this.nextTemp('_cdc');
+            const tmpD = this.nextTemp('_cdd');
+            if (isDictCsType(srcType)) {
+                return `((${raw}) is IDictionary<string, object> ${tmpD} ? (${tmpD} is System.Collections.Concurrent.ConcurrentDictionary<string, object> ${tmpC} ? ${tmpC} : new System.Collections.Concurrent.ConcurrentDictionary<string, object>(${tmpD})) : null)`;
+            }
+            return `((${raw}) is object ${tmpO} ? (${tmpO} is System.Collections.Concurrent.ConcurrentDictionary<string, object> ${tmpC} ? ${tmpC} : new System.Collections.Concurrent.ConcurrentDictionary<string, object>((IDictionary<string, object>)${tmpO})) : null)`;
         }
 
+        if (tgt === 'IReadOnlyList<object>' && isDictCsType(srcType)) return `new List<object>((${raw}).Values)`;
+        if ((tgt === 'List<object>' || tgt === 'IList<object>') && (srcType === 'List<Dictionary<string, object>>' || srcType === 'List<string>')) return `new List<object>(${raw})`;
+        if (tgt === 'IList<ccxt.ADL>' && isListCsType(srcType)) return this.coerceRaw(raw, srcType, 'List<ccxt.ADL>');
         // Dictionary / IDictionary compatibility
         if (tgt === 'IDictionary<string, object>' && isDictCsType(srcType)) {
             return raw;
         }
         if (tgt === 'Dictionary<string, object>' && srcType === 'IDictionary<string, object>') {
-            return `(((object)(${raw})) switch { Dictionary<string, object> _d => _d, IDictionary<string, object> _id => new Dictionary<string, object>(_id), _ => null })`;
+            const tmpI = this.nextTemp('_id');
+            const tmpD = this.nextTemp('_d');
+            return `((${raw}) is IDictionary<string, object> ${tmpI} ? (${tmpI} is Dictionary<string, object> ${tmpD} ? ${tmpD} : new Dictionary<string, object>(${tmpI})) : null)`;
         }
         if (tgt === 'Dictionary<string, object>' && srcType === 'System.Collections.Concurrent.ConcurrentDictionary<string, object>') {
-            return `((${raw}) switch { null => null, var _cd => new Dictionary<string, object>(_cd) })`;
+            const tmpC = this.nextTemp('_cd');
+            return `((${raw}) is System.Collections.Concurrent.ConcurrentDictionary<string, object> ${tmpC} ? new Dictionary<string, object>(${tmpC}) : null)`;
         }
         if (isDictCsType(tgt)) {
             if (tgt === 'Dictionary<string, object>') {
-                return `(((object)(${raw})) switch { null => null, Dictionary<string, object> _d => _d, IDictionary<string, object> _id => new Dictionary<string, object>(_id), var _o => (Dictionary<string, object>)_o })`;
+                const tmpO = this.nextTemp('_do');
+                const tmpD = this.nextTemp('_d');
+                const tmpI = this.nextTemp('_id');
+                return `((${raw}) is object ${tmpO} ? (${tmpO} is Dictionary<string, object> ${tmpD} ? ${tmpD} : (${tmpO} is IDictionary<string, object> ${tmpI} ? new Dictionary<string, object>(${tmpI}) : (Dictionary<string, object>)${tmpO})) : null)`;
             }
             return `((IDictionary<string, object>)${raw})`;
         }
 
         // List / IList compatibility
-        if (tgt === 'IList<object>' && (srcType === 'List<object>' || srcType === 'IList<object>')) {
+        if (tgt === 'IList<object>' && (srcType === 'List<object>' || srcType === 'IList<object>' || srcType.includes('ArrayCache'))) {
             return raw;
         }
-        if (tgt === 'List<object>' && srcType === 'IList<object>') {
-            return `(((object)(${raw})) switch { List<object> _l => _l, IList<object> _il => new List<object>(_il), _ => null })`;
+        if (tgt === 'List<object>' && (srcType === 'IList<object>' || srcType.includes('ArrayCache'))) {
+            const tmpI = this.nextTemp('_il');
+            const tmpL = this.nextTemp('_l');
+            return `((${raw}) is IList<object> ${tmpI} ? (${tmpI} is List<object> ${tmpL} ? ${tmpL} : new List<object>(${tmpI})) : null)`;
         }
         if (tgt === 'IList<object>' || tgt === 'List<object>') {
             if (tgt === 'List<object>') {
-                return `(((object)(${raw})) switch { null => null, List<object> _l => _l, IList<object> _il => new List<object>(_il), var _o => (List<object>)_o })`;
+                const tmpO = this.nextTemp('_lo');
+                const tmpL = this.nextTemp('_l');
+                const tmpI = this.nextTemp('_il');
+                return `((${raw}) is object ${tmpO} ? (${tmpO} is List<object> ${tmpL} ? ${tmpL} : (${tmpO} is IList<object> ${tmpI} ? new List<object>(${tmpI}) : (List<object>)${tmpO})) : null)`;
             }
             return `((${tgt})${raw})`;
         }
 
-        // Numeric & bool coercions (single-evaluation switch expressions)
+        // Numeric & bool coercions
         if (tgt === 'int') {
             if (srcType === 'Int64' || srcType === 'double') return `((int)${raw})`;
             if (srcType === 'Int64?') return `((int)(${raw} ?? 0L))`;
@@ -2994,7 +4425,17 @@ export class CSharpPrinter implements IRPrinter {
         }
         if (tgt === 'bool?') {
             if (srcType === 'bool') return raw;
-            return `(((object)(${raw})) switch { null => (bool?)null, var _v => Convert.ToBoolean(_v) })`;
+            if (isValueCsType(srcType)) return `(bool?)Convert.ToBoolean(${raw})`;
+            if (srcType === 'Int64?') {
+                const tmp = this.nextTemp('_bi');
+                return `((${raw}) is Int64 ${tmp} ? (bool?)(${tmp} != 0L) : (bool?)null)`;
+            }
+            if (srcType === 'double?') {
+                const tmp = this.nextTemp('_bd');
+                return `((${raw}) is double ${tmp} ? (bool?)(${tmp} != 0.0 && !Double.IsNaN(${tmp})) : (bool?)null)`;
+            }
+            const tmpB = this.nextTemp('_bv');
+            return `((${raw}) is object ${tmpB} ? (bool?)Convert.ToBoolean(${tmpB}) : (bool?)null)`;
         }
         if (tgt === 'string') {
             if (srcType === 'string') return raw;
@@ -3012,7 +4453,7 @@ export class CSharpPrinter implements IRPrinter {
     private printDictTarget(expr: IRExpr): string {
         const t = this.inferExprCsType(expr);
         const code = this.printExpr(expr);
-        if (isDictCsType(t) || t === 'IDictionary<string, IDictionary<string, object>>' || t === 'IDictionary<string, ccxt.pro.IOrderBook>' || t === 'IDictionary<string, ccxt.pro.ArrayCache>' || t === 'IDictionary<string, WebSocketClient>' || t === 'ccxt.pro.IOrderBook') {
+        if (isDictCsType(t) || t.startsWith('IDictionary<') || t === 'ccxt.pro.IOrderBook') {
             return code;
         }
         return `((IDictionary<string, object>)${code})`;
@@ -3021,7 +4462,7 @@ export class CSharpPrinter implements IRPrinter {
     private printListTarget(expr: IRExpr): string {
         const t = this.inferExprCsType(expr);
         const code = this.printExpr(expr);
-        if (isListCsType(t)) {
+        if (isListCsType(t) || t === 'List<Task<object>>' || t.includes('ArrayCache')) {
             return code;
         }
         return `((IList<object>)${code})`;
@@ -3030,8 +4471,10 @@ export class CSharpPrinter implements IRPrinter {
     private inferDictValueCsType(expr: IRExpr): string {
         const t = this.inferExprCsType(expr);
         if (t === 'IDictionary<string, IDictionary<string, object>>') return 'IDictionary<string, object>';
+        if (t === 'IDictionary<string, List<object>>') return 'List<object>';
         if (t === 'IDictionary<string, ccxt.pro.IOrderBook>') return 'ccxt.pro.IOrderBook';
         if (t === 'IDictionary<string, ccxt.pro.ArrayCache>') return 'ccxt.pro.ArrayCache';
+        if (t === 'IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>') return 'ccxt.pro.ArrayCache<ccxt.Liquidation>';
         if (t === 'IDictionary<string, WebSocketClient>') return 'WebSocketClient';
         return 'object';
     }
