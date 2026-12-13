@@ -340,7 +340,8 @@ export default class kalshi extends Exchange {
             let rawMarket: NullableDict = undefined;
             try {
                 const response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
-                rawMarket = this.safeDict (response, 'market', response);
+                const nested = this.safeDict (response, 'market');
+                rawMarket = (nested !== undefined) ? nested : response;
             } catch (e) {
                 // An unknown ticker is a miss; let network failures propagate.
                 if (!(e instanceof BadSymbol)) {

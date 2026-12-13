@@ -2844,7 +2844,8 @@ export default class polymarket extends Exchange {
                 result.push (parsedItem);
             }
         } else {
-            result.push (this.parsePredictionOrder (this.safeDict (response, 0, {})));
+            const single = this.extend ({}, this.safeDict (response, 0, {}));
+            result.push (this.parsePredictionOrder (single));
         }
         return result;
     }
@@ -3303,17 +3304,12 @@ export default class polymarket extends Exchange {
                 // search results may omit the nested markets, fall back to the detail endpoint
                 const eventId = this.safeString (rawEvent, 'id');
                 const rawEventSlug = this.safeString (rawEvent, 'slug');
-                let details: NullableDict = undefined;
-                if (eventId !== undefined) {
-                    const byId = await this.gammaPublicGetEventsId ({ 'id': eventId });
-                    details = this.safeDict (byId, 'event', byId);
-                } else if (rawEventSlug !== undefined) {
-                    const bySlug = await this.gammaPublicGetEventsSlugSlug ({ 'slug': rawEventSlug });
-                    details = this.safeDict (bySlug, 'event', bySlug);
-                }
-                if (details !== undefined) {
-                    eventForParsing = details;
-                    ccxtMarkets = this.parseEventToMarkets (eventForParsing);
+                if ((eventId !== undefined) || (rawEventSlug !== undefined)) {
+                    const details: NullableDict = (eventId !== undefined) ? await this.gammaPublicGetEventsId ({ 'id': eventId }) : await this.gammaPublicGetEventsSlugSlug ({ 'slug': rawEventSlug });
+                    if (details !== undefined) {
+                        eventForParsing = this.safeDict (details, 'event', details);
+                        ccxtMarkets = this.parseEventToMarkets (eventForParsing);
+                    }
                 }
             }
             for (let mi = 0; mi < ccxtMarkets.length; mi++) {
@@ -3356,14 +3352,9 @@ export default class polymarket extends Exchange {
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
-        let eventForParsing: NullableDict = undefined;
-        if (id.indexOf ('-') >= 0) {
-            const bySlug = await this.gammaPublicGetEventsSlugSlug (this.extend ({ 'slug': id }, params));
-            eventForParsing = this.safeDict (bySlug, 'event', bySlug);
-        } else {
-            const byId = await this.gammaPublicGetEventsId (this.extend ({ 'id': id }, params));
-            eventForParsing = this.safeDict (byId, 'event', byId);
-        }
+        const isSlug = (id.indexOf ('-') >= 0);
+        const response: Dict = isSlug ? await this.gammaPublicGetEventsSlugSlug (this.extend ({ 'slug': id }, params)) : await this.gammaPublicGetEventsId (this.extend ({ 'id': id }, params));
+        let eventForParsing = this.safeDict (response, 'event', response);
         if (eventForParsing === undefined) {
             eventForParsing = {};
         }

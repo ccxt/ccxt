@@ -524,9 +524,9 @@ export default class sxbet extends Exchange {
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
-        const markets: Dict[] = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': id }, params), undefined);
+        const page: Dict[] = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': id }, params), undefined);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        const rawMarkets: Dict[] = this.filterRawMarketsByFixture (markets, id);
+        const rawMarkets: Dict[] = this.filterRawMarketsByFixture (this.arrayConcat ([], page), id);
         const rawMarketsLength = rawMarkets.length;
         if (rawMarketsLength === 0) {
             throw new BadSymbol (this.id + ' fetchEvent() could not find an active fixture ' + id);
