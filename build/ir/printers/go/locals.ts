@@ -1,0 +1,690 @@
+import type { IRExpr, IRMethod, IRStmt, IRType } from '../../types.js';
+
+type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
+type Slot = NonNullable<Extract<IRStmt, { kind: 'arrayDestructure' }>['targets'][number]>;
+type Call = Extract<IRExpr, { kind: 'methodCall' }>;
+type Ref = Extract<IRExpr, { kind: 'varRef' }>;
+type Use = { ref: Ref; parent: IRStmt | IRExpr };
+type Write = { expr: IRExpr; slot?: number };
+interface Binding {
+    init?: IRExpr;
+    reads: Use[];
+    writes: Write[];
+    guardedListCopy?: boolean;
+    unsupported?: boolean;
+}
+
+interface LocalContext {
+    currentRetGoType: string;
+    q(type: string): string;
+    lookupVarType(name: string): string | undefined;
+    irTypeToGo(type: IRType, opts: { structAsMap: boolean }): string;
+    localCallType(call: Call, slot?: number): string | undefined;
+}
+
+const dict = 'map[string]any';
+const list = '[]any';
+const wsUrlConsumers = new Set(['watch', 'watchMultiple', 'client', 'implodeHostname', 'waitForPendingUnsubscribe', 'subscriptionExistsForHash']);
+// filterByArray and filterByArrayTickers also accept dictionaries. A call to
+// one of those alone does not establish that the received value is a list.
+const filterInputs = new Set([
+    'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterBySymbolsSinceLimit', 'filterByCurrencySinceLimit',
+    'filterByValueSinceLimit', 'filterByOutcomeSinceLimit', 'filterByOutcomesSinceLimit', 'filterByArrayPositions',
+]);
+const safeReaders = new Set([
+    'safeDict', 'safeList', 'safeString', 'safeStringLower', 'safeStringUpper', 'safeStringList', 'safeInteger',
+    'safeBool', 'safeFloat', 'safeNumber', 'safeTimestamp', 'safeValue',
+].flatMap(name => [name, name + '2', name + 'N']));
+const dictConsumers = new Set(['extend', 'deepExtend', 'parseOrder', 'parseWsPosition', 'parseBorrowRate', 'parseSwapMarket', 'parseWSSwapOrder', 'parseMarket', 'ibkrBalanceCode', 'cleanCache', 'throwBroadlyMatchedException']);
+const lighterSigners = new Set([
+    'lighterSignCreateGroupedOrders', 'lighterSignCreateOrder', 'lighterSignCancelOrder', 'lighterSignWithdraw',
+    'lighterSignCreateSubAccount', 'lighterSignCancelAllOrders', 'lighterSignModifyOrder', 'lighterSignTransfer',
+    'lighterSignUpdateLeverage', 'lighterSignUpdateMargin', 'lighterSignApproveIntegrator', 'lighterSignChangePubkey',
+]);
+
+// exchange_eth.go builds these heterogeneous slices from TxInfo.GetTxType(),
+// GetTxInfo() and, for the L1 methods, GetL1SignatureBody(). The TS library's
+// declarations are not Go types. REST forwards the first two slots unchanged.
+function signerSlot(e: IRExpr, slot: number): string | undefined {
+    const call = e.kind === 'awaitExpr' ? e.expr : e;
+    if (call.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') return undefined;
+    if (call.calleeSig?.declaringClass === 'BaseExchange' && lighterSigners.has(call.method)) {
+        if (slot === 2 && (call.method === 'lighterSignApproveIntegrator' || call.method === 'lighterSignChangePubkey')) return 'string';
+    } else if (call.calleeSig?.declaringClass !== 'lighter' || !['signAndCreateOrder', 'signAndCancelOrder', 'signAndCancelAllOrders'].includes(call.method)) {
+        return undefined;
+    }
+    return ['uint8', 'string'][slot];
+}
+
+function isThisCall(e: IRExpr, name: string): e is Call {
+    return e.kind === 'methodCall' && e.receiver.kind === 'thisRef' && e.method === name;
+}
+
+function isNilTest({ ref, parent }: Use): boolean {
+    return parent.kind === 'compare' && (parent.op === 'eq' || parent.op === 'neq')
+        && (parent.left === ref ? parent.right : parent.left).kind === 'nullLit';
+}
+
+function isReceiver({ ref, parent }: Use, name: string): boolean {
+    return parent.kind === 'methodCall' && parent.receiver === ref && parent.method === name;
+}
+
+// Analyse only when an erased declaration needs it. Index by declaration, not
+// spelling: sibling blocks often bind e.g. `response` to different shapes.
+export class GoLocals {
+    private readonly bindings = new Map<Decl | Slot, Binding>();
+    private readonly refs = new Map<Ref, Binding>();
+    private readonly scopes: Map<string, Binding | undefined>[] = [];
+    private readonly guards = new Set<IRExpr>();
+    private readonly standaloneCalls = new Set<IRExpr>();
+    private readonly initializers = new Map<IRExpr, Binding>();
+    private readonly projected = new Map<IRExpr, { ref: Ref; presence: boolean }>();
+
+    private readonly parameters = new Map<string, Binding>();
+    private readonly blockBindings = new Map<IRStmt[], Binding>();
+    private readonly listReaders = new WeakSet<IRExpr>();
+
+    constructor(private readonly ctx: LocalContext, private readonly method: IRMethod) {
+        // Include parameter defaults, which can read an earlier argument. A
+        // write requires a binding but does not count as a read in Go.
+        this.scopes.push(this.parameters);
+        for (const param of method.params) {
+            if (param.defaultValue) this.expr(param.defaultValue, param.defaultValue);
+            this.parameters.set(param.name, { reads: [], writes: [] });
+        }
+        this.block(method.body);
+        this.scopes.pop();
+    }
+
+    parameterUsage(name: string): 'read' | 'written' | 'unused' {
+        const binding = this.parameters.get(name);
+        if (!binding || binding.reads.length) return 'read';
+        return binding.writes.length || binding.unsupported ? 'written' : 'unused';
+    }
+
+    needsBlank(decl: Decl | Slot | IRStmt[]): boolean {
+        const binding = Array.isArray(decl) ? this.blockBindings.get(decl) : this.bindings.get(decl);
+        return binding?.reads.length === 0;
+    }
+
+    private lookup(name: string): Binding | undefined {
+        for (let i = this.scopes.length - 1; i >= 0; --i) {
+            if (this.scopes[i].has(name)) return this.scopes[i].get(name);
+        }
+        return undefined;
+    }
+
+    private bind(decl: Decl | Slot, init?: IRExpr): void {
+        const binding: Binding = { init, reads: [], writes: [] };
+        this.scopes[this.scopes.length - 1].set(decl.name, binding);
+        this.bindings.set(decl, binding);
+        if (init) this.initializers.set(init, binding);
+    }
+
+    private block(body: IRStmt[], shadow?: string, elseBranch = false): void {
+        const scope = new Map<string, Binding | undefined>();
+        if (shadow) {
+            const binding: Binding = { reads: [], writes: [] };
+            scope.set(shadow, binding);
+            this.blockBindings.set(body, binding);
+        }
+        this.scopes.push(scope);
+        for (const s of body) {
+            switch (s.kind) {
+            case 'varDecl':
+                if (s.init) this.expr(s.init, s);
+                this.bind(s, s.init);
+                break;
+            case 'arrayDestructure':
+            case 'objectDestructure':
+                this.expr(s.init, s);
+                s.targets.forEach((t, i) => {
+                    if (!t) return;
+                    const prev = !s.isConst && this.lookup(t.name);
+                    if (!prev) this.bind(t);
+                    else if (s.kind === 'arrayDestructure') prev.writes.push({ expr: s.init, slot: i });
+                    else prev.unsupported = true;
+                });
+                break;
+            case 'assign':
+            case 'compoundAssign':
+                if (s.target.kind === 'varRef') {
+                    const binding = this.lookup(s.target.name);
+                    if (binding) {
+                        if (s.kind === 'assign') binding.writes.push({ expr: s.value });
+                        else binding.unsupported = true;
+                    }
+                } else this.expr(s.target, s);
+                this.expr(s.value, s);
+                break;
+            case 'ifStmt':
+                // A chained `else if` can bypass emitStmt entirely.
+                if (!elseBranch || body.length !== 1) this.guards.add(s.cond);
+                this.expr(s.cond, s);
+                this.block(s.thenBody);
+                // Only a copy under this binding's own Array.isArray guard
+                // proves the alternate shape; sibling scopes may reuse names.
+                if (s.cond.kind === 'typeCheck' && s.cond.check === 'isArray' && !s.cond.negated && s.cond.target.kind === 'varRef') {
+                    const source = this.refs.get(s.cond.target);
+                    if (source && s.thenBody.some(t => t.kind === 'assign' && t.target.kind === 'varRef' && t.target.type.kind === 'array'
+                        && t.value.kind === 'varRef' && this.refs.get(t.value) === source)) source.guardedListCopy = true;
+                }
+                if (s.elseBody) this.block(s.elseBody, undefined, true);
+                break;
+            case 'exprStmt':
+                if (s.expr.kind === 'dynamicCall') this.standaloneCalls.add(s.expr);
+                this.expr(s.expr, s);
+                break;
+            case 'switchStmt':
+                this.expr(s.discr, s);
+                for (const c of s.cases) {
+                    if (c.test) this.expr(c.test, s);
+                    this.block(c.body);
+                }
+                break;
+            case 'tryStmt':
+                this.block(s.tryBody);
+                if (s.catchBody) this.block(s.catchBody, s.catchVar);
+                if (s.finallyBody) this.block(s.finallyBody);
+                break;
+            case 'forLoop':
+                this.scopes.push(new Map());
+                if (s.init?.kind === 'varDecl') {
+                    if (s.init.init) this.expr(s.init.init, s.init);
+                    this.bind(s.init, s.init.init);
+                } else if (s.init) this.block([s.init]);
+                if (s.cond) this.expr(s.cond, s);
+                if (s.update) this.expr(s.update, s);
+                this.block(s.body);
+                this.scopes.pop();
+                break;
+            default:
+                this.children(s);
+                if ('body' in s) this.block(s.body, 'varName' in s ? s.varName : undefined);
+            }
+        }
+        this.scopes.pop();
+    }
+
+    private expr(e: IRExpr, parent: IRExpr | IRStmt): void {
+        if (e.kind === 'varRef') {
+            const binding = this.lookup(e.name);
+            if (binding) {
+                this.refs.set(e, binding);
+                if (parent.kind === 'update') binding.unsupported = true;
+                binding.reads.push({ ref: e, parent });
+            }
+        } else if (e.kind === 'arrayLit') {
+            for (const el of e.elements) this.expr(el.expr, e);
+        } else if (e.kind === 'dictLit') {
+            if (parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === e
+                && /^safeList[2N]?$/.test(parent.method)) this.listReaders.add(e);
+            for (const entry of e.entries) {
+                this.expr(entry.key, e);
+                this.expr(entry.value, e);
+            }
+        } else if (e.kind === 'lambda') {
+            this.scopes.push(new Map(e.params.map(p => [p.name, undefined])));
+            if (Array.isArray(e.body)) this.block(e.body);
+            else this.expr(e.body, e);
+            this.scopes.pop();
+        } else this.children(e);
+    }
+
+    private children(node: IRExpr | IRStmt): void {
+        // Operators have direct expression children; arrays of expressions are
+        // call arguments. Do not descend into signatures, spans or type trees.
+        const children: unknown[] = Object.values(node);
+        for (const child of children) {
+            if (child && typeof child === 'object' && 'kind' in child && 'type' in child) {
+                this.expr(child as IRExpr, node);
+            }
+        }
+        if ('args' in node) for (const arg of node.args) this.expr(arg, node);
+    }
+
+    // A task list is a closed binding, not a particular variable spelling.
+    // Include replacement literals (including [] in a catch) in the same plan.
+    promiseItems(decl: Decl) {
+        const binding = this.bindings.get(decl);
+        if (!binding || binding.unsupported || binding.init?.kind !== 'arrayLit') return undefined;
+        const literals = [binding.init];
+        const pushes: Extract<IRExpr, { kind: 'arrPush' }>[] = [];
+        let all: Extract<IRExpr, { kind: 'promiseAll' }> | undefined;
+        let readsLength = false;
+        for (const { parent, ref } of binding.reads) {
+            if (parent.kind === 'arrPush' && parent.target === ref && !all) pushes.push(parent);
+            else if (parent.kind === 'arrLen') readsLength = true;
+            else if (parent.kind === 'promiseAll' && !all) all = parent;
+            else return undefined;
+        }
+        if (!all) return undefined;
+        for (const { expr, slot } of binding.writes) {
+            if (slot !== undefined || expr.kind !== 'arrayLit') return undefined;
+            literals.push(expr);
+        }
+        if (literals.some(lit => lit.elements.some(el => el.spread))) return undefined;
+        const items = literals.flatMap(lit => lit.elements.map(el => el.expr)).concat(pushes.map(p => p.item));
+        return { items, literals, pushes, all, readsLength };
+    }
+
+    // Only direct statements and if branches can use a single mixed-task
+    // slot. A push in a loop could otherwise silently overwrite a live task.
+    promisePushMode(push: IRExpr, body = this.method.body): 'direct' | 'conditional' | undefined {
+        for (const s of body) {
+            if (s.kind === 'exprStmt' && s.expr === push) return 'direct';
+            if (s.kind === 'ifStmt' && (this.promisePushMode(push, s.thenBody)
+                || (s.elseBody && this.promisePushMode(push, s.elseBody)))) return 'conditional';
+        }
+        return undefined;
+    }
+
+    checksArray(decl: Decl): boolean {
+        const binding = this.bindings.get(decl);
+        return !!binding && !binding.unsupported && !binding.writes.length && binding.reads.some(({ parent }) =>
+            parent.kind === 'typeCheck' && parent.check === 'isArray');
+    }
+
+    promiseConcat(decl: Decl): boolean {
+        return this.bindings.get(decl)?.reads.some(({ ref, parent }) => parent.kind === 'methodCall'
+            && isThisCall(parent, 'arraysConcat') && parent.args[0] === ref) ?? false;
+    }
+
+    // Keep SafeValue's exact absence semantics (including empty strings).
+    // Only the presence bit is observed; no assumption about the payload.
+    presenceOnly(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length || !b.reads.length) return false;
+        if (!b.reads.every(u => isNilTest(u) && u.parent.kind === 'compare' && this.guards.has(u.parent))) return false;
+        for (const { ref, parent } of b.reads) this.projected.set(parent as IRExpr, { ref, presence: true });
+        return true;
+    }
+
+    // A dispatch table is closed only when each lookup is bound locally and
+    // then called for effect with the same two argument types. Don't adapt
+    // functions that escape or whose return values are observed.
+    dispatchTable(decl: Decl): boolean;
+    dispatchTable(call: Extract<IRExpr, { kind: 'dynamicCall' }>): { targets?: Set<string> } | undefined;
+    dispatchTable(decl: Decl | Extract<IRExpr, { kind: 'dynamicCall' }>): boolean | { targets?: Set<string> } | undefined {
+        if (decl.kind === 'dynamicCall') {
+            // A boxed handler can come from several tables, conditional lookups
+            // or a subscription stored outside this method. Only restrict the
+            // possible signatures when all sources are known local references.
+            if (decl.callee.kind !== 'varRef' || !this.standaloneCalls.has(decl)) return undefined;
+            const handler = this.refs.get(decl.callee);
+            if (!handler || handler.unsupported) return {};
+            const targets = new Set<string>();
+            const visited = new Set<IRExpr>();
+            const collect = (e: IRExpr): boolean => {
+                if (visited.has(e) || e.kind === 'nullLit') return true;
+                visited.add(e);
+                if (e.kind === 'propGet' && e.isMethodRef && e.target.kind === 'thisRef') {
+                    targets.add(e.prop);
+                    return true;
+                }
+                if (e.kind === 'ternary') return collect(e.thenExpr) && collect(e.elseExpr);
+                const source = e.kind === 'dictGet' ? e.target : e.kind === 'methodCall' && e.receiver.kind === 'thisRef'
+                    && ((e.method === 'safeValue' && e.args.length === 2) || (e.method === 'safeValue2' && e.args.length === 3)) ? e.args[0] : undefined;
+                const table = source?.kind === 'varRef' ? this.refs.get(source) : undefined;
+                if (!table || table.unsupported || table.writes.length || table.init?.kind !== 'dictLit') return false;
+                // A const dictionary can still be mutated or passed elsewhere.
+                if (!table.reads.every(({ ref, parent }) =>
+                    (parent.kind === 'dictGet' || parent.kind === 'dictKeys' || parent.kind === 'dictHasKey') && parent.target === ref
+                    || parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === ref
+                        && (parent.method === 'safeValue' || parent.method === 'safeValue2'))) return false;
+                return table.init.entries.every(entry => collect(entry.value));
+            };
+            if (handler.init && !collect(handler.init)) return {};
+            if (!handler.writes.every(w => w.slot === undefined && collect(w.expr))) return {};
+            return targets.size ? { targets } : {};
+        }
+        const table = this.bindings.get(decl);
+        if (!table || table.unsupported || table.writes.length || !table.reads.length) return false;
+        const guards: Use[] = [];
+        let called = false;
+        const lookups = new Set<IRExpr>();
+        for (const { ref, parent } of table.reads) {
+            if (parent.kind === 'dictKeys' && parent.target === ref) continue;
+            if (parent.kind === 'methodCall' && parent.method === 'safeValue' && parent.receiver.kind === 'thisRef' && parent.args.length === 2 && parent.args[0] === ref) {
+                const key = parent.args[1].type;
+                if (key.kind !== 'string' && !(key.kind === 'nullable' && key.inner.kind === 'string')) return false;
+            } else if (parent.kind !== 'dictGet' || parent.target !== ref) return false;
+            lookups.add(parent);
+        }
+        // A handler may be rebound to a different key of this exact table.
+        // Every lookup must feed one such local; never box a nil function.
+        const bound = new Set<IRExpr>();
+        for (const lookup of lookups) {
+            const handler = this.initializers.get(lookup);
+            if (!handler) continue;
+            if (handler.unsupported || !handler.reads.length) return false;
+            bound.add(lookup);
+            for (const { expr, slot } of handler.writes) {
+                if (slot !== undefined || !lookups.has(expr)) return false;
+                bound.add(expr);
+            }
+            for (const use of handler.reads) {
+                const call = use.parent;
+                if (isNilTest(use) && call.kind === 'compare' && this.guards.has(call)) {
+                    guards.push(use);
+                    continue;
+                }
+                if (call.kind !== 'dynamicCall' || call.callee !== use.ref || !this.standaloneCalls.has(call) || call.args.length !== 2) return false;
+                const [client, message] = call.args;
+                if (client.type.kind !== 'class' || client.type.name !== 'Client' || message.type.kind !== 'dict') return false;
+                called = true;
+            }
+        }
+        if (!called || bound.size !== lookups.size) return false;
+        for (const { ref, parent } of guards) this.projected.set(parent as IRExpr, { ref, presence: false });
+        return true;
+    }
+
+    guard(expr: IRExpr): { ref: Ref; presence: boolean } | undefined {
+        return this.projected.get(expr);
+    }
+
+    singleAwait(expr: IRExpr): boolean {
+        const b = this.initializers.get(expr);
+        return !!b && !b.unsupported && !b.writes.length && b.reads.length === 1 && b.reads[0].parent.kind === 'awaitExpr';
+    }
+
+    isInitializer(expr: IRExpr): boolean {
+        return this.initializers.has(expr);
+    }
+
+    // Published dictionaries (e.g. decoded WS frames passed to REST parsers)
+    // have JSON-shaped fields. Keep native slices on internal subscription bags.
+    needsListFields(expr: IRExpr): boolean {
+        return this.listReaders.has(expr) || (this.ctx.currentRetGoType === dict
+            && !!this.initializers.get(expr)?.reads.some(({ parent }) => parent.kind === 'returnStmt'));
+    }
+
+    // A ticker may have been resolved directly from the typed ticker cache,
+    // not from the untyped map returned by a parseWs* method.
+    readsTicker(decl: Decl): boolean {
+        return this.ctx.currentRetGoType === this.ctx.q('map[string]Ticker') && !!this.bindings.get(decl)?.reads.some(({ ref, parent: p }) =>
+            p.kind === 'methodCall' && p.method === 'safeString' && p.args[0] === ref && p.args[1]?.kind === 'strLit' && p.args[1].value === 'symbol');
+    }
+
+    private writeType({ expr, slot }: Write): string | undefined {
+        const e = expr.kind === 'awaitExpr' ? expr.expr : expr;
+        if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+            if (slot !== undefined && expr.type.kind === 'tuple' && expr.type.elems[slot]?.kind === 'dict') return dict;
+            if (e.isImplicitApi && expr.kind !== 'awaitExpr') return undefined;
+            if (slot === undefined) {
+                const raw = e.type.kind === 'nullable' ? e.type.inner : e.type;
+                if ((e.method === 'omit' || e.method === 'safeDict' || e.method === 'safeDict2') && raw.kind === 'dict') return dict;
+                if ((e.method === 'safeList' || e.method === 'safeList2') && raw.kind === 'array') return list;
+                if (e.method === 'outcome' && e.calleeSig?.declaringClass === 'PredictionExchange') return dict;
+            }
+            return this.ctx.localCallType(e, slot);
+        }
+        if (slot !== undefined) return undefined;
+        if (e.kind === 'dictLit') return dict;
+        if (e.kind === 'arrayLit' && !e.elements.length) return list;
+        if (e.kind === 'varRef') {
+            const type = e.type.kind === 'nullable' ? e.type.inner : e.type;
+            if (type.kind === 'dict' || type.kind === 'struct') return dict;
+        }
+        if (e.kind === 'newExpr' && e.className.startsWith('ArrayCache')) return this.ctx.q('WsArrayCache');
+        if (e.kind === 'propGet' && e.target.kind === 'thisRef' && e.type.kind === 'class' && e.type.name.startsWith('ArrayCache')) return this.ctx.q('WsArrayCache');
+        return undefined;
+    }
+
+    // Narrow only when every non-null write has the same nillable shape.
+    // Mixed list/map endpoints and genuinely polymorphic locals stay boxed.
+    private join(binding: Binding): string | undefined {
+        let result: string | undefined;
+        for (const write of binding.writes) {
+            if (write.expr.kind === 'nullLit') continue;
+            const t = this.writeType(write);
+            if (!t || (result && result !== t)) return undefined;
+            result = t;
+        }
+        if (result === dict || result === list || result === this.ctx.q('WsArrayCache') || result === this.ctx.q('OrderBookInterface')) return result;
+        if (result === '*float64' || result === '*int64' || result === '*string' || result === '*bool') return result;
+        return undefined;
+    }
+
+    // Sign's params is a JSON value, despite its TS Dict annotation. In
+    // particular Omit passes through a list unchanged. Trace the binding, not
+    // the local spelling, through copies and successive path-key omissions.
+    signPayload(decl: Decl): boolean {
+        const param = this.method.params[3];
+        if (this.method.name !== 'sign' || !param || this.ctx.lookupVarType(param.name) !== 'any') return false;
+        const payload = this.parameters.get(param.name);
+        const seen = new Set<Binding>();
+        const followsParams = (expr: IRExpr): boolean => {
+            while (expr.kind === 'cast' || expr.kind === 'paren') {
+                // A list projection inside an array guard is already concrete.
+                if (expr.kind === 'cast' && expr.type.kind === 'array') return false;
+                expr = expr.expr;
+            }
+            if (isThisCall(expr, 'omit') && expr.args[0]) return followsParams(expr.args[0]);
+            if (expr.kind !== 'varRef') return false;
+            const source = this.refs.get(expr);
+            return !!source && (source === payload || visit(source));
+        };
+        const visit = (binding: Binding): boolean => {
+            if (seen.has(binding)) return false;
+            seen.add(binding);
+            return (!!binding.init && followsParams(binding.init)) || binding.writes.some(w => w.slot === undefined && followsParams(w.expr));
+        };
+        const binding = this.bindings.get(decl);
+        return !!binding && visit(binding);
+    }
+
+    // A TS Dict annotation can describe just one branch of a REST response.
+    // Prefer a concrete carrier when all writes agree, but don't convert an
+    // actual list into a dictionary (or vice versa) at the assignment site.
+    reboundType(decl: Decl, type: string, initial?: string): string {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || !b.writes.length) return type;
+        // A decimal size may be explicitly switched from a number to a
+        // string for serialization. Coercing it back loses wire precision.
+        if (decl.rawTypeName === 'any' && (type === '*float64' || type === 'float64') && b.writes.some(({ expr, slot }) => {
+            if (slot !== undefined || expr.kind !== 'varRef') return false;
+            const written = this.ctx.lookupVarType(expr.name);
+            return written === 'string' || written === '*string';
+        })) return 'any';
+        if (type !== dict && type !== list && type !== 'string') return type;
+        // ParseTickers accepts both list and dictionary responses; a Dict
+        // annotation alone cannot prove which a dynamic endpoint will return.
+        if (type === dict && b.reads.some(({ ref, parent }) => parent.kind === 'methodCall' && parent.method === 'parseTickers' && parent.args[0] === ref)
+            && b.writes.some(w => w.expr.kind === 'awaitExpr' && this.writeType(w) === 'any')) return 'any';
+        const payloadOnly = b.reads.every(({ parent }) => parent.kind === 'dictLit');
+        if (type === 'string') return payloadOnly && b.writes.some(w => w.slot === undefined && w.expr.kind === 'dictLit') ? 'any' : type;
+        if (type === dict && (initial === list || b.guardedListCopy)) return 'any';
+        const opposite = type === dict ? list : dict;
+        for (const w of b.writes) {
+            if (w.slot !== undefined) continue;
+            const e = w.expr;
+            if (e.kind === 'awaitExpr' && e.expr.kind === 'methodCall' && e.expr.isImplicitApi && this.writeType(w) === opposite) {
+                return (!b.init || b.init.kind === 'nullLit') && this.join(b) === opposite ? opposite : 'any';
+            }
+            if (type === dict && (e.kind === 'arrayLit' || isThisCall(e, 'arraySlice') || payloadOnly && isThisCall(e, 'safeNumber'))) return 'any';
+            if (type === list && e.kind === 'cast' && e.targetType.kind === 'array' && e.expr.kind === 'varRef') {
+                // A narrowing cast at the read does not change the Go type of
+                // a reference bound exclusively to dictionary endpoints.
+                const source = this.refs.get(e.expr);
+                if (source && (!source.init || source.init.kind === 'nullLit') && this.join(source) === dict) return 'any';
+            }
+        }
+        return type;
+    }
+
+    // Some uninitialized bindings have a broader TS annotation than the Go
+    // values assigned on every branch. Check the actual producers and uses.
+    resolvedWriteType(decl: Decl): string | undefined {
+        const binding = this.bindings.get(decl);
+        if (!binding || binding.unsupported || !binding.writes.length) return undefined;
+        // A candle handed to a WS cache is a row, not a Dict. Append converts
+        // the typed parser result to its original list at the cache boundary.
+        if (!decl.init && binding.writes.every(w => w.slot === undefined && isThisCall(w.expr, 'parseWsOHLCV') && this.writeType(w) === this.ctx.q('OHLCV'))
+            && binding.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.method === 'append' && parent.args[0] === ref)) return this.ctx.q('OHLCV');
+        if (!binding.reads.every(u => u.parent.kind === 'arrayLit')) return undefined;
+        const slots = binding.writes.map(w => w.slot === undefined ? undefined : signerSlot(w.expr, w.slot));
+        return slots.every(t => t === slots[0]) ? slots[0] : undefined;
+    }
+
+    private isUrlRead(e: IRExpr): boolean {
+        if (e.kind === 'ternary') return this.isUrlRead(e.thenExpr) && this.isUrlRead(e.elseExpr);
+        if (isThisCall(e, 'safeDict') && e.args[0]) return this.isUrlRead(e.args[0]);
+        if (e.kind !== 'dictGet') return false;
+        let target = e.target;
+        while (target.kind === 'dictGet' || target.kind === 'paren' || target.kind === 'cast') {
+            target = target.kind === 'dictGet' ? target.target : target.expr;
+        }
+        if (target.kind === 'propGet') return target.target.kind === 'thisRef' && target.prop === 'urls';
+        if (target.kind !== 'varRef') return false;
+        const source = this.refs.get(target);
+        return !!source?.init && !source.writes.length && this.isUrlRead(source.init);
+    }
+
+    // A numeric TS assertion does not make a nullable Go reader non-nil.
+    // Follow immutable aliases by lexical binding, including loop-local rows.
+    private numberSource(expr: IRExpr): string | undefined {
+        while (expr.kind === 'paren' || expr.kind === 'cast') expr = expr.expr;
+        if (expr.kind === 'varRef') {
+            const source = this.refs.get(expr);
+            if (!source?.init || source.unsupported || source.writes.length) return undefined;
+            expr = source.init;
+        }
+        if (expr.kind === 'floatLit') return 'float64';
+        if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef') return this.ctx.localCallType(expr);
+        return undefined;
+    }
+
+    numericRebind(decl: Decl, type: string, initial: string): string | undefined {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || !b.writes.length || b.writes.some(w => w.slot !== undefined)) return undefined;
+        // Avoid eager dereferences of ParseNumber/SafeNumber before fallback
+        // assignments (including `x = this.safeNumber(...) as number`).
+        if (initial === `*${type}` && b.writes.every(w => w.expr.kind === 'nullLit' || this.numberSource(w.expr) === initial)) return initial;
+        if (type !== 'int64' || b.init?.kind !== 'intLit') return undefined;
+        // An integer seed does not imply integral writes. A tier boundary can
+        // be absent, and a running sum of fractional amounts must not truncate.
+        if (b.writes.every(w => this.numberSource(w.expr) === '*float64')) return '*float64';
+        if (b.writes.every(({ expr }) => isThisCall(expr, 'sum') && expr.args.some(a => a.kind === 'varRef' && this.refs.get(a) === b)
+            && expr.args.some(a => this.numberSource(a) === '*float64' || this.numberSource(a) === 'float64'))) return 'float64';
+        return undefined;
+    }
+
+    // Only the payload observes these numbers. Preserve the integer/float
+    // distinction of ParseToNumeric and the []any shape used by Go signers.
+    numericPayload(decl: Decl, allowPush = false): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length || !b.reads.length) return false;
+        return b.reads.every(({ parent, ref }) => (parent.kind === 'dictLit' && parent.entries.some(entry => entry.value === ref))
+            || (parent.kind === 'dictSet' && parent.value === ref)
+            || (parent.kind === 'assign' && parent.target.kind === 'dictGet' && parent.value === ref)
+            || (allowPush ? parent.kind === 'arrPush' && parent.target === ref : parent.kind === 'arrayLit'));
+    }
+
+    isIntegerSum(e: IRExpr): e is Call {
+        return isThisCall(e, 'sum') && e.args.length > 0 && e.args.every(arg => this.isInteger(arg));
+    }
+
+    private isInteger(e: IRExpr): boolean {
+        if (e.kind === 'intLit') return true;
+        if (e.kind === 'varRef') {
+            const type = this.ctx.lookupVarType(e.name);
+            if (type === 'int64' || type === 'int') return true;
+            const b = this.refs.get(e);
+            return (type === '*int64' || type === 'float64') && !!b?.init && !b.unsupported && !b.writes.length && this.isInteger(b.init);
+        }
+        if (e.kind !== 'methodCall' || e.receiver.kind !== 'thisRef') return false;
+        return this.ctx.localCallType(e) === 'int64' || (e.method === 'safeInteger' && e.args[2]?.kind === 'intLit');
+    }
+
+    private useType(reads: Use[]): string | undefined {
+        let shape: string | undefined;
+        for (const use of reads) {
+            const { parent: p, ref } = use;
+            let t: string | undefined;
+            if (isNilTest(use)) continue;
+            if (p.kind === 'methodCall' && p.receiver.kind === 'thisRef' && p.args[0] === ref) {
+                if (safeReaders.has(p.method)) {
+                    const key = p.args[1];
+                    if (key?.kind === 'strLit' || (key?.kind === 'arrayLit' && key.elements.length && key.elements.every(el => el.expr.kind === 'strLit'))) t = dict;
+                    else if (key?.kind === 'intLit') t = list;
+                } else if (dictConsumers.has(p.method)) t = dict;
+                else if (p.method === 'parseOrders' || p.method === 'parsePredictionTrades' || p.method === 'parseMarginModificationRow') t = list;
+            } else if ((p.kind === 'dictGet' || p.kind === 'dictSet' || p.kind === 'dictKeys' || p.kind === 'dictValues' || p.kind === 'dictHasKey') && p.target === ref) {
+                t = dict;
+            } else if ((p.kind === 'arrGet' || p.kind === 'arrPush' || p.kind === 'arrLen') && p.target === ref) {
+                t = list;
+            } else if (p.kind === 'methodCall' && (p.method === 'extend' || p.method === 'deepExtend' || (p.method === 'parsePredictionTicker' && p.args[1] === ref))) {
+                t = dict;
+            } else if (p.kind === 'dictSet' && p.value === ref || p.kind === 'arrPush' && p.item === ref || p.kind === 'dictLit' || p.kind === 'methodCall' && p.method === 'json') {
+                continue;
+            } else if (p.kind === 'cast') {
+                t = this.ctx.irTypeToGo(p.targetType, { structAsMap: true });
+            }
+            if (!t || (shape && shape !== t)) return undefined;
+            shape = t;
+        }
+        return shape;
+    }
+
+    infer(decl: Decl | Slot, expr?: IRExpr, slot?: number): string | undefined {
+        const binding = this.bindings.get(decl);
+        if (!binding || binding.unsupported) return undefined;
+        const { reads, writes } = binding;
+        if (!expr || expr.kind === 'nullLit') {
+            if (reads.some(u => isReceiver(u, 'getLimit')) && writes.length && writes.every(w => w.slot === undefined && (w.expr.kind === 'awaitExpr'
+                || isThisCall(w.expr, 'requireValue') && w.expr.args[0]?.kind === 'varRef' && this.refs.get(w.expr.args[0]) === binding))) return this.ctx.q('ArrayCacheInterface');
+            return this.join(binding);
+        }
+        if (!reads.length) return undefined;
+        if (slot !== undefined && !writes.length) {
+            const type = signerSlot(expr, slot);
+            if (type) return type;
+        }
+
+        if (slot === undefined && isThisCall(expr, 'safeValue') && expr.args.length === 2) {
+            const obj = expr.args[0];
+            if (obj.kind === 'propGet' && obj.target.kind === 'thisRef' && obj.prop === 'clients' && !writes.length) return this.ctx.q('ClientInterface');
+            if (isThisCall(obj, 'safeDict') && obj.args[0]?.kind === 'propGet' && obj.args[0].target.kind === 'thisRef'
+                && obj.args[0].prop === 'ohlcvs' && (!writes.length || this.join(binding) === this.ctx.q('WsArrayCache'))) return this.ctx.q('WsArrayCache');
+            if (writes.length && this.join(binding) === dict && this.useType(reads) === dict) return dict;
+        }
+
+        if (slot === undefined && this.isUrlRead(expr)
+            && writes.every(w => w.slot === undefined && this.isUrlRead(w.expr))
+            && reads.some(({ parent, ref }) => parent.kind === 'methodCall' && parent.args[0] === ref && wsUrlConsumers.has(parent.method))
+            && reads.every(({ parent }) => parent.kind === 'methodCall' || parent.kind === 'dictLit')) return 'string';
+
+        if (reads.some(u => isReceiver(u, 'append')) && (!writes.length || this.join(binding) === this.ctx.q('WsArrayCache'))) return this.ctx.q('WsArrayCache');
+        if (writes.length) return undefined;
+        if (reads.some(u => isReceiver(u, 'getLimit'))) return this.ctx.q('ArrayCacheInterface');
+        if (reads.some(u => isReceiver(u, 'store'))) return this.ctx.q('IOrderBookSide');
+        if (reads.some(u => isReceiver(u, 'limit') || isReceiver(u, 'reset'))) return this.ctx.q('OrderBookInterface');
+        if (isThisCall(expr, 'handleOption') && reads.every(({ parent: p, ref }) => {
+            if (p.kind !== 'compare' || (p.op !== 'eq' && p.op !== 'neq')) return false;
+            const other = p.left === ref ? p.right : p.left;
+            return other.kind === 'boolLit' && other.value;
+        })) return 'bool';
+        if (this.isIntegerSum(expr)) return 'int64';
+
+        if (expr.kind === 'awaitExpr') {
+            if (isThisCall(expr.expr, 'loadAccount') && expr.expr.calleeSig?.declaringClass === 'lighter'
+                && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && lighterSigners.has(p.method) && p.args[0] === ref)) return this.ctx.q('LighterSigner');
+            // A sole return already performs this exact boundary conversion.
+            if (slot === undefined && reads.every(u => u.parent.kind === 'returnStmt')) {
+                const ret = this.ctx.currentRetGoType;
+                if (ret && ret !== 'any' && !ret.startsWith('*')) return ret;
+            }
+            if (reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && p.args[0] === ref && filterInputs.has(p.method)
+                || p.kind === 'returnStmt' && this.ctx.currentRetGoType.startsWith('[]'))) return list;
+        }
+        // The resolver may carry a value OR a *string (e.g. FindTimeframe).
+        if (slot !== undefined && reads.some(({ parent: p, ref }) => p.kind === 'methodCall' && p.method === 'createOHLCVObject' && (p.args[0] === ref || p.args[1] === ref))) return '*string';
+        if (expr.kind === 'arrGet' || expr.kind === 'dictGet' || expr.kind === 'awaitExpr' || expr.kind === 'jsonParse' || expr.kind === 'ternary'
+            || isThisCall(expr, 'parseJson') || isThisCall(expr, 'safeValue') || isThisCall(expr, 'safeValue2') || isThisCall(expr, 'handleOption')) {
+            return this.useType(reads);
+        }
+        return undefined;
+    }
+}
