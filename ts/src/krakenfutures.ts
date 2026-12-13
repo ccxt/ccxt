@@ -1832,13 +1832,8 @@ export default class krakenfutures extends Exchange {
             request['since'] = since;
         }
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
-        let response: Dict;
         const paramsOmitted = this.omit (params, [ 'trigger', 'stop' ]);
-        if (isTrigger) {
-            response = await this.historyGetTriggers (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.historyGetOrders (this.extend (request, params));
-        }
+        const response: Dict = (isTrigger) ? await this.historyGetTriggers (this.extend (request, paramsOmitted)) : await this.historyGetOrders (this.extend (request, params));
         const allOrders: Dict[] = this.safeList (response, 'elements', []);
         const closedOrders: Dict[] = [];
         for (let i = 0; i < allOrders.length; i++) {
@@ -1892,14 +1887,9 @@ export default class krakenfutures extends Exchange {
         if (since !== undefined) {
             request['since'] = since;
         }
-        let response: Dict;
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
         const paramsOmitted = this.omit (params, [ 'trigger', 'stop' ]);
-        if (isTrigger) {
-            response = await this.historyGetTriggers (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.historyGetOrders (this.extend (request, params));
-        }
+        const response: Dict = (isTrigger) ? await this.historyGetTriggers (this.extend (request, paramsOmitted)) : await this.historyGetOrders (this.extend (request, params));
         const allOrders: Dict[] = this.safeList (response, 'elements', []);
         const canceledAndRejected: Dict[] = [];
         for (let i = 0; i < allOrders.length; i++) {
@@ -3694,19 +3684,18 @@ export default class krakenfutures extends Exchange {
         const request: Dict = {
             'amount': amount,
         };
-        let response: Dict;
         if (toAccount === 'spot') {
             if (this.parseKrakenAccountName (fromAccount) !== 'cash') {
                 throw new BadRequest (this.id + ' transfer cannot transfer from ' + fromAccount + ' to ' + toAccount);
             }
             request['currency'] = currency['id'];
-            response = await this.privatePostWithdrawal (this.extend (request, params));
         } else {
             request['fromAccount'] = this.parseKrakenAccountName (fromAccount);
             request['toAccount'] = this.parseKrakenAccountName (toAccount);
             request['unit'] = currency['id'];
-            response = await this.privatePostTransfer (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (toAccount === 'spot') ? await this.privatePostWithdrawal (requestParams) : await this.privatePostTransfer (requestParams);
         //
         //    {
         //        "result": "success",

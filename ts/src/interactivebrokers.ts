@@ -829,15 +829,14 @@ export default class interactivebrokers extends Exchange {
         await this.webapiPostV1ApiIserverAuthSsodhInit (initRequest);
         const retries = this.safeInteger (this.options, 'gatewayReauthenticateRetries', 5);
         const retryDelay = this.safeInteger (this.options, 'gatewayReauthenticateDelay', 1000);
-        let response: Dict = {};
         for (let i = 0; i < retries; i++) {
             await this.sleep (retryDelay);
-            response = await this.webapiPostV1ApiIserverAuthStatus (params);
-            if (this.safeBool (response, 'authenticated', false)) {
-                break;
+            const response = await this.webapiPostV1ApiIserverAuthStatus (params);
+            if (this.safeBool (response, 'authenticated', false) || (i >= retries - 1)) {
+                return response;
             }
         }
-        return response;
+        return {};
     }
 
     /**
@@ -2106,38 +2105,42 @@ export default class interactivebrokers extends Exchange {
         let retryDelay = this.safeInteger (opts, 'retryDelay', 1000);
         for (let i = 0; i < retries; i++) {
             const isLastRetry = (i >= retries - 1);
-            let data: any = undefined;
             try {
-                if (ep === 'webapiGetV1ApiTrsrvSecdef') {
-                    data = await this.webapiGetV1ApiTrsrvSecdef (request);
-                } else if (ep === 'webapiPostV1ApiIserverScannerRun') {
+                if (ep === 'webapiPostV1ApiIserverScannerRun') {
                     retryDelay = Math.max (retryDelay, 1000);
-                    data = await this.webapiPostV1ApiIserverScannerRun (request);
-                } else if (ep === 'webapiGetV1ApiTrsrvFutures') {
-                    data = await this.webapiGetV1ApiTrsrvFutures (request);
-                } else if (ep === 'webapiPostV1ApiIserverSecdefSearch') {
-                    data = await this.webapiPostV1ApiIserverSecdefSearch (request);
-                } else if (ep === 'webapiGetV1ApiTrsrvAllConids') {
-                    data = await this.webapiGetV1ApiTrsrvAllConids (request);
-                } else if (ep === 'webapiGetV1ApiIserverCurrencyPairs') {
-                    data = await this.webapiGetV1ApiIserverCurrencyPairs (request);
-                } else if (ep === 'webapiGetV1ApiIserverSecdefInfo') {
-                    data = await this.webapiGetV1ApiIserverSecdefInfo (request);
+                }
+                const data = await this.ibkrRequestMarkets (request, ep);
+                if (data !== undefined) {
+                    return data;
                 }
             } catch (e) {
-                if (e instanceof NullResponse) {
-                    data = defaultValue;
+                if ((e instanceof NullResponse) && (defaultValue !== undefined)) {
+                    return defaultValue;
                 }
-                if (data === undefined) {
-                    if (isLastRetry) {
-                        throw e;
-                    }
-                    await this.sleep (retryDelay);
+                if (isLastRetry) {
+                    throw e;
                 }
+                await this.sleep (retryDelay);
             }
-            if (data !== undefined) {
-                return data;
-            }
+        }
+        return undefined;
+    }
+
+    async ibkrRequestMarkets (request: Dict, ep: string): Promise<Dict | List | undefined> {
+        if (ep === 'webapiGetV1ApiTrsrvSecdef') {
+            return await this.webapiGetV1ApiTrsrvSecdef (request);
+        } else if (ep === 'webapiPostV1ApiIserverScannerRun') {
+            return await this.webapiPostV1ApiIserverScannerRun (request);
+        } else if (ep === 'webapiGetV1ApiTrsrvFutures') {
+            return await this.webapiGetV1ApiTrsrvFutures (request);
+        } else if (ep === 'webapiPostV1ApiIserverSecdefSearch') {
+            return await this.webapiPostV1ApiIserverSecdefSearch (request);
+        } else if (ep === 'webapiGetV1ApiTrsrvAllConids') {
+            return await this.webapiGetV1ApiTrsrvAllConids (request);
+        } else if (ep === 'webapiGetV1ApiIserverCurrencyPairs') {
+            return await this.webapiGetV1ApiIserverCurrencyPairs (request);
+        } else if (ep === 'webapiGetV1ApiIserverSecdefInfo') {
+            return await this.webapiGetV1ApiIserverSecdefInfo (request);
         }
         return undefined;
     }
@@ -2706,17 +2709,14 @@ export default class interactivebrokers extends Exchange {
             'conids': conids.join (','),
             'fields': fields,
         };
-        let response: List = [];
         for (let i = 0; i <= retries; i++) {
-            response = await this.webapiGetV1ApiIserverMarketdataSnapshot (this.extend (request, params));
-            if (this.ibkrSnapshotReady (response, readyFields)) {
-                break;
+            const response = await this.webapiGetV1ApiIserverMarketdataSnapshot (this.extend (request, params));
+            if (this.ibkrSnapshotReady (response, readyFields) || (i >= retries)) {
+                return response;
             }
-            if (i < retries) {
-                await this.sleep (retryDelay);
-            }
+            await this.sleep (retryDelay);
         }
-        return response;
+        return [];
     }
 
     ibkrSnapshotReady (response: List, fieldIds: string[]): boolean {
@@ -3492,16 +3492,7 @@ export default class interactivebrokers extends Exchange {
         const errorPrefix: string = this.id + ' ' + methodName + '() ';
         let current = response;
         for (let i = 0; i <= maxReplies; i++) {
-            if (!Array.isArray (current)) {
-                //
-                // advanced order reject
-                //
-                //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
-                //
-                const text = this.safeString (current, 'text', '');
-                throw new InvalidOrder (errorPrefix + 'rejected: ' + text);
-            }
-            const first = this.safeDict (current, 0, {});
+            const first = this.ibkrParseOrderReply (current, errorPrefix);
             const orderId = this.safeString2 (first, 'order_id', 'orderId');
             if (orderId !== undefined) {
                 return first;
@@ -3530,6 +3521,19 @@ export default class interactivebrokers extends Exchange {
             current = await this.webapiPostV1ApiIserverReplyReplyId (replyRequest);
         }
         throw new InvalidOrder (errorPrefix + 'exceeded options.createOrder.maxReplies order reply confirmations');
+    }
+
+    ibkrParseOrderReply (response: Dict | List, errorPrefix: string): Dict {
+        if (!Array.isArray (response)) {
+            //
+            // advanced order reject
+            //
+            //     { "orderId": 123456789, "reqId": "22170", "text": "...", "options": [ ... ], "messageId": "p12", "prompt": true }
+            //
+            const text = this.safeString (response, 'text', '');
+            throw new InvalidOrder (errorPrefix + 'rejected: ' + text);
+        }
+        return this.safeDict (response, 0, {});
     }
 
     /**
@@ -3621,12 +3625,19 @@ export default class interactivebrokers extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
+        const response = await this.ibkrFetchOrderStatus (id, params);
+        if (response === undefined) {
+            throw new NullResponse (this.id + ' fetchOrder() returned empty response');
+        }
+        return this.parseOrder (this.extend ({}, response), market);
+    }
+
+    async ibkrFetchOrderStatus (id: string, params: Dict = {}): Promise<NullableDict> {
         const request: Dict = {
             'orderId': id,
         };
-        let response: Dict | undefined = undefined;
         try {
-            response = await this.webapiGetV1ApiIserverAccountOrderStatusOrderId (this.extend (request, params));
+            return await this.webapiGetV1ApiIserverAccountOrderStatusOrderId (this.extend (request, params));
             //
             //     {
             //         "order_id": 1799796559,
@@ -3659,10 +3670,6 @@ export default class interactivebrokers extends Exchange {
                 throw new InvalidOrder (message);
             }
         }
-        if (response === undefined) {
-            throw new NullResponse (this.id + ' fetchOrder() returned empty response');
-        }
-        return this.parseOrder (this.extend ({}, response), market);
     }
 
     /**
@@ -4350,6 +4357,10 @@ export default class interactivebrokers extends Exchange {
         //         }
         //     ]
         //
+        return this.parsePositionsForSymbol (response, market);
+    }
+
+    parsePositionsForSymbol (response: List | Dict, market: Market): Position[] {
         const result: Position[] = [];
         if (!Array.isArray (response)) {
             return result;

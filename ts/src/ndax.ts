@@ -2394,6 +2394,10 @@ export default class ndax extends Exchange {
         //        ...
         //    ]"
         //
+        return this.parseDepositsResponse (response, currency, since, limit);
+    }
+
+    parseDepositsResponse (response: List | string, currency: Currency, since: Int, limit: Int): Transaction[] {
         if (typeof response === 'string') {
             return this.parseTransactions (this.toArray (JSON.parse (response)), currency, since, limit);
         }

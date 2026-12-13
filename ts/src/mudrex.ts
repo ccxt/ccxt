@@ -313,12 +313,8 @@ export default class mudrex extends Exchange {
         }
         request['start_time'] = startTime;
         request['end_time'] = endTime;
-        let response: Dict;
-        if (priceType === 'mark') {
-            response = await this.marketGetPriceMarkKline (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.marketGetPriceKline (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (priceType === 'mark') ? await this.marketGetPriceMarkKline (requestParams) : await this.marketGetPriceKline (requestParams);
         //
         //     {
         //         "success": true,
@@ -577,18 +573,17 @@ export default class mudrex extends Exchange {
         const requested = this.safeStringN (paramsMarketType, [ 'trade_currency', 'tradeCurrency', 'currency' ]);
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trade_currency', 'tradeCurrency', 'currency' ]);
         const request: Dict = {};
-        let response: NullableDict = undefined;
         if (type === 'spot') {
             if (requested !== undefined) {
                 request['currency'] = requested;
             }
-            response = await this.privateGetWalletFunds (this.extend (request, paramsOmitted));
         } else {
             if (requested !== undefined) {
                 request['trade_currency'] = requested;
             }
-            response = await this.privateGetFuturesFunds (this.extend (request, paramsOmitted));
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: NullableDict = (type === 'spot') ? await this.privateGetWalletFunds (requestParams) : await this.privateGetFuturesFunds (requestParams);
         let currency = requested;
         if (currency === undefined) {
             currency = 'USDT';
@@ -963,12 +958,7 @@ export default class mudrex extends Exchange {
             q['limit'] = limit;
         }
         const request = this.extend (q, params);
-        let response: Dict;
-        if (state === 'closed') {
-            response = await this.privateGetFuturesOrdersHistory (request);
-        } else {
-            response = await this.privateGetFuturesOrders (request);
-        }
+        const response: Dict = (state === 'closed') ? await this.privateGetFuturesOrdersHistory (request) : await this.privateGetFuturesOrders (request);
         const rows: Dict[] = this.safeList (response, 'data', []);
         let market: Market = undefined;
         if (symbol !== undefined) {
@@ -1460,12 +1450,8 @@ export default class mudrex extends Exchange {
                 useInr = true;
             }
         }
-        let response: Dict;
-        if (useInr) {
-            response = await this.privatePostFuturesTransfersInr (this.extend (body, params));
-        } else {
-            response = await this.privatePostWalletFuturesTransfer (this.extend (body, params));
-        }
+        const requestParams: Dict = this.extend (body, params);
+        const response: Dict = (useInr) ? await this.privatePostFuturesTransfersInr (requestParams) : await this.privatePostWalletFuturesTransfer (requestParams);
         const data = this.safeDict (response, 'data', response);
         return {
             'info': response,

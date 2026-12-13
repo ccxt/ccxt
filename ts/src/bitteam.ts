@@ -1463,14 +1463,16 @@ export default class bitteam extends Exchange {
         //         ...
         //     ]
         //
+        return this.parseSummaryTickers (response, symbols);
+    }
+
+    parseSummaryTickers (response: List | Dict, symbols: Strings): Tickers {
         const tickers: List = [];
-        let rawTickers: Dict[] = [];
         if (Array.isArray (response)) {
-            rawTickers = response;
-        }
-        for (let i = 0; i < rawTickers.length; i++) {
-            const ticker = this.parseTicker (this.safeDict (rawTickers, i, {}));
-            tickers.push (ticker);
+            for (let i = 0; i < response.length; i++) {
+                const ticker = this.parseTicker (this.safeDict (response, i, {}));
+                tickers.push (ticker);
+            }
         }
         return this.filterByArrayTickers (tickers, 'symbol', symbols);
     }

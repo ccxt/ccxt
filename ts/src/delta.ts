@@ -2300,14 +2300,13 @@ export default class delta extends Exchange {
         const clientOrderId = this.safeStringN (params, [ 'clientOrderId', 'client_oid', 'clientOid' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_oid', 'clientOid' ]);
         const request: Dict = {};
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['client_oid'] = clientOrderId;
-            response = await this.privateGetOrdersClientOrderIdClientOid (this.extend (request, paramsOmitted));
         } else {
             request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (clientOrderId !== undefined) ? await this.privateGetOrdersClientOrderIdClientOid (requestParams) : await this.privateGetOrdersOrderId (requestParams);
         //
         //     {
         //         "success": true,
@@ -2389,12 +2388,11 @@ export default class delta extends Exchange {
         if (limit !== undefined) {
             request['page_size'] = limit;
         }
-        let response = undefined;
-        if (method === 'privateGetOrders') {
-            response = await this.privateGetOrders (this.extend (request, params));
-        } else if (method === 'privateGetOrdersHistory') {
-            response = await this.privateGetOrdersHistory (this.extend (request, params));
+        if ((method !== 'privateGetOrders') && (method !== 'privateGetOrdersHistory')) {
+            return this.parseOrders ([], market, since, limit);
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (method === 'privateGetOrders') ? await this.privateGetOrders (requestParams) : await this.privateGetOrdersHistory (requestParams);
         //
         //     {
         //         "success": true,

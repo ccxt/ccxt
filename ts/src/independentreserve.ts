@@ -943,14 +943,12 @@ export default class independentreserve extends Exchange {
             'secondaryCurrencyCode': market['quoteId'],
             'orderType': orderType,
         };
-        let response: Dict;
         request['volume'] = amount;
         if (type === 'limit') {
             request['price'] = price;
-            response = await this.privatePostPlaceLimitOrder (this.extend (request, params));
-        } else {
-            response = await this.privatePostPlaceMarketOrder (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (type === 'limit') ? await this.privatePostPlaceLimitOrder (requestParams) : await this.privatePostPlaceMarketOrder (requestParams);
         return this.safeOrder ({
             'info': response,
             'id': this.safeString (response, 'OrderGuid'),

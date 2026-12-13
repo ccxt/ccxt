@@ -1350,11 +1350,9 @@ export default class toobit extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let candles: List = [];
         if (endpoint === 'index') {
             request['symbol'] = this.safeString (market['info'], 'indexToken'); // index klines take the index id instead of the market id
             const indexResponse = await this.commonGetQuoteV1IndexKlines (this.extend (request, paramsPrice));
-            candles = this.safeList (indexResponse, 'data', []);
             //
             //     {
             //         "code": 200,
@@ -1382,9 +1380,9 @@ export default class toobit extends Exchange {
             //         ]
             //     }
             //
+            return this.parseOHLCVs (this.safeList (indexResponse, 'data', []), market, timeframe, since, limit);
         } else if (endpoint === 'mark') {
             const markResponse = await this.commonGetQuoteV1MarkPriceKlines (this.extend (request, paramsPrice));
-            candles = this.safeList (markResponse, 'data', []);
             //
             //     {
             //         "code": 200,
@@ -1402,8 +1400,9 @@ export default class toobit extends Exchange {
             //         ]
             //     }
             //
+            return this.parseOHLCVs (this.safeList (markResponse, 'data', []), market, timeframe, since, limit);
         } else {
-            candles = await this.commonGetQuoteV1Klines (this.extend (request, paramsPrice));
+            const candles = await this.commonGetQuoteV1Klines (this.extend (request, paramsPrice));
             //
             //    [
             //        [
@@ -1421,8 +1420,8 @@ export default class toobit extends Exchange {
             //        ],
             //        ...
             //
+            return this.parseOHLCVs (candles, market, timeframe, since, limit);
         }
-        return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -1464,12 +1463,8 @@ export default class toobit extends Exchange {
             }
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
-        let response: List;
-        if (type === 'spot') {
-            response = await this.commonGetQuoteV1Ticker24hr (this.extend (request, paramsMarketType));
-        } else {
-            response = await this.commonGetQuoteV1ContractTicker24hr (this.extend (request, paramsMarketType));
-        }
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: List = (type === 'spot') ? await this.commonGetQuoteV1Ticker24hr (query) : await this.commonGetQuoteV1ContractTicker24hr (query);
         //
         //    [
         //        {
@@ -1778,10 +1773,9 @@ export default class toobit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let response = undefined;
         const marketType = this.handleMarketTypeAndParams ('fetchBalance', undefined, params)[0];
         if (this.inArray (marketType, [ 'swap', 'future' ])) {
-            response = await this.privateGetApiV1FuturesBalance ();
+            const response = await this.privateGetApiV1FuturesBalance ();
             //
             //     [
             //         {
@@ -1794,8 +1788,9 @@ export default class toobit extends Exchange {
             //         }
             //     ]
             //
+            return this.parseBalanceList (response);
         } else {
-            response = await this.privateGetApiV1Account ();
+            const response = await this.privateGetApiV1Account ();
             //
             //    {
             //        "userId": "912902020",
@@ -1811,8 +1806,8 @@ export default class toobit extends Exchange {
             //        ]
             //    }
             //
+            return this.parseBalanceList (response);
         }
-        return this.parseBalanceList (response);
     }
 
     parseBalanceList (response: any): Balances {
@@ -1856,14 +1851,13 @@ export default class toobit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let response: Dict = {};
         if (this.safeBool (market, 'spot', false)) {
-            const [ request, paramsRequest ] = this.createOrderRequest (symbol, type, side, amount, price, params);
-            response = await this.privatePostApiV1SpotOrder (this.extend (request, paramsRequest));
-        } else {
-            const [ request, paramsRequest ] = this.createContractOrderRequest (symbol, type, side, amount, price, params);
-            response = await this.privatePostApiV1FuturesOrder (this.extend (request, paramsRequest));
+            const [ spotRequest, spotParams ] = this.createOrderRequest (symbol, type, side, amount, price, params);
+            const spotResponse = await this.privatePostApiV1SpotOrder (this.extend (spotRequest, spotParams));
+            return this.parseOrder (this.extend ({}, spotResponse), market);
         }
+        const [ request, paramsRequest ] = this.createContractOrderRequest (symbol, type, side, amount, price, params);
+        const response = await this.privatePostApiV1FuturesOrder (this.extend (request, paramsRequest));
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -2167,12 +2161,8 @@ export default class toobit extends Exchange {
         if (marketType === 'none') {
             throw new ArgumentsRequired (this.id + ' cancelOrder() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        let response: Dict = {};
-        if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotOrder (this.extend (request, paramsMarketType));
-        } else {
-            response = await this.privateDeleteApiV1FuturesOrder (this.extend (request, paramsMarketType));
-        }
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (marketType === 'spot') ? await this.privateDeleteApiV1SpotOrder (query) : await this.privateDeleteApiV1FuturesOrder (query);
         // response same as in `createOrder`
         const status = this.parseOrderStatus (this.safeString (response, 'status'));
         if (status !== 'open') {
@@ -2205,18 +2195,12 @@ export default class toobit extends Exchange {
         if (marketType === 'none') {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotOpenOrders (this.extend (request, paramsMarketType));
-            //
-            // {"success":true}  // always same response
-            //
-        } else {
-            response = await this.privateDeleteApiV1FuturesBatchOrders (this.extend (request, paramsMarketType));
-            //
-            // { "code": 200, "message":"success", "timestamp":1541161088303 }
-            //
-        }
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (marketType === 'spot') ? await this.privateDeleteApiV1SpotOpenOrders (query) : await this.privateDeleteApiV1FuturesBatchOrders (query);
+        //
+        // spot: {"success":true}
+        // futures: { "code": 200, "message":"success", "timestamp":1541161088303 }
+        //
         return [
             this.safeOrder ({
                 'info': response,
@@ -2250,31 +2234,26 @@ export default class toobit extends Exchange {
         if (marketType === 'none') {
             throw new ArgumentsRequired (this.id + ' cancelOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"');
         }
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.privateDeleteApiV1SpotCancelOrderByIds (this.extend (request, paramsMarketType));
-            //
-            // {"success":true}  // always same response
-            //
-        } else {
-            response = await this.privateDeleteApiV1FuturesCancelOrderByIds (this.extend (request, paramsMarketType));
-            //
-            // {
-            //     "code":200,
-            //     "result":[
-            //         {
-            //             "orderId":"1327047813809448704",
-            //             "code":-2013
-            //         },
-            //         {
-            //             "orderId":"1327047814212101888",
-            //             "code":-2013
-            //         }
-            //     ]
-            // }
-            //
-            // or empty array if no orders were canceled
-        }
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (marketType === 'spot') ? await this.privateDeleteApiV1SpotCancelOrderByIds (query) : await this.privateDeleteApiV1FuturesCancelOrderByIds (query);
+        //
+        // spot: {"success":true}
+        // futures:
+        // {
+        //     "code":200,
+        //     "result":[
+        //         {
+        //             "orderId":"1327047813809448704",
+        //             "code":-2013
+        //         },
+        //         {
+        //             "orderId":"1327047814212101888",
+        //             "code":-2013
+        //         }
+        //     ]
+        // }
+        //
+        // or empty array if no orders were canceled
         const result: Dict[] = this.safeList (response, 'result', []);
         return this.parseOrders (result, market);
     }
@@ -2301,12 +2280,8 @@ export default class toobit extends Exchange {
             'orderId': id,
         };
         const market = this.market (symbol);
-        let response: Dict = {};
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateGetApiV1SpotOrder (this.extend (request, params));
-        } else {
-            response = await this.privateGetApiV1FuturesOrder (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (this.safeBool (market, 'spot', false)) ? await this.privateGetApiV1SpotOrder (query) : await this.privateGetApiV1FuturesOrder (query);
         //
         //    {
         //        "time": "1756140208069",
@@ -2364,9 +2339,8 @@ export default class toobit extends Exchange {
             request['limit'] = limit;
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
-        let response: List = [];
         if (marketType === 'spot') {
-            response = await this.privateGetApiV1SpotOpenOrders (this.extend (request, paramsMarketType));
+            const spotResponse = await this.privateGetApiV1SpotOpenOrders (this.extend (request, paramsMarketType));
             //
             //    [
             //        {
@@ -2394,9 +2368,9 @@ export default class toobit extends Exchange {
             //        }, ...
             //    ]
             //
-        } else {
-            response = await this.privateGetApiV1FuturesOpenOrders (this.extend (request, paramsMarketType));
+            return this.parseOrders (spotResponse, market, since, limit);
         }
+        const response = await this.privateGetApiV1FuturesOpenOrders (this.extend (request, paramsMarketType));
         return this.parseOrders (response, market, since, limit);
     }
 
@@ -2429,9 +2403,8 @@ export default class toobit extends Exchange {
             requestUntil['symbol'] = market['id'];
         }
         const marketType = this.handleMarketTypeAndParams ('fetchOrders', market, paramsUntil)[0];
-        let response: List = [];
         if (marketType === 'spot') {
-            response = await this.privateGetApiV1SpotTradeOrders (requestUntil);
+            const response = await this.privateGetApiV1SpotTradeOrders (requestUntil);
             //
             //    [
             //        {
@@ -2459,10 +2432,9 @@ export default class toobit extends Exchange {
             //        }, ...
             //    ]
             //
-        } else {
-            throw new NotSupported (this.id + ' fetchOrders() is not supported for ' + marketType + ' markets');
+            return this.parseOrders (response, market, since, limit);
         }
-        return this.parseOrders (response, market, since, limit);
+        throw new NotSupported (this.id + ' fetchOrders() is not supported for ' + marketType + ' markets');
     }
 
     /**
@@ -2492,11 +2464,10 @@ export default class toobit extends Exchange {
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         const marketType = this.handleMarketTypeAndParams ('fetchClosedOrders', market, paramsUntil)[0];
-        let response: Dict | List = [];
         if (marketType === 'spot') {
             throw new NotSupported (this.id + ' fetchClosedOrders() is not supported for ' + marketType + ' markets');
         } else {
-            response = await this.privateGetApiV1FuturesHistoryOrders (requestUntil);
+            const response = await this.privateGetApiV1FuturesHistoryOrders (requestUntil);
             //
             //    [
             //        {
@@ -2523,16 +2494,20 @@ export default class toobit extends Exchange {
             //        }
             //    ]
             //
+            const ordersList = this.parseClosedOrderRows (response);
+            return this.parseOrders (ordersList, market, since, limit);
         }
+    }
+
+    parseClosedOrderRows (response: Dict | List): Dict[] {
         const ordersList: Dict[] = [];
-        let responseList: List = [];
         if (Array.isArray (response)) {
-            responseList = response;
+            const responseList: List = response;
+            for (let i = 0; i < responseList.length; i++) {
+                ordersList.push ({ 'result': responseList[i] });
+            }
         }
-        for (let i = 0; i < responseList.length; i++) {
-            ordersList.push ({ 'result': responseList[i] });
-        }
-        return this.parseOrders (ordersList, market, since, limit);
+        return ordersList;
     }
 
     /**
@@ -2566,9 +2541,8 @@ export default class toobit extends Exchange {
         request['symbol'] = market['id'];
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsMarketType);
-        let response: List = [];
         if (marketType === 'spot') {
-            response = await this.privateGetApiV1AccountTrades (this.extend (requestUntil, paramsUntil));
+            const response = await this.privateGetApiV1AccountTrades (this.extend (requestUntil, paramsUntil));
             //
             //    [
             //        {
@@ -2594,8 +2568,9 @@ export default class toobit extends Exchange {
             //            "ticketId": "4864450547563401875"
             //        }, ...
             //
+            return this.parseTrades (response, market, since, limit);
         } else {
-            response = await this.privateGetApiV1FuturesUserTrades (requestUntil);
+            const response = await this.privateGetApiV1FuturesUserTrades (requestUntil);
             //
             //    [
             //        {
@@ -2616,8 +2591,8 @@ export default class toobit extends Exchange {
             //        }
             //    ]
             //
+            return this.parseTrades (response, market, since, limit);
         }
-        return this.parseTrades (response, market, since, limit);
     }
 
     /**
@@ -2707,12 +2682,8 @@ export default class toobit extends Exchange {
             requestUntil['limit'] = limit;
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLedger', undefined, paramsUntil);
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.privateGetApiV1AccountBalanceFlow (this.extend (requestUntil, paramsMarketType));
-        } else {
-            response = await this.privateGetApiV1FuturesBalanceFlow (this.extend (requestUntil, paramsMarketType));
-        }
+        const query: Dict = this.extend (requestUntil, paramsMarketType);
+        const response: List = (marketType === 'spot') ? await this.privateGetApiV1AccountBalanceFlow (query) : await this.privateGetApiV1FuturesBalanceFlow (query);
         //
         // both answers are same format
         //
@@ -2784,8 +2755,6 @@ export default class toobit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let response = undefined;
-        let market: Market = undefined;
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTradingFees', undefined, params);
         if (marketType === 'spot') {
             throw new NotSupported (this.id + ' fetchTradingFees(): does not support ' + marketType + ' markets');
@@ -2794,13 +2763,17 @@ export default class toobit extends Exchange {
             if (symbol === undefined) {
                 throw new BadRequest (this.id + ' fetchTradingFees requires a params["symbol"]');
             }
-            const symbolMarket: Market = this.market (symbol);
-            market = symbolMarket;
+            const market = this.market (symbol);
             const request: Dict = {
-                'symbol': symbolMarket['id'],
+                'symbol': market['id'],
             };
-            response = await this.privateGetApiV1FuturesCommissionRate (this.extend (request, paramsSymbol));
+            const response = await this.privateGetApiV1FuturesCommissionRate (this.extend (request, paramsSymbol));
+            return this.parseTradingFeesResponse (response, market);
         }
+        return this.parseTradingFeesResponse (undefined, undefined);
+    }
+
+    parseTradingFeesResponse (response: NullableDict, market: Market): TradingFees {
         //
         // {
         //     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
@@ -2876,9 +2849,20 @@ export default class toobit extends Exchange {
             request['limit'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
-        let response: List = [];
+        const response = await this.fetchTransactionOrders (type, requestUntil, paramsUntil);
+        const transactType = (type === 'deposits') ? 'deposit' : 'withdrawal';
+        const results = [];
+        for (let i = 0; i < response.length; i++) {
+            results.push (this.extend (this.parseTransactionWithType (this.safeDict (response, i, {}), currency, transactType), paramsUntil));
+        }
+        const sorted = this.sortBy (results, 'timestamp');
+        const currencyCode = (currency !== undefined) ? this.safeString (currency, 'code') : undefined;
+        return this.filterByCurrencySinceLimit (sorted, currencyCode, since, limit);
+    }
+
+    async fetchTransactionOrders (type: Str, request: Dict, params: Dict = {}): Promise<List> {
         if (type === 'deposits') {
-            response = await this.privateGetApiV1AccountDepositOrders (this.extend (requestUntil, paramsUntil));
+            return await this.privateGetApiV1AccountDepositOrders (this.extend (request, params));
             //
             // [
             //     {
@@ -2901,7 +2885,7 @@ export default class toobit extends Exchange {
             // ]
             //
         } else if (type === 'withdrawals') {
-            response = await this.privateGetApiV1AccountWithdrawOrders (this.extend (requestUntil, paramsUntil));
+            return await this.privateGetApiV1AccountWithdrawOrders (this.extend (request, params));
             //
             // [
             //     {
@@ -2930,14 +2914,7 @@ export default class toobit extends Exchange {
             // ]
             //
         }
-        const transactType = (type === 'deposits') ? 'deposit' : 'withdrawal';
-        const results = [];
-        for (let i = 0; i < response.length; i++) {
-            results.push (this.extend (this.parseTransactionWithType (this.safeDict (response, i, {}), currency, transactType), paramsUntil));
-        }
-        const sorted = this.sortBy (results, 'timestamp');
-        const currencyCode = (currency !== undefined) ? this.safeString (currency, 'code') : undefined;
-        return this.filterByCurrencySinceLimit (sorted, currencyCode, since, limit);
+        return [];
     }
 
     parseTransactionWithType (transaction: Dict, currency: Currency = undefined, transactType: Str = undefined): Transaction {

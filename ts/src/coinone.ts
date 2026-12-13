@@ -587,16 +587,14 @@ export default class coinone extends Exchange {
             'quote_currency': 'KRW',
         };
         let market: Market = undefined;
-        let response = undefined;
         if (symbolsNormalized !== undefined) {
             const first = this.safeString (symbolsNormalized, 0);
             market = this.market (first);
             request['quote_currency'] = market['quote'];
             request['target_currency'] = market['base'];
-            response = await this.v2PublicGetTickerNewQuoteCurrencyTargetCurrency (this.extend (request, params));
-        } else {
-            response = await this.v2PublicGetTickerNewQuoteCurrency (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (symbolsNormalized !== undefined) ? await this.v2PublicGetTickerNewQuoteCurrencyTargetCurrency (requestParams) : await this.v2PublicGetTickerNewQuoteCurrency (requestParams);
         //
         //     {
         //         "result": "success",

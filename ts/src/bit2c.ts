@@ -497,7 +497,6 @@ export default class bit2c extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // max 100000
         }
-        let responseList: Dict[] = [];
         if ((method === 'publicGetExchangesPairTrades') || (method === 'public_get_exchanges_pair_trades')) {
             const response = await this.publicGetExchangesPairTrades (this.extend (request, params));
             //
@@ -507,18 +506,23 @@ export default class bit2c extends Exchange {
             //         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
             //     ]
             //
-            if (typeof response === 'string') {
-                throw new ExchangeError (response);
-            }
-            responseList = this.toArray (response);
+            return this.parseTrades (this.parseTradeRows (response), market, since, limit);
         } else {
             const response = await this.publicGetExchangesPairLasttrades (this.extend (request, params));
-            if (typeof response === 'string') {
-                throw new ExchangeError (response);
-            }
-            responseList = this.toArray (response);
+            return this.parseTrades (this.parseTradeRows (response), market, since, limit);
         }
-        return this.parseTrades (responseList, market, since, limit);
+    }
+
+    parseTradeRows (response: List | Dict | string): Dict[] {
+        if (typeof response === 'string') {
+            throw new ExchangeError (response);
+        }
+        if (Array.isArray (response)) {
+            const responseList: List = response;
+            return responseList;
+        }
+        const trades: Dict = response;
+        return this.toArray (trades);
     }
 
     /**
@@ -595,22 +599,19 @@ export default class bit2c extends Exchange {
             'Amount': amount,
             'Pair': market['id'],
         };
-        let response = undefined;
         if (type === 'market') {
-            if (side === 'buy') {
-                response = await this.privatePostOrderAddOrderMarketPriceBuy (this.extend (request, params));
-            } else {
-                response = await this.privatePostOrderAddOrderMarketPriceSell (this.extend (request, params));
-            }
+            const requestParams: Dict = this.extend (request, params);
+            const response: Dict = (side === 'buy') ? await this.privatePostOrderAddOrderMarketPriceBuy (requestParams) : await this.privatePostOrderAddOrderMarketPriceSell (requestParams);
+            return this.parseOrder (response, market);
         } else {
             request['Price'] = price;
             const amountString = this.numberToString (amount);
             const priceString = this.numberToString (price);
             request['Total'] = this.parseToNumeric (Precise.stringMul (amountString, priceString));
             request['IsBid'] = (side === 'buy');
-            response = await this.privatePostOrderAddOrder (this.extend (request, params));
+            const response = await this.privatePostOrderAddOrder (this.extend (request, params));
+            return this.parseOrder (response, market);
         }
-        return this.parseOrder (response, market);
     }
 
     /**
