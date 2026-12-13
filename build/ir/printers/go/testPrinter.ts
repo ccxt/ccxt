@@ -3,7 +3,7 @@ import { assertNever, type IRClass, type IRExpr, type IRMethod, type IRModule, t
 export type GoTestMode = 'base' | 'cache' | 'exchange' | 'main';
 type Method = Extract<IRExpr, { kind: 'methodCall' }>;
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
-interface Expr { code: string; type: string; compact?: string; binary?: boolean; fields?: Map<string, string> }
+interface Expr { code: string; type: string; compact?: string; binary?: boolean; op?: string; fields?: Map<string, string> }
 interface Signature { name: string; params: string[]; result: string; fn: IRMethod }
 const MAP = 'map[string]any';
 const LIST = '[]any';
@@ -103,10 +103,11 @@ function bare(e: IRExpr): IRExpr { while (e.kind === 'cast' || e.kind === 'paren
 function text(e: Expr, compact = false): string { return compact ? e.compact ?? e.code : e.code; }
 function operand(e: Expr, compact = false): string { return e.binary ? `(${text(e, compact)})` : e.code; }
 function binary(a: Expr, op: string, b: Expr, type = 'bool'): Expr {
-    const code = `${operand(a)} ${op} ${operand(b)}`;
+    const chain = a.op === op && (type === 'string' || op === '&&' || op === '||');
+    const code = `${chain ? a.code : operand(a)} ${op} ${operand(b)}`;
     const gap = type === 'bool' || op === '/' && b.code.startsWith('*') ? ' ' : '';
-    const compact = `${operand(a, true)}${gap}${op}${gap}${operand(b, true)}`;
-    return { code, type, compact, binary: true };
+    const compact = `${chain ? text(a, true) : operand(a, true)}${gap}${op}${gap}${operand(b, true)}`;
+    return { code, type, compact, binary: true, op };
 }
 function not(x: Expr): Expr { return expr(`!${operand(x)}`, 'bool'); }
 function scalar(type: string): boolean { return ['string', 'int', INT, FLOAT, 'bool', 'byte'].includes(type); }
@@ -186,6 +187,22 @@ function exits(body: IRStmt[]): boolean {
     return s?.kind === 'returnStmt' || s?.kind === 'throwStmt' || (s?.kind === 'ifStmt' && exits(s.thenBody) && exits(s.elseBody ?? []));
 }
 
+// Branch assignments can widen a numeric initializer or replace a dictionary with an array-shaped JSON body.
+function writes(body: IRStmt[], name: string, values: IRExpr[] = []): IRExpr[] {
+    for (const s of body) {
+        if (s.kind === 'varDecl' && s.name === name) break;
+        if (s.kind === 'assign' && s.target.kind === 'varRef' && s.target.name === name) values.push(bare(s.value));
+        if (s.kind === 'ifStmt') {
+            writes(s.thenBody, name, values);
+            writes(s.elseBody ?? [], name, values);
+        } else if (s.kind === 'tryStmt') {
+            writes(s.tryBody, name, values);
+            if (s.catchVar !== name) writes(s.catchBody ?? [], name, values);
+        } else if ('body' in s && !(s.kind === 'forRange' && s.varName === name)) writes(s.body, name, values);
+    }
+    return values;
+}
+
 export class GoTestPrinter {
     private functions = new Map<string, Signature>();
     private methods = new Map<string, Signature>();
@@ -195,6 +212,7 @@ export class GoTestPrinter {
     private lines: string[] = [];
     private imports = new Set<string>();
     private depth = 0;
+    private literalDepth = 0;
     private seq = 0;
     private current!: Signature;
     private returnFlag = '';
@@ -336,13 +354,14 @@ export class GoTestPrinter {
                 const end = body.findIndex((s, j) => j > i && marked(s, '@SKIP_END_GO'));
                 if (end !== -1) i = end;
             }
-            this.statement(body[i]);
+            const s = body[i];
+            if (s.kind === 'varDecl') this.declare(s, s.isMutated ? writes(body.slice(i + 1), s.name) : []);
+            else this.statement(s);
         }
         this.vars = outer;
     }
-    private statement(s: IRStmt): void {
+    private statement(s: Exclude<IRStmt, Decl>): void {
         switch (s.kind) {
-        case 'varDecl': return this.declare(s);
         case 'arrayDestructure': {
             const value = this.expression(s.init);
             const proxy = s.init.kind === 'methodCall' && s.init.method === 'checkProxySettings';
@@ -362,14 +381,15 @@ export class GoTestPrinter {
             const dest = this.expression(s.target);
             const value = this.expression(s.value, dest.type);
             const op = s.kind === 'assign' ? '=' : ({ numAdd: '+=', strConcat: '+=', sub: '-=', mul: '*=', div: '/=', mod: '%=' })[s.op];
-            this.line(`${dest.code} ${op} ${this.as(value, dest.type)}`);
+            const rhs = dest.type === 'any' && pointer(value.type) ? `DerefScalar(${value.code})` : this.as(value, dest.type);
+            this.line(`${dest.code} ${op} ${rhs}`);
             return;
         }
         case 'exprStmt': {
             const e = s.expr;
             if (e.kind === 'awaitExpr') { this.awaited(e.expr, true); return; }
             const value = this.expression(e);
-            this.line(value.code);
+            if (value.code) this.line(value.code);
             return;
         }
         case 'ifStmt': {
@@ -456,7 +476,7 @@ export class GoTestPrinter {
             this.returnFlag = outer;
         }
     }
-    private declare(s: Decl): void {
+    private declare(s: Decl, updates: IRExpr[]): void {
         const name = id(s.name);
         const init = s.init && bare(s.init);
         if (init?.kind === 'newExpr' && init.className === 'ccxt.Exchange') {
@@ -468,7 +488,7 @@ export class GoTestPrinter {
             return;
         }
         if (!init || init.kind === 'nullLit') {
-            const type = nullableType(s.varType);
+            const type = updates.length && updates.every(v => v.type.kind === 'float') ? NUM : nullableType(s.varType);
             this.line(`var ${name} ${type}`);
             this.bind(s.name, type);
             return;
@@ -481,10 +501,11 @@ export class GoTestPrinter {
             else if (this.mode === 'main' && init.elements.length && init.elements.every(x => x.expr.kind === 'dictLit')) expected = ROWS;
         }
         if (init.kind === 'intLit' && (s.name === 'outsideLimit' || init.value > 2147483647)) expected = INT;
-        if (this.current.fn.name === 'urlencodedToDict' && s.isMutated && init.kind === 'arrGet') expected = 'any';
+        if (init.kind === 'intLit' && updates.some(v => v.type.kind === 'float')) expected = FLOAT;
+        if (updates.some(v => v.kind === 'funcCall' && v.name === 'jsonParse')) expected = 'any';
         const value = this.expression(init, expected);
         let type = expected ?? value.type;
-        if (s.rawTypeName === 'Dict' && type === 'any') type = MAP;
+        if (!expected && s.rawTypeName === 'Dict' && type === 'any') type = MAP;
         if (this.current.fn.name === 'assertType' && ['entryKeyVal', 'formatKeyVal'].includes(s.name)) {
             this.line(`${name} := DerefScalar(${value.code})`);
         } else if (type !== value.type && type === 'any') {
@@ -634,6 +655,9 @@ export class GoTestPrinter {
         return expr(name, type);
     }
     private testType(v: Expr, check: string, cls?: string): Expr {
+        if ((check === 'isString' && v.type === STR) || (check === 'isBool' && v.type === '*bool') || (check === 'isNumber' && [TIME, NUM].includes(v.type))) {
+            return binary(v, '!=', expr('nil'));
+        }
         if (check === 'instanceOf') {
             const err = v.type === ERROR ? v : this.checked(v, ERROR);
             return binary(binary(err, '!=', expr('nil')), '&&', expr(`ccxt.${cls}Family[${err.code}.Type]`, 'bool'));
@@ -743,8 +767,8 @@ export class GoTestPrinter {
             this.line(`${call}, *${hint.code})`);
             this.close(' else {'); this.depth++;
             this.line(`${call})`);
-            this.depth--;
-            return expr('}', '');
+            this.close();
+            return expr('', '');
         }
         const all = [...args];
         for (const p of sig.fn.params.slice(args.length)) {
@@ -763,6 +787,15 @@ export class GoTestPrinter {
             if (this.mode === 'cache') return this.cacheEqual(args);
             return expr(`${this.use('reflect')}.DeepEqual(${this.args(args)})`, 'bool');
         case 'jsonParse': {
+            const input = bare(args[0]);
+            if (input.kind === 'funcCall' && input.name === 'jsonStringify') {
+                const bytes = this.temp('encoded');
+                const value = this.temp('decoded');
+                this.line(`${bytes}, _ := ${this.use('encoding/json')}.Marshal(${this.args(input.args)})`);
+                this.line(`var ${value} any`);
+                this.line(`_ = json.Unmarshal(${bytes}, &${value})`);
+                return expr(value);
+            }
             if (this.vars.has('exchange')) return expr(`exchange.ParseJson(${this.args(args)})`);
             const value = this.temp('decoded');
             this.line(`var ${value} any`);
@@ -800,14 +833,19 @@ export class GoTestPrinter {
     }
     private dictionary(e: Extract<IRExpr, { kind: 'dictLit' }>): Expr {
         const fields = new Map<string, string>();
-        const entries = e.entries.map(entry => {
+        const multiline = e.entries.length > 3;
+        if (multiline) this.literalDepth++;
+        const entries = e.entries.map((entry): [string, string] => {
             if (entry.spread) return this.unsupported(e);
             const key = this.expression(entry.key);
             const value = this.expression(entry.value);
             if (entry.key.kind === 'strLit') fields.set(entry.key.value, value.type);
-            return `${this.as(key, 'string')}: ${value.code}`;
+            return [this.as(key, 'string'), value.code];
         });
-        return { code: `${MAP}{${entries.join(', ')}}`, type: MAP, fields };
+        if (multiline) this.literalDepth--;
+        const indent = '\t'.repeat(this.depth + this.literalDepth);
+        const content = multiline ? `\n${align(entries, indent + '\t').join('\n')}\n${indent}` : entries.map(([k, v]) => `${k}: ${v}`).join(', ');
+        return { code: `${MAP}{${content}}`, type: MAP, fields };
     }
     private property(e: Extract<IRExpr, { kind: 'propGet' | 'propSet' }>): Expr {
         const v = this.expression(e.target);
