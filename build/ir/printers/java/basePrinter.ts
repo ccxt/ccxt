@@ -106,6 +106,7 @@ class BaseContext extends JavaPrintContext {
     override baseLocal = (name: string, init?: IRExpr, slot?: number): string | undefined => {
         // Request bodies passed through option extraction can be lists as well as dictionaries.
         const method = this.currentMethod?.name;
+        if (method === 'cleanCache' && name === 'client' && init?.kind === 'arrGet') return 'Client';
         if (method === 'fetch2' && (name === 'requestParams' || slot === 1)) return 'Object';
         if (method === 'handleParamString' && name === 'paramsOmitted') return 'Object';
         if (method === 'handleOptionAndParams' && (slot === 1 || name === 'paramsOmitted')) return 'Object';
@@ -115,7 +116,10 @@ class BaseContext extends JavaPrintContext {
 
     override baseType = (expr: IRExpr): string | undefined => {
         if (expr.kind === 'dynamicCall') return 'CompletableFuture<?>';
-        if (expr.kind === 'propGet' && expr.target.kind === 'thisRef' && expr.prop === 'fetchHistoryCacheSize') return 'int';
+        if (expr.kind === 'propGet' && expr.target.kind === 'thisRef') {
+            if (expr.prop === 'fetchHistoryCacheSize' || expr.prop === 'minFundingAddressLength') return 'int';
+            if (expr.prop === 'reduceFees' || expr.prop === 'substituteCommonCurrencyCodes') return 'boolean';
+        }
         if (expr.kind === 'propGet' && expr.target.kind === 'varRef' && exprJavaType(this, expr.target) === 'BaseExchange') {
             return BASE_FIELD_TYPES[expr.prop] ?? 'Object';
         }
@@ -135,6 +139,11 @@ class BaseContext extends JavaPrintContext {
     };
 
     override baseExpr = (expr: IRExpr): string | undefined => {
+        if (expr.kind === 'compare' && (expr.op === 'eq' || expr.op === 'neq') && expr.right.kind === 'nullLit'
+            && expr.left.kind === 'propGet' && expr.left.target.kind === 'thisRef'
+            && ['int', 'long', 'double', 'boolean'].includes(exprJavaType(this, expr.left))) {
+            return expr.op === 'eq' ? 'false' : 'true';
+        }
         if (expr.kind === 'propGet' && expr.target.kind === 'varRef' && exprJavaType(this, expr.target) === 'BaseExchange') {
             return `${printExpr(this, expr.target)}.${expr.prop}`;
         }
