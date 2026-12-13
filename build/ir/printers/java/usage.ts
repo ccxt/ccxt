@@ -162,25 +162,24 @@ function collectCall(ctx: JavaPrintContext, e: Call, use: Use, useKeyed: Use): v
  */
 export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<string, Set<string>> {
     const out = new Map<string, Set<string>>();
-    const declared = new Map<string, number>();
+    const declared = new Set<string>();
     const blocked = new Set<string>();
     const result = returnKind(ctx);
     const returnsTickers = ctx.currentMethod?.typedInfo?.javaReturnType === 'Tickers';
     const tickerWrites = new Map<string, IRExpr[]>();
     const guardedReads: [string, string][] = [];
-    let branchDepth = 0;
 
     function bind(name: string): void {
         if (declared.has(name) || ctx.currentMethod?.paramNames?.includes(javaIdent(name))) blocked.add(name);
-        declared.set(name, branchDepth);
+        declared.add(name);
     }
     function useKeyed(expr: IRExpr | undefined, type: string | undefined): void {
-        // A safe reader inside one branch can probe a different shape than its
-        // siblings (e.g. spot data is a list, swap data a dictionary).
+        // Safe readers return null on mismatched runtime shapes (e.g. a boolean
+        // ack or array payload probed with safeString), so a safe reader can
+        // disprove a conflicting candidate but must never establish a cast alone.
         const e = expr && unwrap(expr);
         if (e?.kind !== 'varRef' || !type) return;
-        if (declared.get(e.name) === branchDepth) use(e, type);
-        else guardedReads.push([e.name, type]);
+        guardedReads.push([e.name, type]);
     }
     function block(expr: IRExpr | undefined): void {
         const e = expr && unwrap(expr);
@@ -317,15 +316,11 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
         // Also descend through untagged dict entries, array elements and switch cases.
         for (const [k, child] of Object.entries(node)) {
             if (k === 'span' || k === 'comments' || k === 'calleeSig' || k === 'type' || k.endsWith('Type')) continue;
-            const branch = k === 'thenBody' || k === 'elseBody' || k === 'thenExpr' || k === 'elseExpr'
-                || (n.kind === 'logical' && k === 'right');
-            if (branch) branchDepth++;
             visit(child);
-            if (branch) branchDepth--;
         }
     }
     visit(body);
-    // Branch-local probes can disprove a candidate (e.g. data assigned to a
+    // Safe-reader probes can disprove a candidate (e.g. data assigned to a
     // dictionary in one branch, read at index 0 in another), not establish it.
     for (const [name, type] of guardedReads) out.get(name)?.add(type);
     for (const name of blocked) out.delete(name);

@@ -422,6 +422,13 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
             if (uses?.size !== 1 || (!empty && !isDynamicRead(init))) return 'Object';
             inferred.delete('Object');
             inferred.add([...uses][0]);
+            if (!empty) {
+                const u = unwrapParen(init);
+                if (u.kind === 'methodCall' && u.receiver.kind === 'thisRef' && /^safeValue[2N]?$/.test(u.method)) {
+                    const def = u.args[u.method === 'safeValue2' ? 3 : 2];
+                    if (def && def.kind !== 'nullLit') inferred.add(localProducerType(ctx, def));
+                }
+            }
         }
         base = commonLocalType(inferred);
     }
