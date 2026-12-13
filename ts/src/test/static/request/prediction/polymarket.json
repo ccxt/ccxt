@@ -359,6 +359,16 @@
                 ],
                 "output": "{\"op\":{\"type\":\"internalTransfer\",\"args\":{\"account\":\"0xb67f9a782d3678a0bac50c22eacbb4924fe9d4cf\",\"token\":\"0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB\",\"amount\":\"5\",\"to\":\"0x4444444444444444444444444444444444444444\"}},\"sig\":\"0xd9986478824197c499197cad41516a2669c3c01e8ffc53ea922865ae2d3fb80743d7de73af0c998a22825d757c94b6d761f8e83d504c7680d0c181272c5e15e01b\",\"salt\":123456789,\"ts\":1800000000000,\"label\":\"ccxt\"}"
             }
+        ],
+        "fetchTradingFee": [
+            {
+                "description": "fetchTradingFee reads the market fee schedule from gamma",
+                "method": "fetchTradingFee",
+                "url": "https://gamma-api.polymarket.com/markets?clob_token_ids=16040015440196279900485035793550429453516625694844857319147506590755961451627",
+                "input": [
+                    "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES"
+                ]
+            }
         ]
     }
 }
