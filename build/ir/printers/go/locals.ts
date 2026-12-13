@@ -53,7 +53,7 @@ function signerSlot(e: IRExpr, slot: number): string | undefined {
     if (call.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') return undefined;
     if (call.calleeSig?.declaringClass === 'BaseExchange' && lighterSigners.has(call.method)) {
         if (slot === 2 && (call.method === 'lighterSignApproveIntegrator' || call.method === 'lighterSignChangePubkey')) return 'string';
-    } else if (call.calleeSig?.declaringClass !== 'lighter' || !['signAndCreateOrder', 'signAndCancelOrder', 'signAndCancelAllOrders'].includes(call.method)) {
+    } else if (!call.calleeSig || !['signAndCreateOrder', 'signAndCancelOrder', 'signAndCancelAllOrders'].includes(call.method)) {
         return undefined;
     }
     return ['uint8', 'string'][slot];
@@ -81,6 +81,7 @@ export class GoLocals {
     private readonly guards = new Set<IRExpr>();
     private readonly standaloneCalls = new Set<IRExpr>();
     private readonly initializers = new Map<IRExpr, Binding>();
+    private readonly indexedUses = new WeakMap<IRExpr, IRExpr | IRStmt>();
     private readonly shapeTargets: IRExpr[] = [];
     private readonly shapeValues = new WeakSet<IRExpr>();
     private readonly firstSlots = new WeakMap<IRExpr, Binding>();
@@ -265,6 +266,7 @@ export class GoLocals {
     }
 
     private expr(e: IRExpr, parent: IRExpr | IRStmt): void {
+        if (e.kind === 'arrGet') this.indexedUses.set(e, parent);
         if (e.kind === 'typeCheck' && e.check !== 'isNull' && e.check !== 'instanceOf') this.shapeTargets.push(e.target);
         if (e.kind === 'methodCall' && isThisCall(e, 'isDictionary') && e.args[0]) this.shapeTargets.push(e.args[0]);
         let tested = e.kind === 'typeCheck' && e.check === 'isNull' ? e.target
@@ -521,6 +523,148 @@ export class GoLocals {
         return !!b && !b.unsupported && !b.writes.length && b.reads.some(({ parent }) => parent.kind === 'arrJoin')
             && b.reads.every(({ parent, ref }) => (parent.kind === 'arrJoin' || parent.kind === 'arrLen') && parent.target === ref
                 || parent.kind === 'arrPush' && parent.target === ref && (parent.item.kind === 'strLit' || parent.item.kind === 'strConcat'));
+    }
+
+    // WatchMultiple accepts native string hashes as well as a boxed list.
+    watchHashes(decl: Decl, stringParam: (name: string, index: number) => boolean): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length) return false;
+        let typed = false;
+        for (const { parent, ref } of b.reads) {
+            if (parent.kind === 'arrPush' && parent.target === ref && (parent.item.kind === 'strLit' || parent.item.kind === 'strConcat')) continue;
+            if (parent.kind !== 'methodCall' || parent.receiver.kind !== 'thisRef') return false;
+            const index = parent.args.indexOf(ref);
+            if (parent.method === 'watchMultiple' && (index === 1 || index === 3)) continue;
+            if (!stringParam(parent.method, index)) return false;
+            typed = true;
+        }
+        return typed;
+    }
+
+    firstSplitCell(ref: Ref): boolean {
+        const b = this.refs.get(ref);
+        return !!b && !b.unsupported && !b.writes.length && b.init?.kind === 'strSplit'
+            && b.init.sep.kind === 'strLit' && b.init.sep.value.length > 0;
+    }
+
+    // Both branches replace the same slice. Select the list once before its string projection.
+    stringBranch(stmt: Extract<IRStmt, { kind: 'ifStmt' }>): { name: string; yes: Call; no: Call } | undefined {
+        if (stmt.thenBody.length !== 1 || stmt.elseBody?.length !== 1) return;
+        const a = stmt.thenBody[0], b = stmt.elseBody[0];
+        if (a.kind !== 'assign' || b.kind !== 'assign' || a.target.kind !== 'varRef' || b.target.kind !== 'varRef'
+            || a.target.name !== b.target.name || this.ctx.lookupVarType(a.target.name) !== '[]string') return;
+        const yes = a.value.kind === 'cast' ? a.value.expr : a.value;
+        const no = b.value.kind === 'cast' ? b.value.expr : b.value;
+        if (!isThisCall(yes, 'safeList') || !isThisCall(no, 'safeList') || yes.args.length !== 3 || no.args.length !== 3
+            || yes.args[2].kind !== 'varRef' || no.args[2].kind !== 'varRef' || yes.args[2].name !== no.args[2].name
+            || this.ctx.lookupVarType(yes.args[2].name) !== '[]string' || no.args[0].kind !== 'propGet'
+            || no.args[0].target.kind !== 'thisRef' || no.args[0].prop !== 'options') return;
+        return { name: a.target.name, yes, no };
+    }
+
+    // A symbol-list helper may receive either a raw column or an already normalized list.
+    symbolListInput(name: string): '[]any' | 'any' | undefined {
+        const b = this.parameters.get(name);
+        if (!b || b.unsupported || b.writes.length || !b.reads.length) return;
+        if (b.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && isThisCall(parent, 'inArray') && parent.args[1] === ref)) return '[]any';
+        if (b.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && isThisCall(parent, 'marketSymbols') && parent.args[0] === ref
+            || parent.kind === 'dictLit' && parent.entries.some(e => e.key.kind === 'strLit' && e.key.value === 'symbols' && e.value === ref))) return 'any';
+    }
+
+    rawSymbolCalls(): [string, number][] {
+        const sites: [string, number][] = [];
+        const record = (b: Binding) => {
+            if (b.unsupported || b.writes.length) return;
+            for (const { parent, ref } of b.reads) {
+                if (parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef') sites.push([parent.method, parent.args.indexOf(ref)]);
+            }
+        };
+        if (this.method.name === 'watchTradesForSymbols' || this.method.name === 'watchOrderBookForSymbols') {
+            const first = this.method.params[0];
+            if (first) record(this.parameters.get(first.name)!);
+        }
+        for (const stmt of this.method.body) {
+            if (stmt.kind !== 'varDecl' || !stmt.init) continue;
+            const init = stmt.init.kind === 'cast' ? stmt.init.expr : stmt.init;
+            if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef' && (init.method === 'getListFromArrayIndex'
+                || init.method === 'safeList' && init.args[1]?.kind === 'strLit' && init.args[1].value === 'symbols')) record(this.bindings.get(stmt)!);
+        }
+        return sites;
+    }
+
+    rawListConsumer(decl: Decl, mixed: (method: string, index: number) => boolean): boolean {
+        const b = this.bindings.get(decl);
+        return !!b && !b.unsupported && !b.writes.length && !!b.reads.length && b.reads.every(({ parent, ref }) =>
+            parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && mixed(parent.method, parent.args.indexOf(ref)));
+    }
+
+    literalStringTable(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        return !!b && !b.unsupported && !b.writes.length && !!b.reads.length && b.init?.kind === 'dictLit' && !!b.init.entries.length
+            && b.init.entries.every(entry => entry.key.kind === 'strLit' && entry.value.kind === 'arrayLit'
+                && entry.value.elements.every(e => !e.spread && e.expr.kind === 'strLit'))
+            && b.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && isThisCall(parent, 'safeList') && parent.args[0] === ref
+                && parent.args[1]?.kind === 'varRef' && ['string', '*string'].includes(this.ctx.lookupVarType(parent.args[1].name) ?? '')
+                && parent.args[2]?.kind === 'arrayLit' && !parent.args[2].elements.length);
+    }
+
+    membershipChoice(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length !== 2 || !b.reads.some(isNilTest)) return false;
+        const [one, many] = b.writes;
+        return one.expr.kind === 'arrayLit' && one.expr.elements.length === 1 && !one.expr.elements[0].spread
+            && one.expr.elements[0].expr.kind === 'varRef' && many.expr.kind === 'varRef' && this.ctx.lookupVarType(many.expr.name) === 'any'
+            && this.refs.get(one.expr.elements[0].expr) === this.refs.get(many.expr)
+            && b.reads.every(use => isNilTest(use) || use.parent.kind === 'methodCall' && isThisCall(use.parent, 'inArray') && use.parent.args[1] === use.ref);
+    }
+
+    // Keep endpoint cells boxed until the append to a filtered string list.
+    filteredCells(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.init?.kind !== 'arrayLit' || b.init.elements.length) return false;
+        if (b.writes.length === 1 && b.writes[0].expr.kind === 'varRef' && this.ctx.lookupVarType(b.writes[0].expr.name) === list) {
+            return b.reads.some(u => u.parent.kind === 'arrGet') && b.reads.every(({ parent }) => {
+                if (parent.kind === 'arrLen') return true;
+                if (parent.kind !== 'arrGet') return false;
+                const use = this.indexedUses.get(parent);
+                return use?.kind === 'arrPush' && use.item === parent
+                    || use?.kind === 'methodCall' && isThisCall(use, 'inArray') && use.args[0] === parent;
+            });
+        }
+        return false;
+    }
+
+    readonly stringSlots = new WeakSet<IRExpr>();
+
+    stringReads(decl: Decl, paired = false): 'scalar' | 'indexed' | undefined {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length || !b.reads.length) return;
+        let length = false;
+        const slots: IRExpr[] = [];
+        for (const { parent, ref } of b.reads) {
+            if (parent.kind === 'arrLen' && parent.target === ref) length = true;
+            else if (paired && parent.kind === 'arrGet' && parent.target === ref && this.initializers.has(parent)) slots.push(parent);
+            else if (!(parent.kind === 'methodCall' && isThisCall(parent, 'safeString') && parent.args[0] === ref)) return;
+        }
+        if (slots.length && length) return;
+        for (const slot of slots) this.stringSlots.add(slot);
+        return length ? 'indexed' : 'scalar';
+    }
+
+    symbolChoice(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        return !!b && !b.unsupported && !b.writes.length && b.reads.length === 1
+            && b.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && isThisCall(parent, 'marketSymbols') && parent.args[0] === ref);
+    }
+
+    // ArrayConcat returns a heterogeneous list. SafeString handles each slot independently.
+    positionalStrings(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || !b.writes.length) return false;
+        if (!b.writes.every(({ expr, slot }) => slot === undefined && (isThisCall(expr, 'arrayConcat') || isThisCall(expr, 'safeList')
+            || expr.kind === 'varRef' && this.ctx.lookupVarType(expr.name) === list))) return false;
+        return b.reads.every(({ parent, ref }) => (parent.kind === 'arrLen' || parent.kind === 'arrPush') && parent.target === ref
+            || parent.kind === 'methodCall' && parent.args[0] === ref && (isThisCall(parent, 'safeString') || isThisCall(parent, 'arrayConcat')));
     }
 
     exceptionTable(decl: Decl): boolean {
@@ -964,7 +1108,7 @@ export class GoLocals {
                 if (ret === this.ctx.q('[]Order') && reads.every(({ parent: p, ref }) => p.kind === 'arrayLit' || (p.kind === 'dictLit'
                     && p.entries.some(e => e.key.kind === 'strLit' && e.key.value === 'info' && e.value === ref)))) return dict;
             }
-            if (isThisCall(expr.expr, 'loadAccount') && expr.expr.calleeSig?.declaringClass === 'lighter'
+            if (isThisCall(expr.expr, 'loadAccount') && expr.expr.calleeSig
                 && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && lighterSigners.has(p.method) && p.args[0] === ref)) return this.ctx.q('LighterSigner');
             // A sole return already performs this exact boundary conversion.
             if (slot === undefined && reads.every(u => u.parent.kind === 'returnStmt')) {

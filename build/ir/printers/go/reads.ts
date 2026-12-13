@@ -3,7 +3,8 @@ import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
 type ReadUse = {
     emptyAsNil?: boolean; decl?: Decl; assignedTo?: string; returned?: boolean; boxed?: boolean;
-    joined?: boolean; membership?: boolean; concatReturn?: boolean; mapRows?: boolean; callerBag?: boolean;
+    joined?: boolean; membership?: boolean; concatReturn?: boolean; mapRows?: boolean; callerBag?: boolean; decoded?: boolean;
+    readOnlyList?: boolean; indexed?: boolean; dictElements?: boolean;
 };
 const usages = new WeakMap<ReadonlyMap<string, IRMethod>, WeakMap<IRExpr, ReadUse>>();
 
@@ -54,7 +55,10 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
         function fromBag(value: IRExpr, seen: Set<string>): boolean {
             switch (value.kind) {
             case 'varRef':
-                if (bags.has(value.name) || /params|options?$|^query$|subscription/i.test(value.name)) return true;
+                if (bags.has(value.name) || /params|options?$|^query$|subscription/i.test(value.name)
+                    && !sources.get(value.name)?.every(v => v.kind === 'methodCall' && (v.method === 'safeDict' || v.method === 'safeList')
+                        && v.args[0]?.kind === 'varRef' && method.params[1]?.name === v.args[0].name
+                        && method.params[0]?.type.kind === 'class' && method.params[0].type.name === 'Client')) return true;
                 if (seen.has(value.name)) return false;
                 seen.add(value.name);
                 return sources.get(value.name)?.some(v => fromBag(v, seen)) ?? false;
@@ -66,6 +70,26 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
                 if (value.receiver.kind !== 'thisRef' || methods.has(value.method)) return false;
                 if (value.method === 'extend' || value.method === 'deepExtend') return value.args.some(a => fromBag(a, seen));
                 return /^(?:omit(?:Dict)?|safe(?:Dict|List|Value)[2N]?)$/.test(value.method) && !!value.args[0] && fromBag(value.args[0], seen);
+            default: return false;
+            }
+        }
+        // JSON arrays decode to []any. Every producer, including fallback
+        // dictionaries and writes from sibling scopes, must agree.
+        function decoded(value: IRExpr, seen: Set<string>): boolean {
+            switch (value.kind) {
+            case 'varRef': {
+                if (seen.has(value.name) || method.params.some(p => p.name === value.name)) return false;
+                const writes = sources.get(value.name);
+                return !!writes && writes.every(v => decoded(v, new Set(seen).add(value.name)));
+            }
+            case 'nullLit': case 'jsonParse': return true;
+            case 'dictLit': return value.entries.length === 0;
+            case 'cast': case 'paren': return decoded(value.expr, seen);
+            case 'dictGet': case 'arrGet': return decoded(value.target, seen);
+            case 'awaitExpr': return value.expr.kind === 'methodCall' && value.expr.isImplicitApi === true;
+            case 'methodCall':
+                return value.receiver.kind === 'thisRef' && !methods.has(value.method) && /^safe(?:Dict|List|Value)$/.test(value.method)
+                    && !!value.args[0] && decoded(value.args[0], seen) && (!value.args[2] || decoded(value.args[2], seen));
             default: return false;
             }
         }
@@ -132,14 +156,29 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
             const refs = uses.get(decl.name);
             const mapRows = decl.isConst && !decl.isMutated && refs?.some(p => p.kind === 'arrGet' && mapReads.has(p))
                 && refs.every(p => p.kind === 'arrLen' || p.kind === 'arrGet' && mapReads.has(p) && p.target.kind === 'varRef' && p.target.name === decl.name);
+            const dictElements = decl.isConst && !decl.isMutated && refs?.some(p => p.kind === 'methodCall' && p.method === 'safeDict')
+                && refs.every(p => p.kind === 'arrLen' || p.kind === 'compare' && (p.left.kind === 'nullLit' || p.right.kind === 'nullLit')
+                    || p.kind === 'methodCall' && p.method === 'safeDict' && p.receiver.kind === 'thisRef' && !methods.has(p.method)
+                        && p.args[0]?.kind === 'varRef' && p.args[0].name === decl.name && p.args[1]?.type.kind === 'int');
+            const readOnlyList = decl.isConst && !decl.isMutated && refs?.every(p =>
+                p.kind === 'arrLen' || p.kind === 'arrGet' || p.kind === 'dictSet' || p.kind === 'dictLit'
+                || p.kind === 'assign' && p.value.kind === 'varRef' && p.value.name === decl.name && p.target.type.kind === 'array' && p.target.type.elem.kind === 'string'
+                || p.kind === 'compare' && (p.left.kind === 'nullLit' || p.right.kind === 'nullLit')
+                || p.kind === 'methodCall' && p.receiver.kind === 'thisRef' && !methods.has(p.method)
+                    && /^(?:safeString|safeInteger|safeNumber|inArray|arrayConcat|marketIds|safeList|json)$/.test(p.method));
             index.set(decl.init!, {
                 decl,
                 mapRows,
+                dictElements,
+                readOnlyList,
+                indexed: refs?.some(p => p.kind === 'arrLen' || p.kind === 'arrGet'),
                 emptyAsNil: decl.isConst && !decl.isMutated && !observed.has(decl.name),
             });
         }
         for (const read of readers) {
-            if (read.args[0] && fromBag(read.args[0], new Set())) index.set(read, { ...index.get(read), callerBag: true });
+            if (!read.args[0]) continue;
+            if (fromBag(read.args[0], new Set())) index.set(read, { ...index.get(read), callerBag: true });
+            else if (read.method === 'safeList2' && decoded(read.args[0], new Set())) index.set(read, { ...index.get(read), decoded: true });
         }
     }
     return index.get(call);

@@ -1032,6 +1032,17 @@ class GoEmitCtx {
             this.ownMethods.set(m.name, m);
             this.ownSigs.set(m.name, this.planMethodSig(m));
         }
+        if (this.isWs) {
+            for (const caller of this.ownMethods.values()) {
+                for (const [name, index] of new GoLocals(this, caller).rawSymbolCalls()) {
+                    const callee = this.ownMethods.get(name);
+                    const param = this.ownSigs.get(name)?.params[index];
+                    if (!callee || callee.isOverride || callee.baseDeclaringClass || param?.goType !== '[]string' || param.isOptional
+                        || param.tsName !== 'symbols' || param.wrapperType) continue;
+                    param.goType = new GoLocals(this, callee).symbolListInput(param.tsName) ?? param.goType;
+                }
+            }
+        }
     }
 
     channelType(name: string, owner = this.className): string | undefined {
@@ -1375,7 +1386,7 @@ class GoEmitCtx {
         return { code: value, goType };
     }
 
-    wsRoutingInitializer(expr: IRExpr): GoExprResult | undefined {
+    wsRoutingInitializer(stmt: Extract<IRStmt, { kind: 'varDecl' }>, expr: IRExpr): GoExprResult | undefined {
         // Subscription metadata is held in memory, not JSON-decoded. Its
         // routing keys may be []string or []any, even in the same handler.
         // Preserve SafeList's fallback and read it only once, including `as List`.
@@ -1385,6 +1396,14 @@ class GoEmitCtx {
         const field = read.args[1].value;
         if ((field === 'symbols' && read.args[0].name === 'subscription')
             || ['messageHashes', 'subMessageHashes', 'unsubMessageHashes', 'subscribeHashes'].includes(field)) {
+            const reads = !this.ownSigs.has('safeString') && !this.ownSigs.has('safeList') && (this.locals?.stringReads(stmt, true)
+                || field === 'symbols' && this.locals?.rawListConsumer(stmt, (name, index) => this.ownSigs.get(name)?.params[index]?.goType === '[]any') && 'indexed');
+            if (reads) {
+                const args = emitBaseCallArgs(this, read.method, read.args);
+                const raw = `this.SafeList(${args.join(', ')})`;
+                if (reads === 'scalar') return { code: raw, goType: 'any' };
+                return stringListCells(this, raw);
+            }
             const route = emitSafeCollectionRead(this, read, true);
             if (route) return route;
             const value = emitExpr(this, read);
@@ -1394,6 +1413,21 @@ class GoEmitCtx {
     }
 
     localInitializer(stmt: Extract<IRStmt, { kind: 'varDecl' }>, expr: IRExpr): GoExprResult {
+        if (expr.kind === 'dictLit' && this.currentRetGoType === '[]string' && !this.ownSigs.has('safeList') && this.locals?.literalStringTable(stmt)) {
+            return emitDictLit(this, expr, emitExpr, false, true);
+        }
+        if (expr.kind === 'arrGet' && this.locals?.stringSlots.has(expr)) {
+            const [source, key] = this.withExprDepth(2, () => [emitExpr(this, expr.target), emitExpr(this, expr.index)]);
+            return { code: `this.SafeString(${source.code}, ${key.code})`, goType: '*string' };
+        }
+        // Splitting on a nonempty delimiter always yields at least one cell.
+        if (this.isWs && stmt.isConst && expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.method === 'safeString'
+            && expr.args.length === 2 && expr.args[0].kind === 'varRef' && this.lookupVarType(expr.args[0].name) === '[]string'
+            && expr.args[1].kind === 'intLit' && expr.args[1].value === 0 && !this.ownSigs.has(expr.method) && this.locals?.firstSplitCell(expr.args[0])) {
+            const first = this.nextTmp('first');
+            this.hoist(`${first} := ${safeGoName(expr.args[0].name)}[0]`);
+            return { code: `&${first}`, goType: '*string' };
+        }
         if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.method === 'safeValue' && expr.args.length === 2) {
             const use = this.locals?.dispatchUse(stmt);
             const targets = use && this.dispatch?.calls.get(use);
@@ -1439,7 +1473,7 @@ class GoEmitCtx {
         }
         if (this.tickerResults.has(stmt)) return { code: `${this.currentRetGoType}{}`, goType: this.currentRetGoType };
         if (this.isWs && stmt.isConst && !stmt.isMutated) {
-            const route = this.wsRoutingInitializer(expr);
+            const route = this.wsRoutingInitializer(stmt, expr);
             if (route) return route;
         }
         // A subscription reused by `return await` stores the Future itself,
@@ -3163,6 +3197,17 @@ function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }
         }
         return { code: tmp, goType: '[]any' };
     }
+    const single = expr.elements.length === 1 && expr.elements[0].expr;
+    if (expected === '[]string' && single && single.kind === 'dictGet' && single.target.kind === 'varRef'
+        && single.key.kind === 'strLit' && single.key.value === 'symbol' && single.target.type.kind === 'struct'
+        && single.target.type.name === 'MarketInterface' && ctx.lookupVarType(single.target.name) === 'map[string]any') {
+        const values = ctx.nextTmp('symbols');
+        ctx.hoist(`${values} := []string{}`);
+        ctx.hoist(`if symbol := this.SafeString(${safeGoName(single.target.name)}, "symbol"); symbol != nil {`);
+        ctx.hoist(`\t${values} = append(${values}, *symbol)`);
+        ctx.hoist('}');
+        return { code: values, goType: expected };
+    }
     // Describe matrices are read as JSON rows, including all-integer rows.
     const rendered = ctx.withExprDepth(1, () => expr.elements.map((el) => emitExpr(ctx, el.expr,
         ctx.isDescribe && el.expr.kind === 'arrayLit' ? '[]any' : undefined)));
@@ -3243,7 +3288,7 @@ function foldFeeTierRows(value: IRExpr): IRExpr {
     return value;
 }
 
-function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>, emitValue = emitExpr, published = false): GoExprResult {
+function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>, emitValue = emitExpr, published = false, stringTable = false): GoExprResult {
     if (expr.entries.length === 0) {
         return { code: 'map[string]any{}', goType: 'map[string]any' };
     }
@@ -3264,6 +3309,7 @@ function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>,
         const value = ctx.isDescribe && key === 'tiers' && (entry.value.kind === 'dictLit' || entry.value.kind === 'arrayLit')
             ? foldFeeTierRows(entry.value) : entry.value;
         const val = ctx.withExprDepth(1, () => {
+            if (stringTable && value.kind === 'arrayLit') return emitArrayLit(ctx, value, '[]string');
             if (value.kind === 'arrayLit' && !ctx.promiseSlices.has(value)) return emitArrayLit(ctx, { ...value, type: { kind: 'array', elem: { kind: 'any' } } });
             return emitValue(ctx, value);
         });
@@ -3272,13 +3318,13 @@ function emitDictLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dictLit' }>,
         const trailingComment = formatTrailingComment(entry.comments);
         // A later native list read expects []any, not []string. Normalize at
         // the producing boundary rather than testing both shapes on every read.
-        const valText = val.goType === '[]string' && (published || ctx.locals?.needsListFields(expr))
+        const valText = !stringTable && val.goType === '[]string' && (published || ctx.locals?.needsListFields(expr))
             ? `${ctx.pkgPrefix}StringSliceToList(${val.code})` : val.code;
         renderedEntries.push({ keyText, valText, leadingComments, trailingComment });
     }
     const lines = alignGoKeyedLines(renderedEntries, entryIndent);
-    const code = `map[string]any{\n${lines.join('\n')}\n${prevIndent}}`;
-    return { code, goType: 'map[string]any' };
+    const goType = stringTable ? 'map[string][]string' : 'map[string]any';
+    return { code: `${goType}{\n${lines.join('\n')}\n${prevIndent}}`, goType };
 }
 
 function emitSum(ctx: GoEmitCtx, args: IRExpr[]): GoExprResult {
@@ -4345,10 +4391,12 @@ function emitTernary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'ternary' }>,
     ctx.pendingStmts = [];
     const prevIndent = ctx.currentIndent;
     ctx.currentIndent += '\t';
-    const thenRes = ctx.withExprDepth(1, () => ctx.packTuple(emitExpr(ctx, expr.thenExpr)));
+    const literalType = ctx.irTypeToGo(expr.type, { structAsMap: true }) === '[]string' ? '[]string' : undefined;
+    const arm = (value: IRExpr) => ctx.withExprDepth(1, () => ctx.packTuple(emitExpr(ctx, value, value.kind === 'arrayLit' ? literalType : undefined)));
+    const thenRes = arm(expr.thenExpr);
     const thenHoisted = ctx.pendingStmts;
     ctx.pendingStmts = [];
-    const elseRes = ctx.withExprDepth(1, () => ctx.packTuple(emitExpr(ctx, expr.elseExpr)));
+    const elseRes = arm(expr.elseExpr);
     ctx.currentIndent = prevIndent;
     const elseHoisted = ctx.pendingStmts;
     ctx.pendingStmts = saved;
@@ -4506,24 +4554,41 @@ function emitTickerFilter(ctx: GoEmitCtx, expr: IRExpr): GoExprResult | undefine
     return { code: `this.FilterTickersBySymbol(${args.join(', ')})`, goType: ctx.currentRetGoType };
 }
 
+// Preserve string positions, including pointer-valued cells in decoded lists.
+function stringListCells(ctx: GoEmitCtx, raw: string): GoExprResult {
+    const source = ctx.nextTmp('source');
+    const cells = ctx.nextTmp('cells');
+    ctx.hoist(`${source} := ${raw}`);
+    ctx.hoist(`${cells}, _ := ${source}.([]any)`);
+    ctx.hoist(`if native, ok := ${source}.([]string); ok {`);
+    ctx.hoist(`\t${cells} = ${ctx.pkgPrefix}StringSliceToList(native)`);
+    ctx.hoist('}');
+    return { code: cells, goType: '[]any' };
+}
+
 // Select the first list *before* projecting it: SafeList2 skips a wrong-kind
 // first key, whereas SafeListN stops on the first present value of any kind.
 function emitListMember(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'methodCall' }>, strings: boolean): GoExprResult {
     const args = ctx.withExprDepth(1, () => emitBaseCallArgs(ctx, call.method, call.args));
-    if (call.method === 'safeListN' && strings && args.length === 2) {
-        // With no default, a non-list is already rejected by the string
-        // projection. SafeValueN skips nil and empty-string members only.
-        return { code: `${ctx.pkgPrefix}StringSliceFromList(${ctx.pkgPrefix}SafeValueN(${args.join(', ')}))`, goType: '[]string' };
+    if (call.method === 'safeListN' && strings && args.length === 2 && call.args[0].kind === 'varRef'
+        && ctx.lookupVarType(call.args[0].name) === 'map[string]any' && call.args[1].kind === 'arrayLit'
+        && call.args[1].elements.every(el => !el.spread && el.expr.kind === 'strLit')) {
+        // A non-list still ends the key search. SafeValue normalizes boxed nils and empty strings.
+        const list = ctx.nextTmp('ids');
+        const key = ctx.nextTmp('key');
+        ctx.hoist(`var ${list} []string`);
+        ctx.hoist(`for _, ${key} := range ${args[1]} {`);
+        ctx.hoist(`\tif item := this.SafeValue(${args[0]}, ${key}); item != nil {`);
+        ctx.hoist(`\t\t${list} = ${ctx.pkgPrefix}StringSliceFromList(item)`);
+        ctx.hoist('\t\tbreak');
+        ctx.hoist('\t}');
+        ctx.hoist('}');
+        return { code: list, goType: '[]string' };
     }
-    if (strings || call.method === 'safeListN') {
-        const selected = `this.${capitalize(call.method)}(${args.join(', ')})`;
-        if (strings) return { code: `${ctx.pkgPrefix}StringSliceFromList(${selected})`, goType: '[]string' };
-        return { code: `listValueToTypedSlice(${selected})`, goType: '[]any' };
-    }
-    // SafeList2Typed is the exported mixed-list reader; nil means there
-    // is no alternate key. Keep the actual fallback in its optional slot.
-    if (call.method === 'safeList') args.splice(2, 0, 'nil');
-    return { code: `${ctx.pkgPrefix}SafeList2Typed(${args.join(', ')})`, goType: '[]any' };
+    const selected = `this.${capitalize(call.method)}(${args.join(', ')})`;
+    if (strings) return { code: `${ctx.pkgPrefix}StringSliceFromList(${selected})`, goType: '[]string' };
+    if (call.method === 'safeList2') return { code: `${ctx.pkgPrefix}SafeList2Typed(${args.join(', ')})`, goType: '[]any' };
+    return { code: selected, goType: 'any' };
 }
 
 // Safe*2 tries the next key on a type mismatch. Safe*N instead tests the
@@ -4533,16 +4598,33 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
     const pair = call.method.endsWith('2');
     const many = call.method.endsWith('N');
     const list = call.method.startsWith('safeList');
-    const fallback = call.args[pair ? 3 : 2];
+    const defaultArg = call.args[pair ? 3 : 2];
+    const fallback = list && defaultArg?.kind === 'cast' && defaultArg.targetType.kind === 'any' ? defaultArg.expr : defaultArg;
     if (!key || call.args.length > (pair ? 4 : 3) || call.isImplicitApi || ctx.ownSigs.has(call.method)) return;
     const use = collectionReadUse(ctx.ownMethods, call);
+    if (call.method === 'safeList' && obj.kind === 'varRef' && key.kind === 'varRef' && ctx.lookupVarType(obj.name) === 'map[string][]string'
+        && fallback?.kind === 'arrayLit' && !fallback.elements.length) {
+        const result = ctx.nextTmp('values');
+        const index = emitExpr(ctx, key);
+        const ptr = index.goType === '*string';
+        ctx.hoist(`var ${result} []string`);
+        if (ptr) ctx.hoist(`if ${index.code} != nil {`);
+        ctx.hoist(`${ptr ? '\t' : ''}${result} = ${safeGoName(obj.name)}[${ptr ? '*' : ''}${index.code}]`);
+        if (ptr) ctx.hoist('}');
+        ctx.hoist(`if ${result} == nil {`);
+        ctx.hoist(`\t${result} = []string{}`);
+        ctx.hoist('}');
+        return { code: result, goType: '[]string' };
+    }
     const target = use?.decl ? ctx.irTypeToGo(use.decl.varType, { structAsMap: true })
         : use?.assignedTo ? ctx.lookupVarType(use.assignedTo) : use?.returned ? ctx.currentRetGoType : undefined;
     const absent = !fallback || fallback.kind === 'nullLit';
     const boxRow = absent && use?.boxed && !list && obj.kind === 'varRef' && ctx.lookupVarType(obj.name) === '[]map[string]any';
     if (absent && !boxRow && (use?.boxed || target === 'any')) return;
     const matrix = list && use?.decl?.isConst && target?.startsWith('[][]');
-    const strings = list && (routing || target === '[]string');
+    const decodedStrings = list && target === '[]string' && !routing && use?.decl?.isConst && !use.decl.isMutated
+        && obj.kind === 'varRef' && ctx.isDecodedPayload(obj.name) && !use.callerBag;
+    const strings = list && (routing || target === '[]string' && !decodedStrings);
     const goType = strings ? '[]string' : list ? '[]any' : 'map[string]any';
     const bag = use?.callerBag && !matrix;
     const sync = isSyncMapProp(obj);
@@ -4556,11 +4638,14 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
         && (!fallback.args[2] || (fallback.args[2].kind === 'arrayLit' && !fallback.args[2].elements.length))) {
         return emitListMember(ctx, { ...call, method: 'safeList2', args: [obj, key, ...fallback.args.slice(1)] }, strings);
     }
-    if (call.method === 'safeList' && use?.mapRows && !strings && (absent || (use.emptyAsNil && fallback.kind === 'arrayLit' && !fallback.elements.length))) {
+    if (call.method === 'safeList' && (use?.mapRows || bag && use?.dictElements) && !strings && (absent || (use.emptyAsNil && fallback.kind === 'arrayLit' && !fallback.elements.length))) {
         const args = emitBaseCallArgs(ctx, call.method, [obj, key]);
         return { code: `this.SafeListMapsTyped(${args.join(', ')})`, goType: '[]map[string]any' };
     }
-    if (list && (strings || pair || sync || (bag && (ctx.pkgPrefix || many)))) {
+    const responsePair = pair && use?.decoded && !bag && obj.kind === 'varRef' && ctx.lookupVarType(obj.name) === 'map[string]any'
+        && key.kind === 'strLit' && second?.kind === 'strLit' && (absent || fallback.kind === 'arrayLit' && !fallback.elements.length);
+    const stringDefault = list && fallback?.kind === 'varRef' && ctx.lookupVarType(fallback.name) === '[]string';
+    if (list && (strings || (pair && !responsePair) || (sync || bag) && (use?.readOnlyList || !use?.decl && !use?.assignedTo && !stringDefault || many))) {
         if (many && !strings && ctx.pkgPrefix) return;
         return emitListMember(ctx, call, strings);
     }
@@ -4582,10 +4667,20 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             defaultCode = `${ctx.pkgPrefix}StringSliceToList(${safeGoName(fallback.name)})`;
         } else if (list && fallback.kind === 'arrayLit' && fallback.elements.every(el => !el.spread && el.expr.kind === 'strLit')) {
             defaultCode = `${goType}{${fallback.elements.map(el => emitExpr(ctx, el.expr).code).join(', ')}}`;
+        } else if (list && fallback.kind === 'arrayLit' && fallback.elements.every(el => !el.spread && el.expr.kind === 'varRef')) {
+            defaultCode = `[]any{${fallback.elements.map(el => emitExpr(ctx, el.expr).code).join(', ')}}`;
         } else if (call.method === 'safeList' && target === '[]any') {
             // A decoded envelope may itself be the fallback list.
-            if (obj.kind === 'varRef' && fallback.kind === 'varRef' && fallback.name === obj.name && !bag
-                && (ctx.isDecodedPayload(obj.name) || ctx.hasPlainScalarWrites(obj.name))) return;
+            if (obj.kind === 'varRef' && fallback.kind === 'varRef' && fallback.name === obj.name && !bag && key.kind === 'strLit'
+                && ctx.lookupVarType(obj.name) === 'any' && !/^[+-]?\d+$/.test(key.value)) {
+                const source = safeGoName(obj.name);
+                const rows = ctx.nextTmp('rows');
+                ctx.hoist(`${rows}, _ := ${source}.([]any)`);
+                ctx.hoist(`if envelope, ok := ${source}.(map[string]any); ok {`);
+                ctx.hoist(`\t${rows}, _ = envelope[${escapeGoString(key.value)}].([]any)`);
+                ctx.hoist('}');
+                return { code: rows, goType };
+            }
             // The default can itself be a native slice or a non-list (for
             // APIs that return a list or an envelope). Project after lookup.
             return emitListMember(ctx, call, false);
@@ -4612,7 +4707,8 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
     const dict = source.goType === 'map[string]any';
     const typed = source.goType === `map[string]${goType}`;
     const cache = !list && source.goType === ctx.q('ArrayCacheInterface');
-    const slice = cache || source.goType === '[]any' || source.goType === `[]${goType}`;
+    const side = list && source.goType === ctx.q('IOrderBookSide');
+    const slice = side || cache || source.goType === '[]any' || source.goType === `[]${goType}`;
     const boxed = source.goType === 'any' && (nested || key.kind === 'strLit' && !/^[+-]?\d+$/.test(key.value));
     const synced = source.goType === '*sync.Map';
     if (nested && (!nestedList && !dict && !typed && !boxed || nestedList && !slice)) {
@@ -4621,7 +4717,7 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
         return { code: `this.${capitalize(call.method)}(${args.join(', ')})`, goType: 'any' };
     }
     if (!dict && !typed && !slice && !boxed && !synced) return;
-    const mixed = list && !ctx.pkgPrefix && (synced || ((dict || boxed || slice) && bag));
+
     // Bind directly rather than copying every lookup into a second local.
     // Conversions, shadowing and the inner scopes of multi-type/list-key
     // reads still need a separate temporary.
@@ -4653,6 +4749,10 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             i = ctx.nextTmp('index');
             ctx.hoist(`var ${i} int64 = ${coerceGoExpr(ctx, index.code, index.goType, 'int64')}`);
         }
+        if (side) {
+            container = ctx.nextTmp('levels');
+            ctx.hoist(`${container} := ${source.code}.GetData()`);
+        }
         if (cache) {
             container = ctx.nextTmp('snapshot');
             ctx.hoist(`var ${container} []any`);
@@ -4676,8 +4776,7 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             ctx.hoist(`${pad}}`);
         } else {
             const op = bounded ? ':=' : '=';
-            if (mixed && source.goType === '[]any') ctx.hoist(`${pad}${name} ${op} listValueToTypedSlice(${row})`);
-            else if (cache || source.goType === '[]any') ctx.hoist(`${pad}${name}, _ ${op} ${row}.(${goType})`);
+            if (cache || source.goType === '[]any') ctx.hoist(`${pad}${name}, _ ${op} ${row}.(${goType})`);
             else ctx.hoist(`${pad}${name} ${op} ${row}`);
         }
         if (!bounded) ctx.hoist('}');
@@ -4724,12 +4823,13 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             ctx.hoist(`\t${value}, _ := ${container}.Load(${field})`);
             ctx.hoist(`\t${name}, _ = ${value}.(${goType})`);
             ctx.hoist('}');
-        } else if (mixed && !pointer && !dynamicItem) {
-            ctx.hoist(`${name} := listValueToTypedSlice(${read})`);
-        } else if (mixed) {
-            ctx.hoist(`var ${name} ${goType}`);
-            ctx.hoist(`if ${keyCode} != nil {`);
-            ctx.hoist(`\t${name} = listValueToTypedSlice(${read})`);
+
+        } else if (stringDefault && (bag || sync) && !pointer && !dynamicItem && !typed) {
+            const raw = ctx.nextTmp('field');
+            ctx.hoist(`${raw} := ${read}`);
+            ctx.hoist(`${name}, _ := ${raw}.([]any)`);
+            ctx.hoist(`if ids, ok := ${raw}.([]string); ok {`);
+            ctx.hoist(`\t${name} = ${ctx.pkgPrefix}StringSliceToList(ids)`);
             ctx.hoist('}');
         } else if (sync?.isTyped) {
             ctx.hoist(`${name} := this.${capitalize(sync.prop)}.Get(${first.code})`);
@@ -5553,6 +5653,7 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
         // A key expression may hoist statements. Render the literal once at
         // the reader's actual key type, not again during argument coercion.
         if (safeKeys && i === 1 && a.kind === 'arrayLit') return emitArrayLit(ctx, a, '[]any');
+        if (mName === 'filterTickersBySymbol' && i === 1 && a.kind === 'arrayLit') return emitArrayLit(ctx, a, '[]string');
         if (a.kind === 'arrayLit' && !a.elements.some(el => el.spread)) {
             if (mName === 'parseDepositAddresses' && i === 1) {
                 const codes = ctx.withExprDepth(1, () => a.elements.map(el => emitStringVal(ctx, el.expr)));
@@ -6271,6 +6372,14 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     case 'varDecl': {
         const goName = safeGoName(stmt.name);
         let declType = ctx.irTypeToGo(stmt.varType, { structAsMap: true });
+        if (declType === '[]string' && (ctx.locals?.filteredCells(stmt) || ctx.locals?.positionalStrings(stmt)
+            && !(stmt.init?.kind === 'nullLit' && stmt.isMutated))) declType = '[]any';
+        if (declType === '[]string' && stmt.init?.kind === 'nullLit' && !ctx.ownSigs.has('inArray') && ctx.locals?.membershipChoice(stmt)) {
+            // InArray accepts either representation; an absent option must stay an untyped nil.
+            ctx.declareVar(stmt.name, 'any');
+            out.push(`${indent}var ${goName} any${trailSuffix}`);
+            return out;
+        }
         if (ctx.wsHandlerSeed(stmt)) {
             const init = stmt.init?.kind === 'propGet' ? ` = ${emitExpr(ctx, stmt.init).code}` : '';
             ctx.declareVar(stmt.name, 'int');
@@ -6319,8 +6428,12 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             if (trailSuffix) out[out.length - 1] += trailSuffix;
             return out;
         }
-        // A specialized parameter can still join a different representation at a fallback.
-        if (stmt.init.kind === 'ternary' && stmt.isConst && ctx.signatureFacts.mixedInput(stmt.init) && ctx.lookupVarType(stmt.name) === undefined) {
+        // MarketSymbols accepts both a column of string pointers and a flat list.
+        const symbols = stmt.init.kind === 'ternary' && stmt.init.thenExpr.kind === 'methodCall' && stmt.init.thenExpr.receiver.kind === 'thisRef'
+            && stmt.init.elseExpr.kind === 'varRef' && (stmt.init.thenExpr.method === 'getListFromArrayIndex' && ctx.lookupVarType(stmt.init.elseExpr.name) === 'any'
+                || stmt.init.thenExpr.method === 'sort' && ctx.lookupVarType(stmt.init.elseExpr.name) === '[]string')
+            && !ctx.ownSigs.has('marketSymbols') && ctx.locals?.symbolChoice(stmt);
+        if (stmt.init.kind === 'ternary' && stmt.isConst && (symbols || ctx.signatureFacts.mixedInput(stmt.init)) && ctx.lookupVarType(stmt.name) === undefined) {
             const value = emitTernary(ctx, stmt.init, goName, true);
             ctx.declareVar(stmt.name, value.goType);
             out.push(...ctx.drainPending(indent));
@@ -6343,11 +6456,23 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             ? { code: `${safeGoName(init.target.name)}.Symbol`, goType: '*string' }
             : castUse?.forwarded ? emitExpr(ctx, init, ctx.currentRetGoType) : ctx.localInitializer(stmt, init);
 
+        // A positional reader can accept either slice carrier without filtering the entire row.
+        const reader = stmt.init.kind === 'cast' ? stmt.init.expr : stmt.init;
+        if (stmt.isConst && initRes.goType === 'any' && (declType === '[]string' || declType === '[]any')
+            && (stmt.init.kind === 'arrGet' && stmt.init.target.type.kind === 'array' && stmt.init.target.type.elem.kind === 'array'
+                && stmt.init.target.type.elem.elem.kind === 'string'
+                || ctx.isWs && reader.kind === 'methodCall' && reader.method === 'safeList' && reader.args[1].kind === 'strLit')
+            && ctx.locals?.stringReads(stmt, ctx.isWs) === 'scalar' && !ctx.ownSigs.has('safeString')) {
+            ctx.declareVar(stmt.name, 'any');
+            out.push(...ctx.drainPending(indent), `${indent}var ${goName} any = ${initRes.code}${trailSuffix}`);
+            return out;
+        }
         // A JSON matrix has heterogeneous numeric cells, not native []float64 rows.
         if (stmt.isConst && stmt.init.kind === 'arrGet' && stmt.init.target.type.kind === 'array'
             && stmt.init.target.type.elem.kind === 'array' && declType === '[]float64' && initRes.goType === 'any') declType = '[]any';
         if (stmt.init.kind === 'arrayLit' && !stmt.init.elements.length && declType.startsWith('[]') && initRes.goType === '[]any') {
-            if (declType === '[]any' && ctx.locals?.joinedStringList(stmt)) declType = '[]string';
+            if (declType === '[]any' && (ctx.locals?.joinedStringList(stmt) || ctx.isWs && ctx.locals?.watchHashes(stmt,
+                (name, index) => ctx.ownSigs.get(name)?.params[index]?.goType === '[]string'))) declType = '[]string';
             if (declType === '[]float64' && ctx.locals?.numericPayload(stmt, true)) declType = '[]any';
             initRes.code = `${declType}{}`;
             initRes.goType = declType;
@@ -6872,6 +6997,22 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     case 'ifStmt': {
         const cond = ctx.inferredLocalGuard(stmt.cond) ?? stripOuterParens(emitBoolCond(ctx, stmt.cond));
         out.push(...ctx.drainPending(indent));
+        const lists = !ctx.ownSigs.has('safeList') && ctx.locals?.stringBranch(stmt);
+        if (lists && stmt.elseBody) {
+            const selected = ctx.nextTmp('selected');
+            const branch = (arm: IRStmt, read: Extract<IRExpr, { kind: 'methodCall' }>) => {
+                for (const comment of formatLeadingComments(arm.comments)) out.push(`${indent}\t${comment}`);
+                const args = ctx.withExprDepth(1, () => emitBaseCallArgs(ctx, read.method, read.args));
+                const trail = formatTrailingComment(arm.comments);
+                out.push(...ctx.drainPending(`${indent}\t`), `${indent}\t${selected} = this.SafeList(${args.join(', ')})${trail ? ' ' + trail : ''}`);
+            };
+            out.push(`${indent}var ${selected} any`, `${indent}if ${cond} {${trailSuffix}`);
+            branch(stmt.thenBody[0], lists.yes);
+            out.push(`${indent}} else {`);
+            branch(stmt.elseBody[0], lists.no);
+            out.push(`${indent}}`, `${indent}${safeGoName(lists.name)} = ${ctx.pkgPrefix}StringSliceFromList(${selected})`);
+            return out;
+        }
         out.push(`${indent}if ${cond} {${trailSuffix}`);
         ctx.pushScope();
         out.push(...emitStmtBlock(ctx, stmt.thenBody, `${indent}\t`));
