@@ -1478,7 +1478,7 @@ export class CSharpPrinter implements IRPrinter {
             this.currentMethod = m;
             this.localUses = undefined;
             for (const [i, p] of m.params.entries()) {
-                if (p.isOptional || p.defaultValue || this.parameterTypes.has(p)
+                if (p.isOptional || p.isRest || p.defaultValue || this.parameterTypes.has(p)
                     || (p.type.kind !== 'any' && p.type.kind !== 'float') || sites.some(s => !s.args[i])) continue;
                 const flow = this.localFlow(p.name);
                 if (!flow?.reads.length || flow.writes.length || flow.declarations || flow.slots.length) continue;
@@ -1524,7 +1524,10 @@ export class CSharpPrinter implements IRPrinter {
         if (!args.length) return undefined;
         if (args.every(a => isStringIRType(a.type)) && (flow.reads.some(({ parent }) => parent.kind === 'cast'
             && isStringIRType(parent.targetType)) || (args.length > 1 && args.every(a => a.kind === 'strLit')))) return 'string?';
+        // A safe read alone cannot establish the contract of an argument
+        // forwarded to a different helper. Only specialize row consumers.
         if (args.every(a => unwrapNullable(a.type).kind === 'struct' && isDictCsType(this.irType(a.type)))
+            && flow.reads.every(({ parent, ref }) => parent.kind !== 'methodCall' || parent.args[0] === ref)
             && this.useType('', flow) === 'IDictionary<string, object>') return 'IDictionary<string, object>';
         return undefined;
     }
@@ -1752,7 +1755,6 @@ export class CSharpPrinter implements IRPrinter {
         }
         return false;
     }
-
 
     private inferBodyReturns(cls: IRClass): void {
         this.returnLocalTypes.clear();
@@ -4242,7 +4244,8 @@ export class CSharpPrinter implements IRPrinter {
                 if ((left === 'double?' && this.isNumericCsType(right)) || (left === 'Int64?' && right.startsWith('double'))) {
                     return `this.sum(${this.coerceExpr(expr.args[0], 'double')}, ${this.printExpr(expr.args[1])})`;
                 }
-                if (left === 'double' && (right === 'double?' || right === 'double' || right === 'Int64')) {
+                // A proven integral parameter still promotes to double here.
+                if (left === 'double' && (right === 'double?' || right === 'double' || (right === 'Int64' && expr.args[1].kind === 'varRef'))) {
                     const [a, b] = expr.args.map(x => this.printExpr(x));
                     return `(${a} + ${right === 'double?' ? `(${b} ?? 0.0)` : b})`;
                 }
