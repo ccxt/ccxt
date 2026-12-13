@@ -339,6 +339,12 @@ export class RustBasePrinter implements IRPrinter {
             if (fixedArgs[i] === 'val' || fixedArgs[i] === 'into_val') forwarded[i] += '.clone()';
         }
         staticDispatch(lines, name, forwarded);
+        // The TS client is declared `any`, but resolves by subscription hash,
+        // not as a one-shot Flight. Keep the public &Value ABI at the boundary.
+        if (method.name === 'cleanUnsubscription') {
+            ctx.params.set(method.params[0].name, 'ClientHandle');
+            lines.push(`        let mut ${args[0]} = crate::pro::ws_client::ClientHandle::from_value(${args[0]});`);
+        }
         if (isAsync && ASYNC_VIRTUAL.has(name)) {
             virtualPreamble(lines, name, args.map((arg, i) => coerce(typed(`${arg}.clone()`, plan.paramTys[i]), 'Value')), retTy, false);
         }

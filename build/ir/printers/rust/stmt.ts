@@ -250,6 +250,8 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
     if (stmt.init?.kind === 'awaitExpr' && stmt.init.expr.kind === 'methodCall' && stmt.init.expr.method === 'fetchRestOrderBookSafe') {
         return 'Dict';
     }
+    // A REST snapshot is a plain dictionary, never a shared WS book marker.
+    if (ctx.base && stmt.init?.kind === 'awaitExpr' && stmt.init.expr.kind === 'methodCall' && stmt.init.expr.method === 'fetchOrderBook') return 'Dict';
     if (declTy === 'OptBook' && initExpr?.ty === 'Dict') return 'Dict';
     if (stmt.init?.kind === 'methodCall') {
         // parseToNumeric intentionally returns integer or float according to
@@ -986,6 +988,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
             const val = printExpr(ctx, value);
             // Typed records keep their wire representation in `raw`. Rebuild
             // projected fields as well, so future native reads see the write.
+            if (ctx.base && (rty === 'OptMarket' || rty === 'OptCurrency') && keys.length === 1) {
+                const key = coerce(printExpr(ctx, keys[0]), 'String');
+                const record = rty === 'OptMarket' ? 'Market' : 'Currency';
+                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value')}; if let Some(__row) = &mut ${rn} { if let Value::Dict(__d) = &mut __row.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } *__row = crate::types::${record}::from_value(std::mem::take(&mut __row.raw)); } }`);
+                return;
+            }
             if ((rty === 'Currency' || rty === 'Market') && keys.length === 1) {
                 const key = coerce(printExpr(ctx, keys[0]), 'String');
                 lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value')}; if let Value::Dict(__d) = &mut ${rn}.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } ${rn} = crate::types::${rty}::from_value(${rn}.raw); }`);
@@ -1017,6 +1025,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 lines.push(`${pad}{ let __i = ${i}; let __item = ${coerce(val, 'Value')}; let __v = std::sync::Arc::make_mut(&mut ${rn}); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }`);
                 return;
             }
+            // Nested numeric list updates, e.g. ohlcvs[candle][i_high].
+            if (ctx.base && rty === 'List' && keys.length === 2) {
+                const [row, col] = keys.map(k => coerce(printExpr(ctx, k), 'i64'));
+                lines.push(`${pad}{ let __i = ${row}; let __j = ${col}; let __item = ${coerce(val, 'Value')}; if let Some(Value::Arr(__row)) = std::sync::Arc::make_mut(&mut ${rn}).get_mut(__i as usize) { if let Some(__cell) = std::sync::Arc::make_mut(__row).get_mut(__j as usize) { *__cell = __item; } } }`);
+                return;
+            }
             // Multi-level Dict / OptDict / Value path
             if (rty === 'Dict') {
                 const tmp = freshTmp(ctx, '__dv');
@@ -1036,10 +1050,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 emitValueMutatePath(ctx, lines, `&mut ${rn}`, keys, coerce(val, 'Value'), level);
                 return;
             }
+            if (ctx.base) throw new Error(`Unsupported base assignment to ${root.name} (${rty}) in ${ctx.method.name}`);
             lines.push(`${pad}let _ = ${val.code};`);
             return;
         }
     }
+    if (ctx.base) throw new Error(`Unsupported base assignment to ${target.kind} in ${ctx.method.name}`);
     lines.push(`${pad}let _ = ${printExpr(ctx, value).code};`);
 }
 
@@ -1200,6 +1216,10 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
     }
     if (target.kind === 'propGet' && target.target.kind === 'thisRef') {
         const field = exchangeField(ctx, target.prop, true);
+        if (ctx.base && field?.kind === 'value') {
+            lines.push(`${pad}if let Value::Dict(__d) = &mut self.${field.rustField} { std::sync::Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
+            return;
+        }
         if (field?.kind === 'dict') {
             lines.push(`${pad}std::sync::Arc::make_mut(&mut self.${field.rustField}).shift_remove(${toStrArg(kExpr)});`);
             return;
@@ -1231,5 +1251,6 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
         lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&(${coerce(recv, 'Value')})); __c.${rmFn}(${toOptStrArg(kExpr)}); }`);
         return;
     }
+    if (ctx.base) throw new Error(`Unsupported base delete from ${target.kind} in ${ctx.method.name}`);
     lines.push(`${pad}let _ = ${kExpr.code};`);
 }

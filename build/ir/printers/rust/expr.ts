@@ -993,6 +993,9 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
 }
 
 function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExpr): TypedExpr {
+    if (ctx.base && targetExpr.kind === 'thisRef') {
+        return typed(`self.prop(&(${coerce(printExpr(ctx, keyExpr), 'Value')}))`, 'Value');
+    }
     // `this.orderbooks[symbol]`, `this.trades[symbol]`, `this.ohlcvs[symbol]`, `this.markets[symbol]`
     if (targetExpr.kind === 'propGet' && targetExpr.target.kind === 'thisRef') {
         const field = exchangeField(ctx, targetExpr.prop);
@@ -1145,6 +1148,9 @@ function printArithExpr(ctx: RustMethodContext, op: string, leftExpr: IRExpr, ri
     if (op === 'neg') {
         if (l.ty === 'i64') return typed(`-(${l.code})`, 'i64');
         if (l.ty === 'f64') return typed(`-(${l.code})`, 'f64');
+        // Negative slice offsets must stay integers; array_slice ignores floats.
+        if (ctx.base && l.ty === 'OptI64') return typed(`(${l.code}).map(|n| -n)`, 'OptI64');
+        if (ctx.base && l.ty === 'Value') return typed(`match ${l.code} { Value::Int(n) => Value::Int(-n), Value::Float(n) => Value::Float(-n), _ => Value::Null }`, 'Value');
         return typed(`-(${coerce(l, 'f64')})`, 'f64');
     }
     if (op === 'pos') {
@@ -2280,7 +2286,9 @@ function printFuncCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'fu
 
 function printDynamicCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'dynamicCall' }>, awaited: boolean): TypedExpr {
     const args = expr.args.map((a) => printExpr(ctx, a));
-    const callee = printExpr(ctx, expr.callee);
+    // `this[method](...)` dispatches by method name, unlike a property read.
+    const callee = printExpr(ctx, ctx.base && expr.callee.kind === 'dictGet' && expr.callee.target.kind === 'thisRef'
+        ? expr.callee.key : expr.callee);
     if ((ctx.isWs || ctx.isPrediction) && !awaited) {
         const bindings = args.map((a, i) => `let __da${i} = ${coerce(a, 'Value')};`).join(' ');
         const refs = args.map((_, i) => `&__da${i}`).join(', ');

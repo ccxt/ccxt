@@ -13,6 +13,7 @@ export interface RustBaseContext {
 }
 
 export function exchangeField(ctx: RustMethodContext, name: string, write = false) {
+    if (ctx.base && name === 'features') return { rustField: name, kind: 'value' as const };
     const field = EXCHANGE_FIELDS[name];
     if (ctx.base && ctx.isPrediction && field?.rustField.startsWith('exchange.')) {
         return { ...field, rustField: `${write ? 'pred_mut' : 'pred'}().${name}` };
