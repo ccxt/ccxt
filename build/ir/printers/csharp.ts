@@ -1541,10 +1541,12 @@ export class CSharpPrinter implements IRPrinter {
                 // Some position streams resolve one parsed row per hash, not
                 // the list returned by the public method. Others return the
                 // live cache or a list of updates. Follow the actual resolver.
-                if (/^handle(?:\w*?)Positions?$/.test(handler.name)) {
-                    const decl = data?.kind === 'varRef' ? body.find(d => d.kind === 'varDecl' && d.name === data.name) : undefined;
-                    const value = decl?.kind === 'varDecl' ? decl.init : data;
-                    if (value?.kind === 'methodCall' && value.receiver.kind === 'thisRef' && /^parse(?:\w*?)Position$/.test(value.method)) {
+                const hash = s.expr.args[1];
+                if (/^handle\w*Positions?$/.test(handler.name) || (hash?.kind === 'strConcat' && hash.left.kind === 'strLit' && hash.left.value === 'positions:')) {
+                    const bindings = data?.kind === 'varRef' ? body.filter(d => d.kind === 'varDecl' && d.name === data.name) : [];
+                    const value = bindings.length === 1 && bindings[0].kind === 'varDecl' && bindings[0].isConst ? bindings[0].init : data;
+                    if (value?.kind === 'methodCall' && value.receiver.kind === 'thisRef' && /^parse\w*Position$/.test(value.method)
+                        && this.inferExprCsType(value) === 'Dictionary<string, object>') {
                         positions.add('Dictionary<string, object>');
                     } else if (value?.kind === 'propGet' && value.target.kind === 'thisRef' && value.prop === 'positions') {
                         positions.add('ccxt.pro.ArrayCache');
@@ -5843,6 +5845,7 @@ export class CSharpPrinter implements IRPrinter {
             return (isValueCsType(tgt) || isStructCsType(tgt)) ? `default(${tgt})` : 'null';
         }
 
+        if (tgt === 'System.Collections.ICollection' && (srcType === 'Dictionary<string, object>' || srcType === 'List<object>')) return raw;
         // Typed core struct / List<struct> conversions
         if (BASE_TO_HELPERS[tgt] !== undefined) {
             return `${BASE_TO_HELPERS[tgt]}(${raw})`;
