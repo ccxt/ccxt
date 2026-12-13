@@ -1556,9 +1556,18 @@ export class CSharpPrinter implements IRPrinter {
         }
         if (arg.kind !== 'varRef') return this.integralResult(arg);
         const defs = body.filter(s => s.kind === 'varDecl' && s.name === arg.name);
-        if (!defs.length) return unwrapNullable(arg.type).kind === 'int';
+        if (!defs.length) {
+            const slots = body.filter(s => s.kind === 'arrayDestructure' && s.targets.some(t => t?.name === arg.name));
+            if (!slots.length) return unwrapNullable(arg.type).kind === 'int';
+            const slot = slots[0];
+            if (slots.length !== 1 || slot.kind !== 'arrayDestructure' || !slot.isConst) return false;
+            const index = slot.targets.findIndex(t => t?.name === arg.name);
+            const type = this.parseCsTupleType(this.inferExprCsType(slot.init))?.[index];
+            return type === 'Int64' || type === 'Int64?';
+        }
         const decl = defs[0];
-        if (defs.length !== 1 || decl.kind !== 'varDecl' || !decl.init || !integral(decl.init)) return false;
+        if (defs.length !== 1 || decl.kind !== 'varDecl' || !decl.init) return false;
+        if (decl.init.kind === 'nullLit' ? unwrapNullable(decl.varType).kind !== 'int' : !integral(decl.init)) return false;
         if (decl.isConst) inputs.add(decl.init);
         return body.every(s => s.kind !== 'assign' || s.target.kind !== 'varRef' || s.target.name !== arg.name || integral(s.value));
     }
