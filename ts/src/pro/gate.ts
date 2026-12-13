@@ -1624,13 +1624,31 @@ export default class gate extends gateRest {
         const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         const cache = this.safeValue (this.positionsByType, type);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
-            return await client.future (type + ':fetchPositionsSnapshot');
+            const snapshot: ArrayCacheBySymbolBySide = await client.future (type + ':fetchPositionsSnapshot');
+            if (this.newUpdates) {
+                // the snapshot rows are returned here, so the next call counts later pushes only
+                snapshot.getLimit (undefined, undefined);
+            }
+            return snapshot;
         }
-        const positions = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
+        const newPositions = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone
+        const positionsCache: ArrayCacheBySymbolBySide = this.safeValue (this.positionsByType, type);
         if (this.newUpdates) {
-            return positions;
+            if (this.isEmpty (newPositions)) {
+                // a push without position rows appended nothing, while the cache's
+                // update count still holds the last call's rows
+                return newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (this.safeValue (this.positionsByType, type), symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     setPositionsCache (client: Client, type: string, symbols: Strings = undefined) {
