@@ -2034,7 +2034,7 @@ export default class paradex extends Exchange {
         return Precise.stringMul (num, '100000000');
     }
 
-    encodeTimeInForce (timeInForce: Str): Str {
+    encodeTimeInForce (timeInForce: string): Str {
         const timeInForces: Dict = {
             'GTC': 'GTC',
             'IOC': 'IOC',
@@ -2044,8 +2044,7 @@ export default class paradex extends Exchange {
         };
         const instruction = this.safeString (timeInForces, timeInForce);
         if (instruction === undefined) {
-            const timeInForceText = (timeInForce !== undefined) ? timeInForce : '';
-            throw new NotSupported (this.id + ' createOrder() does not support timeInForce ' + timeInForceText + ', supported values are GTC, IOC, PO and RPI');
+            throw new NotSupported (this.id + ' createOrder() does not support timeInForce ' + timeInForce + ', supported values are GTC, IOC, PO and RPI');
         }
         return instruction;
     }

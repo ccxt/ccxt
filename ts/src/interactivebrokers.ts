@@ -887,11 +887,12 @@ export default class interactivebrokers extends Exchange {
         if ((regainDelay <= 0) || this.safeBool (this.options, 'gatewayRegainScheduled', false)) {
             return false;
         }
-        const lostTimestamp = this.safeInteger (this.options, 'gatewaySessionLostTimestamp', this.milliseconds ());
+        const now = this.milliseconds ();
+        const lostTimestamp = this.safeInteger (this.options, 'gatewaySessionLostTimestamp', now);
         const regainTimestamp = this.parseToInt (this.sum (lostTimestamp, regainDelay));
-        let wait = regainTimestamp - this.milliseconds ();
-        if (wait <= 0) {
-            wait = regainDelay;
+        let wait = regainDelay;
+        if (regainTimestamp > now) {
+            wait = regainTimestamp - now;
         }
         try {
             this.delay (wait, this.ibkrGatewayRegainLoop);
