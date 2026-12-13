@@ -178,7 +178,7 @@ function bindBaseParam(kind: BaseDefArgKind, id: string): string | undefined {
     switch (kind) {
     case 'into_val': return `let mut ${id} = Into::<Value>::into(${id});`;
     case 'borrow_val': return `let ${id} = std::borrow::Borrow::<Value>::borrow(&${id}).clone();`;
-    case 'extend_head': return `let ${id} = std::sync::Arc::new(crate::value::ExtendHead::into_head(${id}));`;
+    case 'extend_head': return `let mut ${id} = std::sync::Arc::new(crate::value::ExtendHead::into_head(${id}));`;
     case 'rows': return `let ${id} = Rows::rows(${id});`;
     case 'opt_vec_val': return `let ${id} = ${id}.cloned().map(std::sync::Arc::new);`;
     case 'ref_slice': return `let ${id} = ${id}.to_vec();`;
@@ -307,7 +307,8 @@ export class RustBasePrinter implements IRPrinter {
         }
         for (const spec of specs) if (spec.prologueBind) lines.push(`        ${spec.prologueBind}`);
         virtualPreamble(lines, name, specs.map(s => coerce(typed(`${s.rustName}.clone()`, s.bodyTy), 'Value')), 'Value', true);
-        const op = 'crate::runtime::call_typed(async move {';
+        // A throw-only body otherwise falls back to `()` under Rust's never-type inference.
+        const op = 'crate::runtime::call_typed::<_, Value>(async move {';
         lines.push(`        Ok(crate::types::FromRaw::from_raw(${isAsync ? op : `futures::FutureExt::now_or_never(${op}`}`);
         printStmts(ctx, lines, method.body, 3);
         if (!endsWithReturn(method)) lines.push('            Value::Null');
