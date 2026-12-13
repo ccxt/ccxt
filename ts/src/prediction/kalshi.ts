@@ -337,9 +337,17 @@ export default class kalshi extends Exchange {
             if (isNo) {
                 baseTicker = outcomeSymbol.slice (0, -3);
             }
-            const response: NullableDict = await this.lookupOutcomeMarket (baseTicker);
-            if (response !== undefined) {
-                const rawMarket = this.safeDict (response, 'market', response);
+            let rawMarket: NullableDict = undefined;
+            try {
+                const response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                rawMarket = this.safeDict (response, 'market', response);
+            } catch (e) {
+                // An unknown ticker is a miss; let network failures propagate.
+                if (!(e instanceof BadSymbol)) {
+                    throw e;
+                }
+            }
+            if (rawMarket !== undefined) {
                 const parsed = this.parseMarket (rawMarket);
                 if (this.markets === undefined) {
                     this.markets = this.createSafeDictionary ();
@@ -381,19 +389,6 @@ export default class kalshi extends Exchange {
         // through fetchEvents({query}) and re-checks the cache, throwing a guidance-rich BadSymbol
         // on a genuine miss
         return await super.fetchOutcome (outcomeSymbol);
-    }
-
-    async lookupOutcomeMarket (ticker: string): Promise<NullableDict> {
-        try {
-            return await this.kalshiPublicGetMarketsTicker ({ 'ticker': ticker });
-        } catch (e) {
-            // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-            // fall through to the search-driven base resolution; let network failures propagate
-            if (!(e instanceof BadSymbol)) {
-                throw e;
-            }
-            return undefined;
-        }
     }
 
     /**

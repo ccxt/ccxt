@@ -445,10 +445,11 @@ export default class polymarket extends Exchange {
     }
 
     parseGammaEvents (response: List | Dict): Dict[] {
+        const rows: Dict[] = [];
         if (Array.isArray (response)) {
-            return response;
+            return this.arrayConcat (rows, response);
         }
-        return [];
+        return rows;
     }
 
     /**
@@ -1601,10 +1602,12 @@ export default class polymarket extends Exchange {
 
     // The public API returns a bare list; CLOB trades can also be paginated under data.
     parseTradeRows (response: List | Dict): Dict[] {
+        const rows: Dict[] = [];
         if (Array.isArray (response)) {
-            return response;
+            return this.arrayConcat (rows, response);
         }
-        return this.safeList (response, 'data', []);
+        const data = this.safeList (response, 'data', []);
+        return this.arrayConcat (rows, data);
     }
 
     async loadOptionalOutcome (outcome: Str): Promise<Market> {
@@ -2833,7 +2836,7 @@ export default class polymarket extends Exchange {
     parseClobOrderBatch (response: List | Dict, requests: Dict[], outcomes: Dict[]): Dict[] {
         const result: Dict[] = [];
         if (Array.isArray (response)) {
-            const rows: Dict[] = response;
+            const rows: Dict[] = this.arrayConcat ([], response);
             for (let i = 0; i < rows.length; i++) {
                 // request echo first so the response's real orderID/status win on overlap
                 const rawItem = rows[i];
@@ -3308,9 +3311,16 @@ export default class polymarket extends Exchange {
                 // search results may omit the nested markets, fall back to the detail endpoint
                 const eventId = this.safeString (rawEvent, 'id');
                 const rawEventSlug = this.safeString (rawEvent, 'slug');
-                const detailedEvent: NullableDict = await this.requestGammaEvent (eventId, rawEventSlug);
-                if (detailedEvent !== undefined) {
-                    eventForParsing = this.safeDict (detailedEvent, 'event', detailedEvent);
+                let details: NullableDict = undefined;
+                if (eventId !== undefined) {
+                    const byId = await this.gammaPublicGetEventsId ({ 'id': eventId });
+                    details = this.safeDict (byId, 'event', byId);
+                } else if (rawEventSlug !== undefined) {
+                    const bySlug = await this.gammaPublicGetEventsSlugSlug ({ 'slug': rawEventSlug });
+                    details = this.safeDict (bySlug, 'event', bySlug);
+                }
+                if (details !== undefined) {
+                    eventForParsing = details;
                     ccxtMarkets = this.parseEventToMarkets (eventForParsing);
                 }
             }
@@ -3354,25 +3364,20 @@ export default class polymarket extends Exchange {
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
-        const eventId: Str = (id.indexOf ('-') >= 0) ? undefined : id;
-        const response: NullableDict = await this.requestGammaEvent (eventId, id, params);
-        let eventForParsing = this.safeDict (response, 'event', response);
+        let eventForParsing: NullableDict = undefined;
+        if (id.indexOf ('-') >= 0) {
+            const bySlug = await this.gammaPublicGetEventsSlugSlug (this.extend ({ 'slug': id }, params));
+            eventForParsing = this.safeDict (bySlug, 'event', bySlug);
+        } else {
+            const byId = await this.gammaPublicGetEventsId (this.extend ({ 'id': id }, params));
+            eventForParsing = this.safeDict (byId, 'event', byId);
+        }
         if (eventForParsing === undefined) {
             eventForParsing = {};
         }
         const event: any = this.parseEvent (this.extend ({}, eventForParsing));
         this.indexEventOutcomes (event);
         return event;
-    }
-
-    async requestGammaEvent (eventId: Str, slug: Str, params: Dict = {}): Promise<NullableDict> {
-        if (eventId !== undefined) {
-            return await this.gammaPublicGetEventsId (this.extend ({ 'id': eventId }, params));
-        }
-        if (slug !== undefined) {
-            return await this.gammaPublicGetEventsSlugSlug (this.extend ({ 'slug': slug }, params));
-        }
-        return undefined;
     }
 
     parseEvent (rawEvent: Dict): PredictionEvent {
@@ -3805,8 +3810,8 @@ export default class polymarket extends Exchange {
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     async createOrDeriveApiKey (params: Dict = {}): Promise<Dict> {
-        const creds: NullableDict = await this.requestApiCredentials (params);
-        if (creds === undefined) {
+        const creds: Dict = await this.requestApiCredentials (params);
+        if (!this.valueIsDefined (creds)) {
             throw new ExchangeError (this.id + ' createOrDeriveApiKey() returned no credentials');
         }
         return creds;
@@ -3814,9 +3819,11 @@ export default class polymarket extends Exchange {
 
     async requestApiCredentials (params: Dict): Promise<Dict> {
         try {
-            return await this.deriveApiKey (params);
+            const derived: Dict = await this.deriveApiKey (params);
+            return derived;
         } catch (e) {
-            return await this.createApiKey (params);
+            const created: Dict = await this.createApiKey (params);
+            return created;
         }
     }
 

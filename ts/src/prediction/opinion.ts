@@ -407,8 +407,14 @@ export default class opinion extends Exchange {
         const slug = this.safeString (params, 'slug');
         if ((eventId !== undefined) || (slug !== undefined)) {
             const singleRest = this.omit (params, [ 'eventId', 'slug', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit' ]);
-            const singleResponse: Dict = await this.requestCategoricalMarket (eventId, slug, singleRest);
-            const singleResult = this.safeDict (singleResponse, 'result', {});
+            let singleResult: Dict;
+            if (slug !== undefined) {
+                const response = await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': slug }, singleRest));
+                singleResult = this.safeDict (response, 'result', {});
+            } else {
+                const response = await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': eventId }, singleRest));
+                singleResult = this.safeDict (response, 'result', {});
+            }
             const singleData = this.safeDict (singleResult, 'data', {});
             const single = this.parseEvent (singleData);
             this.indexEventOutcomes (single);
@@ -482,20 +488,18 @@ export default class opinion extends Exchange {
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const isSlug = (id.indexOf ('-') >= 0);
-        const slug: Str = isSlug ? id : undefined;
-        const response: Dict = await this.requestCategoricalMarket (id, slug, params);
-        const result = this.safeDict (response, 'result', {});
+        let result: Dict;
+        if (isSlug) {
+            const response = await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': id }, params));
+            result = this.safeDict (response, 'result', {});
+        } else {
+            const response = await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': id }, params));
+            result = this.safeDict (response, 'result', {});
+        }
         const data = this.safeDict (result, 'data', {});
         const event: PredictionEvent = this.parseEvent (data);
         this.indexEventOutcomes (event);
         return event;
-    }
-
-    async requestCategoricalMarket (eventId: Str, slug: Str, params: Dict): Promise<Dict> {
-        if (slug !== undefined) {
-            return await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': slug }, params));
-        }
-        return await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': eventId }, params));
     }
 
     /**

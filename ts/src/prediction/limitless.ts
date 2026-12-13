@@ -3034,10 +3034,11 @@ export default class limitless extends Exchange {
 
     // Categories and the per-outcome historical price series arrive as bare lists.
     parseListResponse (response: List | Dict): Dict[] {
+        const rows: Dict[] = [];
         if (Array.isArray (response)) {
-            return response;
+            return this.arrayConcat (rows, response);
         }
-        return [];
+        return rows;
     }
 
     /**
@@ -3058,7 +3059,7 @@ export default class limitless extends Exchange {
         let page = 1;
         while (true) {
             const request: Dict = { 'page': page, 'limit': pageSize };
-            let data: Dict[];
+            let data: Dict[] = [];
             if (categoryId !== undefined) {
                 request['categoryId'] = categoryId;
                 const response: Dict = await this.limitlessPublicGetMarketsActiveCategoryId (this.extend (request, rest));

@@ -458,7 +458,8 @@ export default class sxbet extends Exchange {
         } else if (sportId !== undefined) {
             request = this.extend ({ 'sportId': sportId }, rest);
         }
-        let rawMarkets: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
+        const page: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
+        let rawMarkets: Dict[] = this.arrayConcat ([], page);
         if (eventId !== undefined) {
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
@@ -2302,7 +2303,13 @@ export default class sxbet extends Exchange {
             return;
         }
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
-        const rows: Dict[] = this.safeList (pub, 'data', [ data ]);
+        const batch = this.safeList (pub, 'data');
+        let rows: Dict[] = [];
+        if (batch !== undefined) {
+            rows = batch;
+        } else {
+            rows.push (data);
+        }
         const parts = channel.split (':');
         const channelType = this.safeString (parts, 0);
         if (channelType === 'orderbook_v3') {

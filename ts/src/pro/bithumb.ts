@@ -170,7 +170,7 @@ export default class bithumb extends bithumbRest {
         return this.getWatchedTickers (newTicker, symbolsResolved);
     }
 
-    getWatchedTickers (newTicker: Ticker, symbolsResolved: Strings): Tickers {
+    getWatchedTickers (newTicker: Dict, symbolsResolved: Strings): Tickers {
         if (this.newUpdates) {
             const result: Dict = {};
             const newTickerSymbol = this.safeString (newTicker, 'symbol');

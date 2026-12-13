@@ -1136,7 +1136,7 @@ export default class paradex extends paradexRest {
         }
     }
 
-    getWatchedTickers (newTicker: Ticker, symbolsNormalized: Strings): Tickers {
+    getWatchedTickers (newTicker: Dict, symbolsNormalized: Strings): Tickers {
         if (this.newUpdates) {
             const result: Dict = {};
             const newTickerSymbol = this.safeString (newTicker, 'symbol');
