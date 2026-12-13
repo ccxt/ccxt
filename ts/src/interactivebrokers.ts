@@ -1412,7 +1412,8 @@ export default class interactivebrokers extends Exchange {
         const promises = [];
         let chunk: string[] = [];
         for (let k = 0; k < numDetails; k++) {
-            chunk.push (this.safeString (detailIds, k, ''));
+            const detailId: string = this.safeString (detailIds, k, '');
+            chunk.push (detailId);
             const chunkLength = chunk.length;
             if ((chunkLength === chunkSize) || (k === numDetails - 1)) {
                 const secdefRequest: Dict = {

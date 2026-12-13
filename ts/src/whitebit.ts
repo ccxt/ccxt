@@ -2426,20 +2426,16 @@ export default class whitebit extends Exchange {
             const id = balanceKeys[i];
             const code = this.safeCurrencyCode (id);
             const balance = this.safeDict (response, id);
+            const account = this.account ();
             if (balance !== undefined) {
-                const account = this.account ();
                 account['free'] = this.safeString2 (balance, 'available', 'main_balance');
                 account['used'] = this.safeString (balance, 'freeze');
                 account['total'] = this.safeString (balance, 'main_balance');
-                if (code !== undefined) {
-                    result[code] = account;
-                }
             } else {
-                const account = this.account ();
-                account['total'] = balance;
-                if (code !== undefined) {
-                    result[code] = account;
-                }
+                account['total'] = this.safeString (response, id);
+            }
+            if (code !== undefined) {
+                result[code] = account;
             }
         }
         return this.safeBalance (result);
