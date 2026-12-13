@@ -3,7 +3,7 @@
 
 import ndaxRest from '../ndax.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -288,7 +288,8 @@ export default class ndax extends ndaxRest {
             const symbol = this.safeString (market, 'symbol', '');
             const marketUpdates: Dict = {};
             this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            const keys = Object.keys (this.timeframes);
+            const timeframes: Dict = this.extend ({}, this.timeframes);
+            const keys = Object.keys (timeframes);
             for (let j = 0; j < keys.length; j++) {
                 const timeframe = keys[j];
                 const interval = this.safeString (this.timeframes, timeframe, timeframe);
@@ -312,7 +313,8 @@ export default class ndax extends ndaxRest {
                     stored = new ArrayCacheByTimestamp (limit);
                     this.ohlcvs[symbol][timeframe] = stored;
                 }
-                const length: number = stored.length;
+                const candles: List = this.toArray (stored);
+                const length: number = candles.length;
                 const previous = this.safeValue (stored, length - 1);
                 const previousTimestamp = this.safeInteger (previous, 0);
                 if ((length > 0) && (previousTimestamp !== undefined) && (previousTimestamp === candleTimestamp)) {

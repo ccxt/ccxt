@@ -333,7 +333,7 @@ export default class whitebit extends whitebitRest {
         // watchTicker
         client.resolve (ticker, messageHash);
         // watchTickers
-        const messageHashes = Object.keys (client.futures);
+        const messageHashes: string[] = this.findMessageHashes (client, '');
         for (let i = 0; i < messageHashes.length; i++) {
             const currentMessageHash = messageHashes[i];
             if (currentMessageHash.indexOf ('tickers') >= 0 && currentMessageHash.indexOf (symbol) >= 0) {
@@ -1154,7 +1154,7 @@ export default class whitebit extends whitebitRest {
         const id = this.safeInteger (message, 'id');
         // not every method stores its subscription
         // as an object so we can't do indeById here
-        const subs = client.subscriptions;
+        const subs: Dict = client.subscriptions;
         const values = Object.values (subs);
         for (let i = 0; i < values.length; i++) {
             const subscription = this.safeDict (values, i);

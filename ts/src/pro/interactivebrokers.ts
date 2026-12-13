@@ -4,7 +4,7 @@
 import interactivebrokersRest from '../interactivebrokers.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, NullableList, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -186,7 +186,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // resubscribe the market data streams before they expire
         const sent: Dict = {};
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const request = this.safeString (client.subscriptions[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+') && !(request in sent)) {
@@ -269,7 +270,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         if (marketId === undefined) {
             return undefined; // nothing to release without a conid
         }
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const request = this.safeString (client.subscriptions[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+')) {
@@ -607,7 +609,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         const barLength = this.safeInteger (message, 'barLength');
         // several timeframes of a market share the topic, they are told apart by the bar length
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         let subscription: Dict | undefined = undefined;
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -627,7 +630,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const symbol = this.safeString (subscription, 'symbol') as string;
         const timeframe = this.safeString (subscription, 'timeframe') as string;
         const market = this.safeMarket (marketId);
-        const stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        const stored: NullableList = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
         if (stored === undefined) {
             return;
         }
@@ -756,9 +759,10 @@ export default class interactivebrokers extends interactivebrokersRest {
             const stored: ArrayCacheByTimestamp = ohlcvsBySymbol[timeframe];
             const duration = this.parseTimeframe (timeframe) * 1000;
             const candleTimestamp = this.parseToInt (timestamp / duration) * duration;
-            const length = stored.length;
+            const candles: List = this.toArray (stored);
+            const length = candles.length;
             if (length > 0) {
-                const candle = stored[length - 1];
+                const candle = candles[length - 1];
                 const lastTimestamp = this.safeInteger (candle, 0, 0);
                 if (lastTimestamp > candleTimestamp) {
                     continue;
@@ -997,7 +1001,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             const options = this.safeDict (this.options, 'watchOrders', {});
             const fetchOrdersSnapshot = this.safeBool (options, 'fetchOrdersSnapshot', true);
             if (fetchOrdersSnapshot) {
-                const snapshot = await this.fetchLiveOrdersRaw ();
+                const snapshot: Dict[] = await this.fetchLiveOrdersRaw ();
                 for (let i = 0; i < snapshot.length; i++) {
                     const rawOrder = snapshot[i];
                     const orderId = this.safeString (rawOrder, 'orderId');

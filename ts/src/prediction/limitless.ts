@@ -216,7 +216,7 @@ export default class limitless extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries', 'limit' ]);
         // scope the listing: without a search query loadMarkets would otherwise page through
         // every active limitless market. Cap the total number of markets collected.
@@ -268,7 +268,7 @@ export default class limitless extends Exchange {
                 request['page'] = page;
                 promises.push (this.limitlessPublicGetMarketsActive (this.extend (request, rest)));
             }
-            const responses = await Promise.all (promises);
+            const responses: Dict[] = await Promise.all (promises);
             const length = responses.length;
             for (let j = 0; j < length; j++) {
                 const response = this.safeDict (responses, j);
@@ -304,7 +304,7 @@ export default class limitless extends Exchange {
         const eventGroups: Dict = {};
         // group rows carry their tradeable children in a nested `markets` list — expand them
         // into regular rows before parsing (a group row itself has no tokens)
-        const expandedRaw = this.expandGroupRows (allRaw);
+        const expandedRaw: Dict[] = this.expandGroupRows (allRaw);
         for (let i = 0; i < expandedRaw.length; i++) {
             const raw = expandedRaw[i];
             const groupId = this.safeStringN (raw, [ 'groupSlug', 'groupId' ], this.safeString (raw, 'slug'));
@@ -2936,7 +2936,7 @@ export default class limitless extends Exchange {
      */
     override async fetchEvents (params: fetchEventsParams = {}): Promise<PredictionEvent[]> {
         this.requireEventQuery (params);
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         if (queries === undefined) {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
@@ -2980,7 +2980,7 @@ export default class limitless extends Exchange {
             // tags scope: resolve the tags to limitless categories and page only those
             // categories' listings server-side — never the whole active listing
             const requestedTags = this.safeList (params, 'tags', []);
-            const listRaw = await this.fetchRawMarketsByTags (requestedTags, params);
+            const listRaw: Dict[] = await this.fetchRawMarketsByTags (requestedTags, params);
             const listRawLength = listRaw.length;
             for (let i = 0; i < listRawLength; i++) {
                 rawMarkets.push (listRaw[i]);
@@ -2995,7 +2995,7 @@ export default class limitless extends Exchange {
         const eventGroups: Dict = {};
         // group rows carry their tradeable children in a nested `markets` list — expand them
         // into regular rows before parsing (a group row itself has no tokens)
-        const expandedMarkets = this.expandGroupRows (rawMarkets);
+        const expandedMarkets: Dict[] = this.expandGroupRows (rawMarkets);
         const rawMarketsLength = expandedMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
             const raw = expandedMarkets[i];
@@ -3125,7 +3125,7 @@ export default class limitless extends Exchange {
         const seen: Dict = {};
         const allRaw: Dict[] = [];
         for (let ci = 0; ci < categoryIdsLength; ci++) {
-            const categoryMarkets = await this.fetchRawActiveMarkets (params, categoryIds[ci]);
+            const categoryMarkets: Dict[] = await this.fetchRawActiveMarkets (params, categoryIds[ci]);
             const categoryMarketsLength = categoryMarkets.length;
             for (let mi = 0; mi < categoryMarketsLength; mi++) {
                 const raw = categoryMarkets[mi];

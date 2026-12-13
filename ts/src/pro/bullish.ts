@@ -895,7 +895,7 @@ export default class bullish extends bullishRest {
         const messageType = this.safeString (message, 'type');
         if (messageType === 'snapshot') {
             const data = this.safeList (message, 'data', []);
-            const parsed = this.parseBalanceList (data);
+            const parsed: Dict = this.parseBalanceList (data);
             const parsedKeys = Object.keys (parsed);
             const balance = this.safeDict (this.balance, tradingAccountId, {});
             for (let i = 0; i < parsedKeys.length; i++) {
@@ -997,7 +997,7 @@ export default class bullish extends bullishRest {
             positions.append (position);
             newPositions.push (position);
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');

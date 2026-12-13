@@ -4,7 +4,7 @@ import independentreserveRest from '../independentreserve.js';
 import { NotSupported, ChecksumError, ExchangeError } from '../base/errors.js';
 import { ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from '../base/functions/number.js';
 import { ArrayCache } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Dict , Market, Num, Bool } from '../base/types.js';
+import type { Int, OrderBook, Trade, Dict , Market, Num, Bool, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -235,8 +235,8 @@ export default class independentreserve extends independentreserveRest {
         }
         const checksum: Bool = this.handleOption ('watchOrderBook', 'checksum', true);
         if ((checksum === true) && (receivedSnapshot)) {
-            const storedAsks = orderbook['asks'];
-            const storedBids = orderbook['bids'];
+            const storedAsks: List = orderbook['asks'];
+            const storedBids: List = orderbook['bids'];
             const asksLength = storedAsks.length;
             const bidsLength = storedBids.length;
             let payload = '';

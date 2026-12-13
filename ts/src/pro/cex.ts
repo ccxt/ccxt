@@ -2,7 +2,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import cexRest from '../cex.js';
-import type { Balances, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import { ArgumentsRequired, ExchangeError, BadRequest, InvalidNonce } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCache } from '../base/ws/Cache.js';
@@ -160,7 +160,8 @@ export default class cex extends cexRest {
         const subscriptionHash = 'old:' + symbolValue;
         const client: Client = this.safeValue (this.clients, url);
         if (client !== undefined) {
-            const subscriptionKeys = Object.keys (client.subscriptions);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 let subscriptionKey = subscriptionKeys[i];
                 if (subscriptionKey === subscriptionHash) {
@@ -986,7 +987,8 @@ export default class cex extends cexRest {
             myOrders.append (order);
         }
         const messageHash = 'orders:' + symbol;
-        const ordersLength = myOrders.length;
+        const orderRows: List = this.orders;
+        const ordersLength = orderRows.length;
         if (ordersLength > 0) {
             client.resolve (myOrders, messageHash);
         }

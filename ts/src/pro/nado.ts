@@ -1651,7 +1651,7 @@ export default class nado extends nadoRest {
     }
 
     handleAllBidsAsks (client: Client, message: Dict) {
-        const tickers = this.parseWsAllBidsAsks (message);
+        const tickers: Dict = this.parseWsAllBidsAsks (message);
         const symbols = Object.keys (tickers);
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
@@ -1696,7 +1696,8 @@ export default class nado extends nadoRest {
         const maxTimestamp = this.safeString (orderbook, 'maxTimestamp');
         const lastMaxTimestamp = this.safeString (message, 'last_max_timestamp');
         if ((maxTimestamp !== undefined) && (lastMaxTimestamp !== undefined) && (maxTimestamp !== lastMaxTimestamp)) {
-            const subscriptions = Object.keys (client.subscriptions);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptions = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptions.length; i++) {
                 const subscriptionHash = subscriptions[i];
                 const subscription = this.safeDict (client.subscriptions, subscriptionHash);
@@ -1791,7 +1792,8 @@ export default class nado extends nadoRest {
             client.resolve (true, unsubscribeHash);
             return;
         }
-        const subscriptions = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const subscriptions = Object.keys (subscriptionsByHash);
         for (let i = 0; i < subscriptions.length; i++) {
             const unsubscribeHash = subscriptions[i];
             const subscriptionId = this.safeString (this.safeDict (client.subscriptions, unsubscribeHash), 'id');
@@ -1836,7 +1838,8 @@ export default class nado extends nadoRest {
                 delete this.tickers[symbol];
             }
         } else if (messageHash === 'ticker') {
-            const symbols = Object.keys (this.tickers);
+            const tickers: Dict = this.extend ({}, this.tickers);
+            const symbols = Object.keys (tickers);
             for (let i = 0; i < symbols.length; i++) {
                 const tickerSymbol = symbols[i];
                 delete this.tickers[tickerSymbol];
@@ -1847,7 +1850,8 @@ export default class nado extends nadoRest {
                 delete this.bidsasks[symbol];
             }
         } else if (messageHash === 'bidask') {
-            const symbols = Object.keys (this.bidsasks);
+            const bidsAsks: Dict = this.extend ({}, this.bidsasks);
+            const symbols = Object.keys (bidsAsks);
             for (let i = 0; i < symbols.length; i++) {
                 const bidaskSymbol = symbols[i];
                 delete this.bidsasks[bidaskSymbol];

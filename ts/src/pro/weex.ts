@@ -1838,7 +1838,7 @@ export default class weex extends weexRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string, params: Dict) {
-        const positions = await this.fetchPositions (undefined, params);
+        const positions: Position[] = await this.fetchPositions (undefined, params);
         this.positions = new ArrayCacheBySymbolById ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
@@ -1928,7 +1928,7 @@ export default class weex extends weexRest {
             cache.append (position);
             newPositions.push (position);
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');

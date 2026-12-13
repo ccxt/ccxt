@@ -855,7 +855,7 @@ export default class bit2me extends bit2meRest {
                 if ((name === 'my-orders') || (name === 'my-trades')) {
                     // the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     const scopedPrefix = messageHash + ':';
-                    const pendingHashes = Object.keys (client.futures);
+                    const pendingHashes: string[] = this.findMessageHashes (client, '');
                     for (let i = 0; i < pendingHashes.length; i++) {
                         const pendingHash = pendingHashes[i];
                         if (pendingHash.startsWith (scopedPrefix)) {

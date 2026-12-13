@@ -700,7 +700,8 @@ export default class gate extends gateRest {
         if (nonce === undefined) {
             let cacheLength = 0;
             if (storedOrderBook !== undefined) {
-                const storedCacheLength = storedOrderBook.cache.length;
+                const cache: List = storedOrderBook.cache;
+                const storedCacheLength = cache.length;
                 cacheLength = this.parseToInt (storedCacheLength);
             }
             const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 10));
@@ -1652,7 +1653,7 @@ export default class gate extends gateRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string, type: string) {
-        const positions = await this.fetchPositions (undefined, { 'type': type });
+        const positions: Position[] = await this.fetchPositions (undefined, { 'type': type });
         this.positionsByType[type] = new ArrayCacheBySymbolBySide ();
         const cache = this.positionsByType[type];
         for (let i = 0; i < positions.length; i++) {
@@ -1738,7 +1739,7 @@ export default class gate extends gateRest {
                 cache.append (position);
             }
         }
-        const messageHashes = this.findMessageHashes (client, type + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, type + ':positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -2262,7 +2263,8 @@ export default class gate extends gateRest {
         // }
         //
         const id = this.safeString (message, 'id');
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {
@@ -2604,7 +2606,7 @@ export default class gate extends gateRest {
         this.checkRequiredCredentials ();
         // uid is required for some subscriptions only so it's not a part of required credentials
         if (requiresUid) {
-            if (this.uid === undefined || this.uid.length === 0) {
+            if (this.uid === undefined || this.uid === '') {
                 throw new ArgumentsRequired (this.id + ' requires uid to subscribe');
             }
         }

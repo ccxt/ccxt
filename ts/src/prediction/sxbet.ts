@@ -8,7 +8,7 @@ import { ArrayCache, ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
 import { AccountNotEnabled, ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, DuplicateOrderId, ExchangeError, InsufficientFunds, InvalidOrder, MarketClosed, NotSupported, OrderNotFillable, OrderNotFound, PermissionDenied } from '../base/errors.js';
 import type Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
-import type { OrderSide, OrderType, Balances, Dict, Endpoint, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, Bool } from '../base/types.js';
+import type { OrderSide, OrderType, Balances, Dict, Endpoint, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, Bool, List } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -218,7 +218,7 @@ export default class sxbet extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const rest = this.omit (params, [ 'limit' ]);
         const userLimit = this.safeInteger (params, 'limit');
-        const rawMarkets = await this.fetchRawMarketsPaged (rest, userLimit);
+        const rawMarkets: Dict[] = await this.fetchRawMarketsPaged (rest, userLimit);
         const markets: Market[] = [];
         const rawMarketsLength = rawMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
@@ -442,7 +442,7 @@ export default class sxbet extends Exchange {
         const eventId = this.safeString2 (params, 'eventId', 'slug');
         const leagueId = this.safeString (params, 'leagueId');
         const sportId = this.safeString (params, 'sportId');
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const tags = this.safeList (params, 'tags', []);
         const tagsLength = tags.length;
         for (let i = 0; i < tagsLength; i++) {
@@ -1947,7 +1947,7 @@ export default class sxbet extends Exchange {
                 end = this.parseToInt (hashesLength);
             }
             const chunk = this.arraySlice (hashesOrder, start, end);
-            const rows = await this.fetchSxbetBestOdds (chunk, params);
+            const rows: Dict[] = await this.fetchSxbetBestOdds (chunk, params);
             const rowsLength = rows.length;
             for (let j = 0; j < rowsLength; j++) {
                 const row = rows[j];
@@ -2079,8 +2079,8 @@ export default class sxbet extends Exchange {
         const response = await this.sxbetPublicGetOrderbookV3Snapshot (this.extend (request, params));
         const snapshot = this.safeDict (response, 'data', {});
         const sides = this.parseSxbetV3BookSides (snapshot, isOutcomeOne);
-        let sortedBids = this.safeList (sides, 'bids', []);
-        let sortedAsks = this.safeList (sides, 'asks', []);
+        let sortedBids: List = this.safeList (sides, 'bids', []);
+        let sortedAsks: List = this.safeList (sides, 'asks', []);
         if (limit !== undefined) {
             const bidsLength = sortedBids.length;
             if (limit < bidsLength) {
@@ -2114,8 +2114,8 @@ export default class sxbet extends Exchange {
     parseSxbetV3BookSides (snapshot: Dict, isOutcomeOne: boolean): Dict {
         const oneDenom = '100000000000000000000';
         const usdcDecimals = '1000000';
-        const ownLevels = (isOutcomeOne) ? this.safeList (snapshot, 'outcomeOne', []) : this.safeList (snapshot, 'outcomeTwo', []);
-        const oppositeLevels = (isOutcomeOne) ? this.safeList (snapshot, 'outcomeTwo', []) : this.safeList (snapshot, 'outcomeOne', []);
+        const ownLevels: List = (isOutcomeOne) ? this.safeList (snapshot, 'outcomeOne', []) : this.safeList (snapshot, 'outcomeTwo', []);
+        const oppositeLevels: List = (isOutcomeOne) ? this.safeList (snapshot, 'outcomeTwo', []) : this.safeList (snapshot, 'outcomeOne', []);
         const bids: any[] = [];
         const ownLevelsLength = ownLevels.length;
         for (let i = 0; i < ownLevelsLength; i++) {
@@ -2441,7 +2441,7 @@ export default class sxbet extends Exchange {
         //
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
-            const refreshed = this.applySxbetWsSnapshot (rows[i]);
+            const refreshed: string[] = this.applySxbetWsSnapshot (rows[i]);
             const refreshedLength = refreshed.length;
             for (let j = 0; j < refreshedLength; j++) {
                 const sym = this.safeString (refreshed, j, '');

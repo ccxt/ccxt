@@ -185,7 +185,7 @@ export default class paradex extends paradexRest {
         await this.waitForPendingUnsubscribe (url, channels);
         const channelsLength = channels.length;
         for (let attempt = 0; attempt < channelsLength; attempt++) {
-            const pending = this.unsubscribedChannels (url, channels);
+            const pending: number[] = this.unsubscribedChannels (url, channels);
             const pendingLength = pending.length;
             if (pendingLength < 2) {
                 break;
@@ -195,7 +195,7 @@ export default class paradex extends paradexRest {
             await this.sendRequest (url, this.deepExtend (pendingRequest, params), channel);
         }
         // the last one goes with the watch, so that an update sent right after it is not missed
-        const missing = this.unsubscribedChannels (url, channels);
+        const missing: number[] = this.unsubscribedChannels (url, channels);
         const missingLength = missing.length;
         if (missingLength === 0) {
             return await this.watchMultiple (url, messageHashes, undefined, channels);
@@ -370,7 +370,8 @@ export default class paradex extends paradexRest {
             return undefined;
         }
         const client = this.client (url);
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const unsubHash = keys[i];
             if (unsubHash.indexOf ('unsubscribe:') !== 0) {
@@ -501,7 +502,8 @@ export default class paradex extends paradexRest {
         //         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
         //     }
         //
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const unsubHash = keys[i];
             if (unsubHash.indexOf ('unsubscribe:') !== 0) {
@@ -1113,7 +1115,8 @@ export default class paradex extends paradexRest {
             const client = this.client (url);
             if (scopedHash in client.subscriptions) {
                 // a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
-                const subscribeHashes = Object.keys (client.subscriptions);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscribeHashes = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash: string = this.safeString (subscribeHashes, i, '');
                     if ((subscribeHash === scopedHash) || (subscribeHash.indexOf (channel + '.') === 0)) {
@@ -1202,7 +1205,8 @@ export default class paradex extends paradexRest {
         }
         // the markets left in the scoped subscription once these are removed
         let othersRemain = false;
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionsByHash: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
             const key: string = this.safeString (keys, i, '');
             if ((key.indexOf (channel + '.') === 0) && !this.inArray (key, subscribeHashes)) {
@@ -2046,7 +2050,7 @@ export default class paradex extends paradexRest {
         // Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
         // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
-        const frameHex = this.binaryToBase16 (message);
+        const frameHex: string = this.binaryToBase16 (message).toString ();
         const frameLength = this.parseToInt (frameHex.length / 2);
         if (frameLength < 8) {
             return {};
@@ -2234,7 +2238,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 50) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 2, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 2, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2264,7 +2268,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 48) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2320,7 +2324,7 @@ export default class paradex extends paradexRest {
                 position = this.parseToInt (this.sum (position, entryLength));
             }
         }
-        const strings = this.sbeReadVarStrings (frameHex, position, 1, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, position, 1, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2358,7 +2362,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 96) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2403,7 +2407,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 58) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2432,7 +2436,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 126) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 4, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 4, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 4) {
             return undefined;
@@ -2502,7 +2506,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 107) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 6, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 6, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 5) {
             return undefined;
@@ -2550,7 +2554,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 154) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 2, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 2, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2601,7 +2605,7 @@ export default class paradex extends paradexRest {
         if (blockSize < 113) {
             return undefined;
         }
-        const strings = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
+        const strings: string[] = this.sbeReadVarStrings (frameHex, this.sum (blockLength, 8), 1, frameLength);
         const stringsLength = strings.length;
         if (stringsLength < 1) {
             return undefined;
@@ -2662,7 +2666,8 @@ export default class paradex extends paradexRest {
             const requestId = this.safeString (message, 'id');
             let handled = false;
             if (requestId !== undefined) {
-                const subscribeHashes = Object.keys (client.subscriptions);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscribeHashes = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscribeHashes.length; i++) {
                     const subscribeHash = subscribeHashes[i];
                     const subscription = this.safeDict (client.subscriptions, subscribeHash);

@@ -9,7 +9,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import Exchange from '../abstract/prediction/myriad.js';
 import { ecdsa } from '../base/functions/crypto.js';
 import { ArrayCache, ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
-import type { OrderSide, OrderType, Int, Str, Num, Dict, int, Strings, PredictionOrderRequest, Market, PredictionOrderBook, OHLCV, PredictionTradingFee, PredictionEvent, Balances, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, Bool, NullableDict, Endpoint, List } from '../base/types.js';
+import type { OrderSide, OrderType, Int, Str, Num, Dict, int, Strings, PredictionOrderRequest, Market, PredictionOrderBook, OHLCV, PredictionTradingFee, PredictionEvent, Balances, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, Bool, NullableDict, Endpoint, List, OHLCVC } from '../base/types.js';
 import { Precise } from '../base/Precise.js';
 import { ArgumentsRequired, NotSupported, ExchangeError, InvalidOrder, InsufficientFunds, OrderNotFound, BadSymbol, AuthenticationError, RateLimitExceeded, BadRequest } from '../base/errors.js';
 import type Client from '../base/ws/Client.js';
@@ -220,7 +220,7 @@ export default class myriad extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
         const queriesLength = queries.length;
         let rawMarkets: Dict[] = [];
@@ -1539,7 +1539,7 @@ export default class myriad extends Exchange {
             fetched = await this.myriadPublicGetOrdersHash (this.extend ({ 'hash': id }, paramsOmitted));
         }
         const fetchedInfo = this.safeDict (fetched, 'info', {});
-        let rawOrder = this.safeDict (fetched, 'order', {});
+        let rawOrder: Dict = this.safeDict (fetched, 'order', {});
         const rawOrderKeys = Object.keys (rawOrder);
         const rawOrderKeysLength = rawOrderKeys.length;
         if (rawOrderKeysLength === 0) {
@@ -1658,7 +1658,7 @@ export default class myriad extends Exchange {
                 fetched = await this.myriadPublicGetOrdersHash ({ 'hash': id });
             }
             const fetchedInfo = this.safeDict (fetched, 'info', {});
-            let rawOrder = this.safeDict (fetched, 'order', {});
+            let rawOrder: Dict = this.safeDict (fetched, 'order', {});
             const rawOrderKeys = Object.keys (rawOrder);
             const rawOrderKeysLength = rawOrderKeys.length;
             if (rawOrderKeysLength === 0) {
@@ -1894,7 +1894,7 @@ export default class myriad extends Exchange {
         const request: Dict = {
             'status': 'filled',
         };
-        const orders = await this.fetchOrders (outcome, since, limit, this.extend (request, params));
+        const orders: PredictionOrder[] = await this.fetchOrders (outcome, since, limit, this.extend (request, params));
         const trades: PredictionTrade[] = [];
         const ordersLength = orders.length;
         for (let i = 0; i < ordersLength; i++) {
@@ -1978,7 +1978,7 @@ export default class myriad extends Exchange {
         if (stripped === '') {
             return undefined;
         }
-        const chars = this.stringToCharsArray (stripped.toLowerCase ());
+        const chars: string[] = this.stringToCharsArray (stripped.toLowerCase ());
         const n = chars.length;
         const digits = '0123456789abcdef';
         let result: Str = '0';
@@ -2667,8 +2667,8 @@ export default class myriad extends Exchange {
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
     parseWeiOrderBook (response: Dict, outcome: Str): PredictionOrderBook {
-        const rawBids = this.safeList (response, 'bids', []) as any[];
-        const rawAsks = this.safeList (response, 'asks', []) as any[];
+        const rawBids: List = this.safeList (response, 'bids', []);
+        const rawAsks: List = this.safeList (response, 'asks', []);
         const bids: any[] = [];
         for (let i = 0; i < rawBids.length; i++) {
             const row = this.safeList (rawBids, i);
@@ -2893,7 +2893,7 @@ export default class myriad extends Exchange {
         for (let i = 0; i < marketKeys.length; i++) {
             const key = marketKeys[i];
             const response = this.safeDict (responses, i, {});
-            const grouped = outcomesByMarket[key] as any[];
+            const grouped: List = this.safeList (outcomesByMarket, key, []);
             for (let j = 0; j < grouped.length; j++) {
                 const outcomeObj = grouped[j];
                 const ticker = this.parsePredictionTicker (response, outcomeObj);
@@ -3026,7 +3026,7 @@ export default class myriad extends Exchange {
         if (!allowUnscopedFetchEvents) {
             this.requireEventQuery (params);
         }
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries', 'sort', 'searchIn', 'eventId', 'slug', 'status', 'tags' ]);
         if (queries === undefined) {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
@@ -3640,8 +3640,8 @@ export default class myriad extends Exchange {
      */
     override async watchOHLCV (outcome: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         // Myriad has no OHLCV websocket channel, so build candles from the live trade stream
-        const trades = await this.watchTrades (outcome, since, limit, params);
-        const ohlcvc = this.buildOHLCVC (trades as any, timeframe, 0, 2147483647);
+        const trades: List = await this.watchTrades (outcome, since, limit, params);
+        const ohlcvc: OHLCVC[] = this.buildOHLCVC (trades, timeframe, 0, 2147483647);
         const result: Num[][] = [];
         const ohlcvcLength = ohlcvc.length;
         for (let i = 0; i < ohlcvcLength; i++) {
@@ -3814,7 +3814,7 @@ export default class myriad extends Exchange {
     }
 
     async seedPositionBalances (trader: string) {
-        const positions = await this.fetchPositions (undefined, { 'address': trader });
+        const positions: PredictionPosition[] = await this.fetchPositions (undefined, { 'address': trader });
         const balances: Dict = {};
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {

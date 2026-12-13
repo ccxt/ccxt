@@ -122,7 +122,7 @@ export default class hyperliquid extends hyperliquidRest {
             await this.loadMarkets ();
         }
         const [ order, globalParams ] = this.parseCreateEditOrderArgs (undefined, symbol, type, side, amount, price, params);
-        const orders = await this.createOrdersWs ([ order as any ], globalParams);
+        const orders: Order[] = await this.createOrdersWs ([ order as OrderRequest ], globalParams);
         const ordersLength = orders.length;
         if (ordersLength === 0) {
             // not sure why but it is happening sometimes
@@ -1592,7 +1592,7 @@ export default class hyperliquid extends hyperliquidRest {
             cache.append (position);
         }
         const baseMessageHash = 'clearinghouseState::positions';
-        const messageHashes = this.findMessageHashes (client, baseMessageHash);
+        const messageHashes: string[] = this.findMessageHashes (client, baseMessageHash);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -1928,7 +1928,8 @@ export default class hyperliquid extends hyperliquidRest {
         const subMessageHash = 'tickers';
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
-        const symbols = Object.keys (this.tickers);
+        const tickers: Dict = this.extend ({}, this.tickers);
+        const symbols = Object.keys (tickers);
         for (let i = 0; i < symbols.length; i++) {
             delete this.tickers[symbols[i]];
         }

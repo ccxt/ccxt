@@ -154,11 +154,11 @@ export default class binance extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const queriesLength = queries.length;
         if (queriesLength > 0) {
             const eventParams = this.omit (params, [ 'limit' ]);
-            const events = await this.fetchEvents (eventParams);
+            const events: PredictionEvent[] = await this.fetchEvents (eventParams);
             const eventsLength = events.length;
             const queryMarkets: Market[] = [];
             for (let ei = 0; ei < eventsLength; ei++) {
@@ -172,7 +172,7 @@ export default class binance extends Exchange {
         }
         const maxMarkets = this.safeInteger (params, 'limit', this.safeInteger (this.options, 'maxFetchMarketsLimit', 200));
         const rest = this.omit (params, [ 'query', 'queries', 'limit' ]);
-        const rawTopics = await this.fetchRawTopics (maxMarkets, rest);
+        const rawTopics: Dict[] = await this.fetchRawTopics (maxMarkets, rest);
         const parsedEvents: any[] = [];
         const flatMarkets: Market[] = [];
         const rawTopicsLength = rawTopics.length;
@@ -345,7 +345,7 @@ export default class binance extends Exchange {
         if (!allowUnscopedFetchEvents) {
             this.requireEventQuery (params);
         }
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         // binance has no tag taxonomy — resolve requested tags through the semantic search too
         const tags = this.safeList (params, 'tags', []);
         const tagsLength = tags.length;
@@ -458,7 +458,7 @@ export default class binance extends Exchange {
                 'query': this.safeString (queries, qi),
             };
             request['topK'] = limitResolved;
-            const response = await this.sapiPrivateGetMarketSearch (this.extend (request, rest));
+            const response: List = await this.sapiPrivateGetMarketSearch (this.extend (request, rest));
             //
             //     [
             //         {
@@ -1299,7 +1299,7 @@ export default class binance extends Exchange {
         if (outcomes === undefined) {
             return this.parsePredictionPositions (data);
         }
-        const positions = this.parsePredictionPositions (data);
+        const positions: PredictionPosition[] = this.parsePredictionPositions (data);
         const filtered: PredictionPosition[] = [];
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {

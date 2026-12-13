@@ -1443,7 +1443,8 @@ export default class lighter extends lighterRest {
             const id = this.safeString (message, 'id');
             let handled = false;
             if (id !== undefined) {
-                const subscriptionKeys = Object.keys (client.subscriptions);
+                const subscriptionsByHash: Dict = client.subscriptions;
+                const subscriptionKeys = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscriptionKeys.length; i++) {
                     const subscriptionHash = subscriptionKeys[i];
                     const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');
@@ -1577,7 +1578,8 @@ export default class lighter extends lighterRest {
             // it here would make the next watchTicker re-subscribe a channel the venue still
             // considers subscribed, and its "30003 Already Subscribed" frame carries no id,
             // so handleErrorMessage rejects every future on the socket
-            const subscriptionHashes = Object.keys (client.subscriptions);
+            const subscriptionsByHash: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];
                 if (subscriptionHash.startsWith ('ticker')) {

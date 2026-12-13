@@ -1370,7 +1370,7 @@ export default class onetrading extends onetradingRest {
         let marketIds: string[] = [];
         const numSymbols = symbols.length;
         if (numSymbols === 0) {
-            const marketsById = this.markets_by_id;
+            const marketsById: NullableDict = this.markets_by_id;
             if (marketsById === undefined) {
                 return [];
             }

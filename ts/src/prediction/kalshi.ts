@@ -3,7 +3,7 @@ import Exchange from '../abstract/prediction/kalshi.js';
 import { Precise } from '../base/Precise.js';
 import { rsa } from '../base/functions/rsa.js';
 import { BadSymbol, ArgumentsRequired, BadRequest, OrderNotFillable, InvalidOrder, ExchangeError } from '../base/errors.js';
-import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams,Bool, Fee, Endpoint, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Strings, Market, PredictionOrderBook, OHLCV, Balances, PredictionOpenInterest, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionSettlement, fetchEventsParams,Bool, Fee, Endpoint, NullableDict, List } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -220,7 +220,7 @@ export default class kalshi extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         const queriesLength = queries.length;
         // kalshi's public markets endpoint has no free-text search, so a query would otherwise
         // force a client-side scan of every open market (thousands, paged 1000 at a time, which
@@ -229,7 +229,7 @@ export default class kalshi extends Exchange {
         // markets — then flatten those markets.
         if (queriesLength > 0) {
             const eventParams = this.omit (params, [ 'limit' ]);
-            const events = await this.fetchEvents (eventParams);
+            const events: PredictionEvent[] = await this.fetchEvents (eventParams);
             const eventsLength = events.length;
             const queryMarkets: Market[] = [];
             for (let ei = 0; ei < eventsLength; ei++) {
@@ -268,7 +268,7 @@ export default class kalshi extends Exchange {
             const rawMarketsLength = rawMarkets.length;
             for (let i = 0; i < rawMarkets.length; i++) {
                 const raw = rawMarkets[i];
-                const parsed = this.parseBinaryMarketToOutcomes (raw);
+                const parsed: Market[] = this.parseBinaryMarketToOutcomes (raw);
                 const eventTicker = this.safeString (raw, 'event_ticker');
                 const eventTitle = this.safeString (raw, 'title', eventTicker);
                 for (let j = 0; j < parsed.length; j++) {
@@ -1046,7 +1046,7 @@ export default class kalshi extends Exchange {
                 if ((marketTicker === undefined) || !(marketTicker in outcomesByTicker)) {
                     continue;
                 }
-                const grouped = outcomesByTicker[marketTicker];
+                const grouped: Dict[] = outcomesByTicker[marketTicker];
                 for (let j = 0; j < grouped.length; j++) {
                     const ticker = this.parsePredictionTicker (raw, this.safeDict (grouped, j) as Market);
                     const symbolKey = this.safeString (ticker, 'outcome');
@@ -1169,7 +1169,8 @@ export default class kalshi extends Exchange {
         if (periodMin === undefined) {
             // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
             // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
-            const tfKeys = Object.keys (this.timeframes);
+            const timeframes: Dict = this.extend ({}, this.timeframes);
+            const tfKeys = Object.keys (timeframes);
             const supported = tfKeys.join (', ');
             throw new BadRequest (this.id + ' fetchOHLCV() does not support the ' + timeframe + ' timeframe (supported: ' + supported + ')');
         }
@@ -1588,7 +1589,7 @@ export default class kalshi extends Exchange {
         if (outcomesLength === 0) {
             return this.parsePredictionPositions (positions);
         }
-        const parsed = this.parsePredictionPositions (positions);
+        const parsed: PredictionPosition[] = this.parsePredictionPositions (positions);
         const wantedTickers: Dict = {};
         if (outcomes === undefined) {
             throw new ExchangeError (this.id + ' fetchPositions() missing outcomes');
@@ -1851,7 +1852,7 @@ export default class kalshi extends Exchange {
     override async fetchClosedOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         // kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
         // both executed and canceled, so fetch every order and keep the non-open ones client-side
-        const orders = await this.fetchOrders (outcome, undefined, undefined, params);
+        const orders: PredictionOrder[] = await this.fetchOrders (outcome, undefined, undefined, params);
         const result: any[] = [];
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
@@ -2195,7 +2196,7 @@ export default class kalshi extends Exchange {
      * @returns {object[]} an array of event structures
      */
     override async fetchEvents (params: fetchEventsParams = {}): Promise<PredictionEvent[]> {
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         if (queries === undefined) {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
@@ -2236,7 +2237,7 @@ export default class kalshi extends Exchange {
             rawEvents = [ fullEvent ];
         } else {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
-            const seriesTickers = await this.resolveEventSeriesTickers (paramsOmitted);
+            const seriesTickers: string[] = await this.resolveEventSeriesTickers (paramsOmitted);
             const seriesTickersLength = seriesTickers.length;
             if (seriesTickersLength === 0) {
                 this.requireEventQuery (paramsOmitted);
@@ -2249,7 +2250,7 @@ export default class kalshi extends Exchange {
             const parsedEvent = this.parseEvent (this.extend ({}, rawEvents[di]));
             result.push (parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
-            const parsedMarkets = parsedEvent['markets'];
+            const parsedMarkets: List = parsedEvent['markets'];
             const parsedMarketsLength = parsedMarkets.length;
             for (let mi = 0; mi < parsedMarketsLength; mi++) {
                 const marketKey = this.safeString (parsedMarkets[mi], 'market');

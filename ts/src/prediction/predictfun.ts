@@ -6,7 +6,7 @@ import { Precise } from '../base/Precise.js';
 import { ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
 import { TRUNCATE, DECIMAL_PLACES } from '../base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder, MarketClosed, NetworkError, NotSupported, OrderNotFound } from '../base/errors.js';
-import type { Bool, Dict, Endpoint, fetchEventsParams, Fee, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings } from '../base/types.js';
+import type { Bool, Dict, Endpoint, fetchEventsParams, Fee, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings, List } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 
 // ---------------------------------------------------------------------------
@@ -271,11 +271,11 @@ export default class predictfun extends Exchange {
      * @returns {Market[]} array of market structures
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const events = await this.fetchEvents (params);
+        const events: PredictionEvent[] = await this.fetchEvents (params);
         const eventsLength = events.length;
         const markets: Market[] = [];
         for (let ei = 0; ei < eventsLength; ei++) {
-            const eventMarkets = this.safeList (events[ei], 'markets', []) as any[];
+            const eventMarkets: List = this.safeList (events[ei], 'markets', []);
             const eventMarketsLength = eventMarkets.length;
             for (let mi = 0; mi < eventMarketsLength; mi++) {
                 markets.push (eventMarkets[mi]);
@@ -921,7 +921,7 @@ export default class predictfun extends Exchange {
         //         }
         //     }
         //
-        const rawMarkets = this.safeList (rawTopic, 'markets', []) as any[];
+        const rawMarkets: List = this.safeList (rawTopic, 'markets', []);
         const marketsList: any[] = [];
         let anyActive = false;
         const rawMarketsLength = rawMarkets.length;
@@ -980,7 +980,7 @@ export default class predictfun extends Exchange {
      */
     stripPriceFormatting (text: string): string {
         const digits = '0123456789';
-        const chars = this.stringToCharsArray (text);
+        const chars: string[] = this.stringToCharsArray (text);
         let stripped = '';
         let prevCh = '';
         // a comma after a digit waits for the next char: it is dropped only when that one is a digit too
@@ -2159,7 +2159,7 @@ export default class predictfun extends Exchange {
         if (outcomesLength === 0) {
             return this.parsePredictionPositions (rows);
         }
-        const parsed = this.parsePredictionPositions (rows);
+        const parsed: PredictionPosition[] = this.parsePredictionPositions (rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         const wanted: Dict = {};
         for (let i = 0; i < outcomesLength; i++) {
@@ -2977,7 +2977,7 @@ export default class predictfun extends Exchange {
             throw new ArgumentsRequired (this.id + ' unWatchOrderBook() could not resolve the market id of ' + outcome);
         }
         const topic = 'predictOrderbook/' + marketId;
-        const outcomes = this.outcomesByMarketId (marketId);
+        const outcomes: Dict[] = this.outcomesByMarketId (marketId);
         const outcomesLength = outcomes.length;
         const handles: string[] = [];
         const subMessageHashes: string[] = [];
@@ -3022,7 +3022,7 @@ export default class predictfun extends Exchange {
      * @returns {string[]} the message hashes
      */
     orderBookMessageHashes (marketId: Str): string[] {
-        const outcomes = this.outcomesByMarketId (marketId);
+        const outcomes: Dict[] = this.outcomesByMarketId (marketId);
         const outcomesLength = outcomes.length;
         const hashes: string[] = [];
         for (let i = 0; i < outcomesLength; i++) {
@@ -3283,7 +3283,7 @@ export default class predictfun extends Exchange {
         // topic that was turned down. the unnarrowed pair is always listed, the narrowed ones are
         // whatever is already live on this connection plus the hash watch () is about to register
         const hashes: string[] = [ 'orders', 'myTrades' ];
-        const futures = Object.keys (client.futures);
+        const futures: string[] = this.findMessageHashes (client, '');
         const futuresLength = futures.length;
         for (let i = 0; i < futuresLength; i++) {
             const future = futures[i];
@@ -3401,7 +3401,7 @@ export default class predictfun extends Exchange {
         if ((marketId === undefined) || (this.outcomes === undefined)) {
             return result;
         }
-        const cached = this.outcomes;
+        const cached: Dict = this.outcomes;
         const handles = Object.keys (cached);
         const handlesLength = handles.length;
         for (let i = 0; i < handlesLength; i++) {
@@ -3460,8 +3460,8 @@ export default class predictfun extends Exchange {
         const data: Dict = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 'marketId');
         const timestamp = this.safeInteger (data, 'updateTimestampMs');
-        const rawAsks = this.safeList (data, 'asks', []) as any[];
-        const rawBids = this.safeList (data, 'bids', []) as any[];
+        const rawAsks: List = this.safeList (data, 'asks', []);
+        const rawBids: List = this.safeList (data, 'bids', []);
         // every message carries the whole book - the venue publishes no deltas - and the levels
         // arrive already sorted, best first
         const yesBids: any[] = [];
@@ -3485,7 +3485,7 @@ export default class predictfun extends Exchange {
             yesAsks.push ([ this.parseNumber (askPrice), askSize ]);
             noBids.push ([ this.parseNumber (Precise.stringSub ('1', askPrice)), askSize ]);
         }
-        const outcomes = this.outcomesByMarketId (marketId);
+        const outcomes: Dict[] = this.outcomesByMarketId (marketId);
         const outcomesLength = outcomes.length;
         for (let i = 0; i < outcomesLength; i++) {
             const outcomeObj = this.safeDict (outcomes, i);
@@ -3636,7 +3636,7 @@ export default class predictfun extends Exchange {
     walletEventOutcome (details: Dict): Dict {
         const marketId = this.safeString (details, 'marketId');
         const outcomeIndex = this.safeInteger (details, 'outcomeIndex');
-        const outcomes = this.outcomesByMarketId (marketId);
+        const outcomes: Dict[] = this.outcomesByMarketId (marketId);
         const outcomesLength = outcomes.length;
         for (let i = 0; i < outcomesLength; i++) {
             const candidate = outcomes[i];
