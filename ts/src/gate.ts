@@ -1408,7 +1408,9 @@ export default class gate extends Exchange {
     async fetchSpotMarkets (params: Dict = {}): Promise<Market[]> {
         const marginPromise = this.publicMarginGetCurrencyPairs (params);
         const spotMarketsPromise = this.publicSpotGetCurrencyPairs (params);
-        const [ marginResponse, spotMarketsResponse ] = await Promise.all ([ marginPromise, spotMarketsPromise ]);
+        const responses: List = await Promise.all ([ marginPromise, spotMarketsPromise ]);
+        const marginResponse = this.safeList (responses, 0, []);
+        const spotMarkets = this.safeList (responses, 1, []);
         const marginMarkets = this.indexBy (marginResponse, 'id');
         //
         //  Spot
@@ -1458,7 +1460,6 @@ export default class gate extends Exchange {
         //     ]
         //
         const result: List = [];
-        const spotMarkets: List = spotMarketsResponse;
         for (let i = 0; i < spotMarkets.length; i++) {
             const spotMarket = this.safeDict (spotMarkets, i, {});
             const id = this.safeString (spotMarket, 'id');
@@ -1785,7 +1786,8 @@ export default class gate extends Exchange {
 
     async fetchOptionMarkets (params: Dict = {}): Promise<Market[]> {
         const result: List = [];
-        const underlyings: string[] = await this.fetchOptionUnderlyings ();
+        const names = await this.fetchOptionUnderlyings ();
+        const underlyings: string[] = this.arraySlice (names, 0);
         for (let i = 0; i < underlyings.length; i++) {
             const underlying = this.safeString (underlyings, i, '');
             const query: Dict = this.extend ({}, params);
@@ -6825,7 +6827,7 @@ export default class gate extends Exchange {
         if (type !== 'future' && type !== 'swap') {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers only supports swap and future');
         }
-        let response: Dict;
+        let response: List;
         if (type === 'swap') {
             //
             //     [
@@ -6875,7 +6877,7 @@ export default class gate extends Exchange {
         return tiers as LeverageTier[];
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List | Dict, market: Market = undefined): LeverageTier[] {
         //
         //     [
         //         {
@@ -6892,7 +6894,7 @@ export default class gate extends Exchange {
         }
         let minNotional: number = 0;
         const tiers: object[] = [];
-        const rows: List = info;
+        const rows: List = this.arraySlice (info as List, 0);
         for (let i = 0; i < rows.length; i++) {
             const item = this.safeDict (rows, i);
             const maxNotional = this.safeNumber (item, 'risk_limit');

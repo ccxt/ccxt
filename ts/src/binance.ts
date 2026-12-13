@@ -13644,17 +13644,15 @@ export default class binance extends Exchange {
         if (!success) {
             throw new ExchangeError (this.id + ' ' + body);
         }
-        if (Array.isArray (responseParsed)) {
-            // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            const errors: List = responseParsed;
-            const arrayLength = errors.length;
-            if (arrayLength === 1) { // when there's a single error we can throw, otherwise we have a partial success
-                const element = this.safeDict (errors, 0);
-                const errorCode = this.safeString (element, 'code');
-                if (errorCode !== undefined) {
-                    this.throwExactlyMatchedException (this.getExceptionsByUrl (url, 'exact'), errorCode, this.id + ' ' + body);
-                    this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, this.id + ' ' + body);
-                }
+        // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
+        const errors: List = Array.isArray (responseParsed) ? responseParsed : [];
+        const arrayLength = errors.length;
+        if (arrayLength === 1) { // when there's a single error we can throw, otherwise we have a partial success
+            const element = this.safeDict (errors, 0);
+            const errorCode = this.safeString (element, 'code');
+            if (errorCode !== undefined) {
+                this.throwExactlyMatchedException (this.getExceptionsByUrl (url, 'exact'), errorCode, this.id + ' ' + body);
+                this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, this.id + ' ' + body);
             }
         }
         return undefined;

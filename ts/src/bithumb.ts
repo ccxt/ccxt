@@ -585,11 +585,7 @@ export default class bithumb extends Exchange {
                     }
                     let active = true;
                     if (Array.isArray (market)) {
-                        const marketEntries: List = market;
-                        const numElements = marketEntries.length;
-                        if (numElements === 0) {
-                            active = false;
-                        }
+                        active = !this.isEmpty (market);
                     }
                     const entry = this.deepExtend ({
                         'id': currencyId,

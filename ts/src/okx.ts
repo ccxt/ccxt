@@ -8630,7 +8630,7 @@ export default class okx extends Exchange {
         return this.parseDepositWithdrawFees (data, codes);
     }
 
-    override parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): any {
+    override parseDepositWithdrawFees (response: List | undefined, codes: Strings = undefined, currencyIdKey: Str = undefined): any {
         //
         // [
         //   {
@@ -8655,9 +8655,8 @@ export default class okx extends Exchange {
         const depositWithdrawFees: Dict = {};
         const codesValue: Strings = this.marketCodes (codes);
         if (Array.isArray (response)) {
-            const fees: List = response;
-            for (let i = 0; i < fees.length; i++) {
-                const feeInfo: Dict = this.extend ({}, this.safeDict (fees, i));
+            for (let i = 0; i < response.length; i++) {
+                const feeInfo: Dict = this.extend ({}, this.safeDict (response, i));
                 const currencyId = this.safeString (feeInfo, 'ccy');
                 const code = this.safeCurrencyCode (currencyId);
                 if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {

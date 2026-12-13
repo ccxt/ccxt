@@ -8159,7 +8159,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result');
-        const tiers = this.safeList (result, 'list');
+        const tiers = this.safeList (result, 'list') as List;
         return this.parseMarketLeverageTiers (tiers, market);
     }
 
@@ -9096,7 +9096,7 @@ export default class bybit extends Exchange {
         return tiers as LeverageTiers;
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: List, market: Market = undefined): LeverageTier[] {
         //
         //  [
         //      {
@@ -9111,10 +9111,9 @@ export default class bybit extends Exchange {
         //  ]
         //
         const tiers: List = [];
-        const riskLimits: List = info;
         let minNotional: Num = this.parseNumber ('0');
-        for (let i = 0; i < riskLimits.length; i++) {
-            const tier = this.safeDict (riskLimits, i);
+        for (let i = 0; i < info.length; i++) {
+            const tier = this.safeDict (info, i);
             const marketId = this.safeString (tier, 'symbol');
             const marketResolved = this.safeMarket (marketId, market, undefined, 'contract');
             const tierMaxNotional = this.safeNumber (tier, 'riskLimitValue');

@@ -4388,10 +4388,9 @@ export default class htx extends Exchange {
             let accountId = this.safeString (paramsSubType, 'account-id');
             if (accountId === undefined) {
                 // pick the first account
-                await this.loadAccounts ();
-                const accounts: Account[] = this.accounts;
+                const accounts: Account[] = await this.loadAccounts ();
                 for (let i = 0; i < accounts.length; i++) {
-                    const account = accounts[i];
+                    const account = this.safeDict (accounts, i);
                     if (this.safeString (account, 'type') === 'spot') {
                         accountId = this.safeString (account, 'id');
                         if (accountId !== undefined) {

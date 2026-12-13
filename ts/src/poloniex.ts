@@ -2680,7 +2680,7 @@ export default class poloniex extends Exchange {
         };
         // for spot
         if (Array.isArray (response)) {
-            const accounts: List = response;
+            const accounts: List = this.arraySlice (response, 0);
             for (let i = 0; i < accounts.length; i++) {
                 const account = this.safeDict (accounts, i, {});
                 const balances = this.safeList (account, 'balances', []);

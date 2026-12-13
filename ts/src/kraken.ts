@@ -1506,16 +1506,12 @@ export default class kraken extends Exchange {
             marketResolved = this.resolveMarketByAltnameOrId (this.safeString (trade, 'pair'), market);
         }
         if (tradeIsList) {
-            const fields: List = trade;
-            timestamp = this.safeTimestamp (fields, 2);
-            side = (this.safeString (fields, 3) === 's') ? 'sell' : 'buy';
-            type = (this.safeString (fields, 4) === 'l') ? 'limit' : 'market';
-            price = this.safeString (fields, 0);
-            amount = this.safeString (fields, 1);
-            const tradeLength = fields.length;
-            if (tradeLength > 6) {
-                id = this.safeString (fields, 6); // artificially added as per #1794
-            }
+            timestamp = this.safeTimestamp (trade, 2);
+            side = (this.safeString (trade, 3) === 's') ? 'sell' : 'buy';
+            type = (this.safeString (trade, 4) === 'l') ? 'limit' : 'market';
+            price = this.safeString (trade, 0);
+            amount = this.safeString (trade, 1);
+            id = this.safeString (trade, 6); // artificially added as per #1794
         } else if (tradeIsString) {
             id = trade;
         } else if (isOrderTrade) {

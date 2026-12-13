@@ -815,10 +815,9 @@ export default class coinbase extends Exchange {
         let accountId: Str = this.safeString (params, 'account_id');
         const paramsOmitted: Dict = this.omit (params, 'account_id');
         if (accountId === undefined) {
-            await this.loadAccounts ();
-            const accounts: Account[] = this.accounts;
+            const accounts: Account[] = await this.loadAccounts ();
             for (let i = 0; i < accounts.length; i++) {
-                const account = accounts[i];
+                const account = this.safeDict (accounts, i);
                 if ((this.safeString (account, 'code') === code) && (this.safeString (account, 'type') === 'wallet')) {
                     accountId = this.safeString (account, 'id');
                     break;
@@ -3066,10 +3065,9 @@ export default class coinbase extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        await this.loadAccounts (false, params);
-        const accounts: Account[] = this.accounts;
+        const accounts: Account[] = await this.loadAccounts (false, params);
         for (let i = 0; i < accounts.length; i++) {
-            const account = accounts[i];
+            const account = this.safeDict (accounts, i);
             if (this.safeString (account, 'code') === code) {
                 return this.safeString (account, 'id');
             }

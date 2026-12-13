@@ -3756,16 +3756,20 @@ export default class pacifica extends Exchange {
                 result[key] = this.sortJsonKeys (valueCopy[key]);
             }
             return result;
-        } else if (Array.isArray (value)) {
-            const sortedList: Dict[] = [];
-            const items: List = value;
-            for (let i = 0; i < items.length; i++) {
-                sortedList.push (this.sortJsonKeys (items[i]));
-            }
-            return sortedList;
-        } else {
-            return value;
         }
+        if (Array.isArray (value)) {
+            return this.sortJsonArray ({ 'items': value });
+        }
+        return value;
+    }
+
+    sortJsonArray (container: Dict): List {
+        const items = this.safeList (container, 'items', []);
+        const sortedList: List = [];
+        for (let i = 0; i < items.length; i++) {
+            sortedList.push (this.sortJsonKeys (items[i]));
+        }
+        return sortedList;
     }
 
     prepareMessage (header: Dict, payload: Dict): string {
