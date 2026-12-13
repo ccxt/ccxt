@@ -3821,11 +3821,16 @@ export class CSharpPrinter implements IRPrinter {
                         return fallback ? `(${read} ?? ${missing(future)})` : read;
                     } };
                 }
-            } else if (method === 'safeBool' || method === 'safeDict') {
-                const result = method === 'safeBool' ? 'bool?' : dict;
-                return { type: result, render: () => this.tableRead(this.printExpr(source), key, missing(result), method === 'safeBool' ? 'bool' : dict) };
-            } else if (!method || method === 'safeValue') {
-                return { type: 'object', render: () => this.tableRead(this.printExpr(source), key, missing('object'), undefined, true) };
+            } else {
+                // Subscriptions are heterogeneous. Use the client's atomic read
+                // for raw values; keep safeDict for unproven dictionary rows.
+                const read = () => `${this.printExpr(source.target)}.getSubscription(${this.coerceExpr(key, 'string')})`;
+                if (!method || method === 'safeValue') {
+                    return { type: 'object', render: () => fallback ? `(${read()} ?? ${missing('object')})` : read() };
+                }
+                if (method === 'safeBool' && fallback?.kind === 'boolLit' && !fallback.value) {
+                    return { type: 'bool', render: () => `(${read()} is true)` };
+                }
             }
         }
         if (source.kind === 'propGet' && source.target.kind === 'thisRef' && source.prop === 'ohlcvs'
@@ -3857,6 +3862,13 @@ export class CSharpPrinter implements IRPrinter {
         return `(${guard}${table}?.TryGetValue(${k}, out var ${item}) == true${check} ? ${found} : ${missing})`;
     }
 
+    // Both struct and tuple string slots are statically typed. Preserve
+    // safeString's empty-string default without evaluating the producer twice.
+    private nonEmptyString(access: string, fallback: string): string {
+        const text = this.nextTemp('_text');
+        return `(${access} is { Length: > 0 } ${text} ? ${text} : ${fallback})`;
+    }
+
     private fieldRead(source: IRExpr, key: IRExpr, type: string, method?: string, fallback?: IRExpr, row?: () => string) {
         if (key.kind !== 'strLit') return undefined;
         const field = this.structField(type, key.value);
@@ -3885,10 +3897,7 @@ export class CSharpPrinter implements IRPrinter {
             const access = `${source.kind === 'varRef' ? name : `(${name})`}${nullable ? '?.' : '.'}${field.name}`;
             let other = hasDefault ? this.coerceExpr(fallback, resultType) : 'null';
             if (hasDefault && resultType.endsWith('?') && this.inferExprCsType(fallback) !== resultType) other = `(${resultType})${other}`;
-            if (stringRead) {
-                const text = this.nextTemp('_text');
-                return `(${access} is { Length: > 0 } ${text} ? ${text} : ${other})`;
-            }
+            if (stringRead) return this.nonEmptyString(access, other);
             const value = numericString ? `${access}?.ToString(System.Globalization.CultureInfo.InvariantCulture)`
                 : sequence ? `${access}?.ToList()` : access;
             return hasDefault && !isValueCsType(result) ? `(${value} ?? ${other})` : value;
@@ -3934,10 +3943,12 @@ export class CSharpPrinter implements IRPrinter {
         if (type.startsWith('(')) {
             const index = this.extractConstInt(key);
             const elem = index === null ? undefined : this.parseCsTupleType(type)?.[index];
-            if (index !== null && elem && ((expr.method === 'safeList' && isListCsType(elem))
+            const stringRead = expr.method === 'safeString' && (elem === 'string' || elem === 'string?');
+            if (index !== null && elem && (stringRead || (expr.method === 'safeList' && isListCsType(elem))
                 || (expr.method === 'safeDict' && isDictCsType(elem)) || (expr.method === 'safeBool' && elem === 'bool?'))) {
                 return { type: elem, render: () => {
                     const item = `${source.kind === 'varRef' ? this.printExpr(source) : `(${this.printExpr(source)})`}.Item${index + 1}`;
+                    if (stringRead) return this.nonEmptyString(item, fallback ? this.coerceExpr(fallback, elem) : 'null');
                     return fallback ? `(${item} ?? ${this.coerceExpr(fallback, elem)})` : item;
                 } };
             }
