@@ -204,7 +204,7 @@ export default class coincheck extends coincheckRest {
 
     override handleListMessage (client: Client, message: List) {
         const data = this.safeList (message, 0);
-        if (!Array.isArray (data)) {
+        if (data === undefined) {
             this.handleOrderBook (client, message);
         } else {
             this.handleTrades (client, message);

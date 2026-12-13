@@ -374,10 +374,11 @@ export default class binance extends Exchange {
         }
         let rawTopics: Dict[] = [];
         if (allQueriesLength > 0) {
-            rawTopics = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
+            const matches: Dict[] = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
+            rawTopics = this.arrayConcat (rawTopics, matches);
         } else if (eventId !== undefined) {
             const detail = await this.fetchRawTopicDetail (eventId, rest);
-            rawTopics = [ detail ];
+            rawTopics.push (detail);
         } else {
             const listingRequest: Dict = {};
             if (l1Category !== undefined) {
@@ -404,10 +405,11 @@ export default class binance extends Exchange {
                 }
             }
             const listed = await this.fetchRawTopics (fetchCap, this.extend (listingRequest, rest));
-            rawTopics = await this.completeRawTopics (listed);
+            const topics: Dict[] = await this.completeRawTopics (listed);
+            rawTopics = this.arrayConcat (rawTopics, topics);
         }
         const rawTopicsLength = rawTopics.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let i = 0; i < rawTopicsLength; i++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
             result.push (parsedEvent);

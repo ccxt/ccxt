@@ -337,19 +337,18 @@ export default class kalshi extends Exchange {
             if (isNo) {
                 baseTicker = outcomeSymbol.slice (0, -3);
             }
-            let response = undefined;
+            let rawMarket: NullableDict = undefined;
             try {
-                response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                const response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                const nested = this.safeDict (response, 'market');
+                rawMarket = (nested !== undefined) ? nested : response;
             } catch (e) {
-                // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                // fall through to the search-driven base resolution; let network failures propagate
+                // An unknown ticker is a miss; let network failures propagate.
                 if (!(e instanceof BadSymbol)) {
                     throw e;
                 }
-                response = undefined;
             }
-            if (response !== undefined) {
-                const rawMarket = this.safeDict (response, 'market', response);
+            if (rawMarket !== undefined) {
                 const parsed = this.parseMarket (rawMarket);
                 if (this.markets === undefined) {
                     this.markets = this.createSafeDictionary ();
@@ -2122,10 +2121,7 @@ export default class kalshi extends Exchange {
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     override async cancelOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
-        let outcomeObj: Market = undefined;
-        if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
-        }
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
         const response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId (this.extend ({ 'order_id': id }, params));
@@ -2230,11 +2226,12 @@ export default class kalshi extends Exchange {
         let rawEvents: Dict[] = [];
         if (queriesLength > 0) {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            const matches: Dict[] = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            rawEvents = this.arrayConcat (rawEvents, matches);
         } else if (eventId !== undefined) {
             // kalshi's event id (and slug) is the event_ticker — fetch it directly
             const fullEvent = await this.fetchRawEventByTicker (eventId, rest);
-            rawEvents = [ fullEvent ];
+            rawEvents.push (fullEvent);
         } else {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
             const seriesTickers: string[] = await this.resolveEventSeriesTickers (paramsOmitted);
@@ -2242,10 +2239,11 @@ export default class kalshi extends Exchange {
             if (seriesTickersLength === 0) {
                 this.requireEventQuery (paramsOmitted);
             }
-            rawEvents = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+            const seriesEvents: Dict[] = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+            rawEvents = this.arrayConcat (rawEvents, seriesEvents);
         }
         const rawEventsLength = rawEvents.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let di = 0; di < rawEventsLength; di++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawEvents[di]));
             result.push (parsedEvent);

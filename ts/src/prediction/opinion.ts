@@ -407,13 +407,14 @@ export default class opinion extends Exchange {
         const slug = this.safeString (params, 'slug');
         if ((eventId !== undefined) || (slug !== undefined)) {
             const singleRest = this.omit (params, [ 'eventId', 'slug', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit' ]);
-            let singleResponse = undefined;
+            let singleResult: Dict;
             if (slug !== undefined) {
-                singleResponse = await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': slug }, singleRest));
+                const response = await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': slug }, singleRest));
+                singleResult = this.safeDict (response, 'result', {});
             } else {
-                singleResponse = await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': eventId }, singleRest));
+                const response = await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': eventId }, singleRest));
+                singleResult = this.safeDict (response, 'result', {});
             }
-            const singleResult = this.safeDict (singleResponse, 'result', {});
             const singleData = this.safeDict (singleResult, 'data', {});
             const single = this.parseEvent (singleData);
             this.indexEventOutcomes (single);
@@ -487,15 +488,16 @@ export default class opinion extends Exchange {
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const isSlug = (id.indexOf ('-') >= 0);
-        let response = undefined;
+        let result: Dict;
         if (isSlug) {
-            response = await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': id }, params));
+            const response = await this.opinionPublicGetMarketSlugSlug (this.extend ({ 'slug': id }, params));
+            result = this.safeDict (response, 'result', {});
         } else {
-            response = await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': id }, params));
+            const response = await this.opinionPublicGetMarketCategoricalMarketId (this.extend ({ 'marketId': id }, params));
+            result = this.safeDict (response, 'result', {});
         }
-        const result = this.safeDict (response, 'result', {});
         const data = this.safeDict (result, 'data', {});
-        const event: any = this.parseEvent (data);
+        const event: PredictionEvent = this.parseEvent (data);
         this.indexEventOutcomes (event);
         return event;
     }
@@ -1221,10 +1223,9 @@ export default class opinion extends Exchange {
      */
     override async fetchOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiKey ();
-        let outcomeObj: Market = undefined;
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const request: Dict = {};
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger (info, 'marketId');
         }
@@ -1246,10 +1247,7 @@ export default class opinion extends Exchange {
      */
     async fetchOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadApiKey ();
-        let outcomeObj: Market = undefined;
-        if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
-        }
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const response = await this.opinionPrivateGetOrderOrderId (this.extend ({ 'orderId': id }, params));
         const result = this.safeDict (response, 'result', {});
         const orderData = this.safeDict (result, 'orderData', {});
@@ -1306,10 +1304,9 @@ export default class opinion extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a walletAddress');
         }
         await this.loadApiKey ();
-        let outcomeObj: Market = undefined;
+        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const request: Dict = { 'walletAddress': this.walletAddress };
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger (info, 'marketId');
         }
@@ -1648,15 +1645,18 @@ export default class opinion extends Exchange {
         if ((this.walletAddress === undefined) || (this.privateKey === undefined)) {
             throw new AuthenticationError (this.id + ' private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one');
         }
-        let creds: NullableDict = undefined;
+        const creds: Dict = await this.loadApiKeyCredentials ();
+        return this.safeString (creds, 'apiKey');
+    }
+
+    async loadApiKeyCredentials (): Promise<Dict> {
         try {
-            creds = await this.fetchApiKey ();
+            return await this.fetchApiKey ();
         } catch (e) {
             // no key exists for this wallet yet (11010) - self-issue one; any other
             // failure (unregistered wallet, disabled issuance) surfaces from the create call
-            creds = await this.createApiKey ();
+            return await this.createApiKey ();
         }
-        return this.safeString (creds, 'apiKey');
     }
 
     setApiCredentials (response: Dict): Dict {

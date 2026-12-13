@@ -1408,10 +1408,7 @@ export default class limitless extends Exchange {
         //         }
         //     ]
         //
-        let responseRows: List = [];
-        if (Array.isArray (response)) {
-            responseRows = response;
-        }
+        const responseRows: Dict[] = this.parseListResponse (response);
         const rawHistory = this.safeList (response, 'data', this.safeList (response, 'prices', responseRows));
         let history: any[] = rawHistory;
         const rawHistoryLength = rawHistory.length;
@@ -3035,6 +3032,15 @@ export default class limitless extends Exchange {
         return this.applyEventFetchParams (result, postParams, queries);
     }
 
+    // Categories and the per-outcome historical price series arrive as bare lists.
+    parseListResponse (response: List | Dict): Dict[] {
+        const rows: Dict[] = [];
+        if (Array.isArray (response)) {
+            return this.arrayConcat (rows, response);
+        }
+        return rows;
+    }
+
     /**
      * @ignore
      * @method
@@ -3053,14 +3059,15 @@ export default class limitless extends Exchange {
         let page = 1;
         while (true) {
             const request: Dict = { 'page': page, 'limit': pageSize };
-            let response = undefined;
+            let data: Dict[] = [];
             if (categoryId !== undefined) {
                 request['categoryId'] = categoryId;
-                response = await this.limitlessPublicGetMarketsActiveCategoryId (this.extend (request, rest));
+                const response: Dict = await this.limitlessPublicGetMarketsActiveCategoryId (this.extend (request, rest));
+                data = this.safeList (response, 'data', []);
             } else {
-                response = await this.limitlessPublicGetMarketsActive (this.extend (request, rest));
+                const response: Dict = await this.limitlessPublicGetMarketsActive (this.extend (request, rest));
+                data = this.safeList (response, 'data', []);
             }
-            const data = this.safeList (response, 'data', []);
             const dataLength = data.length;
             if (dataLength === 0) {
                 break;
@@ -3092,10 +3099,7 @@ export default class limitless extends Exchange {
      */
     async fetchRawMarketsByTags (tags: string[], params: Dict = {}): Promise<Dict[]> {
         const categoriesResponse = await this.limitlessPublicGetCategories ();
-        let categories: List = [];
-        if (Array.isArray (categoriesResponse)) {
-            categories = categoriesResponse;
-        }
+        const categories: Dict[] = this.parseListResponse (categoriesResponse);
         const wanted: string[] = [];
         for (let i = 0; i < tags.length; i++) {
             const tag = this.safeString (tags, i, '');

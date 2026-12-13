@@ -3227,22 +3227,27 @@ export default class binance extends binanceRest {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture (messageHash);
             try {
-                let response = undefined;
+                let listenKey: Str = undefined;
                 if (isStock) {
-                    const requestParams: Dict = this.omit (paramsOmitted, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]) as Dict;
-                    response = await this.sapiPostEquityListenKey (requestParams);
+                    const requestParams: Dict = this.omit (paramsOmitted, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]);
+                    const response: Dict = await this.sapiPostEquityListenKey (requestParams);
+                    listenKey = this.safeString (response, 'listenKey');
                 } else if (isPortfolioMargin) {
-                    response = await this.papiPostListenKey (paramsOmitted);
+                    const response: Dict = await this.papiPostListenKey (paramsOmitted);
+                    listenKey = this.safeString (response, 'listenKey');
                 } else if (type === 'linear') {
-                    response = await this.fapiPrivatePostListenKey (paramsOmitted);
+                    const response: Dict = await this.fapiPrivatePostListenKey (paramsOmitted);
+                    listenKey = this.safeString (response, 'listenKey');
                 } else if (type === 'inverse') {
-                    response = await this.dapiPrivatePostListenKey (paramsOmitted);
+                    const response: Dict = await this.dapiPrivatePostListenKey (paramsOmitted);
+                    listenKey = this.safeString (response, 'listenKey');
                 } else if (type === 'option') {
-                    response = await this.eapiPrivatePostListenKey (paramsOmitted);
+                    const response: Dict = await this.eapiPrivatePostListenKey (paramsOmitted);
+                    listenKey = this.safeString (response, 'listenKey');
                 } else {
-                    response = await this.publicPostUserDataStream (paramsOmitted);
+                    const response: Dict = await this.publicPostUserDataStream (paramsOmitted);
+                    listenKey = this.safeString (response, 'listenKey');
                 }
-                const listenKey = this.safeString (response, 'listenKey');
                 if (listenKey === undefined) {
                     // reject the flight BEFORE any cache write: a hollow 200
                     // otherwise caches an empty credential AND stamps

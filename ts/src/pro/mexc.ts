@@ -610,25 +610,30 @@ export default class mexc extends mexcRest {
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe);
         const messageHash = 'candles:' + symbolValue + ':' + timeframe;
-        let ohlcv: any = undefined;
+        let limitResolved: Int = limit;
         if (this.safeBool (market, 'spot', false)) {
             const spotTimeframeId: string = this.safeString (timeframes, timeframe, '');
-            const spotChannel = 'spot@public.kline.v3.api.pb@' + this.safeString (market, 'id', '') + '@' + spotTimeframeId;
-            ohlcv = await this.watchSpotPublic (spotChannel, messageHash, params);
+            const marketId = this.safeString (market, 'id', '');
+            const spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId;
+            const ohlcv: ArrayCacheByTimestamp = await this.watchSpotPublic (spotChannel, messageHash, params);
+            this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
+            if (this.newUpdates) {
+                limitResolved = ohlcv.getLimit (symbolValue, limit);
+            }
+            return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
         } else {
             const channel = 'sub.kline';
             const requestParams: Dict = {
                 'symbol': market['id'],
                 'interval': timeframeId,
             };
-            ohlcv = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            const ohlcv = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
+            if (this.newUpdates) {
+                limitResolved = ohlcv.getLimit (symbolValue, limit);
+            }
+            return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
         }
-        ohlcv = this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -1030,23 +1035,28 @@ export default class mexc extends mexcRest {
         const market = this.market (symbol);
         const symbolValue = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbolValue;
-        let trades: any = undefined;
+        let limitResolved: Int = limit;
         if (this.safeBool (market, 'spot', false)) {
-            const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
-            trades = await this.watchSpotPublic (spotChannel, messageHash, params);
+            const marketId = this.safeString (market, 'id', '');
+            const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
+            const trades: ArrayCache = await this.watchSpotPublic (spotChannel, messageHash, params);
+            this.requireValue (trades, 'watchTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = trades.getLimit (symbolValue, limit);
+            }
+            return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
         } else {
             const channel = 'sub.deal';
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            trades = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            const trades = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            this.requireValue (trades, 'watchTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = trades.getLimit (symbolValue, limit);
+            }
+            return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
         }
-        trades = this.requireValue (trades, 'watchTrades() trades is required');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -1150,22 +1160,27 @@ export default class mexc extends mexcRest {
         }
         const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
         if (symbol !== undefined) {
-            messageHash = 'myTrades' + ':' + this.safeString (market, 'symbol', '');
+            const symbolValue = this.safeString (market, 'symbol', '');
+            messageHash = 'myTrades' + ':' + symbolValue;
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchMyTrades', market, params);
-        let trades: any = undefined;
+        let limitResolved: Int = limit;
         if (type === 'spot') {
             const channel = 'spot@private.deals.v3.api.pb';
-            trades = await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            const trades: ArrayCacheBySymbolById = await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            this.requireValue (trades, 'watchMyTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = trades.getLimit (symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
         } else {
-            trades = await this.watchSwapPrivate (messageHash, paramsMarketType);
+            const trades: ArrayCacheBySymbolById = await this.watchSwapPrivate (messageHash, paramsMarketType);
+            this.requireValue (trades, 'watchMyTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = trades.getLimit (symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
         }
-        trades = this.requireValue (trades, 'watchMyTrades() trades is required');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
     handleMyTrade (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
@@ -1340,22 +1355,27 @@ export default class mexc extends mexcRest {
         }
         const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
         if (symbol !== undefined) {
-            messageHash = 'orders' + ':' + this.safeString (market, 'symbol', '');
+            const symbolValue = this.safeString (market, 'symbol', '');
+            messageHash = 'orders' + ':' + symbolValue;
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchOrders', market, params);
-        let orders: any = undefined;
+        let limitResolved: Int = limit;
         if (type === 'spot') {
             const channel = 'spot@private.orders.v3.api.pb';
-            orders = await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            const orders: ArrayCacheBySymbolById = await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            this.requireValue (orders, 'watchOrders() orders is required');
+            if (this.newUpdates) {
+                limitResolved = orders.getLimit (symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
         } else {
-            orders = await this.watchSwapPrivate (messageHash, paramsMarketType);
+            const orders: ArrayCacheBySymbolById = await this.watchSwapPrivate (messageHash, paramsMarketType);
+            this.requireValue (orders, 'watchOrders() orders is required');
+            if (this.newUpdates) {
+                limitResolved = orders.getLimit (symbolResolved, limit);
+            }
+            return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
         }
-        orders = this.requireValue (orders, 'watchOrders() orders is required');
-        let limitResolved = limit;
-        if (this.newUpdates) {
-            limitResolved = orders.getLimit (symbolResolved, limit);
-        }
-        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -2091,21 +2111,20 @@ export default class mexc extends mexcRest {
         }
         this.options['listenKeyFetching'] = true;
         client.future (messageHash); // created ahead of the request below, so concurrent callers can find it
-        let response: NullableDict = undefined;
         try {
-            response = await this.spotPrivatePostUserDataStream (params);
+            const response: Dict = await this.spotPrivatePostUserDataStream (params);
+            this.options['listenKeyFetching'] = false;
+            //
+            //    {
+            //        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
+            //    }
+            //
+            listenKey = this.safeString (response, 'listenKey');
         } catch (e) {
             this.options['listenKeyFetching'] = false;
             client.reject (e, messageHash);
             throw e;
         }
-        this.options['listenKeyFetching'] = false;
-        //
-        //    {
-        //        "listenKey": "pqia91ma19a5s61cv6a81va65sdf19v8a65a1a5s61cv6a81va65sdf19v8a65a1"
-        //    }
-        //
-        listenKey = this.safeString (response, 'listenKey');
         this.options['listenKey'] = listenKey;
         client.resolve (listenKey, messageHash);
         const listenKeyRefreshRate = this.safeInteger (this.options, 'listenKeyRefreshRate', 1200000);

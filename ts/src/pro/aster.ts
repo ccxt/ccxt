@@ -1339,13 +1339,14 @@ export default class aster extends asterRest {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture (messageHash);
             try {
-                let response: Dict = {};
+                let listenKey: Str = undefined;
                 if (type === 'spot') {
-                    response = await this.sapiPrivatePostV3ListenKey (params);
+                    const response: Dict = await this.sapiPrivatePostV3ListenKey (params);
+                    listenKey = this.safeString (response, 'listenKey');
                 } else {
-                    response = await this.fapiPrivatePostV3ListenKey (params);
+                    const response: Dict = await this.fapiPrivatePostV3ListenKey (params);
+                    listenKey = this.safeString (response, 'listenKey');
                 }
-                const listenKey = this.safeString (response, 'listenKey');
                 if (listenKey === undefined) {
                     // reject instead of caching an empty credential, so
                     // waiters retry rather than proceed unauthenticated
