@@ -106,6 +106,9 @@ class BaseContext extends JavaPrintContext {
     override baseLocal = (name: string, init?: IRExpr, slot?: number): string | undefined => {
         const method = this.currentMethod?.name;
         if (method === 'cleanCache' && name === 'client' && init?.kind === 'arrGet') return 'Client';
+        // Both annotated string[] accumulators accept map values (market copies and raw info).
+        if (this.isPrediction && method === 'setMarkets' && name === 'aliased') return LIST;
+        if (method === 'getListFromObjectValues' && name === 'results') return LIST;
         // The sandbox entry is a boolean, filtered only after the lookup.
         if (method === 'featuresMapper' && name === 'featureBlock') return 'Object';
         // Only the increment branch interprets an opaque cursor as a number.
