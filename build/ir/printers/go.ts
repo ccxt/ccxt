@@ -39,6 +39,12 @@ const channelTypes: Readonly<Record<string, string>> = JSON.parse(readFileSync(n
 // Go Naming, Reserved Words, Escaping, and Formatting Helpers
 // ---------------------------------------------------------------------------
 
+// BaseExchange stores these as Go strings, with "" as the absent value.
+const GO_STRING_FIELDS = new Set([
+    'id', 'version', 'hostname', 'url', 'apiKey', 'secret', 'password', 'uid',
+    'accountId', 'login', 'twofa', 'token', 'walletAddress', 'privateKey',
+]);
+
 const GO_RESERVED_WORDS = new Set<string>([
     'break', 'case', 'chan', 'const', 'continue', 'default', 'defer', 'else',
     'fallthrough', 'for', 'func', 'go', 'goto', 'if', 'import', 'interface',
@@ -2466,7 +2472,7 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
                 return { code: `this.${ctx.ownSigs.get(expr.prop)?.goName ?? capitalize(expr.prop)}`, goType: 'any' };
             }
             if (['symbols', 'codes', 'ids'].includes(expr.prop)) return { code: `this.${capitalize(expr.prop)}.Get()`, goType: '[]string' };
-            if (['version', 'hostname', 'token'].includes(expr.prop)) return { code: `this.${capitalize(expr.prop)}`, goType: 'string' };
+            if (GO_STRING_FIELDS.has(expr.prop)) return { code: `this.${capitalize(expr.prop)}`, goType: 'string' };
             if (expr.prop === 'last_http_response') return { code: 'this.Last_http_response', goType: '*string' };
             if (expr.prop === 'headers') return { code: 'this.Headers', goType: 'map[string]any' };
             if (expr.prop === 'clients') return { code: 'this.Clients', goType: ctx.q('map[string]*WSClient') };
@@ -2481,13 +2487,6 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
                 }
                 return { code: `this.${field}`, goType: '*sync.Map' };
             }
-            if (expr.prop === 'id') return { code: 'this.Id', goType: 'string' };
-            if (expr.prop === 'apiKey') return { code: 'this.ApiKey', goType: 'string' };
-            if (expr.prop === 'secret') return { code: 'this.Secret', goType: 'string' };
-            if (expr.prop === 'password') return { code: 'this.Password', goType: 'string' };
-            if (expr.prop === 'uid') return { code: 'this.Uid', goType: 'string' };
-            if (expr.prop === 'walletAddress') return { code: 'this.WalletAddress', goType: 'string' };
-            if (expr.prop === 'privateKey') return { code: 'this.PrivateKey', goType: 'string' };
             if (expr.prop === 'urls') return { code: 'this.Urls', goType: 'map[string]any' };
             if (expr.prop === 'exceptions') return { code: 'this.Exceptions', goType: 'map[string]any' };
             if (expr.prop === 'timeframes') return { code: 'this.Timeframes', goType: 'map[string]any' };
@@ -4188,20 +4187,33 @@ function emitArith(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arith' }>, mod
     return formatGoNumericOp(ctx, opStr, opPrec, l, r, numType);
 }
 
+// In a chain such as `a || this.secret === undefined || this.secret === ''`
+// the final two tests are identical in Go. Only coalesce adjacent comparisons
+// of a plain base field, never an intervening call or a dynamic property read.
+function stringFieldGuard(test: IRExpr): string | undefined {
+    while (test.kind === 'paren') test = test.expr;
+    if (test.kind !== 'compare' || (test.op !== 'eq' && test.op !== 'neq')) return;
+    const [field, value] = test.left.kind === 'propGet' ? [test.left, test.right] : [test.right, test.left];
+    if (field.kind !== 'propGet' || field.target.kind !== 'thisRef' || !GO_STRING_FIELDS.has(field.prop)) return;
+    if (value.kind === 'nullLit' || (value.kind === 'strLit' && value.value === '')) return `${test.op}:${field.prop}`;
+}
+
 function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>): GoExprResult {
     if (expr.op === 'not') {
         const cond = emitBoolCond(ctx, expr.left);
         return { code: `!(${stripOuterParens(cond)})`, goType: 'bool' };
     }
     const leftCond = emitBoolCond(ctx, expr.left);
-    const saved = ctx.pendingStmts;
-    ctx.pendingStmts = [];
     // Narrow only the adjacent local in `... && x != nil && x == value`.
     // Repeated property reads and method calls need their own nil checks.
     let last = expr.left;
-    while (last.kind === 'paren' || (last.kind === 'logical' && last.op === 'and')) {
+    while (last.kind === 'paren' || (last.kind === 'logical' && last.op === expr.op)) {
         last = last.kind === 'paren' ? last.expr : last.right!;
     }
+    const field = stringFieldGuard(last);
+    if (field && field === stringFieldGuard(expr.right!)) return { code: leftCond, goType: 'bool' };
+    const saved = ctx.pendingStmts;
+    ctx.pendingStmts = [];
     const checked = expr.op === 'and' && last.kind === 'compare' && last.op === 'neq'
         ? (last.left.kind === 'nullLit' ? last.right : last.right.kind === 'nullLit' ? last.left : undefined)
         : undefined;
