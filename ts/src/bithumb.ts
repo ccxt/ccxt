@@ -1329,25 +1329,36 @@ export default class bithumb extends Exchange {
         if (generation === 2) {
             const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
             const until = this.safeInteger (paramsGeneration, 'until');
+            const duration = this.parseTimeframe (timeframe) * 1000;
             if (paginate) {
-                let paginationSince = since;
+                let paginationSince: Int = undefined;
                 let paginationParams = paramsPaginate;
                 if ((since !== undefined) && (until !== undefined)) {
                     // Align fixed intervals to KST candle opens. Weeks start on Monday, three days before the Unix epoch.
-                    let last = Math.floor (until / 1000) * 1000;
+                    let last = this.parseToInt (until / 1000) * 1000;
                     if (timeframe !== '1M') {
-                        const duration = this.parseTimeframe (timeframe) * 1000;
-                        const offset = (timeframe === '1w') ? 291600000 : 32400000;
-                        const localSince = this.sum (since, offset);
-                        const localUntil = this.sum (until, offset);
-                        paginationSince = Math.ceil (localSince / duration) * duration - offset;
-                        last = Math.floor (localUntil / duration) * duration - offset;
+                        let offset = 32400000;
+                        if (timeframe === '1w') {
+                            offset = 291600000;
+                        }
+                        const localSince = this.parseToInt (this.sum (since, offset));
+                        const localUntil = this.parseToInt (this.sum (until, offset));
+                        const firstOpen = this.parseToInt (Math.ceil (localSince / duration)) * duration;
+                        const lastOpen = this.parseToInt (localUntil / duration) * duration;
+                        paginationSince = firstOpen - offset;
+                        last = lastOpen - offset;
                         if (limit !== undefined) {
-                            last = Math.min (last, this.sum (paginationSince, (limit - 1) * duration));
+                            const limitEnd: int = this.sum (paginationSince, duration * (limit - 1));
+                            if (limitEnd < last) {
+                                last = limitEnd;
+                            }
                         }
                     }
                     // The paginator expects an exclusive end, but each request includes the last candle.
                     paginationParams = this.extend (paramsPaginate, { 'until': this.sum (last, 1) });
+                }
+                if (paginationSince === undefined) {
+                    paginationSince = since;
                 }
                 return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, paginationSince, limit, timeframe, paginationParams, 200) as OHLCV[];
             }
@@ -1365,18 +1376,19 @@ export default class bithumb extends Exchange {
             // and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
             let to: Int = undefined;
             if (until !== undefined) {
-                to = this.sum (Math.floor (until / 1000) * 1000, 1000);
+                const untilSecond = this.parseToInt (until / 1000) * 1000;
+                to = this.sum (untilSecond, 1000);
             }
             if (since !== undefined) {
-                const duration = this.parseTimeframe (timeframe) * 1000;
                 // Round up so a fractional second after an open does not cost us the last candle.
-                const sinceEnd = this.sum (Math.ceil (since / 1000) * 1000, duration * count);
+                const sinceStart = this.parseToInt (Math.ceil (since / 1000)) * 1000;
+                const sinceEnd: int = this.sum (sinceStart, duration * count);
                 if ((to === undefined) || (sinceEnd < to)) {
                     to = sinceEnd;
                 }
             }
             if (to !== undefined) {
-                const toKst = this.sum (to, 32400000);
+                const toKst: int = this.sum (to, 32400000);
                 request['to'] = this.ymdhms (toKst, ' ');
             }
             if (timeframe === '1d') {
