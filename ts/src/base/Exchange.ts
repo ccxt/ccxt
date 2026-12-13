@@ -663,7 +663,7 @@ export class BaseExchange {
                 this[snake] = this[k];
             }
         }
-        const pairs = prototypeAliasPairs (Object.getPrototypeOf (this));
+        const pairs: string[] = prototypeAliasPairs (Object.getPrototypeOf (this));
         for (let i = 0; i < pairs.length; i += 2) {
             this[pairs[i + 1]] = this[pairs[i]];
         }
@@ -1080,12 +1080,13 @@ export class BaseExchange {
             // same url switching between the dispatcher and agent families
             this.releaseProxyDictionaryEntry (existing);
         } else {
-            const cachedProxyUrls = Object.keys (this.proxyDictionaries);
+            const cache: Dict = this.proxyDictionaries;
+            const cachedProxyUrls = Object.keys (cache);
             const cachedProxyUrlsLength = cachedProxyUrls.length;
             if (cachedProxyUrlsLength >= this.proxyDictionariesMaxSize) {
                 const oldestProxyUrl = cachedProxyUrls[0]; // js objects preserve string-key insertion order
-                const oldestEntry = this.proxyDictionaries[oldestProxyUrl];
-                delete this.proxyDictionaries[oldestProxyUrl];
+                const oldestEntry = cache[oldestProxyUrl];
+                delete cache[oldestProxyUrl];
                 this.releaseProxyDictionaryEntry (oldestEntry);
             }
         }
@@ -1456,10 +1457,11 @@ export class BaseExchange {
             return result;
         }
         // undici.request responses carry a plain object (repeated headers arrive as arrays)
-        const keys = Object.keys (headers);
+        const plainHeaders: Dict = headers;
+        const keys = Object.keys (plainHeaders);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            let value = headers[key];
+            let value = plainHeaders[key];
             if (Array.isArray (value)) {
                 value = value.join (', ');
             }
@@ -2022,7 +2024,7 @@ export class BaseExchange {
         this.beforeClose ();
         // [WS]
         await this.sleep (0); // allow other futures to run
-        const allClients = (this.clients !== undefined) ? this.clients : {};
+        const allClients: Dictionary<WsClient> = (this.clients !== undefined) ? this.clients : {};
         const clients = Object.values (allClients);
         const closedClients: FutureInterface[] = [];
         for (let i = 0; i < clients.length; i++) {
@@ -2148,7 +2150,8 @@ export class BaseExchange {
     }
 
     starknetEncodeStructuredData (domain: any, messageTypes: any, messageData: any, address: any): string {
-        const types = Object.keys (messageTypes);
+        const typeDefinitions: Dict = messageTypes;
+        const types = Object.keys (typeDefinitions);
         const typesLength = types.length;
         if (typesLength > 1) {
             throw new NotSupported (this.id + ' starknetEncodeStructuredData only support single type');
@@ -2162,7 +2165,7 @@ export class BaseExchange {
                     { 'name': 'chainId', 'type': 'felt' },
                     { 'name': 'version', 'type': 'felt' },
                 ],
-            }, messageTypes),
+            }, typeDefinitions),
             'message': messageData,
         };
         const msgHash = Starknet.getMessageHash (request, address);
@@ -2619,7 +2622,7 @@ export class BaseExchange {
     }
 
     lighterSignCreateGroupedOrders (signer: any, request: any): any[] {
-        const orders = request['orders'];
+        const orders: Dict[] = this.safeList (request, 'orders', []);
         const ordersArr: Dict[] = [];
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
@@ -3682,7 +3685,7 @@ export class BaseExchange {
             throw new InvalidAddress (this.id + ' address is undefined');
         }
         // check the address is not the same letter like 'aaaaa' nor too short nor has a space
-        const uniqChars = (this.unique (this.stringToCharsArray (address)));
+        const uniqChars: List = (this.unique (this.stringToCharsArray (address)));
         const length = uniqChars.length; // py transpiler trick
         if (length === 1 || address.length < this.minFundingAddressLength || address.indexOf (' ') > -1) {
             throw new InvalidAddress (this.id + ' address is invalid or has less than ' + this.minFundingAddressLength.toString () + ' characters: "' + address.toString () + '"');
@@ -4337,7 +4340,7 @@ export class BaseExchange {
     }
 
     featuresMapper (initialFeatures: Dict, marketType: string, subType: Str = undefined): NullableDict {
-        let featuresObj = this.safeDict (initialFeatures, marketType);
+        let featuresObj: NullableDict = this.safeDict (initialFeatures, marketType);
         if (subType !== undefined) {
             featuresObj = this.safeDict (featuresObj, subType);
         }
@@ -5957,7 +5960,7 @@ export class BaseExchange {
     }
 
     parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): Num[][] {
-        const bidasksValue: any = this.toArray (bidasks);
+        const bidasksValue: List = this.toArray (bidasks);
         const result: Num[][] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.parseOrderBookBidAsk (bidasksValue[i], priceKey, amountKey, countOrIdKey));
@@ -5966,7 +5969,7 @@ export class BaseExchange {
     }
 
     parseOrderBookBidsAsksL3 (bidasks: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): any[][] {
-        const bidasksValue: any = this.toArray (bidasks);
+        const bidasksValue: List = this.toArray (bidasks);
         const result: any[][] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.parseOrderBookBidAskL3 (bidasksValue[i], priceKey, amountKey, countOrIdKey));
@@ -7875,7 +7878,7 @@ export class BaseExchange {
         if (symbol in markets) {
             return markets[symbol];
         } else if ((marketsById !== undefined) && (symbol in marketsById)) {
-            const marketsList = marketsById[symbol];
+            const marketsList: MarketInterface[] = marketsById[symbol];
             const defaultType = this.safeString2 (this.options, 'defaultType', 'defaultSubType', 'spot');
             for (let i = 0; i < marketsList.length; i++) {
                 const market = marketsList[i];
@@ -9043,7 +9046,7 @@ export class BaseExchange {
             }
             tasks.push (this.safeDeterministicCall (method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
         }
-        const results = await Promise.all (tasks);
+        const results: List = await Promise.all (tasks);
         let result: any[] = [];
         for (let i = 0; i < results.length; i++) {
             result = this.arrayConcat (result, results[i]);
@@ -9746,7 +9749,8 @@ export class BaseExchange {
                     }
                 }
             } else if (topic === 'bidsasks' && (this.bidsasks !== undefined)) {
-                const bidsaskSymbols = Object.keys (this.bidsasks);
+                const bidsasksSnapshot: Dict = this.extend ({}, this.bidsasks);
+                const bidsaskSymbols = Object.keys (bidsasksSnapshot);
                 for (let i = 0; i < bidsaskSymbols.length; i++) {
                     const bidsaskSymbol = bidsaskSymbols[i];
                     if (bidsaskSymbol in this.bidsasks) {

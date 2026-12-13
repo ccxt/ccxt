@@ -139,7 +139,7 @@ export default class PredictionExchange extends BaseExchange {
         // every fetched event lands in the cache before filtering, so loadEvents()/event()
         // serve them later without another request
         this.setEvents (events);
-        let result = events;
+        let result: Dict[] = events;
         const eventId = this.safeString (params, 'eventId');
         const slug = this.safeString (params, 'slug');
         if ((eventId !== undefined) || (slug !== undefined)) {
@@ -265,7 +265,7 @@ export default class PredictionExchange extends BaseExchange {
         // plain concatenation would create ("us open" vs "household")
         const lower = tag.toLowerCase ();
         const allowed = 'abcdefghijklmnopqrstuvwxyz0123456789';
-        const chars = this.stringToCharsArray (lower);
+        const chars: string[] = this.stringToCharsArray (lower);
         let s = '';
         let pendingSep = false;
         for (let i = 0; i < chars.length; i++) {
@@ -379,9 +379,10 @@ export default class PredictionExchange extends BaseExchange {
         }
         const result: Dict[] = [];
         const seen: Dict = {};
-        const keys = Object.keys (this.events);
+        const cachedEvents: Dict = this.extend ({}, this.events);
+        const keys = Object.keys (cachedEvents);
         for (let i = 0; i < keys.length; i++) {
-            const event: Dict = this.events[keys[i]];
+            const event: Dict = cachedEvents[keys[i]];
             const identity = this.safeString2 (event, 'id', 'event', keys[i]);
             if (!(identity in seen)) {
                 seen[identity] = true;
@@ -515,7 +516,7 @@ export default class PredictionExchange extends BaseExchange {
         ];
         const lower = (slug === undefined) ? '' : slug.toLowerCase ();
         const allowed = 'abcdefghijklmnopqrstuvwxyz0123456789';
-        const chars = this.stringToCharsArray (lower);
+        const chars: string[] = this.stringToCharsArray (lower);
         let s = '';
         let lastDash = true; // start true to drop leading separators
         for (let i = 0; i < chars.length; i++) {
@@ -575,7 +576,7 @@ export default class PredictionExchange extends BaseExchange {
         // instead of leaking raw text into the outcome handle
         const upper = (outcome === undefined) ? '' : outcome.toUpperCase ();
         const allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        const chars = this.stringToCharsArray (upper);
+        const chars: string[] = this.stringToCharsArray (upper);
         let label = '';
         let pendingSep = false;
         for (let i = 0; i < chars.length; i++) {
@@ -840,7 +841,7 @@ export default class PredictionExchange extends BaseExchange {
                 continue;
             }
             let wordHasLetters = false;
-            const chars = this.stringToCharsArray (word);
+            const chars: string[] = this.stringToCharsArray (word);
             for (let ci = 0; ci < chars.length; ci++) {
                 if (letters.indexOf (chars[ci]) >= 0) {
                     wordHasLetters = true;
@@ -1714,7 +1715,7 @@ export default class PredictionExchange extends BaseExchange {
         if (byteLength < 56) {
             return this.intToBase16 (128 + byteLength) + hex;
         }
-        let lengthHex = this.intToBase16 (byteLength);
+        let lengthHex: string = this.intToBase16 (byteLength);
         const lengthHexLength = lengthHex.length;
         if ((lengthHexLength % 2) !== 0) {
             lengthHex = '0' + lengthHex;
@@ -1724,7 +1725,7 @@ export default class PredictionExchange extends BaseExchange {
     }
 
     rlpEncodeList (items: string[]): string {
-        let concatenated = '';
+        let concatenated: string = '';
         for (let i = 0; i < items.length; i++) {
             concatenated = concatenated + this.safeString (items, i, '');
         }
@@ -1735,7 +1736,7 @@ export default class PredictionExchange extends BaseExchange {
         if (byteLength < 56) {
             return this.intToBase16 (192 + byteLength) + concatenated;
         }
-        let lengthHex = this.intToBase16 (byteLength);
+        let lengthHex: string = this.intToBase16 (byteLength);
         const lengthHexLength = lengthHex.length;
         if ((lengthHexLength % 2) !== 0) {
             lengthHex = '0' + lengthHex;
@@ -1752,7 +1753,7 @@ export default class PredictionExchange extends BaseExchange {
         if (value === 0) {
             return '';
         }
-        let hex = this.intToBase16 (value);
+        let hex: string = this.intToBase16 (value);
         const hexLength = hex.length;
         if ((hexLength % 2) !== 0) {
             hex = '0' + hex;
@@ -1766,7 +1767,7 @@ export default class PredictionExchange extends BaseExchange {
         if (hexValue === undefined) {
             return '';
         }
-        const h = this.remove0xPrefix (hexValue);
+        const h: string = this.remove0xPrefix (hexValue);
         const total = h.length;
         for (let i = 0; i < total; i++) {
             if (h.slice (i, i + 1) === '0') {
