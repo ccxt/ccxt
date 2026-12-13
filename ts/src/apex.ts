@@ -830,6 +830,7 @@ export default class apex extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.paginationCalls] maximum requests to scan from since, default 10
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -841,17 +842,54 @@ export default class apex extends Exchange {
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
             'symbol': this.safeString (market, 'id2'),
         };
-        // default is 200 when requested with `since`, max 200
-        const limitResolved = (limit === undefined || limit > 200) ? 200 : limit;
+        const pageSize = 200;
+        const limitResolved: int = (limit === undefined || limit > pageSize) ? pageSize : limit;
+        if (limitResolved <= 0) {
+            return [];
+        }
         request['limit'] = limitResolved;
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, params, 0.001);
-        if (since !== undefined) {
-            requestUntil['start'] = Math.floor (since / 1000);
+        const [ paginationCalls, paramsPagination ] = this.handleOptionIntegerAndParams (paramsUntil, 'fetchOHLCV', 'paginationCalls', 10);
+        const maxCalls = this.parseToInt (paginationCalls);
+        const query: Dict = this.extend (requestUntil, paramsPagination);
+        const marketId = this.safeString (market, 'id2');
+        if (since === undefined) {
+            const response = await this.publicGetV3Klines (query);
+            const data = this.safeDict (response, 'data', {});
+            const rows = this.safeList (data, marketId, []);
+            return this.parseOHLCVs (rows, market, timeframe, since, limitResolved);
         }
-        const response = await this.publicGetV3Klines (this.extend (requestUntil, paramsUntil));
-        const data = this.safeDict (response, 'data', {});
-        const OHLCVs = this.safeList (data, this.safeString (market, 'id2'), []);
-        return this.parseOHLCVs (OHLCVs, market, timeframe, since, limitResolved);
+        const start: int = this.parseToInt (Math.ceil (since / 1000));
+        const end: int = this.safeInteger (query, 'end', this.seconds ());
+        // Use the shortest calendar month to keep each window within the server limit.
+        const duration: int = (timeframe === '1M') ? 2419200 : this.parseTimeframe (timeframe);
+        if (duration <= 0) {
+            throw new BadRequest (this.id + ' fetchOHLCV() requires a positive timeframe');
+        }
+        const window: int = duration * pageSize;
+        let candles: OHLCV[] = [];
+        query['limit'] = pageSize;
+        let cursor: int = start;
+        for (let i = 0; i < maxCalls; i++) {
+            if (cursor > end) {
+                break;
+            }
+            const nextStart: int = this.parseToInt (this.sum (cursor, window));
+            const windowEnd: int = nextStart - 1;
+            query['start'] = cursor;
+            query['end'] = (windowEnd < end) ? windowEnd : end;
+            const response = await this.publicGetV3Klines (query);
+            const data = this.safeDict (response, 'data', {});
+            const rows = this.safeList (data, marketId, []);
+            const parsed = this.parseOHLCVs (rows, market, timeframe, since);
+            candles = this.arrayConcat (candles, parsed);
+            const candleCount = candles.length;
+            if (candleCount >= limitResolved) {
+                break;
+            }
+            cursor = nextStart;
+        }
+        return this.filterBySinceLimit (candles, since, limitResolved, 0) as OHLCV[];
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -940,11 +978,10 @@ export default class apex extends Exchange {
      * @description get the list of most recent trades for a particular symbol
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
      * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [since] timestamp in ms of the earliest trade to include from the latest 500 trades
      * @param {int} [limit] the maximum amount of trades to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] the latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+     * @param {int} [params.until] inclusive upper timestamp in ms, applied to the latest 500 trades
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -955,9 +992,11 @@ export default class apex extends Exchange {
         const request: Dict = {
             'symbol': this.safeString (market, 'id2'),
         };
-        const limitResolved = (limit === undefined) ? 500 : limit; // default is 50
-        request['limit'] = limitResolved;
-        const response = await this.publicGetV3Trades (this.extend (request, params));
+        const until = this.safeInteger (params, 'until');
+        const limitResolved = (limit === undefined || limit > 500) ? 500 : limit;
+        request['limit'] = (since === undefined && until === undefined) ? limitResolved : 500;
+        const query = this.extend (request, this.omit (params, [ 'until', 'paginate' ]));
+        const response = await this.publicGetV3Trades (query);
         //
         // [
         //  {
@@ -979,7 +1018,18 @@ export default class apex extends Exchange {
         //  ]
         //
         const trades: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTrades (trades, market, since, limitResolved);
+        if (until === undefined) {
+            return this.parseTrades (trades, market, since, limitResolved);
+        }
+        const filtered: Dict[] = [];
+        for (let i = 0; i < trades.length; i++) {
+            const trade = trades[i];
+            const timestamp = this.safeInteger (trade, 'T');
+            if (timestamp !== undefined && timestamp <= until) {
+                filtered.push (trade);
+            }
+        }
+        return this.parseTrades (filtered, market, since, limitResolved);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -1004,7 +1054,7 @@ export default class apex extends Exchange {
         const side = this.safeStringLower2 (trade, 'S', 'side');
         const type = this.safeString (trade, 'type');
         const fee = this.safeString (trade, 'fee');
-        return this.safeTrade ({
+        const parsed: Dict = {
             'info': trade,
             'id': id,
             'order': undefined,
@@ -1018,7 +1068,8 @@ export default class apex extends Exchange {
             'amount': amountString,
             'cost': undefined,
             'fee': fee,
-        }, marketResolved);
+        };
+        return this.safeTrade (parsed, marketResolved as MarketInterface);
     }
 
     /**
@@ -1189,8 +1240,11 @@ export default class apex extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {int} [params.until] exclusive upper timestamp in ms
+     * @param {int} [params.page] zero-based page number for a single server page
+     * @param {boolean} [params.paginate] whether to explicitly enable pagination and apply paginationCalls, default false
+     * @param {int} [params.paginationCalls] maximum pages when paginate is true, default 10
+     * @param {int} [params.maxEntriesPerRequest] page size for multiple requests, default 100
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
@@ -1206,46 +1260,68 @@ export default class apex extends Exchange {
         if (since !== undefined) {
             request['beginTimeInclusive'] = since;
         }
-        if (limit !== undefined) {
-            request['limit'] = limit;
-        }
         const page = this.safeInteger (params, 'page');
-        if (page !== undefined) {
-            request['page'] = page;
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchFundingRateHistory', 'paginate', false);
+        const [ paginationCalls, paramsCalls ] = this.handleOptionIntegerAndParams (paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10);
+        const [ requestedPageSize, paramsPageSize ] = this.handleOptionIntegerAndParams (paramsCalls, 'fetchFundingRateHistory', 'maxEntriesPerRequest', 100);
+        let pageSize: int = this.parseToInt (requestedPageSize);
+        if (pageSize <= 0) {
+            pageSize = 100;
         }
         const endTimeExclusive = this.safeIntegerN (params, [ 'endTime', 'endTimeExclusive', 'until' ]);
+        const query: Dict = this.extend (request, this.omit (paramsPageSize, [ 'endTime', 'endTimeExclusive', 'until', 'page' ]));
+        const multiplePages: boolean = paginate || (since !== undefined && page === undefined);
         if (endTimeExclusive !== undefined) {
-            request['endTimeExclusive'] = endTimeExclusive;
+            query['endTimeExclusive'] = endTimeExclusive;
+        } else if (multiplePages) {
+            query['endTimeExclusive'] = this.milliseconds ();
         }
-        const response = await this.publicGetV3HistoryFunding (this.extend (request, params));
-        //
-        // {
-        //     "historyFunds": [
-        //     {
-        //         "symbol": "BTC-USD",
-        //         "rate": "0.0000125000",
-        //         "price": "31297.5000008009374142",
-        //         "fundingTime": 12315555,
-        //         "fundingTimestamp": 12315555
-        //     }
-        // ],
-        //     "totalSize": 11
-        // }
-        //
+        if (multiplePages) {
+            query['limit'] = pageSize;
+        } else if (limit !== undefined) {
+            query['limit'] = limit;
+        }
+        if (page !== undefined || multiplePages) {
+            query['page'] = (page === undefined) ? 0 : page;
+        }
         const rates: FundingRateHistory[] = [];
-        const data = this.safeDict (response, 'data', {});
-        const resultList: Dict[] = this.safeList (data, 'historyFunds', []);
-        for (let i = 0; i < resultList.length; i++) {
-            const entry = resultList[i];
-            const timestamp = this.safeInteger (entry, 'fundingTimestamp');
-            const marketId = this.safeString (entry, 'symbol');
-            rates.push ({
-                'info': entry,
-                'symbol': this.safeSymbol (marketId, market),
-                'fundingRate': this.safeNumber (entry, 'rate'),
-                'timestamp': timestamp,
-                'datetime': this.iso8601 (timestamp),
-            });
+        let calls: int = 0;
+        const maxCalls: int = this.parseToInt (paginationCalls);
+        const lowerBound: int = (since === undefined) ? -1 : since;
+        let upperBound: int = this.parseToInt (this.safeInteger (query, 'endTimeExclusive', 8640000000000000));
+        while (true) {
+            const response = await this.publicGetV3HistoryFunding (query);
+            const data = this.safeDict (response, 'data', {});
+            const resultList: Dict[] = this.safeList (data, 'historyFunds', []);
+            const pageUpperBound: int = this.parseToInt (upperBound);
+            let oldest: int = pageUpperBound;
+            for (let i = 0; i < resultList.length; i++) {
+                const entry = resultList[i];
+                const timestamp: int = this.parseToInt (this.safeInteger (entry, 'fundingTimestamp', -1));
+                if (timestamp < 0 || timestamp >= pageUpperBound) {
+                    continue;
+                }
+                const oldestSoFar: int = this.parseToInt (oldest);
+                if (timestamp < oldestSoFar) {
+                    oldest = timestamp;
+                }
+                const marketId = this.safeString (entry, 'symbol');
+                rates.push ({
+                    'info': entry,
+                    'symbol': this.safeSymbol (marketId, market),
+                    'fundingRate': this.safeNumber (entry, 'rate'),
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601 (timestamp),
+                });
+            }
+            calls = calls + 1;
+            const rowsCount = resultList.length;
+            const oldestTimestamp: int = this.parseToInt (oldest);
+            if (!multiplePages || rowsCount < pageSize || oldestTimestamp === pageUpperBound || oldestTimestamp <= lowerBound || (paginate && calls >= maxCalls)) {
+                break;
+            }
+            upperBound = oldestTimestamp;
+            query['page'] = this.safeInteger (query, 'page', 0) + 1;
         }
         const sorted = this.sortBy (rates, 'timestamp');
         return this.filterBySymbolSinceLimit (sorted, symbol, since, limit) as FundingRateHistory[];
@@ -1339,7 +1415,7 @@ export default class apex extends Exchange {
         // const average = this.omitZero (this.safeString (order, 'avg_fill_price'));
         const remaining = this.omitZero (this.safeString (order, 'remainingSize'));
         const lastUpdateTimestamp = this.safeInteger (order, 'updatedTime');
-        return this.safeOrder ({
+        const parsed: Dict = {
             'id': orderId,
             'clientOrderId': clientOrderId,
             'timestamp': timestamp,
@@ -1368,7 +1444,8 @@ export default class apex extends Exchange {
                 'currency': marketResolved['settleId'],
             },
             'info': order,
-        }, marketResolved);
+        };
+        return this.safeOrder (parsed, marketResolved as MarketInterface);
     }
 
     parseTimeInForce (timeInForce: Str): Str {
@@ -1411,25 +1488,24 @@ export default class apex extends Exchange {
     override safeMarket (marketId: Str = undefined, market: Market = undefined, delimiter: Str = undefined, marketType: Str = undefined): MarketInterface {
         let marketResolved: Market = market;
         if (market === undefined && marketId !== undefined) {
-            if ((this.markets !== undefined) && (marketId in this.markets)) {
-                marketResolved = this.markets[marketId];
-            } else if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
-                marketResolved = this.safeDict (this.markets_by_id[marketId], 0) as MarketInterface;
+            const directMarket = this.safeDict (this.markets, marketId);
+            const marketsById = this.safeList (this.markets_by_id, marketId);
+            if (this.safeString (directMarket, 'id') !== undefined) {
+                marketResolved = directMarket as Market;
+            } else if (marketsById !== undefined) {
+                marketResolved = this.safeDict (marketsById, 0) as Market;
             } else {
-                const newMarketId = this.addHyphenBeforeUsdt (marketId);
-                if ((this.markets_by_id !== undefined) && (newMarketId in this.markets_by_id)) {
-                    const markets: MarketInterface[] = this.markets_by_id[newMarketId];
-                    const numMarkets = markets.length;
-                    for (let i = 0; i < numMarkets; i++) {
-                        const secondId = this.safeString (markets[i], 'id2');
-                        if ((i === 0) && (marketId === secondId)) {
-                            marketResolved = markets[i];
-                        }
-                    }
+                const alternateId = this.addHyphenBeforeUsdt (marketId);
+                const alternateMarkets = this.safeList (this.markets_by_id, alternateId);
+                const alternateMarket = this.safeDict (alternateMarkets, 0);
+                if (this.safeString (alternateMarket, 'id2') === marketId) {
+                    marketResolved = alternateMarket as Market;
                 }
             }
         }
-        return super.safeMarket (marketId, marketResolved, delimiter, marketType);
+        const resolved: MarketInterface = super.safeMarket (marketId, marketResolved, delimiter, marketType);
+        const foundMarket: Dict = this.extend ({}, resolved);
+        return foundMarket as MarketInterface;
     }
 
     generateRandomClientIdOmni (_accountId: Str): string {
@@ -1503,7 +1579,8 @@ export default class apex extends Exchange {
         const fees = this.safeDict (this.fees, 'swap', {});
         const taker = this.safeString (fees, 'taker', '0.0005');
         const maker = this.safeString (fees, 'maker', '0.0002');
-        const pricePrecision = this.safeNumber (market['precision'], 'price');
+        const precision = this.safeDict (market, 'precision');
+        const pricePrecision = this.safeNumber (precision, 'price');
         const limitFee = this.decimalToPrecision (Precise.stringAdd (Precise.stringMul (Precise.stringMul (orderPrice, orderSize), taker), this.numberToString (pricePrecision)), TRUNCATE, pricePrecision, this.precisionMode, this.paddingMode);
         const timeNow = this.milliseconds ();
         let triggerPrice = this.safeString (params, 'triggerPrice');
