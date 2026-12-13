@@ -2566,6 +2566,252 @@
                 "disabledGO": "go truncateBidAskRows strips the order-count column that other runtimes keep in counted books - investigate separately"
             },
             {
+                "description": "spot orderbook depth 2",
+                "input": [
+                    "BTC/USDT",
+                    2
+                ],
+                "url": "wss://ws.okx.com:443/ws/v5/public",
+                "messages": [
+                    {
+                        "event": "subscribe",
+                        "arg": {
+                            "channel": "books5",
+                            "instId": "BTC-USDT"
+                        },
+                        "connId": "bd21fccc"
+                    },
+                    {
+                        "arg": {
+                            "channel": "books5",
+                            "instId": "BTC-USDT"
+                        },
+                        "data": [
+                            {
+                                "asks": [
+                                    [
+                                        "64073.1",
+                                        "1.07909367",
+                                        "0",
+                                        "8"
+                                    ],
+                                    [
+                                        "64073.6",
+                                        "0.15471482",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64074",
+                                        "0.0000102",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64075",
+                                        "0.00024081",
+                                        "0",
+                                        "2"
+                                    ],
+                                    [
+                                        "64075.8",
+                                        "0.24629813",
+                                        "0",
+                                        "1"
+                                    ]
+                                ],
+                                "bids": [
+                                    [
+                                        "64073",
+                                        "0.58849577",
+                                        "0",
+                                        "44"
+                                    ],
+                                    [
+                                        "64072.7",
+                                        "0.00050267",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64072.2",
+                                        "0.0000102",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64072",
+                                        "0.14185639",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64071.9",
+                                        "0.19905687",
+                                        "0",
+                                        "1"
+                                    ]
+                                ],
+                                "instId": "BTC-USDT",
+                                "ts": "1786538744703",
+                                "seqId": 79706756139
+                            }
+                        ]
+                    },
+                    {
+                        "arg": {
+                            "channel": "books5",
+                            "instId": "BTC-USDT"
+                        },
+                        "data": [
+                            {
+                                "asks": [
+                                    [
+                                        "64073.1",
+                                        "1.11735037",
+                                        "0",
+                                        "11"
+                                    ],
+                                    [
+                                        "64073.6",
+                                        "0.15471482",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64074",
+                                        "0.0000102",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64075",
+                                        "0.00024081",
+                                        "0",
+                                        "2"
+                                    ],
+                                    [
+                                        "64075.8",
+                                        "0.24629813",
+                                        "0",
+                                        "1"
+                                    ]
+                                ],
+                                "bids": [
+                                    [
+                                        "64073",
+                                        "0.2330179",
+                                        "0",
+                                        "41"
+                                    ],
+                                    [
+                                        "64072.7",
+                                        "0.00050267",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64072.2",
+                                        "0.0000102",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64071.5",
+                                        "0.0000102",
+                                        "0",
+                                        "1"
+                                    ],
+                                    [
+                                        "64070.4",
+                                        "0.00771581",
+                                        "0",
+                                        "1"
+                                    ]
+                                ],
+                                "instId": "BTC-USDT",
+                                "ts": "1786538744903",
+                                "seqId": 79706756227
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "subscribe",
+                        "args": [
+                            {
+                                "channel": "books5",
+                                "instId": "BTC-USDT"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                64073,
+                                0.58849577,
+                                0
+                            ],
+                            [
+                                64072.7,
+                                0.00050267,
+                                0
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                64073.1,
+                                1.07909367,
+                                0
+                            ],
+                            [
+                                64073.6,
+                                0.15471482,
+                                0
+                            ]
+                        ],
+                        "timestamp": 1786538744703,
+                        "datetime": "2026-08-12T12:45:44.703Z",
+                        "nonce": null,
+                        "symbol": "BTC/USDT"
+                    },
+                    {
+                        "bids": [
+                            [
+                                64073,
+                                0.2330179,
+                                0
+                            ],
+                            [
+                                64072.7,
+                                0.00050267,
+                                0
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                64073.1,
+                                1.11735037,
+                                0
+                            ],
+                            [
+                                64073.6,
+                                0.15471482,
+                                0
+                            ]
+                        ],
+                        "timestamp": 1786538744903,
+                        "datetime": "2026-08-12T12:45:44.903Z",
+                        "nonce": null,
+                        "symbol": "BTC/USDT"
+                    }
+                ],
+                "disabledGO": "go truncateBidAskRows strips the order-count column that other runtimes keep in counted books - investigate separately"
+            },
+            {
                 "description": "nonce gap stops the replay: one reject, no resolve of the rejected hash",
                 "disabledRS": "the rust harness re-watches while mock frames remain, so the rejected hash reaches a fresh watch future (InvalidNonce) that no other language observes",
                 "input": [
