@@ -119,7 +119,6 @@ const exchangeIds: string[] = exchanges.ids
 const metaUrl = import.meta.url
 let __dirname = new URL('.', metaUrl).pathname;
 let shouldTranspileTests = true
-const JAVA_IR_EXCHANGES = new Set(['dydx', 'phemex']);
 const JAVA_FORBIDDEN_HELPERS = new Set(FORBIDDEN_HELPERS_BY_LANG.java);
 function isJavaGeneratedLibraryPath(filePath: string): boolean {
     const norm = filePath.replace(/\\/g, '/');
@@ -1557,40 +1556,28 @@ class NewTranspiler {
             return { 'tsPath': jsFolder + file, 'outputs': outputs };
         })
         if (!exchangeFiles.length) { return {} }
-        const irFiles = !prediction ? exchangeFiles.filter((file: string) => JAVA_IR_EXCHANGES.has(basename(file, pattern))) : [];
-        const legacyFiles = !prediction ? exchangeFiles.filter((file: string) => !JAVA_IR_EXCHANGES.has(basename(file, pattern))) : exchangeFiles;
-        if (irFiles.length > 0) {
-            const irPaths = irFiles.map((file: string) => jsFolder + file);
-            log.blue('[java-ir] Transpiling [', irFiles.join(', '), ']');
-            const irNow = Date.now();
-            const irCtx = createIRProgram(irPaths);
-            const javaPrinter = new JavaPrinter();
-            const { csharpFolder: javaFolder } = options;
-            for (let i = 0; i < irFiles.length; i++) {
-                const file = irFiles[i];
-                const absPath = resolve(irCtx.repoRoot, irPaths[i]);
-                const sf = irCtx.program.getSourceFile(absPath);
-                if (!sf) {
-                    throw new Error(`[java-ir] Failed to load TS source file: ${absPath}`);
-                }
-                const mod = lowerSourceFile(sf, irCtx.checker, { strict: true, isWs: ws, isPrediction: false });
-                const javaSource = javaPrinter.printModule(mod, { includeHeader: true, includeImports: true });
-                if (javaFolder) {
-                    const fileNameNoExt = basename(file, pattern);
-                    const outputName = this.capitalize(fileNameNoExt) + '.java';
-                    overwriteFileAndFolder(javaFolder + outputName, javaSource, true);
-                }
+        const irPaths = exchangeFiles.map((file: string) => jsFolder + file);
+        log.blue('[java-ir] Transpiling [', exchangeFiles.join(', '), ']');
+        const irNow = Date.now();
+        const irCtx = createIRProgram(irPaths);
+        const javaPrinter = new JavaPrinter();
+        const { csharpFolder: javaFolder } = options;
+        for (let i = 0; i < exchangeFiles.length; i++) {
+            const file = exchangeFiles[i];
+            const absPath = resolve(irCtx.repoRoot, irPaths[i]);
+            const sf = irCtx.program.getSourceFile(absPath);
+            if (!sf) {
+                throw new Error(`[java-ir] Failed to load TS source file: ${absPath}`);
             }
-            log.green('[java-ir] Transpiled', irFiles.length, 'files in', Date.now() - irNow, 'ms');
+            const mod = lowerSourceFile(sf, irCtx.checker, { strict: true, isWs: ws, isPrediction: prediction });
+            const javaSource = javaPrinter.printModule(mod, { includeHeader: true, includeImports: true });
+            if (javaFolder) {
+                const fileNameNoExt = basename(file, pattern);
+                const outputName = this.capitalize(fileNameNoExt) + '.java';
+                overwriteFileAndFolder(javaFolder + outputName, javaSource, true);
+            }
         }
-        if (legacyFiles.length > 0) {
-            // transpile using webworker
-            const allFilesPath = legacyFiles.map((file: string) => jsFolder + file);
-            log.blue('[java] Transpiling [', legacyFiles.join(', '), ']');
-            // Pool the exchange fan-out across worker threads (one file per task, each worker reusing a cached Transpiler). A single exchange stays on the main thread — pooling one file just ...
-            const transpiledFiles = (allFilesPath.length > 1) ? await this.webworkerTranspile(allFilesPath, this.getTranspilerConfig()) : allFilesPath.map((file: string) => this.transpiler.transpileJavaByPath(file));
-            legacyFiles.map((file: string, idx: number) => this.transpileDerivedExchangeFile(jsFolder, file, options, transpiledFiles[idx], force, ws, prediction))
-        }
+        log.green('[java-ir] Transpiled', exchangeFiles.length, 'files in', Date.now() - irNow, 'ms');
         const classes = {}
         return classes
     }

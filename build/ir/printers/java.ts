@@ -72,7 +72,7 @@ function renderModule(
             if (fqn === 'io.github.ccxt.BaseExchange' || fqn === 'io.github.ccxt.base.Precise' || fqn === 'io.github.ccxt.Client') {
                 continue;
             }
-            if (ctx.isWs && fqn.startsWith('io.github.ccxt.ws.')) continue;
+            if ((ctx.isWs || ctx.isPrediction) && fqn.startsWith('io.github.ccxt.ws.')) continue;
             headerLines.push(`import ${fqn};`);
         }
         headerLines.push('');
@@ -159,7 +159,7 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
         out.push(`${i1}}`);
         out.push('');
 
-        ctx.beginMethod(spec, m.params);
+        ctx.beginMethod(spec, m.params, m.body);
         ctx.inAsyncCore = true;
         out.push(`${i1}private ${stat}${spec.coreReturnType} ${spec.name}Core(${paramsSig}) {`);
         emitParamDefaults(ctx, m, spec, 2, out);
@@ -173,7 +173,7 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
         return out;
     }
 
-    ctx.beginMethod(spec, m.params);
+    ctx.beginMethod(spec, m.params, m.body);
     out.push(`${i1}${vis} ${stat}${spec.publicReturnType} ${spec.name}(${paramsSig}) {`);
     emitParamDefaults(ctx, m, spec, 2, out);
     out.push(...printStmtList(ctx, m.body, 2));
@@ -185,12 +185,12 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
     return out;
 }
 
-function emitParamDefaults(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec, level: number, out: string[]): void {
+function emitParamDefaults(ctx: JavaPrintContext, _m: IRMethod, spec: JavaMethodSpec, level: number, out: string[]): void {
     const ind = ctx.ind(level);
     const innerInd = ctx.ind(level + 1);
     const printBody = (stmts: Parameters<typeof printStmtList>[1], lvl: number) => printStmtList(ctx, stmts, lvl);
-    for (let i = 0; i < m.params.length; i++) {
-        const def = m.params[i].defaultValue;
+    for (let i = 0; i < spec.paramNames.length; i++) {
+        const def = spec.paramDefaults[i];
         if (!def || def.kind === 'nullLit') continue;
         const name = spec.paramNames[i];
         const pType = spec.paramTypes[i];

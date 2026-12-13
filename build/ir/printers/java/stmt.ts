@@ -3,26 +3,33 @@
 
 import {
     assertNever,
+    unwrapNullable,
     type IRExpr,
     type IRStmt,
     type IRType,
 } from '../../types.js';
 import type { JavaPrintContext } from './context.js';
+import { returnKind } from './usage.js';
 import {
     MAP_SUBTYPE_CLASSES,
     boxedJavaType,
     coerceExpr,
     coerceMapKey,
     exprJavaType,
+    extractMapValueType,
     isIntegralJavaType,
     isNumericJavaType,
+    isSimpleRepeatable,
     printCondition,
     printExpr,
+    printSpawnCall,
     printTypedEq,
+    printWatchJoin,
 } from './expr.js';
 import {
     JAVA_WS_CACHE_CLASSES,
     UNIFIED_TYPED_MAP_CLASSES,
+    capitalizeJava,
     escapeJavaString,
     javaTypeOf,
     parsePairTypeArgs,
@@ -242,7 +249,7 @@ export function printStmtList(ctx: JavaPrintContext, stmts: IRStmt[], level: num
                 const hoisted = new Set<string>();
                 for (const st of inner) {
                     if (st.kind === 'varDecl' && stmtListReferencesVar(after, st.name)) {
-                        const jType = resolveVarDeclJavaType(ctx, st.varType, st.rawTypeName, st.init);
+                        const jType = resolveVarDeclJavaType(ctx, st.varType, st.rawTypeName, st.init, st.name, st.isConst);
                         const binding = ctx.declareVar(st.name, jType, st.varType);
                         out.push(`${ind}${jType} ${binding.javaName} = ${defaultZeroForType(jType)};`);
                         hoisted.add(st.name);
@@ -299,11 +306,86 @@ export function definitelyExits(stmts: IRStmt[]): boolean {
     return false;
 }
 
-function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr): string {
+function commonLocalType(types: Set<string>): string {
+    if (types.size === 1) return [...types][0];
+    const all = [...types];
+    if (all.every(isNumericJavaType)) return 'Number';
+    if (all.every(t => MAP_SUBTYPE_CLASSES.has(t))) return 'Map<String, Object>';
+    if (all.every(t => t.startsWith('List<'))) return 'List<Object>';
+    if (all.every(t => t.startsWith('io.github.ccxt.ws.ArrayCache'))) return 'io.github.ccxt.ws.ArrayCache';
+    return 'Object';
+}
+
+function isDynamicRead(init: IRExpr): boolean {
+    const e = unwrapParen(init);
+    if (e.kind === 'ternary') return (e.thenExpr.kind === 'nullLit' || isDynamicRead(e.thenExpr))
+        && (e.elseExpr.kind === 'nullLit' || isDynamicRead(e.elseExpr));
+    return e.kind === 'dictGet' || e.kind === 'arrGet' || e.kind === 'jsonParse' || e.kind === 'awaitExpr'
+        || (e.kind === 'methodCall' && e.receiver.kind === 'thisRef' && /^(?:safeValue[2N]?|parseJson|handleOption)$/.test(e.method));
+}
+
+// Keep the runtime method signature (often Object) separate from the type we can
+// bind at a declaration. coerceExpr emits the one cast at the read boundary.
+function localProducerType(ctx: JavaPrintContext, init: IRExpr): string {
+    const e = unwrapParen(init);
+    if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+        if (e.method === 'filterByArray' || e.method === 'filterOutByArray') {
+            const indexed = e.args[3];
+            if (!indexed || indexed.kind === 'nullLit') return 'Map<String, Object>';
+            if (indexed.kind === 'boolLit') return indexed.value ? 'Map<String, Object>' : 'List<Object>';
+        }
+        if (e.method === 'handleOption') {
+            const def = e.args[2];
+            switch (def?.kind) {
+            case 'arrayLit': return 'List<Object>';
+            case 'dictLit': case 'boolLit': case 'strLit': case 'intLit': case 'floatLit': return boxedJavaType(exprJavaType(ctx, def));
+            }
+        }
+    }
+    const src = boxedJavaType(exprJavaType(ctx, e));
+    return src === 'void' || src === 'null' ? 'Object' : src;
+}
+
+function compatibleCheck(type: string, check: string): boolean {
+    switch (check) {
+    case 'isDict': return type.startsWith('Map<') || MAP_SUBTYPE_CLASSES.has(type);
+    case 'isArray': return type.startsWith('List<') || type.startsWith('io.github.ccxt.ws.ArrayCache');
+    case 'isString': return type === 'String';
+    case 'isBool': return type === 'Boolean';
+    case 'isNumber': return isNumericJavaType(type);
+    default: return false;
+    }
+}
+
+function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeName: string | undefined, init?: IRExpr, varName?: string, isConst?: boolean): string {
     if (init) {
         if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef') {
             if (init.method === 'orderBook') return 'io.github.ccxt.ws.WsOrderBook';
             if (init.method === 'client') return 'Client';
+            if (init.method === 'modPow') {
+                ctx.addImport('java.math.BigInteger');
+                return 'BigInteger';
+            }
+            if (init.method === 'convertToBigInt') {
+                return (init.args.length === 1 && exprJavaType(ctx, init.args[0]) === 'String') ? 'String' : 'Object';
+            }
+            if (init.method === 'spawn') return 'io.github.ccxt.ws.Future';
+            if (init.method === 'safeValue' && init.args.length === 2 && (!rawTypeName || rawTypeName === 'any')) {
+                const valType = extractMapValueType(exprJavaType(ctx, init.args[0]));
+                if (valType && valType !== 'Object') return valType;
+            }
+            if (init.method === 'omit' && exprJavaType(ctx, init) === 'Object') {
+                // omit preserves a list body rather than returning a dictionary.
+                if (ctx.currentMethod?.name === 'sign' && ctx.hasListRequestBody) return 'Object';
+                if (unwrapNullable(varType).kind !== 'dict' && rawTypeName !== 'Dict') return 'Object';
+            }
+            const own = ctx.ownMethods.get(init.method);
+            if (own && own.publicReturnType === 'Object' && unwrapNullable(varType).kind === 'int' && !rawTypeName) {
+                return 'Object';
+            }
+        }
+        if (init.kind === 'methodCall' && exprJavaType(ctx, init.receiver) === 'Client' && (init.method === 'future' || init.method === 'reusableFuture')) {
+            return 'io.github.ccxt.ws.Future';
         }
         if (init.kind === 'newExpr' && JAVA_WS_CACHE_CLASSES.has(init.className)) {
             return javaTypeOf({ kind: 'class', name: init.className });
@@ -311,17 +393,85 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         if (init.kind === 'newExpr' && init.className === 'Precise') {
             return 'Precise';
         }
+        if (init.kind === 'newExpr' && !init.targetExpr) {
+            // Some exceptions (InvalidNonce, BadRequest, ...) lower as structural types.
+            if (ctx.mod.metadata.referencedErrors.includes(init.className)) return exprJavaType(ctx, init);
+            const restImp = ctx.mod.metadata.restExchangeImports?.find((r) => r.localName === init.className);
+            if (restImp) return `io.github.ccxt.exchanges.${capitalizeJava(restImp.exchangeId)}`;
+        }
     }
-    const base = ctx.localVarJavaType(varType, rawTypeName, init);
+    let base = ctx.localVarJavaType(varType, rawTypeName, init);
+    const empty = !init || init.kind === 'nullLit';
+    const writes = varName && !isConst ? ctx.varAssignedTypes.get(varName) : undefined;
+    // A TS Dict annotation can also describe an API payload whose Java signature
+    // is a list. Follow the actual write set rather than casting a list to Map.
+    if (empty && writes?.size && (base === 'Map<String, Object>' || base === 'List<Object>') && !writes.has('Object')) {
+        base = commonLocalType(writes);
+    }
+    if (base === 'Object') {
+        const candidate = empty ? undefined : localProducerType(ctx, init);
+        const inferred = new Set(writes);
+        if (candidate) inferred.add(candidate);
+        const uses = varName ? ctx.localUsage.get(varName) : undefined;
+        if (inferred.size === 0 || inferred.has('Object')) {
+            // A dynamic read can be narrowed at its source if all consumers agree.
+            // A later consumer doesn't constrain an overwritten initial value, nor
+            // does it rule out an explicit union (e.g. Dict | List API payloads).
+            if (unwrapNullable(varType).kind === 'union') return 'Object';
+            if (!empty && writes?.size && writes.has('Object')) return 'Object';
+            if (uses?.size !== 1 || (!empty && !isDynamicRead(init))) return 'Object';
+            inferred.delete('Object');
+            inferred.add([...uses][0]);
+        }
+        base = commonLocalType(inferred);
+    }
+    if (!isConst && varName) {
+        const assigned = ctx.varAssignedKinds.get(varName);
+        if (assigned && assigned.size > 0) {
+            if (base === 'Map<String, Object>' && (assigned.has('array') || assigned.has('string') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if ((base === 'List<Object>' || base === 'List<String>') && (assigned.has('dict') || assigned.has('string') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if (base === 'String' && (assigned.has('dict') || assigned.has('array') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if (base === 'Boolean' && (assigned.has('dict') || assigned.has('array') || assigned.has('string') || assigned.has('int') || assigned.has('float'))) {
+                return 'Object';
+            }
+            if (base === 'Long') {
+                if (assigned.has('dict') || assigned.has('array') || assigned.has('string') || assigned.has('bool')) return 'Object';
+                if (!rawTypeName && assigned.has('float')) return 'Number';
+            }
+            if (base === 'Double' && (assigned.has('dict') || assigned.has('array') || assigned.has('string') || assigned.has('bool'))) {
+                return 'Object';
+            }
+        }
+    }
+    const checks = varName ? ctx.typeCheckedVars.get(varName) : undefined;
+    if (checks && [...checks].some(check => !compatibleCheck(base, check))
+        && (!rawTypeName || base !== javaTypeOf(varType, rawTypeName))
+        && (!init || (init.kind !== 'dictLit' && init.kind !== 'arrayLit' && init.kind !== 'strLit'))) return 'Object';
     if (base === 'Double') {
-        if (!init || init.kind === 'nullLit') {
-            return 'Object';
+        if (empty) {
+            const kinds = varName ? ctx.varAssignedKinds.get(varName) : undefined;
+            if (writes?.has('Number')) return 'Number';
+            if (kinds?.has('int')) return kinds.has('float') ? 'Number' : 'Long';
+            return 'Double';
         }
         const initT = exprJavaType(ctx, init);
         if (initT === 'Long' || initT === 'long' || initT === 'int') {
+            const assigned = !isConst && varName ? ctx.varAssignedKinds.get(varName) : undefined;
+            if (assigned?.has('float')) return 'Number';
             return 'Long';
         }
-        if (initT === 'Number' || initT === 'Object') {
+        if (initT === 'Number') {
+            return 'Number';
+        }
+        if (initT === 'Object') {
+            // handleOption accepts Number defaults but returns an erased Object.
+            if (init.kind === 'methodCall' && init.method === 'handleOption') return 'Double';
             return 'Object';
         }
     }
@@ -453,10 +603,12 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         return out;
 
     case 'varDecl': {
-        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init);
+        const jType = resolveVarDeclJavaType(ctx, s.varType, s.rawTypeName, s.init, s.name, s.isConst);
         // Direct population for `Map<String, Object> x = { ... };` avoids a redundant temp map.
         if (
             jType === 'Map<String, Object>'
+            && ctx.currentMethod?.name !== 'describe'
+            && ctx.currentMethod?.name !== 'describeData'
             && s.init?.kind === 'dictLit'
             && s.init.entries.length > 0
             && !s.init.entries.some((ent) => ent.spread)
@@ -536,12 +688,19 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
                 out.push(`${ind}${existing.javaName} = ${val};`);
             } else {
                 let jType = ctx.localVarJavaType(target.type, undefined, undefined);
-                if (pairMethod === 'handleOptionIntegerAndParams' || pairMethod === 'handleOptionIntegerAndParams2') {
+                if (pairMethod === 'handleOptionAndParams' || pairMethod === 'handleOptionAndParams2') {
+                    jType = i === 0 ? 'Object' : i === 1 ? 'Map<String, Object>' : jType;
+                } else if (pairMethod === 'handleOptionIntegerAndParams' || pairMethod === 'handleOptionIntegerAndParams2') {
                     jType = i === 0 ? 'Long' : i === 1 ? 'Map<String, Object>' : jType;
                 } else if (pairMethod === 'handleOptionStringAndParams' || pairMethod === 'handleOptionStringAndParams2') {
                     jType = i === 0 ? 'String' : i === 1 ? 'Map<String, Object>' : jType;
                 } else if (pairMethod === 'handleOptionBoolAndParams' || pairMethod === 'handleOptionBoolAndParams2') {
                     jType = i === 0 ? 'Boolean' : i === 1 ? 'Map<String, Object>' : jType;
+                }
+                if (jType === 'Object') {
+                    const uses = ctx.localUsage.get(target.name);
+                    if (rawType !== 'Object') jType = rawType;
+                    else if (uses?.size === 1 && s.isConst) jType = [...uses][0];
                 }
                 const val = coerceRawToType(ctx, rawRead, rawType, jType);
                 const binding = ctx.declareVar(target.name, jType, target.type);
@@ -610,6 +769,24 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
     }
 
     case 'exprStmt': {
+        if (s.expr.kind === 'dynamicCall') {
+            printDynamicCallSwitch(ctx, s.expr, ind, out, printBody);
+            return out;
+        }
+        if (
+            s.expr.kind === 'methodCall'
+            && s.expr.receiver.kind === 'thisRef'
+            && s.expr.method === 'spawn'
+            && s.expr.args.length >= 1
+            && s.expr.args[0].kind === 'propGet'
+            && s.expr.args[0].target.kind === 'thisRef'
+        ) {
+            ctx.pushPreludeFrame();
+            const stmtStr = printSpawnCall(ctx, s.expr, true, printBody);
+            flushPrelude(ctx.popPreludeFrame(), ind, out);
+            out.push(`${ind}${stmtStr};`);
+            return out;
+        }
         if (
             s.expr.kind === 'propSet'
             && CLIENT_FINAL_MAP_FIELDS.has(s.expr.prop)
@@ -645,7 +822,33 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             out.push(`${ind}return null;`);
         } else {
             ctx.pushPreludeFrame();
-            const val = coerceExpr(ctx, s.value, retType, printBody);
+            let val: string;
+            const valType = exprJavaType(ctx, s.value);
+            const watched = s.value.kind === 'awaitExpr' ? s.value.expr : s.value;
+            if (ctx.inAsyncCore && watched.kind === 'methodCall' && watched.receiver.kind === 'thisRef'
+                && (watched.method === 'watch' || watched.method === 'watchMultiple')) {
+                // The wrapper creates DTOs after the core returns. The WS payload
+                // here is the raw collection, not an already-converted DTO.
+                const type = s.value.kind === 'awaitExpr' && valType !== 'Object' ? valType : returnKind(ctx) ?? 'Object';
+                val = printWatchJoin(ctx, watched, type, printBody);
+            } else if (ctx.inAsyncCore && (valType.startsWith('CompletableFuture<') || valType === 'io.github.ccxt.ws.Future' || s.value.type.kind === 'promise')) {
+                const raw = printExpr(ctx, s.value, printBody);
+                if (valType.startsWith('CompletableFuture<')) {
+                    val = `(${raw}).join()`;
+                } else if (valType === 'io.github.ccxt.ws.Future') {
+                    val = `(${raw}).getFuture().join()`;
+                } else {
+                    ctx.addImport('java.util.concurrent.CompletableFuture');
+                    let ref = raw;
+                    if (!isSimpleRepeatable(s.value)) {
+                        ref = ctx.freshTemp('_aw');
+                        ctx.emitPrelude(`Object ${ref} = ${raw};`);
+                    }
+                    val = `((${ref}) instanceof io.github.ccxt.ws.Future ? ((io.github.ccxt.ws.Future) (${ref})).getFuture().join() : ((CompletableFuture<?>) (${ref})).join())`;
+                }
+            } else {
+                val = coerceExpr(ctx, s.value, retType, printBody);
+            }
             flushPrelude(ctx.popPreludeFrame(), ind, out);
             out.push(`${ind}return ${val};`);
         }
@@ -896,14 +1099,18 @@ function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, rawType: string
         if (rawType === 'Integer' || rawType === 'Double' || rawType === 'Number') {
             return `((${rawExpr}) == null ? null : Long.valueOf((${rawExpr}).longValue()))`;
         }
-        return `(Long) (${rawExpr})`;
+        return `((${rawExpr}) == null ? null : Long.valueOf(((Number) (${rawExpr})).longValue()))`;
     }
     if (jType === 'Double') {
         if (rawType === 'double' || rawType === 'long' || rawType === 'int') return `Double.valueOf(${rawExpr})`;
         if (rawType === 'Long' || rawType === 'Integer' || rawType === 'Number') {
             return `((${rawExpr}) == null ? null : Double.valueOf((${rawExpr}).doubleValue()))`;
         }
-        return `(Double) (${rawExpr})`;
+        return `((${rawExpr}) == null ? null : Double.valueOf(((Number) (${rawExpr})).doubleValue()))`;
+    }
+    if (jType === 'Number') {
+        if (isNumericJavaType(rawType)) return rawExpr;
+        return `(Number) (${rawExpr})`;
     }
     if (jType === 'int') {
         if (rawType === 'long' || rawType === 'double') return `(int) (${rawExpr})`;
@@ -924,7 +1131,91 @@ function coerceRawToType(ctx: JavaPrintContext, rawExpr: string, rawType: string
     }
     if (boxedJavaType(rawType) === jType) return rawExpr;
     ctx.registerTypeImports(jType);
-    return `(${jType}) (${rawExpr})`;
+    if (rawType === 'null' || (rawType === 'Object' && !jType.includes('<'))) {
+        return `(${jType}) (${rawExpr})`;
+    }
+    return `(${jType}) (Object) (${rawExpr})`;
+}
+
+function printDynamicCallSwitch(
+    ctx: JavaPrintContext,
+    dc: Extract<IRExpr, { kind: 'dynamicCall' }>,
+    ind: string,
+    out: string[],
+    printBody: (stmts: IRStmt[], lvl: number) => string[],
+): void {
+    ctx.pushPreludeFrame();
+    const rawCallee = printExpr(ctx, dc.callee, printBody);
+    const calleeType = exprJavaType(ctx, dc.callee);
+    let calleeStr: string;
+    if (calleeType === 'String') {
+        if (isSimpleRepeatable(dc.callee)) {
+            calleeStr = rawCallee;
+        } else {
+            calleeStr = ctx.freshTemp('_fn');
+            ctx.emitPrelude(`String ${calleeStr} = ${rawCallee};`);
+        }
+    } else {
+        let calleeObj = rawCallee;
+        if (!isSimpleRepeatable(dc.callee)) {
+            calleeObj = ctx.freshTemp('_fno');
+            ctx.emitPrelude(`Object ${calleeObj} = ${rawCallee};`);
+        }
+        calleeStr = ctx.freshTemp('_fn');
+        ctx.emitPrelude(`String ${calleeStr} = ((${calleeObj}) == null ? null : String.valueOf(${calleeObj}));`);
+    }
+    const argRefs: string[] = [];
+    const argTypes: string[] = [];
+    for (const arg of dc.args) {
+        const printed = printExpr(ctx, arg, printBody);
+        const at = exprJavaType(ctx, arg);
+        if (isSimpleRepeatable(arg)) {
+            argRefs.push(printed);
+            argTypes.push(at);
+        } else {
+            const declT = (at === 'null' || at === 'void') ? 'Object' : at;
+            ctx.registerTypeImports(declT);
+            const tmp = ctx.freshTemp('_da');
+            ctx.emitPrelude(`${declT} ${tmp} = ${printed};`);
+            argRefs.push(tmp);
+            argTypes.push(declT);
+        }
+    }
+    flushPrelude(ctx.popPreludeFrame(), ind, out);
+    const argc = dc.args.length;
+    const allCandidates = Array.from(ctx.wsDynamicHandlers).sort();
+    let eligible = allCandidates.filter((name) => {
+        const spec = ctx.ownMethods.get(name);
+        if (!spec) return false;
+        if (spec.paramTypes.length === argc) return true;
+        if (spec.paramTypes.length > argc) {
+            return spec.paramOptional.slice(argc).every(Boolean);
+        }
+        return false;
+    });
+    if (eligible.length === 0) {
+        eligible = allCandidates.filter((name) => {
+            const spec = ctx.ownMethods.get(name);
+            return spec !== undefined && spec.paramTypes.length >= argc;
+        });
+    }
+    const self = ctx.thisRefExpr();
+    const innerInd = `${ind}${ctx.unit}`;
+    out.push(`${ind}switch (${calleeStr}) {`);
+    for (const name of eligible) {
+        const spec = ctx.ownMethods.get(name)!;
+        const callArgs: string[] = [];
+        for (let i = 0; i < spec.paramTypes.length; i++) {
+            if (i < argc) {
+                callArgs.push(coerceRawToType(ctx, argRefs[i], argTypes[i], spec.paramTypes[i]));
+            } else {
+                callArgs.push('null');
+            }
+        }
+        out.push(`${innerInd}case ${escapeJavaString(name)} -> ${self}.${name}(${callArgs.join(', ')});`);
+    }
+    out.push(`${innerInd}case null, default -> throw new RuntimeException("Method not found: " + ${calleeStr} + " with ${argc} args on " + ${self}.getClass().getName());`);
+    out.push(`${ind}}`);
 }
 
 function printAssign(ctx: JavaPrintContext, target: IRExpr, value: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {
