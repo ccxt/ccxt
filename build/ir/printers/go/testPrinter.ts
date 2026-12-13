@@ -7,6 +7,7 @@ interface Expr { code: string; type: string; compact?: string; binary?: boolean;
 interface Signature { name: string; params: string[]; result: string; fn: IRMethod }
 const MAP = 'map[string]any';
 const LIST = '[]any';
+const GENERIC_LIST = '[]T';
 const ROWS = '[]map[string]any';
 const STRINGS = '[]string';
 const CORE = 'ccxt.ICoreExchange';
@@ -113,6 +114,9 @@ function not(x: Expr): Expr { return expr(`!${operand(x)}`, 'bool'); }
 function scalar(type: string): boolean { return ['string', 'int', INT, FLOAT, 'bool', 'byte'].includes(type); }
 function numeric(type: string): boolean { return [INT, FLOAT, 'int', 'byte'].includes(type); }
 function pointer(type: string): boolean { return type.startsWith('*') && scalar(type.slice(1)); }
+function nilComparable(type: string): boolean {
+    return type.startsWith('*') || type.startsWith('[]') || type.startsWith('map[') || cache(type) || type === CORE || type === TASK || type === 'error';
+}
 function cache(type: string): boolean { return type.startsWith('ArrayCache'); }
 function returnType(name: string): string {
     if (name.startsWith('safeString')) return STR;
@@ -131,9 +135,15 @@ function resultType(fn: IRMethod): string {
     default: return 'any';
     }
 }
-function parameter(fn: IRMethod, p: IRParam, base: boolean): string {
+// These Go helpers take dictionary keys; other assertions also accept numeric array indices.
+const STRING_KEY_ASSERTIONS = new Set([
+    'assertEqual', 'assertGreaterOrEqual', 'assertInteger', 'assertLess', 'assertLessOrEqual', 'assertNonEqual', 'checkPrecisionAccuracy',
+]);
+function parameter(fn: IRMethod, p: IRParam, mode: GoTestMode): string {
     const { name, rawTypeName: raw } = p;
-    if (name === 'exchange') return base ? BASE : CORE;
+    if (name === 'exchange') return mode === 'base' ? BASE : CORE;
+    if (name === 'key' && STRING_KEY_ASSERTIONS.has(fn.name)) return 'string';
+    if (name === 'items' && fn.name === 'assertTimestampOrder') return GENERIC_LIST;
     if (name === 'e' && fn.name === 'isTemporaryFailure') return ERROR;
     if (['target', 'tests', 'currencyValues', 'featureObj', 'argParams', 'extended', 'skippedProperties'].includes(name)) return MAP;
     if (['events', 'ohlcvs', 'ohlcv', 'trades', 'marketValues', 'messages', 'expectedResults', 'items'].includes(name)) return LIST;
@@ -145,18 +155,20 @@ function parameter(fn: IRMethod, p: IRParam, base: boolean): string {
     if (['methodArgv', 'exchangeId', 'symbolArgv', 'storedUrl', 'requestUrl', 'providedSymbol', 'currencyCode', 'storedOutputStr', 'targetExchange', 'assertingKey', 'testName', 'hint'].includes(name)) return STR;
     if (raw === 'Str' && ['key', 'newOutput', 'type', 'url'].includes(name)) return STR;
     if (name === 'url' && raw === 'string' || p.defaultValue?.kind === 'nullLit' && ['test', 'exchangeName'].includes(name)) return STR;
+    if (mode === 'main' && p.type.kind === 'string' && !p.isOptional) return 'string';
     if (name === 'methodName' || raw === 'string' && ['message', 'symbol', 'code', 'key'].includes(name)) return 'string';
-    if (name === 'method' && ['fetchBestBidAsk', 'helperTestFetchTradesSideSequence'].includes(fn.name)) return 'string';
+    if (name === 'method' && ['fetchBestBidAsk', 'helperTestFetchTradesSideSequence', 'testTicker'].includes(fn.name)) return 'string';
     return 'any';
 }
-function signature(fn: IRMethod, base = false): Signature {
+function signature(fn: IRMethod, mode: GoTestMode = 'exchange'): Signature {
     const name = cap(fn.name) + (fn.isAsync ? 'Async' : '');
-    return { fn, name, params: fn.params.map(p => parameter(fn, p, base)), result: resultType(fn) };
+    return { fn, name, params: fn.params.map(p => parameter(fn, p, mode)), result: resultType(fn) };
 }
 function nullableType(t: IRType): string {
     if (t.kind === 'nullable') return nullableType(t.inner);
     switch (t.kind) {
     case 'string': return STR;
+    case 'float': return NUM;
     case 'bool': return '*bool';
     case 'array': return t.elem.kind === 'string' ? STRINGS : LIST;
     default: return 'any';
@@ -203,6 +215,22 @@ function writes(body: IRStmt[], name: string, values: IRExpr[] = []): IRExpr[] {
     return values;
 }
 
+// A JSON lookup is typed any, but a direct string operation in an assertion
+// requires a string, unlike a diagnostic concatenation. Inspect this block only:
+// inner branches may guard the read or introduce their own binding.
+function stringReceivers(body: IRStmt[]): Set<string> {
+    const names = new Set<string>();
+    for (const s of body) {
+        if (s.kind !== 'exprStmt' || s.expr.kind !== 'funcCall' || s.expr.name !== 'assert') continue;
+        let check = bare(s.expr.args[0]);
+        if (check.kind === 'compare') check = bare(check.left);
+        if (check.kind !== 'strStartsWith' && check.kind !== 'strToLower' && check.kind !== 'strToUpper') continue;
+        const receiver = bare(check.target);
+        if (receiver.kind === 'varRef') names.add(receiver.name);
+    }
+    return names;
+}
+
 export class GoTestPrinter {
     private functions = new Map<string, Signature>();
     private methods = new Map<string, Signature>();
@@ -219,11 +247,12 @@ export class GoTestPrinter {
 
     constructor(modules: IRModule[], private readonly header: string) {
         for (const mod of modules) {
+            const mode = mod.fileName.includes('/test/base/') ? 'base' : 'exchange';
             for (const fn of mod.functions) {
-                if (fn.name !== 'equals') this.functions.set(fn.name, signature(fn, mod.fileName.includes('/test/base/')));
+                if (fn.name !== 'equals') this.functions.set(fn.name, signature(fn, mode));
             }
             for (const cls of mod.classes) {
-                for (const fn of cls.methods) this.methods.set(fn.name, signature(fn));
+                for (const fn of cls.methods) this.methods.set(fn.name, signature(fn, 'main'));
             }
         }
     }
@@ -317,7 +346,8 @@ export class GoTestPrinter {
             return p.name === 'hint' ? 'hints ...string' : `${id(p.name)} ${params[i]}`;
         });
         if (this.lines.length) this.line('');
-        this.open(`func ${receiver}${name}(${args.join(', ')})${result ? ' ' + result : ''}`);
+        const generic = params.includes(GENERIC_LIST) ? '[T any]' : '';
+        this.open(`func ${receiver}${name}${generic}(${args.join(', ')})${result ? ' ' + result : ''}`);
         if (fn.isAsync) {
             this.line(`ch := make(chan ${RESULT}, 1)`);
             this.open('go func()');
@@ -347,6 +377,7 @@ export class GoTestPrinter {
     private statements(body: IRStmt[]): void {
         const outer = this.vars;
         this.vars = new Map(outer);
+        const receivers = stringReceivers(body);
         // Only paired Go markers delimit an excluded region; a terminal unpaired start keeps its assertions.
         const marked = (s: IRStmt, marker: string) => s.comments?.leading?.some(c => c.text.includes(marker));
         for (let i = 0; i < body.length; i++) {
@@ -355,7 +386,7 @@ export class GoTestPrinter {
                 if (end !== -1) i = end;
             }
             const s = body[i];
-            if (s.kind === 'varDecl') this.declare(s, s.isMutated ? writes(body.slice(i + 1), s.name) : []);
+            if (s.kind === 'varDecl') this.declare(s, s.isMutated ? writes(body.slice(i + 1), s.name) : [], receivers.has(s.name));
             else this.statement(s);
         }
         this.vars = outer;
@@ -381,7 +412,16 @@ export class GoTestPrinter {
             const dest = this.expression(s.target);
             const value = this.expression(s.value, dest.type);
             const op = s.kind === 'assign' ? '=' : ({ numAdd: '+=', strConcat: '+=', sub: '-=', mul: '*=', div: '/=', mod: '%=' })[s.op];
-            const rhs = dest.type === 'any' && pointer(value.type) ? `DerefScalar(${value.code})` : this.as(value, dest.type);
+            if (dest.type === 'string' && value.type === 'any' && s.value.kind === 'dictGet') {
+                this.line(`${dest.code} ${op} ${value.code}.(string)`);
+                return;
+            }
+            let rhs = this.as(value, dest.type);
+            if (dest.type === 'any' && pointer(value.type)) {
+                // A reference narrowed by an undefined guard is safe to unbox directly.
+                const narrowed = s.value.kind === 'varRef' && s.value.type.kind !== 'nullable' && nullableType(s.value.type) === value.type;
+                rhs = narrowed ? `*${value.code}` : `DerefScalar(${value.code})`;
+            }
             this.line(`${dest.code} ${op} ${rhs}`);
             return;
         }
@@ -431,7 +471,12 @@ export class GoTestPrinter {
         case 'returnStmt': {
             const value = s.value ? this.expression(s.value) : undefined;
             if (this.current.fn.isAsync) {
-                this.line(`ch <- ${RESULT}{Value: ${value?.code ?? 'true'}}`);
+                // The channel is erased, but Promise<boolean> must never send a
+                // boxed *bool from a local that started out as undefined.
+                const result = this.current.fn.returnType;
+                const payload = value?.type === '*bool' && result.kind === 'promise' && result.inner.kind === 'bool'
+                    ? this.bool(value) : value?.code ?? 'true';
+                this.line(`ch <- ${RESULT}{Value: ${payload}}`);
                 if (this.returnFlag) this.line(`${this.returnFlag} = true`);
                 this.line('return');
             } else this.line(value ? `return ${this.as(value, this.current.result)}` : 'return');
@@ -476,7 +521,7 @@ export class GoTestPrinter {
             this.returnFlag = outer;
         }
     }
-    private declare(s: Decl, updates: IRExpr[]): void {
+    private declare(s: Decl, updates: IRExpr[], stringReceiver: boolean): void {
         const name = id(s.name);
         const init = s.init && bare(s.init);
         if (init?.kind === 'newExpr' && init.className === 'ccxt.Exchange') {
@@ -488,7 +533,17 @@ export class GoTestPrinter {
             return;
         }
         if (!init || init.kind === 'nullLit') {
-            const type = updates.length && updates.every(v => v.type.kind === 'float') ? NUM : nullableType(s.varType);
+            let type = nullableType(s.varType);
+            if (updates.length && type === 'any') {
+                if (updates.every(v => v.type.kind === 'float')) type = NUM;
+                else if (updates.every(v => nullableType(v.type) === STR)) type = STR;
+                else if (updates.every(v => v.kind === 'methodCall' && returnType(v.method) === MAP)) type = MAP;
+                else if (updates.every(v => {
+                    if (v.kind !== 'awaitExpr') return false;
+                    const call = bare(v.expr);
+                    return call.kind === 'methodCall' && bare(call.receiver).kind !== 'thisRef' && PAYLOADS[call.method]?.endsWith('ToList');
+                })) type = LIST;
+            }
             this.line(`var ${name} ${type}`);
             this.bind(s.name, type);
             return;
@@ -500,13 +555,22 @@ export class GoTestPrinter {
             else if (s.varType.kind === 'array' && s.varType.elem.kind === 'nullable' && s.varType.elem.inner.kind === 'float') expected = `[]${TIME}`;
             else if (this.mode === 'main' && init.elements.length && init.elements.every(x => x.expr.kind === 'dictLit')) expected = ROWS;
         }
+        if (init.kind === 'ternary' && s.varType.kind === 'nullable' && s.varType.inner.kind === 'string') expected = STR;
         if (init.kind === 'intLit' && (s.name === 'outsideLimit' || init.value > 2147483647)) expected = INT;
         if (init.kind === 'intLit' && updates.some(v => v.type.kind === 'float')) expected = FLOAT;
         if (updates.some(v => v.kind === 'funcCall' && v.name === 'jsonParse')) expected = 'any';
         const value = this.expression(init, expected);
         let type = expected ?? value.type;
         if (!expected && s.rawTypeName === 'Dict' && type === 'any') type = MAP;
-        if (this.current.fn.name === 'assertType' && ['entryKeyVal', 'formatKeyVal'].includes(s.name)) {
+        if (type === 'any' && init.kind === 'dictGet' && (stringReceiver || s.varType.kind === 'string') && updates.every(v => v.kind === 'dictGet')) {
+            type = 'string';
+            // An unguarded string receiver must fail on a missing or invalid
+            // value, not turn into a silently accepted zero string.
+            this.line(`${name} := ${value.code}.(string)`);
+        } else if (type === 'any' && init.kind === 'awaitExpr' && s.varType.kind === 'bool') {
+            type = 'bool';
+            this.line(`${name} := ${value.code}.(bool)`);
+        } else if (this.current.fn.name === 'assertType' && ['entryKeyVal', 'formatKeyVal'].includes(s.name)) {
             this.line(`${name} := DerefScalar(${value.code})`);
         } else if (type !== value.type && type === 'any') {
             this.line(`var ${name} any = ${value.code}`);
@@ -526,7 +590,12 @@ export class GoTestPrinter {
     }
     private as(value: Expr, type?: string, compact = false): string {
         if (!type || type === 'any' || value.type === type || value.type === 'nil') return text(value, compact);
-        if (type === 'string') return this.string(value).code;
+        if (type === 'string') {
+            // Dynamic map keys and string arguments can hold boxed pointers or
+            // nil. Do not print their addresses or turn nil into "<nil>".
+            if (value.type === 'any' && this.mode !== 'cache' && this.current.fn.name !== 'stringValue') return `StringValue(${value.code})`;
+            return this.string(value).code;
+        }
         if (type === 'bool') return this.bool(value);
         if (pointer(type)) {
             const name = this.temp('arg');
@@ -571,19 +640,24 @@ export class GoTestPrinter {
         case 'nil': return expr('"undefined"', 'string');
         case STR: case TIME: case NUM: case '*bool':
             return this.string(expr(`*${value.code}`, value.type.slice(1)));
-        default: {
-            const fmt = this.use('fmt');
-            if (value.type !== 'any' || this.mode === 'cache') return expr(`${fmt}.Sprint(${value.code})`, 'string');
-            const local = this.temp('scalar');
-            const name = this.temp('str');
-            this.line(`${local} := DerefScalar(${value.code})`);
-            this.line(`${name} := ${fmt}.Sprint(${local})`);
-            this.open(`if number, ok := ${local}.(float64); ok`);
-            this.line(`${name} = ${this.use('strconv')}.FormatFloat(number, 'f', -1, 64)`);
-            this.close();
-            return expr(name, 'string');
+        default: return expr(`${this.use('fmt')}.Sprint(${value.code})`, 'string');
         }
+    }
+    private explicitString(target: IRExpr): Expr {
+        const value = this.expression(target);
+        // Static fixture comparison needs decimal (not exponent) notation for
+        // JSON numbers. Other dynamic diagnostics use ordinary stringification.
+        if (value.type !== 'any' || this.current.fn.name !== 'assertNewAndStoredOutputInner' || bare(target).kind !== 'varRef') {
+            return this.string(value);
         }
+        const name = this.temp('str');
+        this.line(`var ${name} string`);
+        this.open(`if number, ok := ${value.code}.(float64); ok`);
+        this.line(`${name} = ${this.string(expr('number', FLOAT)).code}`);
+        this.close(' else {'); this.depth++;
+        this.line(`${name} = ${this.string(value).code}`);
+        this.close();
+        return expr(name, 'string');
     }
     private compare(e: Extract<IRExpr, { kind: 'compare' }>): Expr {
         const left = this.expression(e.left);
@@ -592,7 +666,7 @@ export class GoTestPrinter {
         if (e.op === 'eq' || e.op === 'neq') {
             if (left.type === 'nil' || right.type === 'nil') {
                 const value = left.type === 'nil' ? right : left;
-                if (value.type !== 'any' && value.type !== 'nil' && !scalar(value.type)) return binary(left, op, right);
+                if (nilComparable(value.type)) return binary(left, op, right);
             } else if (left.type === right.type && scalar(left.type)) {
                 return binary(left, op, right);
             } else if (numeric(left.type) && numeric(right.type)) {
@@ -636,7 +710,7 @@ export class GoTestPrinter {
         this.close();
         return expr(tmp, 'bool');
     }
-    private ternary(e: Extract<IRExpr, { kind: 'ternary' }>): Expr {
+    private ternary(e: Extract<IRExpr, { kind: 'ternary' }>, desired?: string): Expr {
         const cond = this.bool(this.expression(e.cond));
         const name = this.temp('choice');
         const start = this.lines.length;
@@ -645,7 +719,7 @@ export class GoTestPrinter {
         const branch = this.lines.length;
         this.close(' else {'); this.depth++;
         const b = this.expression(e.elseExpr);
-        const type = a.type === b.type ? a.type : cache(b.type) ? LIST : e.type.kind === 'bool' ? 'bool' : e.type.kind === 'string' ? 'string' : 'any';
+        const type = desired === STR ? STR : a.type === b.type ? a.type : cache(b.type) ? LIST : e.type.kind === 'bool' ? 'bool' : e.type.kind === 'string' ? 'string' : 'any';
         this.line(`${name} = ${this.as(b, type)}`);
         const other = this.lines.splice(branch);
         this.line(`${name} = ${this.as(a, type)}`);
@@ -670,7 +744,10 @@ export class GoTestPrinter {
             this.line(`${value}, ${ok} := ${checked}.(${type})`);
             return value === '_' ? expr(ok, 'bool') : binary(expr(ok), '&&', binary(expr(value), '!=', expr('nil')));
         }
-        if (check === 'isNull') return expr(`IsEqual(${v.code}, nil)`, 'bool');
+        if (check === 'isNull') {
+            if (nilComparable(v.type)) return binary(v, '==', expr('nil'));
+            return expr(`IsEqual(${v.code}, nil)`, 'bool');
+        }
         const ref = this.temp('ref');
         this.line(`${ref} := ${this.use('reflect')}.ValueOf(${v.code})`);
         if (check === 'isArray') return binary(expr(`${ref}.Kind()`), '==', expr('reflect.Slice'));
@@ -754,7 +831,11 @@ export class GoTestPrinter {
         return expr(`actualErr${n} == nil && expectedErr${n} == nil && ${this.use('bytes')}.Equal(actualJson${n}, expectedJson${n})`, 'bool');
     }
     private args(args: IRExpr[], types: string[] = []): string {
-        return args.map((a, i) => this.as(this.expression(a, types[i]), types[i], args.length > 1)).join(', ');
+        return args.map((a, i) => {
+            // Infer T from the caller's slice, not from a conversion to []any.
+            const type = types[i] === GENERIC_LIST ? undefined : types[i];
+            return this.as(this.expression(a, type), type, args.length > 1);
+        }).join(', ');
     }
     private invoke(sig: Signature, args: IRExpr[], receiver = ''): Expr {
         if (sig.fn.params.at(-1)?.name === 'hint') {
@@ -867,8 +948,10 @@ export class GoTestPrinter {
     }
     private access(e: Extract<IRExpr, { kind: 'dictGet' | 'dictSet' | 'dictHasKey' | 'arrGet' }>): Expr {
         const target = this.expression(e.target);
-        if (e.kind === 'arrGet') {
-            const i = this.as(this.expression(e.index), 'int', true);
+        // Some TS holders are annotated as dictionaries even though the
+        // async payload converter produces a slice. Use its actual Go index.
+        if (e.kind === 'arrGet' || (e.kind === 'dictGet' && target.type.startsWith('[]'))) {
+            const i = this.as(this.expression(e.kind === 'arrGet' ? e.index : e.key), 'int', true);
             if (target.type === 'OrderBookSide') return expr(`${target.code}.GetData()[${i}]`, LIST);
             if (cache(target.type)) return expr(`${target.code}.ToArray()[${i}]`);
             if (target.type.startsWith('[]')) return expr(`${target.code}[${i}]`, target.type.slice(2));
@@ -919,7 +1002,7 @@ export class GoTestPrinter {
             return expr(`${type}{${items.join(', ')}}`, type);
         }
         case 'cast': case 'paren': return this.expression(e.expr, desired);
-        case 'ternary': return this.ternary(e);
+        case 'ternary': return this.ternary(e, desired);
         case 'methodCall': return this.method(e);
         case 'funcCall': return this.func(e.name, e.args);
         case 'staticCall': return expr(`ccxt.${e.className}.${cap(e.method)}(${this.args(e.args)})`, PRECISE_BOOL.has(e.method) ? 'bool' : STR);
@@ -970,7 +1053,7 @@ export class GoTestPrinter {
         case 'strIncludes': case 'strIndexOf': return expr(`${this.use('strings')}.${e.kind === 'strIncludes' ? 'Contains' : 'Index'}(${this.args([e.target, e.search], ['string', 'string'])})`, e.kind === 'strIncludes' ? 'bool' : 'int');
         case 'strSplit': return expr(`${this.use('strings')}.Split(${this.args([e.target, e.sep], ['string', 'string'])})`, STRINGS);
         case 'strReplace': case 'strReplaceAll': return expr(`${this.use('strings')}.Replace(${this.args([e.target, e.search, e.replacement], ['string', 'string', 'string'])}, ${e.kind === 'strReplace' ? 1 : -1})`, 'string');
-        case 'toString': return this.string(this.expression(e.target));
+        case 'toString': return this.explicitString(e.target);
         case 'strConcat': return binary(this.string(this.expression(e.left)), '+', this.string(this.expression(e.right)), 'string');
         case 'numAdd': return this.numericBinary(this.expression(e.left), '+', this.expression(e.right));
         case 'arith': {
