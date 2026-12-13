@@ -244,6 +244,11 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
     const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
+    // Cursor tokens can be opaque strings even when the TS seed is annotated
+    // Int. A dynamic safeValue write is not evidence for an integer coercion.
+    if (ctx.base && declTy === 'OptI64' && stmt.isMutated && stmt.init && isNullLit(stmt.init)
+        && !everyNode(ctx.method.body, n => !(n.kind === 'assign' && n.target.kind === 'varRef' && n.target.name === stmt.name
+            && n.value.kind === 'methodCall' && n.value.method === 'safeValue'))) return 'Value';
     if (stmt.varType.kind === 'promise' && stmt.init?.kind === 'methodCall' && stmt.init.method === 'safeValue') {
         return makeOptionalTy(declTy);
     }
