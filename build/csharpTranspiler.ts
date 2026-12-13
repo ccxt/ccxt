@@ -24,6 +24,7 @@ import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./
 import { unCamelCase } from "../js/src/base/functions.js";
 import { createIRProgram, lowerSourceFile } from "./ir/index.js";
 import { CSharpPrinter } from "./ir/printers/csharp.js";
+import { CSharpTestPrinter, type CSharpTestMode } from './ir/printers/csharp/testPrinter.js';
 ansi.nice
 let exchanges = JSON.parse (fs.readFileSync("./exchanges.json", "utf8"));
 const exchangeIds: string[] = exchanges.ids
@@ -4809,176 +4810,40 @@ class NewTranspiler {
         const csharp  = this.createCSharpClass (csharpResult, ws, prediction)
         if (csharpFolder) { overwriteFileAndFolder (csharpFolder + csharpFilename, csharp) }
     }
-    // one base test file (orderbook / cache / cryptography): drop the TS preamble above `splitter`, the `equals` helper and rename `assert`, then wrap it in `BaseTest`
-    transpileBaseTestFileToCSharp (jsFile: string, csharpFile: string, stage: string, using: string, splitter: string | undefined, regexes: any[], force: boolean) {
-        if (skipUpToDateStage ('csharp', stage, force, testStageInputs (), [ csharpFile ])) { return; }
-        log.magenta ((using === 'using ccxt;' ? '[csharp] ' : '') + 'Transpiling from', (jsFile as any).yellow)
-        let content = this.transpiler.transpileCSharpByPath(jsFile).content;
-        if (splitter !== undefined) { const splitParts = content.split(splitter); splitParts.shift(); content = splitParts.join('\n' + splitter + '\n'); }
-        content = this.regexAll (content, regexes.concat ([
-            [ /\s*public\sobject\sequals(([^}]|\n)+)+}/gm, '' ], // remove equals
-            [/assert/g, 'Assert'],
-        ])).trim ()
-        const contentIdented = content.split ('\n').map (line => '        ' + line).join ('\n');
-        const file = [ using, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
-        log.magenta ('→', (csharpFile as any).yellow)
-        overwriteFileAndFolder (csharpFile, file);
+    private testEntries (tsDir: string, outDir: string, mode: CSharpTestMode) {
+        return fs.readdirSync (tsDir).filter (name => name.endsWith ('.ts')).map (name => ({
+            tsFile: resolve (tsDir, name), csharpFile: join (outDir, basename (name, '.ts') + '.cs'), mode,
+        }));
     }
-    async transpileBaseTestsToCSharp (force = true) {
-        const outDir = BASE_TESTS_FOLDER;
-        await this.transpileBaseTests(outDir, force);
-        const dashes = '// ' + '-'.repeat (76);
-        this.transpileBaseTestFileToCSharp ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.cs`, 'crypto test', 'using ccxt;', undefined, [], force);
-        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/Ws/test.cache.cs`, 'ws cache test', 'using ccxt.pro;', dashes, [], force);
-        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/Ws/test.orderBook.cs`, 'ws orderbook test', 'using ccxt.pro;', dashes + '-'.repeat (40), [
-            [/object\s*(\w+)\s=\sgetValue\((\w+),\s*"(bids|asks)".+/g,'var $1 = $2.$3;'], // tmp fix
-        ], force);
-    }
-    async transpileBaseTests (outDir: string, force = true) {
-        const baseFolders = { ts: './ts/src/test/base/', };
-        let baseFunctionTests = fs.readdirSync (baseFolders.ts).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
-        // filter out NO_AUTO_TRANSPILE files first, then transpile the rest through the worker pool — the previous serial loop was ~1s per file and dominated the build
-        const eligible = baseFunctionTests.filter ((testName) => { const tsContent = fs.readFileSync (baseFolders.ts + testName + '.ts').toString (); return !tsContent.includes ('// NO_AUTO_TRANSPILE'); });
-        // whole-stage gate: `paths` below doubles as the sticky ts.Program root list, so this stage is skipped all-or-nothing rather than per file
-        if (skipUpToDateStage ('csharp', 'base tests', force, testStageInputs (), eligible.map ((testName) => `${outDir}/${testName}.cs`))) { return; }
-        const paths = eligible.map ((testName) => baseFolders.ts + testName + '.ts');
-        const transpiled = await this.webworkerTranspile (paths, this.getTranspilerConfig ());
-        for (let i = 0; i < eligible.length; i++) {
-            const testName = eligible[i];
-            const tsFile = baseFolders.ts + testName + '.ts';
-            const csharpFile = `${outDir}/${testName}.cs`;
-            log.magenta ('Transpiling from', (tsFile as any).yellow)
-            const csharp = transpiled[i];
-            let content = csharp.content;
-            content = this.regexAll (content, [
-                [/assert/g, 'Assert'],
-                [ /object exchange(?=[,)])/g, 'Exchange exchange' ],
-                [ /\s*public\sobject\sequals(([^}]|\n)+)+}/gm, '' ], // remove equals
-                [ /testSharedMethods\./gm, '' ], // deepEqual added
-                // Match ArrayCache variables and cast to appropriate type based on variable name Order matters: check most specific types first
-                [/(\w*ArrayCacheBySymbolBySide\w*)\.hashmap/g, '(($1 as ArrayCacheBySymbolBySide).hashmap)'],
-                [/(\w*ArrayCacheByTimestamp\w*)\.hashmap/g, '(($1 as ArrayCacheByTimestamp).hashmap)'],
-                [/(\w*ArrayCacheBySymbolById\w*)\.hashmap/g, '(($1 as ArrayCacheBySymbolById).hashmap)'],
-                // Match stored variables
-                [/\bstored\.hashmap/g, '((stored as ArrayCache).hashmap)'],
-            ]).trim ()
-            const contentLines = content.split ('\n');
-            const contentIdented = contentLines.map ((line: string) => '        ' + line).join ('\n');
-            const file = [ 'using ccxt;', 'using ccxt.pro;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
-            log.magenta ('→', (csharpFile as any).yellow)
-            overwriteFileAndFolder (csharpFile, file);
-        } 
-    }
-    transpileMainTest(files: any) {
-        log.magenta ('[csharp] Transpiling from', files.tsFile.yellow)
-        // the legacy request-builders bind Exchange statically, so their typed-core calls print PascalCase
-        const printer = this.transpiler.csharpTranspiler as any;
-        printer.csharpTypedCoreInMemoryReceiver = 'exchange';
-        let csharp;
-        try { csharp = this.transpiler.transpileCSharp(fs.readFileSync (files.tsFile).toString ()); } finally { printer.csharpTypedCoreInMemoryReceiver = undefined; }
-        let contentIndentend = csharp.content;
-        // ad-hoc fixes
-        contentIndentend = this.regexAll (contentIndentend, [
-            [ /object mockedExchange =/g, 'var mockedExchange =' ],
-            // The shared static-test harness holds either a regular Exchange or a prediction PredictionExchange (both extend BaseExchange, as siblings), so type the shared `exchange` variable...
-            [ /public virtual object initOfflineExchange/g, 'public virtual BaseExchange initOfflineExchange' ],
-            [ /object exchange(?=[,)])/g, 'BaseExchange exchange' ],
-            [ /object exchange =/g, 'BaseExchange exchange =' ],
-            // the main live runner (initExchange (exchangeId, ...)) also serves prediction venues, so it must STAY BaseExchange-typed — only the base-tests literal init is a real Exchange
-            [ /BaseExchange exchange = (initExchange\("Exchange"[^;]*\))/g, 'Exchange exchange = ((Exchange)$1)' ],
-            [ /BaseExchange exchange = this\.initOfflineExchange\(("[a-z0-9]+")\)/g, 'Exchange exchange = ((Exchange)this.initOfflineExchange($1))' ],
-            [ /testReturnResponseHeaders\(BaseExchange exchange\)/g, 'testReturnResponseHeaders(Exchange exchange)' ],
-            [/class testMainClass/g, 'public partial class testMainClass'],
-            // skippedMethods accepts safeDict's IDictionary<string, object> return; checkedPublicTests stays Dictionary<string, object>
-            [ /public (?:Dict|Dictionary<string, object>) skippedMethods\b/g, 'public IDictionary<string, object> skippedMethods' ],
-            [ /public object proxyTestFileName\b/g, 'public string proxyTestFileName' ],
-        ])
-        const file = [ 'using ccxt;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), contentIndentend, ].join('\n')
-        overwriteFileAndFolder (files.csharpFile, file);
-    }
-    // one `{ base, name, tsFile, csharpFile }` entry per `.ts` test in `tsDir`
-    exchangeTestEntries (tsDir: string, csharpDir: string, base?: boolean): any[] {
-        return fs.readdirSync (tsDir).filter (filename => filename.endsWith ('.ts')).map (filename => filename.replace ('.ts', ''))
-            .map ((name) => ({ base, name, tsFile: tsDir + name + '.ts', csharpFile: csharpDir + name + '.cs' }));
-    }
-    transpileExchangeTests(force = true){
-        const baseFolders = { ts: './ts/src/test/Exchange/', tsBase: './ts/src/test/Exchange/base/', csharpBase: EXCHANGE_BASE_FOLDER, csharp: EXCHANGE_GENERATED_FOLDER, };
-        // ignore throttle test for now
-        const tests = this.exchangeTestEntries (baseFolders.tsBase, baseFolders.csharpBase, true).filter ((t: any) => t.name !== 'test.throttle')
-            .concat (this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp, false));
-        // whole-stage gate — TestMethods.cs is included because transpileMainTest below writes it from ./ts/src/test/tests.ts, which is part of testStageInputs()
-        if (skipUpToDateStage ('csharp', 'exchange tests', force, testStageInputs (), [ BASE_TESTS_FILE ].concat (tests.map ((t: any) => t.csharpFile)))) { return; }
-        this.transpileMainTest({ 'tsFile': './ts/src/test/tests.ts', 'csharpFile': BASE_TESTS_FILE, });
-        return this.transpileAndSaveCsharpExchangeTests (tests);
-    }
-    transpileWsExchangeTests(force = true){
-        const baseFolders = { ts: './ts/src/pro/test/Exchange/', csharp: EXCHANGE_GENERATED_FOLDER + 'Ws/', };
-        const tests = this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp);
-        if (skipUpToDateStage ('csharp', 'ws exchange tests', force, testStageInputs (), tests.map ((t: any) => t.csharpFile))) { return; }
-        return this.transpileAndSaveCsharpExchangeTests (tests, true);
-    }
-    async transpileAndSaveCsharpExchangeTests(tests: any[], isWs = false) {
-        const paths = tests.map(test => test.tsFile);
-        const flatResult = await this.webworkerTranspile (paths, this.getTranspilerConfig());
-        flatResult.forEach((file, idx) => {
-            let contentIndentend = file.content.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
-            let regexes = [
-                // REST test functions serve BOTH tiers (regular Exchange and prediction PredictionExchange are siblings under BaseExchange), so type the exchange param as the common base and late...
-                [ /object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange' ],
-                [/testSharedMethods\.assertTimestampAndDatetime\(exchange, skippedProperties, method, orderbook\)/, '// testSharedMethods.assertTimestampAndDatetime (exchange, skippedProperties, method, orderbook)'], // tmp disabling timestamp check on the orderbook
-                [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn($2, new object[] {$3})'],
-            ];
-            if (!isWs) {
-                // REST tests hold the exchange as `BaseExchange`, so a unified call can bind neither statically (prediction is a sibling tier) nor through `dynamic`: the DLR picks the overload from the arguments' STATIC type. Typed list/dict cores route through the concrete return-typed wrappers.
-                regexes = regexes.concat([
-                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1")' ],
-                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1", ' ],
-                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
-                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
-                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
-                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
-                    [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ],
-                    [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ],
-                ]);
-            }
-            if (isWs) {
-                // add ws-tests specific regexes
-                regexes = regexes.concat([
-                    [/await exchange.WatchOrderBook\((\(\(string\)symbol\))\)/g, '((IOrderBook)(await exchange.WatchOrderBook($1))).Copy()'],
-                    [/await exchange.WatchOrderBookForSymbols\((.*?)\)/g, '((IOrderBook)(await exchange.WatchOrderBookForSymbols($1))).Copy()'],
-                ]);
-            }
-            contentIndentend = this.regexAll (contentIndentend, regexes)
-            contentIndentend = h140C01RewriteTestCallDynamically (contentIndentend);
-            // narrowed core parameters (`string code`, `string timeframe`) also need an explicit cast in tests: REST tests route only the awaited `await exchange.X(` calls through invokeExcha...
-            if (isWs) {
-                // must run last: it matches the PascalCase names the printer produced
-                contentIndentend = this.detypeWsTypedCoreCalls (contentIndentend);
-            }
-            const namespace = isWs ? 'using ccxt;\nusing ccxt.pro;' : 'using ccxt;';
-            const fileHeaders = [ namespace, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), '', 'public partial class testMainClass : BaseTest', '{', ]
-            let csharp: string;
-            const filename = tests[idx].name;
-            if (filename === 'test.sharedMethods') {
-                const doubleIndented = contentIndentend.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
-                csharp = [ ...fileHeaders, `${this.iden(1)}public partial class SharedMethods`, `${this.iden(1)}{`, doubleIndented, `${this.iden(1)}}`, '}', ].join('\n');
-            } else {
-                contentIndentend = this.regexAll (contentIndentend, [
-                    [ /public void/g, 'public static void' ], // make tests static
-                    [ /async public Task/g, 'async static public Task' ], // make tests static
-                    [ /public (object|double\?) /g, 'public static $1 ' ],
-                ])
-                csharp = [ ...fileHeaders, contentIndentend, '}', ].join('\n');
-            }
-            overwriteFileAndFolder (tests[idx].csharpFile, nativeDeclaredHelperCalls (csharp));
-        });
-    }
-    async transpileTests(force = true){
+    async transpileTests (force = true) {
         if (!shouldTranspileTests) { log.bright.yellow ('Skipping tests transpilation'); return; }
-        const baseTestsOnly = process.argv.includes ('--baseTests')
-        if (baseTestsOnly) { await this.transpileBaseTestsToCSharp(force); return; }
-        // the three groups are independent — run them concurrently
-        await Promise.all ([ this.transpileBaseTestsToCSharp(force), this.transpileExchangeTests(force), this.transpileWsExchangeTests(force), ]);
+        const tests = this.testEntries ('./ts/src/test/base', BASE_TESTS_FOLDER, 'base').filter (test => {
+            if (basename (test.tsFile) === 'test.cryptography.ts') { test.mode = 'crypto'; return true; }
+            return !fs.readFileSync (test.tsFile, 'utf8').includes ('// NO_AUTO_TRANSPILE');
+        });
+        const wsBase = this.testEntries ('./ts/src/pro/test/base', join (BASE_TESTS_FOLDER, 'Ws'), 'baseWs');
+        tests.push (...wsBase.filter (test => [ 'test.cache.ts', 'test.orderBook.ts' ].includes (basename (test.tsFile))));
+        if (!process.argv.includes ('--baseTests')) {
+            tests.push ({ tsFile: resolve ('./ts/src/test/tests.ts'), csharpFile: BASE_TESTS_FILE, mode: 'main' });
+            tests.push (...this.testEntries ('./ts/src/test/Exchange/base', EXCHANGE_BASE_FOLDER, 'rest').filter (test => basename (test.tsFile) !== 'test.throttle.ts'));
+            tests.push (...this.testEntries ('./ts/src/test/Exchange', EXCHANGE_GENERATED_FOLDER, 'rest'));
+            tests.push (...this.testEntries ('./ts/src/pro/test/Exchange', join (EXCHANGE_GENERATED_FOLDER, 'Ws'), 'ws'));
+        }
+        const inputs = testStageInputs ().concat ('./build/ir/printers/csharp/testPrinter.ts', './build/ir/lower.ts');
+        if (skipUpToDateStage ('csharp', 'tests', force, inputs, tests.map (test => test.csharpFile))) { return; }
+        const { program, checker } = createIRProgram (tests.map (test => test.tsFile), process.cwd ());
+        const modules = tests.map (test => {
+            const source = program.getSourceFile (test.tsFile);
+            if (!source) { throw new Error (`Missing C# test source: ${test.tsFile}`); }
+            const mod = lowerSourceFile (source, checker, { strict: false, isWs: test.mode === 'baseWs' || test.mode === 'ws' });
+            return { ...test, mod };
+        });
+        const printer = new CSharpTestPrinter (modules, this.createGeneratedHeader ());
+        for (const { mod, mode, csharpFile } of modules) {
+            if (!fs.existsSync (csharpFile)) { checkCreateFolder (csharpFile); }
+            overwriteFile (csharpFile, printer.print (mod, mode));
+        }
+        log.magenta (`[csharp-ir] Printed ${modules.length} tests`);
     }
     // `getValue(<symbol entry of an OHLCV-dict local>, tf)` with string keys: the typed nested dictionary is read natively, each level null- and key-tested (getValue's null answers). ...
     h28C05OHLCVDictContent (content: string): string {
