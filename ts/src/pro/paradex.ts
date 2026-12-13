@@ -2050,7 +2050,7 @@ export default class paradex extends paradexRest {
         // Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
         // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
-        const frameHex: string = this.binaryToBase16 (message);
+        const frameHex: string = this.binaryToBase16 (message).toString ();
         const frameLength = this.parseToInt (frameHex.length / 2);
         if (frameLength < 8) {
             return {};
