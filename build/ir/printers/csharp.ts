@@ -1441,6 +1441,9 @@ export class CSharpPrinter implements IRPrinter {
         const calls = new Map<string, Array<{ args: IRExpr[]; body: IRStmt[] }>>();
         const escaped = new Set<string>();
         for (const caller of cls.methods) {
+            // Resolve producer contracts before tracing arguments, even if a
+            // producer is declared below the consumer (e.g. a nonce counter).
+            this.classMethodSignatures.set(caller.name, this.resolveMethodSignature(caller));
             const body = [...this.bodyStatements(caller.body)];
             const visit = (node: unknown): void => {
                 if (!node || typeof node !== 'object') return;
@@ -1483,13 +1486,14 @@ export class CSharpPrinter implements IRPrinter {
                 if (p.type.kind === 'any') {
                     const type = this.erasedParameter(flow, args);
                     if (type) this.parameterTypes.set(p, type);
-                } else {
+                } else if (!sites.length) {
+                    if (this.documentedInteger(m, p, flow)) this.parameterTypes.set(p, 'Int64');
+                } else if (args.every(a => a.kind === 'varRef' || a.kind === 'intLit')) {
                     const inputs = new Set<IRExpr>();
-                    if (sites.length && sites.every(s => this.integerArgument(s.args[i], s.body, inputs))) {
-                        this.parameterTypes.set(p, args.every(a => a.kind === 'intLit') ? 'Int64' : 'Int64?');
+                    const types = sites.map(s => this.integerSource(s.args[i], s.body, inputs));
+                    if (types.every(t => t !== undefined)) {
+                        this.parameterTypes.set(p, types.includes('Int64?') ? 'Int64?' : 'Int64');
                         for (const input of inputs) this.integerInputs.add(input);
-                    } else if (!sites.length && this.documentedInteger(m, p, flow)) {
-                        this.parameterTypes.set(p, 'Int64');
                     }
                 }
             }
@@ -1545,31 +1549,46 @@ export class CSharpPrinter implements IRPrinter {
         return false;
     }
 
-    private integerArgument(arg: IRExpr, body: IRStmt[], inputs: Set<IRExpr>, depth = 0): boolean {
-        if (depth > 8) return false;
-        const integral = (v: IRExpr) => this.integerArgument(v, body, inputs, depth + 1);
-        if (arg.kind === 'intLit') return true;
+    // Both operands must be integral. Arithmetic emission alone cannot prove
+    // this because it also coerces erased operands. Only trace caller locals
+    // with an unambiguous declaration and a complete set of integer writes.
+    private integerSource(arg: IRExpr, body?: IRStmt[], inputs?: Set<IRExpr>, depth = 0): string | undefined {
+        if (depth > 8) return undefined;
+        const integral = (v: IRExpr) => this.integerSource(v, body, inputs, depth + 1);
+        if (arg.kind === 'intLit') return 'Int64';
         if (arg.kind === 'paren') return integral(arg.expr);
-        if (arg.kind === 'ternary') return integral(arg.thenExpr) && integral(arg.elseExpr);
-        if (arg.kind === 'numAdd' || (arg.kind === 'arith' && arg.op !== 'div' && arg.op !== 'pow')) {
-            return integral(arg.left) && (!arg.right || integral(arg.right));
+        if (arg.kind === 'methodCall' && arg.receiver.kind === 'thisRef') {
+            const type = this.classMethodSignatures.get(arg.method)?.returnCs ?? this.inheritedMethods.get(arg.method)?.returnCs
+                ?? BASE_METHOD_CS_RETURN[arg.method] ?? this.getBaseReturns().get(arg.method);
+            if (type === 'int' || type === 'Int64') return 'Int64';
+            if (type === 'Int64?') return type;
         }
-        if (arg.kind !== 'varRef') return this.integralResult(arg);
+        if (arg.kind === 'ternary') {
+            const a = integral(arg.thenExpr), b = integral(arg.elseExpr);
+            return a && b ? this.commonTernaryType(a, b) : undefined;
+        }
+        if (arg.kind === 'numAdd' || (arg.kind === 'arith' && arg.op !== 'div' && arg.op !== 'pow')) {
+            return integral(arg.left) && (!arg.right || integral(arg.right)) ? 'Int64' : undefined;
+        }
+        if (arg.kind !== 'varRef' || !body) return undefined;
         const defs = body.filter(s => s.kind === 'varDecl' && s.name === arg.name);
         if (!defs.length) {
             const slots = body.filter(s => s.kind === 'arrayDestructure' && s.targets.some(t => t?.name === arg.name));
-            if (!slots.length) return unwrapNullable(arg.type).kind === 'int';
             const slot = slots[0];
-            if (slots.length !== 1 || slot.kind !== 'arrayDestructure' || !slot.isConst) return false;
+            if (slots.length !== 1 || slot.kind !== 'arrayDestructure' || !slot.isConst) return undefined;
             const index = slot.targets.findIndex(t => t?.name === arg.name);
             const type = this.parseCsTupleType(this.inferExprCsType(slot.init))?.[index];
-            return type === 'Int64' || type === 'Int64?';
+            return type === 'Int64' || type === 'Int64?' ? type : undefined;
         }
         const decl = defs[0];
-        if (defs.length !== 1 || decl.kind !== 'varDecl' || !decl.init) return false;
-        if (decl.init.kind === 'nullLit' ? unwrapNullable(decl.varType).kind !== 'int' : !integral(decl.init)) return false;
-        if (decl.isConst) inputs.add(decl.init);
-        return body.every(s => s.kind !== 'assign' || s.target.kind !== 'varRef' || s.target.name !== arg.name || integral(s.value));
+        if (defs.length !== 1 || decl.kind !== 'varDecl' || !decl.init) return undefined;
+        const type = decl.init.kind === 'nullLit' && unwrapNullable(decl.varType).kind === 'int' ? 'Int64?' : integral(decl.init);
+        if (!type) return undefined;
+        if (decl.isConst) {
+            inputs?.add(decl.init);
+            return type;
+        }
+        return body.every(s => s.kind !== 'assign' || s.target.kind !== 'varRef' || s.target.name !== arg.name || integral(s.value)) ? 'Int64?' : undefined;
     }
 
     private returnsCounter(m: IRMethod): boolean {
@@ -1609,7 +1628,9 @@ export class CSharpPrinter implements IRPrinter {
         this.hasBatchBodies = cls.methods.some(m => m.name === 'sign') && cls.methods.some(m => this.methodUsesParamAsArray(m.body));
         this.loadImplicitApiReturns(restParent ? venue! : cls.name, parent);
         this.planParameters(cls);
-        for (const m of cls.methods) this.classMethodSignatures.set(m.name, this.resolveMethodSignature(m));
+        for (const m of cls.methods) {
+            if (m.params.some(p => this.parameterTypes.has(p))) this.classMethodSignatures.set(m.name, this.resolveMethodSignature(m));
+        }
         this.inferBodyReturns(cls);
         this.planListReturns(cls);
         this.planWatchForwarders(cls);
@@ -1732,20 +1753,6 @@ export class CSharpPrinter implements IRPrinter {
         return false;
     }
 
-    // TS `number` also covers Int64-returning C# readers. Require integral
-    // leaves on both sides: the arithmetic printer alone cannot prove this,
-    // since it can coerce erased operands to integers.
-    private integralResult(value: IRExpr): boolean {
-        if (value.kind === 'paren') return this.integralResult(value.expr);
-        if (value.kind === 'methodCall' && value.receiver.kind === 'thisRef') {
-            return ['Int64', 'Int64?', 'int'].includes(this.inferExprCsType(value));
-        }
-        if (value.kind === 'numAdd' || (value.kind === 'arith' && value.op !== 'div' && value.op !== 'pow')) {
-            return (value.left.kind === 'intLit' || this.integralResult(value.left))
-                && (!value.right || value.right.kind === 'intLit' || this.integralResult(value.right));
-        }
-        return false;
-    }
 
     private inferBodyReturns(cls: IRClass): void {
         this.returnLocalTypes.clear();
@@ -1761,7 +1768,7 @@ export class CSharpPrinter implements IRPrinter {
             if (!sig || sig.isOverride || this.paginatedCursorMethods.has(m.name)) continue;
             if (sig.returnCs === 'double?' && !this.typedCoreType(m.name)) {
                 const returns = [...this.bodyStatements(m.body)].filter(s => s.kind === 'returnStmt');
-                if (returns.length && returns.every(s => s.value && this.integralResult(s.value))) sig.returnCs = 'Int64?';
+                if (returns.length && returns.every(s => s.value && this.integerSource(s.value))) sig.returnCs = 'Int64?';
             }
             if (unwrapTaskType(sig.returnCs) === 'IDictionary<string, object>' && !this.typedCoreType(m.name)) {
                 const mapped = this.cores?.collections?.[m.name];
@@ -2302,12 +2309,9 @@ export class CSharpPrinter implements IRPrinter {
                     declType = 'object';
                 }
             }
-            // Do not round an integer through double on its way to a proven
-            // integral argument, particularly for identifiers and nonces.
-            if (declType === 'double' && this.integerInputs.has(stmt.init) && (initCsType === 'Int64?' || initCsType === 'Int64')) declType = initCsType;
             if (stmt.isConst && declType === 'double' && (initCsType === 'Int64?' || initCsType === 'Int64')) {
                 const output = unwrapTaskType(this.currentMethodReturnCs);
-                if (output === 'Int64' || output.startsWith('(Int64') || this.localFlow(stmt.name)?.reads.some(({ parent }) =>
+                if (this.integerInputs.has(stmt.init) || output === 'Int64' || output.startsWith('(Int64') || this.localFlow(stmt.name)?.reads.some(({ parent }) =>
                     (parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
                     || (parent.kind === 'typeCheck' && parent.check === 'isNull'))) declType = initCsType;
             }
@@ -4238,7 +4242,7 @@ export class CSharpPrinter implements IRPrinter {
                 if ((left === 'double?' && this.isNumericCsType(right)) || (left === 'Int64?' && right.startsWith('double'))) {
                     return `this.sum(${this.coerceExpr(expr.args[0], 'double')}, ${this.printExpr(expr.args[1])})`;
                 }
-                if (left === 'double' && (right === 'double?' || right === 'double')) {
+                if (left === 'double' && (right === 'double?' || right === 'double' || right === 'Int64')) {
                     const [a, b] = expr.args.map(x => this.printExpr(x));
                     return `(${a} + ${right === 'double?' ? `(${b} ?? 0.0)` : b})`;
                 }
