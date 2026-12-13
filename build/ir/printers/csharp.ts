@@ -1635,6 +1635,21 @@ export class CSharpPrinter implements IRPrinter {
         return false;
     }
 
+    // TS `number` also covers Int64-returning C# readers. Require integral
+    // leaves on both sides: the arithmetic printer alone cannot prove this,
+    // since it can coerce erased operands to integers.
+    private integralResult(value: IRExpr): boolean {
+        if (value.kind === 'paren') return this.integralResult(value.expr);
+        if (value.kind === 'methodCall' && value.receiver.kind === 'thisRef') {
+            return ['Int64', 'Int64?', 'int'].includes(this.inferExprCsType(value));
+        }
+        if (value.kind === 'numAdd' || (value.kind === 'arith' && value.op !== 'div' && value.op !== 'pow')) {
+            return (value.left.kind === 'intLit' || this.integralResult(value.left))
+                && (!value.right || value.right.kind === 'intLit' || this.integralResult(value.right));
+        }
+        return false;
+    }
+
     private inferBodyReturns(cls: IRClass): void {
         this.returnLocalTypes.clear();
         // A runtime handle has both a concrete factory and an asynchronous
@@ -1647,6 +1662,10 @@ export class CSharpPrinter implements IRPrinter {
         for (const m of cls.methods) {
             const sig = this.classMethodSignatures.get(m.name);
             if (!sig || sig.isOverride || this.paginatedCursorMethods.has(m.name)) continue;
+            if (sig.returnCs === 'double?' && !this.typedCoreType(m.name)) {
+                const returns = [...this.bodyStatements(m.body)].filter(s => s.kind === 'returnStmt');
+                if (returns.length && returns.every(s => s.value && this.integralResult(s.value))) sig.returnCs = 'Int64?';
+            }
             if (unwrapTaskType(sig.returnCs) === 'IDictionary<string, object>' && !this.typedCoreType(m.name)) {
                 const mapped = this.cores?.collections?.[m.name];
                 if (mapped === 'Dictionary<string, object>' || mapped === LIST_BUCKETS) {
