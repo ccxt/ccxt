@@ -1574,7 +1574,7 @@ class BaseExchange(object):
     def eth_encode_structured_data(domain, messageTypes, message):
         from ccxt.static_dependencies import ethabi
         encodedData = ethabi.encode_typed_data(domain, messageTypes, message)
-        return Exchange.binary_concat(b"\x19\x01", encodedData.header, encodedData.body)
+        return b"\x19\x01" + encodedData.header + encodedData.body
 
     @staticmethod
     def secp256k1_uncompressed_public_key(private_key_bytes):

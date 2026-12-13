@@ -1148,7 +1148,11 @@ class PythonPrintContext {
         }
 
         case 'logical': {
-            const l = this.printExpr(expr.left, level);
+            const left = expr.left;
+            if (expr.op === 'not' && left.kind === 'methodCall' && left.receiver.kind === 'thisRef' && left.method === 'inArray') {
+                return this.printMembership(left.args, level, true);
+            }
+            const l = this.printExpr(left, level);
             if (expr.op === 'not') {
                 return `not ${l}`;
             }
@@ -1166,6 +1170,41 @@ class PythonPrintContext {
         }
 
         case 'methodCall': {
+            if (expr.receiver.kind === 'thisRef') {
+                const args = expr.args;
+                switch (expr.method) {
+                case 'strip':
+                    return `${this.printOperand(args[0], level)}.strip()`;
+                case 'binaryLength':
+                    return `len(${this.printExpr(args[0], level)})`;
+                case 'binaryConcat':
+                    if (!args.length) return "b''";
+                    if (args.length === 1) return this.printOperand(args[0], level);
+                    return `(${args.map((a) => this.printOperand(a, level)).join(' + ')})`;
+                case 'inArray':
+                    return this.printMembership(args, level, false);
+                case 'arrayConcat': {
+                    const parts = args.map((a) => {
+                        const value = this.printOperand(a, level);
+                        return a.type.kind === 'array' || a.type.kind === 'tuple' ? value : `(${value} or [])`;
+                    });
+                    return `(${parts.join(' + ')})`;
+                }
+                case 'arraySlice': {
+                    const target = this.printOperand(args[0], level);
+                    const end = args[2] ? this.printExpr(args[2], level) : '';
+                    return `${target}[${this.printExpr(args[1], level)}:${end}]`;
+                }
+                case 'sum': {
+                    if (!args.length) return '0';
+                    if (args.every((a) => a.type.kind === 'int' || a.type.kind === 'float')) {
+                        return `(${args.map((a) => this.printOperand(a, level)).join(' + ')})`;
+                    }
+                    const items = args.map((a) => this.printExpr(a, level)).join(', ');
+                    return `sum(x for x in (${items}${args.length === 1 ? ',' : ''}) if isinstance(x, (int, float)))`;
+                }
+                }
+            }
             if (
                 this.scriptMode
                 && expr.receiver.kind === 'varRef'
@@ -1281,6 +1320,26 @@ class PythonPrintContext {
         default:
             return assertNever(expr, 'PythonPrinter.printExpr');
         }
+    }
+
+    // A native operator or subscript no longer has the call's argument parentheses.
+    private printOperand(expr: IRExpr, level: number): string {
+        const value = this.printExpr(expr, level);
+        switch (expr.kind) {
+        case 'strConcat': case 'numAdd': case 'arrConcat': case 'arith':
+        case 'compare': case 'logical': case 'dictHasKey': case 'arrIncludes': case 'strIncludes':
+        case 'typeCheck': case 'ternary': case 'awaitExpr': case 'cast': case 'lambda':
+            return `(${value})`;
+        default:
+            return value;
+        }
+    }
+
+    private printMembership(args: IRExpr[], level: number, negated: boolean): string {
+        // Membership chains with equality and identity in Python, e.g. a in b is False.
+        const needle = this.printOperand(args[0], level);
+        const haystack = this.printOperand(args[1], level);
+        return `(${needle} ${negated ? 'not in' : 'in'} ${haystack})`;
     }
 
     private printArrayLit(expr: Extract<IRExpr, { kind: 'arrayLit' }>, level: number): string {
