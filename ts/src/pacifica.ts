@@ -895,15 +895,8 @@ export default class pacifica extends Exchange {
         }
         const market = this.market (symbol);
         const [ userAccount, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('fetchLeverage', params);
-        let settings: NullableDict = undefined;
-        if (userAccount === this.walletAddress) {
-            settings = this.handleOption ('fetchLeverage', 'settings');
-        } else {
-            const request: Dict = {
-                'account': userAccount,
-            };
-            settings = await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
-        }
+        const request: Dict = { 'account': userAccount };
+        const settings: NullableDict = (userAccount === this.walletAddress) ? this.handleOption ('fetchLeverage', 'settings') : await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
         const setting = this.safeDict (settings, symbol);
         if (setting === undefined) {
             // NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
@@ -1022,15 +1015,8 @@ export default class pacifica extends Exchange {
     override async fetchMarginMode (symbol: string, params: Dict = {}): Promise<MarginMode> {
         await this.loadAccountSettings ();
         const [ userAccount, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('fetchMarginMode', params);
-        let settings: NullableDict = undefined;
-        if (userAccount === this.walletAddress) {
-            settings = this.handleOption ('fetchMarginMode', 'settings');
-        } else {
-            const request: Dict = {
-                'account': userAccount,
-            };
-            settings = await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
-        }
+        const request: Dict = { 'account': userAccount };
+        const settings: NullableDict = (userAccount === this.walletAddress) ? this.handleOption ('fetchMarginMode', 'settings') : await this.fetchAccountSettings (this.extend (request, paramsOriginAndSingleAddress));
         // {
         //   "WLFI/USDC:USDC": {
         //       "symbol": "WLFI",
@@ -1547,16 +1533,7 @@ export default class pacifica extends Exchange {
             'stopLossPrice', 'stopLossLimitPrice', 'takeProfitCloid', 'takeProfitPrice', 'takeProfitLimitPrice', 'expiryWindow',
             'slippage', 'slippage_percent',
         ]);
-        let response: NullableDict = undefined;
-        if (operationType === 'create_market_order') {
-            response = await this.privatePostOrdersCreateMarket (this.extend (request, paramsOmitted));
-        } else if (operationType === 'create_stop_order') {
-            response = await this.privatePostOrdersStopCreate (this.extend (request, paramsOmitted));
-        } else if (operationType === 'set_position_tpsl') {
-            response = await this.privatePostPositionsTpsl (this.extend (request, paramsOmitted));
-        } else { // create_order
-            response = await this.privatePostOrdersCreate (this.extend (request, paramsOmitted));
-        }
+        const response: Dict = await this.submitOrder (operationType, this.extend (request, paramsOmitted));
         //
         // {
         //   'success': true,
@@ -1575,6 +1552,18 @@ export default class pacifica extends Exchange {
         const order = this.safeDict (response, 'data', {});
         const orderId = this.safeString (order, 'order_id');
         return this.safeOrder ({ 'id': orderId, 'status': status, 'info': response, 'symbol': symbol });
+    }
+
+    async submitOrder (operationType: string, request: Dict): Promise<Dict> {
+        if (operationType === 'create_market_order') {
+            return await this.privatePostOrdersCreateMarket (request);
+        } else if (operationType === 'create_stop_order') {
+            return await this.privatePostOrdersStopCreate (request);
+        } else if (operationType === 'set_position_tpsl') {
+            return await this.privatePostPositionsTpsl (request);
+        } else { // create_order
+            return await this.privatePostOrdersCreate (request);
+        }
     }
 
     createOrderRequest (symbol: Str, type: Str, side: Str, amount: Num, price: Num = undefined, params: Dict = {}): [Dict, string] {
@@ -1979,12 +1968,8 @@ export default class pacifica extends Exchange {
         const request = this.cancelOrderRequest (id, symbol, params);
         const isStopOrder = this.safeBool2 (params, 'trigger', 'stop', false);
         const paramsOmitted: Dict = this.omit (params, [ 'expiryWindow', 'trigger', 'stop', 'clientOrderId' ]);
-        let response: NullableDict = undefined;
-        if (isStopOrder) {
-            response = await this.privatePostOrdersStopCancel (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostOrdersCancel (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = isStopOrder ? await this.privatePostOrdersStopCancel (query) : await this.privatePostOrdersCancel (query);
         //
         // response:
         // {

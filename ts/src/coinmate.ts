@@ -792,29 +792,7 @@ export default class coinmate extends Exchange {
         if (tagWithdrawTag !== undefined) {
             request['destinationTag'] = tagWithdrawTag;
         }
-        const requestParams = this.extend (request, paramsWithdrawTag);
-        let response = undefined;
-        if (method === 'privatePostBitcoinWithdrawal') {
-            response = await this.privatePostBitcoinWithdrawal (requestParams);
-        } else if (method === 'privatePostLitecoinWithdrawal') {
-            response = await this.privatePostLitecoinWithdrawal (requestParams);
-        } else if (method === 'privatePostBitcoinCashWithdrawal') {
-            response = await this.privatePostBitcoinCashWithdrawal (requestParams);
-        } else if (method === 'privatePostEthereumWithdrawal') {
-            response = await this.privatePostEthereumWithdrawal (requestParams);
-        } else if (method === 'privatePostRippleWithdrawal') {
-            response = await this.privatePostRippleWithdrawal (requestParams);
-        } else if (method === 'privatePostDashWithdrawal') {
-            response = await this.privatePostDashWithdrawal (requestParams);
-        } else if (method === 'privatePostDaiWithdrawal') {
-            response = await this.privatePostDaiWithdrawal (requestParams);
-        } else if (method === 'privatePostAdaWithdrawal') {
-            response = await this.privatePostAdaWithdrawal (requestParams);
-        } else if (method === 'privatePostSolWithdrawal') {
-            response = await this.privatePostSolWithdrawal (requestParams);
-        } else {
-            throw new ExchangeError (this.id + ' withdraw() does not support the ' + method + ' method');
-        }
+        const response: Dict = await this.withdrawByMethod (method, this.extend (request, paramsWithdrawTag));
         //
         //     {
         //         "error": false,
@@ -836,6 +814,29 @@ export default class coinmate extends Exchange {
             transaction['status'] = 'pending';
         }
         return transaction;
+    }
+
+    async withdrawByMethod (method: string, request: Dict): Promise<Dict> {
+        if (method === 'privatePostBitcoinWithdrawal') {
+            return await this.privatePostBitcoinWithdrawal (request);
+        } else if (method === 'privatePostLitecoinWithdrawal') {
+            return await this.privatePostLitecoinWithdrawal (request);
+        } else if (method === 'privatePostBitcoinCashWithdrawal') {
+            return await this.privatePostBitcoinCashWithdrawal (request);
+        } else if (method === 'privatePostEthereumWithdrawal') {
+            return await this.privatePostEthereumWithdrawal (request);
+        } else if (method === 'privatePostRippleWithdrawal') {
+            return await this.privatePostRippleWithdrawal (request);
+        } else if (method === 'privatePostDashWithdrawal') {
+            return await this.privatePostDashWithdrawal (request);
+        } else if (method === 'privatePostDaiWithdrawal') {
+            return await this.privatePostDaiWithdrawal (request);
+        } else if (method === 'privatePostAdaWithdrawal') {
+            return await this.privatePostAdaWithdrawal (request);
+        } else if (method === 'privatePostSolWithdrawal') {
+            return await this.privatePostSolWithdrawal (request);
+        }
+        throw new ExchangeError (this.id + ' withdraw() does not support the ' + method + ' method');
     }
 
     /**
@@ -1205,24 +1206,25 @@ export default class coinmate extends Exchange {
             request['price'] = this.priceToPrecision (symbol, price);
             method += this.capitalize (type);
         }
-        const requestParams = this.extend (request, params);
-        let response = undefined;
-        if (method === 'privatePostBuyInstant') {
-            response = await this.privatePostBuyInstant (requestParams);
-        } else if (method === 'privatePostSellInstant') {
-            response = await this.privatePostSellInstant (requestParams);
-        } else if (method === 'privatePostBuyLimit') {
-            response = await this.privatePostBuyLimit (requestParams);
-        } else if (method === 'privatePostSellLimit') {
-            response = await this.privatePostSellLimit (requestParams);
-        } else {
-            throw new InvalidOrder (this.id + ' createOrder() does not support order type ' + type);
-        }
+        const response: Dict = await this.createOrderByMethod (method, type, this.extend (request, params));
         const id = this.safeString (response, 'data');
         return this.safeOrder ({
             'info': response,
             'id': id,
         }, market);
+    }
+
+    async createOrderByMethod (method: string, type: OrderType, request: Dict): Promise<Dict> {
+        if (method === 'privatePostBuyInstant') {
+            return await this.privatePostBuyInstant (request);
+        } else if (method === 'privatePostSellInstant') {
+            return await this.privatePostSellInstant (request);
+        } else if (method === 'privatePostBuyLimit') {
+            return await this.privatePostBuyLimit (request);
+        } else if (method === 'privatePostSellLimit') {
+            return await this.privatePostSellLimit (request);
+        }
+        throw new InvalidOrder (this.id + ' createOrder() does not support order type ' + type);
     }
 
     /**

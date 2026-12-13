@@ -315,15 +315,18 @@ export default class btcmarkets extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        let response = undefined;
-        if (method === 'privateGetTransfers') {
-            response = await this.privateGetTransfers (this.extend (request, params));
-        } else if (method === 'privateGetDeposits') {
-            response = await this.privateGetDeposits (this.extend (request, params));
-        } else {
-            response = await this.privateGetWithdrawals (this.extend (request, params));
-        }
+        const response: List = await this.fetchTransferHistory (method, this.extend (request, params));
         return this.parseTransactions (response, currency, since, limit);
+    }
+
+    async fetchTransferHistory (method: string, request: Dict): Promise<List> {
+        if (method === 'privateGetTransfers') {
+            return await this.privateGetTransfers (request);
+        } else if (method === 'privateGetDeposits') {
+            return await this.privateGetDeposits (request);
+        } else {
+            return await this.privateGetWithdrawals (request);
+        }
     }
 
     /**

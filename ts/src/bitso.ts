@@ -1853,19 +1853,7 @@ export default class bitso extends Exchange {
             'address': address,
             'destination_tag': tagWithdrawTag,
         };
-        const withdrawRequest = this.extend (request, paramsWithdrawTag);
-        let response = undefined;
-        if (method === 'Bitcoin') {
-            response = await this.privatePostBitcoinWithdrawal (withdrawRequest);
-        } else if (method === 'Ether') {
-            response = await this.privatePostEtherWithdrawal (withdrawRequest);
-        } else if (method === 'Ripple') {
-            response = await this.privatePostRippleWithdrawal (withdrawRequest);
-        } else if (method === 'Bcash') {
-            response = await this.privatePostBcashWithdrawal (withdrawRequest);
-        } else {
-            response = await this.privatePostLitecoinWithdrawal (withdrawRequest);
-        }
+        const response: Dict = await this.submitWithdrawal (method, this.extend (request, paramsWithdrawTag));
         //
         //     {
         //         "success": true,
@@ -1888,6 +1876,20 @@ export default class bitso extends Exchange {
         const payload = this.safeList (response, 'payload', []);
         const first = this.safeDict (payload, 0, {});
         return this.parseTransaction (first as Dict, currency);
+    }
+
+    async submitWithdrawal (method: string, request: Dict): Promise<Dict> {
+        if (method === 'Bitcoin') {
+            return await this.privatePostBitcoinWithdrawal (request);
+        } else if (method === 'Ether') {
+            return await this.privatePostEtherWithdrawal (request);
+        } else if (method === 'Ripple') {
+            return await this.privatePostRippleWithdrawal (request);
+        } else if (method === 'Bcash') {
+            return await this.privatePostBcashWithdrawal (request);
+        } else {
+            return await this.privatePostLitecoinWithdrawal (request);
+        }
     }
 
     override parseTransaction (transaction: Dict, currency: Currency = undefined): Transaction {

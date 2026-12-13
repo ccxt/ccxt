@@ -1045,6 +1045,10 @@ export default class bit2me extends Exchange {
         const market = this.market (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
         const response = await this.privatePostV1TradingOrder (request);
+        return this.parseCreateOrderResponse (response, market);
+    }
+
+    parseCreateOrderResponse (response: Dict | List, market: Market): Order {
         //
         // oco, the take profit limit leg first and the stop loss stop-limit leg second, linked by orderGroupId
         //
@@ -1694,14 +1698,13 @@ export default class bit2me extends Exchange {
             'currency': currency['id'],
             'amount': this.currencyToPrecision (code, amount),
         };
-        let response = undefined;
-        if ((fromId === 'wallet') && (toId === 'trading')) {
-            response = await this.privatePostV1TradingWalletDeposit (this.extend (request, params));
-        } else if ((fromId === 'trading') && (toId === 'wallet')) {
-            response = await this.privatePostV1TradingWalletWithdraw (this.extend (request, params));
-        } else {
+        const deposit = (fromId === 'wallet') && (toId === 'trading');
+        const withdraw = (fromId === 'trading') && (toId === 'wallet');
+        if (!deposit && !withdraw) {
             throw new BadRequest (this.id + ' transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)');
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = deposit ? await this.privatePostV1TradingWalletDeposit (query) : await this.privatePostV1TradingWalletWithdraw (query);
         //
         //     {
         //         "balance": 1350.5,

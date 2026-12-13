@@ -387,12 +387,7 @@ export default class lbank extends Exchange {
      */
     override async fetchTime (params: Dict = {}): Promise<Int> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
-        let response: Dict;
-        if (type === 'swap') {
-            response = await this.contractPublicGetCfdOpenApiV1PubGetTime (paramsMarketType);
-        } else {
-            response = await this.spotPublicGetTimestamp (paramsMarketType);
-        }
+        const response: Dict = (type === 'swap') ? await this.contractPublicGetCfdOpenApiV1PubGetTime (paramsMarketType) : await this.spotPublicGetTimestamp (paramsMarketType);
         //
         // spot
         //
@@ -872,16 +867,10 @@ export default class lbank extends Exchange {
                 market = this.market (symbolsNormalized[0]);
             }
         }
-        const request: Dict = {};
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
-        let response: Dict;
-        if (type === 'swap') {
-            request['productGroup'] = 'SwapU';
-            response = await this.contractPublicGetCfdOpenApiV1PubMarketData (this.extend (request, paramsMarketType));
-        } else {
-            request['symbol'] = 'all';
-            response = await this.spotPublicGetTicker24hr (this.extend (request, paramsMarketType));
-        }
+        const request: Dict = (type === 'swap') ? { 'productGroup': 'SwapU' } : { 'symbol': 'all' };
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (type === 'swap') ? await this.contractPublicGetCfdOpenApiV1PubMarketData (query) : await this.spotPublicGetTicker24hr (query);
         //
         // spot
         //
@@ -952,14 +941,10 @@ export default class lbank extends Exchange {
             'symbol': market['id'],
         };
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrderBook', market, params);
-        let response: Dict;
-        if (type === 'swap') {
-            request['depth'] = limitResolved;
-            response = await this.contractPublicGetCfdOpenApiV1PubMarketOrder (this.extend (request, paramsMarketType));
-        } else {
-            request['size'] = limitResolved;
-            response = await this.spotPublicGetDepth (this.extend (request, paramsMarketType));
-        }
+        const limitKey = (type === 'swap') ? 'depth' : 'size';
+        request[limitKey] = limitResolved;
+        const query: Dict = this.extend (request, paramsMarketType);
+        const response: Dict = (type === 'swap') ? await this.contractPublicGetCfdOpenApiV1PubMarketOrder (query) : await this.spotPublicGetDepth (query);
         //
         // spot
         //
@@ -1152,12 +1137,8 @@ export default class lbank extends Exchange {
         const defaultMethod = this.safeString (options, 'method', 'spotPublicGetTrades');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
-        let response: Dict;
-        if (method === 'spotPublicGetSupplementTrades') {
-            response = await this.spotPublicGetSupplementTrades (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.spotPublicGetTrades (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (method === 'spotPublicGetSupplementTrades') ? await this.spotPublicGetSupplementTrades (query) : await this.spotPublicGetTrades (query);
         //
         //      {
         //          "result":"true",
@@ -1513,14 +1494,7 @@ export default class lbank extends Exchange {
         const options = this.safeDict (this.options, 'fetchBalance', {});
         const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementUserInfo');
         const method = this.safeString (params, 'method', defaultMethod);
-        let response: Dict;
-        if (method === 'spotPrivatePostSupplementUserInfoAccount') {
-            response = await this.spotPrivatePostSupplementUserInfoAccount ();
-        } else if (method === 'spotPrivatePostUserInfo') {
-            response = await this.spotPrivatePostUserInfo ();
-        } else {
-            response = await this.spotPrivatePostSupplementUserInfo ();
-        }
+        const response: Dict = await this.fetchBalanceByMethod (method);
         //
         //    {
         //        "result": "true",
@@ -1557,6 +1531,16 @@ export default class lbank extends Exchange {
             throw new NullResponse (this.id + ' fetchBalance() returned empty response');
         }
         return balanceResult;
+    }
+
+    async fetchBalanceByMethod (method: string): Promise<Dict> {
+        if (method === 'spotPrivatePostSupplementUserInfoAccount') {
+            return await this.spotPrivatePostSupplementUserInfoAccount ();
+        }
+        if (method === 'spotPrivatePostUserInfo') {
+            return await this.spotPrivatePostUserInfo ();
+        }
+        return await this.spotPrivatePostSupplementUserInfo ();
     }
 
     parseTradingFee (fee: Dict, market: Market = undefined): TradingFeeInterface {
@@ -1723,12 +1707,8 @@ export default class lbank extends Exchange {
         const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementCreateOrder');
         const method = this.safeString (paramsRequest, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (paramsRequest, 'method');
-        let response: Dict;
-        if (method === 'spotPrivatePostCreateOrder') {
-            response = await this.spotPrivatePostCreateOrder (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.spotPrivatePostSupplementCreateOrder (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (method === 'spotPrivatePostCreateOrder') ? await this.spotPrivatePostCreateOrder (query) : await this.spotPrivatePostSupplementCreateOrder (query);
         //
         //      {
         //          "result":true,
@@ -2308,13 +2288,10 @@ export default class lbank extends Exchange {
         const defaultMethod = this.safeString (options, 'method', 'fetchDepositAddressDefault');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
-        let response: Dict;
         if (method === 'fetchDepositAddressSupplement') {
-            response = await this.fetchDepositAddressSupplement (code, paramsOmitted);
-        } else {
-            response = await this.fetchDepositAddressDefault (code, paramsOmitted);
+            return await this.fetchDepositAddressSupplement (code, paramsOmitted);
         }
-        return response as DepositAddress;
+        return await this.fetchDepositAddressDefault (code, paramsOmitted);
     }
 
     async fetchDepositAddressDefault (code: string, params: Dict = {}): Promise<DepositAddress> {

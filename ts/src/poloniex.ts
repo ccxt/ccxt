@@ -1797,10 +1797,11 @@ export default class poloniex extends Exchange {
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market, '_');
         const symbol = this.safeString (marketResolved, 'symbol');
-        let resultingTrades = this.safeValue (order, 'resultingTrades');
-        if (resultingTrades !== undefined) {
-            if (!Array.isArray (resultingTrades)) {
-                resultingTrades = this.safeValue (resultingTrades, this.safeString (marketResolved, 'id', marketId));
+        let resultingTrades = this.safeList (order, 'resultingTrades');
+        if (resultingTrades === undefined) {
+            const tradesByMarket = this.safeDict (order, 'resultingTrades');
+            if (tradesByMarket !== undefined) {
+                resultingTrades = this.safeList (tradesByMarket, this.safeString (marketResolved, 'id', marketId));
             }
         }
         const price = this.safeStringN (order, [ 'price', 'rate', 'px' ]);
@@ -1926,7 +1927,7 @@ export default class poloniex extends Exchange {
         }
         const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trigger', 'stop' ]);
-        let response: List = [];
+        const extension: Dict = { 'status': 'open' };
         if (marketType !== 'spot') {
             const raw = await this.swapPrivateGetV3TradeOrderOpens (this.extend (request, paramsOmitted));
             //
@@ -1968,12 +1969,11 @@ export default class poloniex extends Exchange {
             //                "qCcy": "USDT"
             //            },
             //
-            response = this.safeList (raw, 'data', []);
-        } else if (isTrigger === true) {
-            response = await this.privateGetSmartorders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateGetOrders (this.extend (request, paramsOmitted));
+            const orders = this.safeList (raw, 'data', []);
+            return this.parseOrders (orders, market, since, limit, extension);
         }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: List = (isTrigger === true) ? await this.privateGetSmartorders (query) : await this.privateGetOrders (query);
         //
         //     [
         //         {
@@ -1997,7 +1997,6 @@ export default class poloniex extends Exchange {
         //         }
         //     ]
         //
-        const extension: Dict = { 'status': 'open' };
         return this.parseOrders (response, market, since, limit, extension);
     }
 
@@ -2106,18 +2105,16 @@ export default class poloniex extends Exchange {
         };
         const triggerPrice = this.safeNumber2 (params, 'stopPrice', 'triggerPrice');
         const [ requestValue, paramsValue ] = this.orderRequest (symbol, type, side, amount, request, price, params);
-        let response: Dict = {};
         if ((this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false))) {
             const responseInitial = await this.swapPrivatePostV3TradeOrder (this.extend (requestValue, paramsValue));
             //
             // {"code":200,"msg":"Success","data":{"ordId":"418876147745775616","clOrdId":"polo418876147745775616"}}
             //
-            response = this.safeDict (responseInitial, 'data', {});
-        } else if (triggerPrice !== undefined) {
-            response = await this.privatePostSmartorders (this.extend (requestValue, paramsValue));
-        } else {
-            response = await this.privatePostOrders (this.extend (requestValue, paramsValue));
+            const order = this.safeDict (responseInitial, 'data', {});
+            return this.parseOrder (this.extend ({}, order), market);
         }
+        const query: Dict = this.extend (requestValue, paramsValue);
+        const response: Dict = (triggerPrice !== undefined) ? await this.privatePostSmartorders (query) : await this.privatePostOrders (query);
         //
         //     {
         //         "id" : "78923648051920896",
@@ -2182,7 +2179,19 @@ export default class poloniex extends Exchange {
             ordersRequests.push (merged);
             ordersMarkets.push (marketInner);
         }
-        let data: List = [];
+        const data: List = await this.submitBatchOrders (ordersRequests, isContract);
+        // the responses are positional, aligned with the submitted orders
+        const results = [];
+        const dataLength = data.length;
+        for (let i = 0; i < dataLength; i++) {
+            const entry: Dict = this.safeDict (data, i, {});
+            const entryMarket = ordersMarkets[i];
+            results.push (this.parseOrder (entry, entryMarket));
+        }
+        return results;
+    }
+
+    async submitBatchOrders (ordersRequests: List, isContract: boolean): Promise<List> {
         if (isContract) {
             const response = await this.swapPrivatePostV3TradeOrders (ordersRequests);
             //
@@ -2195,7 +2204,7 @@ export default class poloniex extends Exchange {
             //         ]
             //     }
             //
-            data = this.safeList (response, 'data', []);
+            return this.safeList (response, 'data', []);
         } else {
             //
             //     [
@@ -2203,17 +2212,8 @@ export default class poloniex extends Exchange {
             //         { "code": 21709, "message": "Low available balance", "clientOrderId": "" }
             //     ]
             //
-            data = await this.privatePostOrdersBatch (ordersRequests);
+            return await this.privatePostOrdersBatch (ordersRequests);
         }
-        // the responses are positional, aligned with the submitted orders
-        const results = [];
-        const dataLength = data.length;
-        for (let i = 0; i < dataLength; i++) {
-            const entry: Dict = this.safeDict (data, i, {});
-            const entryMarket = ordersMarkets[i];
-            results.push (this.parseOrder (entry, entryMarket));
-        }
-        return results;
     }
 
     orderRequest (symbol: string, type: OrderType, side: OrderSide, amount: Num, request: Dict, price: Num = undefined, params: Dict = {}): [Dict, Dict] {
@@ -2346,23 +2346,19 @@ export default class poloniex extends Exchange {
         };
         const triggerPrice = this.safeNumber2 (params, 'stopPrice', 'triggerPrice');
         const [ requestValue, paramsValue ] = this.orderRequest (symbol, type, side, amount, request, price, params);
-        let response: Dict = {};
-        if (triggerPrice !== undefined) {
-            response = await this.privatePutSmartordersId (this.extend (requestValue, paramsValue));
-        } else {
-            response = await this.privatePutOrdersId (this.extend (requestValue, paramsValue));
-        }
+        const query: Dict = this.extend (requestValue, paramsValue);
+        const response: Dict = (triggerPrice !== undefined) ? await this.privatePutSmartordersId (query) : await this.privatePutOrdersId (query);
         //
         //     {
         //         "id" : "78923648051920896",
         //         "clientOrderId" : ""
         //     }
         //
-        response = this.extend (response, {
+        const order = this.extend (response, {
             'side': side,
             'type': type,
         });
-        return this.parseOrder (this.extend ({}, response), market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
     override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
@@ -2405,12 +2401,8 @@ export default class poloniex extends Exchange {
         request['id'] = idValue;
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'trigger', 'stop' ]);
-        let response: Dict = {};
-        if (isTrigger === true) {
-            response = await this.privateDeleteSmartordersId (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (isTrigger === true) ? await this.privateDeleteSmartordersId (query) : await this.privateDeleteOrdersId (query);
         //
         //   {
         //       "orderId":"210832697138888704",
@@ -2511,7 +2503,6 @@ export default class poloniex extends Exchange {
                 market['id'],
             ];
         }
-        let response: List = [];
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
         if (marketType === 'swap' || marketType === 'future') {
             const raw = await this.swapPrivateDeleteV3TradeAllOrders (this.extend (request, paramsMarketType));
@@ -2529,16 +2520,13 @@ export default class poloniex extends Exchange {
             //        ]
             //    }
             //
-            response = this.safeList (raw, 'data', []);
-            return this.parseOrders (response, market);
+            const orders = this.safeList (raw, 'data', []);
+            return this.parseOrders (orders, market);
         }
         const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trigger', 'stop' ]);
-        if (isTrigger === true) {
-            response = await this.privateDeleteSmartorders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateDeleteOrders (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: List = (isTrigger === true) ? await this.privateDeleteSmartorders (query) : await this.privateDeleteOrders (query);
         //
         //     [
         //         {
@@ -2588,13 +2576,8 @@ export default class poloniex extends Exchange {
         }
         const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trigger', 'stop' ]);
-        let response: Dict = {};
-        if (isTrigger === true) {
-            response = await this.privateGetSmartordersId (this.extend (request, paramsOmitted));
-            response = this.safeValue (response, 0);
-        } else {
-            response = await this.privateGetOrdersId (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (isTrigger === true) ? this.safeDict (await this.privateGetSmartordersId (query), 0, {}) : this.extend ({}, await this.privateGetOrdersId (query));
         //
         //     {
         //         "id": "21934611974062080",
@@ -2616,7 +2599,7 @@ export default class poloniex extends Exchange {
         //         "updateTime": 1646196019020
         //     }
         //
-        const order = this.parseOrder (this.extend ({}, response));
+        const order = this.parseOrder (response);
         order['id'] = idValue;
         return order;
     }
@@ -3501,6 +3484,10 @@ export default class poloniex extends Exchange {
     override async fetchDepositWithdrawFees (codes: Strings = undefined, params: Dict = {}): Promise<DepositWithdrawFees> {
         await this.loadMarkets ();
         const response = await this.publicGetCurrencies (this.extend (params, { 'includeMultiChainCurrencies': true }));
+        return this.parseCurrencyFeeEntries (response, codes);
+    }
+
+    parseCurrencyFeeEntries (response: Dict | List, codes: Strings): DepositWithdrawFees {
         //
         //     [
         //         {
@@ -3525,12 +3512,11 @@ export default class poloniex extends Exchange {
         //     ]
         //
         const data: Dict = {};
-        let entries: List = [];
-        if (Array.isArray (response)) {
-            entries = response;
+        if (!Array.isArray (response)) {
+            return this.parseDepositWithdrawFees (data, codes);
         }
-        for (let i = 0; i < entries.length; i++) {
-            const entry: Dict = this.safeDict (entries, i, {});
+        for (let i = 0; i < response.length; i++) {
+            const entry: Dict = this.safeDict (response, i, {});
             const currencies = Object.keys (entry);
             const currencyId = this.safeString (currencies, 0);
             data[currencyId as string] = this.safeValue (entry, currencyId);

@@ -1495,15 +1495,12 @@ export default class polymarket extends Exchange {
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderIds', 'clientOrderId' ]);
         let signable: NullableList = undefined;
         let bodyOp: NullableDict = undefined;
-        let response: List;
         if (clientOrderIds !== undefined) {
             signable = [ 'cancelOrdersCOID', clientOrderIds ];
             bodyOp = {
                 'type': 'cancelOrdersCOID',
                 'args': clientOrderIds,
             };
-            const signed = await this.signPerpsOp (signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrdersCoid (signed);
         } else {
             const numericIds = [];
             for (let i = 0; i < ids.length; i++) {
@@ -1514,9 +1511,9 @@ export default class polymarket extends Exchange {
                 'type': 'cancelOrders',
                 'args': numericIds,
             };
-            const signed = await this.signPerpsOp (signable, bodyOp, paramsOmitted);
-            response = await this.tradeDeleteTradeOrders (signed);
         }
+        const signed = await this.signPerpsOp (signable, bodyOp, paramsOmitted);
+        const response: List = (clientOrderIds !== undefined) ? await this.tradeDeleteTradeOrdersCoid (signed) : await this.tradeDeleteTradeOrders (signed);
         //
         //     [
         //         { "status": "ok", "oid": 1234567890, "ts": 1788546565789 }

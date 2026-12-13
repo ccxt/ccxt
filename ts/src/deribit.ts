@@ -1131,12 +1131,7 @@ export default class deribit extends Exchange {
         if (code !== undefined) {
             request['currency'] = this.currencyId (code);
         }
-        let response = undefined;
-        if (code === undefined) {
-            response = await this.privateGetGetAccountSummaries (paramsOmitted);
-        } else {
-            response = await this.privateGetGetAccountSummary (this.extend (request, paramsOmitted));
-        }
+        const response: Dict = (code === undefined) ? await this.privateGetGetAccountSummaries (paramsOmitted) : await this.privateGetGetAccountSummary (this.extend (request, paramsOmitted));
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1694,12 +1689,8 @@ export default class deribit extends Exchange {
         if (until !== undefined) {
             request['end_timestamp'] = until;
         }
-        let response = undefined;
-        if ((since === undefined) && !('end_timestamp' in request)) {
-            response = await this.publicGetGetLastTradesByInstrument (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.publicGetGetLastTradesByInstrumentAndTime (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = ((since === undefined) && !('end_timestamp' in request)) ? await this.publicGetGetLastTradesByInstrument (query) : await this.publicGetGetLastTradesByInstrumentAndTime (query);
         //
         //      {
         //          "jsonrpc":"2.0",
@@ -2211,12 +2202,8 @@ export default class deribit extends Exchange {
             }
         }
         const paramsOmitted: Dict = this.omit (params, [ 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'reduceOnly', 'trailingAmount' ]);
-        let response = undefined;
-        if (this.capitalize (side) === 'Buy') {
-            response = await this.privateGetBuy (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateGetSell (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (this.capitalize (side) === 'Buy') ? await this.privateGetBuy (query) : await this.privateGetSell (query);
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -2360,14 +2347,12 @@ export default class deribit extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {};
-        let response = undefined;
-        if (symbol === undefined) {
-            response = await this.privateGetCancelAll (this.extend (request, params));
-        } else {
+        if (symbol !== undefined) {
             const market = this.market (symbol);
             request['instrument_name'] = market['id'];
-            response = await this.privateGetCancelAllByInstrument (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (symbol === undefined) ? await this.privateGetCancelAll (query) : await this.privateGetCancelAllByInstrument (query);
         //
         //    {
         //        jsonrpc: '2.0',
@@ -2403,17 +2388,16 @@ export default class deribit extends Exchange {
         }
         const request: Dict = {};
         let market: Market = undefined;
-        let response = undefined;
         if (symbol === undefined) {
             const code = this.codeFromOptions ('fetchOpenOrders', params);
             const currency = this.currency (code);
             request['currency'] = currency['id'];
-            response = await this.privateGetGetOpenOrdersByCurrency (this.extend (request, params));
         } else {
             market = this.market (symbol);
             request['instrument_name'] = market['id'];
-            response = await this.privateGetGetOpenOrdersByInstrument (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (symbol === undefined) ? await this.privateGetGetOpenOrdersByCurrency (query) : await this.privateGetGetOpenOrdersByInstrument (query);
         const result = this.safeList (response, 'result', []) as List;
         return this.parseOrders (result, market, since, limit);
     }
@@ -2436,7 +2420,6 @@ export default class deribit extends Exchange {
         }
         const request: Dict = {};
         let market: Market = undefined;
-        let response = undefined;
         if (limit !== undefined) {
             request['count'] = limit;
         } else {
@@ -2446,12 +2429,12 @@ export default class deribit extends Exchange {
             const code = this.codeFromOptions ('fetchClosedOrders', params);
             const currency = this.currency (code);
             request['currency'] = currency['id'];
-            response = await this.privateGetGetOrderHistoryByCurrency (this.extend (request, params));
         } else {
             market = this.market (symbol);
             request['instrument_name'] = market['id'];
-            response = await this.privateGetGetOrderHistoryByInstrument (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (symbol === undefined) ? await this.privateGetGetOrderHistoryByCurrency (query) : await this.privateGetGetOrderHistoryByInstrument (query);
         const result = this.safeList (response, 'result', []) as List;
         return this.parseOrders (result, market, since, limit);
     }
@@ -2538,27 +2521,18 @@ export default class deribit extends Exchange {
         if (limit !== undefined) {
             request['count'] = limit; // default 10
         }
-        let response = undefined;
         if (symbol === undefined) {
             const code = this.codeFromOptions ('fetchMyTrades', params);
             const currency = this.currency (code);
             request['currency'] = currency['id'];
-            if (since === undefined) {
-                response = await this.privateGetGetUserTradesByCurrency (this.extend (request, params));
-            } else {
-                request['start_timestamp'] = since;
-                response = await this.privateGetGetUserTradesByCurrencyAndTime (this.extend (request, params));
-            }
         } else {
             market = this.market (symbol);
             request['instrument_name'] = market['id'];
-            if (since === undefined) {
-                response = await this.privateGetGetUserTradesByInstrument (this.extend (request, params));
-            } else {
-                request['start_timestamp'] = since;
-                response = await this.privateGetGetUserTradesByInstrumentAndTime (this.extend (request, params));
-            }
         }
+        if (since !== undefined) {
+            request['start_timestamp'] = since;
+        }
+        const response: Dict = await this.fetchUserTradesByMarket (symbol, since, this.extend (request, params));
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -2595,6 +2569,19 @@ export default class deribit extends Exchange {
         const result: Dict = this.safeDict (response, 'result', {});
         const trades = this.safeList (result, 'trades', []) as List;
         return this.parseTrades (trades, market, since, limit);
+    }
+
+    async fetchUserTradesByMarket (symbol: Str, since: Int, request: Dict): Promise<Dict> {
+        if (symbol === undefined) {
+            if (since === undefined) {
+                return await this.privateGetGetUserTradesByCurrency (request);
+            }
+            return await this.privateGetGetUserTradesByCurrencyAndTime (request);
+        }
+        if (since === undefined) {
+            return await this.privateGetGetUserTradesByInstrument (request);
+        }
+        return await this.privateGetGetUserTradesByInstrumentAndTime (request);
     }
 
     /**
@@ -3111,12 +3098,8 @@ export default class deribit extends Exchange {
             const transferOptions: Dict = this.safeDict (this.options, 'transfer', {});
             method = this.safeString (transferOptions, 'method', 'privateGetSubmitTransferToSubaccount');
         }
-        let response = undefined;
-        if (method === 'privateGetSubmitTransferToUser') {
-            response = await this.privateGetSubmitTransferToUser (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateGetSubmitTransferToSubaccount (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (method === 'privateGetSubmitTransferToUser') ? await this.privateGetSubmitTransferToUser (query) : await this.privateGetSubmitTransferToSubaccount (query);
         //
         //     {
         //         "jsonrpc": "2.0",

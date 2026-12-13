@@ -1103,12 +1103,7 @@ export default class aster extends Exchange {
      */
     override async fetchTime (params: Dict = {}): Promise<Int> {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
-        let response: Dict;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3Time (paramsMarketType);
-        } else {
-            response = await this.sapiPublicGetV3Time (paramsMarketType);
-        }
+        const response: Dict = (marketType === 'swap') ? await this.fapiPublicGetV3Time (paramsMarketType) : await this.sapiPublicGetV3Time (paramsMarketType);
         //
         // both SPOT & PERP has same format
         //
@@ -1180,23 +1175,19 @@ export default class aster extends Exchange {
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         requestUntil['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
         const price = this.safeString (paramsUntil, 'price');
-        const isMark = (price === 'mark');
-        const isIndex = (price === 'index');
+        const symbolKey = (price === 'index') ? 'pair' : 'symbol';
+        requestUntil[symbolKey] = this.safeString (market, 'id', '');
         const paramsOmitted: Dict = this.omit (paramsUntil, 'price');
-        let response: Dict | List;
-        if (isMark) {
-            requestUntil['symbol'] = this.safeString (market, 'id', '');
-            response = await this.fapiPublicGetV3MarkPriceKlines (this.extend (requestUntil, paramsOmitted));
-        } else if (isIndex) {
-            requestUntil['pair'] = this.safeString (market, 'id', '');
-            response = await this.fapiPublicGetV3IndexPriceKlines (this.extend (requestUntil, paramsOmitted));
+        const response: List = await this.fetchKlinesByPrice (market, price, this.extend (requestUntil, paramsOmitted));
+        return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limit);
+    }
+
+    async fetchKlinesByPrice (market: Market, price: Str, request: Dict): Promise<List> {
+        if (price === 'mark') {
+            return await this.fapiPublicGetV3MarkPriceKlines (request);
+        } else if (price === 'index') {
+            return await this.fapiPublicGetV3IndexPriceKlines (request);
         } else {
-            requestUntil['symbol'] = this.safeString (market, 'id', '');
-            if (this.safeBool (market, 'linear', false)) {
-                response = await this.fapiPublicGetV3Klines (this.extend (requestUntil, paramsOmitted));
-            } else {
-                response = await this.sapiPublicGetV3Klines (this.extend (requestUntil, paramsOmitted));
-            }
             //
             // both SPOT & PERP has same format
             //
@@ -1217,8 +1208,11 @@ export default class aster extends Exchange {
             //     ]
             //  ]
             //
+            if (this.safeBool (market, 'linear', false)) {
+                return await this.fapiPublicGetV3Klines (request);
+            }
+            return await this.sapiPublicGetV3Klines (request);
         }
-        return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limit);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -1345,7 +1339,6 @@ export default class aster extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 1000);
         }
-        let response: List;
         const sinceDefined = since !== undefined;
         const untilDefined = ('until' in params);
         if (sinceDefined) {
@@ -1355,13 +1348,11 @@ export default class aster extends Exchange {
         if (untilDefined) {
             [ request, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         }
+        const query: Dict = this.extend (request, paramsUntil);
+        const swap = this.safeBool (market, 'swap', false);
         // use historical endpoint for targeted requests
         if (sinceDefined) {
-            if (this.safeBool (market, 'swap', false)) {
-                response = await this.fapiPublicGetV3AggTrades (this.extend (request, paramsUntil));
-            } else {
-                response = await this.sapiPublicGetV3AggTrades (this.extend (request, paramsUntil));
-            }
+            const trades: List = (swap) ? await this.fapiPublicGetV3AggTrades (query) : await this.sapiPublicGetV3AggTrades (query);
             //
             // both FAPI and SAPI have same response format
             //
@@ -1377,12 +1368,9 @@ export default class aster extends Exchange {
             //     }
             // ]
             //
+            return this.parseTrades (trades, market, since, limit);
         } else {
-            if (this.safeBool (market, 'swap', false)) {
-                response = await this.fapiPublicGetV3Trades (this.extend (request, paramsUntil));
-            } else {
-                response = await this.sapiPublicGetV3Trades (this.extend (request, paramsUntil));
-            }
+            const trades: List = (swap) ? await this.fapiPublicGetV3Trades (query) : await this.sapiPublicGetV3Trades (query);
             //
             // SAPI & FAPI have only one field difference
             //
@@ -1397,8 +1385,8 @@ export default class aster extends Exchange {
             //            "isBuyerMaker": false
             //        }, ...
             //
+            return this.parseTrades (trades, market, since, limit);
         }
-        return this.parseTrades (response, market, since, limit);
     }
 
     /**
@@ -1430,12 +1418,8 @@ export default class aster extends Exchange {
             request['limit'] = Math.min (limit, 1000);
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsMarketType);
-        let response: List;
-        if (marketType === 'swap') {
-            response = await this.fapiPrivateGetV3UserTrades (this.extend (requestUntil, paramsUntil));
-        } else {
-            response = await this.sapiPrivateGetV3UserTrades (this.extend (requestUntil, paramsUntil));
-        }
+        const query: Dict = this.extend (requestUntil, paramsUntil);
+        const response: List = (marketType === 'swap') ? await this.fapiPrivateGetV3UserTrades (query) : await this.sapiPrivateGetV3UserTrades (query);
         //
         // SPOT & PERP have similar format
         //
@@ -1481,15 +1465,11 @@ export default class aster extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
         if (limit !== undefined) {
             request['limit'] = this.findNearestCeiling ([ 5, 10, 20, 50, 100, 500, 1000 ], limit);
         }
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPublicGetV3Depth (this.extend (request, params));
-        } else {
-            response = await this.sapiPublicGetV3Depth (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (this.safeBool (market, 'swap', false)) ? await this.fapiPublicGetV3Depth (query) : await this.sapiPublicGetV3Depth (query);
         //
         // both SPOT & PERP has same format
         //
@@ -1619,12 +1599,8 @@ export default class aster extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPublicGetV3Ticker24hr (this.extend (request, params));
-        } else {
-            response = await this.sapiPublicGetV3Ticker24hr (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (this.safeBool (market, 'swap', false)) ? await this.fapiPublicGetV3Ticker24hr (query) : await this.sapiPublicGetV3Ticker24hr (query);
         //
         // both SPOT & PERP has same format
         //
@@ -1675,12 +1651,6 @@ export default class aster extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
         const market = this.getMarketFromSymbols (symbolsNormalized);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
-        let response: NullableDict = undefined;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3Ticker24hr (paramsMarketType);
-        } else if (marketType === 'spot') {
-            response = await this.sapiPublicGetV3Ticker24hr (paramsMarketType);
-        }
         //
         //     [
         //         {
@@ -1709,7 +1679,12 @@ export default class aster extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTickers (response, symbolsNormalized);
+        if (marketType === 'swap') {
+            return this.parseTickers (await this.fapiPublicGetV3Ticker24hr (paramsMarketType), symbolsNormalized);
+        } else if (marketType === 'spot') {
+            return this.parseTickers (await this.sapiPublicGetV3Ticker24hr (paramsMarketType), symbolsNormalized);
+        }
+        return this.parseTickers (undefined, symbolsNormalized);
     }
 
     /**
@@ -1730,12 +1705,10 @@ export default class aster extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
         const market = this.getMarketFromSymbols (symbolsNormalized);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLastPrices', market, params);
-        let response: Dict | List | undefined = undefined;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3TickerPrice (paramsMarketType);
-        } else if (marketType === 'spot') {
-            response = await this.sapiPublicGetV3TickerPrice (paramsMarketType);
+        if ((marketType !== 'swap') && (marketType !== 'spot')) {
+            throw new NullResponse (this.id + ' fetchLastPrices() returned empty response');
         }
+        const response: NullableList = (marketType === 'swap') ? await this.fapiPublicGetV3TickerPrice (paramsMarketType) : await this.sapiPublicGetV3TickerPrice (paramsMarketType);
         //
         // both SPOT & SWAP has same format
         //
@@ -1802,12 +1775,10 @@ export default class aster extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
         const market = this.getMarketFromSymbols (symbolsNormalized);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBidsAsks', market, params);
-        let response: NullableDict = undefined;
-        if (marketType === 'swap') {
-            response = await this.fapiPublicGetV3TickerBookTicker (paramsMarketType);
-        } else if (marketType === 'spot') {
-            response = await this.sapiPublicGetV3TickerBookTicker (paramsMarketType);
+        if ((marketType !== 'swap') && (marketType !== 'spot')) {
+            return this.parseTickers (undefined, symbolsNormalized);
         }
+        const response: List = (marketType === 'swap') ? await this.fapiPublicGetV3TickerBookTicker (paramsMarketType) : await this.sapiPublicGetV3TickerBookTicker (paramsMarketType);
         //
         // SPOT & PERP have only one field difference
         //
@@ -2053,10 +2024,8 @@ export default class aster extends Exchange {
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarketsAndSignIn ();
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
-        let response: NullableDict = undefined;
-        let data: List = [];
         if (marketType === 'swap') {
-            data = await this.fapiPrivateGetV3Balance (paramsMarketType);
+            const balances: List = await this.fapiPrivateGetV3Balance (paramsMarketType);
             //
             //    [
             //        {
@@ -2071,9 +2040,10 @@ export default class aster extends Exchange {
             //            "updateTime": "0"
             //        }, ...
             //
+            return this.parseBalanceList (balances);
         } else if (marketType === 'spot') {
-            response = await this.sapiPrivateGetV3Account (paramsMarketType);
-            data = this.safeList (response, 'balances', []);
+            const account: Dict = await this.sapiPrivateGetV3Account (paramsMarketType);
+            const balances: List = this.safeList (account, 'balances', []);
             //
             //     [
             //         {
@@ -2083,8 +2053,9 @@ export default class aster extends Exchange {
             //         }
             //     ]
             //
+            return this.parseBalanceList (balances);
         }
-        return this.parseBalanceList (data);
+        return this.parseBalanceList ([]);
     }
 
     parseBalanceList (response: Dict[]): Balances {
@@ -2216,12 +2187,8 @@ export default class aster extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivateGetV3CommissionRate (this.extend (request, params));
-        } else {
-            response = await this.sapiPrivateGetV3CommissionRate (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (this.safeBool (market, 'swap', false)) ? await this.fapiPrivateGetV3CommissionRate (query) : await this.sapiPrivateGetV3CommissionRate (query);
         //
         // both SPOT & SWAP has same format
         //
@@ -2380,12 +2347,8 @@ export default class aster extends Exchange {
         } else {
             request['orderId'] = id;
         }
-        let response: Dict;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivateGetV3Order (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.sapiPrivateGetV3Order (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (this.safeBool (market, 'swap', false)) ? await this.fapiPrivateGetV3Order (query) : await this.sapiPrivateGetV3Order (query);
         //
         // SPOT & SWAP has similar formats
         //
@@ -2445,12 +2408,8 @@ export default class aster extends Exchange {
         } else {
             request['orderId'] = id;
         }
-        let response: Dict;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.sapiPrivateGetV3OpenOrder (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.fapiPrivateGetV3OpenOrder (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (this.safeBool (market, 'spot', false)) ? await this.sapiPrivateGetV3OpenOrder (query) : await this.fapiPrivateGetV3OpenOrder (query);
         //
         // SPOT & SWAP has similar formats
         //
@@ -2512,12 +2471,8 @@ export default class aster extends Exchange {
             request['startTime'] = since;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
-        let response: List;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivateGetV3AllOrders (this.extend (requestUntil, paramsUntil));
-        } else {
-            response = await this.sapiPrivateGetV3AllOrders (this.extend (requestUntil, paramsUntil));
-        }
+        const query: Dict = this.extend (requestUntil, paramsUntil);
+        const response: List = (this.safeBool (market, 'swap', false)) ? await this.fapiPrivateGetV3AllOrders (query) : await this.sapiPrivateGetV3AllOrders (query);
         //
         // SPOT & SWAP has similar responses
         //
@@ -2583,12 +2538,11 @@ export default class aster extends Exchange {
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOpenOrders', market, paramsMarketType);
-        let response: NullableList = undefined;
         if (this.isLinear (marketType, subType)) {
-            response = await this.fapiPrivateGetV3OpenOrders (this.extend (request, paramsSubType));
-        } else if (marketType === 'spot') {
-            response = await this.sapiPrivateGetV3OpenOrders (this.extend (request, paramsSubType));
+            const orders: List = await this.fapiPrivateGetV3OpenOrders (this.extend (request, paramsSubType));
+            return this.parseOrders (orders, market, since, limit);
         }
+        const response: NullableList = (marketType === 'spot') ? await this.sapiPrivateGetV3OpenOrders (this.extend (request, paramsSubType)) : undefined;
         //
         // SPOT & SWAP has similar responses
         //
@@ -2649,12 +2603,7 @@ export default class aster extends Exchange {
         await this.loadMarketsAndSignIn ();
         const market = this.market (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
-        let response: Dict;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivatePostV3Order (request);
-        } else {
-            response = await this.sapiPrivatePostV3Order (request);
-        }
+        const response: Dict = (this.safeBool (market, 'swap', false)) ? await this.fapiPrivatePostV3Order (request) : await this.sapiPrivatePostV3Order (request);
         //
         // SPOT & SWAP has similar responses
         //
@@ -2946,12 +2895,11 @@ export default class aster extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
         if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivateDeleteV3AllOpenOrders (this.extend (request, params));
-        } else {
-            response = await this.sapiPrivateDeleteV3AllOpenOrders (this.extend (request, params));
+            const result: Dict = await this.fapiPrivateDeleteV3AllOpenOrders (this.extend (request, params));
+            return [ this.safeOrder ({ 'info': result }) ];
         }
+        const response: List = await this.sapiPrivateDeleteV3AllOpenOrders (this.extend (request, params));
         //
         // SPOT & SWAP has same response
         //
@@ -2960,11 +2908,7 @@ export default class aster extends Exchange {
         //         "msg": "The operation of cancel all open order is done."
         //     }
         //
-        return [
-            this.safeOrder ({
-                'info': response,
-            }),
-        ];
+        return [ this.safeOrder ({ 'info': response }) ];
     }
 
     /**
@@ -2994,12 +2938,8 @@ export default class aster extends Exchange {
             request['orderId'] = id;
         }
         const paramsOmitted: Dict = this.omit (params, [ 'origClientOrderId', 'clientOrderId' ]);
-        let response: Dict;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivateDeleteV3Order (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.sapiPrivateDeleteV3Order (this.extend (request, paramsOmitted));
-        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (this.safeBool (market, 'swap', false)) ? await this.fapiPrivateDeleteV3Order (query) : await this.sapiPrivateDeleteV3Order (query);
         return this.parseOrder (response, market);
     }
 
@@ -3038,9 +2978,8 @@ export default class aster extends Exchange {
             }
             request['orderIdList'] = orderIdList;
         }
-        let response: List;
         if (this.safeBool (market, 'swap', false)) {
-            response = await this.fapiPrivateDeleteV3BatchOrders (this.extend (request, params));
+            const orders: List = await this.fapiPrivateDeleteV3BatchOrders (this.extend (request, params));
             //
             //    [
             //        {
@@ -3073,13 +3012,14 @@ export default class aster extends Exchange {
             //        }
             //    ]
             //
+            return this.parseOrders (orders, market);
         } else {
-            response = await this.sapiPrivateDeleteV3AllOpenOrders (this.extend (request, params));
+            const orders: List = await this.sapiPrivateDeleteV3AllOpenOrders (this.extend (request, params));
             //
             //  {"code": 200,"msg": "The operation of cancel all open order is done."}
             //
+            return this.parseOrders (orders, market);
         }
-        return this.parseOrders (response, market);
     }
 
     /**
