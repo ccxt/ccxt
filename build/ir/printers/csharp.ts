@@ -3398,6 +3398,12 @@ export class CSharpPrinter implements IRPrinter {
         }
         if (init.kind === 'methodCall' && init.receiver.kind === 'thisRef' && init.method === 'safeValue') {
             const source = init.args[0];
+            // Some venues cache a reusable authentication Future in subscriptions.
+            // Other subscription entries are plain records or boolean sentinels.
+            if (source?.kind === 'propGet' && source.prop === 'subscriptions' && this.inferExprCsType(source.target) === 'WebSocketClient') {
+                const flow = this.localFlow(name);
+                if (flow?.writes.length && flow.writes.every(v => this.wsExprType(v) === 'ccxt.BaseExchange.Future')) return 'ccxt.BaseExchange.Future';
+            }
             // The negotiation URL table holds spawn() futures, not Task<string>.
             if (name === 'future' && source?.kind === 'varRef' && source.name === 'urls') return 'ccxt.BaseExchange.Future';
             if (name === 'liquidations' && source?.kind === 'varRef' && source.name === 'caches') return THIS_FIELD_CS_TYPES.liquidations;
@@ -3814,6 +3820,8 @@ export class CSharpPrinter implements IRPrinter {
         const list = 'IList<object>';
         for (const { ref, parent: p } of flow.reads) {
             if (p.kind === 'typeCheck' && p.check !== 'isNull') return undefined;
+            // A safe reader tolerates boolean acknowledgements as well as payloads.
+            if (p.kind === 'compare' && (p.left.kind === 'boolLit' || p.right.kind === 'boolLit')) return undefined;
             if (p.kind === 'dynamicCall' && p.callee === ref) hints.add('Delegate');
             if (p.kind === 'cast' && p.expr === ref) {
                 const t = this.irType(p.targetType, { nullableValue: true, asParam: true });
