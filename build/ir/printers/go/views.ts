@@ -122,13 +122,49 @@ function aliasUses(body: IRStmt[], start: number, decl: Decl, accept: (ref: IREx
     return body.slice(start + 1).every(stmt => check(stmt));
 }
 
+function everyNode(value: unknown, accept: (node: IRExpr | IRStmt) => boolean): boolean {
+    if (!value || typeof value !== 'object') return true;
+    if (Array.isArray(value)) return value.every(child => everyNode(child, accept));
+    if ('kind' in value && !accept(value as IRExpr | IRStmt)) return false;
+    return Object.entries(value).every(([key, child]) => key === 'type' || key === 'varType' || key === 'comments'
+        || key === 'span' || key === 'calleeSig' || everyNode(child, accept));
+}
+
 export class GoViews {
+    private readonly closureFree = new WeakMap<IRMethod, boolean>();
     readonly folded = new WeakSet<IRStmt>();
+    readonly boundedReads = new WeakSet<IRExpr>();
     readonly cacheTargets = new WeakMap<IRExpr, IRExpr>();
     readonly urlReads = new WeakMap<IRExpr, string[]>();
     readonly urlStrings = new WeakSet<IRExpr>();
     readonly entryReads = new WeakMap<IRExpr, IRExpr>();
     readonly entries = new WeakMap<IRExpr, string>();
+
+    // The guard covers the same index and slice header only while both bindings stay unchanged.
+    planLoop(loop: Extract<IRStmt, { kind: 'forRange' }>, method: IRMethod): void {
+        const { start, end, step, varName } = loop;
+        if (loop.direction !== 'up' || loop.inclusive || start.kind !== 'intLit' || start.value !== 0
+            || step.kind !== 'intLit' || step.value !== 1 || end.kind !== 'arrLen' || end.target.kind !== 'varRef') return;
+        const source = end.target.name;
+        const matches = (name?: string) => name === source || name === varName;
+        const reads: Call[] = [];
+        const stable = everyNode(loop.body, n => {
+            if (n.kind === 'lambda' || (n.kind === 'varDecl' && matches(n.name)) || ('varName' in n && matches(n.varName))
+                || ('catchVar' in n && matches(n.catchVar)) || ('targets' in n && n.targets.some(t => matches(t?.name)))) return false;
+            let write = n.kind === 'update' ? n.operand : n.kind === 'assign' || n.kind === 'compoundAssign'
+                || n.kind === 'arrPush' || n.kind === 'arrPop' || n.kind === 'arrShift' ? n.target : undefined;
+            while (write?.kind === 'cast' || write?.kind === 'paren') write = write.expr;
+            if (write?.kind === 'varRef' && matches(write.name)) return false;
+            if (n.kind === 'methodCall' && n.receiver.kind === 'thisRef' && (n.method === 'safeDict' || n.method === 'safeList')
+                && n.args[0]?.kind === 'varRef' && n.args[0].name === source
+                && n.args[1]?.kind === 'varRef' && n.args[1].name === varName) reads.push(n);
+            return true;
+        });
+        if (!stable || !reads.length) return;
+        // A callback defined outside the loop can still rebind a captured slice.
+        if (!this.closureFree.has(method)) this.closureFree.set(method, everyNode(method.body, n => n.kind !== 'lambda'));
+        if (this.closureFree.get(method)) for (const read of reads) this.boundedReads.add(read);
+    }
 
     // A successful Load proves both that the table is populated and that
     // the key exists. Reuse its row only at the first unconditional read,

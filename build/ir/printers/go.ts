@@ -311,6 +311,7 @@ const GO_METHOD_RETURN_OVERRIDES: Record<string, string> = {
     parseMarginModification: 'map[string]any',
     parseMarketLeverageTiers: '[]any',
     parseOpenInterest: 'OpenInterest',
+    parseLongShortRatio: 'LongShortRatio',
     parseConversion: 'Conversion',
     parseADLRank: 'map[string]any',
     fetchCurrencies: 'map[string]any',
@@ -750,9 +751,14 @@ const WRAPPER_EXCLUDE_METHODS = new Set<string>([
     'unWatch',
     'unWatchChannel',
     'unWatchMultiple',
+    'unWatchPrivate',
     'watch',
     'watchMany',
     'watchMultiple',
+    'watchPublic',
+    'watchPrivate',
+    'watchMultiTickerHelper',
+    'watchMultipleSubscription',
 ]);
 
 // Wrapper return type conversion when AsyncResult[T] differs from sync wrapper return type
@@ -966,7 +972,7 @@ class GoEmitCtx {
     readonly imports = new GoImportTracker();
     readonly ownMethods = new Map<string, IRMethod>();
     readonly ownSigs = new Map<string, GoMethodSig>();
-    private readonly signatureFacts: GoSignatureFacts;
+    readonly signatureFacts: GoSignatureFacts;
     private readonly inheritedSigs = new WeakMap<IRResolvedSig, GoMethodSig>();
 
     // Per-method mutable state
@@ -1031,8 +1037,8 @@ class GoEmitCtx {
     channelType(name: string, owner = this.className): string | undefined {
         const method = capitalize(name);
         if (method === 'SignIn') return 'any';
-        const receiver = this.isPrediction ? 'Prediction' : owner;
-        const type = channelTypes[`${receiver}.${method}`] ?? channelTypes[method];
+        const tier = this.isPrediction ? channelTypes[`Prediction.${method}`] ?? channelTypes[method] : undefined;
+        const type = tier ?? channelTypes[`${owner}.${method}`] ?? channelTypes[method];
         return type?.endsWith('?') ? type.slice(0, -1) : type;
     }
 
@@ -1114,6 +1120,12 @@ class GoEmitCtx {
     get locals(): GoLocals | undefined {
         if (!this.localMethod) return undefined;
         return this.localAnalysis ??= new GoLocals(this, this.localMethod);
+    }
+
+    planLoop(loop: Extract<IRStmt, { kind: 'forRange' }>): void {
+        const end = loop.end;
+        if (this.localMethod && end.kind === 'arrLen' && end.target.kind === 'varRef'
+            && this.lookupVarType(end.target.name)?.startsWith('[]')) this.views.planLoop(loop, this.localMethod);
     }
 
     isDecodedPayload(name: string): boolean {
@@ -1382,6 +1394,24 @@ class GoEmitCtx {
     }
 
     localInitializer(stmt: Extract<IRStmt, { kind: 'varDecl' }>, expr: IRExpr): GoExprResult {
+        if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.method === 'safeValue' && expr.args.length === 2) {
+            const use = this.locals?.dispatchUse(stmt);
+            const targets = use && this.dispatch?.calls.get(use);
+            if (use && targets?.size) {
+                const types = new Set([...targets].map(name => this.ownSigs.get(name)?.params[2]?.goType));
+                if (types.size === 1 && types.has('map[string]any') && expr.args[0].kind === 'propGet' && expr.args[0].prop === 'subscriptions') {
+                    return emitExpr(this, { ...expr, method: 'safeDict' });
+                }
+                if (types.size === 1 && types.has('[]any')) {
+                    const init = emitExpr(this, expr);
+                    if (init.goType !== 'any') return init;
+                    const ok = this.nextTmp('ok');
+                    this.hoist(`${safeGoName(stmt.name)}, ${ok} := ${init.code}.([]any)`);
+                    this.localDispatchChecks.set(use, ok);
+                    return { code: safeGoName(stmt.name), goType: '[]any', boundRead: true };
+                }
+            }
+        }
         if (stmt.isConst && !stmt.isMutated && (expr.kind === 'dictGet' || expr.kind === 'propGet')) {
             const table = exceptionTableView(expr);
             if (table && this.locals?.exceptionTable(stmt)) return table;
@@ -1448,10 +1478,9 @@ class GoEmitCtx {
         if (expr.kind === 'arrGet' && expr.target.kind === 'varRef' && this.lookupVarType(expr.target.name) === 'map[string]any') {
             return emitDictGet(this, { kind: 'dictGet', target: expr.target, key: expr.index, type: expr.type });
         }
-        // A runtime shape test can observe the original value through several
-        // nested fallback aliases. Do not project either arm to the TS view.
+        // A runtime shape test can observe the original frame through nested fallback aliases.
         if (expr.kind === 'ternary' && this.locals?.checksShape(stmt)) {
-            return emitTernary(this, expr, !stmt.isMutated && this.lookupVarType(stmt.name) === undefined ? safeGoName(stmt.name) : undefined);
+            return emitTernary(this, this.locals.frameChoice(stmt, expr), !stmt.isMutated && this.lookupVarType(stmt.name) === undefined ? safeGoName(stmt.name) : undefined);
         }
         if (expr.kind === 'ternary' && stmt.isConst && this.lookupVarType(stmt.name) === undefined
             && isGoNumericType(derefScalarGoType(this.irTypeToGo(stmt.varType))) && this.locals?.precisionInput(expr)) {
@@ -1464,6 +1493,10 @@ class GoEmitCtx {
             && (stmt.varType.inner.kind === 'int' || stmt.varType.inner.kind === 'float')
             && (expr.type.kind === 'int' || expr.type.kind === 'float')) {
             return emitTernary(this, { ...expr, type: stmt.varType });
+        }
+        if (expr.kind === 'ternary' && this.locals?.integerTextChoice(stmt)) {
+            const text = (arm: IRExpr): IRExpr => arm.kind === 'intLit' ? { kind: 'strLit', value: String(arm.value), type: { kind: 'string' } } : arm;
+            return emitTernary(this, { ...expr, type: { kind: 'string' }, thenExpr: text(expr.thenExpr), elseExpr: text(expr.elseExpr) });
         }
         if (expr.kind === 'ternary' && this.irTypeToGo(expr.type, { structAsMap: true }) === 'any') {
             // Put the expected shape on the temporary as well as the final
@@ -1498,14 +1531,21 @@ class GoEmitCtx {
             && expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && expr.method === 'safeList') {
             return { code: coerceGoExpr(this, init.code, init.goType, '[]string'), goType: '[]string' };
         }
-        if (init.goType === 'any' && expr.kind === 'awaitExpr' && !this.locals?.checksShape(stmt) && expr.expr.kind === 'methodCall' && expr.expr.isImplicitApi
-            && this.localCallType(expr.expr) === 'string') return { code: init.code, goType: 'string' };
+        if (init.goType === 'any' && expr.kind === 'awaitExpr' && !this.locals?.checksShape(stmt) && expr.expr.kind === 'methodCall') {
+            const call = expr.expr;
+            if (call.isImplicitApi && this.localCallType(call) === 'string') return { code: init.code, goType: 'string' };
+            // These base signing channels carry AsyncResult[string] despite the erased TS result.
+            if (call.receiver.kind === 'thisRef' && !this.ownSigs.has(call.method)
+                && (call.method === 'getZKContractSignatureObj' || call.method === 'getZKTransferSignatureObj')) return { code: init.code, goType: 'string' };
+        }
         if (init.goType === 'any' && expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef'
             && (expr.method === 'safeValue' || expr.method === 'safeValue2' || expr.method === 'safeValueN') && this.locals?.presenceOnly(stmt)) {
             return { code: `${init.code} != nil`, goType: 'bool' };
         }
         return init;
     }
+
+    readonly localDispatchChecks = new WeakMap<IRExpr, string>();
 
     unpackCall(expr: IRExpr): GoExprResult {
         // Parentheses around a call do not change its result arity.
@@ -1774,14 +1814,20 @@ class GoEmitCtx {
 
         // Determine required vs optionalArgs split
         const own = this.ownMethods.get(m.name);
-        const hasWrapper = m.isAsync && !WRAPPER_EXCLUDE_METHODS.has(m.name) && WRAPPER_ALLOWED_PREFIXES.some(prefix => m.name.startsWith(prefix));
+        const hasWrapper = m.isAsync && !WRAPPER_EXCLUDE_METHODS.has(m.name) && !m.name.toLowerCase().includes('uta')
+            && !(this.isWs && /Snapshot|Subscription|Cache/.test(m.name)) && WRAPPER_ALLOWED_PREFIXES.some(prefix => m.name.startsWith(prefix));
         const helper = !hasWrapper && this.signatureFacts.concreteHelper(m.name, m.params, own === m ? own : undefined);
         const firstOptIdx = helper ? -1 : m.params.findIndex((p) => p.isOptional || p.defaultValue !== undefined);
         const requiredCount = firstOptIdx === -1 ? m.params.length : firstOptIdx;
         const hasOptionalArgs = firstOptIdx !== -1;
 
         const params: GoParamPlan[] = m.params.map((p, idx) => {
-            const planned = this.planParamGoType(m, p, idx);
+            let planned = this.planParamGoType(m, p, idx);
+            if (hasWrapper && this.signatureFacts.inputType(p) !== p.type) planned = 'any';
+            if (helper && !this.signatureFacts.nullChecked(p)) {
+                if (planned === '*bool' && (p.defaultValue?.kind === 'boolLit' || (p.isOptional && own !== m))) planned = 'bool';
+                if (planned === '*int64' && p.defaultValue?.kind === 'intLit') planned = 'int64';
+            }
             const wrapperType = own === m && m.isAsync && idx < requiredCount
                 ? this.signatureFacts.wrapperType(own, idx, planned) : undefined;
             // Preserve nullable storage for direct TS calls. A consistently
@@ -1812,12 +1858,22 @@ class GoEmitCtx {
             const valueType = isNullableType(first) ? 'any'
                 : first.kind === 'float' && this.signatureFacts.integerReturn(m.name, m.rawReturnTypeName, 0) ? 'int64' : this.irTypeToGo(first);
             retGoType = this.q(`MapPair[${valueType}]`);
+        } else if (hasWrapper && (!channel || channel === '[]any') && rawRet.kind === 'array' && rawRet.elem.kind === 'dict'
+            && rawRet.elem.value.kind === 'any') {
+            retGoType = '[]map[string]any';
+        } else if (!channel && this.isWs && m.isAsync && own === m && rawRet.kind === 'any'
+            && unsubscribeAck(own, name => this.ownSigs.get(name)?.retGoType ?? this.channelType(name))) {
+            retGoType = 'bool';
         } else if (channel) {
             retGoType = this.q(channel);
         } else if (!m.isAsync && !this.pkgPrefix && m.name === 'getExceptionsByUrl') {
             retGoType = 'map[string]func(...any) error';
         } else if (Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, m.name)) {
             retGoType = this.q(GO_METHOD_RETURN_OVERRIDES[m.name]);
+        } else if (!m.isAsync && rawRet.kind === 'struct' && GO_STRUCT_CONVS[rawRet.name]?.fromMap
+            && ((m.name === `parse${rawRet.name}Row` && m.params[0]?.type.kind === 'array')
+                || (rawRet.name === 'Ticker' && !this.isWs && (m.name === 'parseContractTicker' || m.name === 'parseTickerList')))) {
+            retGoType = this.irTypeToGo(rawRet);
         } else {
             const resultType = (type: IRType, slot?: number) => !m.isAsync && type.kind === 'float'
                 && this.signatureFacts.integerReturn(m.name, m.rawReturnTypeName, slot)
@@ -1844,9 +1900,9 @@ class GoEmitCtx {
         };
     }
 
-    // Keep required interface and public wrapper slots by value. Inside the
-    // goroutine the parameter must retain TS absence tests and reassignments.
+    // Fixed string slots use the same empty-string absence convention as the ABI.
     bodyParamType(param: IRParam | undefined, type: string): string {
+        if (type === 'string' && param?.type.kind === 'string' && !param.isOptional) return type;
         return param && this.signatureFacts.nullChecked(param) && isGoScalarPointer(`*${type}`) ? `*${type}` : type;
     }
 
@@ -1866,7 +1922,9 @@ class GoEmitCtx {
 
         if (idx === 0) {
             if (this.isWs && m.name === 'stream') return 'string';
-            if (m.name === 'parseTradingFees') return 'any';
+            if (m.name === 'parseTradingFees' && isNullableType(p.type)) return 'any';
+            if (m.name === 'parseMarketLeverageTiers') return p.type.kind === 'array' ? '[]any' : 'any';
+            if (p.rawTypeName === 'OrderRequest[]' || (p.type.kind === 'array' && /^(create|edit)OrdersRequest$/.test(m.name))) return '[]map[string]any';
             if (['parseMarginMode', 'parseOption', 'parseBorrowInterest', 'parseGreeks'].includes(m.name)) return 'map[string]any';
             if (['parseTrades', 'parseFundingRateHistory', 'parseDepositWithdrawFee'].includes(m.name)) return 'any';
             if (['parseDepositAddress', 'parseLeverage'].includes(m.name)) return 'map[string]any';
@@ -1875,7 +1933,7 @@ class GoEmitCtx {
             if (['watchTradesForSymbols', 'watchOrderBookForSymbols'].includes(m.name)) return '[]any';
             if (m.name === 'cancelAllOrdersAfter') return 'int64';
             if (m.name === 'ping') return this.q('ClientInterface');
-            if (m.name === 'parseTrade' || m.name === 'parseOHLCV' || m.name === 'parseMarket' || m.name === 'parseCurrency' || m.name === 'parseOpenInterest' || m.name === 'parseConversion' || m.name === 'parseMarketLeverageTiers' || m.name === 'parseWsTrade') {
+            if (m.name === 'parseTrade' || m.name === 'parseOHLCV' || m.name === 'parseMarket' || m.name === 'parseCurrency' || m.name === 'parseOpenInterest' || m.name === 'parseConversion' || m.name === 'parseWsTrade') {
                 return 'any';
             }
             if (m.name === 'parseOrder' || m.name === 'parseTicker' || m.name === 'parsePosition' || m.name === 'parseLedgerEntry' || m.name === 'parseTransfer' || m.name === 'parseTransaction' || m.name === 'parseFundingRate' || m.name === 'parseMarginModification' || m.name === 'parseADLRank') {
@@ -1890,7 +1948,7 @@ class GoEmitCtx {
         }
         // Market/Currency/Order/etc. parameters inside exchange methods are map[string]any in Go
         const baseType = p.type.kind === 'float' && this.signatureFacts.integerParam(m.name, p, idx)
-            ? 'int64' : this.irTypeToGo(p.type, { structAsMap: true });
+            ? 'int64' : this.irTypeToGo(this.signatureFacts.inputType(p), { structAsMap: true });
         // Request builders are shared by REST and Pro. Order identity and
         // direction can be omitted by edits even when declared as strings;
         // the resolved declaration must give both tiers the same ABI.
@@ -1899,7 +1957,7 @@ class GoEmitCtx {
             && (p.name === 'id' ? !m.params.some(arg => arg.name === 'side' && !isNullableType(arg.type))
                 : (p.rawTypeName === 'OrderType' || p.rawTypeName === 'OrderSide') && m.params.some(arg => arg.name === 'amount' && !arg.isOptional));
         if (isGoScalarPointer(`*${baseType}`) && (p.defaultValue?.kind === 'nullLit' || orderInput
-            || ((!m.isAsync || p.isOptional) && this.signatureFacts.nullChecked(p)))) return `*${baseType}`;
+            || ((p.isOptional || (!m.isAsync && (baseType !== 'string' || this.signatureFacts.hasCalls(m.name)))) && this.signatureFacts.nullChecked(p)))) return `*${baseType}`;
         return baseType;
     }
 }
@@ -2167,12 +2225,8 @@ function coerceGoExpr(ctx: GoEmitCtx, code: string, srcType: string, dstType: st
         const elemU = dstU.slice(2);
         for (const conv of Object.values(GO_STRUCT_CONVS)) {
             if (conv.goType === elemU && conv.listFromList) {
-                if (srcU === '[]any') {
-                    return `${p}${conv.listFromList}(${code})`;
-                }
-                const tmp = ctx.nextTmp('l');
-                ctx.hoist(`${tmp}, _ := ${code}.([]any)`);
-                return `${p}${conv.listFromList}(${tmp})`;
+                // Struct list builders accept both caches and decoded rows.
+                return `${p}${conv.listFromList}(${code})`;
             }
         }
     }
@@ -2347,6 +2401,10 @@ function emitBoolCond(ctx: GoEmitCtx, expr: IRExpr, nonNilLocal?: string): strin
 
 function emitTruthiness(ctx: GoEmitCtx, expr: IRExpr): string {
     const r = emitExpr(ctx, expr);
+    // SafeBool returns the boolean default on both a miss and a wrong-kind value.
+    if (r.goType === '*bool' && expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef'
+        && expr.method === 'safeBool' && !expr.isImplicitApi && !ctx.ownSigs.has(expr.method)
+        && expr.args.length === 3 && expr.args[2].kind === 'boolLit') return `*${r.code}`;
     // Required flags in a dictionary can be stored as bool or *bool. A
     // missing field is false, not a dynamic truthiness conversion.
     if (expr.type.kind === 'bool' && r.goType === 'any' && r.indexed) {
@@ -2457,6 +2515,8 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
         }
         const goName = safeGoName(expr.name);
         const scoped = ctx.lookupVarType(expr.name);
+        const projection = ctx.locals?.endpointViews.get(expr);
+        if (projection) return { code: `${goName}.${projection === 'any' ? 'Raw' : 'Value'}`, goType: projection };
         if (scoped !== undefined) {
             return { code: goName, goType: scoped };
         }
@@ -2605,6 +2665,11 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
         return { code: `int64(len(${s}))`, goType: 'int64' };
     }
     case 'arrLen': {
+        if (expr.target.kind === 'dictKeys' && expr.target.target.kind === 'varRef') {
+            const target = expr.target.target;
+            const type = ctx.lookupVarType(target.name);
+            if (type === 'any' || type?.startsWith('map[string]')) return emitExpr(ctx, { ...expr, kind: 'dictLen', target });
+        }
         const a = emitExpr(ctx, expr.target);
         const aU = stripPkgPrefix(a.goType);
         if (aU.startsWith('[]')) {
@@ -3098,7 +3163,9 @@ function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }
         }
         return { code: tmp, goType: '[]any' };
     }
-    const rendered = ctx.withExprDepth(1, () => expr.elements.map((el) => emitExpr(ctx, el.expr)));
+    // Describe matrices are read as JSON rows, including all-integer rows.
+    const rendered = ctx.withExprDepth(1, () => expr.elements.map((el) => emitExpr(ctx, el.expr,
+        ctx.isDescribe && el.expr.kind === 'arrayLit' ? '[]any' : undefined)));
     const pair = expected && mapPairSlots(expected);
     if (pair && rendered.length === 2) {
         const [value, params] = rendered;
@@ -3119,6 +3186,15 @@ function emitArrayLit(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arrayLit' }
     // place. Don't assume every []any is a row list (e.g. tuple returns).
     if (expected === '[]map[string]any' && rendered.every(r => r.goType === 'map[string]any' || r.code === 'nil')) {
         return { code: `${expected}{${rendered.map(r => r.code).join(', ')}}`, goType: expected };
+    }
+    // A nil optional string contributes no cell to a string-list argument.
+    if (expected === '[]string' && rendered.length === 1 && rendered[0].goType === '*string' && expr.elements[0].expr.kind === 'varRef') {
+        const values = ctx.nextTmp('values');
+        ctx.hoist(`${values} := []string{}`);
+        ctx.hoist(`if item := ${rendered[0].code}; item != nil {`);
+        ctx.hoist(`\t${values} = append(${values}, *item)`);
+        ctx.hoist('}');
+        return { code: values, goType: expected };
     }
     // A join consumes optional strings as empty cells, not as missing
     // elements. Preserve their positions without boxing the whole literal.
@@ -3999,6 +4075,8 @@ function emitTypeCheck(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'typeCheck'
 }
 
 function emitCompare(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'compare' }>, nonNilLocal?: string): GoExprResult {
+    // A presence-only local can also occur inside a compound condition.
+    if (ctx.locals?.guard(expr)?.presence) return { code: ctx.inferredLocalGuard(expr)!, goType: 'bool' };
     // Handle null/undefined comparisons first (including SyncMap fields)
     if (expr.op === 'eq' || expr.op === 'neq') {
         if (expr.right.kind === 'nullLit' || expr.left.kind === 'nullLit') {
@@ -4257,7 +4335,7 @@ function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>)
     return { code: tmp, goType: 'bool' };
 }
 
-function emitTernary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'ternary' }>, dest?: string): GoExprResult {
+function emitTernary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'ternary' }>, dest?: string, mixedInput = false): GoExprResult {
     const handler = ctx.wsHandlerLookup(expr);
     if (handler) return handler;
     // The condition and branches become standalone statements, even when
@@ -4277,7 +4355,17 @@ function emitTernary(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'ternary' }>,
 
     // Determine unified Go result type
     let resType = ctx.locals?.shapeValue(expr) || ctx.locals?.precisionInput(expr) ? 'any' : ctx.irTypeToGo(expr.type, { structAsMap: true });
-    if (!resType || resType === 'any') {
+    if (!mixedInput && (resType === 'any' || resType === '[]string')) {
+        if (thenRes.goType === '[]string' && expr.elseExpr.kind === 'arrayLit' && !expr.elseExpr.elements.length) {
+            elseRes.code = '[]string{}';
+            elseRes.goType = '[]string';
+        } else if (elseRes.goType === '[]string' && expr.thenExpr.kind === 'arrayLit' && !expr.thenExpr.elements.length) {
+            thenRes.code = '[]string{}';
+            thenRes.goType = '[]string';
+        }
+    }
+    if (mixedInput) resType = 'any';
+    else if (!resType || resType === 'any') {
         if (thenRes.goType === elseRes.goType && thenRes.goType !== '') {
             resType = thenRes.goType;
         } else if (thenRes.code === 'nil' && isGoNillableType(elseRes.goType)) {
@@ -4453,14 +4541,21 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
     const absent = !fallback || fallback.kind === 'nullLit';
     const boxRow = absent && use?.boxed && !list && obj.kind === 'varRef' && ctx.lookupVarType(obj.name) === '[]map[string]any';
     if (absent && !boxRow && (use?.boxed || target === 'any')) return;
-    if (list && use?.decl && target?.startsWith('[][]')) return;
+    const matrix = list && use?.decl?.isConst && target?.startsWith('[][]');
     const strings = list && (routing || target === '[]string');
     const goType = strings ? '[]string' : list ? '[]any' : 'map[string]any';
-    const bag = use?.callerBag;
+    const bag = use?.callerBag && !matrix;
     const sync = isSyncMapProp(obj);
     if (sync?.isTyped && (list || sync.valueGoType !== goType)) return;
     // The dynamic key walk normalizes pointer-carried values and nulls.
     if (many && bag && !list) return;
+
+    if (call.method === 'safeList' && obj.kind === 'varRef' && key.kind === 'strLit' && fallback?.kind === 'methodCall'
+        && fallback.receiver.kind === 'thisRef' && fallback.method === 'safeList' && fallback.args[0]?.kind === 'varRef'
+        && fallback.args[0].name === obj.name && fallback.args[1]?.kind === 'strLit' && !ctx.ownSigs.has('safeList2')
+        && (!fallback.args[2] || (fallback.args[2].kind === 'arrayLit' && !fallback.args[2].elements.length))) {
+        return emitListMember(ctx, { ...call, method: 'safeList2', args: [obj, key, ...fallback.args.slice(1)] }, strings);
+    }
     if (call.method === 'safeList' && use?.mapRows && !strings && (absent || (use.emptyAsNil && fallback.kind === 'arrayLit' && !fallback.elements.length))) {
         const args = emitBaseCallArgs(ctx, call.method, [obj, key]);
         return { code: `this.SafeListMapsTyped(${args.join(', ')})`, goType: '[]map[string]any' };
@@ -4488,6 +4583,9 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
         } else if (list && fallback.kind === 'arrayLit' && fallback.elements.every(el => !el.spread && el.expr.kind === 'strLit')) {
             defaultCode = `${goType}{${fallback.elements.map(el => emitExpr(ctx, el.expr).code).join(', ')}}`;
         } else if (call.method === 'safeList' && target === '[]any') {
+            // A decoded envelope may itself be the fallback list.
+            if (obj.kind === 'varRef' && fallback.kind === 'varRef' && fallback.name === obj.name && !bag
+                && (ctx.isDecodedPayload(obj.name) || ctx.hasPlainScalarWrites(obj.name))) return;
             // The default can itself be a native slice or a non-list (for
             // APIs that return a list or an envelope). Project after lookup.
             return emitListMember(ctx, call, false);
@@ -4562,21 +4660,27 @@ function emitSafeCollectionRead(ctx: GoEmitCtx, call: Extract<IRExpr, { kind: 'm
             ctx.hoist(`\t${container} = ${source.code}.ToArray()`);
             ctx.hoist('}');
         }
-        const length = key.kind === 'varRef' && index.goType === 'int' ? `len(${container})` : `int64(len(${container}))`;
-        const bounds = key.kind === 'intLit' ? `${i} < len(${container})` : `${i} >= 0 && ${i} < ${length}`;
-        ctx.hoist(`var ${name} ${boxRow ? 'any' : goType}`);
-        ctx.hoist(`if ${bounds} {`);
+        const bounded = !cache && ctx.views.boundedReads.has(call);
+        const pad = bounded ? '' : '\t';
+        if (!bounded || boxRow) ctx.hoist(`var ${name} ${boxRow ? 'any' : goType}`);
+        if (!bounded) {
+            const length = key.kind === 'varRef' && index.goType === 'int' ? `len(${container})` : `int64(len(${container}))`;
+            const bounds = key.kind === 'intLit' ? `${i} < len(${container})` : `${i} >= 0 && ${i} < ${length}`;
+            ctx.hoist(`if ${bounds} {`);
+        }
+        const row = `${container}[${i}]`;
         if (boxRow) {
             // Interface payloads must receive an untyped nil for missing rows.
-            ctx.hoist(`\tif row := ${container}[${i}]; row != nil {`);
-            ctx.hoist(`\t\t${name} = row`);
-            ctx.hoist('\t}');
+            ctx.hoist(`${pad}if row := ${row}; row != nil {`);
+            ctx.hoist(`${pad}\t${name} = row`);
+            ctx.hoist(`${pad}}`);
         } else {
-            const row = `${container}[${i}]`;
-            if (mixed && source.goType === '[]any') ctx.hoist(`\t${name} = listValueToTypedSlice(${row})`);
-            else ctx.hoist(cache || source.goType === '[]any' ? `\t${name}, _ = ${row}.(${goType})` : `\t${name} = ${row}`);
+            const op = bounded ? ':=' : '=';
+            if (mixed && source.goType === '[]any') ctx.hoist(`${pad}${name} ${op} listValueToTypedSlice(${row})`);
+            else if (cache || source.goType === '[]any') ctx.hoist(`${pad}${name}, _ ${op} ${row}.(${goType})`);
+            else ctx.hoist(`${pad}${name} ${op} ${row}`);
         }
-        ctx.hoist('}');
+        if (!bounded) ctx.hoist('}');
         if (boxRow) return { code: name, goType: 'any' };
     } else {
         const stringCall = key.kind === 'methodCall' && key.receiver.kind === 'thisRef' && !ctx.ownSigs.has(key.method)
@@ -4714,9 +4818,10 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             const [source, key, fallback] = expr.args;
             const type = ctx.lookupVarType(source.name);
             if (type === ctx.q('[]*WSClient') && !fallback && key?.kind === 'varRef' && ctx.lookupVarType(key.name) === 'int64') {
-                const client = ctx.nextTmp('client');
                 const list = safeGoName(source.name);
                 const i = safeGoName(key.name);
+                if (ctx.views.boundedReads.has(expr)) return { code: `${list}[${i}]`, goType: ctx.q('*WSClient') };
+                const client = ctx.nextTmp('client');
                 ctx.hoist(`var ${client} *${p}WSClient`);
                 ctx.hoist(`if ${i} >= 0 && ${i} < int64(len(${list})) {`);
                 ctx.hoist(`\t${client} = ${list}[${i}]`);
@@ -4776,6 +4881,11 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             }
             const row = structRead(ctx, expr, arg => emitExpr(ctx, arg), type => GO_STRUCT_CONVS[stripPkgPrefix(type)]?.toMap);
             if (row) return row;
+        }
+        if (mName === 'toArray' && expr.args.length === 1 && !ctx.ownSigs.has(mName) && !ctx.inheritedSig(expr)) {
+            const source = emitExpr(ctx, expr.args[0]);
+            if (source.goType === '[]any') return source;
+            return { code: `this.ToArray(${unwrapStructOrSliceForAny(ctx, source)})`, goType: '[]any' };
         }
         if (/^safe(?:Dict|List)[2N]?$/.test(mName)) {
             const read = emitSafeCollectionRead(ctx, expr);
@@ -5111,13 +5221,10 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
                 : inherited.tupleRetTypes ? `tuple:${inherited.tupleRetTypes.join(',')}` : inherited.retGoType;
             return { code, goType };
         }
-        // The base projection returns []any containing SafeString pointers,
-        // not the string[] in its TS declaration. Evaluate it exactly once.
+        // MarketSymbols accepts the []any column of non-nil string pointers.
         if (ctx.isWs && mName === 'getListFromArrayIndex' && expr.calleeSig?.declaringClass === 'BaseExchange') {
             const args = ctx.withExprDepth(2, () => expr.args.map(a => emitExpr(ctx, a).code));
-            const values = ctx.nextTmp('column');
-            ctx.hoist(`${values} := this.GetListFromArrayIndex(${args.join(', ')})`);
-            return { code: coerceGoExpr(ctx, values, '[]any', '[]string'), goType: '[]string' };
+            return { code: `this.GetListFromArrayIndex(${args.join(', ')})`, goType: '[]any' };
         }
 
         // 1f. Special BaseExchange async methods
@@ -5335,7 +5442,11 @@ function emitArgsForSig(ctx: GoEmitCtx, args: IRExpr[], sig: GoMethodSig): strin
                     && (def?.kind === 'boolLit' || def?.kind === 'strLit' || def?.kind === 'intLit' || def?.kind === 'floatLit') ? def : args[i];
                 if (arg) {
                     const r = emitArg(arg, pPlan.goType);
-                    out.push(coerceValue(ctx, r, pPlan.goType));
+                    if (pPlan.goType === 'bool' && r.goType === '*bool') {
+                        const value = isSimpleIdentOrField(r.code) ? r.code : ctx.nextTmp('flag');
+                        if (value !== r.code) ctx.hoist(`${value} := ${r.code}`);
+                        out.push(def?.kind === 'boolLit' && def.value ? `${value} == nil || *${value}` : `${value} != nil && *${value}`);
+                    } else out.push(coerceValue(ctx, r, pPlan.goType));
                 } else {
                     out.push(pPlan.goType === 'map[string]any' && def?.kind !== 'nullLit' ? 'map[string]any{}' : goZeroValue(pPlan.goType));
                 }
@@ -5788,7 +5899,8 @@ function emitSuperCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'superCall'
         return { code: callCode, goType: 'map[string]any' };
     }
     const rawRet = isAsync && expr.type.kind === 'promise' ? expr.type.inner : expr.type;
-    const retGo = Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, expr.method)
+    const channel = isAsync && ctx.isPrediction ? ctx.channelType(expr.method, 'Prediction') : undefined;
+    const retGo = channel ? ctx.q(channel) : Object.prototype.hasOwnProperty.call(GO_METHOD_RETURN_OVERRIDES, expr.method)
         ? ctx.q(GO_METHOD_RETURN_OVERRIDES[expr.method])
         : ctx.irTypeToGo(rawRet, { structAsMap: !isAsync });
     if (isAsync) {
@@ -5846,6 +5958,11 @@ function emitDynamicCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'dynamicC
             // only in the selected case, and never call on a failed assertion.
             const actual = [...values];
             let indent = '\t';
+            const localCheck = ctx.localDispatchChecks.get(expr);
+            if (localCheck) {
+                ctx.hoist(`${indent}if ${localCheck} {`);
+                indent += '\t';
+            }
             for (let i = 1; i < sig.requiredCount; ++i) {
                 const type = sig.params[i].goType;
                 if (type === 'any' || type === args[i].goType) continue;
@@ -5978,8 +6095,14 @@ function emitAwaitExpr(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'awaitExpr'
     // a string error in a list endpoint) has already become zero there.
     if (result.rawResponse && ctx.locals?.shapeValue(expr)) return { code: result.rawResponse, goType: 'any' };
     const type = stripPkgPrefix(result.goType);
+    if (type === '[]map[string]any' && structUse(ctx.ownMethods, expr)?.orderRows) {
+        return { code: coerceGoExpr(ctx, result.code, result.goType, '[]any'), goType: '[]any' };
+    }
     if (type.startsWith('[]') && GO_STRUCT_CONVS[type.slice(2)]?.toMap) {
         const use = structUse(ctx.ownMethods, expr);
+        if (use?.nestedLists && GO_STRUCT_CONVS[type.slice(2)].listToList) {
+            return { code: coerceGoExpr(ctx, result.code, result.goType, '[]any'), goType: '[]any' };
+        }
         if (use?.destructured || use?.indexedRows) {
             const goType = '[]map[string]any';
             return { code: coerceGoExpr(ctx, result.code, result.goType, goType), goType };
@@ -6171,7 +6294,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             const use = structUse(ctx.ownMethods, stmt);
             const row = use?.tickerStore ? ctx.q('Ticker') : use?.forwarded ? ctx.currentRetGoType : undefined;
             const slot = row && GO_STRUCT_CONVS[stripPkgPrefix(row)]?.toMap && use?.writes?.every(call => ctx.localCallType(call) === row)
-                ? row : ctx.locals?.resolvedWriteType(stmt);
+                ? row : ctx.locals?.endpointLocal(stmt) ?? ctx.locals?.resolvedWriteType(stmt);
             if (slot) {
                 ctx.declareVar(stmt.name, slot);
                 out.push(`${indent}var ${goName} ${slot}${trailSuffix}`);
@@ -6196,6 +6319,14 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             if (trailSuffix) out[out.length - 1] += trailSuffix;
             return out;
         }
+        // A specialized parameter can still join a different representation at a fallback.
+        if (stmt.init.kind === 'ternary' && stmt.isConst && ctx.signatureFacts.mixedInput(stmt.init) && ctx.lookupVarType(stmt.name) === undefined) {
+            const value = emitTernary(ctx, stmt.init, goName, true);
+            ctx.declareVar(stmt.name, value.goType);
+            out.push(...ctx.drainPending(indent));
+            if (trailSuffix) out[out.length - 1] += trailSuffix;
+            return out;
+        }
         // A TS assertion on a returned alias is not a request for a map
         // view. Supply the actual result type before the cast is lowered.
         const castUse = stmt.init.kind === 'cast' && GO_STRUCT_CONVS[stripPkgPrefix(ctx.currentRetGoType)]?.toMap
@@ -6212,6 +6343,9 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             ? { code: `${safeGoName(init.target.name)}.Symbol`, goType: '*string' }
             : castUse?.forwarded ? emitExpr(ctx, init, ctx.currentRetGoType) : ctx.localInitializer(stmt, init);
 
+        // A JSON matrix has heterogeneous numeric cells, not native []float64 rows.
+        if (stmt.isConst && stmt.init.kind === 'arrGet' && stmt.init.target.type.kind === 'array'
+            && stmt.init.target.type.elem.kind === 'array' && declType === '[]float64' && initRes.goType === 'any') declType = '[]any';
         if (stmt.init.kind === 'arrayLit' && !stmt.init.elements.length && declType.startsWith('[]') && initRes.goType === '[]any') {
             if (declType === '[]any' && ctx.locals?.joinedStringList(stmt)) declType = '[]string';
             if (declType === '[]float64' && ctx.locals?.numericPayload(stmt, true)) declType = '[]any';
@@ -6321,12 +6455,6 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                         ctx.declareVar(stmt.name, inferred);
                         out.push(`${indent}var ${goName} ${inferred}`);
                         out.push(`${indent}${goName}, _ = ${initRes.code}.(${inferred})${trailSuffix}`);
-                        if (inferred === 'map[string]any' && stmt.init.kind === 'awaitExpr' && ctx.locals?.readsTicker(stmt)) {
-                            const ticker = ctx.nextTmp('ticker');
-                            out.push(`${indent}if ${ticker}, ok := ${initRes.code}.(${ctx.q('Ticker')}); ok {`);
-                            out.push(`${indent}\t${goName} = ${ctx.pkgPrefix}StructResultMap(${ticker}, ${ctx.pkgPrefix}TickerToMap)`);
-                            out.push(`${indent}}`);
-                        }
                         if (ctx.locals?.needsBlank(stmt)) out.push(`${indent}_ = ${goName}`);
                         return out;
                     }
@@ -6560,6 +6688,16 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             return out;
         }
         const lhs = emitExpr(ctx, stmt.target);
+        if (stmt.target.kind === 'varRef' && lhs.goType.startsWith(`${ctx.pkgPrefix}EndpointResult[`)) {
+            if (stmt.value.kind === 'awaitExpr') {
+                const ch = emitExpr(ctx, stmt.value.expr);
+                out.push(...ctx.drainPending(indent), `${indent}${lhs.code} = <-${ch.code}${trailSuffix}`,
+                    `${indent}if ${lhs.code}.Err != nil {`, `${indent}\tpanic(${lhs.code}.Err)`, `${indent}}`);
+                return out;
+            }
+            lhs.code += '.Value';
+            lhs.goType = '[]any';
+        }
         if (lhs.goType === '*string') ctx.views.urlChoice(stmt.value);
         const hint = stmt.value.kind === 'arrayLit' || (stmt.value.kind === 'methodCall' && lhs.goType === '*string');
         const rhs = emitExpr(ctx, stmt.value, hint ? lhs.goType : undefined);
@@ -6641,7 +6779,8 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
                 // Future results can carry a pointer or a scalar. A non-string
                 // authentication acknowledgement is not a token.
                 const resolvedScalar = val.goType === 'any' && val.code !== 'nil' && (innerT === '*string' || innerT === 'bool');
-                const coerced = watchList ? `this.ToArray(${val.code})`
+                const coerced = innerT === ctx.q('ArrayCacheInterface') && val.goType === 'any' ? ctx.coerceLocal(val, innerT)
+                    : watchList ? `this.ToArray(${val.code})`
                     : resolvedScalar ? `${p}WatchResolved[${innerT}](${val.code})` : coerceValue(ctx, val, innerT);
                 out.push(...ctx.drainPending(indent));
                 out.push(`${indent}ch <- ${p}AsyncResult[${innerT}]{Value: ${coerced}}`);
@@ -6769,6 +6908,7 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
     }
     case 'forRange': {
         const goVar = safeGoName(stmt.varName);
+        ctx.planLoop(stmt);
         const startCode = emitIntVal(ctx, stmt.start);
         const endCode = ctx.withExprDepth(ctx.exprDepth + 1, () => emitIntVal(ctx, stmt.end));
         const stepCode = emitIntVal(ctx, stmt.step);
@@ -7134,6 +7274,26 @@ function emitOptionalArgExtract(ctx: GoEmitCtx, param: GoParamPlan, indent: stri
     return out;
 }
 
+// Only unsubscribe acknowledgements resolve a Watch as a boolean; sibling helpers can return counts or response envelopes.
+function unsubscribeAck(method: IRMethod, result: (name: string) => string | undefined): boolean {
+    if (!/unsubscribe|unwatch/i.test(method.name) || !endsWithReturnOrThrow(method.body)) return false;
+    let found = false;
+    function check(body: IRStmt[]): boolean {
+        return body.every(s => {
+            if (s.kind === 'ifStmt') return check(s.thenBody) && check(s.elseBody ?? []);
+            if (s.kind === 'tryStmt') return check(s.tryBody) && check(s.catchBody ?? []) && check(s.finallyBody ?? []);
+            if (s.kind === 'switchStmt') return s.cases.every(c => check(c.body));
+            if ('body' in s) return check(s.body);
+            if (s.kind !== 'returnStmt') return true;
+            found = true;
+            const value = s.value?.kind === 'awaitExpr' ? s.value.expr : s.value;
+            return value?.kind === 'boolLit' || (value?.kind === 'methodCall' && value.receiver.kind === 'thisRef' && !value.isImplicitApi
+                && (value.method === 'watch' || value.method === 'watchMultiple' || result(value.method) === 'bool'));
+        });
+    }
+    return check(method.body) && found;
+}
+
 function endsWithReturnOrThrow(stmts: IRStmt[]): boolean {
     if (stmts.length === 0) return false;
     for (let i = stmts.length - 1; i >= 0; i--) {
@@ -7165,12 +7325,18 @@ function emitMethod(ctx: GoEmitCtx, m: IRMethod): string[] {
     const sigParams: string[] = [];
     const bodyParams: string[] = [];
     const forwardArgs: string[] = [];
+    const bodyBindings: string[] = [];
     for (let i = 0; i < sig.requiredCount; i++) {
         const prm = sig.params[i];
         const bodyType = sig.isAsync ? ctx.bodyParamType(m.params[i], prm.goType) : prm.goType;
         sigParams.push(`${prm.goName} ${prm.goType}`);
-        bodyParams.push(`${prm.goName} ${bodyType}`);
-        forwardArgs.push(bodyType === prm.goType ? prm.goName : `&${prm.goName}`);
+        // A numeric zero is present. Keep the nullable binding local to the body.
+        if (bodyType !== prm.goType) {
+            const input = ctx.nextTmp('input');
+            bodyParams.push(`${input} ${prm.goType}`);
+            bodyBindings.push(`\t${prm.goName} := &${input}`);
+        } else bodyParams.push(`${prm.goName} ${bodyType}`);
+        forwardArgs.push(prm.goName);
         ctx.declareVar(prm.tsName, bodyType);
     }
     if (sig.hasOptionalArgs) {
@@ -7194,6 +7360,7 @@ function emitMethod(ctx: GoEmitCtx, m: IRMethod): string[] {
         out.push(`func (this *${ctx.className}) ${sig.bodyGoName}(${bodySignature}) any {`);
         out.push(`\tdefer close(ch)`);
         out.push(`\tdefer ${p}ReturnPanicError(ch)`);
+        out.push(...bodyBindings);
     } else {
         const retPart = sig.retGoType ? ` ${sig.retGoType}` : '';
         out.push(`func (this *${ctx.className}) ${sig.goName}(${sigParams.join(', ')})${retPart} {`);

@@ -11,6 +11,8 @@ type StructUse = {
     assignedTo?: string;
     destructured?: boolean;
     indexedRows?: boolean;
+    nestedLists?: boolean;
+    orderRows?: boolean;
     tickerStore?: boolean;
     outcomeFields?: boolean;
     networkTable?: boolean;
@@ -110,6 +112,8 @@ export function structUse(methods: ReadonlyMap<string, IRMethod>, node: Node): S
             else if (n.kind === 'lambda') n.params.forEach(p => bind(p.name));
             else if (n.kind === 'tryStmt' && n.catchVar) bind(n.catchVar);
             if (n.kind === 'returnStmt' && n.value) index.set(uncast(n.value), { forwarded: true });
+            if (n.kind === 'compare' && (n.op === 'eq' || n.op === 'neq') && n.right.kind === 'nullLit'
+                && n.left.kind === 'methodCall' && n.left.method === 'safeDict' && n.left.args.length === 2) index.set(n.left, { guarded: true });
             if (n.kind === 'assign' && n.target.kind === 'varRef') index.set(uncast(n.value), { assignedTo: n.target.name });
             if (n.kind === 'arrayDestructure') index.set(uncast(n.init), { destructured: true });
             for (const [k, child] of Object.entries(value)) {
@@ -148,6 +152,14 @@ export function structUse(methods: ReadonlyMap<string, IRMethod>, node: Node): S
             }
             if (init.kind === 'awaitExpr') {
                 if (uses.every(boxedSink)) facts.boxed = true;
+                // Base ParseOrders distinguishes []any from an order-id dictionary.
+                if (!methods.has('parseOrders') && uses.every(({ ref, parent }) => parent.kind === 'methodCall'
+                    && parent.receiver.kind === 'thisRef' && parent.method === 'parseOrders' && parent.args[0] === ref)) facts.orderRows = true;
+                // A JSON list reader needs the nested lists projected along with their parent rows.
+                if (!methods.has('safeList') && uses.some(({ parent }) => parent.kind === 'arrGet')
+                    && uses.every(({ ref, parent, outer }) => parent.kind === 'arrLen'
+                        || (parent.kind === 'arrGet' && parent.target === ref && outer?.kind === 'methodCall' && outer.receiver.kind === 'thisRef'
+                            && outer.method === 'safeList' && outer.args[0] === parent))) facts.nestedLists = true;
                 // Project snapshots once, only for indexed iteration into
                 // dictionary locals. A slice used for a single row stays typed.
                 if (uses.some(({ parent, outer }) => parent.kind === 'arrLen' && outer?.kind === 'forRange')
@@ -220,26 +232,31 @@ export function structRead(ctx: ReadContext, call: Call, emit: (expr: IRExpr) =>
     const goType = direct ? row : use?.guarded ? `*${row}` : 'map[string]any';
     const initial = !direct && fallback?.kind === 'dictLit' ? ' = map[string]any{}' : '';
     if (slice) {
-        if (key.kind !== 'intLit' || key.value < 0 || row !== ctx.currentRetGoType || (!direct && call.method !== 'safeDict')) return;
+        const variable = direct && key.kind === 'varRef' && ctx.lookupVarType(key.name) === 'int64';
+        if ((!variable && (key.kind !== 'intLit' || key.value < 0)) || row !== ctx.currentRetGoType || (!direct && call.method !== 'safeDict')) return;
         const table = emit(obj).code;
         const result = ctx.nextTmp('row');
-        const lookup = `${table}[${key.value}]`;
+        const i = emit(key).code;
+        const lookup = `${table}[${i}]`;
         // For a read-only projection select one row, not a list of maps.
         const selected = direct ? lookup : use?.guarded ? `&${lookup}` : `${ctx.pkgPrefix}${toMap}(${lookup})`;
         ctx.hoist(`var ${result} ${goType}${initial}`);
-        ctx.hoist(`if len(${table}) > ${key.value} {`);
+        const bounds = variable ? `${i} >= 0 && ${i} < int64(len(${table}))` : `len(${table}) > ${i}`;
+        ctx.hoist(`if ${bounds} {`);
         ctx.hoist(`\t${result} = ${selected}`);
         ctx.hoist('}');
         return { code: result, goType };
     }
     if (!direct && !use?.guarded && (call.method !== 'safeDict' || row !== `${ctx.pkgPrefix}DepositAddress`)) return;
+    const symbol = key.kind === 'dictGet' && key.target.kind === 'varRef' && ctx.lookupVarType(key.target.name) === 'map[string]any'
+        && key.key.kind === 'strLit' && key.key.value === 'symbol' && !ctx.ownMethods.has('safeString');
     if (key.kind === 'varRef') {
         const type = ctx.lookupVarType(key.name);
         if (type !== 'string' && type !== '*string') return;
-    } else if (key.kind !== 'strLit' && !(key.kind === 'methodCall' && key.receiver.kind === 'thisRef' && key.method === 'safeString'
+    } else if (!symbol && key.kind !== 'strLit' && !(key.kind === 'methodCall' && key.receiver.kind === 'thisRef' && key.method === 'safeString'
         && !ctx.ownMethods.has(key.method))) return;
     const table = emit(obj).code;
-    const k = emit(key);
+    const k = symbol ? { code: `this.SafeString(${emit(key.target).code}, "symbol")`, goType: '*string' } : emit(key);
     const nullable = k.goType === '*string';
     if (direct && !nullable) return { code: `${table}[${k.code}]`, goType: row };
     const result = ctx.nextTmp('row');

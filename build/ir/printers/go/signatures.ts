@@ -33,6 +33,9 @@ export class GoSignatureFacts {
     private readonly escaped = new Set<string>();
     private readonly nullable = new WeakSet<IRParam>();
     private readonly dynamic = new WeakSet<IRParam>();
+    private readonly inputs = new WeakMap<IRParam, IRType>();
+    private readonly parameterRefs = new WeakMap<IRExpr, IRParam>();
+    private readonly envelopeFallback = new WeakSet<IRExpr>();
     private readonly integers = new WeakSet<IRParam>();
     private readonly integerResults = new Set<string>();
     private arrayPayload = false;
@@ -43,6 +46,9 @@ export class GoSignatureFacts {
         const refs = new WeakMap<IRExpr, Binding>();
         const returns = new Map<IRMethod, IRExpr[]>();
         const candidates = new Set(methods.map(m => m.name));
+        const spawned = new Map<string, IRExpr[][]>();
+        const spawnTargets = new WeakSet<IRExpr>();
+        const openCallbacks = new Set<string>();
         const floats = new WeakSet<IRParam>();
         const floatResults = new Set<string>();
         const bounds = new Map<IRParam, Set<string>>();
@@ -62,7 +68,12 @@ export class GoSignatureFacts {
             if (expr.kind === 'cast' || expr.kind === 'paren') return testShape(expr.expr, check);
             if (expr.kind === 'ternary') {
                 testShape(expr.thenExpr, check);
-                testShape(expr.elseExpr, check);
+                // A wrapper's decoded data may be an array without making its envelope one.
+                const read = expr.thenExpr;
+                if (check === 'isArray' && read.kind === 'methodCall' && read.method === 'safeDict'
+                    && read.receiver.kind === 'thisRef' && scalar(expr.elseExpr)?.type.kind === 'dict'
+                    && read.args[0] && scalar(read.args[0]) === scalar(expr.elseExpr)) this.envelopeFallback.add(expr.elseExpr);
+                else testShape(expr.elseExpr, check);
             }
             const binding = refs.get(expr);
             if (binding?.init && !binding.writes && !binding.compound) testShape(binding.init, check);
@@ -111,6 +122,7 @@ export class GoSignatureFacts {
                 if (node.kind === 'varRef') {
                     const binding = scope.get(node.name);
                     if (binding) refs.set(node, binding);
+                    if (binding?.param?.type.kind === 'any') this.parameterRefs.set(node, binding.param);
                     return;
                 } else if (node.kind === 'varDecl') {
                     visit(node.init, scope);
@@ -159,6 +171,7 @@ export class GoSignatureFacts {
                     }
                 } else if (node.kind === 'propGet' && node.target.kind === 'thisRef' && node.isMethodRef) {
                     this.escaped.add(node.prop);
+                    if (!spawnTargets.has(node)) openCallbacks.add(node.prop);
                 } else if (node.kind === 'methodCall' && node.receiver.kind === 'thisRef') {
                     // Implicit endpoints forward the first argument as the fourth
                     // parameter of sign, even when its TS annotation says Dict.
@@ -167,6 +180,12 @@ export class GoSignatureFacts {
                     if (arrayArg(payload, scope)) this.arrayPayload = true;
                     if (node.method === 'requestPrivate' && arrayArg(node.args[1], scope)) this.arrayRequest = true;
                     const first = node.args[0];
+                    if (node.method === 'spawn' && first?.kind === 'propGet' && first.target.kind === 'thisRef' && first.isMethodRef) {
+                        spawnTargets.add(first);
+                        const sites = spawned.get(first.prop) ?? [];
+                        sites.push(node.args.slice(1));
+                        spawned.set(first.prop, sites);
+                    }
                     if (node.method === 'unSubscribe' && first && (isNullableType(first.type) || stringChannel(first)
                         || (first.kind === 'varRef' && scope.get(first.name)?.tag === 'pointer'))) this.nullableUrl = true;
                     if (!node.isImplicitApi && (candidates.has(node.method) || node.calleeSig?.params.some(p => p.type.kind === 'float'))) {
@@ -204,6 +223,35 @@ export class GoSignatureFacts {
             visit(method.body, bindings);
         }
 
+        // Carry unanimous concrete inputs through unmodified parameter forwards.
+        const input = (arg: IRExpr): IRType | undefined => {
+            const ref = refs.get(arg);
+            const type = unwrapNullable(arg.type);
+            if (type.kind === 'dict' || (type.kind === 'struct' && type.name === 'MarketInterface')) return { kind: 'dict', value: { kind: 'any' } };
+            if (ref?.writes || ref?.compound) return;
+            if (type.kind === 'class' && type.name === 'OrderBook') return type;
+            if (arg.kind === 'strLit' || (arg.type.kind === 'float' && ref?.param?.type.kind === 'float' && !ref.param.isOptional)) return arg.type;
+            return ref?.param && this.inputs.get(ref.param);
+        };
+        let changed: boolean;
+        do {
+            changed = false;
+            for (const method of methods) {
+                if (method.isOverride || method.baseDeclaringClass || openCallbacks.has(method.name)) continue;
+                for (const [i, p] of method.params.entries()) {
+                    if (p.type.kind !== 'any' || p.isRest || this.dynamic.has(p) || this.inputs.has(p)) continue;
+                    const args = (this.calls.get(method.name) ?? []).map(site => site.args[i]);
+                    for (const site of spawned.get(method.name) ?? []) args.push(site[i]);
+                    const supplied = args.filter(a => a && a.kind !== 'nullLit');
+                    if (!supplied.length || (supplied.length !== args.length && p.defaultValue?.kind !== 'nullLit')) continue;
+                    const type = input(supplied[0]);
+                    if (!type || (p.isOptional && type.kind !== 'dict') || !supplied.every(a => input(a)?.kind === type.kind)) continue;
+                    this.inputs.set(p, type);
+                    changed = true;
+                }
+            }
+        } while (changed);
+
         // The TS checker widens many integer producers to number. Prove each
         // argument on every call, including forwards through other helpers.
         // Never take a single integer use as proof for a mixed numeric slot.
@@ -239,7 +287,6 @@ export class GoSignatureFacts {
             }
             return expr.kind === 'intLit' || unwrapNullable(expr.type).kind === 'int';
         };
-        let changed: boolean;
         do {
             changed = false;
             for (const method of methods) {
@@ -283,6 +330,22 @@ export class GoSignatureFacts {
         return this.dynamic.has(p);
     }
 
+    inputType(p: IRParam): IRType {
+        return this.inputs.get(p) ?? p.type;
+    }
+
+    mixedInput(expr: Extract<IRExpr, { kind: 'ternary' }>): boolean {
+        if (this.envelopeFallback.has(expr.elseExpr)) return true;
+        return expr.type.kind === 'string' && [expr.thenExpr, expr.elseExpr].some(arg => {
+            const param = this.parameterRefs.get(arg);
+            return param && this.inputs.get(param)?.kind === 'float';
+        });
+    }
+
+    hasCalls(name: string): boolean {
+        return this.calls.has(name);
+    }
+
     payloadType(name: string, index: number, type: IRType): string | undefined {
         if (name === 'sign' && index === 3 && this.arrayPayload) return 'any';
         if (name === 'requestPrivate' && index === 1 && this.arrayRequest) return 'any';
@@ -293,7 +356,7 @@ export class GoSignatureFacts {
     // These are internal calls, not options-based public wrappers. Leave
     // polymorphic key types and methods used as callbacks on the variadic ABI.
     concreteHelper(name: string, params: IRParam[], own?: IRMethod): boolean {
-        if (this.escaped.has(name) || own?.baseDeclaringClass || own?.isOverride) return false;
+        if (this.escaped.has(name) || ((own?.baseDeclaringClass || own?.isOverride) && name !== 'parseOHLCVs')) return false;
         if (name === 'customParseOrderBook') {
             // Pro may call the inherited REST implementation; use only the
             // declaration shape, also available on the resolved callee.
@@ -301,13 +364,16 @@ export class GoSignatureFacts {
                 && params[7].name === 'market';
         }
         const sites = this.calls.get(name);
-        if (own && (!sites?.length || sites.some(c => c.args.length > params.length))) return false;
-        // A resolved inherited parameter carries hasDefault, not the literal.
-        // Use the same positional shape for a standalone Pro print as for REST.
-        return params.some(p => p.type.kind === 'bool' && p.isOptional && (!own || p.defaultValue?.kind === 'boolLit'))
-            && params.every(p => !p.isRest && (!p.isOptional || p.defaultValue?.kind === 'boolLit'
-                || p.defaultValue?.kind === 'dictLit' || p.defaultValue?.kind === 'nullLit'
-                || p.defaultValue?.kind === 'strLit' || (!own && 'hasDefault' in p && p.hasDefault)));
+        if (sites?.some(c => c.args.length > params.length)) return false;
+        // Resolved inherited signatures retain the default flag but not the literal.
+        return params.some(p => {
+            if (!p.isOptional) return false;
+            const kind = unwrapNullable(p.type).kind;
+            if (kind === 'bool') return !own || p.defaultValue?.kind === 'boolLit' || (!sites?.length && p.defaultValue?.kind === 'nullLit');
+            return kind === 'int' && p.defaultValue?.kind === 'intLit';
+        }) && params.every(p => !p.isRest && (!p.isOptional || p.defaultValue?.kind === 'boolLit'
+            || p.defaultValue?.kind === 'dictLit' || p.defaultValue?.kind === 'nullLit' || p.defaultValue?.kind === 'intLit'
+            || p.defaultValue?.kind === 'strLit' || (!own && 'hasDefault' in p && p.hasDefault)));
     }
 
     // A public options wrapper can require a value even where the shared

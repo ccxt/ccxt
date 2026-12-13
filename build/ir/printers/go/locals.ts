@@ -89,6 +89,54 @@ export class GoLocals {
     private readonly parameters = new Map<string, Binding>();
     private readonly blockBindings = new Map<IRStmt[], Binding>();
     private readonly listReaders = new WeakSet<IRExpr>();
+    readonly endpointViews = new WeakMap<IRExpr, string>();
+    private readonly frameFallbacks = new Map<Binding, Ref>();
+
+    // Intermediate dictionary reads may project a frame; the escaping choice still needs the original array.
+    frameChoice(decl: Decl, expr: Extract<IRExpr, { kind: 'ternary' }>): typeof expr {
+        const b = this.bindings.get(decl);
+        const alt = expr.elseExpr;
+        if (!b?.shapeChecked || b.unsupported || b.writes.length || alt.kind !== 'varRef' || !decl.isConst) return expr;
+        const source = this.refs.get(alt);
+        if (!source || source.unsupported || source.writes.length) return expr;
+        const pick = expr.thenExpr;
+        const root = this.frameFallbacks.get(source);
+        if (!root && !(source === this.parameters.get(alt.name) && isThisCall(pick, 'safeDict')
+            && pick.args[0]?.kind === 'varRef' && this.refs.get(pick.args[0]) === source
+            && pick.args[2]?.kind === 'varRef' && this.refs.get(pick.args[2]) === source)) return expr;
+        if (root && (pick.kind !== 'varRef' || pick.type.kind !== 'dict')) return expr;
+        if (b.reads.some(u => u.parent.kind === 'ternary') && b.reads.every(({ parent: p, ref }) =>
+            (p.kind === 'methodCall' && isThisCall(p, 'safeDict') && p.args[0] === ref && p.args[1]?.kind === 'strLit')
+            || (p.kind === 'ternary' && p.elseExpr === ref && p.thenExpr.kind === 'varRef' && p.thenExpr.type.kind === 'dict' && this.initializers.has(p)))) {
+            this.frameFallbacks.set(b, root ?? alt);
+            return { ...expr, type: { kind: 'dict', value: { kind: 'any' } } };
+        }
+        if (!root) return expr;
+        const cond: IRExpr = { kind: 'typeCheck', check: 'isNull', target: alt, negated: true, type: { kind: 'bool' } };
+        return { ...expr, type: { kind: 'any' }, elseExpr: { kind: 'ternary', cond, thenExpr: alt, elseExpr: root, type: { kind: 'any' } } };
+    }
+
+    // A polymorphic endpoint needs both its typed projection and the original wire value.
+    endpointLocal(decl: Decl): string | undefined {
+        const b = this.bindings.get(decl);
+        if (!b?.shapeChecked || b.unsupported || !b.writes.length || !b.reads.length) return undefined;
+        const calls = b.writes.filter(w => w.slot === undefined && w.expr.kind === 'awaitExpr' && w.expr.expr.kind === 'methodCall' && w.expr.expr.isImplicitApi);
+        if (!calls.length) return undefined;
+        const type = this.writeType(calls[0]);
+        if ((type !== dict && type !== list) || !calls.every(w => this.writeType(w) === type)) return undefined;
+        const wrapped = b.writes.filter(w => !calls.includes(w));
+        if (wrapped.length && !(type === list && wrapped.length === 1 && wrapped[0].expr.kind === 'arrayLit'
+            && wrapped[0].expr.elements.length === 1 && b.reads.some(u => u.parent === wrapped[0].expr))) return undefined;
+        if (type === list && (!wrapped.length || !b.reads.every(u => u.parent.kind === 'typeCheck' && u.parent.check === 'isArray'
+            || u.parent === wrapped[0].expr || u.parent.kind === 'varDecl' && u.parent.varType.kind === 'array'))) return undefined;
+        if (type === dict && !b.reads.every(({ parent: p, ref }) => p.kind === 'varDecl' || p.kind === 'typeCheck' && p.check === 'isArray'
+            || p.kind === 'assign' && p.target.type.kind === 'array' || p.kind === 'methodCall' && isThisCall(p, 'safeList') && p.args[0] === ref && p.args[1]?.kind === 'strLit')) return undefined;
+        for (const { parent, ref } of b.reads) {
+            const projected = type === list ? parent !== wrapped[0].expr : parent.kind === 'methodCall';
+            this.endpointViews.set(ref, projected ? type : 'any');
+        }
+        return this.ctx.q('EndpointResult') + `[${type}]`;
+    }
 
     constructor(private readonly ctx: LocalContext, private readonly method: IRMethod) {
         // Include parameter defaults, which can read an earlier argument. A
@@ -310,6 +358,12 @@ export class GoLocals {
         if (value.kind !== 'varRef') return;
         const source = this.refs.get(value);
         if (!source || source.shapeChecked) return;
+        // A list-only guard observes exactly the nil-on-mismatch endpoint projection.
+        if (!source.unsupported && !source.writes.length && source.init?.kind === 'awaitExpr'
+            && source.init.expr.kind === 'methodCall' && source.init.expr.isImplicitApi && this.writeType({ expr: source.init }) === list
+            && source.reads.every(({ parent: p, ref }) => (p.kind === 'typeCheck' && p.check === 'isArray')
+                || (p.kind === 'assign' && p.value === ref && p.target.type.kind === 'array') || p.kind === 'arrLen'
+                || (p.kind === 'methodCall' && isThisCall(p, 'safeDict') && p.args[0] === ref && p.args[1]?.type.kind === 'int'))) return;
         source.shapeChecked = true;
         if (source.init) this.traceShape(source.init);
         for (const write of source.writes) if (write.slot === undefined) this.traceShape(write.expr);
@@ -370,7 +424,7 @@ export class GoLocals {
     presenceOnly(decl: Decl): boolean {
         const b = this.bindings.get(decl);
         if (!b || b.unsupported || b.writes.length || !b.reads.length) return false;
-        if (!b.reads.every(u => isNilTest(u) && u.parent.kind === 'compare' && this.guards.has(u.parent))) return false;
+        if (!b.reads.every(isNilTest)) return false;
         b.presenceBit = true;
         for (const { ref, parent } of b.reads) this.projected.set(parent as IRExpr, { ref, presence: true });
         return true;
@@ -559,6 +613,10 @@ export class GoLocals {
             return (!!binding.init && followsParams(binding.init)) || binding.writes.some(w => w.slot === undefined && followsParams(w.expr));
         };
         const binding = this.bindings.get(decl);
+        // Key sorting and URL encoding observe only the dictionary projection.
+        if (binding?.init && isThisCall(binding.init, 'omit') && !binding.unsupported && !binding.writes.length
+            && binding.reads.length && binding.reads.every(({ parent: p, ref }) => p.kind === 'dictKeys'
+                || (p.kind === 'methodCall' && p.receiver.kind === 'thisRef' && p.args[0] === ref && (p.method === 'keysort' || p.method === 'urlencode')))) return false;
         return !!binding && visit(binding);
     }
 
@@ -610,6 +668,18 @@ export class GoLocals {
         // the typed parser result to its original list at the cache boundary.
         if (!decl.init && binding.writes.every(w => w.slot === undefined && isThisCall(w.expr, 'parseWsOHLCV') && this.writeType(w) === this.ctx.q('OHLCV'))
             && binding.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && parent.method === 'append' && parent.args[0] === ref)) return this.ctx.q('OHLCV');
+        // A nil seed keeps its absence until every read is flow-narrowed.
+        if (decl.varType.kind === 'any' && !binding.shapeChecked && binding.reads.length && binding.reads.every(u =>
+            isNilTest(u) || u.parent.kind === 'strConcat' || u.parent.kind === 'dictLit'
+            || (u.parent.kind === 'varDecl' && u.parent.varType.kind === 'nullable'))) {
+            const strings = binding.writes.every(({ expr, slot }) => slot === undefined
+                && (expr.type.kind === 'string' || (expr.type.kind === 'nullable' && expr.type.inner.kind === 'string')));
+            if (strings) return binding.reads.every(u => u.ref.type.kind === 'string')
+                && binding.writes.every(w => w.expr.type.kind === 'string') ? 'string' : '*string';
+            if (binding.reads.every(u => u.parent.kind === 'dictLit') && binding.writes.every(({ expr, slot }) => slot === undefined
+                && expr.kind === 'varRef' && expr.type.kind === 'nullable' && expr.type.inner.kind === 'float'
+                && this.ctx.lookupVarType(expr.name) === '*float64')) return '*float64';
+        }
         if (!binding.reads.every(u => u.parent.kind === 'arrayLit')) return undefined;
         const slots = binding.writes.map(w => w.slot === undefined ? undefined : signerSlot(w.expr, w.slot));
         return slots.every(t => t === slots[0]) ? slots[0] : undefined;
@@ -773,6 +843,22 @@ export class GoLocals {
         return this.ctx.localCallType(e) === 'int64' || (e.method === 'safeInteger' && e.args[2]?.kind === 'intLit');
     }
 
+    integerTextChoice(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length || !b.reads.length || b.init?.kind !== 'ternary' || decl.varType.kind !== 'union') return false;
+        const arms = [b.init.thenExpr, b.init.elseExpr];
+        return arms.some(a => a.kind === 'intLit') && arms.some(a => a.type.kind === 'string')
+            && b.reads.every(({ parent, ref }) => parent.kind === 'methodCall' && isThisCall(parent, 'parseToInt') && parent.args[0] === ref);
+    }
+
+    dispatchUse(decl: Decl): Extract<IRExpr, { kind: 'dynamicCall' }> | undefined {
+        const b = this.bindings.get(decl);
+        if (!b || b.unsupported || b.writes.length || b.reads.length !== 1) return undefined;
+        const { parent, ref } = b.reads[0];
+        if (parent.kind === 'dynamicCall' && parent.args[2] === ref) return parent;
+        return undefined;
+    }
+
     private useType(reads: Use[]): string | undefined {
         let shape: string | undefined;
         for (const use of reads) {
@@ -832,7 +918,34 @@ export class GoLocals {
             && reads.every(({ parent }) => parent.kind === 'methodCall' || parent.kind === 'dictLit')) return 'string';
 
         if (reads.some(u => isReceiver(u, 'append')) && (!writes.length || this.join(binding) === this.ctx.q('WsArrayCache'))) return this.ctx.q('WsArrayCache');
+        if (expr.kind === 'varRef' && writes.length && this.join(binding) === dict && this.useType(reads) === dict
+            && writes.every(w => isThisCall(w.expr, 'extend') && w.expr.args.some(a => a.kind === 'varRef' && this.refs.get(a) === this.refs.get(expr)))) return dict;
         if (writes.length) return undefined;
+        if (slot === undefined && isThisCall(expr, 'handleOption')) {
+            const fallback = expr.args[2];
+            if (fallback?.kind === 'arrayLit' && reads.every(({ parent: p, ref }) => p.kind === 'arrayLit'
+                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'filterOutByArray' && p.args[2] === ref))))) return list;
+            if (fallback?.kind === 'dictLit' && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && safeReaders.has(p.method) && p.args[0] === ref)) return dict;
+            if (fallback?.kind === 'intLit' && reads.every(({ parent: p, ref }) => p.kind === 'newExpr' && p.args[0] === ref
+                && p.type.kind === 'class' && p.type.name.startsWith('ArrayCache'))) return 'int64';
+        }
+        if (slot === undefined && isThisCall(expr, 'safeValue') && expr.args.length === 2) {
+            if (reads.every(u => isReceiver(u, 'reject'))) return this.ctx.q('*Future');
+            if (reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && isThisCall(p, 'arrayConcat') && p.args[1] === ref)) return list;
+            if (reads.some(u => u.parent.kind === 'methodCall' && isThisCall(u.parent, 'parseCurrency'))
+                && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && p.args[0] === ref && (p.method === 'parseCurrency' || safeReaders.has(p.method)))) return dict;
+            const key = expr.args[1];
+            if (key.kind === 'strLit' && key.value === 'fee' && reads.every(u => isNilTest(u) || (u.parent.kind === 'dictSet'
+                && u.parent.target.type.kind === 'struct' && u.parent.target.type.name === 'Order' && u.parent.key.kind === 'strLit'
+                && u.parent.key.value === key.value && u.parent.value === u.ref))) return dict;
+        }
+        if (isThisCall(expr, 'sum') && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && isThisCall(p, 'currencyToPrecision') && p.args[1] === ref)) return '*float64';
+        if (isThisCall(expr, 'parseJson') && reads.some(u => !isNilTest(u))) {
+            if (reads.every(u => isNilTest(u) || (u.parent.kind === 'assign' && u.parent.target.type.kind === 'array'))) return list;
+            if (reads.every(u => isNilTest(u) || (u.parent.kind === 'methodCall' && isThisCall(u.parent, 'handleUnsubscription') && u.parent.args[1] === u.ref))) return dict;
+        }
+        if (expr.kind === 'arrGet' && expr.type.kind === 'union' && reads.every(({ parent: p, ref }) => p.kind === 'methodCall'
+            && isThisCall(p, 'safeString') && p.args[0] === ref && p.args[1]?.type.kind === 'string')) return dict;
         if (reads.some(u => isReceiver(u, 'getLimit'))) return this.ctx.q('ArrayCacheInterface');
         if (reads.some(u => isReceiver(u, 'store'))) return this.ctx.q('IOrderBookSide');
         if (reads.some(u => isReceiver(u, 'limit') || isReceiver(u, 'reset'))) return this.ctx.q('OrderBookInterface');
@@ -844,6 +957,13 @@ export class GoLocals {
         if (this.isIntegerSum(expr)) return 'int64';
 
         if (expr.kind === 'awaitExpr') {
+            if (slot === undefined && isThisCall(expr.expr, 'watch')) {
+                const ret = this.ctx.currentRetGoType;
+                if (ret === this.ctx.q('map[string]Ticker') && reads.every(({ parent: p, ref }) => (p.kind === 'dictSet' && p.value === ref)
+                    || (p.kind === 'methodCall' && isThisCall(p, 'filterByArrayTickers') && p.args[0] === ref))) return dict;
+                if (ret === this.ctx.q('[]Order') && reads.every(({ parent: p, ref }) => p.kind === 'arrayLit' || (p.kind === 'dictLit'
+                    && p.entries.some(e => e.key.kind === 'strLit' && e.key.value === 'info' && e.value === ref)))) return dict;
+            }
             if (isThisCall(expr.expr, 'loadAccount') && expr.expr.calleeSig?.declaringClass === 'lighter'
                 && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && lighterSigners.has(p.method) && p.args[0] === ref)) return this.ctx.q('LighterSigner');
             // A sole return already performs this exact boundary conversion.
