@@ -5162,7 +5162,7 @@ export class BaseExchange {
         trades = numericTrades;
         let timeInForce = this.safeString (orderDict, 'timeInForce');
         const requestedPostOnly = this.safeBool (orderDict, 'postOnly');
-        const postOnly = ((requestedPostOnly === undefined) && (timeInForce !== undefined)) ? (timeInForce === 'PO') : requestedPostOnly;
+        let postOnly = requestedPostOnly;
         // timeInForceHandling
         if (timeInForce === undefined) {
             if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
@@ -5172,6 +5172,8 @@ export class BaseExchange {
             if (requestedPostOnly === true) {
                 timeInForce = 'PO';
             }
+        } else if (requestedPostOnly === undefined) {
+            postOnly = timeInForce === 'PO';
         }
         const timestamp = this.safeInteger (orderDict, 'timestamp');
         const lastUpdateTimestamp = this.safeInteger (orderDict, 'lastUpdateTimestamp');
@@ -9028,8 +9030,10 @@ export class BaseExchange {
                 throw new BadRequest (this.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + maxCallsLimit.toString () + ' required calls is ' + requiredCalls.toString ());
             }
         }
+        // Adjacent pages overlap by one millisecond.
+        const pageStride: number = this.sum (step, -1);
         for (let i = 0; i < maxCallsLimit; i++) {
-            const pageOffset = i * (step - 1);
+            const pageOffset = i * pageStride;
             const currentSince: number = firstSince + pageOffset;
             if ((until !== undefined) && (currentSince >= until)) {
                 break;
