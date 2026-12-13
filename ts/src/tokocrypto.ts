@@ -917,12 +917,8 @@ export default class tokocrypto extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100, max 5000, see https://github.com/binance/binance-spot-api-docs/blob/master/rest-api.md#order-book
         }
-        let response: Dict;
-        if (this.isNativeMarket (market)) {
-            response = await this.publicGetOpenV1MarketDepth (this.extend (request, params));
-        } else {
-            response = await this.binanceGetDepth (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (this.isNativeMarket (market)) ? await this.publicGetOpenV1MarketDepth (query) : await this.binanceGetDepth (query);
         //
         // future
         //
@@ -1166,18 +1162,7 @@ export default class tokocrypto extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default = 500, maximum = 1000
         }
-        const defaultMethod = 'binanceGetTrades';
-        const method = this.safeString (this.options, 'fetchTradesMethod', defaultMethod);
-        let response = undefined;
-        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
-            request['startTime'] = since;
-            // https://github.com/ccxt/ccxt/issues/6400
-            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
-            request['endTime'] = this.sum (since, 3600000);
-            response = await this.binanceGetAggTrades (this.extend (request, params));
-        } else {
-            response = await this.binanceGetTrades (this.extend (request, params));
-        }
+        const response = await this.fetchBinanceTrades (request, since, params);
         //
         // Caveats:
         // - default limit (500) applies only if no other parameters set, trades up
@@ -1218,6 +1203,20 @@ export default class tokocrypto extends Exchange {
         //
         const responseList = this.toArray (response);
         return this.parseTrades (responseList, market, since, limit);
+    }
+
+    async fetchBinanceTrades (request: Dict, since: Int, params: Dict = {}): Promise<List> {
+        const method = this.safeString (this.options, 'fetchTradesMethod', 'binanceGetTrades');
+        if ((method === 'binanceGetAggTrades') && (since !== undefined)) {
+            // https://github.com/ccxt/ccxt/issues/6400
+            // https://github.com/binance-exchange/binance-official-api-docs/blob/master/rest-api.md#compressedaggregate-trades-list
+            const timeRange: Dict = {
+                'startTime': since,
+                'endTime': this.sum (since, 3600000),
+            };
+            return await this.binanceGetAggTrades (this.extend (request, timeRange, params));
+        }
+        return await this.binanceGetTrades (this.extend (request, params));
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -1322,13 +1321,15 @@ export default class tokocrypto extends Exchange {
         // result omits the native markets instead of raising for them, unlike
         // the single symbol fetchTicker
         const response = await this.binanceGetTicker24hr (params);
-        if (!Array.isArray (response)) {
-            // a user-supplied symbol param makes the endpoint answer a single
-            // ticker object, the unified fetchTickers contract returns a
-            // symbol-keyed dict either way
-            return this.parseTickers ([ response ], symbols);
-        }
-        return this.parseTickers (response, symbols);
+        return this.parseTickers (this.parseTickerRows (response), symbols);
+    }
+
+    parseTickerRows (response: Dict | List): List {
+        // a user-supplied symbol param makes the endpoint answer a single
+        // ticker object, the unified fetchTickers contract returns a
+        // symbol-keyed dict either way
+        const rows: List = (Array.isArray (response)) ? response : [ response ];
+        return rows;
     }
 
     /**
@@ -1385,6 +1386,10 @@ export default class tokocrypto extends Exchange {
             'symbol': this.getMarketIdByType (market),
         };
         const response = await this.binanceGetTicker24hr (this.extend (request, params));
+        return this.parseTickerResponse (response, market);
+    }
+
+    parseTickerResponse (response: Dict | List, market: Market): Ticker {
         if (Array.isArray (response)) {
             const firstTicker: Dict = this.safeDict (response, 0, {});
             return this.parseTicker (firstTicker, market);
@@ -1533,20 +1538,21 @@ export default class tokocrypto extends Exchange {
         //         "timestamp": 1659492212507
         //     }
         //
-        let data: List = [];
         if (this.isNativeMarket (market)) {
             const response = await this.publicGetOpenV1MarketKlines (this.extend (request, paramsOmitted));
-            const dataList = this.safeList (response, 'data');
-            if (dataList !== undefined) {
-                data = dataList;
-            } else {
-                const dataDict: Dict = this.safeDict (response, 'data', {});
-                data = this.safeList (dataDict, 'list', []);
-            }
-        } else {
-            data = await this.binanceGetKlines (this.extend (request, paramsOmitted));
+            return this.parseOHLCVs (this.parseMarketKlines (response), market, timeframe, since, limitValue);
         }
+        const data = await this.binanceGetKlines (this.extend (request, paramsOmitted));
         return this.parseOHLCVs (data, market, timeframe, since, limitValue);
+    }
+
+    parseMarketKlines (response: Dict): List {
+        const dataList = this.safeList (response, 'data');
+        if (dataList !== undefined) {
+            return dataList;
+        }
+        const dataDict: Dict = this.safeDict (response, 'data', {});
+        return this.safeList (dataDict, 'list', []);
     }
 
     /**

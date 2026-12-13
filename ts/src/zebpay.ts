@@ -242,15 +242,10 @@ export default class zebpay extends Exchange {
     override async fetchStatus (params: Dict = {}): Promise<Status> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchStatus', undefined, params);
         const isSpot = (type === 'spot');
-        let response = undefined;
-        let data: NullableDict = {};
-        if (isSpot) {
-            response = await this.publicSpotGetV2SystemStatus (paramsMarketType);
-            data = response;
-        } else {
-            response = await this.publicSwapGetV1SystemStatus (paramsMarketType);
-            data = this.safeDict (response, 'data', {});
-        }
+        const response: Dict = (isSpot)
+            ? await this.publicSpotGetV2SystemStatus (paramsMarketType)
+            : await this.publicSwapGetV1SystemStatus (paramsMarketType);
+        const data: Dict = (isSpot) ? response : this.safeDict (response, 'data', {});
         //
         // {
         //     "statusDescription": "OK",
@@ -284,15 +279,10 @@ export default class zebpay extends Exchange {
     override async fetchTime (params: Dict = {}): Promise<Int> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
         const isSpot = (type === 'spot');
-        let response = undefined;
-        let data: NullableDict = {};
-        if (isSpot) {
-            response = await this.publicSpotGetV2SystemTime (paramsMarketType);
-            data = response;
-        } else {
-            response = await this.publicSwapGetV1SystemTime (paramsMarketType);
-            data = this.safeDict (response, 'data', {});
-        }
+        const response: Dict = (isSpot)
+            ? await this.publicSpotGetV2SystemTime (paramsMarketType)
+            : await this.publicSwapGetV1SystemTime (paramsMarketType);
+        const data: Dict = (isSpot) ? response : this.safeDict (response, 'data', {});
         //
         // {
         //     "statusDescription": "OK",
@@ -498,13 +488,11 @@ export default class zebpay extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let response = undefined;
-        let data: NullableDict = undefined;
         const request: Dict = {
             'symbol': market['id'],
         };
         if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateSpotGetV2ExTradefee (this.extend (request, params));
+            const response: Dict = await this.privateSpotGetV2ExTradefee (this.extend (request, params));
             //
             // {
             //     "statusDescription": "Success",
@@ -517,9 +505,9 @@ export default class zebpay extends Exchange {
             //       } ,
             //     "statusCode": 200,
             // }
-            data = this.safeDict (response, 'data', {});
+            return this.parseTradingFee (this.safeDict (response, 'data', {}), market);
         } else {
-            response = await this.publicSwapGetV1ExchangeTradefee (this.extend (request, params));
+            const response: Dict = await this.publicSwapGetV1ExchangeTradefee (this.extend (request, params));
             //
             // {
             //     "statusDescription": "OK",
@@ -536,9 +524,8 @@ export default class zebpay extends Exchange {
             // }
             //
             const responseData = this.safeList (response, 'data', []);
-            data = this.safeDict (responseData, 0, {});
+            return this.parseTradingFee (this.safeDict (responseData, 0, {}), market);
         }
-        return this.parseTradingFee (data, market);
     }
 
     /**
@@ -551,12 +538,9 @@ export default class zebpay extends Exchange {
      */
     override async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTradingFees', undefined, params);
-        let response = undefined;
-        if (type === 'spot') {
-            response = await this.publicSpotGetV2ExTradefees (paramsMarketType);
-        } else {
-            response = await this.publicSwapGetV1ExchangeTradefees (paramsMarketType);
-        }
+        const response: Dict = (type === 'spot')
+            ? await this.publicSpotGetV2ExTradefees (paramsMarketType)
+            : await this.publicSwapGetV1ExchangeTradefees (paramsMarketType);
         //
         // {
         //     "statusDescription": "OK",
@@ -606,24 +590,21 @@ export default class zebpay extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            //
-            //       {
-            //         "asks": [
-            //                 [5000, 1000],           //Price, quantity
-            //                 [6000, 1983]            //Price, quantity
-            //         ],
-            //         "bids": [
-            //                 [3200, 800],            //Price, quantity
-            //                 [3100, 100]             //Price, quantity
-            //         ],
-            //       }
-            // }
-            response = await this.publicSpotGetV2MarketOrderbook (this.extend (request, params));
-        } else {
-            response = await this.publicSwapGetV1MarketOrderBook (this.extend (request, params));
-        }
+        const response: Dict = (this.safeBool (market, 'spot', false))
+            ? await this.publicSpotGetV2MarketOrderbook (this.extend (request, params))
+            : await this.publicSwapGetV1MarketOrderBook (this.extend (request, params));
+        //
+        //       {
+        //         "asks": [
+        //                 [5000, 1000],           //Price, quantity
+        //                 [6000, 1983]            //Price, quantity
+        //         ],
+        //         "bids": [
+        //                 [3200, 800],            //Price, quantity
+        //                 [3100, 100]             //Price, quantity
+        //         ],
+        //       }
+        // }
         const bookData = this.safeDict (response, 'data', {});
         const orderbook = this.parseOrderBook (bookData, market['symbol'], undefined, 'bids', 'asks', 0, 1);
         orderbook['nonce'] = this.safeInteger (bookData, 'nonce');
@@ -648,30 +629,27 @@ export default class zebpay extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.publicSpotGetV2MarketTicker (this.extend (request, params));
-            //
-            //     [
-            //        {
-            //            "symbol": "BTC-INR",
-            //            "bestBid": "4900000",
-            //            "bestBidQty": "0.00014938",
-            //            "bestAsk": "",
-            //            "bestAskQty": "0",
-            //            "priceChange": "-98134.56",
-            //            "priceChangePercent": "-1.84",
-            //            "high": "5433400",
-            //            "low": "5333400",
-            //            "vol": "0.0002",
-            //            "volValue": "1066.68",
-            //            "last": "5333400"
-            //        }
-            //     ]
-            //
-        } else {
-            response = await this.publicSwapGetV1MarketTicker24Hr (this.extend (request, params));
-        }
+        const response: Dict = (this.safeBool (market, 'spot', false))
+            ? await this.publicSpotGetV2MarketTicker (this.extend (request, params))
+            : await this.publicSwapGetV1MarketTicker24Hr (this.extend (request, params));
+        //
+        //     [
+        //        {
+        //            "symbol": "BTC-INR",
+        //            "bestBid": "4900000",
+        //            "bestBidQty": "0.00014938",
+        //            "bestAsk": "",
+        //            "bestAskQty": "0",
+        //            "priceChange": "-98134.56",
+        //            "priceChangePercent": "-1.84",
+        //            "high": "5433400",
+        //            "low": "5333400",
+        //            "vol": "0.0002",
+        //            "volValue": "1066.68",
+        //            "last": "5333400"
+        //        }
+        //     ]
+        //
         const data = this.safeDict (response, 'data', {});
         return this.parseTicker (data, market);
     }
@@ -743,9 +721,9 @@ export default class zebpay extends Exchange {
         };
         const until = this.safeInteger2 (params, 'until', 'endtime');
         const paramsOmitted = this.omit (params, [ 'until', 'endtime', 'endTime', 'interval', 'startTime' ]);
-        let response = undefined;
         let limitResolved: Int = limit;
-        if (this.safeBool (market, 'spot', false)) {
+        const isSpot = this.safeBool (market, 'spot', false);
+        if (isSpot) {
             if (limit === undefined) {
                 limitResolved = 100;
             }
@@ -759,8 +737,6 @@ export default class zebpay extends Exchange {
             if (until === undefined || since === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchOHLCV() requires a both a since and until/endtime parameter for spot markets');
             }
-            const paramsSpot = this.omit (paramsOmitted, 'priceType');
-            response = await this.publicSpotGetV2MarketKlines (this.extend (request, paramsSpot));
         } else {
             request['timeframe'] = timeframe;
             if (limit !== undefined) {
@@ -775,8 +751,10 @@ export default class zebpay extends Exchange {
                 }
                 request['until'] = until;
             }
-            response = await this.publicSwapPostV1MarketKlines (this.extend (request, paramsOmitted));
         }
+        const response: Dict = (isSpot)
+            ? await this.publicSpotGetV2MarketKlines (this.extend (request, this.omit (paramsOmitted, 'priceType')))
+            : await this.publicSwapPostV1MarketKlines (this.extend (request, paramsOmitted));
         //
         //             [
         //                 [
@@ -835,12 +813,9 @@ export default class zebpay extends Exchange {
         if ((this.safeBool (market, 'spot', false)) && limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.publicSpotGetV2MarketTrades (this.extend (request, params));
-        } else {
-            response = await this.publicSwapGetV1MarketAggTrade (this.extend (request, params));
-        }
+        const response: Dict = (this.safeBool (market, 'spot', false))
+            ? await this.publicSpotGetV2MarketTrades (this.extend (request, params))
+            : await this.publicSwapGetV1MarketAggTrade (this.extend (request, params));
         //
         //     [
         //         {
@@ -877,12 +852,10 @@ export default class zebpay extends Exchange {
             market = this.market (symbol);
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
-        let response = undefined;
         if (type === 'spot') {
             throw new NotSupported (this.id + ' fetchMyTrades() does not support spot markets');
-        } else {
-            response = await this.privateSwapGetV1TradeHistory (paramsMarketType);
         }
+        const response: Dict = await this.privateSwapGetV1TradeHistory (paramsMarketType);
         const data = this.safeDict (response, 'data', {});
         const items = this.safeList (data, 'items', []);
         return this.parseTrades (items, market, since, limit);
@@ -1008,12 +981,9 @@ export default class zebpay extends Exchange {
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         const isSpot = (type === 'spot');
-        let response = undefined;
-        if (isSpot) {
-            response = await this.privateSpotGetV2AccountBalance (paramsMarketType);
-        } else {
-            response = await this.privateSwapGetV1WalletBalance (paramsMarketType);
-        }
+        const response: Dict = (isSpot)
+            ? await this.privateSpotGetV2AccountBalance (paramsMarketType)
+            : await this.privateSwapGetV1WalletBalance (paramsMarketType);
         //
         //     {
         //         "data": [
@@ -1068,36 +1038,36 @@ export default class zebpay extends Exchange {
             'symbol': market['id'],
             'side': side.toUpperCase (),
         };
-        let response = undefined;
         if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateSpotPostV2ExOrders (this.spotOrderBody (symbol, type, amount, request, price, query));
+            const spotResponse: Dict = await this.privateSpotPostV2ExOrders (this.spotOrderBody (symbol, type, amount, request, price, query));
+            return this.parseOrder (this.safeDict (spotResponse, 'data', {}), market);
+        }
+        const marginAsset = this.safeString (query, 'marginAsset', 'INR');
+        const formType = this.safeStringUpper (query, 'formType', 'ORDER_FORM');
+        request['formType'] = formType;
+        request['amount'] = this.parseToNumeric (this.amountToPrecision (this.safeString (market, 'id'), amount));
+        request['marginAsset'] = marginAsset;
+        const hasTP = takeProfitPrice !== undefined;
+        const hasSL = stopLossPrice !== undefined;
+        if (hasTP || hasSL) {
+            if (hasTP) {
+                request['takeProfitPrice'] = this.parseToNumeric (this.priceToPrecision (symbol, takeProfitPrice));
+            }
+            if (hasSL) {
+                request['stopLossPrice'] = this.parseToNumeric (this.priceToPrecision (symbol, stopLossPrice));
+            }
         } else {
-            const marginAsset = this.safeString (query, 'marginAsset', 'INR');
-            const formType = this.safeStringUpper (query, 'formType', 'ORDER_FORM');
-            request['formType'] = formType;
-            request['amount'] = this.parseToNumeric (this.amountToPrecision (this.safeString (market, 'id'), amount));
-            request['marginAsset'] = marginAsset;
-            const hasTP = takeProfitPrice !== undefined;
-            const hasSL = stopLossPrice !== undefined;
-            if (hasTP || hasSL) {
-                if (hasTP) {
-                    request['takeProfitPrice'] = this.parseToNumeric (this.priceToPrecision (symbol, takeProfitPrice));
+            request['type'] = upperCaseType;
+            if (type === 'limit') {
+                if (price === undefined) {
+                    throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for limit orders');
                 }
-                if (hasSL) {
-                    request['stopLossPrice'] = this.parseToNumeric (this.priceToPrecision (symbol, stopLossPrice));
-                }
-                response = await this.privateSwapPostV1TradeOrderAddTPSL (this.extend (request, query));
-            } else {
-                request['type'] = upperCaseType;
-                if (type === 'limit') {
-                    if (price === undefined) {
-                        throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for limit orders');
-                    }
-                    request['price'] = this.parseToNumeric (this.priceToPrecision (symbol, price));
-                }
-                response = await this.privateSwapPostV1TradeOrder (this.extend (request, query));
+                request['price'] = this.parseToNumeric (this.priceToPrecision (symbol, price));
             }
         }
+        const response: Dict = (hasTP || hasSL)
+            ? await this.privateSwapPostV1TradeOrderAddTPSL (this.extend (request, query))
+            : await this.privateSwapPostV1TradeOrder (this.extend (request, query));
         //
         //    {
         //        "data": {
@@ -1151,11 +1121,10 @@ export default class zebpay extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let response = undefined;
         const request: Dict = {};
-        if (this.safeBool (market, 'spot', false)) {
+        const isSpot = this.safeBool (market, 'spot', false);
+        if (isSpot) {
             request['orderId'] = id;
-            response = await this.privateSpotDeleteV2ExOrder (this.extend (request, params));
         } else {
             const clientOrderId = this.safeString (params, 'clientOrderId');
             if (clientOrderId === undefined) {
@@ -1163,8 +1132,10 @@ export default class zebpay extends Exchange {
             }
             request['clientOrderId'] = clientOrderId;
             request['symbol'] = market['id'];
-            response = await this.privateSwapDeleteV1TradeOrder (this.extend (request, params));
         }
+        const response: Dict = (isSpot)
+            ? await this.privateSpotDeleteV2ExOrder (this.extend (request, params))
+            : await this.privateSwapDeleteV1TradeOrder (this.extend (request, params));
         //
         //    {
         //        "data": {
@@ -1228,14 +1199,13 @@ export default class zebpay extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
         let orders: Dict[] = [];
         if (this.safeBool (market, 'spot', false)) {
             request['currentPage'] = 1;
             if (limit !== undefined) {
                 request['pageSize'] = limit;
             }
-            response = await this.privateSpotGetV2ExOrders (this.extend (request, params));
+            const response: Dict = await this.privateSpotGetV2ExOrders (this.extend (request, params));
             const responseData = this.safeDict (response, 'data', {});
             orders = this.safeList (responseData, 'items', []);
         } else {
@@ -1245,7 +1215,7 @@ export default class zebpay extends Exchange {
             if (limit !== undefined) {
                 request['limit'] = limit;
             }
-            response = await this.privateSwapGetV1TradeOrderOpenOrders (this.extend (request, params));
+            const response: Dict = await this.privateSwapGetV1TradeOrderOpenOrders (this.extend (request, params));
             const responseData = this.safeDict (response, 'data', {});
             orders = this.safeList (responseData, 'data', []);
         }
@@ -1296,14 +1266,15 @@ export default class zebpay extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        const isSpot = this.safeBool (market, 'spot', false);
+        if (isSpot) {
             request['orderId'] = id;
-            response = await this.privateSpotGetV2ExOrder (this.extend (request, params));
         } else {
             request['id'] = id;
-            response = await this.privateSwapGetV1TradeOrder (this.extend (request, params));
         }
+        const response: Dict = (isSpot)
+            ? await this.privateSpotGetV2ExOrder (this.extend (request, params))
+            : await this.privateSwapGetV1TradeOrder (this.extend (request, params));
         //
         //     {
         //         "data": {

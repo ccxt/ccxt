@@ -1043,12 +1043,8 @@ export default class coinbaseexchange extends Exchange {
         };
         // publicGetProductsIdTicker or publicGetProductsIdStats
         const method = this.safeString (this.options, 'fetchTickerMethod', 'publicGetProductsIdTicker');
-        let response = undefined;
-        if (method === 'publicGetProductsIdStats') {
-            response = await this.publicGetProductsIdStats (this.extend (request, params));
-        } else {
-            response = await this.publicGetProductsIdTicker (this.extend (request, params));
-        }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (method === 'publicGetProductsIdStats') ? await this.publicGetProductsIdStats (requestParams) : await this.publicGetProductsIdTicker (requestParams);
         //
         // publicGetProductsIdTicker
         //
@@ -1478,16 +1474,16 @@ export default class coinbaseexchange extends Exchange {
         }
         const request: Dict = {};
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_oid');
-        let response = undefined;
         if (clientOrderId === undefined) {
             request['id'] = id;
-            response = await this.privateGetOrdersId (this.extend (request, params));
+            const response = await this.privateGetOrdersId (this.extend (request, params));
+            return this.parseOrder (response);
         } else {
             request['client_oid'] = clientOrderId;
             const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_oid' ]);
-            response = await this.privateGetOrdersClientClientOid (this.extend (request, paramsOmitted));
+            const response = await this.privateGetOrdersClientClientOid (this.extend (request, paramsOmitted));
+            return this.parseOrder (response);
         }
-        return this.parseOrder (response);
     }
 
     /**
@@ -1721,13 +1717,13 @@ export default class coinbaseexchange extends Exchange {
             market = this.market (symbol);
             request['product_id'] = market['symbol']; // the request will be more performant if you include it
         }
-        let response = undefined;
         if (clientOrderId === undefined) {
-            response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
+            const response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
+            return this.safeOrder ({ 'info': response });
         } else {
-            response = await this.privateDeleteOrdersClientClientOid (this.extend (request, paramsOmitted));
+            const response = await this.privateDeleteOrdersClientClientOid (this.extend (request, paramsOmitted));
+            return this.safeOrder ({ 'info': response });
         }
-        return this.safeOrder ({ 'info': response });
     }
 
     /**
@@ -1781,22 +1777,25 @@ export default class coinbaseexchange extends Exchange {
             'currency': currency['id'],
             'amount': amount,
         };
-        let response = undefined;
+        const response: Dict = await this.submitWithdrawal (request, address, tagWithdrawTag, paramsWithdrawTag);
+        if (response === undefined) {
+            throw new ExchangeError (this.id + ' withdraw() error: ' + this.json (response));
+        }
+        return this.parseTransaction (response, currency);
+    }
+
+    async submitWithdrawal (request: Dict, address: string, tagWithdrawTag: Str, paramsWithdrawTag: Dict): Promise<Dict> {
         if ('payment_method_id' in paramsWithdrawTag) {
-            response = await this.privatePostWithdrawalsPaymentMethod (this.extend (request, paramsWithdrawTag));
+            return await this.privatePostWithdrawalsPaymentMethod (this.extend (request, paramsWithdrawTag));
         } else if ('coinbase_account_id' in paramsWithdrawTag) {
-            response = await this.privatePostWithdrawalsCoinbaseAccount (this.extend (request, paramsWithdrawTag));
+            return await this.privatePostWithdrawalsCoinbaseAccount (this.extend (request, paramsWithdrawTag));
         } else {
             request['crypto_address'] = address;
             if (tagWithdrawTag !== undefined) {
                 request['destination_tag'] = tagWithdrawTag;
             }
-            response = await this.privatePostWithdrawalsCrypto (this.extend (request, paramsWithdrawTag));
+            return await this.privatePostWithdrawalsCrypto (this.extend (request, paramsWithdrawTag));
         }
-        if (response === undefined) {
-            throw new ExchangeError (this.id + ' withdraw() error: ' + this.json (response));
-        }
-        return this.parseTransaction (response, currency);
     }
 
     parseLedgerEntryType (type: Str): Str {

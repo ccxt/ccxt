@@ -1207,15 +1207,13 @@ export default class latoken extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response: List = [];
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            response = await this.privateGetAuthTradePairCurrencyQuote (this.extend (request, params));
-        } else {
-            response = await this.privateGetAuthTrade (this.extend (request, params));
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: List = (symbol !== undefined) ? await this.privateGetAuthTradePairCurrencyQuote (requestParams) : await this.privateGetAuthTrade (requestParams);
         //
         //     [
         //         {
@@ -1390,7 +1388,6 @@ export default class latoken extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let response: List;
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
         // privateGetAuthOrderActive doesn't work even though its listed at https://api.latoken.com/doc/v2/#tag/Order/operation/getMyActiveOrders
@@ -1399,11 +1396,8 @@ export default class latoken extends Exchange {
             'currency': market['baseId'],
             'quote': market['quoteId'],
         };
-        if (isTrigger === true) {
-            response = await this.privateGetAuthStopOrderPairCurrencyQuoteActive (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateGetAuthOrderPairCurrencyQuoteActive (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: List = (isTrigger === true) ? await this.privateGetAuthStopOrderPairCurrencyQuoteActive (requestParams) : await this.privateGetAuthOrderPairCurrencyQuoteActive (requestParams);
         //
         //     [
         //         {
@@ -1460,22 +1454,17 @@ export default class latoken extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        let response: List;
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            if (isTrigger === true) {
-                response = await this.privateGetAuthStopOrderPairCurrencyQuote (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateGetAuthOrderPairCurrencyQuote (this.extend (request, paramsOmitted));
-            }
+            const requestParams: Dict = this.extend (request, paramsOmitted);
+            const response: List = (isTrigger === true) ? await this.privateGetAuthStopOrderPairCurrencyQuote (requestParams) : await this.privateGetAuthOrderPairCurrencyQuote (requestParams);
+            return this.parseOrders (response, market, since, limit);
         } else {
-            if (isTrigger === true) {
-                response = await this.privateGetAuthStopOrder (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateGetAuthOrder (this.extend (request, paramsOmitted));
-            }
+            const requestParams: Dict = this.extend (request, paramsOmitted);
+            const response: List = (isTrigger === true) ? await this.privateGetAuthStopOrder (requestParams) : await this.privateGetAuthOrder (requestParams);
+            return this.parseOrders (response, market, since, limit);
         }
         //
         //     [
@@ -1499,7 +1488,6 @@ export default class latoken extends Exchange {
         //         }
         //     ]
         //
-        return this.parseOrders (response, market, since, limit);
     }
 
     /**
@@ -1523,12 +1511,8 @@ export default class latoken extends Exchange {
         };
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
-        let response: Dict;
-        if (isTrigger === true) {
-            response = await this.privateGetAuthStopOrderGetOrderId (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateGetAuthOrderGetOrderId (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (isTrigger === true) ? await this.privateGetAuthStopOrderGetOrderId (requestParams) : await this.privateGetAuthOrderGetOrderId (requestParams);
         //
         //     {
         //         "id":"a76bd262-3560-4bfb-98ac-1cedd394f4fc",
@@ -1595,13 +1579,11 @@ export default class latoken extends Exchange {
         }
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         const paramsOmitted: Dict = this.omit (params, [ 'triggerPrice', 'stopPrice' ]);
-        let response: Dict;
         if (triggerPrice !== undefined) {
             request['stopPrice'] = this.priceToPrecision (symbol, triggerPrice);
-            response = await this.privatePostAuthStopOrderPlace (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostAuthOrderPlace (this.extend (request, paramsOmitted));
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (triggerPrice !== undefined) ? await this.privatePostAuthStopOrderPlace (requestParams) : await this.privatePostAuthOrderPlace (requestParams);
         //
         //    {
         //        "baseCurrency": "f7dac554-8139-4ff6-841f-0e586a5984a0",
@@ -1638,12 +1620,8 @@ export default class latoken extends Exchange {
         };
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
-        let response: Dict;
-        if (isTrigger === true) {
-            response = await this.privatePostAuthStopOrderCancel (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostAuthOrderCancel (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (isTrigger === true) ? await this.privatePostAuthStopOrderCancel (requestParams) : await this.privatePostAuthOrderCancel (requestParams);
         //
         //     {
         //         "id": "12345678-1234-1244-1244-123456789012",
@@ -1678,22 +1656,17 @@ export default class latoken extends Exchange {
         let market: Market = undefined;
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
-        let response: Dict;
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['currency'] = market['baseId'];
             request['quote'] = market['quoteId'];
-            if (isTrigger === true) {
-                response = await this.privatePostAuthStopOrderCancelAllCurrencyQuote (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privatePostAuthOrderCancelAllCurrencyQuote (this.extend (request, paramsOmitted));
-            }
+            const requestParams: Dict = this.extend (request, paramsOmitted);
+            const response: Dict = (isTrigger === true) ? await this.privatePostAuthStopOrderCancelAllCurrencyQuote (requestParams) : await this.privatePostAuthOrderCancelAllCurrencyQuote (requestParams);
+            return [ this.safeOrder ({ 'info': response }) ];
         } else {
-            if (isTrigger === true) {
-                response = await this.privatePostAuthStopOrderCancelAll (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privatePostAuthOrderCancelAll (this.extend (request, paramsOmitted));
-            }
+            const requestParams: Dict = this.extend (request, paramsOmitted);
+            const response: Dict = (isTrigger === true) ? await this.privatePostAuthStopOrderCancelAll (requestParams) : await this.privatePostAuthOrderCancelAll (requestParams);
+            return [ this.safeOrder ({ 'info': response }) ];
         }
         //
         //     {
@@ -1701,11 +1674,6 @@ export default class latoken extends Exchange {
         //         "status":"SUCCESS"
         //     }
         //
-        return [
-            this.safeOrder ({
-                'info': response,
-            }),
-        ];
     }
 
     /**
@@ -1923,13 +1891,15 @@ export default class latoken extends Exchange {
             'recipient': toAccount,
             'value': this.currencyToPrecision (code, amount),
         };
-        let response: Dict;
         if (toAccount.indexOf ('@') >= 0) {
-            response = await this.privatePostAuthTransferEmail (this.extend (request, params));
+            const response = await this.privatePostAuthTransferEmail (this.extend (request, params));
+            return this.parseTransfer (response);
         } else if (toAccount.length === 36) {
-            response = await this.privatePostAuthTransferId (this.extend (request, params));
+            const response = await this.privatePostAuthTransferId (this.extend (request, params));
+            return this.parseTransfer (response);
         } else {
-            response = await this.privatePostAuthTransferPhone (this.extend (request, params));
+            const response = await this.privatePostAuthTransferPhone (this.extend (request, params));
+            return this.parseTransfer (response);
         }
         //
         //     {
@@ -1953,7 +1923,6 @@ export default class latoken extends Exchange {
         //         "fee": 0
         //     }
         //
-        return this.parseTransfer (response);
     }
 
     override parseTransfer (transfer: Dict, currency: Currency = undefined): TransferEntry {

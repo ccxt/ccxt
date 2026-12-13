@@ -5,7 +5,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/mercado.js';
 import { ExchangeError, ArgumentsRequired, InvalidOrder } from './base/errors.js';
 import { TICK_SIZE, ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from './base/functions/number.js';
-import type { Balances, Currency, Dict, Int, Market, NullableDict, NullableList, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Endpoint, List, Bool } from './base/types.js';
+import type { Balances, Currency, Dict, Int, Market, NullableDict, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Endpoint, List, Bool } from './base/types.js';
 import { Precise } from './base/Precise.js';
 
 //  ---------------------------------------------------------------------------
@@ -534,15 +534,16 @@ export default class mercado extends Exchange {
             request['from'] = this.parseToInt (since / 1000);
         }
         const to = this.safeInteger (params, 'to');
-        let response: NullableList = undefined;
         if ((since !== undefined) && (to !== undefined)) {
-            response = await this.publicGetCoinTradesFromTo (this.extend (request, params));
+            const response = await this.publicGetCoinTradesFromTo (this.extend (request, params));
+            return this.parseTrades (response, market, since, limit);
         } else if (since !== undefined) {
-            response = await this.publicGetCoinTradesFrom (this.extend (request, params));
+            const response = await this.publicGetCoinTradesFrom (this.extend (request, params));
+            return this.parseTrades (response, market, since, limit);
         } else {
-            response = await this.publicGetCoinTrades (this.extend (request, params));
+            const response = await this.publicGetCoinTrades (this.extend (request, params));
+            return this.parseTrades (response, market, since, limit);
         }
-        return this.parseTrades (response, market, since, limit);
     }
 
     override parseBalance (response: Dict): Balances {
@@ -602,14 +603,22 @@ export default class mercado extends Exchange {
         const request: Dict = {
             'coin_pair': market['id'],
         };
-        let response: NullableDict = undefined;
+        const response: Dict = await this.submitOrder (request, precisionSymbol, type, side, amount, price, params);
+        // TODO: replace this with a call to parseOrder for unification
+        return this.safeOrder ({
+            'info': response,
+            'id': this.safeString (this.safeDict (this.safeDict (response, 'response_data'), 'order'), 'order_id'),
+        }, market);
+    }
+
+    async submitOrder (request: Dict, precisionSymbol: string, type: OrderType, side: OrderSide, amount: number, price: Num, params: Dict = {}): Promise<Dict> {
         if (type === 'limit') {
             request['limit_price'] = this.priceToPrecision (precisionSymbol, price);
             request['quantity'] = this.amountToPrecision (precisionSymbol, amount);
             if (side === 'buy') {
-                response = await this.privatePostPlaceBuyOrder (this.extend (request, params));
+                return await this.privatePostPlaceBuyOrder (this.extend (request, params));
             } else {
-                response = await this.privatePostPlaceSellOrder (this.extend (request, params));
+                return await this.privatePostPlaceSellOrder (this.extend (request, params));
             }
         } else {
             if (side === 'buy') {
@@ -619,17 +628,12 @@ export default class mercado extends Exchange {
                 const amountString = this.numberToString (amount);
                 const priceString = this.numberToString (price);
                 request['cost'] = this.priceToPrecision (precisionSymbol, this.parseToNumeric (Precise.stringMul (amountString, priceString)));
-                response = await this.privatePostPlaceMarketBuyOrder (this.extend (request, params));
+                return await this.privatePostPlaceMarketBuyOrder (this.extend (request, params));
             } else {
                 request['quantity'] = this.amountToPrecision (precisionSymbol, amount);
-                response = await this.privatePostPlaceMarketSellOrder (this.extend (request, params));
+                return await this.privatePostPlaceMarketSellOrder (this.extend (request, params));
             }
         }
-        // TODO: replace this with a call to parseOrder for unification
-        return this.safeOrder ({
-            'info': response,
-            'id': this.safeString (this.safeDict (this.safeDict (response, 'response_data'), 'order'), 'order_id'),
-        }, market);
     }
 
     /**

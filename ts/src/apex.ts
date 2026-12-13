@@ -1776,14 +1776,14 @@ export default class apex extends Exchange {
     override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clientId', 'clientOrderId', 'client_order_id' ]);
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['id'] = clientOrderId;
-            response = await this.privatePostV3DeleteClientOrderId (this.extend (request, this.omit (params, [ 'clientId', 'clientOrderId', 'client_order_id' ])));
         } else {
             request['id'] = id;
-            response = await this.privatePostV3DeleteOrder (this.extend (request, params));
         }
+        const query: Dict = (clientOrderId !== undefined) ? this.omit (params, [ 'clientId', 'clientOrderId', 'client_order_id' ]) : params;
+        const requestParams: Dict = this.extend (request, query);
+        const response: Dict = (clientOrderId !== undefined) ? await this.privatePostV3DeleteClientOrderId (requestParams) : await this.privatePostV3DeleteOrder (requestParams);
         const data = this.safeDict (response, 'data', {});
         return this.safeOrder (data);
     }
@@ -1806,14 +1806,14 @@ export default class apex extends Exchange {
         }
         const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clientId', 'clientOrderId', 'client_order_id' ]);
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['id'] = clientOrderId;
-            response = await this.privateGetV3OrderByClientOrderId (this.extend (request, this.omit (params, [ 'clientId', 'clientOrderId', 'client_order_id' ])));
         } else {
             request['id'] = id;
-            response = await this.privateGetV3Order (this.extend (request, params));
         }
+        const query: Dict = (clientOrderId !== undefined) ? this.omit (params, [ 'clientId', 'clientOrderId', 'client_order_id' ]) : params;
+        const requestParams: Dict = this.extend (request, query);
+        const response: Dict = (clientOrderId !== undefined) ? await this.privateGetV3OrderByClientOrderId (requestParams) : await this.privateGetV3Order (requestParams);
         const data = this.safeDict (response, 'data', {});
         return this.parseOrder (data);
     }

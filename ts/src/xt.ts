@@ -1518,14 +1518,7 @@ export default class xt extends Exchange {
         if (until !== undefined) {
             request['endTime'] = until;
         }
-        let response = undefined;
-        if (this.safeBool (market, 'linear', false)) {
-            response = await this.publicLinearGetFutureMarketV1PublicQKline (this.extend (request, paramsOmitted));
-        } else if (this.safeBool (market, 'inverse', false)) {
-            response = await this.publicInverseGetFutureMarketV1PublicQKline (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.publicSpotGetKline (this.extend (request, paramsOmitted));
-        }
+        const response: Dict = await this.fetchOHLCVResponse (market, this.extend (request, paramsOmitted));
         //
         // spot
         //
@@ -1569,6 +1562,16 @@ export default class xt extends Exchange {
         //
         const ohlcvs = this.safeList (response, 'result', []);
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
+    }
+
+    async fetchOHLCVResponse (market: Market, request: Dict): Promise<Dict> {
+        if (this.safeBool (market, 'linear', false)) {
+            return await this.publicLinearGetFutureMarketV1PublicQKline (request);
+        }
+        if (this.safeBool (market, 'inverse', false)) {
+            return await this.publicInverseGetFutureMarketV1PublicQKline (request);
+        }
+        return await this.publicSpotGetKline (request);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -1633,24 +1636,18 @@ export default class xt extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
         if (this.safeBool (market, 'spot', false)) {
             if (limit !== undefined) {
                 request['limit'] = Math.min (limit, 500);
             }
-            response = await this.publicSpotGetDepth (this.extend (request, params));
         } else {
             if (limit !== undefined) {
                 request['level'] = Math.min (limit, 50);
             } else {
                 request['level'] = 50;
             }
-            if (this.safeBool (market, 'linear', false)) {
-                response = await this.publicLinearGetFutureMarketV1PublicQDepth (this.extend (request, params));
-            } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.publicInverseGetFutureMarketV1PublicQDepth (this.extend (request, params));
-            }
         }
+        const response: Dict = await this.fetchOrderBookResponse (market, this.extend (request, params));
         //
         // spot
         //
@@ -1709,6 +1706,19 @@ export default class xt extends Exchange {
         return swapOb;
     }
 
+    async fetchOrderBookResponse (market: Market, request: Dict): Promise<Dict> {
+        if (this.safeBool (market, 'spot', false)) {
+            return await this.publicSpotGetDepth (request);
+        }
+        if (this.safeBool (market, 'linear', false)) {
+            return await this.publicLinearGetFutureMarketV1PublicQDepth (request);
+        }
+        if (this.safeBool (market, 'inverse', false)) {
+            return await this.publicInverseGetFutureMarketV1PublicQDepth (request);
+        }
+        return {};
+    }
+
     /**
      * @method
      * @name xt#fetchTicker
@@ -1727,14 +1737,7 @@ export default class xt extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
-        if (this.safeBool (market, 'linear', false)) {
-            response = await this.publicLinearGetFutureMarketV1PublicQAggTicker (this.extend (request, params));
-        } else if (this.safeBool (market, 'inverse', false)) {
-            response = await this.publicInverseGetFutureMarketV1PublicQAggTicker (this.extend (request, params));
-        } else {
-            response = await this.publicSpotGetTicker24h (this.extend (request, params));
-        }
+        const response: Dict = await this.fetchTickerResponse (market, this.extend (request, params));
         //
         // spot
         //
@@ -1789,6 +1792,16 @@ export default class xt extends Exchange {
         return this.parseTicker (ticker, market);
     }
 
+    async fetchTickerResponse (market: Market, request: Dict): Promise<Dict> {
+        if (this.safeBool (market, 'linear', false)) {
+            return await this.publicLinearGetFutureMarketV1PublicQAggTicker (request);
+        }
+        if (this.safeBool (market, 'inverse', false)) {
+            return await this.publicInverseGetFutureMarketV1PublicQAggTicker (request);
+        }
+        return await this.publicSpotGetTicker24h (request);
+    }
+
     /**
      * @method
      * @name xt#fetchTickers
@@ -1812,16 +1825,9 @@ export default class xt extends Exchange {
             }
         }
         const request: Dict = {};
-        let response = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchTickers', market, paramsMarketType);
-        if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicQAggTickers (this.extend (request, paramsSubType));
-        } else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.publicLinearGetFutureMarketV1PublicQAggTickers (this.extend (request, paramsSubType));
-        } else {
-            response = await this.publicSpotGetTicker24h (this.extend (request, paramsSubType));
-        }
+        const response: Dict = await this.fetchTickersResponse (type, subType, this.extend (request, paramsSubType));
         //
         // spot
         //
@@ -1882,6 +1888,16 @@ export default class xt extends Exchange {
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
 
+    async fetchTickersResponse (marketType: Str, subType: Str, request: Dict): Promise<Dict> {
+        if (subType === 'inverse') {
+            return await this.publicInverseGetFutureMarketV1PublicQAggTickers (request);
+        }
+        if ((subType === 'linear') || (marketType === 'swap') || (marketType === 'future')) {
+            return await this.publicLinearGetFutureMarketV1PublicQAggTickers (request);
+        }
+        return await this.publicSpotGetTicker24h (request);
+    }
+
     /**
      * @method
      * @name xt#fetchBidsAsks
@@ -1910,14 +1926,7 @@ export default class xt extends Exchange {
         const isInverse = (subType === 'inverse');
         const isLinear = (subType === 'linear') || (type === 'swap') || (type === 'future');
         const isContract = isInverse || isLinear;
-        let response = undefined;
-        if (isInverse) {
-            response = await this.publicInverseGetFutureMarketV1PublicQTickerBooks (this.extend (request, paramsSubType));
-        } else if (isLinear) {
-            response = await this.publicLinearGetFutureMarketV1PublicQTickerBooks (this.extend (request, paramsSubType));
-        } else {
-            response = await this.publicSpotGetTickerBook (this.extend (request, paramsSubType));
-        }
+        const response: Dict = await this.fetchBidsAsksResponse (isInverse, isLinear, this.extend (request, paramsSubType));
         //
         // spot
         //
@@ -1973,6 +1982,16 @@ export default class xt extends Exchange {
             }
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
+    }
+
+    async fetchBidsAsksResponse (isInverse: boolean, isLinear: boolean, request: Dict): Promise<Dict> {
+        if (isInverse) {
+            return await this.publicInverseGetFutureMarketV1PublicQTickerBooks (request);
+        }
+        if (isLinear) {
+            return await this.publicLinearGetFutureMarketV1PublicQTickerBooks (request);
+        }
+        return await this.publicSpotGetTickerBook (request);
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -2096,22 +2115,14 @@ export default class xt extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            if (limit !== undefined) {
+        if (limit !== undefined) {
+            if (this.safeBool (market, 'spot', false)) {
                 request['limit'] = Math.min (limit, 1000);
-            }
-            response = await this.publicSpotGetTradeRecent (this.extend (request, params));
-        } else {
-            if (limit !== undefined) {
+            } else {
                 request['num'] = Math.min (limit, 1000);
             }
-            if (this.safeBool (market, 'linear', false)) {
-                response = await this.publicLinearGetFutureMarketV1PublicQDeal (this.extend (request, params));
-            } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.publicInverseGetFutureMarketV1PublicQDeal (this.extend (request, params));
-            }
         }
+        const response: Dict = await this.fetchTradesResponse (market, this.extend (request, params));
         //
         // spot
         //
@@ -2152,6 +2163,19 @@ export default class xt extends Exchange {
         return this.parseTrades (trades, market);
     }
 
+    async fetchTradesResponse (market: Market, request: Dict): Promise<Dict> {
+        if (this.safeBool (market, 'spot', false)) {
+            return await this.publicSpotGetTradeRecent (request);
+        }
+        if (this.safeBool (market, 'linear', false)) {
+            return await this.publicLinearGetFutureMarketV1PublicQDeal (request);
+        }
+        if (this.safeBool (market, 'inverse', false)) {
+            return await this.publicInverseGetFutureMarketV1PublicQDeal (request);
+        }
+        return {};
+    }
+
     /**
      * @method
      * @name xt#fetchMyTrades
@@ -2177,30 +2201,7 @@ export default class xt extends Exchange {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        let response = undefined;
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
-        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchMyTrades', market, paramsMarketType);
-        if ((subType !== undefined) || (type === 'swap') || (type === 'future')) {
-            if (limit !== undefined) {
-                request['size'] = limit;
-            }
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1OrderTradeList (this.extend (request, paramsSubType));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1OrderTradeList (this.extend (request, paramsSubType));
-            }
-        } else {
-            const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchMyTrades', paramsSubType);
-            let marginOrSpotRequest: Str = 'SPOT';
-            if (marginMode !== undefined) {
-                marginOrSpotRequest = 'LEVER';
-            }
-            request['bizType'] = marginOrSpotRequest;
-            if (limit !== undefined) {
-                request['limit'] = limit;
-            }
-            response = await this.privateSpotGetTrade (this.extend (request, paramsMarginMode));
-        }
+        const response: Dict = await this.fetchMyTradesResponse (market, request, limit, params);
         //
         // spot and margin
         //
@@ -2262,6 +2263,30 @@ export default class xt extends Exchange {
         const data = this.safeDict (response, 'result', {});
         const trades: Dict[] = this.safeList (data, 'items', []);
         return this.parseTrades (trades, market, since, limit);
+    }
+
+    async fetchMyTradesResponse (market: Market, request: Dict, limit: Int = undefined, params: Dict = {}): Promise<Dict> {
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
+        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchMyTrades', market, paramsMarketType);
+        if ((subType !== undefined) || (type === 'swap') || (type === 'future')) {
+            if (limit !== undefined) {
+                request['size'] = limit;
+            }
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1OrderTradeList (this.extend (request, paramsSubType));
+            }
+            return await this.privateLinearGetFutureTradeV1OrderTradeList (this.extend (request, paramsSubType));
+        }
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchMyTrades', paramsSubType);
+        let marginOrSpotRequest: Str = 'SPOT';
+        if (marginMode !== undefined) {
+            marginOrSpotRequest = 'LEVER';
+        }
+        request['bizType'] = marginOrSpotRequest;
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
+        return await this.privateSpotGetTrade (this.extend (request, paramsMarginMode));
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -2450,17 +2475,10 @@ export default class xt extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let response = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchBalance', undefined, paramsMarketType);
         const isContractWallet = ((type === 'swap') || (type === 'future'));
-        if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1BalanceList (paramsSubType);
-        } else if ((subType === 'linear') || isContractWallet) {
-            response = await this.privateLinearGetFutureUserV1BalanceList (paramsSubType);
-        } else {
-            response = await this.privateSpotGetBalances (paramsSubType);
-        }
+        const response: Dict = await this.fetchBalanceResponse (subType, isContractWallet, paramsSubType);
         //
         // spot
         //
@@ -2513,6 +2531,16 @@ export default class xt extends Exchange {
             balances = this.safeList (data, 'assets', []);
         }
         return this.parseBalanceList (balances);
+    }
+
+    async fetchBalanceResponse (subType: Str, isContractWallet: boolean, params: Dict = {}): Promise<Dict> {
+        if (subType === 'inverse') {
+            return await this.privateInverseGetFutureUserV1BalanceList (params);
+        }
+        if ((subType === 'linear') || isContractWallet) {
+            return await this.privateLinearGetFutureUserV1BalanceList (params);
+        }
+        return await this.privateSpotGetBalances (params);
     }
 
     parseBalanceList (response: List): Balances {
@@ -2719,8 +2747,21 @@ export default class xt extends Exchange {
             'symbol': market['id'],
             'origQty': this.amountToPrecision (symbol, amount),
         };
+        const response: Dict = await this.createContractOrderResponse (market, symbol, type, side, request, price, params);
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "msgInfo": "success",
+        //         "error": null,
+        //         "result": "206410760006650176"
+        //     }
+        //
+        return this.parseOrder (this.extend ({}, response), market);
+    }
+
+    async createContractOrderResponse (market: Market, symbol: string, orderType: OrderType, side: OrderSide, request: Dict, price: Num = undefined, params: Dict = {}): Promise<Dict> {
         let timeInForce = this.safeStringUpper (params, 'timeInForce');
-        const [ postOnly, paramsPostOnly ] = this.handlePostOnly (type === 'market', timeInForce === 'GTX', params);
+        const [ postOnly, paramsPostOnly ] = this.handlePostOnly (orderType === 'market', timeInForce === 'GTX', params);
         if (postOnly) {
             timeInForce = 'GTX';
         }
@@ -2742,7 +2783,6 @@ export default class xt extends Exchange {
             }
             request['positionSide'] = requestType;
         }
-        let response: NullableDict = undefined;
         const triggerPrice = this.safeNumber2 (paramsOmitted4, 'triggerPrice', 'stopPrice');
         const stopLoss = this.safeNumber2 (paramsOmitted4, 'stopLoss', 'triggerStopPrice');
         const takeProfit = this.safeNumber2 (paramsOmitted4, 'takeProfit', 'triggerProfitPrice');
@@ -2782,9 +2822,9 @@ export default class xt extends Exchange {
             }
             const paramsOmitted3: Dict = this.omit (paramsMarginMode, [ 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice' ]);
             if (this.safeBool (market, 'linear', false)) {
-                response = await this.privateLinearPostFutureTradeV1EntrustCreateTrack (this.extend (request, paramsOmitted3));
+                return await this.privateLinearPostFutureTradeV1EntrustCreateTrack (this.extend (request, paramsOmitted3));
             } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.privateInversePostFutureTradeV1EntrustCreateTrack (this.extend (request, paramsOmitted3));
+                return await this.privateInversePostFutureTradeV1EntrustCreateTrack (this.extend (request, paramsOmitted3));
             }
         } else if (isTrigger) {
             request['timeInForce'] = (timeInForce === undefined) ? 'GTC' : timeInForce;
@@ -2792,15 +2832,15 @@ export default class xt extends Exchange {
             request['orderSide'] = side.toUpperCase ();
             request['stopPrice'] = this.priceToPrecision (symbol, triggerPrice);
             let entrustType: Str = 'STOP';
-            if (type === 'market') {
+            if (orderType === 'market') {
                 entrustType = 'STOP_MARKET';
             }
             request['entrustType'] = entrustType;
             const paramsOmitted2: Dict = this.omit (paramsOmitted4, 'triggerPrice');
             if (this.safeBool (market, 'linear', false)) {
-                response = await this.privateLinearPostFutureTradeV1EntrustCreatePlan (this.extend (request, paramsOmitted2));
+                return await this.privateLinearPostFutureTradeV1EntrustCreatePlan (this.extend (request, paramsOmitted2));
             } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.privateInversePostFutureTradeV1EntrustCreatePlan (this.extend (request, paramsOmitted2));
+                return await this.privateInversePostFutureTradeV1EntrustCreatePlan (this.extend (request, paramsOmitted2));
             }
         } else if (isStopLoss || isTakeProfit) {
             if (isStopLoss) {
@@ -2810,28 +2850,20 @@ export default class xt extends Exchange {
             }
             const paramsOmitted: Dict = this.omit (paramsOmitted4, [ 'stopLoss', 'takeProfit' ]);
             if (this.safeBool (market, 'linear', false)) {
-                response = await this.privateLinearPostFutureTradeV1EntrustCreateProfit (this.extend (request, paramsOmitted));
+                return await this.privateLinearPostFutureTradeV1EntrustCreateProfit (this.extend (request, paramsOmitted));
             } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.privateInversePostFutureTradeV1EntrustCreateProfit (this.extend (request, paramsOmitted));
+                return await this.privateInversePostFutureTradeV1EntrustCreateProfit (this.extend (request, paramsOmitted));
             }
         } else {
             request['orderSide'] = side.toUpperCase ();
-            request['orderType'] = type.toUpperCase ();
+            request['orderType'] = orderType.toUpperCase ();
             if (this.safeBool (market, 'linear', false)) {
-                response = await this.privateLinearPostFutureTradeV1OrderCreate (this.extend (request, paramsOmitted4));
+                return await this.privateLinearPostFutureTradeV1OrderCreate (this.extend (request, paramsOmitted4));
             } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.privateInversePostFutureTradeV1OrderCreate (this.extend (request, paramsOmitted4));
+                return await this.privateInversePostFutureTradeV1OrderCreate (this.extend (request, paramsOmitted4));
             }
         }
-        //
-        //     {
-        //         "returnCode": 0,
-        //         "msgInfo": "success",
-        //         "error": null,
-        //         "result": "206410760006650176"
-        //     }
-        //
-        return this.parseOrder (this.extend ({}, response), market);
+        return {};
     }
 
     /**
@@ -2859,56 +2891,7 @@ export default class xt extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const request: Dict = {};
-        let response = undefined;
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
-        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOrder', market, paramsMarketType);
-        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
-        const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
-        const trailing = this.safeBool (paramsSubType, 'trailing', false);
-        if (trailing) {
-            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
-            if (!isContract) {
-                throw new NotSupported (this.id + ' fetchOrder() trailing orders are only supported on swap and future markets');
-            }
-        }
-        if (trigger === true) {
-            request['entrustId'] = id;
-        } else if (stopLossTakeProfit) {
-            request['profitId'] = id;
-        } else if (trailing) {
-            request['trackId'] = id;
-        } else {
-            request['orderId'] = id;
-        }
-        if (trigger === true) {
-            const paramsOmitted3: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustPlanDetail (this.extend (request, paramsOmitted3));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustPlanDetail (this.extend (request, paramsOmitted3));
-            }
-        } else if (stopLossTakeProfit) {
-            const paramsOmitted2: Dict = this.omit (paramsSubType, 'stopLossTakeProfit');
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustProfitDetail (this.extend (request, paramsOmitted2));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustProfitDetail (this.extend (request, paramsOmitted2));
-            }
-        } else if (trailing) {
-            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustTrackDetail (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustTrackDetail (this.extend (request, paramsOmitted));
-            }
-        } else if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureTradeV1OrderDetail (this.extend (request, paramsSubType));
-        } else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearGetFutureTradeV1OrderDetail (this.extend (request, paramsSubType));
-        } else {
-            response = await this.privateSpotGetOrderOrderId (this.extend (request, paramsSubType));
-        }
+        const response: Dict = await this.fetchOrderResponse (id, market, params);
         //
         // spot
         //
@@ -3030,6 +3013,53 @@ export default class xt extends Exchange {
         return this.parseOrder (order, market);
     }
 
+    async fetchOrderResponse (orderId: string, market: Market, params: Dict = {}): Promise<Dict> {
+        const request: Dict = {};
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
+        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOrder', market, paramsMarketType);
+        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
+        const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool (paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new NotSupported (this.id + ' fetchOrder() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
+            request['entrustId'] = orderId;
+            const paramsOmitted3: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustPlanDetail (this.extend (request, paramsOmitted3));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustPlanDetail (this.extend (request, paramsOmitted3));
+        }
+        if (stopLossTakeProfit) {
+            request['profitId'] = orderId;
+            const paramsOmitted2: Dict = this.omit (paramsSubType, 'stopLossTakeProfit');
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustProfitDetail (this.extend (request, paramsOmitted2));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustProfitDetail (this.extend (request, paramsOmitted2));
+        }
+        if (trailing) {
+            request['trackId'] = orderId;
+            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustTrackDetail (this.extend (request, paramsOmitted));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustTrackDetail (this.extend (request, paramsOmitted));
+        }
+        request['orderId'] = orderId;
+        if (subType === 'inverse') {
+            return await this.privateInverseGetFutureTradeV1OrderDetail (this.extend (request, paramsSubType));
+        }
+        if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
+            return await this.privateLinearGetFutureTradeV1OrderDetail (this.extend (request, paramsSubType));
+        }
+        return await this.privateSpotGetOrderOrderId (this.extend (request, paramsSubType));
+    }
+
     /**
      * @method
      * @name xt#fetchOrders
@@ -3062,44 +3092,7 @@ export default class xt extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrders', market, params);
-        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOrders', market, paramsMarketType);
-        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
-        const trailing = this.safeBool (paramsSubType, 'trailing', false);
-        if (trailing) {
-            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
-            if (!isContract) {
-                throw new NotSupported (this.id + ' fetchOrders() trailing orders are only supported on swap and future markets');
-            }
-        }
-        if (trigger === true) {
-            const paramsOmitted2: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustPlanListHistory (this.extend (request, paramsOmitted2));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustPlanListHistory (this.extend (request, paramsOmitted2));
-            }
-        } else if (trailing) {
-            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
-            }
-        } else if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureTradeV1OrderListHistory (this.extend (request, paramsSubType));
-        } else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearGetFutureTradeV1OrderListHistory (this.extend (request, paramsSubType));
-        } else {
-            const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOrders', paramsSubType);
-            let marginOrSpotRequest: Str = 'SPOT';
-            if (marginMode !== undefined) {
-                marginOrSpotRequest = 'LEVER';
-            }
-            request['bizType'] = marginOrSpotRequest;
-            response = await this.privateSpotGetHistoryOrder (this.extend (request, paramsMarginMode));
-        }
+        const response: Dict = await this.fetchOrdersResponse (market, request, params);
         //
         //  spot and margin
         //
@@ -3215,6 +3208,46 @@ export default class xt extends Exchange {
         return this.parseOrders (orders, market, since, limit);
     }
 
+    async fetchOrdersResponse (market: Market, request: Dict, params: Dict = {}): Promise<Dict> {
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrders', market, params);
+        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOrders', market, paramsMarketType);
+        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
+        const trailing = this.safeBool (paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new NotSupported (this.id + ' fetchOrders() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
+            const paramsOmitted2: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustPlanListHistory (this.extend (request, paramsOmitted2));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustPlanListHistory (this.extend (request, paramsOmitted2));
+        }
+        if (trailing) {
+            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
+        }
+        if (subType === 'inverse') {
+            return await this.privateInverseGetFutureTradeV1OrderListHistory (this.extend (request, paramsSubType));
+        }
+        if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
+            return await this.privateLinearGetFutureTradeV1OrderListHistory (this.extend (request, paramsSubType));
+        }
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOrders', paramsSubType);
+        let marginOrSpotRequest: Str = 'SPOT';
+        if (marginMode !== undefined) {
+            marginOrSpotRequest = 'LEVER';
+        }
+        request['bizType'] = marginOrSpotRequest;
+        return await this.privateSpotGetHistoryOrder (this.extend (request, paramsMarginMode));
+    }
+
     async fetchOrdersByStatus (status: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -3231,11 +3264,8 @@ export default class xt extends Exchange {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        let response = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrdersByStatus', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOrdersByStatus', market, paramsMarketType);
-        const trigger = this.safeBool2 (paramsSubType, 'stop', 'trigger');
-        const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
         const trailing = this.safeBool (paramsSubType, 'trailing', false);
         if (trailing) {
             const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
@@ -3246,90 +3276,8 @@ export default class xt extends Exchange {
             // size would truncate the mixed-state page before the local status
             // filter runs, so the limit is only applied locally after filtering
             request = this.omit (request, [ 'state', 'size' ]);
-        } else if (status === 'open') {
-            if ((trigger === true) || stopLossTakeProfit) {
-                request['state'] = 'NOT_TRIGGERED';
-            } else if (type === 'swap') {
-                request['state'] = 'UNFINISHED'; // NEW & PARTIALLY_FILLED
-            }
-        } else if (status === 'closed') {
-            if ((trigger === true) || stopLossTakeProfit) {
-                request['state'] = 'TRIGGERED';
-            } else {
-                request['state'] = 'FILLED';
-            }
-        } else if (status === 'canceled') {
-            if ((trigger === true) || stopLossTakeProfit) {
-                request['state'] = 'USER_REVOCATION';
-            } else {
-                request['state'] = 'CANCELED';
-            }
-        } else {
-            request['state'] = status;
         }
-        if ((trigger === true) || stopLossTakeProfit || (subType !== undefined) || (type === 'swap') || (type === 'future')) {
-            if (since !== undefined) {
-                request['startTime'] = since;
-            }
-            if ((limit !== undefined) && !trailing) {
-                request['size'] = limit;
-            }
-        }
-        if (trigger === true) {
-            const paramsOmitted3: Dict = this.omit (paramsSubType, [ 'stop', 'trigger' ]);
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustPlanList (this.extend (request, paramsOmitted3));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustPlanList (this.extend (request, paramsOmitted3));
-            }
-        } else if (stopLossTakeProfit) {
-            const paramsOmitted2: Dict = this.omit (paramsSubType, 'stopLossTakeProfit');
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustProfitList (this.extend (request, paramsOmitted2));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1EntrustProfitList (this.extend (request, paramsOmitted2));
-            }
-        } else if (trailing) {
-            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
-            if (status === 'open') {
-                if (subType === 'inverse') {
-                    response = await this.privateInverseGetFutureTradeV1EntrustTrackList (this.extend (request, paramsOmitted));
-                } else {
-                    response = await this.privateLinearGetFutureTradeV1EntrustTrackList (this.extend (request, paramsOmitted));
-                }
-            } else {
-                if (subType === 'inverse') {
-                    response = await this.privateInverseGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
-                } else {
-                    response = await this.privateLinearGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
-                }
-            }
-        } else if ((subType !== undefined) || (type === 'swap') || (type === 'future')) {
-            if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1OrderList (this.extend (request, paramsSubType));
-            } else {
-                response = await this.privateLinearGetFutureTradeV1OrderList (this.extend (request, paramsSubType));
-            }
-        } else {
-            const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOrdersByStatus', paramsSubType);
-            let marginOrSpotRequest: Str = 'SPOT';
-            if (marginMode !== undefined) {
-                marginOrSpotRequest = 'LEVER';
-            }
-            request['bizType'] = marginOrSpotRequest;
-            if (status !== 'open') {
-                if (since !== undefined) {
-                    request['startTime'] = since;
-                }
-                if (limit !== undefined) {
-                    request = this.omit (request, 'size');
-                    request['limit'] = limit;
-                }
-                response = await this.privateSpotGetHistoryOrder (this.extend (request, paramsMarginMode));
-            } else {
-                response = await this.privateSpotGetOpenOrder (this.extend (request, paramsMarginMode));
-            }
-        }
+        const response: Dict = await this.fetchOrdersByStatusResponse (status, type, subType, trailing, request, limit, paramsSubType);
         //
         // spot and margin
         //
@@ -3526,6 +3474,81 @@ export default class xt extends Exchange {
         return this.parseOrders (orders, market, since, limit);
     }
 
+    async fetchOrdersByStatusResponse (status: string, marketType: Str, subType: Str, trailing: boolean, request: Dict, limit: Int = undefined, params: Dict = {}): Promise<Dict> {
+        const trigger = this.safeBool2 (params, 'stop', 'trigger');
+        const stopLossTakeProfit = this.safeBool (params, 'stopLossTakeProfit', false);
+        if (!trailing) {
+            if (status === 'open') {
+                if ((trigger === true) || stopLossTakeProfit) {
+                    request['state'] = 'NOT_TRIGGERED';
+                } else if (marketType === 'swap') {
+                    request['state'] = 'UNFINISHED'; // NEW & PARTIALLY_FILLED
+                }
+            } else if (status === 'closed') {
+                if ((trigger === true) || stopLossTakeProfit) {
+                    request['state'] = 'TRIGGERED';
+                } else {
+                    request['state'] = 'FILLED';
+                }
+            } else if (status === 'canceled') {
+                if ((trigger === true) || stopLossTakeProfit) {
+                    request['state'] = 'USER_REVOCATION';
+                } else {
+                    request['state'] = 'CANCELED';
+                }
+            } else {
+                request['state'] = status;
+            }
+        }
+        if (trigger === true) {
+            const paramsOmitted3: Dict = this.omit (params, [ 'stop', 'trigger' ]);
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustPlanList (this.extend (request, paramsOmitted3));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustPlanList (this.extend (request, paramsOmitted3));
+        }
+        if (stopLossTakeProfit) {
+            const paramsOmitted2: Dict = this.omit (params, 'stopLossTakeProfit');
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustProfitList (this.extend (request, paramsOmitted2));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustProfitList (this.extend (request, paramsOmitted2));
+        }
+        if (trailing) {
+            const paramsOmitted: Dict = this.omit (params, 'trailing');
+            if (status === 'open') {
+                if (subType === 'inverse') {
+                    return await this.privateInverseGetFutureTradeV1EntrustTrackList (this.extend (request, paramsOmitted));
+                }
+                return await this.privateLinearGetFutureTradeV1EntrustTrackList (this.extend (request, paramsOmitted));
+            }
+            if (subType === 'inverse') {
+                return await this.privateInverseGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
+            }
+            return await this.privateLinearGetFutureTradeV1EntrustTrackListHistory (this.extend (request, paramsOmitted));
+        }
+        if (subType === 'inverse') {
+            return await this.privateInverseGetFutureTradeV1OrderList (this.extend (request, params));
+        }
+        if ((subType !== undefined) || (marketType === 'swap') || (marketType === 'future')) {
+            return await this.privateLinearGetFutureTradeV1OrderList (this.extend (request, params));
+        }
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOrdersByStatus', params);
+        let marginOrSpotRequest: Str = 'SPOT';
+        if (marginMode !== undefined) {
+            marginOrSpotRequest = 'LEVER';
+        }
+        request['bizType'] = marginOrSpotRequest;
+        if (status === 'open') {
+            return await this.privateSpotGetOpenOrder (this.extend (request, paramsMarginMode));
+        }
+        const historyRequest: Dict = this.omit (request, 'size');
+        if (limit !== undefined) {
+            historyRequest['limit'] = limit;
+        }
+        return await this.privateSpotGetHistoryOrder (this.extend (historyRequest, paramsMarginMode));
+    }
+
     /**
      * @method
      * @name xt#fetchOpenOrders
@@ -3617,56 +3640,9 @@ export default class xt extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const request: Dict = {};
-        let response = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrder', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('cancelOrder', market, paramsMarketType);
-        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
-        const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
-        const trailing = this.safeBool (paramsSubType, 'trailing', false);
-        if (trailing) {
-            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
-            if (!isContract) {
-                throw new NotSupported (this.id + ' cancelOrder() trailing orders are only supported on swap and future markets');
-            }
-        }
-        if (trigger === true) {
-            request['entrustId'] = id;
-        } else if (stopLossTakeProfit) {
-            request['profitId'] = id;
-        } else if (trailing) {
-            request['trackId'] = id;
-        } else {
-            request['orderId'] = id;
-        }
-        if (trigger === true) {
-            const paramsOmitted3: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
-            if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelPlan (this.extend (request, paramsOmitted3));
-            } else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelPlan (this.extend (request, paramsOmitted3));
-            }
-        } else if (stopLossTakeProfit) {
-            const paramsOmitted2: Dict = this.omit (paramsSubType, 'stopLossTakeProfit');
-            if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelProfitStop (this.extend (request, paramsOmitted2));
-            } else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelProfitStop (this.extend (request, paramsOmitted2));
-            }
-        } else if (trailing) {
-            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
-            if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelTrack (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelTrack (this.extend (request, paramsOmitted));
-            }
-        } else if (subType === 'inverse') {
-            response = await this.privateInversePostFutureTradeV1OrderCancel (this.extend (request, paramsSubType));
-        } else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearPostFutureTradeV1OrderCancel (this.extend (request, paramsSubType));
-        } else {
-            response = await this.privateSpotDeleteOrderOrderId (this.extend (request, paramsSubType));
-        }
+        const response: Dict = await this.cancelOrderResponse (id, type, subType, paramsSubType);
         //
         // spot
         //
@@ -3695,6 +3671,51 @@ export default class xt extends Exchange {
         return this.parseOrder (this.safeDict (response, 'result', {}), market);
     }
 
+    async cancelOrderResponse (orderId: string, marketType: Str, subType: Str, params: Dict = {}): Promise<Dict> {
+        const request: Dict = {};
+        const trigger = this.safeBool2 (params, 'trigger', 'stop');
+        const stopLossTakeProfit = this.safeBool (params, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool (params, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (marketType === 'swap') || (marketType === 'future');
+            if (!isContract) {
+                throw new NotSupported (this.id + ' cancelOrder() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
+            request['entrustId'] = orderId;
+            const paramsOmitted3: Dict = this.omit (params, [ 'trigger', 'stop' ]);
+            if (subType === 'inverse') {
+                return await this.privateInversePostFutureTradeV1EntrustCancelPlan (this.extend (request, paramsOmitted3));
+            }
+            return await this.privateLinearPostFutureTradeV1EntrustCancelPlan (this.extend (request, paramsOmitted3));
+        }
+        if (stopLossTakeProfit) {
+            request['profitId'] = orderId;
+            const paramsOmitted2: Dict = this.omit (params, 'stopLossTakeProfit');
+            if (subType === 'inverse') {
+                return await this.privateInversePostFutureTradeV1EntrustCancelProfitStop (this.extend (request, paramsOmitted2));
+            }
+            return await this.privateLinearPostFutureTradeV1EntrustCancelProfitStop (this.extend (request, paramsOmitted2));
+        }
+        if (trailing) {
+            request['trackId'] = orderId;
+            const paramsOmitted: Dict = this.omit (params, 'trailing');
+            if (subType === 'inverse') {
+                return await this.privateInversePostFutureTradeV1EntrustCancelTrack (this.extend (request, paramsOmitted));
+            }
+            return await this.privateLinearPostFutureTradeV1EntrustCancelTrack (this.extend (request, paramsOmitted));
+        }
+        request['orderId'] = orderId;
+        if (subType === 'inverse') {
+            return await this.privateInversePostFutureTradeV1OrderCancel (this.extend (request, params));
+        }
+        if ((subType === 'linear') || (marketType === 'swap') || (marketType === 'future')) {
+            return await this.privateLinearPostFutureTradeV1OrderCancel (this.extend (request, params));
+        }
+        return await this.privateSpotDeleteOrderOrderId (this.extend (request, params));
+    }
+
     /**
      * @method
      * @name xt#cancelAllOrders
@@ -3721,52 +3742,7 @@ export default class xt extends Exchange {
             market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        let response = undefined;
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
-        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('cancelAllOrders', market, paramsMarketType);
-        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
-        const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
-        const trailing = this.safeBool (paramsSubType, 'trailing', false);
-        if (trailing) {
-            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
-            if (!isContract) {
-                throw new NotSupported (this.id + ' cancelAllOrders() trailing orders are only supported on swap and future markets');
-            }
-        }
-        if (trigger === true) {
-            const paramsOmitted3: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
-            if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelAllPlan (this.extend (request, paramsOmitted3));
-            } else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllPlan (this.extend (request, paramsOmitted3));
-            }
-        } else if (stopLossTakeProfit) {
-            const paramsOmitted2: Dict = this.omit (paramsSubType, 'stopLossTakeProfit');
-            if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelAllProfitStop (this.extend (request, paramsOmitted2));
-            } else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop (this.extend (request, paramsOmitted2));
-            }
-        } else if (trailing) {
-            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
-            if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelAllTrack (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllTrack (this.extend (request, paramsOmitted));
-            }
-        } else if (subType === 'inverse') {
-            response = await this.privateInversePostFutureTradeV1OrderCancelAll (this.extend (request, paramsSubType));
-        } else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearPostFutureTradeV1OrderCancelAll (this.extend (request, paramsSubType));
-        } else {
-            const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelAllOrders', paramsSubType);
-            let marginOrSpotRequest: Str = 'SPOT';
-            if (marginMode !== undefined) {
-                marginOrSpotRequest = 'LEVER';
-            }
-            request['bizType'] = marginOrSpotRequest;
-            response = await this.privateSpotDeleteOpenOrder (this.extend (request, paramsMarginMode));
-        }
+        const response: Dict = await this.cancelAllOrdersResponse (market, request, params);
         //
         // spot and margin
         //
@@ -3789,6 +3765,54 @@ export default class xt extends Exchange {
         return [
             this.safeOrder (response),
         ];
+    }
+
+    async cancelAllOrdersResponse (market: Market, request: Dict, params: Dict = {}): Promise<Dict> {
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
+        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('cancelAllOrders', market, paramsMarketType);
+        const trigger = this.safeBool2 (paramsSubType, 'trigger', 'stop');
+        const stopLossTakeProfit = this.safeBool (paramsSubType, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool (paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new NotSupported (this.id + ' cancelAllOrders() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
+            const paramsOmitted3: Dict = this.omit (paramsSubType, [ 'trigger', 'stop' ]);
+            if (subType === 'inverse') {
+                return await this.privateInversePostFutureTradeV1EntrustCancelAllPlan (this.extend (request, paramsOmitted3));
+            }
+            return await this.privateLinearPostFutureTradeV1EntrustCancelAllPlan (this.extend (request, paramsOmitted3));
+        }
+        if (stopLossTakeProfit) {
+            const paramsOmitted2: Dict = this.omit (paramsSubType, 'stopLossTakeProfit');
+            if (subType === 'inverse') {
+                return await this.privateInversePostFutureTradeV1EntrustCancelAllProfitStop (this.extend (request, paramsOmitted2));
+            }
+            return await this.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop (this.extend (request, paramsOmitted2));
+        }
+        if (trailing) {
+            const paramsOmitted: Dict = this.omit (paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                return await this.privateInversePostFutureTradeV1EntrustCancelAllTrack (this.extend (request, paramsOmitted));
+            }
+            return await this.privateLinearPostFutureTradeV1EntrustCancelAllTrack (this.extend (request, paramsOmitted));
+        }
+        if (subType === 'inverse') {
+            return await this.privateInversePostFutureTradeV1OrderCancelAll (this.extend (request, paramsSubType));
+        }
+        if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
+            return await this.privateLinearPostFutureTradeV1OrderCancelAll (this.extend (request, paramsSubType));
+        }
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelAllOrders', paramsSubType);
+        let marginOrSpotRequest: Str = 'SPOT';
+        if (marginMode !== undefined) {
+            marginOrSpotRequest = 'LEVER';
+        }
+        request['bizType'] = marginOrSpotRequest;
+        return await this.privateSpotDeleteOpenOrder (this.extend (request, paramsMarginMode));
     }
 
     /**
@@ -4094,16 +4118,14 @@ export default class xt extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response = undefined;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLedger', undefined, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchLedger', undefined, paramsMarketType);
-        if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1BalanceBills (this.extend (request, paramsSubType));
-        } else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearGetFutureUserV1BalanceBills (this.extend (request, paramsSubType));
-        } else {
+        if ((subType !== 'inverse') && (subType !== 'linear') && (type !== 'swap') && (type !== 'future')) {
             throw new NotSupported (this.id + ' fetchLedger() does not support spot transactions, only swap and future wallet transactions are supported');
         }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInverseGetFutureUserV1BalanceBills (this.extend (request, paramsSubType))
+            : await this.privateLinearGetFutureUserV1BalanceBills (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -4531,12 +4553,9 @@ export default class xt extends Exchange {
             'leverage': leverage,
         };
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('setLeverage', market, params);
-        let response: Dict;
-        if (subType === 'inverse') {
-            response = await this.privateInversePostFutureUserV1PositionAdjustLeverage (this.extend (request, paramsSubType));
-        } else {
-            response = await this.privateLinearPostFutureUserV1PositionAdjustLeverage (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInversePostFutureUserV1PositionAdjustLeverage (this.extend (request, paramsSubType))
+            : await this.privateLinearPostFutureUserV1PositionAdjustLeverage (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -4596,12 +4615,9 @@ export default class xt extends Exchange {
             'positionSide': positionSide,
         };
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('modifyMarginHelper', market, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.privateInversePostFutureUserV1PositionMargin (this.extend (request, paramsSubType));
-        } else {
-            response = await this.privateLinearPostFutureUserV1PositionMargin (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInversePostFutureUserV1PositionMargin (this.extend (request, paramsSubType))
+            : await this.privateLinearPostFutureUserV1PositionMargin (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -4642,12 +4658,9 @@ export default class xt extends Exchange {
             await this.loadMarkets ();
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchLeverageTiers', undefined, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicLeverageBracketList (paramsSubType);
-        } else {
-            response = await this.publicLinearGetFutureMarketV1PublicLeverageBracketList (paramsSubType);
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.publicInverseGetFutureMarketV1PublicLeverageBracketList (paramsSubType)
+            : await this.publicLinearGetFutureMarketV1PublicLeverageBracketList (paramsSubType);
         //
         //     {
         //         "returnCode": 0,
@@ -4730,12 +4743,9 @@ export default class xt extends Exchange {
             'symbol': market['id'],
         };
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchMarketLeverageTiers', market, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicLeverageBracketDetail (this.extend (request, paramsSubType));
-        } else {
-            response = await this.publicLinearGetFutureMarketV1PublicLeverageBracketDetail (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.publicInverseGetFutureMarketV1PublicLeverageBracketDetail (this.extend (request, paramsSubType))
+            : await this.publicLinearGetFutureMarketV1PublicLeverageBracketDetail (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -4837,12 +4847,9 @@ export default class xt extends Exchange {
             request['limit'] = 200; // max
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchFundingRateHistory', market, paramsPaginate);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicQFundingRateRecord (this.extend (request, paramsSubType));
-        } else {
-            response = await this.publicLinearGetFutureMarketV1PublicQFundingRateRecord (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.publicInverseGetFutureMarketV1PublicQFundingRateRecord (this.extend (request, paramsSubType))
+            : await this.publicLinearGetFutureMarketV1PublicQFundingRateRecord (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -4917,12 +4924,9 @@ export default class xt extends Exchange {
             'symbol': market['id'],
         };
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchFundingRate', market, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicQFundingRate (this.extend (request, paramsSubType));
-        } else {
-            response = await this.publicLinearGetFutureMarketV1PublicQFundingRate (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.publicInverseGetFutureMarketV1PublicQFundingRate (this.extend (request, paramsSubType))
+            : await this.publicLinearGetFutureMarketV1PublicQFundingRate (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -4995,12 +4999,9 @@ export default class xt extends Exchange {
             'symbol': market['id'],
         };
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOpenInterest', market, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicContractOpenInterest (this.extend (request, paramsSubType));
-        } else {
-            response = await this.publicLinearGetFutureMarketV1PublicContractOpenInterest (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.publicInverseGetFutureMarketV1PublicContractOpenInterest (this.extend (request, paramsSubType))
+            : await this.publicLinearGetFutureMarketV1PublicContractOpenInterest (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -5056,12 +5057,9 @@ export default class xt extends Exchange {
             throw new NotSupported (this.id + ' fetchTradingFee() supports contract markets only');
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchTradingFee', market, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1UserStepRate (paramsSubType);
-        } else {
-            response = await this.privateLinearGetFutureUserV1UserStepRate (paramsSubType);
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInverseGetFutureUserV1UserStepRate (paramsSubType)
+            : await this.privateLinearGetFutureUserV1UserStepRate (paramsSubType);
         //
         //     {
         //         "returnCode": 0,
@@ -5101,12 +5099,9 @@ export default class xt extends Exchange {
         await this.loadMarkets ();
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchTradingFees', undefined, params);
         const isInverse = (subType === 'inverse');
-        let response = undefined;
-        if (isInverse) {
-            response = await this.privateInverseGetFutureUserV1UserStepRate (paramsSubType);
-        } else {
-            response = await this.privateLinearGetFutureUserV1UserStepRate (paramsSubType);
-        }
+        const response: Dict = (isInverse)
+            ? await this.privateInverseGetFutureUserV1UserStepRate (paramsSubType)
+            : await this.privateLinearGetFutureUserV1UserStepRate (paramsSubType);
         //
         // same response as fetchTradingFee
         //
@@ -5165,12 +5160,9 @@ export default class xt extends Exchange {
             request['limit'] = limit;
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchFundingHistory', market, params);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1BalanceFundingRateList (this.extend (request, paramsSubType));
-        } else {
-            response = await this.privateLinearGetFutureUserV1BalanceFundingRateList (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInverseGetFutureUserV1BalanceFundingRateList (this.extend (request, paramsSubType))
+            : await this.privateLinearGetFutureUserV1BalanceFundingRateList (this.extend (request, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -5468,12 +5460,9 @@ export default class xt extends Exchange {
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchPositionsHistory', market, paramsUntil);
-        let response = undefined;
-        if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureTradeV1PositionListHistory (this.extend (requestUntil, paramsSubType));
-        } else {
-            response = await this.privateLinearGetFutureTradeV1PositionListHistory (this.extend (requestUntil, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInverseGetFutureTradeV1PositionListHistory (this.extend (requestUntil, paramsSubType))
+            : await this.privateLinearGetFutureTradeV1PositionListHistory (this.extend (requestUntil, paramsSubType));
         //
         //     {
         //         "returnCode": 0,
@@ -5707,12 +5696,9 @@ export default class xt extends Exchange {
             'symbol': market['id'],
         };
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('setMarginMode', market, paramsOmitted);
-        let response: Dict;
-        if (subType === 'inverse') {
-            response = await this.privateInversePostFutureUserV1PositionChangeType (this.extend (request, paramsSubType));
-        } else {
-            response = await this.privateLinearPostFutureUserV1PositionChangeType (this.extend (request, paramsSubType));
-        }
+        const response: Dict = (subType === 'inverse')
+            ? await this.privateInversePostFutureUserV1PositionChangeType (this.extend (request, paramsSubType))
+            : await this.privateLinearPostFutureUserV1PositionChangeType (this.extend (request, paramsSubType));
         //
         // {
         //     "error": {
@@ -5765,7 +5751,6 @@ export default class xt extends Exchange {
             request['orderId'] = id;
             request['price'] = this.priceToPrecision (symbol, price);
         }
-        let response = undefined;
         if (this.safeBool (market, 'swap', false)) {
             if (isStopLoss) {
                 request['triggerStopPrice'] = this.priceToPrecision (symbol, stopLoss);
@@ -5775,38 +5760,27 @@ export default class xt extends Exchange {
                 request['origQty'] = this.amountToPrecision (symbol, amount);
             }
             const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('editOrder', market, paramsOmitted);
-            if (subType === 'inverse') {
-                if (isStopLoss || isTakeProfit) {
-                    response = await this.privateInversePostFutureTradeV1EntrustUpdateProfitStop (this.extend (request, paramsSubType));
-                } else {
-                    response = await this.privateInversePostFutureTradeV1OrderUpdate (this.extend (request, paramsSubType));
-                    //
-                    //     {
-                    //         "returnCode": 0,
-                    //         "msgInfo": "success",
-                    //         "error": null,
-                    //         "result": "483869474947826752"
-                    //     }
-                    //
-                }
-            } else {
-                if (isStopLoss || isTakeProfit) {
-                    response = await this.privateLinearPostFutureTradeV1EntrustUpdateProfitStop (this.extend (request, paramsSubType));
-                } else {
-                    response = await this.privateLinearPostFutureTradeV1OrderUpdate (this.extend (request, paramsSubType));
-                    //
-                    //     {
-                    //         "returnCode": 0,
-                    //         "msgInfo": "success",
-                    //         "error": null,
-                    //         "result": "483869474947826752"
-                    //     }
-                    //
-                }
+            if (isStopLoss || isTakeProfit) {
+                const profitResponse: Dict = (subType === 'inverse')
+                    ? await this.privateInversePostFutureTradeV1EntrustUpdateProfitStop (this.extend (request, paramsSubType))
+                    : await this.privateLinearPostFutureTradeV1EntrustUpdateProfitStop (this.extend (request, paramsSubType));
+                return this.parseOrder (profitResponse, market);
             }
+            const response: Dict = (subType === 'inverse')
+                ? await this.privateInversePostFutureTradeV1OrderUpdate (this.extend (request, paramsSubType))
+                : await this.privateLinearPostFutureTradeV1OrderUpdate (this.extend (request, paramsSubType));
+            //
+            //     {
+            //         "returnCode": 0,
+            //         "msgInfo": "success",
+            //         "error": null,
+            //         "result": "483869474947826752"
+            //     }
+            //
+            return this.parseOrder (response, market);
         } else {
             request['quantity'] = this.amountToPrecision (symbol, amount);
-            response = await this.privateSpotPutOrderOrderId (this.extend (request, paramsOmitted));
+            const response: Dict = await this.privateSpotPutOrderOrderId (this.extend (request, paramsOmitted));
             //
             //     {
             //         "rc": 0,
@@ -5819,11 +5793,8 @@ export default class xt extends Exchange {
             //         }
             //     }
             //
+            return this.parseOrder (this.safeDict (response, 'result', {}), market);
         }
-        if (this.safeBool (market, 'swap', false)) {
-            return this.parseOrder (response, market);
-        }
-        return this.parseOrder (this.safeDict (response, 'result', {}), market);
     }
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {

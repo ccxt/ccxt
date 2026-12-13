@@ -1038,9 +1038,9 @@ export default class bullish extends Exchange {
             request['symbol'] = market['id'];
         }
         const clientOrderId = this.safeString (params, 'clientOrderId');
-        let response: List;
         if (clientOrderId !== undefined) {
-            response = await this.privateGetV1TradesClientOrderIdClientOrderId (this.extend (request, params));
+            const response = await this.privateGetV1TradesClientOrderIdClientOrderId (this.extend (request, params));
+            return this.parseTrades (response, market, since, limit);
         } else {
             const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
             if (paginate) {
@@ -1071,9 +1071,9 @@ export default class bullish extends Exchange {
             //         }, ...
             //     ]
             //
-            response = await this.privateGetV1HistoryTrades (this.extend (request, paramsSinceAndUntil));
+            const response = await this.privateGetV1HistoryTrades (this.extend (request, paramsSinceAndUntil));
+            return this.parseTrades (response, market, since, limit);
         }
-        return this.parseTrades (response, market, since, limit);
     }
 
     /**
@@ -1536,7 +1536,6 @@ export default class bullish extends Exchange {
             request['_pageSize'] = this.getClosestLimit (limit);
         }
         const [ methodResolved, paramsMethod ] = this.handleOptionStringAndParams (paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders');
-        let response: List = [];
         if (methodResolved === 'privateGetV2Orders') {
             //
             //     [
@@ -1567,13 +1566,14 @@ export default class bullish extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateGetV2Orders (this.extend (request, paramsMethod));
+            const response = await this.privateGetV2Orders (this.extend (request, paramsMethod));
+            return this.parseOrders (response, market, since, limit);
         } else if (methodResolved === 'privateGetV2HistoryOrders') {
-            response = await this.privateGetV2HistoryOrders (this.extend (request, paramsMethod));
+            const response = await this.privateGetV2HistoryOrders (this.extend (request, paramsMethod));
+            return this.parseOrders (response, market, since, limit);
         } else {
             throw new BadRequest (this.id + ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"');
         }
-        return this.parseOrders (response, market, since, limit);
     }
 
     handlePaginationParams (method: string, since: Int = undefined, params: Dict = {}): Dict {

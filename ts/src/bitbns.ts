@@ -725,12 +725,8 @@ export default class bitbns extends Exchange {
         if (trailRate !== undefined) {
             request['trail_rate'] = this.priceToPrecision (symbol, trailRate);
         }
-        let response = undefined;
-        if (type === 'limit') {
-            response = await this.v2PostOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.v1PostPlaceMarketOrderQntySymbol (this.extend (request, paramsOmitted));
-        }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (type === 'limit') ? await this.v2PostOrders (requestParams) : await this.v1PostPlaceMarketOrderQntySymbol (requestParams);
         //
         //     {
         //         "data":"Successfully placed bid to purchase currency",

@@ -2997,23 +2997,19 @@ export default class extended extends Exchange {
             market = symbolMarket;
             orderSymbol = symbolMarket['symbol'];
         }
-        let response = undefined;
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_id');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_id' ]);
+        const request: Dict = {};
         if (clientOrderId !== undefined) {
-            const request: Dict = {
-                'externalId': clientOrderId,
-            };
-            response = await this.v1PrivateDeleteUserOrder (this.extend (request, paramsOmitted));
+            request['externalId'] = clientOrderId;
         } else {
             if (id === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelOrder() requires an id argument');
             }
-            const request: Dict = {
-                'id': id,
-            };
-            response = await this.v1PrivateDeleteUserOrderId (this.extend (request, paramsOmitted));
+            request['id'] = id;
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (clientOrderId !== undefined) ? await this.v1PrivateDeleteUserOrder (requestParams) : await this.v1PrivateDeleteUserOrderId (requestParams);
         //
         //     {
         //         "status": "OK"
