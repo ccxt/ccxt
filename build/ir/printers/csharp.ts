@@ -45,7 +45,7 @@ const CSHARP_RESERVED = new Set<string>([
     'unsafe', 'ushort', 'using', 'virtual', 'void', 'volatile', 'while',
 ]);
 
-function csharpIdent(name: string): string {
+export function csharpIdent(name: string): string {
     if (name === 'params') {
         return 'parameters';
     }
@@ -151,8 +151,12 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
 
 let cachedBaseContracts: LoadedBaseContracts | null = null;
 
-function getBaseContracts(cwd: string): LoadedBaseContracts {
-    if (cachedBaseContracts !== null) return cachedBaseContracts;
+export function invalidateBaseContracts(): void {
+    cachedBaseContracts = null;
+}
+
+export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBaseContracts {
+    if (!handWrittenOnly && cachedBaseContracts !== null) return cachedBaseContracts;
 
     const baseExchangeVirtuals = new Map<string, CSharpMethodContract[]>();
     const exchangeOnlyVirtuals = new Map<string, CSharpMethodContract[]>();
@@ -163,8 +167,7 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
 
     const baseFiles = [
         'cs/ccxt/base/Exchange.cs',
-        'cs/ccxt/base/Exchange.BaseMethods.cs',
-        'cs/ccxt/base/Exchange.TradingMethods.cs',
+        ...handWrittenOnly ? [] : ['cs/ccxt/base/Exchange.BaseMethods.cs', 'cs/ccxt/base/Exchange.TradingMethods.cs'],
         'cs/ccxt/base/Exchange.Options.cs',
         'cs/ccxt/base/Exchange.Misc.cs',
         'cs/ccxt/base/Exchange.Number.cs',
@@ -177,7 +180,7 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
         'cs/ccxt/base/Exchange.Generic.cs',
         'cs/ccxt/base/Exchange.Lighter.cs',
         'cs/ccxt/ws/Exchange.WsBridge.cs',
-        'cs/ccxt/base/PredictionExchange.cs',
+        ...handWrittenOnly ? [] : ['cs/ccxt/base/PredictionExchange.cs'],
     ];
 
     const classRe = /^public\s+(?:partial\s+)?class\s+(\w+)/;
@@ -188,7 +191,9 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
         if (!fs.existsSync(abs)) continue;
         const src = fs.readFileSync(abs, 'utf8');
         let curClass = '';
-        for (const line of src.split('\n')) {
+        const lines = src.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+            let line = lines[i];
             // Match only top-level class declarations so nested helper classes (e.g. DynamicInvoker inside BaseExchange) do not clobber curClass
             const cm = classRe.exec(line);
             if (cm) {
@@ -200,6 +205,10 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
             }
             if (!/^\s+public\s+/.test(line) || /\b(?:class|struct|interface|delegate|static|const)\b/.test(line)) {
                 continue;
+            }
+            // Long generated base signatures put the parameters on continuation lines.
+            if (line.endsWith('(')) {
+                while (i + 1 < lines.length && !line.endsWith(')')) line += lines[++i].trim();
             }
             const m = methodRe.exec(line);
             if (!m) continue;
@@ -289,8 +298,9 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
             if (isIndex) wrappers.set(owner, { field: field.name, valType: field.type.slice('Dictionary<string, '.length, -1) });
         }
     }
-    cachedBaseContracts = { exchangeVirtuals, predictionVirtuals, exchangeReturns, predictionReturns, structFields, wrappers };
-    return cachedBaseContracts;
+    const contracts = { exchangeVirtuals, predictionVirtuals, exchangeReturns, predictionReturns, structFields, wrappers };
+    if (!handWrittenOnly) cachedBaseContracts = contracts;
+    return contracts;
 }
 
 // ---------------------------------------------------------------------------
@@ -656,6 +666,14 @@ function isListCsType(csType: string): boolean {
     return csType === 'IList<object>' || csType === 'List<object>' || csType.startsWith('List<') || csType.startsWith('IList<');
 }
 
+function isInt64ListCsType(csType: string): boolean {
+    return csType === 'List<Int64>' || csType === 'IList<Int64>' || csType === 'IReadOnlyList<Int64>';
+}
+
+function isIntegralCsType(csType: string): boolean {
+    return csType === 'int' || csType === 'Int64' || csType === 'Int64?';
+}
+
 function isNullableValueCsType(csType: string): boolean {
     return csType === 'Int64?' || csType === 'double?' || csType === 'bool?';
 }
@@ -780,6 +798,7 @@ interface LocalFlow {
 
 interface VarScope {
     readonly vars: Map<string, string>; // csVarName -> csType
+    listView?: { target: string; name: string };
 }
 
 interface PromiseList {
@@ -803,7 +822,7 @@ interface PromiseBatch {
     variants?: { source: string; tasks: string[] };
 }
 
-interface CSharpCoreConfig {
+export interface CSharpCoreConfig {
     base: Record<string, string>;
     prediction: Record<string, string>;
     snapshot: Record<string, { type: string; helper: string; predictionType?: string; predictionHelper?: string }>;
@@ -814,8 +833,9 @@ interface CSharpCoreConfig {
     parentClass?: (name: string, isWs: boolean, isPrediction: boolean) => IRClass | undefined;
 }
 
-interface MethodSignature {
+export interface MethodSignature {
     csName: string;
+    polymorphicListParam?: string;
     typeParams?: string;
     returnCs: string;
     isAsync: boolean;
@@ -857,21 +877,21 @@ export class CSharpPrinter implements IRPrinter {
         return this.typedCoreType(name) ? name[0].toUpperCase() + name.slice(1) : csharpIdent(name);
     }
 
+    protected readonly multiline: boolean = false;
     private indentUnit = '    ';
     private isWs = false;
-    private isPrediction = false;
-    private baseContracts: LoadedBaseContracts | null = null;
-    private className = '';
+    protected isPrediction = false;
+    protected baseContracts: LoadedBaseContracts | null = null;
+    protected className = '';
     private scopes: VarScope[] = [];
-    private currentMethod: IRMethod | null = null;
-    private currentMethodReturnCs = 'object';
+    protected currentMethod: IRMethod | null = null;
+    protected currentMethodReturnCs = 'object';
     private currentMethodIsAsync = false;
-    private classMethodSignatures = new Map<string, MethodSignature>();
+    protected classMethodSignatures = new Map<string, MethodSignature>();
     private inheritedMethods = new Map<string, MethodSignature>();
     private signatureCache = new Map<string, Map<string, MethodSignature>>();
     private genericWatches = new Set<string>();
     private readonly parameterTypes = new Map<IRParam, string>();
-    private readonly integerInputs = new WeakSet<IRExpr>();
     private implicitApiReturns = new Map<string, string>();
     private hasBatchBodies = false;
     private restImports = new Map<string, string>();
@@ -1205,7 +1225,7 @@ export class CSharpPrinter implements IRPrinter {
         this.scopes.pop();
     }
 
-    private defineVar(csName: string, csType: string): void {
+    protected defineVar(csName: string, csType: string): void {
         if (this.scopes.length > 0) {
             this.scopes[this.scopes.length - 1].vars.set(csName, csType);
         }
@@ -1225,7 +1245,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.lookupVar(csName) !== undefined;
     }
 
-    private nextTemp(prefix: string): string {
+    protected nextTemp(prefix: string): string {
         this.tempCounter += 1;
         return `${prefix}${this.tempCounter}`;
     }
@@ -1499,11 +1519,9 @@ export class CSharpPrinter implements IRPrinter {
                 } else if (!sites.length) {
                     if (this.documentedInteger(m, p, flow)) this.parameterTypes.set(p, 'Int64');
                 } else if (args.every(a => a.kind === 'varRef' || a.kind === 'intLit')) {
-                    const inputs = new Set<IRExpr>();
-                    const types = sites.map(s => this.integerSource(s.args[i], s.body, inputs));
+                    const types = sites.map(s => this.integerSource(s.args[i], s.body));
                     if (types.every(t => t !== undefined)) {
                         this.parameterTypes.set(p, types.includes('Int64?') ? 'Int64?' : 'Int64');
-                        for (const input of inputs) this.integerInputs.add(input);
                     }
                 }
             }
@@ -1565,9 +1583,9 @@ export class CSharpPrinter implements IRPrinter {
     // Both operands must be integral. Arithmetic emission alone cannot prove
     // this because it also coerces erased operands. Only trace caller locals
     // with an unambiguous declaration and a complete set of integer writes.
-    private integerSource(arg: IRExpr, body?: IRStmt[], inputs?: Set<IRExpr>, depth = 0): string | undefined {
+    private integerSource(arg: IRExpr, body?: IRStmt[], depth = 0): string | undefined {
         if (depth > 8) return undefined;
-        const integral = (v: IRExpr) => this.integerSource(v, body, inputs, depth + 1);
+        const integral = (v: IRExpr) => this.integerSource(v, body, depth + 1);
         if (arg.kind === 'intLit') return 'Int64';
         if (arg.kind === 'paren') return integral(arg.expr);
         if (arg.kind === 'methodCall' && arg.receiver.kind === 'thisRef') {
@@ -1597,10 +1615,7 @@ export class CSharpPrinter implements IRPrinter {
         if (defs.length !== 1 || decl.kind !== 'varDecl' || !decl.init) return undefined;
         const type = decl.init.kind === 'nullLit' && unwrapNullable(decl.varType).kind === 'int' ? 'Int64?' : integral(decl.init);
         if (!type) return undefined;
-        if (decl.isConst) {
-            inputs?.add(decl.init);
-            return type;
-        }
+        if (decl.isConst) return type;
         return body.every(s => s.kind !== 'assign' || s.target.kind !== 'varRef' || s.target.name !== arg.name || integral(s.value)) ? 'Int64?' : undefined;
     }
 
@@ -2270,7 +2285,24 @@ export class CSharpPrinter implements IRPrinter {
         lines.push('}');
     }
 
-    private printMethod(m: IRMethod, lines: string[]): void {
+    private printArguments(args: string[], level = this.scopes.length + 1): string {
+        const flat = args.join(', ');
+        if (!this.multiline || args.length < 2 || flat.length <= 280 || flat.includes('\n')) return flat;
+        const indent = indentOf(level + 1, this.indentUnit);
+        const rows: string[] = [];
+        let row = '';
+        for (const arg of args) {
+            if (row && indent.length + row.length + arg.length + 2 > 120) {
+                rows.push(row);
+                row = '';
+            }
+            row += (row ? ', ' : '') + arg;
+        }
+        rows.push(row);
+        return `\n${indent}${rows.join(',\n' + indent)}`;
+    }
+
+    protected printMethod(m: IRMethod, lines: string[]): void {
         const ind = this.indentUnit;
         const bodyInd = indentOf(2, this.indentUnit);
 
@@ -2331,7 +2363,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         mods.push(sig.isOverride ? 'override' : 'virtual');
 
-        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}${sig.typeParams ?? ''}(${paramStrs.join(', ')})`);
+        lines.push(`${ind}${mods.join(' ')} ${sig.returnCs} ${sig.csName}${sig.typeParams ?? ''}(${this.printArguments(paramStrs, 1)})`);
         lines.push(`${ind}{`);
 
         for (const dl of defaultInitLines) {
@@ -2356,7 +2388,8 @@ export class CSharpPrinter implements IRPrinter {
 
     private printComment(c: IRComment, ind: string, lines: string[]): void {
         if (c.kind === 'line') {
-            lines.push(`${ind}//${c.text}`);
+            // The IR carries the original comment delimiters.
+            lines.push(`${ind}${c.text}`);
         } else if (c.kind === 'jsdoc' || c.kind === 'block') {
             const raw = c.text.split('\n');
             for (const line of raw) {
@@ -2369,7 +2402,7 @@ export class CSharpPrinter implements IRPrinter {
     // Statement emission (exhaustive switch with assertNever)
     // -----------------------------------------------------------------------
 
-    private printStmt(stmt: IRStmt, level: number, lines: string[]): void {
+    protected printStmt(stmt: IRStmt, level: number, lines: string[]): void {
         stmt = this.payloadConsumers.get(stmt) ?? stmt;
         const ind = indentOf(level, this.indentUnit);
         this.printLeadingComments(stmt.comments, ind, lines);
@@ -2455,7 +2488,7 @@ export class CSharpPrinter implements IRPrinter {
                 lines.push(`${ind}var ${csName} = ${rhs};`);
                 return;
             }
-            let declType = this.returnLocalTypes.get(stmt.init) ?? this.wsLocalType(stmt.name, stmt.init) ?? this.chooseLocalVarType(stmt.varType, initCsType, stmt.isConst, stmt.rawTypeName);
+            let declType = this.returnLocalTypes.get(stmt.init) ?? this.wsLocalType(stmt.name, stmt.init) ?? this.chooseLocalVarType(stmt.varType, initCsType, stmt.isConst, stmt.rawTypeName, stmt.name);
             // Dictionary value types are invariant: allocate the buckets with
             // the parser's value type, not a map of boxes cast on return.
             if (stmt.isConst && stmt.init.kind === 'dictLit' && !stmt.init.entries.length
@@ -2471,12 +2504,6 @@ export class CSharpPrinter implements IRPrinter {
                     this.mixedEndpoints.add(stmt.init.expr);
                     declType = 'System.Collections.ICollection';
                 }
-            }
-            if (stmt.isConst && declType === 'double' && (initCsType === 'Int64?' || initCsType === 'Int64')) {
-                const output = unwrapTaskType(this.currentMethodReturnCs);
-                if (this.integerInputs.has(stmt.init) || output === 'Int64' || output.startsWith('(Int64') || this.localFlow(stmt.name)?.reads.some(({ parent }) =>
-                    (parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
-                    || (parent.kind === 'typeCheck' && parent.check === 'isNull'))) declType = initCsType;
             }
             // Preserve a wire number's actual Int64-or-double box when it is
             // only forwarded to another object slot. Parsing it as double
@@ -2495,7 +2522,7 @@ export class CSharpPrinter implements IRPrinter {
                     || parent.kind === 'arrGet' || parent.kind === 'arrLen' || (parent.kind === 'methodCall' && parent.args[0] === ref
                         && this.preservesListRows(parent)))) declType = initCsType;
             }
-            if (stmt.isConst && stmt.init.kind === 'arrGet' && this.inferExprCsType(stmt.init.target) === 'List<Int64>') declType = 'Int64';
+            if (stmt.isConst && stmt.init.kind === 'arrGet' && initCsType === 'Int64') declType = initCsType;
             if (declType === 'object' && initCsType === 'object') {
                 const read = this.projectedLocalRead(stmt.name, stmt.init);
                 if (read) {
@@ -3022,17 +3049,25 @@ export class CSharpPrinter implements IRPrinter {
         // reassigned and must not see the pattern variable from this branch.
         const first = stmt.thenBody[0];
         let rows: string | undefined;
-        if (cond.kind === 'typeCheck' && cond.check === 'isArray' && !cond.negated && cond.target.kind === 'varRef'
-            && first?.kind === 'assign' && first.target.kind === 'varRef' && this.inferExprCsType(first.target) === 'IList<object>') {
-            let value = first.value;
-            while (value.kind === 'paren' || (value.kind === 'cast' && value.targetType.kind === 'array')) value = value.expr;
-            if (value.kind === 'varRef' && value.name === cond.target.name) rows = this.nextTemp('_rows');
+        let listView: VarScope['listView'];
+        if (cond.kind === 'typeCheck' && cond.check === 'isArray' && !cond.negated && cond.target.kind === 'varRef') {
+            // Generic lists are invariant. Use a branch-local non-generic view
+            // for length and index reads, retaining the original value for calls.
+            if (this.classMethodSignatures.get(this.currentMethod!.name)?.polymorphicListParam === cond.target.name) {
+                listView = { target: this.printExpr(cond.target), name: this.nextTemp('_list') };
+            } else if (first?.kind === 'assign' && first.target.kind === 'varRef' && this.inferExprCsType(first.target) === 'IList<object>') {
+                let value = first.value;
+                while (value.kind === 'paren' || (value.kind === 'cast' && value.targetType.kind === 'array')) value = value.expr;
+                if (value.kind === 'varRef' && value.name === cond.target.name) rows = this.nextTemp('_rows');
+            }
         }
-        const condCode = rows && cond.kind === 'typeCheck' ? `${this.printExpr(cond.target)} is IList<object> ${rows}` : this.printBoolExpr(cond);
+        const condCode = listView ? `${listView.target} is System.Collections.IList ${listView.name}`
+            : rows && cond.kind === 'typeCheck' ? `${this.printExpr(cond.target)} is IList<object> ${rows}` : this.printBoolExpr(cond);
         const prefix = isElseIf ? `${ind}else if` : `${ind}if`;
         lines.push(`${prefix} (${condCode})`);
         lines.push(`${ind}{`);
         this.pushScope();
+        if (listView) this.scopes[this.scopes.length - 1].listView = listView;
         for (const s of stmt.thenBody) {
             if (rows && s === first && s.kind === 'assign') {
                 const bodyInd = indentOf(level + 1, this.indentUnit);
@@ -3209,7 +3244,17 @@ export class CSharpPrinter implements IRPrinter {
     // Expression emission (exhaustive switch with assertNever)
     // -----------------------------------------------------------------------
 
-    private printExpr(expr: IRExpr, expectedCsType?: string, feeTiers = false): string {
+    protected printExpr(expr: IRExpr, expectedCsType?: string, feeTiers = false): string {
+        if ((expr.kind === 'arrLen' || expr.kind === 'arrGet') && expr.target.kind === 'varRef') {
+            const target = csharpIdent(expr.target.name);
+            for (let i = this.scopes.length - 1; i >= 0; i--) {
+                const { vars, listView } = this.scopes[i];
+                if (vars.has(target)) break;
+                if (listView?.target === target) {
+                    return expr.kind === 'arrLen' ? `${listView.name}.Count` : `${listView.name}[${this.coerceExpr(expr.index, 'int')}]`;
+                }
+            }
+        }
         switch (expr.kind) {
         case 'strLit':
             return escapeCSharpString(expr.value);
@@ -3253,6 +3298,11 @@ export class CSharpPrinter implements IRPrinter {
                 const tiers = feeTiers || (this.currentMethod?.name === 'describe' && entry.key.kind === 'strLit' && entry.key.value === 'tiers');
                 const v = tiers ? this.printExpr(entry.value, undefined, true) : this.printPayload(entry.value);
                 parts.push(`{ ${k}, ${v} }`);
+            }
+            if (this.multiline && (parts.length > 1 || parts[0].includes('\n'))) {
+                const ind = indentOf(this.scopes.length + 1, this.indentUnit);
+                const entries = parts.map(part => ind + this.indentUnit + part.split('\n').join('\n' + this.indentUnit));
+                return `new Dictionary<string, object>() {\n${entries.join(',\n')}\n${ind}}`;
             }
             return `new Dictionary<string, object>() { ${parts.join(', ')} }`;
         }
@@ -3560,6 +3610,8 @@ export class CSharpPrinter implements IRPrinter {
             return `this.arrayConcat(${a}, ${b})`;
         }
         case 'dictKeys': {
+            const view = this.dictionaryView(expr.target);
+            if (view) return `new List<object>(${view}?.Keys ?? Array.Empty<string>())`;
             const type = this.inferExprCsType(expr.target);
             const wrapper = this.baseContracts?.wrappers.get(type);
             if (wrapper) {
@@ -3681,6 +3733,10 @@ export class CSharpPrinter implements IRPrinter {
             const op = expr.op === 'and' ? '&&' : '||';
             const l = this.printBoolExpr(expr.left);
             const r = expr.right !== undefined ? this.printBoolExpr(expr.right) : 'false';
+            if (this.multiline && l.length + r.length > 200) {
+                const ind = indentOf(this.scopes.length + 2, this.indentUnit);
+                return `(${l} ${op}\n${ind}${r.split('\n').join('\n' + this.indentUnit)})`;
+            }
             return `(${l} ${op} ${r})`;
         }
         case 'truthy':
@@ -3992,16 +4048,32 @@ export class CSharpPrinter implements IRPrinter {
         }
 
         // Relational: <, <=, >, >=
-        if (lt === 'string' && rt === 'string') {
+        if ((lt === 'string' || lt === 'string?') && (rt === 'string' || rt === 'string?')) {
             const l = this.printExpr(expr.left);
             const r = this.printExpr(expr.right);
             return `(String.CompareOrdinal(${l}, ${r}) ${csOp} 0)`;
         }
+        // Lifted relational operators return false for a missing operand.
+        // Coalescing to zero here would change both ordering and presence.
         const useDouble = lt === 'double' || lt === 'double?' || rt === 'double' || rt === 'double?';
-        const targetNum = useDouble ? 'double' : 'Int64';
-        const l = this.coerceExpr(expr.left, targetNum, lt);
-        const r = this.coerceExpr(expr.right, targetNum, rt);
-        return `(${l} ${csOp} ${r})`;
+        const lifted = lt === 'Int64?' || rt === 'Int64?' || lt === 'double?' || rt === 'double?';
+        const targetNum = (useDouble ? 'double' : 'Int64') + (lifted ? '?' : '');
+        const operand = (value: IRExpr, type: string) => {
+            if (lifted && type === 'object' && useDouble) return `this.parseNumber(${this.printExpr(value)})`;
+            return this.coerceExpr(value, targetNum, type);
+        };
+        return `(${operand(expr.left, lt)} ${csOp} ${operand(expr.right, rt)})`;
+    }
+
+    private arithmeticType(expr: Extract<IRExpr, { kind: 'arith' }>, lt: string, rt: string): string {
+        if (expr.op === 'div' || expr.op === 'pow') return 'double';
+        // Keep division floating point, but scale an integral bucket index
+        // as Int64 so the product retains its exact box in heterogeneous rows.
+        if (expr.op === 'mul' && expr.right) {
+            const floor = isIntegralCsType(rt) ? expr.left : isIntegralCsType(lt) ? expr.right : undefined;
+            if (floor?.kind === 'mathUnary' && floor.op === 'floor') return 'Int64';
+        }
+        return lt.startsWith('double') || rt.startsWith('double') ? 'double' : 'Int64';
     }
 
     private printArith(expr: Extract<IRExpr, { kind: 'arith' }>): string {
@@ -4036,8 +4108,7 @@ export class CSharpPrinter implements IRPrinter {
         const opMap: Record<'sub' | 'mul' | 'div' | 'mod', string> = {
             sub: '-', mul: '*', div: '/', mod: '%',
         };
-        const useDouble = expr.op === 'div' || lt === 'double' || lt === 'double?' || rt === 'double' || rt === 'double?';
-        const target = useDouble ? 'double' : 'Int64';
+        const target = this.arithmeticType(expr, lt, rt);
         const l = this.coerceExpr(expr.left, target, lt);
         const r = this.coerceExpr(right, target, rt);
         return `(${l} ${opMap[expr.op]} ${r})`;
@@ -4661,7 +4732,7 @@ export class CSharpPrinter implements IRPrinter {
             if (payload && expr.isImplicitApi) {
                 return `this.callAsync<${payload}>(${[escapeCSharpString(m), ...printedArgs].join(', ')})`;
             }
-            return `this.${csMethodName}${payload ? `<${payload}>` : ''}(${printedArgs.join(', ')})`;
+            return `this.${csMethodName}${payload ? `<${payload}>` : ''}(${this.printArguments(printedArgs)})`;
         }
 
         // Calls on other receivers (client, orderbook, bookside, cache, precise, list, dict)
@@ -5093,7 +5164,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.wsExprType(init);
     }
 
-    private inferExprCsType(expr: IRExpr): string {
+    protected inferExprCsType(expr: IRExpr): string {
         const wsType = this.returnLocalTypes.get(expr) ?? this.wsExprType(expr);
         if (wsType !== undefined) return wsType;
         switch (expr.kind) {
@@ -5177,6 +5248,7 @@ export class CSharpPrinter implements IRPrinter {
                 return THIS_FIELD_CS_TYPES[expr.prop] ?? this.irType(expr.type, { nullableValue: true });
             }
             const tgtT = this.inferExprCsType(expr.target);
+            if (tgtT === 'BaseExchange' && Object.hasOwn(THIS_FIELD_CS_TYPES, expr.prop)) return THIS_FIELD_CS_TYPES[expr.prop];
             if (tgtT === 'WebSocketClient') {
                 if (expr.prop === 'subscriptions' || expr.prop === 'futures' || expr.prop === 'rejections') return 'IDictionary<string, object>';
                 if (expr.prop === 'url') return 'string';
@@ -5197,10 +5269,9 @@ export class CSharpPrinter implements IRPrinter {
             return (lt === 'double' || lt === 'double?' || rt === 'double' || rt === 'double?') ? 'double' : 'Int64';
         }
         case 'arith': {
-            if (expr.op === 'pow' || expr.op === 'div') return 'double';
             const lt = this.inferExprCsType(expr.left);
             const rt = expr.right ? this.inferExprCsType(expr.right) : 'Int64';
-            return (lt === 'double' || lt === 'double?' || rt === 'double' || rt === 'double?') ? 'double' : 'Int64';
+            return this.arithmeticType(expr, lt, rt);
         }
         case 'update':
             return this.inferExprCsType(expr.operand);
@@ -5235,7 +5306,7 @@ export class CSharpPrinter implements IRPrinter {
             if (tgtT === THIS_FIELD_CS_TYPES.liquidations) return 'ccxt.Liquidation';
             if (tgtT === DICT_ROWS) return 'Dictionary<string, object>';
             if (tgtT.startsWith('List<List<')) return tgtT.slice(5, -1);
-            if (tgtT === 'List<Int64>') return 'Int64';
+            if (isInt64ListCsType(tgtT)) return 'Int64';
             const elemStruct = isStructListCsType(tgtT);
             if (elemStruct !== null) return elemStruct;
             return 'object';
@@ -5463,7 +5534,7 @@ export class CSharpPrinter implements IRPrinter {
 
     // Collect evidence once, and only for methods containing an erased local.
     // Do not mix sibling block declarations that happen to have the same name.
-    private localFlow(name: string): LocalFlow | undefined {
+    protected localFlow(name: string): LocalFlow | undefined {
         if (!this.localUses) {
             const locals = new Map<string, LocalFlow>();
             const get = (n: string): LocalFlow => {
@@ -5948,10 +6019,30 @@ export class CSharpPrinter implements IRPrinter {
         return this.localFlow(name)?.writes.some(w => w.kind === 'methodCall' && w.receiver.kind === 'thisRef' && w.method === 'parseToNumeric') ?? false;
     }
 
-    private chooseLocalVarType(varType: IRType, initCsType: string, isConst: boolean, rawTypeName?: string): string {
+    private hasOnlyIntegralWrites(name: string): boolean {
+        const flow = this.localFlow(name);
+        if (!flow || flow.slots.length) return false;
+        // Check self-referential writes (n = n + 1) against the candidate,
+        // not the generic TS number of the not-yet-declared local.
+        this.pushScope();
+        try {
+            this.defineVar(csharpIdent(name), 'Int64?');
+            // Compound assignments are recorded as reads. Division can
+            // produce a fraction even when both inputs are integers.
+            for (const { ref, parent } of flow.reads) {
+                if (parent.kind === 'compoundAssign' && parent.target === ref
+                    && (parent.op === 'div' || parent.op === 'strConcat' || !isIntegralCsType(this.inferExprCsType(parent.value)))) return false;
+            }
+            return flow.writes.every(w => w.kind === 'nullLit' || isIntegralCsType(this.inferExprCsType(w)));
+        } finally {
+            this.popScope();
+        }
+    }
+
+    private chooseLocalVarType(varType: IRType, initCsType: string, isConst: boolean, rawTypeName?: string, name?: string): string {
         // If initializer is a known concrete C# type (struct, List<struct>, WS cache, Precise, ConcurrentDictionary, byte[], tuple), preserve it
         if (this.parseCsTupleType(initCsType) || initCsType.startsWith('Dictionary<string, ccxt.') || initCsType === 'ccxt.BaseExchange.Future'
-            || initCsType === 'List<string>' || initCsType === 'List<Int64>' || initCsType === 'byte[]' || initCsType === 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>'
+            || initCsType === 'List<string>' || isInt64ListCsType(initCsType) || initCsType === 'byte[]' || initCsType === 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>'
             || initCsType === 'Dictionary<string, List<ccxt.OHLCV>>') return initCsType;
         if (initCsType === 'Precise' || initCsType === 'WebSocketClient' || initCsType.startsWith('ccxt.pro.') || initCsType === 'byte[]' || initCsType === 'Delegate') {
             return initCsType;
@@ -5972,6 +6063,19 @@ export class CSharpPrinter implements IRPrinter {
         }
         // Mutable `let` variables that may be assigned null or other numeric types: use nullable value type
         const fromIr = this.irType(varType, { nullableValue: !isConst || isNullableType(varType), rawTypeName });
+        // TS number lowers to float even for an integral producer (including
+        // readers with a default). Preserve its C# box and nullability; a
+        // mutable binding also needs proof for every subsequent assignment.
+        if ((fromIr === 'double' || fromIr === 'double?') && (initCsType === 'Int64' || initCsType === 'Int64?')) {
+            if (isConst) {
+                if (initCsType === 'Int64?' || fromIr === 'double?') return 'Int64?';
+                // A selected overload can be non-nullable even when the source
+                // checks for absence. Keep the comparison lifted in that case.
+                const flow = name ? this.localFlow(name) : undefined;
+                return flow && this.valueReads(flow).length !== flow.reads.length ? 'Int64?' : 'Int64';
+            }
+            if (name && this.hasOnlyIntegralWrites(name)) return 'Int64?';
+        }
         if (!isConst) {
             if (fromIr === 'Int64' && (initCsType === 'Int64?' || isNullableType(varType))) return 'Int64?';
             if (fromIr === 'double' && (initCsType === 'double?' || isNullableType(varType))) return 'double?';
@@ -6031,7 +6135,17 @@ export class CSharpPrinter implements IRPrinter {
         return parts.length >= 2 ? parts : null;
     }
 
-    private coerceExpr(expr: IRExpr, targetCsType: string, knownSrcType?: string): string {
+    // The writable currencies field accepts object. Its read-only dictionary
+    // view also handles callers that supplied a non-map value.
+    private dictionaryView(expr: IRExpr): string | undefined {
+        if (expr.kind === 'propGet' && expr.target.kind === 'thisRef' && expr.prop === 'currencies') return 'this.currenciesDict';
+    }
+
+    protected coerceExpr(expr: IRExpr, targetCsType: string, knownSrcType?: string): string {
+        if (targetCsType === 'IDictionary<string, object>') {
+            const view = this.dictionaryView(expr);
+            if (view) return view;
+        }
         if (expr.kind === 'intLit' && (targetCsType === 'double' || targetCsType === 'double?') && Number.isSafeInteger(expr.value)) {
             return `${expr.value}.0`;
         }
@@ -6110,7 +6224,7 @@ export class CSharpPrinter implements IRPrinter {
             return this.printNewExpr(expr, targetCsType);
         }
         if (expr.kind === 'arrayLit') {
-            if (targetCsType === 'IList<Int64>' || targetCsType === 'List<Int64>') {
+            if (isInt64ListCsType(targetCsType)) {
                 return `new List<Int64>() { ${expr.elements.map(el => this.coerceExpr(el.expr, 'Int64')).join(', ')} }`;
             }
             const tuple = this.parseCsTupleType(targetCsType);
@@ -6137,7 +6251,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.coerceRaw(raw, srcType, targetCsType);
     }
 
-    private coerceRaw(raw: string, srcType: string, targetCsType: string): string {
+    protected coerceRaw(raw: string, srcType: string, targetCsType: string): string {
         const tgt = targetCsType.endsWith('?') && !isNullableValueCsType(targetCsType)
             ? targetCsType.slice(0, -1)
             : targetCsType;
@@ -6321,7 +6435,7 @@ export class CSharpPrinter implements IRPrinter {
     private printListTarget(expr: IRExpr): string {
         const t = this.inferExprCsType(expr);
         const code = this.printExpr(expr);
-        if (isListCsType(t) || t.includes('ArrayCache')) {
+        if (isListCsType(t) || t.startsWith('IReadOnlyList<') || t.includes('ArrayCache')) {
             return code;
         }
         return `((IList<object>)${code})`;
