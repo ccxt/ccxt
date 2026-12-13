@@ -21,8 +21,8 @@ function loadBaseline () {
 }
 
 // declared type names that are a concrete dict or list (types.ts) or a string (for .length)
-const DICT_NAMES = new Set ([ 'Dict', 'NullableDict', 'Dictionary', 'Record', 'Object' ]);
-const LIST_NAMES = new Set ([ 'List', 'NullableList', 'Strings', 'Array', 'ReadonlyArray', 'OHLCV', 'OHLCVC' ]);
+const DICT_NAMES = new Set ([ 'Dict', 'NullableDict', 'Dictionary', 'Record', 'Object', 'DepositAddresses' ]);
+const LIST_NAMES = new Set ([ 'List', 'NullableList', 'Strings', 'Array', 'ReadonlyArray', 'Uint8Array', 'OHLCV', 'OHLCVC' ]);
 const STRING_NAMES = new Set ([ 'Str', 'NetworkCode' ]);
 // this.<reader> (...) calls whose result type is a concrete dict, list or string
 const DICT_READERS = new Set ([ 'safeDict', 'safeDict2', 'safeDictN', 'indexBy', 'groupBy', 'extend', 'deepExtend', 'omit', 'keysort', 'ordered', 'safeBalance', 'parseBalance' ]);
@@ -30,8 +30,8 @@ const LIST_READERS = new Set ([ 'safeList', 'safeList2', 'safeListN', 'toArray',
 const STRING_READERS = new Set ([ 'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringUpper', 'safeStringLower2', 'safeStringUpper2', 'json', 'urlencode', 'rawencode', 'encode', 'hmac', 'hash', 'stringToBase64', 'binaryToBase64', 'numberToString', 'decimalToPrecision', 'uuid', 'uuid22', 'uuid16', 'iso8601', 'ymdhms', 'yyyymmdd', 'implodeParams', 'safeCurrencyCode', 'safeSymbol' ]);
 const STRING_METHODS = new Set ([ 'toString', 'slice', 'substring', 'substr', 'toUpperCase', 'toLowerCase', 'trim', 'replace', 'replaceAll', 'padStart', 'padEnd', 'concat' ]);
 // typed Exchange fields that Go/Java/C#/Rust emit natively for Object.keys / .length
-const THIS_DICT_FIELDS = new Set ([ 'options', 'urls', 'exceptions', 'fees', 'userAgents', 'has', 'api', 'timeframes', 'precision', 'requiredCredentials', 'headers', 'commonCurrencies', 'features', 'markets', 'markets_by_id', 'currencies', 'currencies_by_id', 'streaming', 'clients' ]);
-const THIS_LIST_FIELDS = new Set ([ 'symbols', 'ids', 'codes', 'accounts' ]);
+const THIS_DICT_FIELDS = new Set ([ 'options', 'urls', 'exceptions', 'fees', 'userAgents', 'has', 'api', 'timeframes', 'precision', 'requiredCredentials', 'headers', 'commonCurrencies', 'features', 'markets', 'markets_by_id', 'currencies', 'currencies_by_id', 'streaming', 'clients', 'tickers', 'networkAliases' ]);
+const THIS_LIST_FIELDS = new Set ([ 'symbols', 'ids', 'codes', 'accounts', 'fetchHistoryCache' ]);
 const THIS_STRING_FIELDS = new Set ([ 'id', 'name', 'version', 'hostname', 'apiKey', 'secret', 'password', 'uid', 'privateKey' ]);
 
 function unwrapType (t) {
@@ -106,6 +106,30 @@ function isObjectCall (node, names) {
 function isThisCall (node) {
     return node.type === 'CallExpression' && node.callee.type === 'MemberExpression' &&
         (node.callee.object.type === 'ThisExpression' || node.callee.object.type === 'Super');
+}
+
+// These base APIs keep a broad TS signature, but the ports bind their first
+// parameter to the WS client. In particular Rust reads live keys, not a copy
+// of client.futures. Recognize only the direct Object.keys snapshot.
+function isClientKeySnapshot (node, context) {
+    const member = node.arguments[0];
+    if (node.callee.property.name !== 'keys' || member.type !== 'MemberExpression' || member.computed ||
+        member.object.type !== 'Identifier' || ![ 'futures', 'subscriptions' ].includes (member.property.name)) {
+        return false;
+    }
+    const variable = findVariable (member.object, context);
+    const def = variable?.defs[0];
+    if (def?.type !== 'Parameter' || variable.references.some ((r) => r.isWrite ())) {
+        return false;
+    }
+    const type = unwrapType (def.name.typeAnnotation);
+    if (type && [ 'Client', 'WsClient' ].includes (typeName (type))) {
+        return true;
+    }
+    const method = def.node.parent;
+    return type?.type === 'TSAnyKeyword' && def.name.name === 'client' && def.node.params[0] === def.name &&
+        method.type === 'MethodDefinition' && !method.computed && method.parent.parent.id?.name === 'BaseExchange' &&
+        [ 'findMessageHashes', 'cleanUnsubscription' ].includes (method.key.name);
 }
 
 function isArrayCheck (expr, name) {
@@ -413,7 +437,7 @@ export default {
             CallExpression (node) {
                 if (isObjectCall (node, [ 'keys', 'values' ]) && node.arguments.length === 1) {
                     const k = kindOfExpression (node.arguments[0], context, new Set ());
-                    if (k !== 'dict' && k !== 'list') {
+                    if (k !== 'dict' && k !== 'list' && !isClientKeySnapshot (node, context)) {
                         add (node, 'enumerate', { 'name': node.callee.property.name });
                     }
                 }

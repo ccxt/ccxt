@@ -29,6 +29,14 @@ test ('no-untyped-enumeration', () => {
             wrap ("return [ this.safeBool (response, 'a'), this.safeBool (response, 'b') ];", 'async isUnifiedEnabled (response: Dict): Promise<[boolean, boolean]>'),
             // typed Exchange base fields
             wrap ('const cs = Object.keys (this.currencies);\nconst n = this.symbols.length;\nconst k = this.privateKey.length;'),
+            wrap ('const aliases = this.networkAliases;\nObject.keys (aliases);\nObject.keys (this.tickers);\nreturn this.fetchHistoryCache.length;'),
+            wrap ('return Object.keys (addresses);', 'parse (addresses: DepositAddresses)'),
+            wrap ('return binary.length;', 'binaryLength (binary: Uint8Array): number'),
+            // WS client key snapshots use the native client APIs in the ports
+            wrap ('return Object.keys (client.futures);', 'parse (client: Client)'),
+            wrap ('return Object.keys (ws.subscriptions);', 'parse (ws: WsClient)'),
+            'class BaseExchange { findMessageHashes (client: any, element: string) { return Object.keys (client.futures); } }',
+            'class BaseExchange { cleanUnsubscription (client: any) { Object.keys (client.subscriptions); Object.keys (client.futures); } }',
             // Array.isArray control-flow narrowing (branch and early-exit guard)
             wrap ('if (Array.isArray (response)) { for (let i = 0; i < response.length; i++) { } }'),
             wrap ('if (!Array.isArray (response)) { return []; }\nfor (let i = 0; i < response.length; i++) { }'),
@@ -52,6 +60,13 @@ test ('no-untyped-enumeration', () => {
             { 'code': wrap ("const side = this.safeString (response, 'side');\nreturn [ side, false ];", 'parseOrderSideAndReduceOnly (response: any)'), 'errors': [ err ('tuple') ] },
             // poloniex: dict + unknown values, no declared return type
             { 'code': wrap ("const request: Dict = {};\nreturn [ request, params, response ];", 'prepareRequest (response: any, params: Dict = {})'), 'errors': [ err ('tuple') ] },
+            // An untyped client or a field with a dynamic port representation is not a typed map.
+            { 'code': wrap ('Object.keys (client.futures);', 'parse (client: any)'), 'errors': [ err ('enumerate') ] },
+            { 'code': wrap ('Object.keys (client.subscriptions);', 'cleanUnsubscription (client: any)'), 'errors': [ err ('enumerate') ] },
+            { 'code': 'class BaseExchange { findMessageHashes (client: any) { client = {}; Object.keys (client.futures); } }', 'errors': [ err ('enumerate') ] },
+            { 'code': wrap ('Object.values (client.futures); Object.keys (client.messages);', 'parse (client: Client)'), 'errors': [ err ('enumerate'), err ('enumerate') ] },
+            { 'code': wrap ('Object.keys (this.events); Object.keys (this.bidsasks);'), 'errors': [ err ('enumerate'), err ('enumerate') ] },
+            { 'code': wrap ('return response.tickers.length;'), 'errors': [ err ('length') ] },
             // negated Array.isArray branch does NOT narrow to list
             { 'code': wrap ('if (!Array.isArray (response)) { const n = response.length; }'), 'errors': [ err ('length') ] },
             // unawaited async method does NOT unwrap Promise<string[]>
