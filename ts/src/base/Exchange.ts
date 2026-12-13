@@ -1,5 +1,6 @@
 // ----------------------------------------------------------------------------
 
+import type { Dispatcher } from 'undici';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { getStarkKey, ethSigToPrivate, sign as starknetCurveSign } from '@scure/starknet';
@@ -782,7 +783,7 @@ export class BaseExchange {
         return await this.proxiesModulesLoading;
     }
 
-    setProxyAgents (httpProxy: any, httpsProxy: any, socksProxy: any) {
+    setProxyAgents (httpProxy: Str | null, httpsProxy: Str | null, socksProxy: Str | null) {
         let chosenAgent: any = undefined;
         const httpProxySet = (httpProxy !== undefined) && (httpProxy !== null) && (httpProxy !== '');
         const httpsProxySet = (httpsProxy !== undefined) && (httpsProxy !== null) && (httpsProxy !== '');
@@ -836,7 +837,7 @@ export class BaseExchange {
         return this.httpAgent;
     }
 
-    getHttpAgentIfNeeded (url: any) {
+    getHttpAgentIfNeeded (url: string) {
         if (isNode) {
             // only for non-ssl proxy
             if (url.substring (0, 5) === 'ws://') {
@@ -1033,7 +1034,7 @@ export class BaseExchange {
         const legacyAgents = [ this.agent, this.httpsAgent ];
         for (let i = 0; i < legacyAgents.length; i++) {
             const legacyAgent = legacyAgents[i];
-            const legacyAgentOptions = (legacyAgent !== undefined && legacyAgent !== null) ? legacyAgent.options : undefined;
+            const legacyAgentOptions: { rejectUnauthorized?: boolean } | null | undefined = (legacyAgent !== undefined && legacyAgent !== null) ? legacyAgent.options : undefined;
             if ((legacyAgentOptions !== undefined) && (legacyAgentOptions !== null) && (legacyAgentOptions.rejectUnauthorized === false)) {
                 return false;
             }
@@ -1049,7 +1050,7 @@ export class BaseExchange {
      * @param {object} [agent] a legacy proxy-carrying agent object
      * @returns {string|undefined} the proxy url, or undefined when the agent does not carry one
      */
-    extractProxyFromAgent (agent: any) {
+    extractProxyFromAgent (agent: any): Str {
         if (agent !== undefined && agent !== null) {
             const proxy = agent.proxy;
             if (proxy !== undefined && proxy !== null) {
@@ -1113,7 +1114,7 @@ export class BaseExchange {
      * @param {string} proxyUrl the proxy url, e.g. http://user:pass@host:port or socks5://host:port
      * @returns {any} an undici dispatcher
      */
-    getFetchProxyDispatcher (proxyUrl: any) {
+    getFetchProxyDispatcher (proxyUrl: string) {
         const cached = this.proxyDictionaries[proxyUrl];
         if ((cached !== undefined) && (typeof cached.dispatch === 'function')) {
             return cached;
@@ -1137,12 +1138,12 @@ export class BaseExchange {
      * @param {object} params fetch-style request params ('method', 'headers', 'body', 'signal', 'dispatcher')
      * @returns {Promise<object>} an object with 'status', 'statusText', 'headers' (plain object), 'text' and 'arrayBuffer' methods
      */
-    async undiciRequest (url: any, params: any) {
+    async undiciRequest (url: string, params: Dict & { method: string }) {
         const headers = params['headers'];
         if (!('Accept-Encoding' in headers) && !('accept-encoding' in headers)) {
             headers['Accept-Encoding'] = 'gzip, deflate, br'; // fetch/node-fetch parity, inflated in undiciBody
         }
-        const res = await this.undiciModule.request (url, { 'method': params['method'], 'headers': headers, 'body': params['body'], 'signal': params['signal'], 'dispatcher': params['dispatcher'] });
+        const res: Dispatcher.ResponseData = await this.undiciModule.request (url, { 'method': params['method'], 'headers': headers, 'body': params['body'], 'signal': params['signal'], 'dispatcher': params['dispatcher'] });
         // undici.request follows no redirects by default and none are composed onto the
         // dispatchers - exchange rest apis do not redirect legitimately, so surface a
         // redirect response as a NetworkError instead of following it or handing its
@@ -1177,7 +1178,7 @@ export class BaseExchange {
      * @param {boolean} [binary] true to return a Buffer, false to return a utf8 string
      * @returns {Promise<any>} the response body
      */
-    async undiciBody (res: any, binary = false) {
+    async undiciBody (res: Dispatcher.ResponseData, binary = false) {
         let contentEncoding = res.headers['content-encoding'];
         if ((res.statusCode === 204) || (res.statusCode === 304)) {
             contentEncoding = undefined; // bodyless statuses, nothing to inflate
@@ -1214,9 +1215,9 @@ export class BaseExchange {
      * @param {string} [httpsProxy] unified httpsProxy setting
      * @param {string} [socksProxy] unified socksProxy setting
      */
-    setFetchProxyOptions (params: any, httpProxy: any, httpsProxy: any, socksProxy: any) {
+    setFetchProxyOptions (params: any, httpProxy: Str | null, httpsProxy: Str | null, socksProxy: Str | null) {
         // unified proxy settings take precedence over legacy proxy-carrying agent objects
-        let selectedProxy: any = undefined;
+        let selectedProxy: Str = undefined;
         if ((httpProxy !== undefined) && (httpProxy !== null) && (httpProxy !== '')) {
             selectedProxy = httpProxy;
         } else if ((httpsProxy !== undefined) && (httpsProxy !== null) && (httpsProxy !== '')) {
@@ -1258,14 +1259,14 @@ export class BaseExchange {
 
     async fetch (url: any, method = 'GET', headers: any = undefined, body: any = undefined) {
         // ##### PROXY & HEADERS #####
-        let requestHeaders: any = this.extend (this.headers, headers);
+        let requestHeaders: Dictionary<string> = this.extend (this.headers, headers);
         // proxy-url
         const proxyUrl = this.checkProxyUrlSettings (url, method, requestHeaders, body);
         if ((proxyUrl !== undefined) && isNode) {
             // in node-js we need to set header to *
             requestHeaders = this.extend ({ 'Origin': this.origin }, requestHeaders);
         }
-        let requestUrl = url;
+        let requestUrl: string = url;
         if (proxyUrl !== undefined) {
             requestUrl = proxyUrl + this.urlEncoderForProxyUrl (url);
         }
@@ -1290,9 +1291,11 @@ export class BaseExchange {
         if ((userAgent === undefined) && isNode) {
             userAgent = this.userAgents['chrome'];
         }
-        if ((userAgent !== undefined) && (userAgent !== null) && (userAgent !== '') && isNode) {
+        if ((userAgent !== undefined) && (userAgent !== null) && isNode) {
             if (typeof userAgent === 'string') {
-                requestHeaders = this.extend ({ 'User-Agent': userAgent }, requestHeaders);
+                if (userAgent !== '') {
+                    requestHeaders = this.extend ({ 'User-Agent': userAgent }, requestHeaders);
+                }
             } else if (this.isDictionary (userAgent) && ('User-Agent' in userAgent)) {
                 requestHeaders = this.extend (userAgent, requestHeaders);
             }
@@ -1307,13 +1310,14 @@ export class BaseExchange {
             if (key.toLowerCase () === 'content-type') {
                 let value = requestHeaders[key];
                 if (value === 'multipart/form-data') {
-                    const bodyKeys = Object.keys (body);
+                    const fields: Dictionary<string | number | boolean | Uint8Array> = body;
+                    const bodyKeys = Object.keys (fields);
                     const boundary = '--------------------------' + this.randomBytes (12);
                     const eol = '\r\n';
                     let newBody = '';
                     for (let j = 0; j < bodyKeys.length; j++) {
                         const bodyKey = bodyKeys[j];
-                        newBody += '--' + boundary + eol + 'Content-Disposition: form-data; name="' + bodyKey + '"' + eol + eol + body[bodyKey] + eol;
+                        newBody += '--' + boundary + eol + 'Content-Disposition: form-data; name="' + bodyKey + '"' + eol + eol + fields[bodyKey] + eol;
                     }
                     newBody += '--' + boundary + '--' + eol;
                     value += '; boundary=' + boundary;
@@ -1333,7 +1337,7 @@ export class BaseExchange {
             await this.loadFetchImplementation ();
         }
         const fetchImplementation = this.fetchImplementation;
-        const params: Dict = { 'method': method, 'headers': requestHeaders, 'body': requestBody };
+        const params: Dict & { method: string } = { 'method': method, 'headers': requestHeaders, 'body': requestBody };
         if (this.fetchIsNative) {
             // never follow redirects: the whatwg-fetch paths (browser / bun / global-fetch
             // fallback) reject with TypeError on a redirect response, which the catch below
@@ -1368,7 +1372,8 @@ export class BaseExchange {
             } else {
                 response = await fetchImplementation (requestUrl, params);
             }
-        } catch (e: any) {
+        } catch (error: any) {
+            const e: (Error & { code?: string, cause?: Error }) | undefined = error;
             if ((e instanceof this.AbortError) || ((e !== undefined) && ((e.name === 'AbortError') || (e.name === 'TimeoutError')))) {
                 throw new RequestTimeout (this.id + ' ' + method + ' ' + requestUrl + ' request timed out (' + this.timeout + ' ms)');
             }
@@ -1465,7 +1470,7 @@ export class BaseExchange {
     }
 
     handleRestResponse (response: any, url: any, method = 'GET', requestHeaders: NullableDict = undefined, requestBody: any = undefined) {
-        const responseHeaders = this.getResponseHeaders (response);
+        const responseHeaders: Dictionary<string> = this.getResponseHeaders (response);
         if (this.handleContentTypeApplicationZip && (responseHeaders['Content-Type'] === 'application/zip')) {
             // native fetch responses have no buffer() method, polyfill it from arrayBuffer()
             // Buffer on node/bun for backwards compatibility, Uint8Array in browsers
@@ -1501,7 +1506,10 @@ export class BaseExchange {
             if (skipFurtherErrorHandling === undefined) {
                 this.handleHttpStatusCode (response.status, response.statusText, url, method, responseBody);
             }
-            const parsedBodyDefined = (parsedBody !== undefined) && (parsedBody !== null) && (parsedBody !== false) && (parsedBody !== 0) && (parsedBody !== '');
+            const parsedBodyDefined = (parsedBody !== undefined) && (parsedBody !== null) &&
+                ((typeof parsedBody !== 'boolean') || parsedBody) &&
+                ((typeof parsedBody !== 'number') || (parsedBody !== 0)) &&
+                ((typeof parsedBody !== 'string') || (parsedBody !== ''));
             if (parsedBodyDefined && !Array.isArray (parsedBody) && this.returnResponseHeaders) {
                 parsedBody['responseHeaders'] = responseHeaders;
             }
@@ -1509,11 +1517,11 @@ export class BaseExchange {
         });
     }
 
-    onRestResponse (statusCode: any, statusText: any, url: any, method: any, responseHeaders: any, responseBody: any, requestHeaders: any, requestBody: any) {
+    onRestResponse (statusCode: any, statusText: any, url: any, method: any, responseHeaders: any, responseBody: string, requestHeaders: any, requestBody: any) {
         return responseBody.trim ();
     }
 
-    onJsonResponse (responseBody: any) {
+    onJsonResponse (responseBody: string) {
         // quotes json numbers in-place so JSON.parse preserves their exact source digits as strings
         // (doubles would silently lose precision on big order ids and >15-significant-digit prices)
         // perf: this pass is ~43% of parseJson on 0.3-1.9MB payloads; JS scan/split/rope
@@ -1648,7 +1656,7 @@ export class BaseExchange {
         }
     }
 
-    checkOrderArguments (market: any, type: any, side: any, amount: any, price: any, params: any) {
+    checkOrderArguments (market: any, type: OrderType, side: any, amount: number, price: any, params: any) {
         if (price === undefined) {
             if (type === 'limit') {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a limit order');
@@ -1659,7 +1667,7 @@ export class BaseExchange {
         }
     }
 
-    handleHttpStatusCode (code: any, reason: any, url: any, method: any, body: any) {
+    handleHttpStatusCode (code: number | string, reason: string, url: string, method: string, body: string) {
         const codeAsString = code.toString ();
         if (codeAsString in this.httpExceptions) {
             const ErrorClass = this.httpExceptions[codeAsString];
@@ -1668,11 +1676,11 @@ export class BaseExchange {
     }
 
     remove0xPrefix (hexData: any): string {
-        if (hexData.slice (0, 2) === '0x') {
-            return hexData.slice (2);
-        } else {
-            return hexData;
+        const hex: string = hexData;
+        if (hex.slice (0, 2) === '0x') {
+            return hex.slice (2);
         }
+        return hex;
     }
 
     mapToSafeMap (dict: any) {
@@ -2049,11 +2057,12 @@ export class BaseExchange {
         return value !== undefined && value !== null;
     }
 
-    arraySlice (array: any, first: any, second: Int = undefined) {
+    arraySlice (array: any, first: number, second: Int = undefined): any {
+        const items: List | Uint8Array = array;
         if (second === undefined) {
-            return array.slice (first);
+            return items.slice (first);
         }
-        return array.slice (first, second);
+        return items.slice (first, second);
     }
 
     getProperty (obj: any, property: any, defaultValue: any = undefined) {
@@ -2069,7 +2078,10 @@ export class BaseExchange {
     }
 
     exceptionMessage (exc: any, includeStack: boolean = true): string {
-        const message = '[' + exc.constructor.name + '] ' + (!includeStack ? exc.message : exc.stack);
+        const error: Error = exc;
+        const prefix = '[' + error.constructor.name + '] ';
+        const details = includeStack ? error.stack : error.message;
+        const message = prefix + ((details === undefined) ? String (details) : details);
         const length = Math.min (100000, message.length);
         return message.slice (0, length);
     }
@@ -2158,13 +2170,13 @@ export class BaseExchange {
         return msgHash;
     }
 
-    starknetSign (msgHash: any, pri: any): string {
+    starknetSign (msgHash: string, pri: string): string {
         // TODO: unify to ecdsa
         const signature = starknetCurveSign (msgHash.replace ('0x', ''), pri.replace ('0x', ''));
         return this.json ([ signature.r.toString (), signature.s.toString () ]);
     }
 
-    extendedStarknetSign (msgHash: any, pri: any): string {
+    extendedStarknetSign (msgHash: string, pri: string): string {
         const signature = starknetCurveSign (msgHash.replace ('0x', ''), pri.replace ('0x', ''));
         return this.json ([ signature.r.toString (), signature.s.toString () ]);
     }
@@ -2451,7 +2463,7 @@ export class BaseExchange {
     }
 
     readDhParam (path: string) {
-        const pem: any = readFile (path);
+        const pem = readFile (path) as string;
         const der = Buffer.from (pem.replace (/-----[^-]+-----|\s/g, ''), 'base64');
         let pos = 0;
         const readLen = () => {
@@ -2520,11 +2532,16 @@ export class BaseExchange {
         if ((value === undefined) || (value === null)) {
             return undefined;
         }
-        if ((value === true) || (value === 'true') || (value === 1)) {
-            return true;
+        if (typeof value === 'boolean') {
+            return value;
         }
-        if ((value === false) || (value === 'false') || (value === 0)) {
-            return false;
+        if ((typeof value === 'string') || (typeof value === 'number')) {
+            if ((value === 'true') || (value === 1)) {
+                return true;
+            }
+            if ((value === 'false') || (value === 0)) {
+                return false;
+            }
         }
         const label = (methodName === undefined) ? 'exchange-wide' : methodName + '()';
         throw new BadRequest (this.id + ' ' + label + ' option ' + optionName + ' must be a boolean');
@@ -2569,7 +2586,7 @@ export class BaseExchange {
         return undefined;  // c# stub
     }
 
-    async loadLighterLibrary (libraryPath: any, chainId: any, privateKey: any, apiKeyIndex: any, accountIndex: any, createClient = false) {
+    async loadLighterLibrary (libraryPath: Str, chainId: any, privateKey: any, apiKeyIndex: any, accountIndex: any, createClient = false) {
         // wasmExecPathExample: '/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js';
         // libraryPath eg: '/Users/cjg/Git/lighter-go/lighter.wasm';
         if (libraryPath === undefined || libraryPath === '') {
@@ -4192,7 +4209,13 @@ export class BaseExchange {
     }
 
     isEmptyString (value: any): boolean {
-        return !this.valueIsDefined (value) || value === '';
+        if (!this.valueIsDefined (value)) {
+            return true;
+        }
+        if (typeof value === 'string') {
+            return value === '';
+        }
+        return false;
     }
 
     safeNumberOmitZero (obj: any, key: NullableIndexType, defaultValue: Num = undefined): Num {
@@ -5145,7 +5168,7 @@ export class BaseExchange {
         }
         trades = numericTrades;
         let timeInForce = this.safeString (orderDict, 'timeInForce');
-        let postOnly = this.safeValue (orderDict, 'postOnly');
+        let postOnly = this.safeBool (orderDict, 'postOnly');
         // timeInForceHandling
         if (timeInForce === undefined) {
             if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
@@ -5269,7 +5292,7 @@ export class BaseExchange {
             key = 'base';
         }
         // for derivatives, the fee is in 'settle' currency
-        if (market['spot'] !== true) {
+        if (!this.safeBool (market, 'spot', false)) {
             key = 'settle';
         }
         // even if `takerOrMaker` argument was set to 'maker', for 'market' orders we should forcefully override it to 'taker'
@@ -6833,7 +6856,7 @@ export class BaseExchange {
     filterByArray (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined, indexed = true): any {
         const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
-        if ((values === undefined) || (values === null) || (values === false) || (values === '')) {
+        if (this.isEmptyString (values) || ((typeof values === 'boolean') && (values === false))) {
             // return indexed ? this.indexBy (objects, key) : objects;
             if (indexed) {
                 return this.indexBy (objectsValue, key);
@@ -6857,7 +6880,7 @@ export class BaseExchange {
     filterOutByArray (objects: any, key: string, values: any = undefined, indexed = true): any {
         const objectsValue: Dict[] = this.toArray (objects);
         // return all of them if no values were passed
-        if ((values === undefined) || (values === null) || (values === false) || (values === '')) {
+        if (this.isEmptyString (values) || ((typeof values === 'boolean') && (values === false))) {
             // return indexed ? this.indexBy (objects, key) : objects;
             if (indexed) {
                 return this.indexBy (objectsValue, key);
@@ -7000,7 +7023,7 @@ export class BaseExchange {
                 if (candleTimestamp === undefined) {
                     throw new ExchangeError (this.id + ' buildOHLCVC() missing candle timestamp');
                 }
-                isNewCandle = openingTime >= this.sum (candleTimestamp, ms);
+                isNewCandle = openingTime >= candleTimestamp + ms;
             }
             if (isNewCandle) {
                 // moved to a new timeframe -> create a new candle from opening trade
@@ -7169,7 +7192,7 @@ export class BaseExchange {
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const credentialValue = this[key];
-            const credentialMissing = (credentialValue === undefined) || (credentialValue === null) || (credentialValue === false) || (credentialValue === '');
+            const credentialMissing = this.isEmptyString (credentialValue) || ((typeof credentialValue === 'boolean') && (credentialValue === false));
             if ((this.requiredCredentials[key] === true) && credentialMissing) {
                 if (error) {
                     throw new AuthenticationError (this.id + ' requires "' + key + '" credential');
@@ -8991,7 +9014,7 @@ export class BaseExchange {
         const maxEntriesPerRequestValue: Int = this.requireValue (maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required');
         const step = time * this.parseToInt (maxEntriesPerRequestValue);
         const until = this.safeInteger2 (paramsOmitted, 'until', 'till'); // do not omit it here
-        let currentSince: Int = current - (maxCallsLimit * step) - 1;
+        let currentSince: number = current - (maxCallsLimit * step) - 1;
         if (since !== undefined) {
             if (until !== undefined) {
                 // the recent-window floor below would jump past a fully-historical [ since, until ]
@@ -9022,8 +9045,7 @@ export class BaseExchange {
                 break;
             }
             tasks.push (this.safeDeterministicCall (method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
-            // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
-            currentSince = this.sum (currentSince, step) - 1;
+            currentSince = currentSince + step - 1;
         }
         const results = await Promise.all (tasks);
         let result: any[] = [];
@@ -10278,7 +10300,7 @@ export default class Exchange extends BaseExchange {
             client.reject (new ExchangeError (this.id + ' loadOrderBook() orderbook is not initiated'), messageHash);
             return;
         }
-        const maxRetries = this.handleOption ('watchOrderBook', 'snapshotMaxRetries', 3);
+        const maxRetries = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotMaxRetries', 3));
         let tries = 0;
         let error: any = undefined;
         try {
