@@ -2692,8 +2692,8 @@ export default class bitget extends Exchange {
             if (symbolType === 'perpetual') {
                 type = 'swap';
                 swap = true;
-                if ((symbol !== undefined) && (settle !== undefined)) {
-                    symbol = symbol + ':' + settle;
+                if ((base !== undefined) && (quote !== undefined) && (settle !== undefined)) {
+                    symbol = base + '/' + quote + ':' + settle;
                 }
             } else if (symbolType === 'delivery') {
                 expiry = this.safeInteger (market, 'deliveryTime');
@@ -2709,8 +2709,8 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                if ((symbol !== undefined) && (settle !== undefined)) {
-                    symbol = symbol + ':' + settle + '-' + expiryString;
+                if ((base !== undefined) && (quote !== undefined) && (settle !== undefined)) {
+                    symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
                 }
             }
             contract = true;

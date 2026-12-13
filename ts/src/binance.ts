@@ -13944,9 +13944,10 @@ export default class binance extends Exchange {
         };
         if (since !== undefined) {
             request['startTime'] = since;
-            const endTime = since + (limitResolved * 86400000) - 1; // required when startTime is further than 93 days in the past
+            const endTime = this.parseToInt (this.sum (since, limitResolved * 86400000 - 1)); // required when startTime is further than 93 days in the past
             const now = this.milliseconds ();
-            request['endTime'] = Math.min (endTime, now); // cannot have an endTime later than current time
+            const clampedEndTime = (endTime < now) ? endTime : now; // cannot have an endTime later than current time
+            request['endTime'] = clampedEndTime;
         }
         const response = await this.sapiGetMarginInterestRateHistory (this.extend (request, params));
         //
