@@ -842,6 +842,750 @@
                         "fees": []
                     }
                 ]
+            },
+            {
+                "description": "spot aggregate trades with since and until",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    1796613660000,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "a": 4375817,
+                        "p": "46861.71",
+                        "q": "0.00152",
+                        "f": 4593369,
+                        "l": 4593369,
+                        "T": 1796614060449,
+                        "m": false
+                    },
+                    {
+                        "a": 4375818,
+                        "p": "46861.93",
+                        "q": "0.02348",
+                        "f": 4593370,
+                        "l": 4593370,
+                        "T": 1796614060449,
+                        "m": false
+                    },
+                    {
+                        "a": 4375819,
+                        "p": "46857.66",
+                        "q": "0.02000",
+                        "f": 4593371,
+                        "l": 4593371,
+                        "T": 1796614061586,
+                        "m": false
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "4375817",
+                        "info": {
+                            "a": 4375817,
+                            "p": "46861.71",
+                            "q": "0.00152",
+                            "f": 4593369,
+                            "l": 4593369,
+                            "T": 1796614060449,
+                            "m": false
+                        },
+                        "timestamp": 1796614060449,
+                        "datetime": "2026-12-07T03:27:40.449Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46861.71,
+                        "amount": 0.00152,
+                        "cost": 71.2297992,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "4375818",
+                        "info": {
+                            "a": 4375818,
+                            "p": "46861.93",
+                            "q": "0.02348",
+                            "f": 4593370,
+                            "l": 4593370,
+                            "T": 1796614060449,
+                            "m": false
+                        },
+                        "timestamp": 1796614060449,
+                        "datetime": "2026-12-07T03:27:40.449Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46861.93,
+                        "amount": 0.02348,
+                        "cost": 1100.3181164,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "4375819",
+                        "info": {
+                            "a": 4375819,
+                            "p": "46857.66",
+                            "q": "0.02000",
+                            "f": 4593371,
+                            "l": 4593371,
+                            "T": 1796614061586,
+                            "m": false
+                        },
+                        "timestamp": 1796614061586,
+                        "datetime": "2026-12-07T03:27:41.586Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46857.66,
+                        "amount": 0.02,
+                        "cost": 937.1532,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "spot aggregate trades with until only",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "a": 4375825,
+                        "p": "46853.27",
+                        "q": "0.00547",
+                        "f": 4593377,
+                        "l": 4593377,
+                        "T": 1796614063759,
+                        "m": false
+                    },
+                    {
+                        "a": 4375826,
+                        "p": "46847.66",
+                        "q": "0.02000",
+                        "f": 4593378,
+                        "l": 4593378,
+                        "T": 1796614064691,
+                        "m": false
+                    },
+                    {
+                        "a": 4375827,
+                        "p": "46808.96",
+                        "q": "0.13961",
+                        "f": 4593379,
+                        "l": 4593379,
+                        "T": 1796614070498,
+                        "m": true
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "4375825",
+                        "info": {
+                            "a": 4375825,
+                            "p": "46853.27",
+                            "q": "0.00547",
+                            "f": 4593377,
+                            "l": 4593377,
+                            "T": 1796614063759,
+                            "m": false
+                        },
+                        "timestamp": 1796614063759,
+                        "datetime": "2026-12-07T03:27:43.759Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46853.27,
+                        "amount": 0.00547,
+                        "cost": 256.2873869,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "4375826",
+                        "info": {
+                            "a": 4375826,
+                            "p": "46847.66",
+                            "q": "0.02000",
+                            "f": 4593378,
+                            "l": 4593378,
+                            "T": 1796614064691,
+                            "m": false
+                        },
+                        "timestamp": 1796614064691,
+                        "datetime": "2026-12-07T03:27:44.691Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46847.66,
+                        "amount": 0.02,
+                        "cost": 936.9532,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "4375827",
+                        "info": {
+                            "a": 4375827,
+                            "p": "46808.96",
+                            "q": "0.13961",
+                            "f": 4593379,
+                            "l": 4593379,
+                            "T": 1796614070498,
+                            "m": true
+                        },
+                        "timestamp": 1796614070498,
+                        "datetime": "2026-12-07T03:27:50.498Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 46808.96,
+                        "amount": 0.13961,
+                        "cost": 6534.9989056,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "spot aggregate trades with fromId only",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    3,
+                    {
+                        "fromId": 4375820
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "a": 4375820,
+                        "p": "46846.66",
+                        "q": "0.02500",
+                        "f": 4593372,
+                        "l": 4593372,
+                        "T": 1796614062344,
+                        "m": false
+                    },
+                    {
+                        "a": 4375821,
+                        "p": "46853.04",
+                        "q": "0.00302",
+                        "f": 4593373,
+                        "l": 4593373,
+                        "T": 1796614063759,
+                        "m": false
+                    },
+                    {
+                        "a": 4375822,
+                        "p": "46853.12",
+                        "q": "0.02473",
+                        "f": 4593374,
+                        "l": 4593374,
+                        "T": 1796614063759,
+                        "m": false
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "4375820",
+                        "info": {
+                            "a": 4375820,
+                            "p": "46846.66",
+                            "q": "0.02500",
+                            "f": 4593372,
+                            "l": 4593372,
+                            "T": 1796614062344,
+                            "m": false
+                        },
+                        "timestamp": 1796614062344,
+                        "datetime": "2026-12-07T03:27:42.344Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46846.66,
+                        "amount": 0.025,
+                        "cost": 1171.1665,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "4375821",
+                        "info": {
+                            "a": 4375821,
+                            "p": "46853.04",
+                            "q": "0.00302",
+                            "f": 4593373,
+                            "l": 4593373,
+                            "T": 1796614063759,
+                            "m": false
+                        },
+                        "timestamp": 1796614063759,
+                        "datetime": "2026-12-07T03:27:43.759Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46853.04,
+                        "amount": 0.00302,
+                        "cost": 141.4961808,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "4375822",
+                        "info": {
+                            "a": 4375822,
+                            "p": "46853.12",
+                            "q": "0.02473",
+                            "f": 4593374,
+                            "l": 4593374,
+                            "T": 1796614063759,
+                            "m": false
+                        },
+                        "timestamp": 1796614063759,
+                        "datetime": "2026-12-07T03:27:43.759Z",
+                        "symbol": "BTC/USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46853.12,
+                        "amount": 0.02473,
+                        "cost": 1158.6776576,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "swap aggregate trades with since and until",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796613660000,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "a": 90463805,
+                        "p": "47078.5",
+                        "q": "0.433",
+                        "f": 151614593,
+                        "l": 151614593,
+                        "T": 1796613679550,
+                        "m": true
+                    },
+                    {
+                        "a": 90463806,
+                        "p": "47051.4",
+                        "q": "0.454",
+                        "f": 151614594,
+                        "l": 151614594,
+                        "T": 1796613690800,
+                        "m": false
+                    },
+                    {
+                        "a": 90463807,
+                        "p": "47083.2",
+                        "q": "0.001",
+                        "f": 151614595,
+                        "l": 151614595,
+                        "T": 1796613698600,
+                        "m": false
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "90463805",
+                        "info": {
+                            "a": 90463805,
+                            "p": "47078.5",
+                            "q": "0.433",
+                            "f": 151614593,
+                            "l": 151614593,
+                            "T": 1796613679550,
+                            "m": true
+                        },
+                        "timestamp": 1796613679550,
+                        "datetime": "2026-12-07T03:21:19.550Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 47078.5,
+                        "amount": 0.433,
+                        "cost": 20384.9905,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "90463806",
+                        "info": {
+                            "a": 90463806,
+                            "p": "47051.4",
+                            "q": "0.454",
+                            "f": 151614594,
+                            "l": 151614594,
+                            "T": 1796613690800,
+                            "m": false
+                        },
+                        "timestamp": 1796613690800,
+                        "datetime": "2026-12-07T03:21:30.800Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 47051.4,
+                        "amount": 0.454,
+                        "cost": 21361.3356,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "90463807",
+                        "info": {
+                            "a": 90463807,
+                            "p": "47083.2",
+                            "q": "0.001",
+                            "f": 151614595,
+                            "l": 151614595,
+                            "T": 1796613698600,
+                            "m": false
+                        },
+                        "timestamp": 1796613698600,
+                        "datetime": "2026-12-07T03:21:38.600Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 47083.2,
+                        "amount": 0.001,
+                        "cost": 47.0832,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "swap aggregate trades with until only",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    3,
+                    {
+                        "until": 1796614860000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "a": 90464196,
+                        "p": "46990.5",
+                        "q": "0.006",
+                        "f": 151615098,
+                        "l": 151615098,
+                        "T": 1796614857100,
+                        "m": false
+                    },
+                    {
+                        "a": 90464197,
+                        "p": "47000.0",
+                        "q": "0.091",
+                        "f": 151615099,
+                        "l": 151615110,
+                        "T": 1796614859000,
+                        "m": false
+                    },
+                    {
+                        "a": 90464198,
+                        "p": "47001.6",
+                        "q": "0.001",
+                        "f": 151615111,
+                        "l": 151615111,
+                        "T": 1796614859000,
+                        "m": false
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "90464196",
+                        "info": {
+                            "a": 90464196,
+                            "p": "46990.5",
+                            "q": "0.006",
+                            "f": 151615098,
+                            "l": 151615098,
+                            "T": 1796614857100,
+                            "m": false
+                        },
+                        "timestamp": 1796614857100,
+                        "datetime": "2026-12-07T03:40:57.100Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 46990.5,
+                        "amount": 0.006,
+                        "cost": 281.943,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "90464197",
+                        "info": {
+                            "a": 90464197,
+                            "p": "47000.0",
+                            "q": "0.091",
+                            "f": 151615099,
+                            "l": 151615110,
+                            "T": 1796614859000,
+                            "m": false
+                        },
+                        "timestamp": 1796614859000,
+                        "datetime": "2026-12-07T03:40:59.000Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 47000,
+                        "amount": 0.091,
+                        "cost": 4277,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "90464198",
+                        "info": {
+                            "a": 90464198,
+                            "p": "47001.6",
+                            "q": "0.001",
+                            "f": 151615111,
+                            "l": 151615111,
+                            "T": 1796614859000,
+                            "m": false
+                        },
+                        "timestamp": 1796614859000,
+                        "datetime": "2026-12-07T03:40:59.000Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 47001.6,
+                        "amount": 0.001,
+                        "cost": 47.0016,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "swap aggregate trades with fromId only",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    3,
+                    {
+                        "fromId": 90463808
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "a": 90463808,
+                        "p": "47096.8",
+                        "q": "0.001",
+                        "f": 151614596,
+                        "l": 151614596,
+                        "T": 1796613700000,
+                        "m": false
+                    },
+                    {
+                        "a": 90463809,
+                        "p": "47075.8",
+                        "q": "0.508",
+                        "f": 151614597,
+                        "l": 151614597,
+                        "T": 1796613707250,
+                        "m": true
+                    },
+                    {
+                        "a": 90463810,
+                        "p": "47069.6",
+                        "q": "0.001",
+                        "f": 151614598,
+                        "l": 151614598,
+                        "T": 1796613708100,
+                        "m": true
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "90463808",
+                        "info": {
+                            "a": 90463808,
+                            "p": "47096.8",
+                            "q": "0.001",
+                            "f": 151614596,
+                            "l": 151614596,
+                            "T": 1796613700000,
+                            "m": false
+                        },
+                        "timestamp": 1796613700000,
+                        "datetime": "2026-12-07T03:21:40.000Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 47096.8,
+                        "amount": 0.001,
+                        "cost": 47.0968,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "90463809",
+                        "info": {
+                            "a": 90463809,
+                            "p": "47075.8",
+                            "q": "0.508",
+                            "f": 151614597,
+                            "l": 151614597,
+                            "T": 1796613707250,
+                            "m": true
+                        },
+                        "timestamp": 1796613707250,
+                        "datetime": "2026-12-07T03:21:47.250Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 47075.8,
+                        "amount": 0.508,
+                        "cost": 23914.5064,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "id": "90463810",
+                        "info": {
+                            "a": 90463810,
+                            "p": "47069.6",
+                            "q": "0.001",
+                            "f": 151614598,
+                            "l": 151614598,
+                            "T": 1796613708100,
+                            "m": true
+                        },
+                        "timestamp": 1796613708100,
+                        "datetime": "2026-12-07T03:21:48.100Z",
+                        "symbol": "BTC/USDT:USDT",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 47069.6,
+                        "amount": 0.001,
+                        "cost": 47.0696,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
             }
         ],
         "fetchMyTrades": [
@@ -1050,6 +1794,107 @@
                         "fundingRate": 0.0001,
                         "timestamp": 1750060800000,
                         "datetime": "2025-06-16T08:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "first rates in the time range",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796364000000,
+                    2,
+                    {
+                        "until": 1796450400000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "fundingTime": 1796371200000,
+                        "fundingRate": "0.00006536"
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "fundingTime": 1796400000000,
+                        "fundingRate": "0.00008968"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingTime": 1796371200000,
+                            "fundingRate": "0.00006536"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.00006536,
+                        "timestamp": 1796371200000,
+                        "datetime": "2026-12-04T08:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingTime": 1796400000000,
+                            "fundingRate": "0.00008968"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.00008968,
+                        "timestamp": 1796400000000,
+                        "datetime": "2026-12-04T16:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "last rates before until",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796450400000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "symbol": "BTCUSDT",
+                        "fundingTime": 1796371200000,
+                        "fundingRate": "0.00006536"
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "fundingTime": 1796400000000,
+                        "fundingRate": "0.00008968"
+                    },
+                    {
+                        "symbol": "BTCUSDT",
+                        "fundingTime": 1796428800000,
+                        "fundingRate": "0.00007604"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingTime": 1796400000000,
+                            "fundingRate": "0.00008968"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.00008968,
+                        "timestamp": 1796400000000,
+                        "datetime": "2026-12-04T16:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTCUSDT",
+                            "fundingTime": 1796428800000,
+                            "fundingRate": "0.00007604"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.00007604,
+                        "timestamp": 1796428800000,
+                        "datetime": "2026-12-05T00:00:00.000Z"
                     }
                 ]
             }
