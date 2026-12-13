@@ -936,7 +936,8 @@ export default class kraken extends Exchange {
             const parts = currencyId.split ('.');
             const firstPart = this.safeString (parts, 0);
             const secondPart = this.safeString (parts, 1, '');
-            const code = super.safeCurrencyCode (firstPart, currency);
+            const resolvedCurrency = this.safeCurrency (firstPart, currency);
+            const code = this.safeString (resolvedCurrency, 'code');
             if (code !== undefined) {
                 return code + '.' + secondPart;
             }

@@ -740,7 +740,8 @@ export default class interactivebrokers extends Exchange {
             return false;
         }
         const checkInterval = this.safeInteger (this.options, 'gatewayAuthCheckInterval', 120000);
-        return this.milliseconds () < (authenticatedTimestamp + checkInterval);
+        const validUntil = this.parseToInt (this.sum (authenticatedTimestamp, checkInterval));
+        return this.milliseconds () < validUntil;
     }
 
     /**
@@ -788,7 +789,7 @@ export default class interactivebrokers extends Exchange {
                 const gatewayUrl = this.safeString (this.options, 'gatewayUrl') as string;
                 throw new AuthenticationError (this.id + ' the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ' + gatewayUrl + ' in a browser or set options.autoRegainSession to take it back automatically, ' + this.json (response));
             }
-            const regainTimestamp = lostTimestamp + regainDelay;
+            const regainTimestamp = this.parseToInt (this.sum (lostTimestamp, regainDelay));
             if (this.milliseconds () < regainTimestamp) {
                 const regainTime = this.iso8601 (regainTimestamp);
                 const regainDatetime = (regainTime !== undefined) ? regainTime : '';
@@ -887,7 +888,8 @@ export default class interactivebrokers extends Exchange {
             return false;
         }
         const lostTimestamp = this.safeInteger (this.options, 'gatewaySessionLostTimestamp', this.milliseconds ());
-        let wait = (lostTimestamp + regainDelay) - this.milliseconds ();
+        const regainTimestamp = this.parseToInt (this.sum (lostTimestamp, regainDelay));
+        let wait = regainTimestamp - this.milliseconds ();
         if (wait <= 0) {
             wait = regainDelay;
         }

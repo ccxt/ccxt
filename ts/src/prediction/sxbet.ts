@@ -1152,7 +1152,8 @@ export default class sxbet extends Exchange {
         // the venue caps one cancel request at maxCancelOrders ids (100, see /metadata/obv3) -
         // chunk larger batches instead of letting the whole request 400
         const chunkSize = this.safeInteger (this.options, 'cancelOrdersBatchSize', 100);
-        const chunkCount = this.parseToInt ((idsLength + chunkSize - 1) / chunkSize);
+        const paddedLength = this.parseToInt (this.sum (idsLength, chunkSize - 1));
+        const chunkCount = this.parseToInt (paddedLength / chunkSize);
         let result: PredictionOrder[] = [];
         for (let c = 0; c < chunkCount; c++) {
             const chunkIndex = this.parseToInt (c);
@@ -1933,7 +1934,8 @@ export default class sxbet extends Exchange {
             return this.parseSxbetTickersByHash (outcomesList, rowsByHash);
         }
         const chunkSize = this.safeInteger (this.options, 'bestOddsBatchSize', 100);
-        const chunkCount = this.parseToInt ((hashesLength + chunkSize - 1) / chunkSize);
+        const paddedLength = this.parseToInt (this.sum (hashesLength, chunkSize - 1));
+        const chunkCount = this.parseToInt (paddedLength / chunkSize);
         for (let c = 0; c < chunkCount; c++) {
             const chunkIndex = this.parseToInt (c);
             const chunkWidth = this.parseToInt (chunkSize);
