@@ -1,5 +1,5 @@
-// Decode directly into the runtime representation. Keep the sharing table local
-// to one response so exchange metadata cannot accumulate across requests.
+// Decode HTTP responses and WebSocket frames directly into runtime values.
+// Layout hints and shared lists live only for one JSON document.
 use crate::value::Value;
 use serde::de::{DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use std::{
