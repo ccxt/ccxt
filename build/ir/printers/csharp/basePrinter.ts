@@ -114,18 +114,6 @@ export class CSharpBasePrinter extends CSharpPrinter {
                 this.defineVar(name, type);
                 lines.push(`${ind}${type} ${name} = ${value};`);
             };
-            // TS number includes integer counters, millisecond offsets and RLP
-            // lengths. Keep the actual C# overload result instead of widening it.
-            if (stmt.isConst && stmt.varType.kind === 'float' && init) {
-                const parsed = init.kind === 'methodCall' && init.receiver.kind === 'thisRef' && init.method === 'parseToInt';
-                if (parsed || this.integerOperation(init)) {
-                    const checked = parsed && this.localFlow(stmt.name)?.reads.some(({ parent }) =>
-                        (parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
-                        || (parent.kind === 'typeCheck' && parent.check === 'isNull'));
-                    const type = checked ? 'Int64?' : this.inferExprCsType(init);
-                    return bind(type, this.coerceExpr(init, type));
-                }
-            }
             if (init?.kind === 'awaitExpr' && init.expr.kind === 'methodCall' && init.expr.receiver.kind === 'thisRef'
                 && init.expr.method === 'ethRpc' && init.expr.args[1]?.kind === 'strLit') {
                 // Only literal RPC methods have a known response contract.
