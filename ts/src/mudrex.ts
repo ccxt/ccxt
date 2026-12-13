@@ -1176,7 +1176,7 @@ export default class mudrex extends Exchange {
         const amount = this.safeString (params, 'amount');
         if (positionId === undefined) {
             const positions = await this.fetchPositions ([ symbol ], params);
-            let candidates = this.filterBy (positions, 'symbol', market['symbol']);
+            let candidates: Dict[] = this.filterBy (positions, 'symbol', market['symbol']);
             if (side !== undefined) {
                 candidates = this.filterBy (candidates, 'side', side);
             }

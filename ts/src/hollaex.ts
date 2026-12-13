@@ -606,7 +606,7 @@ export default class hollaex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const response = await this.publicGetOrderbooks (params);
+        const response: Dict = await this.publicGetOrderbooks (params);
         const result: Dict = {};
         const marketIds = Object.keys (response);
         for (let i = 0; i < marketIds.length; i++) {
@@ -1045,8 +1045,7 @@ export default class hollaex extends Exchange {
         if (this.currencies_by_id === undefined) {
             throw new ExchangeError (this.id + ' currencies not loaded');
         }
-        const currenciesById = this.currencies_by_id;
-        const currencyIds = Object.keys (currenciesById);
+        const currencyIds = Object.keys (this.currencies_by_id);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = this.safeString (currencyIds, i, '');
             const code = this.safeCurrencyCode (currencyId);

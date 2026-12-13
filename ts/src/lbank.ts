@@ -464,7 +464,7 @@ export default class lbank extends Exchange {
         const result: Dict = {};
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const chains = grouped[key];
+            const chains: Dict[] = grouped[key];
             const id = this.safeString (this.safeDict (chains, 0, {}), 'assetCode'); // first member is guaranteed
             const code = this.safeCurrencyCode (id);
             const networks: Dict = {};

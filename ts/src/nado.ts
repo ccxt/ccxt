@@ -2079,7 +2079,7 @@ export default class nado extends Exchange {
     override async fetchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<FundingRates> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols, 'swap', true);
-        const response = await this.archiveV2PublicGetContracts (params);
+        const response: Dict = await this.archiveV2PublicGetContracts (params);
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -2170,7 +2170,7 @@ export default class nado extends Exchange {
     override async fetchOpenInterests (symbols: Strings = undefined, params: Dict = {}): Promise<OpenInterests> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols, 'swap', true);
-        const response = await this.archiveV2PublicGetContracts (params);
+        const response: Dict = await this.archiveV2PublicGetContracts (params);
         //
         //     {
         //         "BTC-PERP_USDT0": {
@@ -3107,11 +3107,11 @@ export default class nado extends Exchange {
             throw new ArgumentsRequired (this.id + ' createSubaccount() requires walletAddress');
         }
         const subaccountName = (subaccount === undefined) ? 'default' : subaccount;
-        const address = this.remove0xPrefix (walletAddress).toLowerCase ();
+        const address: string = this.remove0xPrefix (walletAddress).toLowerCase ();
         if (address.length !== 40) {
             throw new BadRequest (this.id + ' createOrder() requires a 20-byte walletAddress');
         }
-        const encoded = this.remove0xPrefix (this.stringToBase16 (subaccountName));
+        const encoded: string = this.remove0xPrefix (this.stringToBase16 (subaccountName));
         if (encoded.length > 24) {
             throw new BadRequest (this.id + ' createOrder() subaccount must fit in 12 bytes');
         }

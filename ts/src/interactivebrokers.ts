@@ -1423,7 +1423,7 @@ export default class interactivebrokers extends Exchange {
                 chunk = [];
             }
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         //
         //     {
         //         "secdef": [
@@ -1443,8 +1443,7 @@ export default class interactivebrokers extends Exchange {
             const secdefs = this.safeList (responses[i], 'secdef', []);
             for (let j = 0; j < secdefs.length; j++) {
                 const secdef = secdefs[j];
-                const conid: string = this.safeString (secdef, 'conid', '');
-                const entry = this.safeDict (plainEntries, conid);
+                const entry = this.safeDict (plainEntries, this.safeString (secdef, 'conid', ''));
                 entries.push (this.extend (entry, secdef));
             }
         }
@@ -1466,7 +1465,7 @@ export default class interactivebrokers extends Exchange {
             //    { "USD": [ { "symbol": "EUR.USD", "conid": 12087792, "ccyPair": "EUR" } ] }
             //
         }
-        const fxResults = await Promise.all (promises);
+        const fxResults: List = await Promise.all (promises);
         for (let i = 0; i < fxResults.length; i++) {
             const pairsResponse = fxResults[i];
             const fxCurrency = forexCurrencies[i];
@@ -1601,7 +1600,7 @@ export default class interactivebrokers extends Exchange {
         const coinbaseDerivSymbols = await this.fetchCoinbaseDerivativesSymbols ();
         const cmeSymbols = Object.keys (cryptoCmeFutureSymbols);
         const cfeSymbols = Object.keys (cryptoCboeFutureSymbols);
-        const targetSymbols = this.arraysConcat ([ coinbaseDerivSymbols, cmeSymbols, cfeSymbols ]);
+        const targetSymbols: string[] = this.arraysConcat ([ coinbaseDerivSymbols, cmeSymbols, cfeSymbols ]);
         const symbols: string[] = [];
         const targetSymbolsLength = targetSymbols.length;
         for (let i = 0; i < targetSymbolsLength; i++) {
@@ -1654,7 +1653,7 @@ export default class interactivebrokers extends Exchange {
                 detailMarkets.push (this.safeDict (details, i));
             }
         }
-        const markets = this.parseMarkets (detailMarkets);
+        const markets: Market[] = this.parseMarkets (detailMarkets);
         const withSwaps = this.inArray ('swap', types);
         const withFutures = this.inArray ('future', types);
         const result: Market[] = [];
@@ -2049,7 +2048,7 @@ export default class interactivebrokers extends Exchange {
             }
         }
         const detailMarkets: List = await this.fetchSecWithDetails (entries);
-        const markets = this.parseMarkets (detailMarkets);
+        const markets: Market[] = this.parseMarkets (detailMarkets);
         // bonds sharing the issuer, coupon and maturity (e.g. a bill and a strip) are told apart by the conid, e.g. US-T-270215-265342934.SMART/USD
         const seen: Dict = {};
         const result: Market[] = [];
@@ -2060,8 +2059,7 @@ export default class interactivebrokers extends Exchange {
                 const marketBase: string = this.safeString (market, 'base', '');
                 const marketId: string = this.safeString (market, 'id', '');
                 const marketQuote: string = this.safeString (market, 'quote', '');
-                const marketInfo = this.safeDict (market, 'info', {});
-                const listingExchange: string = this.safeString (marketInfo, 'exchange', 'SMART');
+                const listingExchange: string = this.safeString (this.safeDict (market, 'info', {}), 'exchange', 'SMART');
                 const base = marketBase + '-' + marketId;
                 symbol = base + '.' + listingExchange + '/' + marketQuote;
                 market = this.extend (market, {
@@ -4352,10 +4350,12 @@ export default class interactivebrokers extends Exchange {
         //         }
         //     ]
         //
-        const positions = Array.isArray (response) ? response : [];
         const result: Position[] = [];
-        for (let i = 0; i < positions.length; i++) {
-            const position = this.parsePosition (this.safeDict (positions, i, {}), market);
+        if (!Array.isArray (response)) {
+            return result;
+        }
+        for (let i = 0; i < response.length; i++) {
+            const position = this.parsePosition (this.safeDict (response, i, {}), market);
             if (Precise.stringGt (this.safeString (position, 'contracts', '0'), '0')) {
                 result.push (position);
             }
