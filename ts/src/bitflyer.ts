@@ -650,6 +650,10 @@ export default class bitflyer extends Exchange {
                 break;
             }
             const last = this.safeDict (page, pageLength - 1, {});
+            const lastTimestamp = this.parse8601 (this.safeString (last, 'exec_date'));
+            if ((lastTimestamp !== undefined) && (lastTimestamp < since)) {
+                break;
+            }
             const nextBefore = this.safeString (last, 'id');
             if (!Precise.stringLt (after, nextBefore) || !Precise.stringLt (nextBefore, before)) {
                 break;
