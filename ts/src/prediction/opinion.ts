@@ -1219,21 +1219,23 @@ export default class opinion extends Exchange {
      */
     override async fetchOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiKey ();
+        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
         const request: Dict = {};
         if (outcome !== undefined) {
-            const outcomeObj: Market = await this.loadOutcome (outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger (info, 'marketId');
-            return await this.requestOrderList (this.extend (request, params), since, limit, outcomeObj);
         }
-        return await this.requestOrderList (this.extend (request, params), since, limit);
-    }
-
-    async requestOrderList (request: Dict, since: Int, limit: Int, outcomeObj: Market = undefined): Promise<PredictionOrder[]> {
-        const response = await this.opinionPrivateGetOrder (request);
+        const response = await this.opinionPrivateGetOrder (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
         const orders = this.safeList (result, 'list', []);
         return this.parsePredictionOrders (orders, outcomeObj, since, limit);
+    }
+
+    async loadOptionalOutcome (outcome: Str): Promise<Market> {
+        if (outcome !== undefined) {
+            return await this.loadOutcome (outcome);
+        }
+        return undefined;
     }
 
     /**
@@ -1248,14 +1250,7 @@ export default class opinion extends Exchange {
      */
     async fetchOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadApiKey ();
-        if (outcome !== undefined) {
-            const outcomeObj: Market = await this.loadOutcome (outcome);
-            return await this.requestOrderDetails (id, params, outcomeObj);
-        }
-        return await this.requestOrderDetails (id, params);
-    }
-
-    async requestOrderDetails (id: string, params: Dict, outcomeObj: Market = undefined): Promise<PredictionOrder> {
+        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
         const response = await this.opinionPrivateGetOrderOrderId (this.extend ({ 'orderId': id }, params));
         const result = this.safeDict (response, 'result', {});
         const orderData = this.safeDict (result, 'orderData', {});
@@ -1312,18 +1307,13 @@ export default class opinion extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a walletAddress');
         }
         await this.loadApiKey ();
+        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
         const request: Dict = { 'walletAddress': this.walletAddress };
         if (outcome !== undefined) {
-            const outcomeObj: Market = await this.loadOutcome (outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger (info, 'marketId');
-            return await this.requestWalletTrades (this.extend (request, params), since, limit, outcomeObj);
         }
-        return await this.requestWalletTrades (this.extend (request, params), since, limit);
-    }
-
-    async requestWalletTrades (request: Dict, since: Int, limit: Int, outcomeObj: Market = undefined): Promise<PredictionTrade[]> {
-        const response = await this.opinionPrivateGetTradeUserWalletAddress (request);
+        const response = await this.opinionPrivateGetTradeUserWalletAddress (this.extend (request, params));
         const result = this.safeDict (response, 'result', {});
         const trades: Dict[] = this.safeList (result, 'list', []);
         const tradesLength = trades.length;

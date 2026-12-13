@@ -417,15 +417,14 @@ export default class polymarket extends Exchange {
         const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
         const queriesLength = queries.length;
+        let rawEvents: Dict[] = [];
         if (queriesLength > 0) {
             const matches: Dict[] = await this.fetchRawEventsBySearch (queries, rest);
-            return this.parseGammaMarkets (matches);
+            rawEvents = this.arrayConcat (rawEvents, matches);
+        } else {
+            const listed: Dict[] = await this.fetchRawEventsList (rest);
+            rawEvents = this.arrayConcat (rawEvents, listed);
         }
-        const events: Dict[] = await this.fetchRawEventsList (rest);
-        return this.parseGammaMarkets (events);
-    }
-
-    parseGammaMarkets (rawEvents: Dict[]): Market[] {
         const flatMarkets: Market[] = [];
         const eventsDict: Dict = {};
         for (let rei = 0; rei < rawEvents.length; rei++) {
@@ -2828,11 +2827,11 @@ export default class polymarket extends Exchange {
             requests.push (this.safeDict (built, 'request', {}));
         }
         const response: List = await this.clobPrivatePostOrders (bodies);
-        return this.parseClobOrderBatch (response, requests, outcomes);
+        return this.parseClobOrderBatch (response, requests, outcomes) as PredictionOrder[];
     }
 
-    parseClobOrderBatch (response: List | Dict, requests: Dict[], outcomes: Dict[]): PredictionOrder[] {
-        const result: PredictionOrder[] = [];
+    parseClobOrderBatch (response: List | Dict, requests: Dict[], outcomes: Dict[]): Dict[] {
+        const result: Dict[] = [];
         if (Array.isArray (response)) {
             const rows: Dict[] = response;
             for (let i = 0; i < rows.length; i++) {
@@ -2846,7 +2845,7 @@ export default class polymarket extends Exchange {
         } else {
             result.push (this.parsePredictionOrder (this.safeDict (response, 0, {})));
         }
-        return result as PredictionOrder[];
+        return result;
     }
 
     /**
@@ -3203,10 +3202,6 @@ export default class polymarket extends Exchange {
         await this.loadApiCredentials ();
         // the request body is the bare array of order ids (DELETE /orders), so params are not merged
         const response = await this.clobPrivateDeleteOrders (ids);
-        return this.parseClobCancellations (response);
-    }
-
-    parseClobCancellations (response: Dict): PredictionOrder[] {
         const canceled = this.safeList (response, 'canceled', []);
         const orders: PredictionOrder[] = [];
         for (let i = 0; i < canceled.length; i++) {
@@ -3227,16 +3222,24 @@ export default class polymarket extends Exchange {
      */
     async cancelAllOrders (outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiCredentials ();
+        const response: Dict = await this.requestClobCancellations (outcome, params);
+        const canceled = this.safeList (response, 'canceled', []);
+        const orders: PredictionOrder[] = [];
+        for (let i = 0; i < canceled.length; i++) {
+            orders.push (this.safePredictionOrder ({ 'id': this.safeString (canceled, i), 'status': 'canceled', 'info': response }));
+        }
+        return orders as PredictionOrder[];
+    }
+
+    async requestClobCancellations (outcome: Str, params: Dict): Promise<Dict> {
         if (outcome !== undefined) {
             // scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
             const outcomeObj = await this.loadOutcome (outcome);
             const request: Dict = { 'asset_id': this.safeString (outcomeObj, 'outcomeId') };
-            const scoped: Dict = await this.clobPrivateDeleteCancelMarketOrders (this.extend (request, params));
-            return this.parseClobCancellations (scoped);
+            return await this.clobPrivateDeleteCancelMarketOrders (this.extend (request, params));
         }
         // cancel every open order via DELETE /cancel-all (no body, no market data needed)
-        const response: Dict = await this.clobPrivateDeleteCancelAll (params);
-        return this.parseClobCancellations (response);
+        return await this.clobPrivateDeleteCancelAll (params);
     }
 
     /**
@@ -3269,6 +3272,7 @@ export default class polymarket extends Exchange {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
         const queriesLength = queries.length;
+        let rawEvents: Dict[] = [];
         if ((requestedEventId !== undefined) || (requestedSlug !== undefined)) {
             // direct lookup by event id or slug via the events endpoint (returns a list)
             const lookup: Dict = {};
@@ -3279,17 +3283,14 @@ export default class polymarket extends Exchange {
             }
             const response = await this.gammaPublicGetEvents (lookup);
             const lookupPage: Dict[] = this.parseGammaEvents (response);
-            return await this.loadGammaEvents (lookupPage, params, queries);
-        }
-        if (queriesLength > 0) {
+            rawEvents = this.arrayConcat (rawEvents, lookupPage);
+        } else if (queriesLength > 0) {
             const matches: Dict[] = await this.fetchRawEventsBySearch (queries, rest);
-            return await this.loadGammaEvents (matches, params, queries);
+            rawEvents = this.arrayConcat (rawEvents, matches);
+        } else {
+            const listed: Dict[] = await this.fetchRawEventsList (rest);
+            rawEvents = this.arrayConcat (rawEvents, listed);
         }
-        const events: Dict[] = await this.fetchRawEventsList (rest);
-        return await this.loadGammaEvents (events, params, queries);
-    }
-
-    async loadGammaEvents (rawEvents: Dict[], params: Dict, queries: string[]): Promise<PredictionEvent[]> {
         // Parse and merge into class-level caches
         if (this.events === undefined) {
             this.events = {};
@@ -3328,7 +3329,6 @@ export default class polymarket extends Exchange {
         // eventId/slug/status/tags/searchIn/sort/limit filters, so all five venues behave the same
         this.populateOutcomes ();
         let effectiveParams: Dict = params;
-        const queriesLength = queries.length;
         if (queriesLength > 0) {
             // the gamma search endpoint is fuzzy, so default to refining by active status and a
             // title match (the caller can override); the other venues search exactly and need no

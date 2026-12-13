@@ -342,16 +342,17 @@ export default class predictfun extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
+        let rawTopics: NullableDict[] = [];
         if (slug !== undefined) {
             const response = await this.predictfunGetV1CategoriesSlug (this.extend ({ 'slug': slug }, rest));
             const data: NullableDict = this.safeDict (response, 'data');
-            return this.parseCategoryEvents ([ data ], paramsValue, postOmitKeys, queries);
+            rawTopics.push (data);
         } else if (queriesLength > 0) {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
             const matches: Dict[] = await this.fetchRawTopicsByQueries (queries, paramsValue);
-            return this.parseCategoryEvents (matches, paramsValue, postOmitKeys, queries);
+            rawTopics = this.arrayConcat (rawTopics, matches);
         } else {
             const request: Dict = {};
             const tags = this.safeList (paramsValue, 'tags', []);
@@ -534,7 +535,7 @@ export default class predictfun extends Exchange {
             //     }
             //
             let data = this.safeList (rawTopicsResponse, 'data', []);
-            let rawTopics: Dict[] = this.arrayConcat ([], data);
+            rawTopics = this.arrayConcat (rawTopics, data);
             let topicsLength = rawTopics.length;
             while (topicsLength < fetchCap) {
                 const nextPageToken = this.safeString (rawTopicsResponse, 'cursor');
@@ -550,13 +551,6 @@ export default class predictfun extends Exchange {
             if (topicsLength > fetchCap) {
                 rawTopics = this.arraySlice (rawTopics, 0, fetchCap);
             }
-            return this.parseCategoryEvents (rawTopics, paramsValue, postOmitKeys, queries);
-        }
-    }
-
-    parseCategoryEvents (rawTopics: NullableDict[], paramsValue: fetchEventsParams, postOmitKeys: string[], queries: string[]): PredictionEvent[] {
-        if (this.markets === undefined) {
-            this.markets = this.createSafeDictionary ();
         }
         const rawTopicsLength = rawTopics.length;
         const result: Dict[] = [];

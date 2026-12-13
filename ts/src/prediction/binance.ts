@@ -365,19 +365,20 @@ export default class binance extends Exchange {
         if (userLimit !== undefined) {
             fetchCap = userLimit;
         }
-        const rest: Dict = this.omit (paramsOmitted, [ 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ]);
+        const rest = this.omit (paramsOmitted, [ 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ]);
         const eventId = this.safeString (paramsOmitted, 'eventId');
         const l1Category = this.safeString (paramsOmitted, 'l1Category');
         const l2Category = this.safeString (paramsOmitted, 'l2Category');
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
+        let rawTopics: Dict[] = [];
         if (allQueriesLength > 0) {
             const matches: Dict[] = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
-            return this.parseTopicEvents (matches, paramsOmitted, postOmitKeys);
+            rawTopics = this.arrayConcat (rawTopics, matches);
         } else if (eventId !== undefined) {
-            const detail: Dict = await this.fetchRawTopicDetail (eventId, rest);
-            return this.parseTopicEvents ([ detail ], paramsOmitted, postOmitKeys);
+            const detail = await this.fetchRawTopicDetail (eventId, rest);
+            rawTopics.push (detail);
         } else {
             const listingRequest: Dict = {};
             if (l1Category !== undefined) {
@@ -403,15 +404,9 @@ export default class binance extends Exchange {
                     postOmitKeys.push ('sortBy');
                 }
             }
-            const listed: Dict[] = await this.fetchRawTopics (fetchCap, this.extend (listingRequest, rest));
+            const listed = await this.fetchRawTopics (fetchCap, this.extend (listingRequest, rest));
             const topics: Dict[] = await this.completeRawTopics (listed);
-            return this.parseTopicEvents (topics, paramsOmitted, postOmitKeys);
-        }
-    }
-
-    parseTopicEvents (rawTopics: Dict[], paramsOmitted: Dict, postOmitKeys: string[]): PredictionEvent[] {
-        if (this.markets === undefined) {
-            this.markets = this.createSafeDictionary ();
+            rawTopics = this.arrayConcat (rawTopics, topics);
         }
         const rawTopicsLength = rawTopics.length;
         const result: Dict[] = [];

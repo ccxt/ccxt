@@ -223,15 +223,14 @@ export default class myriad extends Exchange {
         const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
         const queriesLength = queries.length;
+        let rawMarkets: Dict[] = [];
         if (queriesLength > 0) {
             const matches: Dict[] = await this.fetchRawMarketsBySearch (queries, rest);
-            return this.parseMyriadMarkets (matches);
+            rawMarkets = this.arrayConcat (rawMarkets, matches);
+        } else {
+            const listed: Dict[] = await this.fetchRawMarketsList (rest);
+            rawMarkets = this.arrayConcat (rawMarkets, listed);
         }
-        const rawMarkets: Dict[] = await this.fetchRawMarketsList (rest);
-        return this.parseMyriadMarkets (rawMarkets);
-    }
-
-    parseMyriadMarkets (rawMarkets: Dict[]): Market[] {
         const flatMarkets: Market[] = [];
         const eventsDict: Dict = {};
         for (let i = 0; i < rawMarkets.length; i++) {
@@ -1447,14 +1446,7 @@ export default class myriad extends Exchange {
         const request: Dict = {
             'address': trader,
         };
-        if (outcome !== undefined) {
-            const outcomeObj: Market = await this.loadOutcome (outcome);
-            return await this.requestAmmOrderHistory (request, since, limit, params, outcome, outcomeObj);
-        }
-        return await this.requestAmmOrderHistory (request, since, limit, params);
-    }
-
-    async requestAmmOrderHistory (request: Dict, since: Int, limit: Int, params: Dict, outcome: Str = undefined, outcomeObj: Market = undefined): Promise<PredictionOrder[]> {
+        const outcomeObj: Market = await this.loadOptionalOutcome (outcome);
         let outcomeSymbol: Str = undefined;
         let rowOutcomeId: Str = undefined;
         if (outcome !== undefined) {
@@ -1520,6 +1512,13 @@ export default class myriad extends Exchange {
         }
         const sorted = this.sortBy (result, 'timestamp', true);
         return this.filterByOutcomeSinceLimit (sorted, outcomeSymbol, since, limit) as PredictionOrder[];
+    }
+
+    async loadOptionalOutcome (outcome: Str): Promise<Market> {
+        if (outcome !== undefined) {
+            return await this.loadOutcome (outcome);
+        }
+        return undefined;
     }
 
     /**
