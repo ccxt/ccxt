@@ -9030,11 +9030,11 @@ export class BaseExchange {
                 throw new BadRequest (this.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + maxCallsLimit.toString () + ' required calls is ' + requiredCalls.toString ());
             }
         }
-        // Adjacent pages overlap by one millisecond.
-        const pageStride: number = this.sum (step, -1);
+        // Measure each page from the same clock reading, overlapping adjacent pages by one millisecond.
+        const windowSize = current - firstSince;
         for (let i = 0; i < maxCallsLimit; i++) {
-            const pageOffset = i * pageStride;
-            const currentSince: number = firstSince + pageOffset;
+            const pageOffset = (i * (step - 1)) - windowSize;
+            const currentSince: number = pageOffset + current;
             if ((until !== undefined) && (currentSince >= until)) {
                 break;
             }
