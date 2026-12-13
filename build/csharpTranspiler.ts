@@ -2243,6 +2243,7 @@ export function createCSharpIRPrinter (venueParents: Record<string, string>, pro
     return new CSharpPrinter ({
         base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES,
         venue: VENUE_TYPED_CORES, sync: SYNC_TYPED_CORES, venueParents,
+        collections: { ...CSHARP_COLLECTION_RETURN_METHODS, ...CSHARP_WS_ROW_BUILDER_RETURNS },
         parentClass (name, isWs, isPrediction) {
             const file = resolve ('ts/src', isWs ? 'pro' : isPrediction ? 'prediction' : '', name + '.ts');
             const source = program.program.getSourceFile (file);
