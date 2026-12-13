@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import cryptocomRest from '../cryptocom.js';
 import { AuthenticationError, ArgumentsRequired, ChecksumError, ExchangeError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Dictionary, Tickers, Market } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -425,13 +425,11 @@ export default class cryptocom extends cryptocomRest {
         const symbolSpecificMessageHash = this.safeString (message, 'subscription');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
         const dataLength = data.length;
         if (dataLength === 0) {
@@ -818,16 +816,16 @@ export default class cryptocom extends cryptocomRest {
         const symbol = market['symbol'];
         const interval = this.safeString (message, 'interval');
         const timeframe = this.findTimeframe (interval);
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = ohlcvs;
-        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if ((symbol === undefined) || (timeframe === undefined)) {
+            return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const tick = this.safeDict (data, i);
@@ -1124,7 +1122,7 @@ export default class cryptocom extends cryptocomRest {
             const balance = this.safeDict (positionBalances, i);
             const currencyId = this.safeString (balance, 'instrument_name');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             account['total'] = this.safeString (balance, 'quantity');
             account['used'] = this.safeString (balance, 'reserved_qty');
             if (code !== undefined) {
@@ -1276,7 +1274,7 @@ export default class cryptocom extends cryptocomRest {
     }
 
     async watchPublic (messageHash: Str, params: Dict = {}) {
-        const url = this.urls['api']['ws']['public'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
         const id = this.incrementingNonce ();
         const request: Dict = {
             'method': 'subscribe',
@@ -1290,7 +1288,7 @@ export default class cryptocom extends cryptocomRest {
     }
 
     async watchPublicMultiple (messageHashes: string[], topics: string[], params: Dict = {}) {
-        const url = this.urls['api']['ws']['public'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
         const id = this.incrementingNonce ();
         const request: Dict = {
             'method': 'subscribe',
@@ -1503,9 +1501,9 @@ export default class cryptocom extends cryptocomRest {
         //
         //  { id: 1648132625434, method: "public/auth", code: 0 }
         //
-        const futures: Dict = client.futures;
-        if ('authenticated' in futures) {
-            const future = client.reusableFuture ('authenticated');
+        const messageHash = 'authenticated';
+        if (messageHash in client.futures) {
+            const future = client.futures[messageHash];
             future.resolve (true);
         }
     }

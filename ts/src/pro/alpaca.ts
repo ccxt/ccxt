@@ -3,7 +3,7 @@
 import alpacaRest from '../alpaca.js';
 import { ExchangeError, AuthenticationError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { List, Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Dictionary, Market } from '../base/types.js';
+import type { List, Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -200,16 +200,13 @@ export default class alpaca extends alpacaRest {
         //
         const marketId = this.safeString (message, 'S');
         const symbol = this.safeSymbol (marketId);
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let stored: ArrayCacheByTimestamp;
-        if ('1m' in symbolOhlcvs) {
-            stored = symbolOhlcvs['1m'];
-        } else {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!('1m' in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            const cache = new ArrayCacheByTimestamp (this.safeInteger (this.options, 'OHLCVLimit', 1000));
-            this.ohlcvs[symbol]['1m'] = cache;
-            stored = cache;
+            this.ohlcvs[symbol]['1m'] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol]['1m'];
         const parsed = this.parseOHLCV (message);
         stored.append (parsed);
         const messageHash = 'ohlcv:' + symbol;
@@ -273,10 +270,10 @@ export default class alpaca extends alpacaRest {
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (isSnapshot) {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'b', 'a', 'p', 's');
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
         } else {
             const asks = this.safeList (message, 'a', []);
             const bids = this.safeList (message, 'b', []);
@@ -636,8 +633,7 @@ export default class alpaca extends alpacaRest {
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const subscriptions: Dict = client.subscriptions;
-        if (!(messageHash in subscriptions)) {
+        if (!(messageHash in client.subscriptions)) {
             let request = {
                 'action': 'auth',
                 'key': this.apiKey,

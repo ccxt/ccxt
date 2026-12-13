@@ -3,7 +3,7 @@
 
 import coinoneRest from '../coinone.js';
 import { AuthenticationError } from '../base/errors.js';
-import type { Dict, Dictionary, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/types.js';
+import type { Dict, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -67,7 +67,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'ORDERBOOK',
@@ -117,22 +117,16 @@ export default class coinone extends coinoneRest {
         const marketSymbol = base + '/' + quote;
         const symbol = this.symbol (marketSymbol);
         const timestamp = this.safeInteger (data, 'timestamp');
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        let orderbook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ();
-        } else {
-            orderbook.reset ();
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ();
         }
-        orderbook['symbol'] = symbol;
+        const orderbook = this.orderbooks[symbol];
+        orderbook.reset ({ 'symbol': symbol, 'timestamp': timestamp });
         const asks = this.safeList (data, 'asks', []);
         const bids = this.safeList (data, 'bids', []);
         this.handleDeltas (orderbook['asks'], asks);
         this.handleDeltas (orderbook['bids'], bids);
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601 (timestamp);
         const messageHash = 'orderbook:' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve (orderbook, messageHash);
     }
 
@@ -156,7 +150,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'ticker:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'TICKER',
@@ -288,7 +282,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'TRADE',
@@ -325,13 +319,11 @@ export default class coinone extends coinoneRest {
         const data = this.safeDict (message, 'data', {});
         const trade = this.parseWsTrade (data);
         const symbol = this.safeString (trade, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         stored.append (trade);
         const messageHash = 'trade:' + symbol;
         client.resolve (stored, messageHash);
@@ -408,25 +400,13 @@ export default class coinone extends coinoneRest {
             return;
         }
         if (type === 'DATA') {
-            const topic = this.safeString (message, 'channel', '') as string;
-            const methods: Dict = {
-                'ORDERBOOK': this.handleOrderBook,
-                'TICKER': this.handleTicker,
-                'TRADE': this.handleTrades,
-            };
-            if (topic in methods) {
-                const exactMethod = methods[topic];
-                exactMethod.call (this, client, message);
-                return;
-            }
-            const keys = Object.keys (methods);
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                if (topic.indexOf (key) >= 0) {
-                    const method = methods[key];
-                    method.call (this, client, message);
-                    return;
-                }
+            const topic = this.safeString (message, 'channel', '');
+            if (topic.indexOf ('ORDERBOOK') >= 0) {
+                this.handleOrderBook (client, message);
+            } else if (topic.indexOf ('TICKER') >= 0) {
+                this.handleTicker (client, message);
+            } else if (topic.indexOf ('TRADE') >= 0) {
+                this.handleTrades (client, message);
             }
         }
     }

@@ -5,7 +5,7 @@ import krakenRest from '../kraken.js';
 import { ExchangeError, BadSymbol, PermissionDenied, AccountSuspended, BadRequest, InsufficientFunds, InvalidOrder, OrderNotFound, NotSupported, RateLimitExceeded, ExchangeNotAvailable, ChecksumError, AuthenticationError, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
-import type { Int, int, Strings, OrderSide, OrderType, Str, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Num, Dict, Dictionary, Balances, Bool, Fee, Market, List } from '../base/types.js';
+import type { Int, int, Strings, OrderSide, OrderType, Str, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Num, Dict, Balances, Bool, Fee, Market, List } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import Client from '../base/ws/Client.js';
 //  ---------------------------------------------------------------------------
@@ -603,16 +603,11 @@ export default class kraken extends krakenRest {
         const trade = this.safeDict (data, 0);
         const symbol = this.safeString (trade, 'symbol') as string;
         const messageHash = this.getMessageHash ('trade', undefined, symbol);
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored: ArrayCache | undefined = undefined;
-        if (symbol in tradesBySymbol) {
-            stored = tradesBySymbol[symbol];
-        }
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const market = this.market (symbol);
         const parsed = this.parseTrades (data, market);
         for (let i = 0; i < parsed.length; i++) {
@@ -651,17 +646,13 @@ export default class kraken extends krakenRest {
         const interval = this.safeString (first, 'interval');
         const timeframe = this.findTimeframe (interval) as string;
         const messageHash = this.getMessageHash ('ohlcv', undefined, symbol);
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = symbolOhlcvs;
-        let stored: ArrayCacheByTimestamp | undefined = undefined;
-        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
-            stored = symbolOhlcvs[timeframe];
-        }
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const ohlcvsLength = data.length;
         for (let i = 0; i < ohlcvsLength; i++) {
             const candle = this.safeDict (data, i);
@@ -887,7 +878,7 @@ export default class kraken extends krakenRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = (this.urls['api'] as Dict)['ws']['publicV2'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'publicV2', '');
         const requestId = this.requestId ();
         const messageHash = this.getMessageHash ('ohlcv', undefined, symbolValue);
         const interval = this.safeInteger (this.timeframes, timeframe);
@@ -943,7 +934,7 @@ export default class kraken extends krakenRest {
             'req_id': this.requestId (),
         };
         const request = this.deepExtend (unsubscribe, params);
-        const url = (this.urls['api'] as Dict)['ws']['publicV2'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'publicV2', '');
         return await this.watch (url, unsubMessageHash, request, unsubMessageHash);
     }
 

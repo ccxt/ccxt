@@ -4,7 +4,7 @@ import bitrueRest from '../bitrue.js';
 import { AuthenticationError, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import Precise from '../base/Precise.js';
-import type { Balances, Dict, Dictionary, Int, Market, Num, OHLCV, Order, OrderBook, Str, Ticker, Trade, List, Endpoint } from '../base/types.js';
+import type { Balances, Dict, Int, Market, Num, OHLCV, Order, OrderBook, Str, Ticker, Trade, List, Endpoint } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 
 //  ---------------------------------------------------------------------------
@@ -167,7 +167,7 @@ export default class bitrue extends bitrueRest {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'a');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const free = this.safeString (balance, 'F');
             const used = this.safeString (balance, 'L');
             const balanceUpdateTime = this.safeInteger (balance, 'T', 0);
@@ -491,7 +491,7 @@ export default class bitrue extends bitrueRest {
      * @returns {boolean} true
      */
     async unSubscribe (subHash: string, channel: string, cbId: string, subscription: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws']['futurePublic'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'futurePublic', '');
         const client = this.client (url);
         if (subHash in client.subscriptions) {
             const request: Dict = {
@@ -626,22 +626,20 @@ export default class bitrue extends bitrueRest {
         }
         const tick = this.safeDict (message, 'tick', {});
         const data: Dict[] = this.safeList (tick, 'data', []);
-        let appended = false;
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        for (let i = 0; i < data.length; i++) {
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                stored = new ArrayCache (limit);
-                this.trades[symbol] = stored;
-            }
+        const dataLength = data.length;
+        if (dataLength === 0) {
+            return;
+        }
+        if (!(symbol in this.trades)) {
+            const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
+            this.trades[symbol] = new ArrayCache (limit);
+        }
+        const stored = this.trades[symbol];
+        for (let i = 0; i < dataLength; i++) {
             const trade = this.parseWsTrade (data[i], market);
             stored.append (trade);
-            appended = true;
         }
-        if (appended) {
-            client.resolve (stored, messageHash);
-        }
+        client.resolve (stored, messageHash);
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {

@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import htxRest from '../htx.js';
 import { ExchangeError, InvalidNonce, ChecksumError, ArgumentsRequired, BadRequest, BadSymbol, AuthenticationError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Currency, Dict, Dictionary, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int, List } from '../base/types.js';
+import type { Balances, Bool, Currency, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -334,13 +334,11 @@ export default class htx extends htxRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let tradesCache = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (tradesCache === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesCache = new ArrayCache (limit);
-            this.trades[symbol] = tradesCache;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const tradesCache = this.trades[symbol];
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseTrade (this.safeDict (data, i, {}), market);
             tradesCache.append (trade);
@@ -435,16 +433,16 @@ export default class htx extends htxRest {
         const symbol: string = this.safeString (market, 'symbol', '');
         const interval = this.safeString (parts, 3);
         const timeframe = this.findTimeframe (interval);
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                symbolOhlcvs[timeframe] = stored;
-            }
+        if (timeframe === undefined) {
+            return;
         }
-        this.ohlcvs[symbol] = symbolOhlcvs;
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const tick = this.safeDict (message, 'tick');
         const parsed = this.parseOHLCV (tick, market);
         stored.append (parsed);
@@ -567,11 +565,10 @@ export default class htx extends htxRest {
         const id = this.safeString (message, 'id');
         const lastTimestamp = this.safeInteger (subscription, 'lastTimestamp');
         try {
-            const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-            if ((symbol === undefined) || !(symbol in orderbooks)) {
+            if ((symbol === undefined) || !(symbol in this.orderbooks)) {
                 throw new ExchangeError (this.id + ' missing order book for ' + messageHash);
             }
-            const orderbook = orderbooks[symbol];
+            const orderbook = this.orderbooks[symbol];
             const data = this.safeDict (message, 'data');
             const messages: List = orderbook.cache;
             const firstMessage = this.safeDict (messages, 0, {});
@@ -757,12 +754,12 @@ export default class htx extends htxRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const orderbook = this.orderbooks[symbol];
         const tick = this.safeDict (message, 'tick', {});
         const prevSeqNum = this.safeInteger (tick, 'prevSeqNum');
         const event = this.safeString (tick, 'event');
         const version = this.safeInteger (tick, 'version');
         const timestamp = this.safeInteger (message, 'ts');
+        const orderbook = this.orderbooks[symbol];
         if (event === 'snapshot') {
             const snapshot = this.parseOrderBook (tick, symbol, timestamp);
             orderbook.reset (snapshot);
@@ -781,8 +778,9 @@ export default class htx extends htxRest {
         if ((spotConditon) || (nonSpotCondition)) {
             const asks = this.safeList (tick, 'asks', []);
             const bids = this.safeList (tick, 'bids', []);
-            this.handleDeltas (orderbook['asks'], asks);
-            this.handleDeltas (orderbook['bids'], bids);
+            const sides: Dict = orderbook;
+            this.handleDeltas (sides['asks'], asks);
+            this.handleDeltas (sides['bids'], bids);
             let nonceKey = 'version';
             if (spotConditon) {
                 nonceKey = 'seqNum';
@@ -849,13 +847,13 @@ export default class htx extends htxRest {
         const parts = ch.split ('.');
         const marketId = this.safeString (parts, 1);
         const symbol = this.safeSymbol (marketId);
+        const size = this.safeString (parts, 3);
+        if ((size === undefined) && !(symbol in this.orderbooks)) {
+            return;
+        }
+        const sizeParts = this.safeString (parts, 3, '').split ('_');
+        const limit = this.safeInteger (sizeParts, 1);
         if (!(symbol in this.orderbooks)) {
-            const size = this.safeString (parts, 3);
-            if (size === undefined) {
-                return;
-            }
-            const sizeParts = size.split ('_');
-            const limit = this.safeInteger (sizeParts, 1);
             this.orderbooks[symbol] = this.orderBook ({}, limit);
         }
         const orderbook = this.orderbooks[symbol];
@@ -1704,9 +1702,10 @@ export default class htx extends htxRest {
         if (this.newUpdates) {
             return newPositions;
         }
-        const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
-        const cache = (cacheKey in positionsByType) ? positionsByType[cacheKey] : undefined;
-        return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, false);
+        if (!(cacheKey in this.positionsByType)) {
+            return [];
+        }
+        return this.filterBySymbolsSinceLimit (this.positionsByType[cacheKey], symbolsNormalized, since, limit, false);
     }
 
     handlePositions (client: Client, message: Dict) {
@@ -1816,12 +1815,10 @@ export default class htx extends htxRest {
             if ((marginMode !== 'cross') && (marginMode !== 'isolated')) {
                 marginMode = defaultMarginMode;
             }
-            const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
-            let cache = (marginMode in positionsByType) ? positionsByType[marginMode] : undefined;
-            if (cache === undefined) {
-                cache = new ArrayCacheBySymbolBySide ();
-                this.positionsByType[marginMode] = cache;
+            if (!(marginMode in this.positionsByType)) {
+                this.positionsByType[marginMode] = new ArrayCacheBySymbolBySide ();
             }
+            const cache = this.positionsByType[marginMode];
             if (marginMode === 'cross') {
                 crossPositions.push (position);
             } else {
@@ -2093,7 +2090,7 @@ export default class htx extends htxRest {
             // spot balance
             const currencyId = this.safeString (data, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             account['free'] = this.safeString (data, 'available');
             account['total'] = this.safeString (data, 'balance');
             if (code !== undefined) {
@@ -2118,7 +2115,7 @@ export default class htx extends htxRest {
                     if (code === undefined) {
                         continue;
                     }
-                    const account = this.account ();
+                    const account: Dict = this.account ();
                     account['free'] = this.safeString (detail, 'withdraw_available');
                     account['total'] = this.safeString (detail, 'equity');
                     this.balance[code] = account;
@@ -2166,7 +2163,7 @@ export default class htx extends htxRest {
                 const marginAsset = this.safeString (first, 'margin_asset');
                 const code = this.safeCurrencyCode (marginAsset);
                 const marginFrozen = this.safeString (first, 'margin_frozen');
-                const unifiedAccount = this.account ();
+                const unifiedAccount: Dict = this.account ();
                 unifiedAccount['free'] = this.safeString (first, 'withdraw_available');
                 unifiedAccount['used'] = marginFrozen;
                 if (code !== undefined) {
@@ -2246,10 +2243,8 @@ export default class htx extends htxRest {
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
         const subscription = this.safeDict (subscriptionsById, id);
         if (subscription !== undefined) {
-            const method = ('method' in subscription) ? subscription['method'] : undefined;
-            if (method !== undefined) {
-                method.call (this, client, message, subscription);
-                // return; commented out to clean up
+            if ('method' in subscription) {
+                this.handleOrderBookSubscription (client, message, subscription);
             }
             // clean up
             if (id in client.subscriptions) {
@@ -2269,7 +2264,7 @@ export default class htx extends htxRest {
         if (messageHashes !== undefined) {
             for (let i = 0; i < messageHashes.length; i++) {
                 const unsubHash = messageHashes[i];
-                const subHash = subMessageHashes[i];
+                const subHash = this.safeString (subMessageHashes, i);
                 this.cleanUnsubscription (client, subHash, unsubHash);
             }
         }
@@ -2478,8 +2473,7 @@ export default class htx extends htxRest {
         //        "data": { "user-id": "35930539" }
         //    }
         //
-        const promise = client.futures['auth'];
-        promise.resolve (message);
+        client.reusableFuture ('auth').resolve (message);
     }
 
     handleErrorMessage (client: Client, message: Dict): boolean {
@@ -2525,7 +2519,8 @@ export default class htx extends htxRest {
             if (subscription !== undefined) {
                 const errorCode = this.safeString (message, 'err-code');
                 try {
-                    this.throwExactlyMatchedException (this.exceptions['ws']['exact'], errorCode, this.json (message));
+                    const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
+                    this.throwExactlyMatchedException (wsExceptions['exact'], errorCode, this.json (message));
                     throw new ExchangeError (this.json (message));
                 } catch (e) {
                     const messageHash = this.safeString (subscription, 'messageHash');
@@ -2551,7 +2546,8 @@ export default class htx extends htxRest {
         if (code !== undefined && ((code !== '200') && (code !== '0'))) {
             const feedback = this.id + ' ' + this.json (message);
             try {
-                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], code, feedback);
+                const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
+                this.throwExactlyMatchedException (wsExceptions['exact'], code, feedback);
                 throw new ExchangeError (feedback);
             } catch (e) {
                 if (e instanceof AuthenticationError) {

@@ -5,7 +5,7 @@ import bitgetRest from '../bitget.js';
 import { AuthenticationError, BadRequest, ArgumentsRequired, ChecksumError, ExchangeError, RateLimitExceeded, UnsubscribeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Dictionary, Bool, Fee, FeeString, Market, Num, List, NullableList } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num, List, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -693,7 +693,6 @@ export default class bitget extends bitgetRest {
         const marketId = this.safeString2 (arg, 'instId', 'symbol');
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol = this.safeString (market, 'symbol', '');
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
         const channel = this.safeString2 (arg, 'channel', 'topic', '');
         let interval = this.safeString (arg, 'interval');
         let isUta: Bool = undefined;
@@ -705,15 +704,16 @@ export default class bitget extends bitgetRest {
         }
         const timeframes = this.safeDict (this.options, 'timeframes');
         const timeframe = this.findTimeframe (interval, timeframes);
-        if ((timeframe !== undefined) && !(timeframe in symbolOhlcvs)) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            symbolOhlcvs[timeframe] = new ArrayCacheByTimestamp (limit);
-        }
-        this.ohlcvs[symbol] = symbolOhlcvs;
         if (timeframe === undefined) {
             return;
         }
-        const stored = symbolOhlcvs[timeframe];
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i], market);
@@ -1003,8 +1003,7 @@ export default class bitget extends bitgetRest {
         if (incrementalBook) {
             if (!(symbol in this.orderbooks)) {
                 // const ob = this.orderBook ({});
-                const ob = this.countedOrderBook ({});
-                ob['symbol'] = symbol;
+                const ob = this.countedOrderBook ({ 'symbol': symbol });
                 this.orderbooks[symbol] = ob;
             }
             const storedOrderBook = this.orderbooks[symbol];
@@ -2662,16 +2661,14 @@ export default class bitget extends bitgetRest {
     }
 
     async watchPublic (uta: boolean, messageHash: string, args: Dict, params: Dict = {}) {
-        let url = (uta === true) ? this.urls['api']['ws']['utaPublic'] : this.urls['api']['ws']['public'];
+        const ws = this.safeDict (this.urls['api'], 'ws', {});
+        const urlKey = (uta === true) ? 'utaPublic' : 'public';
+        let url = this.safeString (ws, urlKey, '');
         const sandboxMode = this.safeBool2 (this.options, 'sandboxMode', 'sandbox', false);
         if (sandboxMode) {
             const instType = this.safeString (args, 'instType');
             if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
-                if (uta === true) {
-                    url = this.urls['api']['demo']['utaPublic'];
-                } else {
-                    url = this.urls['api']['demo']['public'];
-                }
+                url = this.safeString (this.safeDict (this.urls['api'], 'demo'), urlKey, '');
             }
         }
         const request: Dict = {

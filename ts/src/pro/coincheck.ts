@@ -3,7 +3,7 @@
 
 import coincheckRest from '../coincheck.js';
 import { AuthenticationError } from '../base/errors.js';
-import type { Int, Market, OrderBook, Trade, Dict, Dictionary, List } from '../base/types.js';
+import type { Int, Market, OrderBook, Trade, Dict, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -63,7 +63,7 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'type': 'subscribe',
             'channel': this.safeString (market, 'id', '') + '-orderbook',
@@ -121,7 +121,7 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'type': 'subscribe',
             'channel': this.safeString (market, 'id', '') + '-trades',
@@ -152,13 +152,12 @@ export default class coincheck extends coincheckRest {
         //
         const first = this.safeList (message, 0, []);
         const symbol = this.safeString (this.market (this.safeString (first, 2)), 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        const tradesBySymbol: Dict = this.extend ({}, this.trades);
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         for (let i = 0; i < message.length; i++) {
             const data = this.safeList (message, i, []);
             const trade = this.parseWsTrade (data);

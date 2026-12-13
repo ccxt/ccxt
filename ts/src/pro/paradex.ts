@@ -201,13 +201,14 @@ export default class paradex extends paradexRest {
             return await this.watchMultiple (url, messageHashes, undefined, channels);
         }
         const index = missing[0];
-        const request = this.subscribeRequest (channels[index]);
+        const lastChannel = this.safeString (channels, index, '');
+        const request = this.subscribeRequest (lastChannel);
         // a failed subscribe rejects the watchers of its own channel only
         const subscription: Dict = {
             'id': request['id'],
-            'messageHashes': [ messageHashes[index] ],
+            'messageHashes': [ this.safeString (messageHashes, index, '') ],
         };
-        return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), [ channels[index] ], subscription);
+        return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), [ lastChannel ], subscription);
     }
 
     /**
@@ -442,9 +443,8 @@ export default class paradex extends paradexRest {
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        const futures: Dict = client.futures;
-        if ('authenticated' in futures) {
-            const future = client.reusableFuture ('authenticated');
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve (true);
         }
     }
@@ -678,12 +678,17 @@ export default class paradex extends paradexRest {
         const channel = 'trades.' + marketId;
         const messageHash = 'liquidations:' + market['symbol'];
         const url = this.getWsUrl ();
-        const liquidations: ArrayCache = await this.subscribeChannels (url, [ messageHash ], [ channel ], params);
+        const cache: ArrayCache = await this.subscribeChannels (url, [ messageHash ], [ channel ], params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limitResolved = liquidations.getLimit (market['symbol'], limit);
+            limitResolved = cache.getLimit (market['symbol'], limit);
         }
-        return this.filterBySinceLimit (liquidations, since, limitResolved, 'timestamp', true);
+        const filtered = this.filterBySinceLimit (cache, since, limitResolved, 'timestamp', true);
+        const result: Liquidation[] = [];
+        for (let i = 0; i < filtered.length; i++) {
+            result.push (this.safeDict (filtered, i, {}) as Liquidation);
+        }
+        return result;
     }
 
     parseWsLiquidation (liquidation: Dict, market: Market = undefined): Liquidation {
@@ -742,12 +747,10 @@ export default class paradex extends paradexRest {
         const parsedTrade = this.parseTrade (data);
         const symbol = this.safeString (parsedTrade, 'symbol', '');
         const messageHash = this.safeString (params, 'channel');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
-            stored = new ArrayCache (this.safeInteger (this.options, 'tradesLimit', 1000));
-            this.trades[symbol] = stored;
+        if (!(symbol in this.trades)) {
+            this.trades[symbol] = new ArrayCache (this.safeInteger (this.options, 'tradesLimit', 1000));
         }
+        const stored = this.trades[symbol];
         stored.append (parsedTrade);
         client.resolve (stored, messageHash);
         if (this.safeString (data, 'trade_type') === 'LIQUIDATION') {
@@ -755,12 +758,11 @@ export default class paradex extends paradexRest {
             // is typed as a single cache in some languages and initialized as a map in others
             const liquidation = this.parseWsLiquidation (data);
             const caches: Dictionary<ArrayCache> = this.safeDict (this.options, 'liquidationsBySymbol', {});
-            let liquidations = (symbol in caches) ? caches[symbol] : undefined;
-            if (liquidations === undefined) {
-                liquidations = new ArrayCache (this.safeInteger (this.options, 'liquidationsLimit', 1000));
-                caches[(symbol as string)] = liquidations;
+            if (!(symbol in caches)) {
+                caches[symbol] = new ArrayCache (this.safeInteger (this.options, 'liquidationsLimit', 1000));
                 this.options['liquidationsBySymbol'] = caches;
             }
+            const liquidations = caches[symbol];
             liquidations.append (liquidation);
             if (symbol !== undefined) {
                 client.resolve (liquidations, 'liquidations:' + symbol);
@@ -987,11 +989,10 @@ export default class paradex extends paradexRest {
         if (this.safeString (data, 'update_type') === 'd') {
             const deltasChannel = this.getOrderBookChannel (this.safeString (data, 'market', ''), true);
             // a delta applies only to the book of the deltas feed
-            const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-            if (!(symbol in orderbooks) || !(deltasChannel in client.subscriptions)) {
+            if (!(symbol in this.orderbooks) || !(deltasChannel in client.subscriptions)) {
                 return;
             }
-            const stored = orderbooks[symbol];
+            const stored = this.orderbooks[symbol];
             const storedNonce = this.safeInteger (stored, 'nonce');
             // no book to apply it to: before the first snapshot, and between a resync and its snapshot
             if ((storedNonce === undefined) || (nonce === undefined) || (nonce <= storedNonce)) {
@@ -1828,7 +1829,7 @@ export default class paradex extends paradexRest {
             'datetime': this.iso8601 (timestamp),
         };
         const code = this.safeCurrencyCode (this.safeString (data, 'settlement_asset'));
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['total'] = this.safeString (data, 'account_value');
         account['free'] = this.safeString (data, 'free_collateral');
         account['used'] = this.safeString (data, 'initial_margin_requirement');

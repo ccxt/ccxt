@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import bitvavoRest from '../bitvavo.js';
 import { AuthenticationError, ArgumentsRequired, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import { Int, Str, OrderSide, OrderType, OrderBook, Ticker, Trade, Order, OHLCV, Balances, Num, TradingFees, Dict, Dictionary, List, Strings, Tickers, Currencies, Market, Transaction, type int } from '../base/types.js';
+import { Int, Str, OrderSide, OrderType, OrderBook, Ticker, Trade, Order, OHLCV, Balances, Num, TradingFees, Dict, List, Strings, Tickers, Currencies, Market, Transaction, type int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -286,14 +286,12 @@ export default class bitvavo extends bitvavoRest {
         const name = 'trades';
         const messageHash = name + '@' + this.safeString (message, 'market', '');
         const trade = this.parseTrade (message, market);
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache (limit);
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const tradesArray = this.trades[symbol];
         tradesArray.append (trade);
-        this.trades[symbol] = tradesArray;
         client.resolve (tradesArray, messageHash);
     }
 
@@ -473,14 +471,17 @@ export default class bitvavo extends bitvavoRest {
         const timeframe = this.findTimeframe (interval);
         const messageHash = name + '@' + this.safeString (message, 'market', '') + '_' + interval;
         const candles = this.safeList (message, 'candle', []);
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            symbolOhlcvs[timeframe as string] = stored;
-            this.ohlcvs[symbol] = symbolOhlcvs;
+        if (timeframe === undefined) {
+            return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        const stored: ArrayCacheByTimestamp = current[timeframe];
         for (let i = 0; i < candles.length; i++) {
             const parsed = this.parseOHLCV (candles[i], market);
             stored.append (parsed);
@@ -776,9 +777,10 @@ export default class bitvavo extends bitvavoRest {
         const nonce = this.safeInteger (message, 'nonce');
         const currentNonce = this.safeInteger (orderbook, 'nonce');
         if ((nonce !== undefined) && (currentNonce !== undefined) && (nonce > currentNonce)) {
-            this.handleDeltas (orderbook['asks'], this.safeList (message, 'asks', []));
-            this.handleDeltas (orderbook['bids'], this.safeList (message, 'bids', []));
-            orderbook['nonce'] = nonce;
+            const book: Dict = orderbook;
+            this.handleDeltas (book['asks'], this.safeList (message, 'asks', []));
+            this.handleDeltas (book['bids'], this.safeList (message, 'bids', []));
+            book['nonce'] = nonce;
         }
         return orderbook;
     }
@@ -802,11 +804,13 @@ export default class bitvavo extends bitvavoRest {
         const market = this.safeMarket (marketId, undefined, '-');
         const symbol = this.safeString (market, 'symbol');
         const messageHash = event + '@' + this.safeString (message, 'market', '');
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        if ((symbol === undefined) || !(symbol in orderbooks)) {
+        if (symbol === undefined) {
             return;
         }
-        const orderbook = orderbooks[symbol];
+        if (!(symbol in this.orderbooks)) {
+            return;
+        }
+        const orderbook = this.orderbooks[symbol];
         if (this.safeInteger (orderbook, 'nonce') === undefined) {
             let subscription = this.safeDict (client.subscriptions, messageHash, {});
             // multi-symbol watches share one subscription object, so the
@@ -883,13 +887,12 @@ export default class bitvavo extends bitvavoRest {
         const symbol = this.safeSymbol (marketId, undefined, '-');
         const name = 'book';
         const messageHash = name + '@' + this.safeString (response, 'market', '');
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        if (!(symbol in orderbooks)) {
+        if (!(symbol in this.orderbooks)) {
             // the market was unsubscribed while this snapshot request was in flight
             return;
         }
-        const orderbook = orderbooks[symbol];
-        const snapshot = this.parseOrderBook (response, symbol);
+        const orderbook = this.orderbooks[symbol];
+        const snapshot: Dict = this.parseOrderBook (response, symbol);
         snapshot['nonce'] = this.safeInteger (response, 'nonce');
         orderbook.reset (snapshot);
         // unroll the accumulated deltas
@@ -912,7 +915,7 @@ export default class bitvavo extends bitvavoRest {
     handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
         const symbol = this.safeString (subscription, 'symbol');
         const limit = this.safeInteger (subscription, 'limit');
-        const limits = this.safeDict (this.options, 'orderBookLimits', {});
+        const limits: Dict = this.safeDict (this.options, 'orderBookLimits', {});
         const storedLimit = this.safeInteger (limits, symbol);
         if (!((symbol as string) in this.orderbooks) || (storedLimit !== limit)) {
             this.orderbooks[symbol as string] = this.orderBook ({}, limit);
@@ -931,11 +934,11 @@ export default class bitvavo extends bitvavoRest {
             const symbol = this.safeSymbol (marketId, undefined, '-');
             const messageHash = name + '@' + this.safeString (marketIds, i, '');
             if (!(symbol in this.orderbooks)) {
-                const subscription: Dict = this.safeDict (client.subscriptions, messageHash, {});
-                const method = ('method' in subscription) ? subscription['method'] : undefined;
-                if (method !== undefined) {
-                    method.call (this, client, message, subscription);
-                } else if (messageHash in client.subscriptions) {
+                const channelSubscriptions: Dict = client.subscriptions;
+                const subscription: Dict = this.safeDict (channelSubscriptions, messageHash, {});
+                if ('method' in subscription) {
+                    this.handleOrderBookSubscription (client, message, subscription);
+                } else if (messageHash in channelSubscriptions) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
                     const limit = this.safeInteger (subscription, 'limit');
@@ -1799,13 +1802,8 @@ export default class bitvavo extends bitvavoRest {
         const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         const messageHash = 'authenticated';
-        // watch stores true until the authentication response replaces it.
-        const pending = this.safeBool (client.subscriptions, messageHash);
-        if (pending !== undefined) {
-            return pending;
-        }
-        let response = this.safeDict (client.subscriptions, messageHash);
-        if (response === undefined) {
+        const future = client.reusableFuture (messageHash);
+        if (!(messageHash in client.subscriptions)) {
             const timestamp = this.milliseconds ();
             const stringTimestamp = timestamp.toString ();
             const auth = stringTimestamp + 'GET/' + this.version + '/websocket';
@@ -1818,10 +1816,9 @@ export default class bitvavo extends bitvavoRest {
                 'timestamp': timestamp,
             };
             const message = this.extend (request, params);
-            response = await this.watch (url, messageHash, message, messageHash);
-            client.subscriptions[messageHash] = response;
+            this.watch (url, messageHash, message, messageHash);
         }
-        return response;
+        return await future;
     }
 
     handleAuthenticationMessage (client: Client, message: Dict) {
@@ -1835,14 +1832,14 @@ export default class bitvavo extends bitvavoRest {
         const authenticated = this.safeBool (message, 'authenticated', false);
         if (authenticated) {
             // we resolve the future here permanently so authentication only happens once
-            client.resolve (message, messageHash);
+            if (messageHash in client.futures) {
+                client.reusableFuture (messageHash).resolve (message);
+            }
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);
             // allows further authentication attempts
-            if (messageHash in client.subscriptions) {
-                delete client.subscriptions[messageHash];
-            }
+            delete client.subscriptions[messageHash];
         }
     }
 

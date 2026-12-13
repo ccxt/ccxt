@@ -4,7 +4,7 @@ import { sha384 } from '@noble/hashes/sha2.js';
 import geminiRest from '../gemini.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import { ArgumentsRequired, ExchangeError, NotSupported } from '../base/errors.js';
-import type { List, Int, Str, Strings, OrderBook, Order, Trade, OHLCV, Ticker, Tickers, Dict, Dictionary, Market } from '../base/types.js';
+import type { List, Int, Str, Strings, OrderBook, Order, Trade, OHLCV, Ticker, Tickers, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -176,18 +176,19 @@ export default class gemini extends geminiRest {
         //     }
         //
         const trade = this.parseWsTrade (message);
-        const symbol = this.safeString (trade, 'symbol');
+        const symbol = this.safeString (trade, 'symbol', '');
         const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = ((symbol !== undefined) && (symbol in tradesBySymbol)) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        let stored: ArrayCache;
+        if (symbol in this.trades) {
+            stored = this.trades[symbol];
+        } else {
             stored = new ArrayCache (tradesLimit);
-            if (symbol !== undefined) {
+            if (symbol !== '') {
                 this.trades[symbol] = stored;
             }
         }
         stored.append (trade);
-        const messageHash = 'trades:' + this.safeString (trade, 'symbol', '');
+        const messageHash = 'trades:' + symbol;
         client.resolve (stored, messageHash);
     }
 
@@ -235,12 +236,10 @@ export default class gemini extends geminiRest {
         if (trades !== undefined) {
             const symbol = this.safeString (market, 'symbol', '');
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-            let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-            if (stored === undefined) {
-                stored = new ArrayCache (tradesLimit);
-                this.trades[symbol] = stored;
+            if (!(symbol in this.trades)) {
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const stored = this.trades[symbol];
             for (let i = 0; i < trades.length; i++) {
                 const trade = this.parseWsTrade (this.safeDict (trades, i, {}), market);
                 stored.append (trade);
@@ -261,12 +260,10 @@ export default class gemini extends geminiRest {
             const trade = this.parseWsTrade (rawTrade, market);
             trade['timestamp'] = timestamp;
             trade['datetime'] = this.iso8601 (timestamp);
-            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-            let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-            if (stored === undefined) {
-                stored = new ArrayCache (tradesLimit);
-                this.trades[symbol] = stored;
+            if (!(symbol in this.trades)) {
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const stored = this.trades[symbol];
             stored.append (trade);
             storesForSymbols[symbol] = stored;
         }
@@ -357,16 +354,16 @@ export default class gemini extends geminiRest {
         const symbol = this.safeSymbol (marketId, market);
         const changes: any[][] = this.safeList (message, 'changes', []);
         const timeframe = this.findTimeframe (timeframeId);
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                symbolOhlcvs[timeframe] = stored;
-            }
+        if ((symbol === undefined) || (timeframe === undefined)) {
+            return message;
         }
-        this.ohlcvs[symbol] = symbolOhlcvs;
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const changesLength = changes.length;
         // reverse order of array to store candles in ascending order
         for (let i = 0; i < changesLength; i++) {
@@ -428,7 +425,7 @@ export default class gemini extends geminiRest {
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (isInitial) {
             // the initial message carries the full book (https://github.com/ccxt/ccxt/issues/29210)
             const bidsSnapshot: any[] = [];
@@ -443,7 +440,7 @@ export default class gemini extends geminiRest {
                 }
             }
             const snapshot = this.parseOrderBook ({ 'bids': bidsSnapshot, 'asks': asksSnapshot }, symbol);
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
             client.resolve (orderbook, messageHash);
             return;
         }
@@ -460,7 +457,7 @@ export default class gemini extends geminiRest {
             }
         }
         orderbook['symbol'] = symbol;
-        this.orderbooks[symbol] = orderbook;
+        this.orderbooks[symbol] = orderbook as WsOrderBook;
         client.resolve (orderbook, messageHash);
     }
 
@@ -527,7 +524,7 @@ export default class gemini extends geminiRest {
         // read-modify-write: the cached entry is copied out, updated, and stored back whole
         let currentBidAsk: Dict = {};
         if (symbol in this.bidsasks) {
-            const cachedBidAsk = this.bidsasks[symbol];
+            const cachedBidAsk = this.safeDict (this.bidsasks, symbol, {});
             currentBidAsk = this.extend ({}, cachedBidAsk);
         } else {
             currentBidAsk = this.extend (this.parseTicker ({}));
@@ -624,7 +621,7 @@ export default class gemini extends geminiRest {
             const ob = this.orderBook ();
             this.orderbooks[symbol] = ob;
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         const bids = orderbook['bids'];
         const asks = orderbook['asks'];
         for (let i = 0; i < rawOrderBookChanges.length; i++) {
@@ -642,7 +639,7 @@ export default class gemini extends geminiRest {
         orderbook['nonce'] = nonce;
         orderbook['timestamp'] = timestamp;
         orderbook['datetime'] = this.iso8601 (timestamp);
-        this.orderbooks[symbol] = orderbook;
+        this.orderbooks[symbol] = orderbook as WsOrderBook;
         client.resolve (orderbook, messageHash);
     }
 

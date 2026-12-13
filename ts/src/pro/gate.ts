@@ -5,7 +5,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import gateRest from '../gate.js';
 import { AuthenticationError, BadRequest, ArgumentsRequired, ChecksumError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Dictionary, Liquidation, List, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Liquidation, List, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -603,17 +603,15 @@ export default class gate extends gateRest {
         const marketId = this.safeString (marketIdParts, 1);
         const symbol = this.safeSymbol (marketId, undefined, '_', 'spot');
         const messageHash = 'orderbook:' + symbol;
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        let orderbook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({}, 1000);
-            this.orderbooks[symbol] = orderbook;
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({}, 1000);
         }
+        const orderbook = this.orderbooks[symbol];
         if (full) {
-            const snapshopt = this.parseOrderBook (result, symbol, undefined, 'b', 'a');
-            snapshopt['nonce'] = this.safeInteger (result, 'u');
-            snapshopt['timestamp'] = this.safeInteger (result, 't');
-            orderbook.reset (snapshopt);
+            const snapshot: Dict = this.parseOrderBook (result, symbol, undefined, 'b', 'a');
+            snapshot['nonce'] = this.safeInteger (result, 'u');
+            snapshot['timestamp'] = this.safeInteger (result, 't');
+            orderbook.reset (snapshot);
         } else {
             const nonce = this.safeInteger (orderbook, 'nonce');
             const deltaStart = this.safeInteger (result, 'u');
@@ -697,16 +695,15 @@ export default class gate extends gateRest {
         const marketId = this.safeString (delta, 's');
         const symbol = this.safeSymbol (marketId, undefined, '_', marketType);
         const messageHash = 'orderbook:' + symbol;
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        const storedOrderBook = (symbol in orderbooks) ? orderbooks[symbol] : this.orderBook ({});
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
+        }
+        const storedOrderBook = this.orderbooks[symbol];
         const nonce = this.safeInteger (storedOrderBook, 'nonce');
         if (nonce === undefined) {
-            let cacheLength = 0;
-            if (storedOrderBook !== undefined) {
-                const cache: List = storedOrderBook.cache;
-                const storedCacheLength = cache.length;
-                cacheLength = this.parseToInt (storedCacheLength);
-            }
+            const cache: List = storedOrderBook.cache;
+            const storedCacheLength = cache.length;
+            const cacheLength = this.parseToInt (storedCacheLength);
             const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 10));
             let waitAmount = 0;
             if (isSpot) {
@@ -1147,17 +1144,19 @@ export default class gate extends gateRest {
         for (let i = 0; i < parsedTrades.length; i++) {
             const trade = parsedTrades[i];
             const symbol = this.safeString (trade, 'symbol', '');
-            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-            let cachedTrades = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-            if (cachedTrades === undefined) {
-                const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                cachedTrades = new ArrayCache (limit);
-                if (symbol !== '') {
-                    this.trades[symbol] = cachedTrades;
-                }
-            }
-            cachedTrades.append (trade);
             const hash = 'trades:' + symbol;
+            if (!(symbol in this.trades)) {
+                const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
+                const trades = new ArrayCache (limit);
+                if (symbol === '') {
+                    trades.append (trade);
+                    client.resolve (trades, hash);
+                    continue;
+                }
+                this.trades[symbol] = trades;
+            }
+            const cachedTrades = this.trades[symbol];
+            cachedTrades.append (trade);
             client.resolve (cachedTrades, hash);
         }
     }
@@ -1306,18 +1305,18 @@ export default class gate extends gateRest {
                     this.safeNumber (ohlcv, 'a'),
                 ];
             }
-            const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                if (symbol !== undefined && timeframe !== undefined) {
-                    symbolOhlcvs[timeframe] = stored;
-                }
-            }
-            this.ohlcvs[symbol] = symbolOhlcvs;
-            stored.append (parsed);
             marketIds[symbol] = timeframe;
+            if (timeframe === undefined) {
+                continue;
+            }
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
+            stored.append (parsed);
         }
         const keys = Object.keys (marketIds);
         for (let i = 0; i < keys.length; i++) {
@@ -1326,9 +1325,13 @@ export default class gate extends gateRest {
             const interval = this.findTimeframe (timeframe);
             if (interval !== undefined) {
                 const hash = 'candles' + ':' + interval + ':' + symbol;
-                const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-                const symbolOhlcv = (interval in symbolOhlcvs) ? symbolOhlcvs[interval] : undefined;
-                client.resolve (symbolOhlcv, hash);
+                const byTimeframe: Dict = this.safeDict (this.ohlcvs, symbol, {});
+                if (interval in byTimeframe) {
+                    const symbolOhlcv = this.ohlcvs[symbol][interval];
+                    client.resolve (symbolOhlcv, hash);
+                } else {
+                    client.resolve (undefined, hash);
+                }
             }
         }
     }
@@ -1539,7 +1542,7 @@ export default class gate extends gateRest {
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
             const rawBalance = this.safeDict (rows, i);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const currencyId = this.safeString (rawBalance, 'currency', 'USDT'); // when not present it is USDT
             const code = this.safeCurrencyCode (currencyId);
             const timestamp = this.safeInteger2 (rawBalance, 'time_ms', 'timestamp_ms');
@@ -1625,8 +1628,7 @@ export default class gate extends gateRest {
         if (this.newUpdates) {
             return positions;
         }
-        const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
-        const cache = (type in positionsByType) ? positionsByType[type] : undefined;
+        const cache = (type in this.positionsByType) ? this.positionsByType[type] : undefined;
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
@@ -1648,8 +1650,8 @@ export default class gate extends gateRest {
 
     async loadPositionsSnapshot (client: Client, messageHash: string, type: string) {
         const positions: Position[] = await this.fetchPositions (undefined, { 'type': type });
-        this.positionsByType[type] = new ArrayCacheBySymbolBySide ();
-        const cache = this.positionsByType[type];
+        const cache = new ArrayCacheBySymbolBySide ();
+        this.positionsByType[type] = cache;
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             const contracts = this.safeNumber (position, 'contracts', 0);
@@ -1702,7 +1704,7 @@ export default class gate extends gateRest {
         const newPositions: Position[] = [];
         for (let i = 0; i < data.length; i++) {
             const rawPosition = data[i];
-            const position = this.parsePosition (rawPosition);
+            const position: Dict = this.parsePosition (rawPosition);
             const symbol = this.safeString (position, 'symbol');
             const side = this.safeString (position, 'side');
             // Control when position is closed no side is returned
@@ -1713,23 +1715,23 @@ export default class gate extends gateRest {
                 const prevLongPosition = this.safeDict (cache, symbol + 'long');
                 if (prevLongPosition !== undefined) {
                     position['side'] = prevLongPosition['side'];
-                    newPositions.push (position);
+                    newPositions.push (position as Position);
                     cache.append (position);
                 }
                 const prevShortPosition = this.safeDict (cache, symbol + 'short');
                 if (prevShortPosition !== undefined) {
                     position['side'] = prevShortPosition['side'];
-                    newPositions.push (position);
+                    newPositions.push (position as Position);
                     cache.append (position);
                 }
                 // if no prev position is found, default to long
                 if (prevLongPosition === undefined && prevShortPosition === undefined) {
                     position['side'] = 'long';
-                    newPositions.push (position);
+                    newPositions.push (position as Position);
                     cache.append (position);
                 }
             } else {
-                newPositions.push (position);
+                newPositions.push (position as Position);
                 cache.append (position);
             }
         }
@@ -1975,7 +1977,7 @@ export default class gate extends gateRest {
                 throw new BadRequest (this.id + ' watchMyLiquidationsForSymbols() only allows one symbol at a time. To listen to several symbols call watchMyLiquidationsForSymbols() several times.');
             }
             messageHash = 'myLiquidations::' + symbolsNormalized[0];
-            payload.push (market['id']);
+            payload.push (this.safeString (market, 'id'));
         }
         const channel = typeId + '.liquidates';
         const newLiquidations = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
@@ -2169,10 +2171,11 @@ export default class gate extends gateRest {
         if (error !== undefined) {
             const messageHash = this.safeString (client.subscriptions, id);
             try {
-                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], code, this.json (message));
+                const wsExceptions = this.safeDict (this.exceptions, 'ws', {});
+                this.throwExactlyMatchedException (wsExceptions['exact'], code, this.json (message));
                 this.throwExactlyMatchedException (this.exceptions['exact'], code, this.json (errs));
                 const errorMessage = this.safeString (error, 'message', this.safeString (errs, 'message'));
-                this.throwBroadlyMatchedException (this.exceptions['ws']['broad'], errorMessage, this.json (message));
+                this.throwBroadlyMatchedException (wsExceptions['broad'], errorMessage, this.json (message));
                 throw new ExchangeError (this.json (message));
             } catch (e) {
                 client.reject (e, messageHash);
@@ -2230,10 +2233,8 @@ export default class gate extends gateRest {
             const method = methods[channel];
             method.call (this, client, message, subscription);
         }
-        if (id in client.subscriptions) {
-            if (id !== undefined) {
-                delete client.subscriptions[id];
-            }
+        if (this.safeString (client.subscriptions, id) !== undefined) {
+            delete client.subscriptions[id];
         }
     }
 
@@ -2266,7 +2267,7 @@ export default class gate extends gateRest {
                 // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (messageHash.startsWith ('unsubscribe')) {
-                const subscription = client.subscriptions[messageHash];
+                const subscription = this.safeDict (client.subscriptions, messageHash);
                 const subId = this.safeString (subscription, 'id');
                 if (id !== subId) {
                     continue;
@@ -2276,7 +2277,7 @@ export default class gate extends gateRest {
                 if (messageHashes !== undefined) {
                     for (let j = 0; j < messageHashes.length; j++) {
                         const unsubHash = messageHashes[j];
-                        const subHash = subMessageHashes[j];
+                        const subHash = this.safeString (subMessageHashes, j);
                         this.cleanUnsubscription (client, subHash, unsubHash);
                     }
                 }
@@ -2433,12 +2434,13 @@ export default class gate extends gateRest {
     }
 
     getUrlByMarket (market: any): string {
+        const marketType = this.safeString (market, 'type');
         if (this.safeBool (market, 'contract', false)) {
             const settleKey = (this.safeBool (market, 'linear', false)) ? 'usdt' : 'btc';
-            const contractUrl: string = this.safeString (this.safeDict (this.urls['api'], market['type']), settleKey, '');
+            const contractUrl: string = this.safeString (this.safeDict (this.urls['api'], marketType), settleKey, '');
             return contractUrl;
         }
-        const spotUrl: string = this.safeString (this.urls['api'], market['type'], '');
+        const spotUrl: string = this.safeString (this.urls['api'], marketType, '');
         return spotUrl;
     }
 
@@ -2561,8 +2563,10 @@ export default class gate extends gateRest {
 
     handleAuthenticationMessage (client: Client, message: Dict) {
         const messageHash = 'authenticated';
-        const future = client.reusableFuture (messageHash);
-        future.resolve (true);
+        if (messageHash in client.futures) {
+            const future = client.futures[messageHash];
+            future.resolve (true);
+        }
     }
 
     async requestPrivate (url: Str, reqParams: Dict, channel: Str, requestId: Str = undefined) {

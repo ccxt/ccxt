@@ -5,7 +5,7 @@ import whitebitRest from '../whitebit.js';
 import { Precise } from '../base/Precise.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Fee, FeeString, List, Market, NullableDict, Strings, Tickers } from '../base/types.js';
+import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Fee, FeeString, List, Market, NullableDict, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -125,17 +125,15 @@ export default class whitebit extends whitebitRest {
             const symbol: string = this.safeString (market, 'symbol', '');
             const messageHash = 'candles' + ':' + symbol;
             const parsed = this.parseOHLCV (data, market);
-            if (!(symbol in this.ohlcvs)) {
-                this.ohlcvs[symbol] = {};
-            }
-            if (!('unknown' in this.ohlcvs[symbol])) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!('unknown' in symbolOhlcvs)) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                const stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol]['unknown'] = stored;
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol]['unknown'] = new ArrayCacheByTimestamp (limit);
             }
-            const ohlcv = this.ohlcvs[symbol]['unknown'];
-            ohlcv.append (parsed);
-            client.resolve (ohlcv, messageHash);
+            const stored = this.ohlcvs[symbol]['unknown'];
+            stored.append (parsed);
+            client.resolve (stored, messageHash);
         }
         return message;
     }
@@ -409,13 +407,11 @@ export default class whitebit extends whitebitRest {
         const marketId = this.safeString (params, 0);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (params, 1, []);
         const parsedTrades = this.parseTrades (data, market);
         // every re-subscribe replays the recent trades of the markets already subscribed
@@ -919,8 +915,7 @@ export default class whitebit extends whitebitRest {
         const id = this.incrementingNonce ();
         let request: NullableDict = undefined;
         let marketIds: List = [];
-        const clients: Dictionary<Client> = this.clients;
-        if ((url === undefined) || !(url in clients)) {
+        if ((url === undefined) || !(url in this.clients)) {
             const subscription: Dict = {};
             const market = this.market (symbol);
             const marketId: Str = this.safeString (market, 'id');
@@ -939,8 +934,9 @@ export default class whitebit extends whitebitRest {
             const message = this.extend (request, params);
             return await this.watch (url, messageHash, message, method, subscription);
         } else {
-            const client = clients[url];
-            const subscription = this.safeDict (client.subscriptions, method, {});
+            const client = this.client (url);
+            const subscriptions: Dict = client.subscriptions;
+            const subscription: Dict = this.safeDict (subscriptions, method, {});
             let hasSymbolSubscription = true;
             const market = this.market (symbol);
             const marketId: Str = this.safeString (market, 'id');

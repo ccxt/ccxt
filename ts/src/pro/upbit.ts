@@ -4,7 +4,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import upbitRest from '../upbit.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, Order, OrderBook, Trade, Ticker, Dict, Dictionary, Balances, Tickers, Strings, OHLCV, Market, Fee, FeeString } from '../base/types.js';
+import type { Int, Str, Order, OrderBook, Trade, Ticker, Dict, Balances, Tickers, Strings, OHLCV, Market, Fee, FeeString } from '../base/types.js';
 import { jwt } from '../base/functions/rsa.js';
 import { Precise } from '../base/Precise.js';
 import Client from '../base/ws/Client.js';
@@ -262,13 +262,8 @@ export default class upbit extends upbitRest {
         //   "stream_type": "SNAPSHOT" }
         const marketId = this.safeString (message, 'code');
         const symbol = this.safeSymbol (marketId, undefined, '-');
-        const type = this.safeString (message, 'stream_type');
         const options = this.safeDict (this.options, 'watchOrderBook', {});
         const limit = this.safeInteger (options, 'limit', 15);
-        if ((type === 'SNAPSHOT') && !(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ({}, limit);
-        }
-        const orderbook = this.orderbooks[symbol];
         // upbit always returns a snapshot of 15 topmost entries
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
@@ -291,7 +286,8 @@ export default class upbit extends upbitRest {
             }
         }
         const snapshot = this.parseOrderBook ({ 'bids': bidsSnapshot, 'asks': asksSnapshot }, symbol, timestamp);
-        orderbook.reset (snapshot);
+        const orderbook = this.orderBook (snapshot, limit);
+        this.orderbooks[symbol] = orderbook;
         const messageHash = 'orderbook:' + symbol;
         client.resolve (orderbook, messageHash);
     }
@@ -316,13 +312,11 @@ export default class upbit extends upbitRest {
         if (symbol === undefined) {
             return;
         }
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         stored.append (trade);
         const messageHash = 'trade:' + symbol;
         client.resolve (stored, messageHash);

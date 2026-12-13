@@ -2,7 +2,7 @@
 import lbankRest from '../lbank.js';
 import { BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Balances, Dict, Dictionary, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade, int } from '../base/types.js';
+import type { Balances, Dict, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -86,7 +86,7 @@ export default class lbank extends lbankRest {
      * @returns {boolean} true
      */
     async unSubscribe (subHash: string, request: Dict, subscription: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const client = this.client (url);
         if (subHash in client.subscriptions) {
             try {
@@ -290,18 +290,14 @@ export default class lbank extends lbankRest {
                 return;
             }
         }
-        const timeframe = this.findTimeframe (timeframeId, timeframes);
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = symbolOhlcvs;
-        let stored: ArrayCacheByTimestamp | undefined = undefined;
-        if ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) {
-            stored = symbolOhlcvs[timeframe];
-        }
-        if (stored === undefined) {
+        const timeframe = this.findTimeframe (timeframeId, timeframes) as string;
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe as string] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         if (records !== undefined) {
             const rawOHLCV = this.safeList (records, 0, []);
             const parsed = [
@@ -590,7 +586,7 @@ export default class lbank extends lbankRest {
             // a trade lbank pushed before it processed an unWatchTrades, which it does not acknowledge
             return;
         }
-        if (!(symbol in this.trades) || (this.trades[symbol] === undefined)) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
         }

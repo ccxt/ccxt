@@ -2,7 +2,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import cexRest from '../cex.js';
-import type { Balances, Dict, Dictionary, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
+import type { Balances, Dict, Int, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import { ArgumentsRequired, ExchangeError, BadRequest, InvalidNonce } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCache } from '../base/ws/Cache.js';
@@ -118,7 +118,7 @@ export default class cex extends cexRest {
         const currencyIds = Object.keys (freeBalance);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = currencyIds[i];
-            const account = this.account ();
+            const account: Dict = this.account ();
             account['free'] = this.safeString (freeBalance, currencyId);
             account['used'] = this.safeString (usedBalance, currencyId);
             const code = this.safeCurrencyCode (currencyId);
@@ -158,9 +158,8 @@ export default class cex extends cexRest {
         const url = this.safeString (this.urls['api'], 'ws', '');
         const messageHash = 'trades';
         const subscriptionHash = 'old:' + symbolValue;
-        const clients: Dictionary<Client> = this.clients;
-        if ((clients !== undefined) && (url in clients)) {
-            const client = clients[url];
+        if ((this.clients !== undefined) && (url in this.clients)) {
+            const client = this.client (url);
             const subscriptionsByHash: Dict = client.subscriptions;
             const subscriptionKeys = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionKeys.length; i++) {
@@ -954,7 +953,7 @@ export default class cex extends cexRest {
     }
 
     currencyFromPrecision (currency: string, amount: Str): Str {
-        const scale = this.safeInteger (this.currencies[currency], 'precision', 0);
+        const scale = this.safeInteger (this.safeDict (this.currencies, currency), 'precision', 0);
         return this.fromPrecision (amount, scale);
     }
 
@@ -983,7 +982,7 @@ export default class cex extends cexRest {
         const myOrders = this.orders;
         for (let i = 0; i < rawOrders.length; i++) {
             const market = this.safeMarket (symbol);
-            const order = this.parseOrder (this.safeDict (rawOrders, i, {}), market);
+            const order: Dict = this.parseOrder (this.safeDict (rawOrders, i, {}), market);
             order['status'] = 'open';
             myOrders.append (order);
         }
@@ -1067,12 +1066,10 @@ export default class cex extends cexRest {
         // reset the existing orderbook instead of replacing it: a consumer
         // holds a reference to the old object and would never see updates
         // after a re-subscription snapshot
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        let orderbook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
-            this.orderbooks[symbol] = orderbook;
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
         }
+        const orderbook: WsOrderBook = this.orderbooks[symbol];
         const snapshot: Dict = this.parseOrderBook (data, symbol, timestamp, 'bids', 'asks');
         snapshot['nonce'] = incrementalId;
         orderbook.reset (snapshot);
@@ -1119,16 +1116,19 @@ export default class cex extends cexRest {
         if (symbol === '') {
             return;
         }
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        const storedOrderBook = (symbol in orderbooks) ? orderbooks[symbol] : undefined;
         const messageHash = 'orderbook:' + symbol;
-        const nonce = this.safeInteger (storedOrderBook, 'nonce');
-        if ((storedOrderBook === undefined) || (nonce === undefined) || (incrementalId !== nonce + 1)) {
+        let validUpdate = false;
+        if (symbol in this.orderbooks) {
+            const nonce = this.safeInteger (this.orderbooks[symbol], 'nonce');
+            validUpdate = (nonce !== undefined) && (incrementalId === nonce + 1);
+        }
+        if (!validUpdate) {
             delete client.subscriptions[messageHash];
             const error = new InvalidNonce (this.id + ' watchOrderBook() skipped a message');
             client.reject (error, messageHash);
             return;
         }
+        const storedOrderBook: Dict = this.orderbooks[symbol];
         const timestamp = this.safeInteger (data, 'time');
         const asks = this.safeList (data, 'asks', []);
         const bids = this.safeList (data, 'bids', []);
@@ -1188,6 +1188,21 @@ export default class cex extends cexRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
+    handleOHLCVUpdates (client: Client, symbol: string, candles: OHLCV[]): void {
+        // Keep the existing cache so holders see updates after a re-subscription.
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!('unknown' in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol]['unknown'] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol]['unknown'];
+        for (let i = 0; i < candles.length; i++) {
+            stored.append (candles[i]);
+        }
+        client.resolve (stored, 'ohlcv:' + symbol);
+    }
+
     handleInitOHLCV (client: Client, message: Dict) {
         //
         //     {
@@ -1220,25 +1235,14 @@ export default class cex extends cexRest {
         }
         const symbol = base + '/' + quote;
         const market = this.safeMarket (symbol);
-        const messageHash = 'ohlcv:' + symbol;
         const data = this.safeList (message, 'data', []);
-        // fill the existing cache when there is one: replacing it would orphan
-        // consumers holding a reference to the old cache (they would never see
-        // candles appended after a re-subscription)
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = ('unknown' in ohlcvs) ? ohlcvs['unknown'] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol] = ohlcvs;
-            this.ohlcvs[symbol]['unknown'] = stored;
-        }
+        const candles: OHLCV[] = [];
         const sorted = this.sortBy (data, 0);
         for (let i = 0; i < sorted.length; i++) {
             const parsed = this.parseOHLCV (sorted[i], market);
-            stored.append (parsed);
+            candles.push (parsed);
         }
-        client.resolve (stored, messageHash);
+        this.handleOHLCVUpdates (client, symbol, candles);
     }
 
     handleOHLCV24 (client: Client, message: Dict): Dict {
@@ -1274,8 +1278,7 @@ export default class cex extends cexRest {
         if (symbol === '') {
             return;
         }
-        const messageHash = 'ohlcv:' + symbol;
-        const ohlcv = [
+        const ohlcv: OHLCV = [
             this.safeTimestamp (data, 'time'),
             this.safeNumber (data, 'o'),
             this.safeNumber (data, 'h'),
@@ -1283,10 +1286,7 @@ export default class cex extends cexRest {
             this.safeNumber (data, 'c'),
             this.safeNumber (data, 'v'),
         ];
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        const stored = ohlcvs['unknown'];
-        stored.append (ohlcv);
-        client.resolve (stored, messageHash);
+        this.handleOHLCVUpdates (client, symbol, [ ohlcv ]);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -1305,10 +1305,9 @@ export default class cex extends cexRest {
         if (symbol === '') {
             return;
         }
-        const messageHash = 'ohlcv:' + symbol;
-        const stored = this.ohlcvs[symbol]['unknown'];
+        const candles: OHLCV[] = [];
         for (let i = 0; i < data.length; i++) {
-            const ohlcv = [
+            const ohlcv: OHLCV = [
                 this.safeTimestamp (data[i], 0),
                 this.safeNumber (data[i], 1),
                 this.safeNumber (data[i], 2),
@@ -1316,11 +1315,11 @@ export default class cex extends cexRest {
                 this.safeNumber (data[i], 4),
                 this.safeNumber (data[i], 5),
             ];
-            stored.append (ohlcv);
+            candles.push (ohlcv);
         }
         const dataLength = data.length;
         if (dataLength > 0) {
-            client.resolve (stored, messageHash);
+            this.handleOHLCVUpdates (client, symbol, candles);
         }
     }
 
@@ -1602,8 +1601,7 @@ export default class cex extends cexRest {
             throw new ExchangeError (feedback);
         } catch (error) {
             const messageHash = this.safeString (message, 'oid');
-            const futures: Dict = client.futures;
-            if ((messageHash !== undefined) && (messageHash in futures)) {
+            if ((messageHash !== undefined) && (messageHash in client.futures)) {
                 client.reject (error, messageHash);
                 return true;
             } else {
@@ -1659,10 +1657,9 @@ export default class cex extends cexRest {
         //         "timestamp":1448034593
         //     }
         //
-        const futures: Dict = client.futures;
-        if ('authenticated' in futures) {
-            const future = client.reusableFuture ('authenticated');
-            future.resolve (true);
+        const messageHash = 'authenticated';
+        if (messageHash in client.futures) {
+            client.reusableFuture (messageHash).resolve (true);
         }
     }
 

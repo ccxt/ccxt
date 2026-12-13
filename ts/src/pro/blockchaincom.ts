@@ -3,7 +3,7 @@
 import blockchaincomRest from '../blockchaincom.js';
 import { NotSupported, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, NullableDict, Market, List } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -199,14 +199,16 @@ export default class blockchaincom extends blockchaincomRest {
             const timeframeId = this.safeString (request, 'granularity');
             const timeframe = this.findTimeframe (timeframeId);
             const ohlcv = this.safeList (message, 'price', []);
-            const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = ((timeframe !== undefined) && (timeframe in symbolOhlcvs)) ? symbolOhlcvs[timeframe] : undefined;
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                symbolOhlcvs[timeframe as string] = stored;
-                this.ohlcvs[symbol] = symbolOhlcvs;
+            if (timeframe === undefined) {
+                return;
             }
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append (ohlcv);
             client.resolve (stored, messageHash);
         } else if (event !== 'subscribed') {
@@ -383,16 +385,13 @@ export default class blockchaincom extends blockchaincomRest {
         const symbol = this.safeSymbol (marketId);
         const market = this.safeMarket (marketId);
         const messageHash = 'trades:' + symbol;
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseWsTrade (message, market);
         stored.append (parsed);
-        this.trades[symbol] = stored;
         client.resolve (stored, messageHash);
     }
 
@@ -726,10 +725,10 @@ export default class blockchaincom extends blockchaincomRest {
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.countedOrderBook ();
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (event === 'snapshot') {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'px', 'qty', 'num');
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
         } else if (event === 'updated') {
             const asks = this.safeList (message, 'asks', []);
             const bids = this.safeList (message, 'bids', []);
@@ -789,8 +788,7 @@ export default class blockchaincom extends blockchaincomRest {
             throw new AuthenticationError (this.id + ' received an authentication error: ' + this.json (message));
         }
         if ('authenticated' in client.futures) {
-            const future = client.reusableFuture ('authenticated');
-            future.resolve (true);
+            client.reusableFuture ('authenticated').resolve (true);
         }
     }
 

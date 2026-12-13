@@ -6,7 +6,7 @@ import { ArgumentsRequired, AuthenticationError, NotSupported } from '../base/er
 import { ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCache, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 import { eddsa } from '../base/functions/crypto.js';
-import type { Int, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, Dictionary, Fee, FeeString, Market, int } from '../base/types.js';
+import type { Int, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, Fee, FeeString, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -446,6 +446,9 @@ export default class woofipro extends woofiproRest {
         const symbol = market['symbol'];
         const interval = this.safeString (data, 'type');
         const timeframe = this.findTimeframe (interval);
+        if (timeframe === undefined) {
+            return;
+        }
         const parsed = [
             this.safeInteger (data, 'startTime'),
             this.safeNumber (data, 'open'),
@@ -454,18 +457,15 @@ export default class woofipro extends woofiproRest {
             this.safeNumber (data, 'close'),
             this.safeNumber (data, 'volume'),
         ];
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = ohlcvs;
-        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if ((symbol !== undefined) && (timeframe !== undefined)) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        stored.append (parsed);
-        client.resolve (stored, topic);
+        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        current[timeframe].append (parsed);
+        client.resolve (current[timeframe], topic);
     }
 
     /**
@@ -527,7 +527,6 @@ export default class woofipro extends woofiproRest {
         }
         const trades = this.trades[symbol];
         trades.append (trade);
-        this.trades[symbol] = trades;
         client.resolve (trades, topic);
     }
 
@@ -618,8 +617,7 @@ export default class woofipro extends woofiproRest {
         const success = this.safeBool (message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = client.reusableFuture (messageHash);
-            future.resolve (true);
+            client.reusableFuture (messageHash).resolve (true);
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);
@@ -1097,10 +1095,8 @@ export default class woofipro extends woofiproRest {
             }
         }
         // don't remove the future from the .futures cache
-        const futures: Dict = client.futures;
-        if (messageHash in futures) {
-            const future = client.future (messageHash);
-            future.resolve (cache);
+        if (messageHash in client.futures) {
+            client.reusableFuture (messageHash).resolve (cache);
             client.resolve (cache, 'positions');
         }
     }

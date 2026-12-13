@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import weexRest from '../weex.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, Dictionary, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, FeeString, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, FeeString, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import Precise from '../base/Precise.js';
@@ -210,7 +210,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'ticker';
         const messageHashes: string[] = [];
@@ -265,7 +265,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'ticker';
         const subHashes: string[] = [];
@@ -416,7 +416,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'trade';
         const messageHashes: string[] = [];
@@ -469,7 +469,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const topic = 'trade';
         const subHashes: string[] = [];
@@ -760,32 +760,28 @@ export default class weex extends weexRest {
             return;
         }
         const symbol = this.safeString (market, 'symbol', '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
         const data = this.safeList (message, 'd', []);
         const firstEntry = this.safeDict (data, 0, {});
         const interval = this.safeString (firstEntry, 'i');
         const timeframe = this.findTimeframe (interval);
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if (timeframe === undefined) {
+            return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict (data, i, {});
             const parsed = this.parseWsOHLCV (entry);
             stored.append (parsed);
         }
-        if (timeframe !== undefined) {
-            const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
-            const resolveData = [ symbol, timeframe, stored ];
-            client.resolve (resolveData, messageHash);
-        }
+        const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
+        const resolveData = [ symbol, timeframe, stored ];
+        client.resolve (resolveData, messageHash);
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -850,7 +846,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const callerMethodName = this.safeString (params, 'callerMethodName', 'watchOrderBookForSymbols');
         const paramsOmitted: Dict = this.omit (params, 'callerMethodName');
@@ -906,7 +902,7 @@ export default class weex extends weexRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
-        const firstMarket = this.getMarketFromSymbols (symbolsNormalized);
+        const firstMarket: Market = this.getMarketFromSymbols (symbolsNormalized);
         const isContract = firstMarket['contract'];
         const callerMethodName = this.safeString (params, 'callerMethodName', 'unWatchOrderBookForSymbols');
         const paramsOmitted = this.omit (params, 'callerMethodName');

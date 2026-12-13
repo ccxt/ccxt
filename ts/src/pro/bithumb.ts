@@ -1081,20 +1081,16 @@ export default class bithumb extends bithumbRest {
             return;
         }
         const topic = this.safeString (message, 'type');
-        if (topic !== undefined) {
-            const methods: Dict = {
-                'ticker': this.handleTicker,
-                'orderbookdepth': this.handleOrderBook,
-                'orderbook': this.handleOrderBook,
-                'transaction': this.handleTrades,
-                'trade': this.handleTrades,
-                'myAsset': this.handleBalance,
-                'myOrder': this.handleOrders,
-            };
-            if (topic in methods) {
-                const method = methods[topic];
-                method.call (this, client, message);
-            }
+        if (topic === 'ticker') {
+            this.handleTicker (client, message);
+        } else if ((topic === 'orderbookdepth') || (topic === 'orderbook')) {
+            this.handleOrderBook (client, message);
+        } else if ((topic === 'transaction') || (topic === 'trade')) {
+            this.handleTrades (client, message);
+        } else if (topic === 'myAsset') {
+            this.handleBalance (client, message);
+        } else if (topic === 'myOrder') {
+            this.handleOrders (client, message);
         }
     }
 }

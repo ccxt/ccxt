@@ -3,7 +3,7 @@
 import pacificaRest from '../pacifica.js';
 import { ArgumentsRequired, ExchangeError, NotSupported } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
-import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Dictionary, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type int } from '../base/types.js';
+import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type int } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -1177,14 +1177,13 @@ export default class pacifica extends pacificaRest {
             return;
         }
         const messageHash = 'candles:' + timeframe + ':' + symbol;
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = ohlcvs;
-        let ohlcv = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
-        if (ohlcv === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            ohlcv = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = ohlcv;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const ohlcv = this.ohlcvs[symbol][timeframe];
         const parsed = this.parseOHLCV (data);
         ohlcv.append (parsed);
         client.resolve (ohlcv, messageHash);
@@ -1412,10 +1411,8 @@ export default class pacifica extends pacificaRest {
         const subMessageHash = 'candles:' + timeframe + ':' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
-        if ((symbol !== undefined) && (symbol in this.ohlcvs)) {
-            if (timeframe in this.ohlcvs[symbol]) {
-                delete this.ohlcvs[symbol][timeframe];
-            }
+        if (symbol !== undefined) {
+            this.cleanCache ({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [ [ symbol, timeframe ] ] });
         }
     }
 

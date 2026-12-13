@@ -2,7 +2,7 @@
 
 import xtRest from '../xt.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import { Balances, Bool, Dict, Dictionary, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
+import { Balances, Bool, Dict, NullableDict, FundingRate, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -96,7 +96,7 @@ export default class xt extends xtRest {
                 // a flight is already in progress - wake when the leader
                 // settles it: the token is then in the bucket
                 await client.future (messageHash);
-                return client.subscriptions['token'];
+                return this.safeString (client.subscriptions, 'token');
             }
             // client.futures is the same registry Exchange.watch () dedupes on, so registering
             // the flight here, before any suspension point, makes concurrent callers wait
@@ -146,7 +146,7 @@ export default class xt extends xtRest {
             }
             await future;
         }
-        return client.subscriptions['token'];
+        return this.safeString (client.subscriptions, 'token');
     }
 
     override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
@@ -1089,14 +1089,13 @@ export default class xt extends xtRest {
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
             const parsed = this.parseOHLCV (data, market);
-            const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-            this.ohlcvs[symbol] = ohlcvs;
-            let stored = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
-            if (stored === undefined) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
             }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append (parsed);
             const event = this.safeString (message, 'event');
             if (event !== undefined) {
@@ -1150,13 +1149,11 @@ export default class xt extends xtRest {
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
             const event = this.safeString (message, 'event');
-            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-            let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache (tradesLimit);
-                this.trades[symbol] = tradesArray;
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append (trade);
             if (event !== undefined) {
                 const messageHash = event + '::' + tradeType;
@@ -1525,7 +1522,7 @@ export default class xt extends xtRest {
         const data = this.safeDict (message, 'data', {});
         const currencyId = this.safeString2 (data, 'c', 'coin');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (data, 'availableBalance');
         account['used'] = this.safeString (data, 'f');
         account['total'] = this.safeString2 (data, 'b', 'walletBalance');

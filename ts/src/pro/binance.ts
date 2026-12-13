@@ -7,7 +7,7 @@ import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
 import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, Dictionary, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import { rsa } from '../base/functions/rsa.js';
 import { eddsa } from '../base/functions/crypto.js';
 import Client from '../base/ws/Client.js';
@@ -1050,7 +1050,7 @@ export default class binance extends binanceRest {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            const orderbook = this.orderbooks[symbol];
+            const orderbook: WsOrderBook = this.orderbooks[symbol];
             orderbook.reset (snapshot);
             // unroll the accumulated deltas
             const messages: List = orderbook.cache;
@@ -1276,7 +1276,7 @@ export default class binance extends binanceRest {
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
         const subscription: Dict = this.safeDict (subscriptionsById, id, {});
         if ('method' in subscription) {
-            const method = subscription['method'];
+            const method = (subscription['method']);
             method.call (this, client, message, subscription);
         }
         const isUnSubMessage = this.safeBool (subscription, 'unsubscribe', false);
@@ -2034,14 +2034,14 @@ export default class binance extends binanceRest {
             this.safeFloat (kline, 'c'),
             this.safeFloat (kline, volumeKey),
         ];
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        if ((unifiedTimeframe !== undefined) && !(unifiedTimeframe in symbolOhlcvs)) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            symbolOhlcvs[unifiedTimeframe] = new ArrayCacheByTimestamp (limit);
-        }
-        this.ohlcvs[symbol] = symbolOhlcvs;
         if (unifiedTimeframe !== undefined) {
-            const stored = symbolOhlcvs[unifiedTimeframe];
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(unifiedTimeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][unifiedTimeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][unifiedTimeframe];
             stored.append (parsed);
             const messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe;
             const resolveData = [ symbol, unifiedTimeframe, stored ];
@@ -2494,7 +2494,7 @@ export default class binance extends binanceRest {
         // eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)
         // so only the subscription arg changes — channel stays as-is to keep messageHashes aligned
         const isOptionTicker = (marketType === 'option' && !isMarkPrice && !isBidAsk);
-        if (isMarkPrice && !this.inArray (marketType, [ 'swap', 'future', 'option' ])) {
+        if (isMarkPrice && (marketType !== 'swap') && (marketType !== 'future') && (marketType !== 'option')) {
             throw new NotSupported (this.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet');
         }
         const subscriptionArgs: string[] = [];
@@ -2877,13 +2877,9 @@ export default class binance extends binanceRest {
         let channelName: Str = undefined;
         let batchMessageHash: string = '';
         const resolvedMessageHashes: string[] = [];
-        let rawTickers: Dict[] = [];
+        const frames = [ message ];
+        const rawTickers = this.safeList (frames, 0, frames);
         const newTickers: Dict = {};
-        if (Array.isArray (message)) {
-            rawTickers = message;
-        } else {
-            rawTickers.push (message);
-        }
         for (let i = 0; i < rawTickers.length; i++) {
             const ticker = this.safeDict (rawTickers, i);
             let event = this.safeString (ticker, 'e');
@@ -3801,7 +3797,8 @@ export default class binance extends binanceRest {
         // each account is connected to a different endpoint
         const accountType = this.getAccountTypeFromClient (client);
         const messageHash = accountType + ':balance';
-        if (this.safeDict (this.balance, accountType) === undefined) {
+        const accountBalance = this.safeDict (this.balance, accountType);
+        if (accountBalance === undefined) {
             this.balance[accountType] = {};
         }
         const balance: Dict = this.safeDict (this.balance, accountType, {});
@@ -3845,7 +3842,7 @@ export default class binance extends binanceRest {
         balance['timestamp'] = timestamp;
         balance['datetime'] = this.iso8601 (timestamp);
         this.balance[accountType] = this.safeBalance (balance);
-        client.resolve (this.balance[accountType], messageHash);
+        client.resolve (this.safeDict (this.balance, accountType), messageHash);
     }
 
     /**
@@ -5345,7 +5342,8 @@ export default class binance extends binanceRest {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        if (!(client.url in this.clients) || (this.clients[client.url] !== client)) {
+        const clients: Client[] = Object.values (this.clients);
+        if (!this.inArray (client, clients)) {
             return;
         }
         const cache = new ArrayCacheBySymbolBySide ();
@@ -5911,7 +5909,8 @@ export default class binance extends binanceRest {
         //
         // --- balance ---
         const accountType = 'option';
-        if (this.balance[accountType] === undefined) {
+        const accountBalance = this.safeDict (this.balance, accountType);
+        if (accountBalance === undefined) {
             this.balance[accountType] = {};
         }
         const balance = this.safeDict (this.balance, accountType, {});
@@ -6080,8 +6079,8 @@ export default class binance extends binanceRest {
         }
         // user subscription wraps message in subscriptionId and event
         const id = this.safeString (messageValue, 'id');
-        const subscriptions = this.safeDict (client.subscriptions, id);
-        if ((subscriptions !== undefined) && ('method' in subscriptions)) {
+        const subscriptions: Dict = this.safeDict (client.subscriptions, id, {});
+        if ('method' in subscriptions) {
             const subscriptionMethod = subscriptions['method'];
             subscriptionMethod.call (this, client, messageValue);
             return;

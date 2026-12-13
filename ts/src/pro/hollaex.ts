@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import hollaexRest from '../hollaex.js';
 import { AuthenticationError, BadSymbol, BadRequest } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Balances, Dict, Dictionary } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Balances, Dict } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import Client from '../base/ws/Client.js';
 
@@ -175,13 +175,11 @@ export default class hollaex extends hollaexRest {
         const market = this.safeMarket (marketId);
         const marketIdValue = this.safeString (market, 'id', '');
         const symbol = this.safeString (market, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
         const parsedTrades = this.parseTrades (data, market);
         for (let i = 0; i < parsedTrades.length; i++) {
@@ -456,7 +454,7 @@ export default class hollaex extends hollaexRest {
             const parts = key.split ('_');
             const currencyId = this.safeString (parts, 0);
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.safeDict (this.balance, code, this.account ());
+            const account: Dict = this.safeDict (this.balance, code, this.account ());
             const second = this.safeString (parts, 1);
             const freeOrTotal = (second === 'available') ? 'free' : 'total';
             account[freeOrTotal] = this.safeString (data, key);
@@ -515,7 +513,7 @@ export default class hollaex extends hollaexRest {
         try {
             if (error !== undefined) {
                 const feedback = this.id + ' ' + this.json (message);
-                this.throwExactlyMatchedException (this.exceptions['ws']['exact'], this.safeString (message, 'error'), feedback);
+                this.throwExactlyMatchedException (this.safeDict (this.exceptions['ws'], 'exact', {}), this.safeString (message, 'error'), feedback);
             }
         } catch (e) {
             if (e instanceof AuthenticationError) {
@@ -619,17 +617,17 @@ export default class hollaex extends hollaexRest {
             this.handlePong (client, message);
             return;
         }
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'orderbook': this.handleOrderBook,
-            'order': this.handleOrder,
-            'wallet': this.handleBalance,
-            'usertrade': this.handleMyTrades,
-        };
         const topic = this.safeString (message, 'topic');
-        if ((topic !== undefined) && (topic in methods)) {
-            const method = methods[topic];
-            method.call (this, client, message);
+        if (topic === 'trade') {
+            this.handleTrades (client, message);
+        } else if (topic === 'orderbook') {
+            this.handleOrderBook (client, message);
+        } else if (topic === 'order') {
+            this.handleOrder (client, message);
+        } else if (topic === 'wallet') {
+            this.handleBalance (client, message);
+        } else if (topic === 'usertrade') {
+            this.handleMyTrades (client, message);
         }
     }
 

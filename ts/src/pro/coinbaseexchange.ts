@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import coinbaseexchangeRest from '../coinbaseexchange.js';
 import { AuthenticationError, ExchangeError, BadSymbol, BadRequest, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Tickers, Int, Ticker, Str, Strings, OrderBook, Trade, Order, Dict, Dictionary, Market } from '../base/types.js';
+import type { Tickers, Int, Ticker, Str, Strings, OrderBook, Trade, Order, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import Precise from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -369,7 +369,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         for (let i = 0; i < symbolsLength; i++) {
             messageHashes.push (name + ':' + this.safeString (marketIds, i, ''));
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const subscribe: Dict = {
             'type': 'subscribe',
             'product_ids': marketIds,
@@ -404,7 +404,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         }
         const market = this.market (symbol);
         const messageHash = name + ':' + this.safeString (market, 'id', '');
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const subscribe: Dict = {
             'type': 'subscribe',
             'product_ids': [
@@ -443,21 +443,23 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const marketId = this.safeString (message, 'product_id');
         if (marketId !== undefined) {
             const trade = this.parseWsTrade (message);
-            const symbol = this.safeString (trade, 'symbol');
+            const symbol = this.safeString (trade, 'symbol', '');
             // the exchange sends type = 'match'
             // but requires 'matches' upon subscribing
             // therefore we resolve 'matches' here instead of 'match'
             const type = 'matches';
             const messageHash = type + ':' + marketId;
-            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-            let tradesArray = ((symbol !== undefined) && (symbol in tradesBySymbol)) ? tradesBySymbol[symbol] : undefined;
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache (tradesLimit);
-                if (symbol !== undefined) {
-                    this.trades[symbol] = tradesArray;
+                const cache = new ArrayCache (tradesLimit);
+                if (symbol === '') {
+                    cache.append (trade);
+                    client.resolve (cache, messageHash);
+                    return message;
                 }
+                this.trades[symbol] = cache;
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append (trade);
             client.resolve (tradesArray, messageHash);
         }
@@ -722,7 +724,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
                             };
                             previousOrder['fee'] = newFee;
                         }
-                        const previousOrderFee = this.safeDict (previousOrder, 'fee', {});
+                        const previousOrderFee: Dict = this.safeDict (previousOrder, 'fee', {});
                         if ((this.safeNumber (previousOrderFee, 'cost') !== undefined) && (this.safeNumber (trade['fee'], 'cost') !== undefined)) {
                             previousOrderFee['cost'] = this.parseNumber (Precise.stringAdd (this.safeString (previousOrderFee, 'cost'), this.safeString (trade['fee'], 'cost')));
                             previousOrder['fee'] = previousOrderFee;
@@ -940,34 +942,34 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const messageHash = name + ':' + this.safeString (market, 'id', '');
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
         const limit = this.safeInteger (subscription, 'limit');
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        if (type === 'snapshot') {
-            if (!(symbol in orderbooks)) {
-                this.orderbooks[symbol] = this.orderBook ({}, limit);
+        if (!(symbol in this.orderbooks)) {
+            if (type !== 'snapshot') {
+                return;
             }
-            const orderbook = this.orderbooks[symbol];
+            this.orderbooks[symbol] = this.orderBook ({}, limit);
+        }
+        const orderbook = this.orderbooks[symbol];
+        if (type === 'snapshot') {
             const snapshot = this.parseOrderBook (message, symbol);
             orderbook.reset (snapshot);
             client.resolve (orderbook, messageHash);
         } else if (type === 'l2update') {
-            const orderbook = orderbooks[symbol];
             const timestamp = this.parse8601 (this.safeString (message, 'time'));
-            const changes: Dict[] = this.safeList (message, 'changes', []);
-            const sides: Dict = {
-                'sell': 'asks',
-                'buy': 'bids',
-            };
+            const changes = this.safeList (message, 'changes', []);
             for (let i = 0; i < changes.length; i++) {
                 const change = this.safeList (changes, i);
-                const key = this.safeString (change, 0);
-                const side = this.safeString (sides, key);
+                const side = this.safeString (change, 0);
                 const price = this.safeNumber (change, 1);
                 const amount = this.safeNumber (change, 2);
-                if ((side !== 'asks') && (side !== 'bids')) {
+                if (side === 'sell') {
+                    const asks = orderbook['asks'];
+                    asks.store (price, amount);
+                } else if (side === 'buy') {
+                    const bids = orderbook['bids'];
+                    bids.store (price, amount);
+                } else {
                     throw new ExchangeError (this.id + ' invalid order book side');
                 }
-                const bookside = orderbook[side];
-                bookside.store (price, amount);
             }
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601 (timestamp);

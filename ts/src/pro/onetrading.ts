@@ -4,7 +4,7 @@
 import onetradingRest from '../onetrading.js';
 import { ArgumentsRequired, NotSupported, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, Dictionary, NullableDict, List, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, NullableDict, List, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -408,8 +408,10 @@ export default class onetrading extends onetradingRest {
         const dateTime = this.safeString (message, 'time');
         const timestamp = this.parse8601 (dateTime);
         const channel = 'book:' + symbol;
-        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
-        const orderbook = (symbol in orderbooks) ? orderbooks[symbol] : this.orderBook ({});
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
+        }
+        const orderbook = this.orderbooks[symbol];
         if (type === 'ORDER_BOOK_SNAPSHOT') {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks');
             orderbook.reset (snapshot);
@@ -419,10 +421,10 @@ export default class onetrading extends onetradingRest {
         } else {
             throw new NotSupported (this.id + ' watchOrderBook() did not recognize message type ' + type);
         }
-        orderbook['nonce'] = timestamp;
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601 (timestamp);
-        this.orderbooks[symbol] = orderbook;
+        const book: Dict = orderbook;
+        book['nonce'] = timestamp;
+        book['timestamp'] = timestamp;
+        book['datetime'] = this.iso8601 (timestamp);
         client.resolve (orderbook, channel);
     }
 
@@ -432,11 +434,12 @@ export default class onetrading extends onetradingRest {
         //
         const bidAsk = this.parseOrderBookBidAsk (delta, 1, 2);
         const type = this.safeString (delta, 0);
+        const sides: Dict = orderbook;
         if (type === 'BUY') {
-            const bids = orderbook['bids'];
+            const bids = sides['bids'];
             bids.storeArray (bidAsk);
         } else if (type === 'SELL') {
-            const asks = orderbook['asks'];
+            const asks = sides['asks'];
             asks.storeArray (bidAsk);
         } else {
             throw new NotSupported (this.id + ' watchOrderBook () received unknown change type ' + this.json (delta));
@@ -1078,13 +1081,18 @@ export default class onetrading extends onetradingRest {
         //
         const currencyId = this.safeString (balance, 'currency_code');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (balance, 'new_available');
         account['used'] = this.safeString (balance, 'new_locked');
         if (code !== undefined) {
             this.balance[code] = account;
         }
         this.balance = this.safeBalance (this.balance);
+    }
+
+    resetSubscription (client: Client, subscriptionHash: string): string {
+        client.subscriptions[subscriptionHash] = undefined;
+        return 'UPDATE_SUBSCRIPTION';
     }
 
     /**
@@ -1116,16 +1124,14 @@ export default class onetrading extends onetradingRest {
         const subscriptionHash = 'CANDLESTICKS';
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
-        const clients: Dictionary<Client> = this.clients;
-        if ((url !== undefined) && (url in clients)) {
-            const client = clients[url];
+        if ((url !== undefined) && (url in this.clients)) {
+            const client = this.client (url);
             subscription = this.safeDict (client.subscriptions, subscriptionHash) as Dict;
             if (subscription !== undefined) {
                 const ohlcvMarket = this.safeDict (subscription, marketId, {});
                 const marketSubscribed = this.safeBool (ohlcvMarket, timeframe, false);
                 if (!marketSubscribed) {
-                    type = 'UPDATE_SUBSCRIPTION';
-                    client.subscriptions[subscriptionHash] = undefined;
+                    type = this.resetSubscription (client, subscriptionHash);
                 }
             } else {
                 subscription = {};
@@ -1217,16 +1223,15 @@ export default class onetrading extends onetradingRest {
             this.safeNumber (message, 'close'),
             this.safeNumber (message, 'volume'),
         ];
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        this.ohlcvs[symbol] = ohlcvs;
-        let stored = ((timeframe !== undefined) && (timeframe in ohlcvs)) ? ohlcvs[timeframe] : undefined;
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-        }
-        stored.append (parsed);
-        if (symbol !== undefined && timeframe !== undefined) {
-            this.ohlcvs[symbol][timeframe] = stored;
+        if ((symbol !== undefined) && (timeframe !== undefined)) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][timeframe];
+            stored.append (parsed);
             const channel = 'ohlcv.' + symbol + '.' + timeframe;
             client.resolve (stored, channel);
         }
@@ -1242,8 +1247,9 @@ export default class onetrading extends onetradingRest {
         const keys = Object.keys (timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const rowUnit = this.safeString (timeframesResolved[key], 'unit');
-            const rowPeriod = this.safeString (timeframesResolved[key], 'period');
+            const row = this.safeDict (timeframesResolved, key);
+            const rowUnit = this.safeString (row, 'unit');
+            const rowPeriod = this.safeString (row, 'period');
             if (rowUnit === unit && rowPeriod === period) {
                 return key;
             }
@@ -1359,9 +1365,8 @@ export default class onetrading extends onetradingRest {
         //        "time": "2022-06-24T20:45:25.447488Z"
         //    }
         //
-        const futures: Dict = client.futures;
-        if ('authenticated' in futures) {
-            const future = client.reusableFuture ('authenticated');
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve (true);
         }
         return message;
@@ -1382,17 +1387,15 @@ export default class onetrading extends onetradingRest {
         const url = this.safeString (this.urls['api'], 'ws');
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
-        const clients: Dictionary<Client> = this.clients;
-        if ((url !== undefined) && (url in clients)) {
-            const client = clients[url];
+        if ((url !== undefined) && (url in this.clients)) {
+            const client = this.client (url);
             subscription = this.safeDict (client.subscriptions, subscriptionHash) as Dict;
             if (subscription !== undefined) {
                 for (let i = 0; i < marketIds.length; i++) {
                     const marketId = marketIds[i];
                     const marketSubscribed = this.safeBool (subscription, marketId, false);
                     if (!marketSubscribed) {
-                        type = 'UPDATE_SUBSCRIPTION';
-                        client.subscriptions[subscriptionHash] = undefined;
+                        type = this.resetSubscription (client, subscriptionHash);
                     }
                 }
             } else {

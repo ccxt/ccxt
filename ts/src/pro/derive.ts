@@ -4,7 +4,7 @@ import deriveRest from '../derive.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, AuthenticationError, UnsubscribeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCache } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, Dictionary, int } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Balances, Position, Dict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -61,7 +61,7 @@ export default class derive extends deriveRest {
     }
 
     async watchPublic (messageHash: string, message: Dict, subscription: Dict) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -230,7 +230,7 @@ export default class derive extends deriveRest {
             topics.push ('ticker_slim.' + marketId + '.100');
             messageHashes.push ('bidask:' + marketSymbol);
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const requestId = this.requestId (url);
         const request: Dict = {
             'method': 'subscribe',
@@ -381,7 +381,7 @@ export default class derive extends deriveRest {
     }
 
     async unWatchPublic (messageHash: string, message: Dict, subscription: Dict) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -533,23 +533,21 @@ export default class derive extends deriveRest {
         const marketId = this.safeString (parsedTopic, 1);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let tradesArray = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache (limit);
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const tradesArray = this.trades[symbol];
         for (let i = 0; i < data.length; i++) {
             const trade = this.parseTrade (this.safeDict (data, i, {}));
             tradesArray.append (trade);
         }
-        this.trades[symbol] = tradesArray;
         client.resolve (tradesArray, topic);
     }
 
     async authenticate (params: Dict = {}) {
         this.checkRequiredCredentials ();
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
@@ -583,7 +581,7 @@ export default class derive extends deriveRest {
 
     async watchPrivate (messageHash: string, message: Dict, subscription: Dict) {
         await this.authenticate ();
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -946,8 +944,7 @@ export default class derive extends deriveRest {
             };
             const snapshotParams = this.extend (snapshotRequest, paramsDeriveSubaccountId);
             const positionsSnapshot: Position[] = await this.fetchPositions (undefined, snapshotParams);
-            const snapshotCaches: Dictionary<ArrayCache> = this.positionsByType;
-            const cache = snapshotCaches[subaccountIdKey];
+            const cache = this.positionsByType[subaccountIdKey];
             for (let i = 0; i < positionsSnapshot.length; i++) {
                 cache.append (positionsSnapshot[i]);
             }
@@ -973,8 +970,7 @@ export default class derive extends deriveRest {
         if (this.newUpdates) {
             return newPositions;
         }
-        const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
-        const positions = (subaccountIdKey in positionsByType) ? positionsByType[subaccountIdKey] : undefined;
+        const positions = this.positionsByType[subaccountIdKey];
         return this.filterBySymbolsSinceLimit (positions, symbolsResolved, since, limit, true);
     }
 
@@ -986,8 +982,7 @@ export default class derive extends deriveRest {
         const isShort = Precise.stringLt (newSize, '0');
         const side = isShort ? 'short' : 'long';
         const contracts = Precise.stringAbs (newSize);
-        const positionsByType: Dictionary<ArrayCache> = this.positionsByType;
-        const cache = positionsByType[subaccountIdKey];
+        const cache = this.positionsByType[subaccountIdKey];
         const symbolPositions = this.safeDict (cache.hashmap, symbol, {});
         // a fill through zero flattens the opposite side first
         const oppositeSide = isShort ? 'long' : 'short';
@@ -1131,24 +1126,24 @@ export default class derive extends deriveRest {
             'mytrades': this.handleMyTrade,
             'balances': this.handleBalance,
         };
-        let event: Str = undefined;
+        let event = '';
         const params = this.safeDict (message, 'params');
         if (params !== undefined) {
             const channel = this.safeString (params, 'channel');
             if (channel !== undefined) {
                 const parsedChannel = channel.split ('.');
                 if ((channel.indexOf ('orders') >= 0) || (channel.indexOf ('trades') > 0) || (channel.indexOf ('balances') > 0)) {
-                    event = this.safeString (parsedChannel, 1);
+                    event = this.safeString (parsedChannel, 1, '');
                     // {subaccount_id}.trades
                     if (event === 'trades') {
                         event = 'mytrades';
                     }
                 } else {
-                    event = this.safeString (parsedChannel, 0);
+                    event = this.safeString (parsedChannel, 0, '');
                 }
             }
         }
-        if ((event !== undefined) && (event in methods)) {
+        if (event in methods) {
             const method = methods[event];
             method.call (this, client, message);
             return;
@@ -1197,7 +1192,7 @@ export default class derive extends deriveRest {
         const idsLength = ids.length;
         if (idsLength > 0) {
             if (messageHash in client.futures) {
-                const future = client.reusableFuture (messageHash);
+                const future = client.futures[messageHash];
                 future.resolve (true);
             }
         } else {

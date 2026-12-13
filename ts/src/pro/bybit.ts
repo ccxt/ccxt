@@ -6,7 +6,7 @@ import bybitRest from '../bybit.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, BadRequest, NotSupported } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, Ticker, OrderBook, Order, Trade, Tickers, Position, Balances, OrderType, OrderSide, Num, Dict, Dictionary, Liquidation, Bool, Market, NullableList, NullableDict, List, int } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, Ticker, OrderBook, Order, Trade, Tickers, Position, Balances, OrderType, OrderSide, Num, Dict, Liquidation, Bool, Market, NullableList, NullableDict, List, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -465,7 +465,7 @@ export default class bybit extends bybitRest {
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString (marketIds, i, '');
-            const symbol = symbolsValue[i];
+            const symbol = this.safeString (symbolsValue, i, '');
             topics.push (topic + '.' + marketId);
             subMessageHashes.push ('ticker:' + symbol);
             messageHashes.push ('unsubscribe:ticker:' + symbol);
@@ -694,7 +694,7 @@ export default class bybit extends bybitRest {
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString (marketIds, i, '');
-            const symbol = symbolsValue[i];
+            const symbol = this.safeString (symbolsValue, i, '');
             topics.push ('orderbook.1.' + marketId);
             subMessageHashes.push ('bidask:' + symbol);
             messageHashes.push ('unsubscribe:bidask:' + symbol);
@@ -876,13 +876,13 @@ export default class bybit extends bybitRest {
         }
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
         if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            symbolOhlcvs[timeframe] = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol] = symbolOhlcvs;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        const stored = symbolOhlcvs[timeframe];
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i], market);
             stored.append (parsed);
@@ -1264,13 +1264,11 @@ export default class bybit extends bybitRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-        let stored = (symbol in tradesBySymbol) ? tradesBySymbol[symbol] : undefined;
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         for (let j = 0; j < trades.length; j++) {
             const parsed = this.parseWsTrade (trades[j], market);
             stored.append (parsed);
@@ -2410,7 +2408,7 @@ export default class bybit extends bybitRest {
         //         "bonus": "0"
         //     }
         //
-        const account = this.account ();
+        const account: Dict = this.account ();
         const currencyId = this.safeString2 (balance, 'a', 'coin');
         const code = this.safeCurrencyCode (currencyId);
         account['free'] = this.safeStringN (balance, [ 'availableToWithdraw', 'f', 'free' ]);
@@ -2786,7 +2784,7 @@ export default class bybit extends bybitRest {
         const messageHash = 'authenticated';
         if (success || (code === 0)) {
             if (messageHash in client.futures) {
-                const future = client.reusableFuture (messageHash);
+                const future = client.futures[messageHash];
                 future.resolve (true);
             }
         } else {

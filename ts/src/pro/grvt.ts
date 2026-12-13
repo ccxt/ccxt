@@ -87,28 +87,26 @@ export default class grvt extends grvtRest {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
-        const methods: Dict = {
-            'v1.ticker.s': this.handleTicker,
-            'v1.ticker.d': this.handleTicker,
-            'v1.mini.d': this.handleTicker,
-            'v1.mini.s': this.handleTicker,
-            'v1.trade': this.handleTrades,
-            'v1.candle': this.handleOHLCV,
-            'v1.book.s': this.handleOrderBook,
-            'v1.book.d': this.handleOrderBook,
-            'v1.fill': this.handleMyTrade,
-            'v1.position': this.handlePosition,
-            'v1.order': this.handleOrder,
-        };
         const methodName = this.safeString (message, 'method');
         if (methodName === 'subscribe') {
             // return from confirmation
             return;
         }
         const channel = this.safeString (message, 'stream');
-        if ((channel !== undefined) && (channel in methods)) {
-            const method = methods[channel];
-            method.call (this, client, message);
+        if ((channel === 'v1.ticker.s') || (channel === 'v1.ticker.d') || (channel === 'v1.mini.d') || (channel === 'v1.mini.s')) {
+            this.handleTicker (client, message);
+        } else if (channel === 'v1.trade') {
+            this.handleTrades (client, message);
+        } else if (channel === 'v1.candle') {
+            this.handleOHLCV (client, message);
+        } else if ((channel === 'v1.book.s') || (channel === 'v1.book.d')) {
+            this.handleOrderBook (client, message);
+        } else if (channel === 'v1.fill') {
+            this.handleMyTrade (client, message);
+        } else if (channel === 'v1.position') {
+            this.handlePosition (client, message);
+        } else if (channel === 'v1.order') {
+            this.handleOrder (client, message);
         }
     }
 

@@ -5,7 +5,7 @@ import krakenfuturesRest from '../krakenfutures.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Dictionary, NullableDict, Market, List } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -574,16 +574,11 @@ export default class krakenfutures extends krakenfuturesRest {
             const market = this.market (marketId);
             const symbol = market['symbol'];
             const messageHash = this.getMessageHash ('trade', undefined, symbol);
-            const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
-            let tradesArray: ArrayCache | undefined = undefined;
-            if (symbol in tradesBySymbol) {
-                tradesArray = tradesBySymbol[symbol];
-            }
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache (tradesLimit);
-                this.trades[symbol] = tradesArray;
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const tradesArray = this.trades[symbol];
             if (channel === 'trade_snapshot') {
                 const trades: Dict[] = this.safeList (message, 'trades', []);
                 const length = trades.length;
@@ -808,7 +803,7 @@ export default class krakenfutures extends krakenfuturesRest {
                 let totalAmount: Str = '0';
                 const trades: Dict[] = this.safeList (previousOrder, 'trades', []);
                 for (let i = 0; i < trades.length; i++) {
-                    const currentTrade = trades[i];
+                    const currentTrade: Dict = trades[i];
                     totalCost = Precise.stringAdd (totalCost, this.numberToString (currentTrade['cost']));
                     totalAmount = Precise.stringAdd (totalAmount, this.numberToString (currentTrade['amount']));
                 }
@@ -970,7 +965,7 @@ export default class krakenfutures extends krakenfuturesRest {
             for (let j = 0; j < cachedIds.length; j++) {
                 const cachedId = cachedIds[j];
                 if (!(cachedId in snapshotIds)) {
-                    const cachedOrder = this.safeDict (ordersById, cachedId, {});
+                    const cachedOrder: Dict = this.safeDict (ordersById, cachedId, {});
                     const cachedStatus = this.safeString (cachedOrder, 'status');
                     // parseWsOrder leaves status undefined for snapshot and
                     // non-cancel updates, so undefined means open here
@@ -1817,7 +1812,7 @@ export default class krakenfutures extends krakenfuturesRest {
             this.options['challenge'] = challenge;
             this.options['signedChallenge'] = signature;
             if (messageHash in client.futures) {
-                const future = client.reusableFuture (messageHash);
+                const future = client.futures[messageHash];
                 future.resolve (true);
             }
         } else {

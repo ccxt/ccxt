@@ -6,7 +6,7 @@ import { AuthenticationError, NotSupported, ExchangeError } from '../base/errors
 import { ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCache, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 import { eddsa } from '../base/functions/crypto.js';
-import type { Balances, Bool, Dict, Dictionary, Fee, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Fee, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -462,16 +462,16 @@ export default class modetrade extends modetradeRest {
             this.safeNumber (data, 'close'),
             this.safeNumber (data, 'volume'),
         ];
-        const ohlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (this.ohlcvs, symbol, {});
-        let ohlcvCache = (timeframe in ohlcvs) ? ohlcvs[timeframe] : undefined;
-        if (ohlcvCache === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            ohlcvCache = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol] = ohlcvs;
-            this.ohlcvs[symbol][timeframe] = ohlcvCache;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        ohlcvCache.append (parsed);
-        client.resolve (ohlcvCache, topic);
+        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        const stored: ArrayCacheByTimestamp = current[timeframe];
+        stored.append (parsed);
+        client.resolve (stored, topic);
     }
 
     /**
@@ -623,8 +623,7 @@ export default class modetrade extends modetradeRest {
         const success = this.safeBool (message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = client.reusableFuture (messageHash);
-            future.resolve (true);
+            client.reusableFuture (messageHash).resolve (true);
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);
@@ -1123,10 +1122,8 @@ export default class modetrade extends modetradeRest {
             }
         }
         // don't remove the future from the .futures cache
-        const futures: Dict = client.futures;
-        if (messageHash in futures) {
-            const future = client.future (messageHash);
-            future.resolve (cache);
+        if (messageHash in client.futures) {
+            client.reusableFuture (messageHash).resolve (cache);
             client.resolve (cache, 'positions');
         }
     }
@@ -1319,7 +1316,7 @@ export default class modetrade extends modetradeRest {
             const key = keys[i];
             const value = this.safeDict (balances, key);
             const code = this.safeCurrencyCode (key);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const total = this.safeString (value, 'holding');
             const used = this.safeString (value, 'frozen');
             account['total'] = total;
