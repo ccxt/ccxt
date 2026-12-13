@@ -416,7 +416,16 @@ export default class polymarket extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
-        const rawEvents: Dict[] = await this.fetchRawEvents (queries, rest);
+        const queriesLength = queries.length;
+        if (queriesLength > 0) {
+            const matches: Dict[] = await this.fetchRawEventsBySearch (queries, rest);
+            return this.parseGammaMarkets (matches);
+        }
+        const events: Dict[] = await this.fetchRawEventsList (rest);
+        return this.parseGammaMarkets (events);
+    }
+
+    parseGammaMarkets (rawEvents: Dict[]): Market[] {
         const flatMarkets: Market[] = [];
         const eventsDict: Dict = {};
         for (let rei = 0; rei < rawEvents.length; rei++) {
@@ -434,25 +443,6 @@ export default class polymarket extends Exchange {
         }
         this.events = eventsDict;
         return flatMarkets;
-    }
-
-    async fetchRawEvents (queries: string[], params: Dict, eventId: Str = undefined, slug: Str = undefined): Promise<Dict[]> {
-        if ((eventId !== undefined) || (slug !== undefined)) {
-            // look up a single event through the same list endpoint used for pagination
-            const lookup: Dict = {};
-            if (eventId !== undefined) {
-                lookup['id'] = eventId;
-            } else {
-                lookup['slug'] = slug;
-            }
-            const response = await this.gammaPublicGetEvents (lookup);
-            return this.parseGammaEvents (response);
-        }
-        const queriesLength = queries.length;
-        if (queriesLength > 0) {
-            return await this.fetchRawEventsBySearch (queries, params);
-        }
-        return await this.fetchRawEventsList (params);
     }
 
     parseGammaEvents (response: List | Dict): Dict[] {
@@ -3279,7 +3269,27 @@ export default class polymarket extends Exchange {
             throw new ExchangeError (this.id + ' fetchEvents() missing queries');
         }
         const queriesLength = queries.length;
-        const rawEvents: Dict[] = await this.fetchRawEvents (queries, rest, requestedEventId, requestedSlug);
+        if ((requestedEventId !== undefined) || (requestedSlug !== undefined)) {
+            // direct lookup by event id or slug via the events endpoint (returns a list)
+            const lookup: Dict = {};
+            if (requestedEventId !== undefined) {
+                lookup['id'] = requestedEventId;
+            } else {
+                lookup['slug'] = requestedSlug;
+            }
+            const response = await this.gammaPublicGetEvents (lookup);
+            const lookupPage: Dict[] = this.parseGammaEvents (response);
+            return await this.loadGammaEvents (lookupPage, params, queries);
+        }
+        if (queriesLength > 0) {
+            const matches: Dict[] = await this.fetchRawEventsBySearch (queries, rest);
+            return await this.loadGammaEvents (matches, params, queries);
+        }
+        const events: Dict[] = await this.fetchRawEventsList (rest);
+        return await this.loadGammaEvents (events, params, queries);
+    }
+
+    async loadGammaEvents (rawEvents: Dict[], params: Dict, queries: string[]): Promise<PredictionEvent[]> {
         // Parse and merge into class-level caches
         if (this.events === undefined) {
             this.events = {};
@@ -3318,6 +3328,7 @@ export default class polymarket extends Exchange {
         // eventId/slug/status/tags/searchIn/sort/limit filters, so all five venues behave the same
         this.populateOutcomes ();
         let effectiveParams: Dict = params;
+        const queriesLength = queries.length;
         if (queriesLength > 0) {
             // the gamma search endpoint is fuzzy, so default to refining by active status and a
             // title match (the caller can override); the other venues search exactly and need no

@@ -365,14 +365,20 @@ export default class binance extends Exchange {
         if (userLimit !== undefined) {
             fetchCap = userLimit;
         }
-        let rest: Dict = this.omit (paramsOmitted, [ 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ]);
+        const rest: Dict = this.omit (paramsOmitted, [ 'status', 'limit', 'sort', 'searchIn', 'eventId', 'slug', 'tags', 'l1Category', 'l2Category' ]);
         const eventId = this.safeString (paramsOmitted, 'eventId');
         const l1Category = this.safeString (paramsOmitted, 'l1Category');
         const l2Category = this.safeString (paramsOmitted, 'l2Category');
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        if ((allQueriesLength === 0) && (eventId === undefined)) {
+        if (allQueriesLength > 0) {
+            const matches: Dict[] = await this.fetchEventsByQuery (allQueries, fetchCap, rest);
+            return this.parseTopicEvents (matches, paramsOmitted, postOmitKeys);
+        } else if (eventId !== undefined) {
+            const detail: Dict = await this.fetchRawTopicDetail (eventId, rest);
+            return this.parseTopicEvents ([ detail ], paramsOmitted, postOmitKeys);
+        } else {
             const listingRequest: Dict = {};
             if (l1Category !== undefined) {
                 listingRequest['l1Category'] = l1Category;
@@ -397,11 +403,18 @@ export default class binance extends Exchange {
                     postOmitKeys.push ('sortBy');
                 }
             }
-            rest = this.extend (listingRequest, rest);
+            const listed: Dict[] = await this.fetchRawTopics (fetchCap, this.extend (listingRequest, rest));
+            const topics: Dict[] = await this.completeRawTopics (listed);
+            return this.parseTopicEvents (topics, paramsOmitted, postOmitKeys);
         }
-        const rawTopics: Dict[] = await this.resolveEventTopics (allQueries, eventId, fetchCap, rest);
+    }
+
+    parseTopicEvents (rawTopics: Dict[], paramsOmitted: Dict, postOmitKeys: string[]): PredictionEvent[] {
+        if (this.markets === undefined) {
+            this.markets = this.createSafeDictionary ();
+        }
         const rawTopicsLength = rawTopics.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let i = 0; i < rawTopicsLength; i++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
             result.push (parsedEvent);
@@ -422,19 +435,6 @@ export default class binance extends Exchange {
         // title uses different words than the query
         const postParams = this.omit (paramsOmitted, postOmitKeys);
         return this.applyEventFetchParams (result, postParams, []);
-    }
-
-    async resolveEventTopics (queries: string[], eventId: Str, fetchCap: Int, rest: Dict): Promise<Dict[]> {
-        const queriesLength = queries.length;
-        if (queriesLength > 0) {
-            return await this.fetchEventsByQuery (queries, fetchCap, rest);
-        }
-        if (eventId !== undefined) {
-            const detail: Dict = await this.fetchRawTopicDetail (eventId, rest);
-            return [ detail ];
-        }
-        const listed: Dict[] = await this.fetchRawTopics (fetchCap, rest);
-        return await this.completeRawTopics (listed);
     }
 
     /**

@@ -2232,9 +2232,34 @@ export default class kalshi extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        const rawEvents: Dict[] = await this.resolveScopedEvents (queries, paramsOmitted, status, fetchCap, rest);
+        const queriesLength = queries.length;
+        const eventId = this.safeString2 (paramsOmitted, 'eventId', 'slug');
+        if (queriesLength > 0) {
+            // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
+            const matches: Dict[] = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            return this.parseScopedEvents (matches, paramsOmitted);
+        }
+        if (eventId !== undefined) {
+            // kalshi's event id (and slug) is the event_ticker — fetch it directly
+            const fullEvent: Dict = await this.fetchRawEventByTicker (eventId, rest);
+            return this.parseScopedEvents ([ fullEvent ], paramsOmitted);
+        }
+        // tags / category / series_ticker resolve to a set of series; fetch their events, capped
+        const seriesTickers: string[] = await this.resolveEventSeriesTickers (paramsOmitted);
+        const seriesTickersLength = seriesTickers.length;
+        if (seriesTickersLength === 0) {
+            this.requireEventQuery (paramsOmitted);
+        }
+        const events: Dict[] = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+        return this.parseScopedEvents (events, paramsOmitted);
+    }
+
+    parseScopedEvents (rawEvents: Dict[], paramsOmitted: Dict): PredictionEvent[] {
+        if (this.markets === undefined) {
+            this.markets = this.createSafeDictionary ();
+        }
         const rawEventsLength = rawEvents.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let di = 0; di < rawEventsLength; di++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawEvents[di]));
             result.push (parsedEvent);
@@ -2254,27 +2279,6 @@ export default class kalshi extends Exchange {
         // and its query filter would drop a "bitcoin"-searched event whose title only says "BTC"
         const postParams = this.omit (paramsOmitted, [ 'tags', 'category', 'series_ticker' ]);
         return this.applyEventFetchParams (result, postParams, []);
-    }
-
-    async resolveScopedEvents (queries: string[], params: Dict, status: Str, fetchCap: Int, rest: Dict): Promise<Dict[]> {
-        const queriesLength = queries.length;
-        const eventId = this.safeString2 (params, 'eventId', 'slug');
-        if (queriesLength > 0) {
-            // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            return await this.fetchEventsByQuery (queries, fetchCap, rest);
-        }
-        if (eventId !== undefined) {
-            // kalshi's event id (and slug) is the event_ticker — fetch it directly
-            const fullEvent: Dict = await this.fetchRawEventByTicker (eventId, rest);
-            return [ fullEvent ];
-        }
-        // tags / category / series_ticker resolve to a set of series; fetch their events, capped
-        const seriesTickers: string[] = await this.resolveEventSeriesTickers (params);
-        const seriesTickersLength = seriesTickers.length;
-        if (seriesTickersLength === 0) {
-            this.requireEventQuery (params);
-        }
-        return await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
     }
 
     /**

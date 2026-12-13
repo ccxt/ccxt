@@ -342,53 +342,16 @@ export default class predictfun extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        if ((slug === undefined) && (queriesLength === 0)) {
-            postOmitKeys.push ('limit');
-        }
-        const rawTopics: NullableDict[] = await this.resolveCategoryTopics (slug, queries, paramsValue, rest, fetchCap);
-        const rawTopicsLength = rawTopics.length;
-        const result: Dict[] = [];
-        for (let i = 0; i < rawTopicsLength; i++) {
-            const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
-            result.push (parsedEvent);
-            const parsedMarkets: Dict[] = this.safeList (parsedEvent, 'markets', []);
-            const parsedMarketsLength = parsedMarkets.length;
-            for (let mi = 0; mi < parsedMarketsLength; mi++) {
-                const m = parsedMarkets[mi];
-                // prediction market rows are keyed by the unified 'market' handle
-                const handle = this.safeString (m, 'market');
-                if (handle !== undefined) {
-                    this.markets[handle] = m;
-                }
-            }
-        }
-        this.populateOutcomes ();
-        // scoping already happened server-side: the tag filter needs an event-level tags field
-        // predictfun topics lack, and the query filter would drop semantic-search matches whose
-        // title uses different words than the query
-        let postParams: Dict = this.omit (paramsValue, postOmitKeys);
-        // status is documented as the venue enum ('OPEN' / 'RESOLVED') but the shared client-side
-        // pass speaks the unified vocabulary — translate so it doesn't discard every row it matched
-        const rawStatus = this.safeString (paramsValue, 'status');
-        if (rawStatus === 'OPEN') {
-            postParams = this.extend (postParams, { 'status': 'active' });
-        } else if (rawStatus === 'RESOLVED') {
-            postParams = this.extend (postParams, { 'status': 'closed' });
-        }
-        return this.applyEventFetchParams (result, postParams, queries);
-    }
-
-    async resolveCategoryTopics (slug: Str, queries: string[], paramsValue: fetchEventsParams, rest: Dict, fetchCap: int): Promise<NullableDict[]> {
-        const queriesLength = queries.length;
         if (slug !== undefined) {
             const response = await this.predictfunGetV1CategoriesSlug (this.extend ({ 'slug': slug }, rest));
             const data: NullableDict = this.safeDict (response, 'data');
-            return [ data ];
+            return this.parseCategoryEvents ([ data ], paramsValue, postOmitKeys, queries);
         } else if (queriesLength > 0) {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            return await this.fetchRawTopicsByQueries (queries, paramsValue);
+            const matches: Dict[] = await this.fetchRawTopicsByQueries (queries, paramsValue);
+            return this.parseCategoryEvents (matches, paramsValue, postOmitKeys, queries);
         } else {
             const request: Dict = {};
             const tags = this.safeList (paramsValue, 'tags', []);
@@ -401,6 +364,7 @@ export default class predictfun extends Exchange {
                 }
                 request['tagIds'] = tagIds.join (',');
             }
+            postOmitKeys.push ('limit');
             const paramsCategories: Dict = this.omit (paramsValue, [ 'limit', 'tags' ]);
             const extendedRequest: Dict = this.extend (request, paramsCategories);
             let rawTopicsResponse = await this.predictfunGetV1Categories (extendedRequest);
@@ -586,8 +550,44 @@ export default class predictfun extends Exchange {
             if (topicsLength > fetchCap) {
                 rawTopics = this.arraySlice (rawTopics, 0, fetchCap);
             }
-            return rawTopics;
+            return this.parseCategoryEvents (rawTopics, paramsValue, postOmitKeys, queries);
         }
+    }
+
+    parseCategoryEvents (rawTopics: NullableDict[], paramsValue: fetchEventsParams, postOmitKeys: string[], queries: string[]): PredictionEvent[] {
+        if (this.markets === undefined) {
+            this.markets = this.createSafeDictionary ();
+        }
+        const rawTopicsLength = rawTopics.length;
+        const result: Dict[] = [];
+        for (let i = 0; i < rawTopicsLength; i++) {
+            const parsedEvent = this.parseEvent (this.extend ({}, rawTopics[i]));
+            result.push (parsedEvent);
+            const parsedMarkets: Dict[] = this.safeList (parsedEvent, 'markets', []);
+            const parsedMarketsLength = parsedMarkets.length;
+            for (let mi = 0; mi < parsedMarketsLength; mi++) {
+                const m = parsedMarkets[mi];
+                // prediction market rows are keyed by the unified 'market' handle
+                const handle = this.safeString (m, 'market');
+                if (handle !== undefined) {
+                    this.markets[handle] = m;
+                }
+            }
+        }
+        this.populateOutcomes ();
+        // scoping already happened server-side: the tag filter needs an event-level tags field
+        // predictfun topics lack, and the query filter would drop semantic-search matches whose
+        // title uses different words than the query
+        let postParams: Dict = this.omit (paramsValue, postOmitKeys);
+        // status is documented as the venue enum ('OPEN' / 'RESOLVED') but the shared client-side
+        // pass speaks the unified vocabulary — translate so it doesn't discard every row it matched
+        const rawStatus = this.safeString (paramsValue, 'status');
+        if (rawStatus === 'OPEN') {
+            postParams = this.extend (postParams, { 'status': 'active' });
+        } else if (rawStatus === 'RESOLVED') {
+            postParams = this.extend (postParams, { 'status': 'closed' });
+        }
+        return this.applyEventFetchParams (result, postParams, queries);
     }
 
     /**
