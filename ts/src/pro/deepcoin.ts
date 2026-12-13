@@ -3,7 +3,7 @@
 
 import deepcoinRest from '../deepcoin.js';
 import { AuthenticationError, BadRequest, ExchangeError } from '../base/errors.js';
-import type { Dict, FeeString, Int, List, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int, MarketInterface } from '../base/types.js';
+import type { Dict, FeeString, Int, List, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int, MarketInterface } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -196,23 +196,25 @@ export default class deepcoin extends deepcoinRest {
             const listenKeyExpiryTimestamp = this.safeInteger (this.options, 'listenKeyExpiryTimestamp', time);
             const expired = (time - listenKeyExpiryTimestamp) > 60000; // 1 minute before expiry
             listenKey = this.safeString (this.options, 'listenKey');
-            let response = undefined;
-            if (listenKey === undefined) {
-                response = await this.privateGetDeepcoinListenkeyAcquire (params);
-            } else if (expired) {
-                const method = this.safeString (this.options, 'method', 'privateGetDeepcoinListenkeyExtend');
-                const getNewKey = (method === 'privateGetDeepcoinListenkeyAcquire');
-                if (getNewKey) {
-                    response = await this.privateGetDeepcoinListenkeyAcquire (params);
+            let data: NullableDict = undefined;
+            if ((listenKey === undefined) || expired) {
+                const acquire = (listenKey === undefined) || (this.safeString (this.options, 'method', 'privateGetDeepcoinListenkeyExtend') === 'privateGetDeepcoinListenkeyAcquire');
+                if (acquire) {
+                    const response: Dict = await this.privateGetDeepcoinListenkeyAcquire (params);
+                    if (response !== undefined) {
+                        data = this.safeDict (response, 'data', {});
+                    }
                 } else {
                     const request: Dict = {
                         'listenkey': listenKey,
                     };
-                    response = await this.privateGetDeepcoinListenkeyExtend (this.extend (request, params));
+                    const response: Dict = await this.privateGetDeepcoinListenkeyExtend (this.extend (request, params));
+                    if (response !== undefined) {
+                        data = this.safeDict (response, 'data', {});
+                    }
                 }
             }
-            if (response !== undefined) {
-                const data = this.safeDict (response, 'data', {});
+            if (data !== undefined) {
                 listenKey = this.safeString (data, 'listenkey');
                 if (listenKey === undefined) {
                     // reject the flight BEFORE any cache write: a hollow 200

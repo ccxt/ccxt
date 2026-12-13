@@ -3087,7 +3087,7 @@ export default class poloniex extends Exchange {
         const paramsValue = this.safeDict (prepared, 'query');
         const currency = this.currency (code);
         const networkEntry = this.safeDict (prepared, 'networkEntry');
-        const response = await this.privateGetWalletsAddresses (this.extend (request, paramsValue));
+        const response: Dict = await this.privateGetWalletsAddresses (this.extend (request, paramsValue));
         //
         //     {
         //         "USDTTRON" : "Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp"

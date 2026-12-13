@@ -4677,7 +4677,7 @@ export default class xt extends Exchange {
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
-    override parseLeverageTiers (response: any, symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
+    override parseLeverageTiers (response: List, symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
         //
         //     {
         //         "symbol": "rad_usdt",

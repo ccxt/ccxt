@@ -990,7 +990,7 @@ export default class coinbaseexchange extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const request: Dict = {};
-        const response = await this.publicGetProductsSparkLines (this.extend (request, params));
+        const response: Dict = await this.publicGetProductsSparkLines (this.extend (request, params));
         //
         //     {
         //         YYY-USD: [

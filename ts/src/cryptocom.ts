@@ -3429,7 +3429,7 @@ export default class cryptocom extends Exchange {
         }
         const objectDict: Dict = this.extend ({}, object);
         const objectKeys = Object.keys (objectDict);
-        const paramsKeys = this.sort (objectKeys);
+        const paramsKeys: string[] = this.sort (objectKeys);
         for (let i = 0; i < paramsKeys.length; i++) {
             const key: string = this.safeString (paramsKeys, i, '');
             returnString += key;

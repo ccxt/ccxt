@@ -573,7 +573,7 @@ export default class bitflyer extends Exchange {
         //          "commission": 0,
         //      },
         //
-        let side = this.safeStringLower (trade, 'side');
+        let side: Str = this.safeStringLower (trade, 'side');
         if (side !== undefined) {
             if (side.length < 1) {
                 side = undefined;

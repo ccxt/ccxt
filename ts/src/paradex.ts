@@ -613,7 +613,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList (response, 'results', []) as List;
+        const data = this.safeList (response, 'results', []);
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         const assetKinds: Dict = {};
         for (let i = 0; i < types.length; i++) {
@@ -1090,7 +1090,7 @@ export default class paradex extends Exchange {
         //
         const fees = this.safeList (response, 'results', []) as List;
         // markets left out by options.fetchMarkets.types are skipped
-        const loadedFees = this.filterLoadedSummaries (fees);
+        const loadedFees: Dict[] = this.filterLoadedSummaries (fees);
         const result: Dict = {};
         for (let i = 0; i < loadedFees.length; i++) {
             const fee = this.parseTradingFee (this.extend ({}, loadedFees[i]));
@@ -1592,7 +1592,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'results', []) as List;
+        const trades = this.safeList (response, 'results', []);
         const tagged: List = [];
         for (let i = 0; i < trades.length; i++) {
             tagged.push (this.extend (trades[i], { 'next': this.safeString (response, 'next') }));
@@ -2846,7 +2846,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'results', []) as List;
+        const trades = this.safeList (response, 'results', []);
         const tagged: List = [];
         for (let i = 0; i < trades.length; i++) {
             tagged.push (this.extend (trades[i], { 'next': this.safeString (response, 'next') }));
@@ -2870,7 +2870,7 @@ export default class paradex extends Exchange {
         }
         const market = this.market (symbol);
         const response = await this.privateGetPositions (params);
-        const data = this.safeList (response, 'results', []) as List;
+        const data = this.safeList (response, 'results', []);
         // unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
         const matching: List = [];
         const marketId: string = this.safeString (market, 'id', '');
@@ -3265,7 +3265,7 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const rows = this.safeList (response, 'results', []) as List;
+        const rows = this.safeList (response, 'results', []);
         // the cursor pagination reads the next page cursor from the parsed entries
         const next = this.safeString (response, 'next');
         const tagged: List = [];
@@ -4186,7 +4186,7 @@ export default class paradex extends Exchange {
             //         "orders": [ null ]
             //     }
             //
-            const batchErrors = this.safeList (response, 'errors', []) as List;
+            const batchErrors = this.safeList (response, 'errors', []);
             for (let i = 0; i < batchErrors.length; i++) {
                 const batchErrorCode = this.safeString (batchErrors[i], 'error');
                 if (batchErrorCode !== undefined) {
@@ -4206,7 +4206,7 @@ export default class paradex extends Exchange {
         // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
         if ((errorCode === 'INVALID_REQUEST_PARAMETER') && (message !== undefined)) {
             // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
-            if ((message.indexOf ('market') === 0) && (message.indexOf ('does not exist') >= 0)) {
+            if (message.startsWith ('market') && (message.indexOf ('does not exist') >= 0)) {
                 throw new BadSymbol (feedback);
             }
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);

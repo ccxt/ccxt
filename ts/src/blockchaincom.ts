@@ -325,7 +325,7 @@ export default class blockchaincom extends Exchange {
         //         "imbalance": 0
         //     }
         //
-        const markets = await this.publicGetSymbols (params);
+        const markets: Dict = await this.publicGetSymbols (params);
         const marketIds = Object.keys (markets);
         const result: List = [];
         for (let i = 0; i < marketIds.length; i++) {

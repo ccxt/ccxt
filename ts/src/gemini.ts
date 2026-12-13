@@ -758,7 +758,7 @@ export default class gemini extends Exchange {
                 //     }
                 //
             }
-            const responses = await Promise.all (promises);
+            const responses: List = await Promise.all (promises);
             for (let i = 0; i < responses.length; i++) {
                 const parsed = this.parseMarket (responses[i]);
                 if (parsed !== undefined) {

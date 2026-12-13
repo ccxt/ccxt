@@ -1244,7 +1244,7 @@ export default class ndax extends Exchange {
             'UserId': this.uid,
             'UserName': this.login,
         };
-        const response = await this.privateGetGetUserAccounts (this.extend (request, params));
+        const response: List = await this.privateGetGetUserAccounts (this.extend (request, params));
         //
         //     [ 449 ] // comma-separated list of account ids
         //
@@ -2720,7 +2720,7 @@ export default class ndax extends Exchange {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
         let url = apiUrl + '/' + this.implodeParams (path, params);
-        let query = this.omit (params, this.extractParams (path));
+        let query: Dict = this.omit (params, this.extractParams (path));
         if (apiName === 'public') {
             if (path === 'Authenticate') {
                 const auth = this.login + ':' + this.password;

@@ -3170,6 +3170,31 @@ export default class binance extends binanceRest {
         await this.ensureUserDataStreamWsSubscribeListenToken (type, renewParams);
     }
 
+    async requestListenKey (type: string, isPortfolioMargin: boolean, params: Dict): Promise<Dict> {
+        if (type === 'stock') {
+            const stockResponse: Dict = await this.sapiPostEquityListenKey (this.omit (params, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]));
+            return stockResponse;
+        }
+        if (isPortfolioMargin === true) {
+            const portfolioResponse: Dict = await this.papiPostListenKey (params);
+            return portfolioResponse;
+        }
+        if (type === 'linear') {
+            const linearResponse: Dict = await this.fapiPrivatePostListenKey (params);
+            return linearResponse;
+        }
+        if (type === 'inverse') {
+            const inverseResponse: Dict = await this.dapiPrivatePostListenKey (params);
+            return inverseResponse;
+        }
+        if (type === 'option') {
+            const optionResponse: Dict = await this.eapiPrivatePostListenKey (params);
+            return optionResponse;
+        }
+        const streamResponse: Dict = await this.publicPostUserDataStream (params);
+        return streamResponse;
+    }
+
     async authenticate (params: Dict = {}) {
         const time = this.milliseconds ();
         const resolvedAuth = this.resolveAuthType ('authenticate', undefined, params);
@@ -3227,22 +3252,7 @@ export default class binance extends binanceRest {
             // that the trailing suspension point below would panic on
             const future = client.reusableFuture (messageHash);
             try {
-                let response = undefined;
-                if (isStock) {
-                    const requestParams: Dict = this.omit (paramsOmitted, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]) as Dict;
-                    response = await this.sapiPostEquityListenKey (requestParams);
-                } else if (isPortfolioMargin) {
-                    response = await this.papiPostListenKey (paramsOmitted);
-                } else if (type === 'linear') {
-                    response = await this.fapiPrivatePostListenKey (paramsOmitted);
-                } else if (type === 'inverse') {
-                    response = await this.dapiPrivatePostListenKey (paramsOmitted);
-                } else if (type === 'option') {
-                    response = await this.eapiPrivatePostListenKey (paramsOmitted);
-                } else {
-                    response = await this.publicPostUserDataStream (paramsOmitted);
-                }
-                const listenKey = this.safeString (response, 'listenKey');
+                const listenKey = this.safeString (await this.requestListenKey (type, isPortfolioMargin, paramsOmitted), 'listenKey');
                 if (listenKey === undefined) {
                     // reject the flight BEFORE any cache write: a hollow 200
                     // otherwise caches an empty credential AND stamps

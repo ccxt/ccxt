@@ -449,20 +449,24 @@ export default class sxbet extends Exchange {
             queries.push (this.safeString (tags, i, ''));
         }
         const rest = this.omit (params, [ 'eventId', 'slug', 'leagueId', 'sportId', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit' ]);
-        let rawMarkets: Dict[] = [];
+        // With only query/tags we scan up to the fetchMarkets bound and filter client-side.
+        let request: Dict = rest;
         if (eventId !== undefined) {
-            rawMarkets = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': eventId }, rest), undefined);
+            request = this.extend ({ 'sportXeventId': eventId }, rest);
+        } else if (leagueId !== undefined) {
+            request = this.extend ({ 'leagueId': leagueId }, rest);
+        } else if (sportId !== undefined) {
+            request = this.extend ({ 'sportId': sportId }, rest);
+        }
+        const page: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
+        let rawMarkets: Dict[] = [];
+        for (let i = 0; i < page.length; i++) {
+            rawMarkets.push (page[i]);
+        }
+        if (eventId !== undefined) {
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
             rawMarkets = this.filterRawMarketsByFixture (rawMarkets, eventId);
-        } else if (leagueId !== undefined) {
-            rawMarkets = await this.fetchRawMarketsPaged (this.extend ({ 'leagueId': leagueId }, rest), undefined);
-        } else if (sportId !== undefined) {
-            rawMarkets = await this.fetchRawMarketsPaged (this.extend ({ 'sportId': sportId }, rest), undefined);
-        } else {
-            // no server-side scope left, only query/tags — full scan honoring the fetchMarkets
-            // bound, then filter client-side (the venue's /search covers team names only)
-            rawMarkets = await this.fetchRawMarketsPaged (rest, undefined);
         }
         const queriesLength = queries.length;
         if (queriesLength > 0) {
@@ -523,10 +527,15 @@ export default class sxbet extends Exchange {
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
-        let rawMarkets: Dict[] = [];
-        rawMarkets = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': id }, params), undefined);
+        const page: Dict[] = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': id }, params), undefined);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        rawMarkets = this.filterRawMarketsByFixture (rawMarkets, id);
+        const rawMarkets: Dict[] = [];
+        for (let i = 0; i < page.length; i++) {
+            const raw = this.safeDict (page, i, {});
+            if (this.safeString (raw, 'sportXeventId') === id) {
+                rawMarkets.push (raw);
+            }
+        }
         const rawMarketsLength = rawMarkets.length;
         if (rawMarketsLength === 0) {
             throw new BadSymbol (this.id + ' fetchEvent() could not find an active fixture ' + id);
@@ -1128,7 +1137,7 @@ export default class sxbet extends Exchange {
         this.checkRequiredCredentials ();
         const request: Dict = { 'orders': [ { 'orderId': id } ] };
         const response = await this.sxbetPrivateDeleteOrdersV3 (this.extend (request, params));
-        const orders = this.parseSxbetCancelResponse (response);
+        const orders: PredictionOrder[] = this.parseSxbetCancelResponse (response);
         const first = this.safeDict (orders, 0);
         return first as PredictionOrder;
     }
@@ -1193,35 +1202,29 @@ export default class sxbet extends Exchange {
         this.checkRequiredCredentials ();
         const eventId = this.safeString2 (params, 'eventId', 'sportXeventId');
         const rest = this.omit (params, [ 'eventId', 'sportXeventId' ]);
-        const isEventScoped = (eventId !== undefined);
-        let response = undefined;
-        if (isEventScoped) {
-            // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
-            // body-less DELETE params
-            const request: Dict = { 'eventId': eventId };
-            response = await this.sxbetPrivateDeleteOrdersV3Event (this.extend (request, rest));
-        } else {
-            response = await this.sxbetPrivateDeleteOrdersV3All (rest);
-        }
         let result: PredictionOrder[] = [];
-        result = this.arrayConcat (result, this.parseSxbetCancelResponse (response));
-        // both paths paginate their async submission - keep going on the SAME route while more remain
-        let hasMore = this.safeBool (this.safeDict (response, 'data', {}), 'hasMore', false);
-        for (let guard = 0; guard < 50; guard++) {
+        // Both routes paginate their async submissions. Allow the initial request plus 50 more.
+        for (let guard = 0; guard < 51; guard++) {
+            const response: Dict = await this.cancelSxbetOrdersPage (eventId, rest);
+            result = this.arrayConcat (result, this.parseSxbetCancelResponse (response));
+            const hasMore = this.safeBool (this.safeDict (response, 'data', {}), 'hasMore', false);
             if (!hasMore) {
                 break;
             }
-            let nextResponse = undefined;
-            if (isEventScoped) {
-                const nextRequest: Dict = { 'eventId': eventId };
-                nextResponse = await this.sxbetPrivateDeleteOrdersV3Event (this.extend (nextRequest, rest));
-            } else {
-                nextResponse = await this.sxbetPrivateDeleteOrdersV3All (rest);
-            }
-            result = this.arrayConcat (result, this.parseSxbetCancelResponse (nextResponse));
-            hasMore = this.safeBool (this.safeDict (nextResponse, 'data', {}), 'hasMore', false);
         }
         return result;
+    }
+
+    async cancelSxbetOrdersPage (eventId: Str, rest: Dict): Promise<Dict> {
+        if (eventId !== undefined) {
+            // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
+            // body-less DELETE params
+            const request: Dict = { 'eventId': eventId };
+            const scoped: Dict = await this.sxbetPrivateDeleteOrdersV3Event (this.extend (request, rest));
+            return scoped;
+        }
+        const all: Dict = await this.sxbetPrivateDeleteOrdersV3All (rest);
+        return all;
     }
 
     /**
@@ -2311,11 +2314,12 @@ export default class sxbet extends Exchange {
             return;
         }
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
-        let rows = [];
-        if (Array.isArray (data)) {
-            rows = data;
+        const batch = this.safeList (pub, 'data');
+        let rows: Dict[] = [];
+        if (batch !== undefined) {
+            rows = batch;
         } else {
-            rows = [ data ];
+            rows.push (data);
         }
         const parts = channel.split (':');
         const channelType = this.safeString (parts, 0);

@@ -337,19 +337,18 @@ export default class kalshi extends Exchange {
             if (isNo) {
                 baseTicker = outcomeSymbol.slice (0, -3);
             }
-            let response = undefined;
+            let rawMarket: NullableDict = undefined;
             try {
-                response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                const response = await this.kalshiPublicGetMarketsTicker ({ 'ticker': baseTicker });
+                const nested = this.safeDict (response, 'market');
+                rawMarket = (nested !== undefined) ? nested : response;
             } catch (e) {
-                // an unknown ticker returns 'not_found', which handleErrors maps to BadSymbol —
-                // fall through to the search-driven base resolution; let network failures propagate
+                // An unknown ticker is a miss; let network failures propagate.
                 if (!(e instanceof BadSymbol)) {
                     throw e;
                 }
-                response = undefined;
             }
-            if (response !== undefined) {
-                const rawMarket = this.safeDict (response, 'market', response);
+            if (rawMarket !== undefined) {
                 const parsed = this.parseMarket (rawMarket);
                 if (this.markets === undefined) {
                     this.markets = this.createSafeDictionary ();
@@ -2124,7 +2123,8 @@ export default class kalshi extends Exchange {
     override async cancelOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
-            outcomeObj = await this.loadOutcome (outcome);
+            await this.loadOutcome (outcome);
+            outcomeObj = this.outcome (outcome);
         }
         // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
         // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
@@ -2227,14 +2227,17 @@ export default class kalshi extends Exchange {
             this.markets = this.createSafeDictionary ();
         }
         const eventId = this.safeString2 (paramsOmitted, 'eventId', 'slug');
-        let rawEvents: Dict[] = [];
+        const rawEvents: Dict[] = [];
         if (queriesLength > 0) {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            const matches: Dict[] = await this.fetchEventsByQuery (queries, fetchCap, rest);
+            for (let i = 0; i < matches.length; i++) {
+                rawEvents.push (matches[i]);
+            }
         } else if (eventId !== undefined) {
             // kalshi's event id (and slug) is the event_ticker — fetch it directly
             const fullEvent = await this.fetchRawEventByTicker (eventId, rest);
-            rawEvents = [ fullEvent ];
+            rawEvents.push (fullEvent);
         } else {
             // tags / category / series_ticker resolve to a set of series; fetch their events, capped
             const seriesTickers: string[] = await this.resolveEventSeriesTickers (paramsOmitted);
@@ -2242,10 +2245,13 @@ export default class kalshi extends Exchange {
             if (seriesTickersLength === 0) {
                 this.requireEventQuery (paramsOmitted);
             }
-            rawEvents = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+            const seriesEvents: Dict[] = await this.fetchSeriesEvents (seriesTickers, status, fetchCap, rest);
+            for (let i = 0; i < seriesEvents.length; i++) {
+                rawEvents.push (seriesEvents[i]);
+            }
         }
         const rawEventsLength = rawEvents.length;
-        const result: any[] = [];
+        const result: Dict[] = [];
         for (let di = 0; di < rawEventsLength; di++) {
             const parsedEvent = this.parseEvent (this.extend ({}, rawEvents[di]));
             result.push (parsedEvent);

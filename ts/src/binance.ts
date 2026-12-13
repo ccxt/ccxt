@@ -3344,12 +3344,11 @@ export default class binance extends Exchange {
         //                "contractAddressUrl": "https://etherscan.io/address/",
         //                "contractAddress": "0x64bc2ca1be492be7185faa2c8835d9b824c8a194"
         //
-        const entry = rawCurrency;
-        const id = this.safeString (entry, 'coin');
-        const name = this.safeString (entry, 'name');
+        const id = this.safeString (rawCurrency, 'coin');
+        const name = this.safeString (rawCurrency, 'name');
         const code = this.safeCurrencyCode (id);
-        const isFiat = this.safeBool (entry, 'isLegalMoney');
-        const networkList: Dict[] = this.safeList (entry, 'networkList', []);
+        const isFiat = this.safeBool (rawCurrency, 'isLegalMoney');
+        const networkList: Dict[] = this.safeList (rawCurrency, 'networkList', []);
         const fees: Dict = {};
         let fee: Num = undefined;
         const networks: Dict = {};
@@ -3410,14 +3409,14 @@ export default class binance extends Exchange {
         } else {
             type = 'crypto';
         }
-        const trading = this.safeBool (entry, 'trading');
+        const trading = this.safeBool (rawCurrency, 'trading');
         return this.safeCurrencyStructure ({
             'id': id,
             'name': name,
             'code': code,
             'type': type,
             'precision': undefined,
-            'info': entry,
+            'info': rawCurrency,
             'active': trading,
             'deposit': undefined,
             'withdraw': undefined,
@@ -4215,7 +4214,7 @@ export default class binance extends Exchange {
             type = 'inverse';
             response = await this.dapiPrivateGetAccount (this.extend (request, query));
         } else if (marginMode === 'isolated') {
-            const paramSymbols = this.safeStringList (paramsSubType, [ 'symbols' ]);
+            const paramSymbols: Strings = this.safeStringList (paramsSubType, [ 'symbols' ]);
             query = this.omit (query, 'symbols');
             if (paramSymbols !== undefined) {
                 let symbols: string = '';
@@ -10001,7 +10000,7 @@ export default class binance extends Exchange {
         //
         const id = this.safeString2 (transaction, 'id', 'orderNo');
         const address = this.safeString (transaction, 'address');
-        let tag = this.safeString (transaction, 'addressTag'); // set but unused
+        let tag: Str = this.safeString (transaction, 'addressTag'); // set but unused
         if (tag !== undefined) {
             if (tag.length < 1) {
                 tag = undefined;
@@ -10011,8 +10010,7 @@ export default class binance extends Exchange {
         if ((txid !== undefined) && (txid.indexOf ('Internal transfer ') >= 0)) {
             txid = txid.slice (18);
         }
-        const currencyId = this.safeString2 (transaction, 'coin', 'fiatCurrency');
-        let code = this.safeCurrencyCode (currencyId, currency);
+        let code = this.safeCurrencyCode (this.safeString2 (transaction, 'coin', 'fiatCurrency'), currency);
         let timestamp: Int = undefined;
         timestamp = this.safeInteger2 (transaction, 'insertTime', 'createTime');
         if (timestamp === undefined) {
@@ -10025,8 +10023,7 @@ export default class binance extends Exchange {
             if (txType !== undefined) {
                 type = (txType === '0') ? 'deposit' : 'withdrawal';
             }
-            const legalMoneyCurrenciesById = this.safeDict (this.options, 'legalMoneyCurrenciesById');
-            code = this.safeString (legalMoneyCurrenciesById, code, code);
+            code = this.safeString (this.safeDict (this.options, 'legalMoneyCurrenciesById'), code, code);
         }
         const status = this.parseTransactionStatusByType (this.safeString (transaction, 'status'), type);
         const amount = this.safeNumber (transaction, 'amount');
@@ -10040,8 +10037,7 @@ export default class binance extends Exchange {
         if (internalInteger !== undefined) {
             internal = (internalInteger !== 0) ? true : false;
         }
-        const networkId = this.safeString (transaction, 'network');
-        const network = this.networkIdToCode (networkId, code);
+        const network = this.networkIdToCode (this.safeString (transaction, 'network'), code);
         return {
             'info': transaction,
             'id': id,
@@ -13432,7 +13428,8 @@ export default class binance extends Exchange {
             }
         } else if ((apiName === 'private') || (apiName === 'eapiPrivate') || (apiName === 'sapi' && path !== 'system/status') || (apiName === 'sapiV2') || (apiName === 'sapiV3') || (apiName === 'sapiV4') || (apiName === 'dapiPrivate') || (apiName === 'dapiPrivateV2') || (apiName === 'fapiPrivate') || (apiName === 'fapiPrivateV2') || (apiName === 'fapiPrivateV3') || (apiName === 'papiV2' || apiName === 'papi' && path !== 'ping')) {
             this.checkRequiredCredentials ();
-            if ((url.indexOf ('testnet.binancefuture.com') > -1) && this.isSandboxModeEnabled && (!this.safeBool (this.options, 'disableFuturesSandboxWarning', false))) {
+            const isFuturesTestnet = url.indexOf ('testnet.binancefuture.com') > -1;
+            if (isFuturesTestnet && this.isSandboxModeEnabled && (!this.safeBool (this.options, 'disableFuturesSandboxWarning', false))) {
                 throw new NotSupported (this.id + ' testnet/sandbox mode is not supported for futures anymore, please check the deprecation announcement https://t.me/ccxt_announcements/92 and consider using the demo trading instead.');
             }
             let query: string = '';
@@ -13442,8 +13439,7 @@ export default class binance extends Exchange {
             }, this.handleClientOrderId (params, apiName, path, method));
             // handle batchOrders
             if ((path === 'batchOrders') && ((method === 'POST') || (method === 'PUT'))) {
-                const batchOrders: Dict[] = this.safeList (extendedParams, 'batchOrders', []);
-                const queryBatch = (this.json (batchOrders));
+                const queryBatch = (this.json (this.safeList (extendedParams, 'batchOrders', [])));
                 extendedParams['batchOrders'] = queryBatch;
             }
             const recvWindow = this.safeInteger (extendedParams, 'recvWindow');
@@ -13469,10 +13465,10 @@ export default class binance extends Exchange {
                     if (orderidlistLength > 0) {
                         const orderIdStrings: string[] = [];
                         for (let i = 0; i < orderidlistLength; i++) {
-                            const orderIdString: string = this.safeString (orderidlist, i, '');
-                            orderIdStrings.push (orderIdString);
+                            orderIdStrings.push (this.safeString (orderidlist, i, ''));
                         }
-                        query = query + '&' + 'orderidlist=%5B' + orderIdStrings.join ('%2C') + '%5D';
+                        const encodedOrderIds = orderIdStrings.join ('%2C');
+                        query = query + '&' + 'orderidlist=%5B' + encodedOrderIds + '%5D';
                     }
                     if (origclientorderidlistLength > 0) {
                         // wrap clientOrderids around ""
@@ -13480,7 +13476,8 @@ export default class binance extends Exchange {
                         for (let i = 0; i < origclientorderidlistLength; i++) {
                             newClientOrderIds.push ('%22' + this.safeString (origclientorderidlist, i, '') + '%22');
                         }
-                        query = query + '&' + 'origclientorderidlist=%5B' + newClientOrderIds.join ('%2C') + '%5D';
+                        const encodedClientOrderIds = newClientOrderIds.join ('%2C');
+                        query = query + '&' + 'origclientorderidlist=%5B' + encodedClientOrderIds + '%5D';
                     }
                 } else {
                     query = this.rawencode (extendedParams);
@@ -14540,7 +14537,7 @@ export default class binance extends Exchange {
         if (this.safeBool (market, 'option', false)) {
             const optionResponse = await this.eapiPublicGetOpenInterest (this.extend (request, params));
             const symbolValue: string = this.safeString (market, 'symbol', '');
-            const result = this.parseOpenInterestsHistory (optionResponse, market);
+            const result: OpenInterest[] = this.parseOpenInterestsHistory (optionResponse, market);
             for (let i = 0; i < result.length; i++) {
                 const item = this.safeDict (result, i);
                 if (this.safeString (item, 'symbol') === symbolValue) {
@@ -14989,7 +14986,7 @@ export default class binance extends Exchange {
 
     override async fetchTradingLimits (symbols: Strings = undefined, params: Dict = {}): Promise<Dict> {
         // this method should not be called directly, use loadTradingLimits () instead
-        const markets = await this.fetchMarkets ();
+        const markets: Market[] = await this.fetchMarkets ();
         const tradingLimits: Dict = {};
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeValue (markets, i);
