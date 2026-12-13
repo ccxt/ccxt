@@ -1832,7 +1832,7 @@ export class CSharpPrinter implements IRPrinter {
             if (specialize && returns.length !== 1) return;
             for (const stmt of returns) {
                 const source = stmt.value && this.returnedListSource(stmt.value);
-                if (source?.kind === 'methodCall' && source.receiver.kind === 'thisRef' && !specialize) {
+                if (source?.kind === 'methodCall' && source.receiver.kind === 'thisRef' && !specialize && rows === DICT_ROWS) {
                     requested.add(source.method);
                     continue;
                 }
@@ -1883,7 +1883,10 @@ export class CSharpPrinter implements IRPrinter {
         };
         for (const m of cls.methods) {
             const type = unwrapTaskType(this.classMethodSignatures.get(m.name)!.returnCs);
-            if (type === DICT_ROWS) plan(m, type, false);
+            // An existing concrete return already supplies the row contract.
+            // Reuse the insertion proof for these accumulators too; no signature
+            // change is needed, and sortBy/filterBy* infer T from the input list.
+            if (type === DICT_ROWS || isStructListCsType(type)) plan(m, type, false);
         }
         for (const m of cls.methods) {
             const sig = this.classMethodSignatures.get(m.name)!;
