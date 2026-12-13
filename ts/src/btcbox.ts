@@ -867,15 +867,22 @@ export default class btcbox extends Exchange {
     }
 
     override async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}) {
-        let response = await this.fetch2 (path, api, method, params, config);
-        if (typeof response === 'string') {
-            // sometimes the exchange returns whitespace prepended to json
-            const strippedResponse = this.strip (response);
-            if (!this.isJsonEncodedObject (strippedResponse)) {
-                throw new ExchangeError (this.id + ' ' + strippedResponse);
-            }
-            response = JSON.parse (strippedResponse);
+        const response = await this.fetch2 (path, api, method, params, config);
+        const text = this.getResponseText (response);
+        if (text === undefined) {
+            return response;
         }
-        return response;
+        if (!this.isJsonEncodedObject (text)) {
+            throw new ExchangeError (this.id + ' ' + text);
+        }
+        return JSON.parse (text);
+    }
+
+    getResponseText (response: Dict | List | string): Str {
+        // sometimes the exchange returns whitespace prepended to json
+        if (typeof response === 'string') {
+            return this.strip (response);
+        }
+        return undefined;
     }
 }

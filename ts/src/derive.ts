@@ -1631,10 +1631,9 @@ export default class derive extends Exchange {
             'start_timestamp': start,
             'end_timestamp': end,
         };
-        let response = undefined;
         if (priceType === 'index') {
             request['currency'] = market['baseId'];
-            response = await this.publicPostGetIndexChartData (this.extend (request, paramsOmitted));
+            const indexResponse: Dict = await this.publicPostGetIndexChartData (this.extend (request, paramsOmitted));
             //
             //     {
             //         "id": "310e67cd-b53c-4bb7-9ec5-886515e8fa4f",
@@ -1651,9 +1650,11 @@ export default class derive extends Exchange {
             //         ]
             //     }
             //
+            const indexCandles: Dict[] = this.safeList (indexResponse, 'result', []);
+            return this.parseOHLCVs (indexCandles, market, timeframe, since, limit);
         } else {
             request['instrument_name'] = market['id'];
-            response = await this.publicPostGetTradingviewChartData (this.extend (request, paramsOmitted));
+            const response: Dict = await this.publicPostGetTradingviewChartData (this.extend (request, paramsOmitted));
             //
             //     {
             //         "id": "da5c0d45-4ab1-4c78-9def-20d40deae699",
@@ -1671,9 +1672,9 @@ export default class derive extends Exchange {
             //         ]
             //     }
             //
+            const result = this.safeList (response, 'result', []);
+            return this.parseOHLCVs (result, market, timeframe, since, limit);
         }
-        const result = this.safeList (response, 'result', []);
-        return this.parseOHLCVs (result, market, timeframe, since, limit);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -2100,12 +2101,7 @@ export default class derive extends Exchange {
         }
         request['signature'] = signature;
         const paramsOmitted = this.omit (paramsDeriveWalletAddress, [ 'reduceOnly', 'reduce_only', 'timeInForce', 'time_in_force', 'postOnly', 'test', 'clientOrderId', 'stopPrice', 'triggerPrice', 'trigger_price', 'stopLossPrice', 'takeProfitPrice', 'trigger_price_type' ]);
-        let response: Dict;
-        if (test) {
-            response = await this.privatePostOrderDebug (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostOrder (this.extend (request, paramsOmitted));
-        }
+        const response: Dict = await this.submitOrder (test === true, this.extend (request, paramsOmitted));
         //
         //     {
         //         "id": "dd0fe5ec-043c-41ab-95e1-fc2421c6fc10",
@@ -2159,6 +2155,13 @@ export default class derive extends Exchange {
         const order = this.parseOrder (rawOrder, market);
         order['type'] = type;
         return order;
+    }
+
+    async submitOrder (test: boolean, request: Dict): Promise<Dict> {
+        if (test === true) {
+            return await this.privatePostOrderDebug (request);
+        }
+        return await this.privatePostOrder (request);
     }
 
     /**
@@ -2368,19 +2371,7 @@ export default class derive extends Exchange {
         const clientOrderIdUnified = this.safeString (paramsOmitted, 'clientOrderId');
         const clientOrderIdExchangeSpecific = this.safeString (paramsOmitted, 'label', clientOrderIdUnified);
         const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
-        let response: Dict;
-        if (isByClientOrder) {
-            request['label'] = clientOrderIdExchangeSpecific;
-            const paramsLabel: Dict = this.omit (paramsOmitted, [ 'clientOrderId', 'label' ]);
-            response = await this.privatePostCancelByLabel (this.extend (request, paramsLabel));
-        } else {
-            request['order_id'] = id;
-            if (isTrigger) {
-                response = await this.privatePostCancelTriggerOrder (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.privatePostCancel (this.extend (request, paramsOmitted));
-            }
-        }
+        const response = await this.requestOrderCancellation (id, clientOrderIdExchangeSpecific, isTrigger === true, request, paramsOmitted);
         //
         //     {
         //         "id": "1765272a-2d4d-4761-8e05-64061d64dc9c",
@@ -2431,6 +2422,19 @@ export default class derive extends Exchange {
         return this.extend (this.parseOrder (order, market), extendParams) as Order;
     }
 
+    async requestOrderCancellation (id: string, label: Str, trigger: boolean, request: Dict, params: Dict = {}): Promise<Dict> {
+        if (label !== undefined) {
+            request['label'] = label;
+            const paramsLabel: Dict = this.omit (params, [ 'clientOrderId', 'label' ]);
+            return await this.privatePostCancelByLabel (this.extend (request, paramsLabel));
+        }
+        request['order_id'] = id;
+        if (trigger === true) {
+            return await this.privatePostCancelTriggerOrder (this.extend (request, params));
+        }
+        return await this.privatePostCancel (this.extend (request, params));
+    }
+
     /**
      * @method
      * @name derive#cancelAllOrders
@@ -2454,13 +2458,12 @@ export default class derive extends Exchange {
         const request: Dict = {
             'subaccount_id': subaccountId,
         };
-        let response: Dict;
         if (market !== undefined) {
             request['instrument_name'] = market['id'];
-            response = await this.privatePostCancelByInstrument (this.extend (request, paramsDeriveSubaccountId));
-        } else {
-            response = await this.privatePostCancelAll (this.extend (request, paramsDeriveSubaccountId));
+            const canceled: Dict = await this.privatePostCancelByInstrument (this.extend (request, paramsDeriveSubaccountId));
+            return [ this.safeOrder ({ 'info': canceled }) ];
         }
+        const response: Dict = await this.privatePostCancelAll (this.extend (request, paramsDeriveSubaccountId));
         //
         //     {
         //         "id": "dda90de6-30d5-4bb1-8c3b-cdaa23e9e718",
@@ -2638,12 +2641,18 @@ export default class derive extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let response: Dict;
-        if (isTrigger) {
-            response = await this.privatePostGetTriggerOrders (this.extend (request, paramsDeriveSubaccountId));
-        } else {
-            response = await this.privatePostGetOpenOrders (this.extend (request, paramsDeriveSubaccountId));
+        const orders = await this.requestOpenOrders (isTrigger === true, this.extend (request, paramsDeriveSubaccountId));
+        const parsedOrders = this.parseOrders (orders, market);
+        return this.filterBySymbolSinceLimit (parsedOrders, symbol, since, limit) as Order[];
+    }
+
+    async requestOpenOrders (trigger: boolean, request: Dict): Promise<Dict[]> {
+        if (trigger === true) {
+            const triggerResponse: Dict = await this.privatePostGetTriggerOrders (request);
+            const triggerResult = this.safeDict (triggerResponse, 'result');
+            return this.safeList (triggerResult, 'orders', []);
         }
+        const response: Dict = await this.privatePostGetOpenOrders (request);
         //
         //     {
         //         "id": "aca80354-f6fe-4862-bbbd-7982f774914e",
@@ -2692,9 +2701,7 @@ export default class derive extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'result');
-        const orders: Dict[] = this.safeList (data, 'orders', []);
-        const parsedOrders = this.parseOrders (orders, market);
-        return this.filterBySymbolSinceLimit (parsedOrders, symbol, since, limit) as Order[];
+        return this.safeList (data, 'orders', []);
     }
 
     /**

@@ -821,7 +821,6 @@ export default class upbit extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        let tickers: List = [];
         if (symbolsNormalized === undefined) {
             // ticker/all returns every market of the requested quote currencies with a single request
             const quoteIds: List = [];
@@ -844,17 +843,16 @@ export default class upbit extends Exchange {
             const request: Dict = {
                 'quote_currencies': quoteCurrencies,
             };
-            tickers = await this.publicGetTickerAll (this.extend (request, params));
-        } else {
-            const ids = this.marketIds (symbolsNormalized);
-            const promises: List = [];
-            const queries = this.idsQueryStrings (ids); // the url is limited to about 8000 characters once the commas are percent-encoded
-            for (let i = 0; i < queries.length; i++) {
-                promises.push (this.publicGetTicker (this.extend ({ 'markets': this.safeString (queries, i, '') }, params)));
-            }
-            const responses = await Promise.all (promises);
-            tickers = this.arraysConcat (responses);
+            return this.parseTickers (await this.publicGetTickerAll (this.extend (request, params)), symbolsNormalized);
         }
+        const ids = this.marketIds (symbolsNormalized);
+        const promises: List = [];
+        const queries = this.idsQueryStrings (ids); // the url is limited to about 8000 characters once the commas are percent-encoded
+        for (let i = 0; i < queries.length; i++) {
+            promises.push (this.publicGetTicker (this.extend ({ 'markets': this.safeString (queries, i, '') }, params)));
+        }
+        const responses: List = await Promise.all (promises);
+        const tickers: Dict[] = this.arraysConcat (this.toArray (responses));
         //
         //     [ {                market: "BTC-ETH",
         //                    "trade_date": "20181122",
@@ -1192,18 +1190,11 @@ export default class upbit extends Exchange {
             'timeframe': timeframeValue,
             'count': limitResolved,
         };
-        let response: Dict | List;
         if (since !== undefined) {
             // convert `since` to `to` value
             request['to'] = this.iso8601 (this.sum (since, timeframePeriod * limitResolved * 1000));
         }
-        if (timeframeValue === 'minutes') {
-            const numMinutes = Math.round (timeframePeriod / 60);
-            request['unit'] = numMinutes;
-            response = await this.publicGetCandlesTimeframeUnit (this.extend (request, params));
-        } else {
-            response = await this.publicGetCandlesTimeframe (this.extend (request, params));
-        }
+        const response: Dict[] = await this.requestCandlesByTimeframe (timeframeValue, timeframePeriod, request, params);
         //
         //     [
         //         {
@@ -1236,6 +1227,15 @@ export default class upbit extends Exchange {
         //
         const ohlcvs = this.toArray (response);
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
+    }
+
+    async requestCandlesByTimeframe (timeframeValue: string, timeframePeriod: int, request: Dict, params: Dict): Promise<Dict[]> {
+        if (timeframeValue === 'minutes') {
+            const numMinutes = Math.round (timeframePeriod / 60);
+            request['unit'] = numMinutes;
+            return await this.publicGetCandlesTimeframeUnit (this.extend (request, params));
+        }
+        return await this.publicGetCandlesTimeframe (this.extend (request, params));
     }
 
     calcOrderPrice (symbol: string, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Str {
@@ -1365,12 +1365,10 @@ export default class upbit extends Exchange {
         if (this.safeString (request, 'ord_type') === 'best' && timeInForce === undefined) {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a timeInForce parameter for best type orders');
         }
-        let response: Dict;
         const paramsRequest = this.omit (paramsOrdType, [ 'timeInForce', 'time_in_force', 'postOnly', 'clientOrderId', 'cost', 'selfTradePrevention', 'smp_type', 'test' ]);
         if (test) {
-            response = await this.privatePostOrdersTest (this.extend (request, paramsRequest));
-        } else {
-            response = await this.privatePostOrders (this.extend (request, paramsRequest));
+            const order: Dict = await this.privatePostOrdersTest (this.extend (request, paramsRequest));
+            return this.parseOrder (order);
         }
         //
         //     {
@@ -1392,6 +1390,7 @@ export default class upbit extends Exchange {
         //         "trades_count": 0
         //     }
         //
+        const response: Dict = await this.privatePostOrders (this.extend (request, paramsRequest));
         return this.parseOrder (response);
     }
 
@@ -2393,7 +2392,6 @@ export default class upbit extends Exchange {
         const request: Dict = {
             'amount': amount,
         };
-        let response: Dict;
         if (code !== 'KRW') {
             this.checkAddress (address, code, tagResolved);
             // 2023-05-23 Change to required parameters for digital assets
@@ -2408,9 +2406,8 @@ export default class upbit extends Exchange {
             if (tagResolved !== undefined) {
                 request['secondary_address'] = tagResolved;
             }
-            response = await this.privatePostWithdrawsCoin (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostWithdrawsKrw (this.extend (request, paramsTag));
+            const withdrawal: Dict = await this.privatePostWithdrawsCoin (this.extend (request, paramsOmitted));
+            return this.parseTransaction (withdrawal);
         }
         //
         //     {
@@ -2426,6 +2423,7 @@ export default class upbit extends Exchange {
         //         "krw_amount": "80420.0"
         //     }
         //
+        const response: Dict = await this.privatePostWithdrawsKrw (this.extend (request, paramsTag));
         return this.parseTransaction (response);
     }
 

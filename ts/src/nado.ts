@@ -473,12 +473,7 @@ export default class nado extends Exchange {
         const request = await this.createOrderRequest (symbol, type, side, amount, price, params);
         const placeOrder = this.safeDict (request, 'place_order', {});
         const isTriggerOrder = ('trigger' in placeOrder);
-        let response: NullableDict = undefined;
-        if (isTriggerOrder) {
-            response = await this.triggerPrivatePostExecute (request);
-        } else {
-            response = await this.gatewayPrivatePostExecute (request);
-        }
+        const response: Dict = await this.executeOrderRequest (request, isTriggerOrder);
         //
         //     {
         //         "status": "success",
@@ -491,6 +486,13 @@ export default class nado extends Exchange {
         //     }
         //
         return this.parseOrder (this.extend ({ 'place_order': placeOrder }, response), market);
+    }
+
+    async executeOrderRequest (request: Dict, trigger: boolean): Promise<Dict> {
+        if (trigger === true) {
+            return await this.triggerPrivatePostExecute (request);
+        }
+        return await this.gatewayPrivatePostExecute (request);
     }
 
     /**
@@ -795,44 +797,8 @@ export default class nado extends Exchange {
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
         const request = await this.cancelAllOrdersRequest (symbol, paramsOmitted);
-        let response: NullableDict = undefined;
-        if (trigger === true) {
-            response = await this.triggerPrivatePostExecute (request);
-            //
-            // {
-            //     "status": "success",
-            //     "signature": {signature},
-            //     "request_type": "execute_cancel_product_orders"
-            // }
-            //
-        } else {
-            response = await this.gatewayPrivatePostExecute (request);
-            //
-            //     {
-            //         "status": "success",
-            //         "signature": "0x...",
-            //         "data": {
-            //             "cancelled_orders": [
-            //                 {
-            //                     "product_id": 2,
-            //                     "sender": "0x...",
-            //                     "price_x18": "20000000000000000000000",
-            //                     "amount": "-100000000000000000",
-            //                     "expiration": "1686332748",
-            //                     "order_type": "post_only",
-            //                     "nonce": "1768248100142339392",
-            //                     "unfilled_amount": "-100000000000000000",
-            //                     "digest": "0x...",
-            //                     "appendix": "1537",
-            //                     "placed_at": 1686332708
-            //                 }
-            //             ]
-            //         },
-            //         "request_type": "execute_cancel_product_orders",
-            //         "id": 100
-            //     }
-            //
-        }
+        const response: Dict = await this.executeOrderRequest (request, trigger === true);
+        // Same response as cancelOrders, with request_type "execute_cancel_product_orders".
         const data = this.safeDict (response, 'data', {});
         const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
         const result: Order[] = [];
@@ -912,44 +878,38 @@ export default class nado extends Exchange {
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
         const request = await this.cancelOrdersRequest (ids, symbol, paramsOmitted);
-        let response: NullableDict = undefined;
-        if (trigger === true) {
-            response = await this.triggerPrivatePostExecute (request);
-            //
-            // {
-            //     "status": "success",
-            //     "signature": {signature},
-            //     "request_type": "execute_cancel_orders"
-            // }
-            //
-        } else {
-            response = await this.gatewayPrivatePostExecute (request);
-            //
-            //     {
-            //         "status": "success",
-            //         "signature": "0x...",
-            //         "data": {
-            //             "cancelled_orders": [
-            //                 {
-            //                     "product_id": 2,
-            //                     "sender": "0x...",
-            //                     "price_x18": "20000000000000000000000",
-            //                     "amount": "-100000000000000000",
-            //                     "expiration": "1686332748",
-            //                     "order_type": "post_only",
-            //                     "nonce": "1768248100142339392",
-            //                     "unfilled_amount": "-100000000000000000",
-            //                     "digest": "0x...",
-            //                     "appendix": "1537",
-            //                     "placed_at": 1686332708
-            //                 }
-            //             ]
-            //         },
-            //         "request_type": "execute_cancel_orders",
-            //         "id": 100
-            //     }
-            //
-        }
+        const response: Dict = await this.executeOrderRequest (request, trigger === true);
+        // trigger
+        // {
+        //     "status": "success",
+        //     "signature": {signature},
+        //     "request_type": "execute_cancel_orders"
+        // }
+        //
+        //     {
+        //         "status": "success",
+        //         "signature": "0x...",
+        //         "data": {
+        //             "cancelled_orders": [
+        //                 {
+        //                     "product_id": 2,
+        //                     "sender": "0x...",
+        //                     "price_x18": "20000000000000000000000",
+        //                     "amount": "-100000000000000000",
+        //                     "expiration": "1686332748",
+        //                     "order_type": "post_only",
+        //                     "nonce": "1768248100142339392",
+        //                     "unfilled_amount": "-100000000000000000",
+        //                     "digest": "0x...",
+        //                     "appendix": "1537",
+        //                     "placed_at": 1686332708
+        //                 }
+        //             ]
+        //         },
+        //         "request_type": "execute_cancel_orders",
+        //         "id": 100
+        //     }
+        //
         const data = this.safeDict (response, 'data', {});
         const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
         const result: Order[] = [];

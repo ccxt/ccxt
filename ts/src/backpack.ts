@@ -696,10 +696,7 @@ export default class backpack extends Exchange {
             marketQuery['marketType'] = marketTypes;
         }
         const response: List = await this.publicGetApiV1Markets (marketQuery);
-        let securities: Dict[] = [];
-        if (includeRfq) {
-            securities = await this.fetchSecurities ();
-        }
+        const securities: Dict[] = this.toArray (await this.requestMarketSecurities (includeRfq));
         const securityById = this.indexBy (securities, 'asset');
         const markets: Market[] = [];
         const marketIds: Dict = {};
@@ -1020,6 +1017,13 @@ export default class backpack extends Exchange {
             return [ true, query ];
         }
         return [ false, query ];
+    }
+
+    async requestMarketSecurities (includeRfq: boolean): Promise<Dict[]> {
+        if (includeRfq === true) {
+            return await this.fetchSecurities ();
+        }
+        return [];
     }
 
     /**
@@ -1462,11 +1466,10 @@ export default class backpack extends Exchange {
         const response = await this.publicGetApiV1Tickers (request);
         const tickers = this.parseTickers (response);
         const responseById = this.indexBy (response as List, 'symbol');
-        let externalResponse: List = [];
         let externalResponseById: Dict = {};
         if (needsExternalRfqTickers || (source === 'External')) {
             const externalParams = this.extend (query, { 'stock': true, 'source': 'External' });
-            externalResponse = await this.publicGetApiV1Tickers (this.stockDataRequest ('fetchTickers', externalParams));
+            const externalResponse: List = await this.publicGetApiV1Tickers (this.stockDataRequest ('fetchTickers', externalParams));
             externalResponseById = this.indexBy (externalResponse, 'symbol');
         }
         const result: Tickers = {};
@@ -1905,15 +1908,13 @@ export default class backpack extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 1000); // api maximum 1000
         }
-        let response = undefined;
         const offset = this.safeInteger (query, 'offset');
         if (offset !== undefined) {
-            response = await this.publicGetApiV1TradesHistory (this.extend (request, query));
-        } else {
-            response = await this.publicGetApiV1Trades (this.extend (request, query));
+            const history: List = await this.publicGetApiV1TradesHistory (this.extend (request, query));
+            return this.parseTrades (history, market, since, limit);
         }
-        const responseList = this.toArray (response);
-        return this.parseTrades (responseList, market, since, limit);
+        const trades: List = await this.publicGetApiV1Trades (this.extend (request, query));
+        return this.parseTrades (trades, market, since, limit);
     }
 
     /**
@@ -2830,14 +2831,19 @@ export default class backpack extends Exchange {
             throw new BadSymbol (this.id + ' fetchOpenOrders() rfq requires an RFQ market symbol');
         }
         const accountParams = this.omit (query, 'rfq');
-        let response: List = [];
+        const response: List = [];
         if (!rfq) {
             const venueParams = this.omit (accountParams, [ 'rfqId', 'deferredSettlement' ]);
-            response = await this.privateGetApiV1Orders (this.extend (request, venueParams));
+            const venueOrders: List = await this.privateGetApiV1Orders (this.extend (request, venueParams));
+            for (let i = 0; i < venueOrders.length; i++) {
+                response.push (venueOrders[i]);
+            }
         }
         if (rfq || (stock && (market === undefined))) {
-            const rfqResponse = await this.privateGetApiV1Rfqs (this.extend (request, this.omit (accountParams, 'marketType')));
-            response = this.arrayConcat (response, rfqResponse);
+            const rfqOrders: List = await this.privateGetApiV1Rfqs (this.extend (request, this.omit (accountParams, 'marketType')));
+            for (let j = 0; j < rfqOrders.length; j++) {
+                response.push (rfqOrders[j]);
+            }
         }
         let orders = this.parseOrders (response, market, since);
         if (stock) {
@@ -2912,12 +2918,7 @@ export default class backpack extends Exchange {
         } else {
             request['orderId'] = id;
         }
-        let response: List = [];
-        if (rfq) {
-            response = await this.privateGetWapiV1HistoryRfq (this.extend (query, request));
-        } else {
-            response = await this.privateGetWapiV1HistoryOrders (this.extend (query, request));
-        }
+        const response: List = await this.requestOrderHistory (rfq, this.extend (query, request));
         for (let i = 0; i < response.length; i++) {
             const order = this.parseOrder (this.safeDict (response, i, {}), market);
             if (this.safeString (order, 'id') === id) {
@@ -2926,6 +2927,15 @@ export default class backpack extends Exchange {
         }
         const openOrderParams: Dict = this.extend (query, { 'stock': stockSelected });
         return await this.fetchOpenOrder (id as string, symbol, openOrderParams);
+    }
+
+    async requestOrderHistory (rfq: boolean, request: Dict): Promise<List> {
+        if (rfq) {
+            const rfqOrders: List = await this.privateGetWapiV1HistoryRfq (request);
+            return rfqOrders;
+        }
+        const venueOrders: List = await this.privateGetWapiV1HistoryOrders (request);
+        return venueOrders;
     }
 
     /**
@@ -3036,14 +3046,19 @@ export default class backpack extends Exchange {
             throw new BadSymbol (this.id + ' fetchOrders() rfq requires an RFQ market symbol');
         }
         const accountParams = this.omit (query, 'rfq');
-        let response: List = [];
+        const response: List = [];
         if (!rfq) {
             const venueParams = this.omit (accountParams, [ 'rfqId', 'status', 'side', 'deferredSettlement' ]);
-            response = await this.privateGetWapiV1HistoryOrders (this.extend (request, venueParams));
+            const venueOrders: List = await this.privateGetWapiV1HistoryOrders (this.extend (request, venueParams));
+            for (let i = 0; i < venueOrders.length; i++) {
+                response.push (venueOrders[i]);
+            }
         }
         if (rfq || (stock && (market === undefined))) {
-            const rfqResponse = await this.privateGetWapiV1HistoryRfq (this.extend (request, this.omit (accountParams, 'marketType')));
-            response = this.arrayConcat (response, rfqResponse);
+            const rfqOrders: List = await this.privateGetWapiV1HistoryRfq (this.extend (request, this.omit (accountParams, 'marketType')));
+            for (let j = 0; j < rfqOrders.length; j++) {
+                response.push (rfqOrders[j]);
+            }
         }
         let orders = this.parseOrders (response, market, since);
         if (stock) {

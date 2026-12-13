@@ -5,7 +5,7 @@ import Exchange from './abstract/gate.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { ExchangeError, BadRequest, ArgumentsRequired, AuthenticationError, PermissionDenied, AccountSuspended, InsufficientFunds, RateLimitExceeded, ExchangeNotAvailable, BadSymbol, InvalidOrder, OrderNotFound, NotSupported, AccountNotEnabled, OrderImmediatelyFillable, NullResponse } from './base/errors.js';
-import type { Int, OrderSide, OrderType, OHLCV, Trade, FundingRateHistory, OpenInterest, Order, Balances, OrderRequest, FundingHistory, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, MarketInterface, TransferEntry, Leverage, Leverages, Num, NullableDict, List, OptionChain, Option, MarginModification, TradingFeeInterface, Currencies, TradingFees, Position, Dict, LeverageTier, LeverageTiers, int, CancellationRequest, LedgerEntry, FundingRate, FundingRates, DepositAddress, Bool, BorrowInterest, IndexType, CurrencyInterface, DepositWithdrawFees, MarginLoan, Endpoint, DepositAddresses, Liquidation, MarketType } from './base/types.js';
+import type { Int, OrderSide, OrderType, OHLCV, Trade, FundingRateHistory, OpenInterest, Order, Balances, OrderRequest, FundingHistory, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, MarketInterface, TransferEntry, Leverage, Leverages, Num, NullableDict, List, NullableList, OptionChain, Option, MarginModification, TradingFeeInterface, Currencies, TradingFees, Position, Dict, LeverageTier, LeverageTiers, int, CancellationRequest, LedgerEntry, FundingRate, FundingRates, DepositAddress, Bool, BorrowInterest, IndexType, CurrencyInterface, DepositWithdrawFees, MarginLoan, Endpoint, DepositAddresses, Liquidation, MarketType } from './base/types.js';
 
 /**
  * @class gate
@@ -2817,14 +2817,6 @@ export default class gate extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response: List;
-        if (type === 'swap') {
-            response = await this.privateFuturesGetSettleAccountBook (this.extend (request, requestParams));
-        } else if (type === 'future') {
-            response = await this.privateDeliveryGetSettleAccountBook (this.extend (request, requestParams));
-        } else {
-            throw new NotSupported (this.id + ' fetchFundingHistory() only support swap & future market type');
-        }
         //
         //    [
         //        {
@@ -2837,7 +2829,14 @@ export default class gate extends Exchange {
         //        ...
         //    ]
         //
-        return this.parseFundingHistories (response, symbolResolved, since, limit);
+        if (type === 'swap') {
+            const swapHistory: List = await this.privateFuturesGetSettleAccountBook (this.extend (request, requestParams));
+            return this.parseFundingHistories (swapHistory, symbolResolved, since, limit);
+        } else if (type === 'future') {
+            const futureHistory: List = await this.privateDeliveryGetSettleAccountBook (this.extend (request, requestParams));
+            return this.parseFundingHistories (futureHistory, symbolResolved, since, limit);
+        }
+        throw new NotSupported (this.id + ' fetchFundingHistory() only support swap & future market type');
     }
 
     parseFundingHistories (response: List, symbol: Str, since: Int, limit: Int): FundingHistory[] {
@@ -2909,18 +2908,7 @@ export default class gate extends Exchange {
             request['limit'] = Math.min (limit, maxLimit);
         }
         request['with_id'] = true;
-        let response: Dict;
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
-            response = await this.publicSpotGetOrderBook (this.extend (request, query));
-        } else if (this.safeBool (market, 'swap', false)) {
-            response = await this.publicFuturesGetSettleOrderBook (this.extend (request, query));
-        } else if (this.safeBool (market, 'future', false)) {
-            response = await this.publicDeliveryGetSettleOrderBook (this.extend (request, query));
-        } else if (this.safeBool (market, 'option', false)) {
-            response = await this.publicOptionsGetOrderBook (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchOrderBook() not support this market type');
-        }
+        const response: Dict = await this.requestOrderBook (market, this.extend (request, query));
         //
         // spot
         //
@@ -3001,6 +2989,19 @@ export default class gate extends Exchange {
         return result;
     }
 
+    async requestOrderBook (market: Market, request: Dict): Promise<Dict> {
+        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
+            return await this.publicSpotGetOrderBook (request);
+        } else if (this.safeBool (market, 'swap', false)) {
+            return await this.publicFuturesGetSettleOrderBook (request);
+        } else if (this.safeBool (market, 'future', false)) {
+            return await this.publicDeliveryGetSettleOrderBook (request);
+        } else if (this.safeBool (market, 'option', false)) {
+            return await this.publicOptionsGetOrderBook (request);
+        }
+        throw new NotSupported (this.id + ' fetchOrderBook() not support this market type');
+    }
+
     /**
      * @method
      * @name gate#fetchTicker
@@ -3019,21 +3020,7 @@ export default class gate extends Exchange {
         }
         const market = this.market (symbol);
         const [ request, query ] = this.prepareRequest (market, undefined, params);
-        let response: List;
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
-            response = await this.publicSpotGetTickers (this.extend (request, query));
-        } else if (this.safeBool (market, 'swap', false)) {
-            response = await this.publicFuturesGetSettleTickers (this.extend (request, query));
-        } else if (this.safeBool (market, 'future', false)) {
-            response = await this.publicDeliveryGetSettleTickers (this.extend (request, query));
-        } else if (this.safeBool (market, 'option', false)) {
-            const marketId: string = this.safeString (market, 'id', '');
-            const optionParts = marketId.split ('-');
-            request['underlying'] = this.safeString (optionParts, 0);
-            response = await this.publicOptionsGetTickers (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchTicker() not support this market type');
-        }
+        const response: List = await this.requestTickers (market, request, query);
         let ticker: NullableDict = undefined;
         if (this.safeBool (market, 'option', false)) {
             const optionMarketId = this.safeString (market, 'id');
@@ -3052,6 +3039,22 @@ export default class gate extends Exchange {
             throw new NullResponse (this.id + ' fetchTicker() returned empty response');
         }
         return this.parseTicker (this.extend ({}, ticker), market);
+    }
+
+    async requestTickers (market: Market, request: Dict, query: Dict): Promise<List> {
+        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
+            return await this.publicSpotGetTickers (this.extend (request, query));
+        } else if (this.safeBool (market, 'swap', false)) {
+            return await this.publicFuturesGetSettleTickers (this.extend (request, query));
+        } else if (this.safeBool (market, 'future', false)) {
+            return await this.publicDeliveryGetSettleTickers (this.extend (request, query));
+        } else if (this.safeBool (market, 'option', false)) {
+            const marketId: string = this.safeString (market, 'id', '');
+            const optionParts = marketId.split ('-');
+            request['underlying'] = this.safeString (optionParts, 0);
+            return await this.publicOptionsGetTickers (this.extend (request, query));
+        }
+        throw new NotSupported (this.id + ' fetchTicker() not support this market type');
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -3196,14 +3199,13 @@ export default class gate extends Exchange {
         }
         const [ type, query ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         const [ request, requestParams ] = this.prepareRequest (undefined, type, query);
-        let response: Dict;
         request['timezone'] = 'utc0'; // default to utc
         if (type === 'spot' || type === 'margin') {
-            response = await this.publicSpotGetTickers (this.extend (request, requestParams));
+            return this.parseTickers (await this.publicSpotGetTickers (this.extend (request, requestParams)), symbolsNormalized);
         } else if (type === 'swap') {
-            response = await this.publicFuturesGetSettleTickers (this.extend (request, requestParams));
+            return this.parseTickers (await this.publicFuturesGetSettleTickers (this.extend (request, requestParams)), symbolsNormalized);
         } else if (type === 'future') {
-            response = await this.publicDeliveryGetSettleTickers (this.extend (request, requestParams));
+            return this.parseTickers (await this.publicDeliveryGetSettleTickers (this.extend (request, requestParams)), symbolsNormalized);
         } else if (type === 'option') {
             if (symbolsNormalized === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchTickers() requires a symbols argument');
@@ -3211,11 +3213,9 @@ export default class gate extends Exchange {
             const marketId = this.safeString (market, 'id');
             const optionParts = (marketId as string).split ('-');
             request['underlying'] = this.safeString (optionParts, 0);
-            response = await this.publicOptionsGetTickers (this.extend (request, requestParams));
-        } else {
-            throw new NotSupported (this.id + ' fetchTickers() not support this market type, provide symbols or set params["defaultType"] to one from spot/margin/swap/future/option');
+            return this.parseTickers (await this.publicOptionsGetTickers (this.extend (request, requestParams)), symbolsNormalized);
         }
-        return this.parseTickers (response, symbolsNormalized);
+        throw new NotSupported (this.id + ' fetchTickers() not support this market type, provide symbols or set params["defaultType"] to one from spot/margin/swap/future/option');
     }
 
     parseBalanceHelper (entry: Dict): Dict {
@@ -3270,25 +3270,28 @@ export default class gate extends Exchange {
             infoBox['dict'] = await this.privateUnifiedGetAccounts (this.extend (request, paramsUnifiedAccount));
         } else if (type === 'spot') {
             if (marginMode === 'spot') {
-                data = await this.privateSpotGetAccounts (this.extend (request, requestQuery));
+                const accounts: List = await this.privateSpotGetAccounts (this.extend (request, requestQuery));
+                data = accounts;
             } else if (marginMode === 'margin') {
-                data = await this.privateMarginGetAccounts (this.extend (request, requestQuery));
+                const marginAccounts: List = await this.privateMarginGetAccounts (this.extend (request, requestQuery));
+                data = marginAccounts;
             } else if (marginMode === 'cross_margin') {
                 infoBox['dict'] = await this.privateMarginGetCrossAccounts (this.extend (request, requestQuery));
             } else {
                 throw new NotSupported (this.id + ' fetchBalance() not support this marginMode');
             }
         } else if (type === 'funding') {
-            data = await this.privateMarginGetFundingAccounts (this.extend (request, requestQuery));
+            const fundingAccounts: List = await this.privateMarginGetFundingAccounts (this.extend (request, requestQuery));
+            data = fundingAccounts;
         } else if (type === 'swap') {
-            const response = await this.privateFuturesGetSettleAccounts (this.extend (request, requestQuery));
-            data = [ response ];
+            const swapAccount: Dict = await this.privateFuturesGetSettleAccounts (this.extend (request, requestQuery));
+            data = [ swapAccount ];
         } else if (type === 'future') {
-            const response = await this.privateDeliveryGetSettleAccounts (this.extend (request, requestQuery));
-            data = [ response ];
+            const futureAccount: Dict = await this.privateDeliveryGetSettleAccounts (this.extend (request, requestQuery));
+            data = [ futureAccount ];
         } else if (type === 'option') {
-            const response = await this.privateOptionsGetAccounts (this.extend (request, requestQuery));
-            data = [ response ];
+            const optionAccount: Dict = await this.privateOptionsGetAccounts (this.extend (request, requestQuery));
+            data = [ optionAccount ];
         } else {
             throw new NotSupported (this.id + ' fetchBalance() not support this market type');
         }
@@ -3585,7 +3588,6 @@ export default class gate extends Exchange {
             }
             request['limit'] = limitValue;
         }
-        let response: Dict | List = [];
         if (this.safeBool (market, 'contract', false)) {
             const isMark = (price === 'mark');
             const isIndex = (price === 'index');
@@ -3599,14 +3601,16 @@ export default class gate extends Exchange {
                 paramsContract = this.omit (paramsOmitted, 'price');
             }
             if (this.safeBool (market, 'future', false)) {
-                response = await this.publicDeliveryGetSettleCandlesticks (this.extend (request, paramsContract));
+                const futureCandles: List = await this.publicDeliveryGetSettleCandlesticks (this.extend (request, paramsContract));
+                return this.parseOHLCVs (this.toArray (futureCandles), market, timeframe, since, limitValue);
             } else if (this.safeBool (market, 'swap', false)) {
-                response = await this.publicFuturesGetSettleCandlesticks (this.extend (request, paramsContract));
+                const swapCandles: List = await this.publicFuturesGetSettleCandlesticks (this.extend (request, paramsContract));
+                return this.parseOHLCVs (this.toArray (swapCandles), market, timeframe, since, limitValue);
             }
-        } else {
-            response = await this.publicSpotGetCandlesticks (this.extend (request, paramsOmitted));
+            return this.parseOHLCVs ([], market, timeframe, since, limitValue);
         }
-        return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limitValue);
+        const spotCandles: List = await this.publicSpotGetCandlesticks (this.extend (request, paramsOmitted));
+        return this.parseOHLCVs (this.toArray (spotCandles), market, timeframe, since, limitValue);
     }
 
     async fetchOptionOHLCV (symbol: string, timeframe: Str = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -3787,18 +3791,6 @@ export default class gate extends Exchange {
         if (since !== undefined && (this.safeBool (market, 'contract', false))) {
             request['from'] = this.parseToInt (since / 1000);
         }
-        let response: List;
-        if (market['type'] === 'spot' || market['type'] === 'margin') {
-            response = await this.publicSpotGetTrades (this.extend (request, query));
-        } else if (this.safeBool (market, 'swap', false)) {
-            response = await this.publicFuturesGetSettleTrades (this.extend (request, query));
-        } else if (this.safeBool (market, 'future', false)) {
-            response = await this.publicDeliveryGetSettleTrades (this.extend (request, query));
-        } else if (market['type'] === 'option') {
-            response = await this.publicOptionsGetTrades (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchTrades() not support this market type.');
-        }
         //
         // spot
         //
@@ -3839,7 +3831,16 @@ export default class gate extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTrades (response, market, since, limit);
+        if (market['type'] === 'spot' || market['type'] === 'margin') {
+            return this.parseTrades (await this.publicSpotGetTrades (this.extend (request, query)), market, since, limit);
+        } else if (this.safeBool (market, 'swap', false)) {
+            return this.parseTrades (await this.publicFuturesGetSettleTrades (this.extend (request, query)), market, since, limit);
+        } else if (this.safeBool (market, 'future', false)) {
+            return this.parseTrades (await this.publicDeliveryGetSettleTrades (this.extend (request, query)), market, since, limit);
+        } else if (market['type'] === 'option') {
+            return this.parseTrades (await this.publicOptionsGetTrades (this.extend (request, query)), market, since, limit);
+        }
+        throw new NotSupported (this.id + ' fetchTrades() not support this market type.');
     }
 
     /**
@@ -3951,18 +3952,6 @@ export default class gate extends Exchange {
         if (until !== undefined) {
             request['to'] = this.parseToInt (until / 1000);
         }
-        let response: List;
-        if (type === 'spot' || type === 'margin') {
-            response = await this.privateSpotGetMyTrades (this.extend (request, query));
-        } else if (type === 'swap') {
-            response = await this.privateFuturesGetSettleMyTradesTimerange (this.extend (request, query));
-        } else if (type === 'future') {
-            response = await this.privateDeliveryGetSettleMyTrades (this.extend (request, query));
-        } else if (type === 'option') {
-            response = await this.privateOptionsGetMyTrades (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' fetchMyTrades() not support this market type.');
-        }
         //
         // spot
         //
@@ -4027,7 +4016,16 @@ export default class gate extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTrades (response, market, since, limit);
+        if (type === 'spot' || type === 'margin') {
+            return this.parseTrades (await this.privateSpotGetMyTrades (this.extend (request, query)), market, since, limit);
+        } else if (type === 'swap') {
+            return this.parseTrades (await this.privateFuturesGetSettleMyTradesTimerange (this.extend (request, query)), market, since, limit);
+        } else if (type === 'future') {
+            return this.parseTrades (await this.privateDeliveryGetSettleMyTrades (this.extend (request, query)), market, since, limit);
+        } else if (type === 'option') {
+            return this.parseTrades (await this.privateOptionsGetMyTrades (this.extend (request, query)), market, since, limit);
+        }
+        throw new NotSupported (this.id + ' fetchMyTrades() not support this market type.');
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -4519,28 +4517,6 @@ export default class gate extends Exchange {
         const isTpsl = isStopLossOrder || isTakeProfitOrder;
         const nonTriggerOrder = !isTpsl && (trigger === undefined);
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params);
-        let response: Dict;
-        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
-            if (nonTriggerOrder) {
-                response = await this.privateSpotPostOrders (orderRequest);
-            } else {
-                response = await this.privateSpotPostPriceOrders (orderRequest);
-            }
-        } else if (this.safeBool (market, 'swap', false)) {
-            if (nonTriggerOrder) {
-                response = await this.privateFuturesPostSettleOrders (orderRequest);
-            } else {
-                response = await this.privateFuturesPostSettlePriceOrders (orderRequest);
-            }
-        } else if (this.safeBool (market, 'future', false)) {
-            if (nonTriggerOrder) {
-                response = await this.privateDeliveryPostSettleOrders (orderRequest);
-            } else {
-                response = await this.privateDeliveryPostSettlePriceOrders (orderRequest);
-            }
-        } else {
-            response = await this.privateOptionsPostOrders (orderRequest);
-        }
         // const response = await this[method] (this.deepExtend (request, params));
         //
         // spot
@@ -4605,7 +4581,30 @@ export default class gate extends Exchange {
         //
         //     {"id": 7615567}
         //
-        return this.parseOrder (response, market);
+        if ((this.safeBool (market, 'spot', false)) || (this.safeBool (market, 'margin', false))) {
+            if (nonTriggerOrder) {
+                const spotOrder: Dict = await this.privateSpotPostOrders (orderRequest);
+                return this.parseOrder (spotOrder, market);
+            }
+            const spotTrigger: Dict = await this.privateSpotPostPriceOrders (orderRequest);
+            return this.parseOrder (spotTrigger, market);
+        } else if (this.safeBool (market, 'swap', false)) {
+            if (nonTriggerOrder) {
+                const swapOrder: Dict = await this.privateFuturesPostSettleOrders (orderRequest);
+                return this.parseOrder (swapOrder, market);
+            }
+            const swapTrigger: Dict = await this.privateFuturesPostSettlePriceOrders (orderRequest);
+            return this.parseOrder (swapTrigger, market);
+        } else if (this.safeBool (market, 'future', false)) {
+            if (nonTriggerOrder) {
+                const futureOrder: Dict = await this.privateDeliveryPostSettleOrders (orderRequest);
+                return this.parseOrder (futureOrder, market);
+            }
+            const futureTrigger: Dict = await this.privateDeliveryPostSettlePriceOrders (orderRequest);
+            return this.parseOrder (futureTrigger, market);
+        }
+        const optionOrder: Dict = await this.privateOptionsPostOrders (orderRequest);
+        return this.parseOrder (optionOrder, market);
     }
 
     createOrdersRequest (orders: OrderRequest[], params: Dict = {}): Dict[] {
@@ -4667,13 +4666,12 @@ export default class gate extends Exchange {
             }
         }
         const market = this.market (symbol);
-        let response = undefined;
         if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateSpotPostBatchOrders (ordersRequests);
+            return this.parseOrders (await this.privateSpotPostBatchOrders (ordersRequests));
         } else if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateFuturesPostSettleBatchOrders (ordersRequests);
+            return this.parseOrders (await this.privateFuturesPostSettleBatchOrders (ordersRequests));
         }
-        return this.parseOrders (response);
+        return [];
     }
 
     isGateFuturesContractWithDecimalSize (market: Market): boolean {
@@ -5057,12 +5055,6 @@ export default class gate extends Exchange {
         await this.loadUnifiedStatus ();
         const market = this.market (symbol);
         const extendedRequest = this.editOrderRequest (id, symbol, type, side, amount, price, params);
-        let response: Dict;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.privateSpotPatchOrdersOrderId (extendedRequest);
-        } else {
-            response = await this.privateFuturesPutSettleOrdersOrderId (extendedRequest);
-        }
         //
         //     {
         //         "id": "243233276443",
@@ -5094,7 +5086,12 @@ export default class gate extends Exchange {
         //         "rebated_fee_currency": "ADA"
         //     }
         //
-        return this.parseOrder (response, market);
+        if (this.safeBool (market, 'spot', false)) {
+            const spotOrder: Dict = await this.privateSpotPatchOrdersOrderId (extendedRequest);
+            return this.parseOrder (spotOrder, market);
+        }
+        const swapOrder: Dict = await this.privateFuturesPutSettleOrdersOrderId (extendedRequest);
+        return this.parseOrder (swapOrder, market);
     }
 
     parseOrderStatus (status: Str): Str {
@@ -5539,31 +5536,33 @@ export default class gate extends Exchange {
         const type = this.handleMarketTypeAndParams ('fetchOrder', market, params)[0];
         const trigger = this.safeBoolN (params, [ 'trigger', 'is_stop_order', 'stop' ], false);
         const [ request, requestParams ] = this.fetchOrderRequest (id, symbol, params);
-        let response: Dict;
+        const orderRequest: Dict = this.extend (request, requestParams);
         if (type === 'spot' || type === 'margin') {
             if (trigger) {
-                response = await this.privateSpotGetPriceOrdersOrderId (this.extend (request, requestParams));
-            } else {
-                response = await this.privateSpotGetOrdersOrderId (this.extend (request, requestParams));
+                const spotTrigger: Dict = await this.privateSpotGetPriceOrdersOrderId (orderRequest);
+                return this.parseOrder (spotTrigger, market);
             }
+            const spotOrder: Dict = await this.privateSpotGetOrdersOrderId (orderRequest);
+            return this.parseOrder (spotOrder, market);
         } else if (type === 'swap') {
             if (trigger) {
-                response = await this.privateFuturesGetSettlePriceOrdersOrderId (this.extend (request, requestParams));
-            } else {
-                response = await this.privateFuturesGetSettleOrdersOrderId (this.extend (request, requestParams));
+                const swapTrigger: Dict = await this.privateFuturesGetSettlePriceOrdersOrderId (orderRequest);
+                return this.parseOrder (swapTrigger, market);
             }
+            const swapOrder: Dict = await this.privateFuturesGetSettleOrdersOrderId (orderRequest);
+            return this.parseOrder (swapOrder, market);
         } else if (type === 'future') {
             if (trigger) {
-                response = await this.privateDeliveryGetSettlePriceOrdersOrderId (this.extend (request, requestParams));
-            } else {
-                response = await this.privateDeliveryGetSettleOrdersOrderId (this.extend (request, requestParams));
+                const futureTrigger: Dict = await this.privateDeliveryGetSettlePriceOrdersOrderId (orderRequest);
+                return this.parseOrder (futureTrigger, market);
             }
+            const futureOrder: Dict = await this.privateDeliveryGetSettleOrdersOrderId (orderRequest);
+            return this.parseOrder (futureOrder, market);
         } else if (type === 'option') {
-            response = await this.privateOptionsGetOrdersOrderId (this.extend (request, requestParams));
-        } else {
-            throw new NotSupported (this.id + ' fetchOrder() not support this market type');
+            const optionOrder: Dict = await this.privateOptionsGetOrdersOrderId (orderRequest);
+            return this.parseOrder (optionOrder, market);
         }
-        return this.parseOrder (response, market);
+        throw new NotSupported (this.id + ' fetchOrder() not support this market type');
     }
 
     /**
@@ -5693,41 +5692,17 @@ export default class gate extends Exchange {
             market = this.market (symbol);
         }
         const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : undefined;
-        const trigger = this.safeBool2 (params, 'trigger', 'stop');
+        const triggerValue = this.safeBool2 (params, 'trigger', 'stop');
+        const trigger = triggerValue === true;
         const type = this.handleMarketTypeAndParams ('fetchOrdersByStatus', market, params)[0];
         // don't omit here, omits done in prepareOrdersByStatusRequest
         const [ request, requestParams ] = this.prepareOrdersByStatusRequest (status, symbolResolved, since, limit, params);
-        const spot = (type === 'spot') || (type === 'margin');
-        const openStatus = (status === 'open');
-        const openSpotOrders = spot && openStatus && (trigger !== true);
-        let response: List;
-        if (spot) {
-            if (trigger !== true) {
-                if (openStatus) {
-                    response = await this.privateSpotGetOpenOrders (this.extend (request, requestParams));
-                } else {
-                    response = await this.privateSpotGetOrders (this.extend (request, requestParams));
-                }
-            } else {
-                response = await this.privateSpotGetPriceOrders (this.extend (request, requestParams));
-            }
-        } else if (type === 'swap') {
-            if (trigger === true) {
-                response = await this.privateFuturesGetSettlePriceOrders (this.extend (request, requestParams));
-            } else {
-                response = await this.privateFuturesGetSettleOrders (this.extend (request, requestParams));
-            }
-        } else if (type === 'future') {
-            if (trigger === true) {
-                response = await this.privateDeliveryGetSettlePriceOrders (this.extend (request, requestParams));
-            } else {
-                response = await this.privateDeliveryGetSettleOrders (this.extend (request, requestParams));
-            }
-        } else if (type === 'option') {
-            response = await this.privateOptionsGetOrders (this.extend (request, requestParams));
-        } else {
-            throw new NotSupported (this.id + ' fetchOrders() not support this market type');
-        }
+        const result: List = await this.requestOrdersByStatus (type, status, trigger, this.extend (request, requestParams));
+        const orders = this.parseOrders (result, market, since, limit);
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limit);
+    }
+
+    async requestOrdersByStatus (type: string, status: string, trigger: boolean, request: Dict): Promise<List> {
         //
         // spot open orders
         //
@@ -5874,18 +5849,35 @@ export default class gate extends Exchange {
         //         }
         //     ]
         //
-        let result: List = response;
-        if (openSpotOrders) {
+        if (type === 'spot' || type === 'margin') {
+            if (trigger) {
+                return await this.privateSpotGetPriceOrders (request);
+            }
+            if (status !== 'open') {
+                return await this.privateSpotGetOrders (request);
+            }
+            const response: List = await this.privateSpotGetOpenOrders (request);
             let spotResult: List = [];
             for (let i = 0; i < response.length; i++) {
                 const responseEntry = this.safeDict (response, i, {});
                 const ordersInner = this.safeValue (responseEntry, 'orders');
                 spotResult = this.arrayConcat (spotResult, ordersInner);
             }
-            result = spotResult;
+            return spotResult;
+        } else if (type === 'swap') {
+            if (trigger) {
+                return await this.privateFuturesGetSettlePriceOrders (request);
+            }
+            return await this.privateFuturesGetSettleOrders (request);
+        } else if (type === 'future') {
+            if (trigger) {
+                return await this.privateDeliveryGetSettlePriceOrders (request);
+            }
+            return await this.privateDeliveryGetSettleOrders (request);
+        } else if (type === 'option') {
+            return await this.privateOptionsGetOrders (request);
         }
-        const orders = this.parseOrders (result, market, since, limit);
-        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limit);
+        throw new NotSupported (this.id + ' fetchOrders() not support this market type');
     }
 
     /**
@@ -5920,30 +5912,6 @@ export default class gate extends Exchange {
         const [ type, query ] = this.handleMarketTypeAndParams ('cancelOrder', market, paramsOmitted);
         const [ request, requestParams ] = (type === 'spot' || type === 'margin') ? this.spotOrderPrepareRequest (market, trigger, query) : this.prepareRequest (market, type, query);
         request['order_id'] = id;
-        let response: Dict;
-        if (type === 'spot' || type === 'margin') {
-            if (trigger) {
-                response = await this.privateSpotDeletePriceOrdersOrderId (this.extend (request, requestParams));
-            } else {
-                response = await this.privateSpotDeleteOrdersOrderId (this.extend (request, requestParams));
-            }
-        } else if (type === 'swap') {
-            if (trigger) {
-                response = await this.privateFuturesDeleteSettlePriceOrdersOrderId (this.extend (request, requestParams));
-            } else {
-                response = await this.privateFuturesDeleteSettleOrdersOrderId (this.extend (request, requestParams));
-            }
-        } else if (type === 'future') {
-            if (trigger) {
-                response = await this.privateDeliveryDeleteSettlePriceOrdersOrderId (this.extend (request, requestParams));
-            } else {
-                response = await this.privateDeliveryDeleteSettleOrdersOrderId (this.extend (request, requestParams));
-            }
-        } else if (type === 'option') {
-            response = await this.privateOptionsDeleteOrdersOrderId (this.extend (request, requestParams));
-        } else {
-            throw new NotSupported (this.id + ' cancelOrder() not support this market type');
-        }
         //
         // spot
         //
@@ -6025,7 +5993,33 @@ export default class gate extends Exchange {
         //         "iceberg": "0",
         //     }
         //
-        return this.parseOrder (response, market);
+        const orderRequest: Dict = this.extend (request, requestParams);
+        if (type === 'spot' || type === 'margin') {
+            if (trigger) {
+                const spotTrigger: Dict = await this.privateSpotDeletePriceOrdersOrderId (orderRequest);
+                return this.parseOrder (spotTrigger, market);
+            }
+            const spotOrder: Dict = await this.privateSpotDeleteOrdersOrderId (orderRequest);
+            return this.parseOrder (spotOrder, market);
+        } else if (type === 'swap') {
+            if (trigger) {
+                const swapTrigger: Dict = await this.privateFuturesDeleteSettlePriceOrdersOrderId (orderRequest);
+                return this.parseOrder (swapTrigger, market);
+            }
+            const swapOrder: Dict = await this.privateFuturesDeleteSettleOrdersOrderId (orderRequest);
+            return this.parseOrder (swapOrder, market);
+        } else if (type === 'future') {
+            if (trigger) {
+                const futureTrigger: Dict = await this.privateDeliveryDeleteSettlePriceOrdersOrderId (orderRequest);
+                return this.parseOrder (futureTrigger, market);
+            }
+            const futureOrder: Dict = await this.privateDeliveryDeleteSettleOrdersOrderId (orderRequest);
+            return this.parseOrder (futureOrder, market);
+        } else if (type === 'option') {
+            const optionOrder: Dict = await this.privateOptionsDeleteOrdersOrderId (orderRequest);
+            return this.parseOrder (optionOrder, market);
+        }
+        throw new NotSupported (this.id + ' cancelOrder() not support this market type');
     }
 
     /**
@@ -6157,30 +6151,6 @@ export default class gate extends Exchange {
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
         const [ type, query ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, paramsOmitted);
         const [ request, requestParams ] = (type === 'spot') ? this.multiOrderSpotPrepareRequest (market, trigger, query) : this.prepareRequest (market, type, query);
-        let response: List;
-        if (type === 'spot' || type === 'margin') {
-            if (trigger === true) {
-                response = await this.privateSpotDeletePriceOrders (this.extend (request, requestParams));
-            } else {
-                response = await this.privateSpotDeleteOrders (this.extend (request, requestParams));
-            }
-        } else if (type === 'swap') {
-            if (trigger === true) {
-                response = await this.privateFuturesDeleteSettlePriceOrders (this.extend (request, requestParams));
-            } else {
-                response = await this.privateFuturesDeleteSettleOrders (this.extend (request, requestParams));
-            }
-        } else if (type === 'future') {
-            if (trigger === true) {
-                response = await this.privateDeliveryDeleteSettlePriceOrders (this.extend (request, requestParams));
-            } else {
-                response = await this.privateDeliveryDeleteSettleOrders (this.extend (request, requestParams));
-            }
-        } else if (type === 'option') {
-            response = await this.privateOptionsDeleteOrders (this.extend (request, requestParams));
-        } else {
-            throw new NotSupported (this.id + ' cancelAllOrders() not support this market type');
-        }
         //
         //    [
         //        {
@@ -6209,7 +6179,26 @@ export default class gate extends Exchange {
         //        ...
         //    ]
         //
-        return this.parseOrders (response, market);
+        const orderRequest: Dict = this.extend (request, requestParams);
+        if (type === 'spot' || type === 'margin') {
+            if (trigger === true) {
+                return this.parseOrders (await this.privateSpotDeletePriceOrders (orderRequest), market);
+            }
+            return this.parseOrders (await this.privateSpotDeleteOrders (orderRequest), market);
+        } else if (type === 'swap') {
+            if (trigger === true) {
+                return this.parseOrders (await this.privateFuturesDeleteSettlePriceOrders (orderRequest), market);
+            }
+            return this.parseOrders (await this.privateFuturesDeleteSettleOrders (orderRequest), market);
+        } else if (type === 'future') {
+            if (trigger === true) {
+                return this.parseOrders (await this.privateDeliveryDeleteSettlePriceOrders (orderRequest), market);
+            }
+            return this.parseOrders (await this.privateDeliveryDeleteSettleOrders (orderRequest), market);
+        } else if (type === 'option') {
+            return this.parseOrders (await this.privateOptionsDeleteOrders (orderRequest), market);
+        }
+        throw new NotSupported (this.id + ' cancelAllOrders() not support this market type');
     }
 
     /**
@@ -6343,14 +6332,6 @@ export default class gate extends Exchange {
         } else {
             request['leverage'] = stringifiedMargin;
         }
-        let response: Dict;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateFuturesPostSettlePositionsContractLeverage (this.extend (request, query));
-        } else if (this.safeBool (market, 'future', false)) {
-            response = await this.privateDeliveryPostSettlePositionsContractLeverage (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' setLeverage() not support this market type');
-        }
         //
         //     {
         //         "value": "0",
@@ -6378,7 +6359,12 @@ export default class gate extends Exchange {
         //         "liq_price": "0"
         //     }
         //
-        return response;
+        if (this.safeBool (market, 'swap', false)) {
+            return await this.privateFuturesPostSettlePositionsContractLeverage (this.extend (request, query));
+        } else if (this.safeBool (market, 'future', false)) {
+            return await this.privateDeliveryPostSettlePositionsContractLeverage (this.extend (request, query));
+        }
+        throw new NotSupported (this.id + ' setLeverage() not support this market type');
     }
 
     override parsePosition (position: Dict, market: Market = undefined): Position {
@@ -6560,14 +6546,6 @@ export default class gate extends Exchange {
         }
         const [ request, paramsValue ] = this.prepareRequest (market, this.safeString (market, 'type'), params);
         const extendedRequest = this.extend (request, paramsValue);
-        let response = undefined;
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateFuturesGetSettlePositionsContract (extendedRequest);
-        } else if (this.safeBool (market, 'future', false)) {
-            response = await this.privateDeliveryGetSettlePositionsContract (extendedRequest);
-        } else if (market['type'] === 'option') {
-            response = await this.privateOptionsGetPositionsContract (extendedRequest);
-        }
         //
         // swap and future
         //
@@ -6624,10 +6602,23 @@ export default class gate extends Exchange {
         //         "pending_orders": 0
         //     }
         //
-        if (response === undefined) {
-            throw new NullResponse (this.id + ' fetchPosition() returned empty response');
+        if (this.safeBool (market, 'swap', false)) {
+            const swapPosition: NullableDict = await this.privateFuturesGetSettlePositionsContract (extendedRequest);
+            if (swapPosition !== undefined) {
+                return this.parsePosition (swapPosition, market);
+            }
+        } else if (this.safeBool (market, 'future', false)) {
+            const futurePosition: NullableDict = await this.privateDeliveryGetSettlePositionsContract (extendedRequest);
+            if (futurePosition !== undefined) {
+                return this.parsePosition (futurePosition, market);
+            }
+        } else if (market['type'] === 'option') {
+            const optionPosition: NullableDict = await this.privateOptionsGetPositionsContract (extendedRequest);
+            if (optionPosition !== undefined) {
+                return this.parsePosition (optionPosition, market);
+            }
         }
-        return this.parsePosition (response, market);
+        throw new NullResponse (this.id + ' fetchPosition() returned empty response');
     }
 
     /**
@@ -6668,14 +6659,6 @@ export default class gate extends Exchange {
                 const optionParts = (marketId as string).split ('-');
                 request['underlying'] = this.safeString (optionParts, 0);
             }
-        }
-        let response = undefined;
-        if (type === 'swap') {
-            response = await this.privateFuturesGetSettlePositions (this.extend (request, query));
-        } else if (type === 'future') {
-            response = await this.privateDeliveryGetSettlePositions (this.extend (request, query));
-        } else if (type === 'option') {
-            response = await this.privateOptionsGetPositions (this.extend (request, query));
         }
         //
         // swap and future
@@ -6737,11 +6720,20 @@ export default class gate extends Exchange {
         //         }
         //     ]
         //
-        let responseList: List = [];
-        if (response !== undefined) {
-            responseList = this.toArray (response);
+        if (type === 'swap') {
+            const swapPositions: NullableList = await this.privateFuturesGetSettlePositions (this.extend (request, query));
+            const rows: List = (swapPositions === undefined) ? [] : this.toArray (swapPositions);
+            return this.parsePositions (rows, symbolsNormalized);
+        } else if (type === 'future') {
+            const futurePositions: NullableList = await this.privateDeliveryGetSettlePositions (this.extend (request, query));
+            const rows: List = (futurePositions === undefined) ? [] : this.toArray (futurePositions);
+            return this.parsePositions (rows, symbolsNormalized);
+        } else if (type === 'option') {
+            const optionPositions: NullableList = await this.privateOptionsGetPositions (this.extend (request, query));
+            const rows: List = (optionPositions === undefined) ? [] : this.toArray (optionPositions);
+            return this.parsePositions (rows, symbolsNormalized);
         }
-        return this.parsePositions (responseList, symbolsNormalized);
+        return this.parsePositions ([], symbolsNormalized);
     }
 
     /**
@@ -6780,12 +6772,7 @@ export default class gate extends Exchange {
         let tiers: Dict = {};
         while (true) {
             request['offset'] = offset;
-            let response: List;
-            if (type === 'swap') {
-                response = await this.publicFuturesGetSettleRiskLimitTiers (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.publicDeliveryGetSettleRiskLimitTiers (this.extend (request, paramsOmitted));
-            }
+            const response: List = await this.requestRiskLimitTiers (type, this.extend (request, paramsOmitted));
             // Each page contains all tiers for up to limit contracts, not limit rows.
             let grouped: Dict = {};
             if (contract !== '') {
@@ -6824,7 +6811,15 @@ export default class gate extends Exchange {
         if (type !== 'future' && type !== 'swap') {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers only supports swap and future');
         }
-        let response: List;
+        if (type === 'swap') {
+            const swapTiers: List = await this.publicFuturesGetSettleRiskLimitTiers (this.extend (request, requestParams));
+            return this.parseMarketLeverageTiers (swapTiers, market);
+        }
+        const futureTiers: List = await this.publicDeliveryGetSettleRiskLimitTiers (this.extend (request, requestParams));
+        return this.parseMarketLeverageTiers (futureTiers, market);
+    }
+
+    async requestRiskLimitTiers (type: string, request: Dict): Promise<List> {
         if (type === 'swap') {
             //
             //     [
@@ -6837,11 +6832,9 @@ export default class gate extends Exchange {
             //         }
             //     ]
             //
-            response = await this.publicFuturesGetSettleRiskLimitTiers (this.extend (request, requestParams));
-        } else {
-            response = await this.publicDeliveryGetSettleRiskLimitTiers (this.extend (request, requestParams));
+            return await this.publicFuturesGetSettleRiskLimitTiers (request);
         }
-        return this.parseMarketLeverageTiers (response, market);
+        return await this.publicDeliveryGetSettleRiskLimitTiers (request);
     }
 
     parseEmulatedLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
@@ -6967,14 +6960,12 @@ export default class gate extends Exchange {
             'amount': this.currencyToPrecision (code, amount),
         };
         const [ isUnifiedAccount, paramsUnifiedAccount ] = this.handleOptionBoolAndParams (params, 'repayCrossMargin', 'unifiedAccount', false);
-        let response: NullableDict;
         if (isUnifiedAccount) {
             request['type'] = 'repay';
-            response = await this.privateUnifiedPostLoans (this.extend (request, paramsUnifiedAccount));
+            return this.parseMarginLoan (await this.privateUnifiedPostLoans (this.extend (request, paramsUnifiedAccount)), currency);
         } else {
             // deprecated and not present in the exchange's docs but still works
-            response = await this.privateMarginPostCrossRepayments (this.extend (request, paramsUnifiedAccount));
-            response = this.safeDict (response, 0);
+            const repayments: List = await this.privateMarginPostCrossRepayments (this.extend (request, paramsUnifiedAccount));
             //
             //     [
             //         {
@@ -6991,8 +6982,8 @@ export default class gate extends Exchange {
             //         }
             //     ]
             //
+            return this.parseMarginLoan (this.safeDict (repayments, 0), currency);
         }
-        return this.parseMarginLoan (response, currency);
     }
 
     /**
@@ -7067,14 +7058,13 @@ export default class gate extends Exchange {
             'amount': this.currencyToPrecision (code, amount),
         };
         const [ isUnifiedAccount, paramsUnifiedAccount ] = this.handleOptionBoolAndParams (params, 'borrowCrossMargin', 'unifiedAccount', false);
-        let response: Dict;
         if (isUnifiedAccount) {
             request['type'] = 'borrow';
-            response = await this.privateUnifiedPostLoans (this.extend (request, paramsUnifiedAccount));
+            return this.parseMarginLoan (await this.privateUnifiedPostLoans (this.extend (request, paramsUnifiedAccount)), currency);
         } else {
             // deprecated and not present in the exchange's docs
             // returns {"label":"REQUEST_FORBIDDEN","message":"Request is forbidden"}
-            response = await this.privateMarginPostCrossLoans (this.extend (request, paramsUnifiedAccount));
+            const loan: Dict = await this.privateMarginPostCrossLoans (this.extend (request, paramsUnifiedAccount));
             //
             //     {
             //         "id": "17",
@@ -7089,8 +7079,8 @@ export default class gate extends Exchange {
             //         "unpaid_interest": "0.0000074393366667"
             //     }
             //
+            return this.parseMarginLoan (loan, currency);
         }
-        return this.parseMarginLoan (response, currency);
     }
 
     parseMarginLoan (info: NullableDict, currency: Currency = undefined): MarginLoan {
@@ -7185,21 +7175,24 @@ export default class gate extends Exchange {
         if (limit !== undefined) {
             requestUntil['limit'] = limit;
         }
-        let response: List;
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchBorrowInterest', paramsUntil, 'cross');
-        if (isUnifiedAccount) {
-            response = await this.privateUnifiedGetInterestRecords (this.extend (requestUntil, paramsMarginMode));
-        } else if (marginMode === 'isolated') {
-            if (market !== undefined) {
-                requestUntil['currency_pair'] = market['id'];
-            }
-            response = await this.privateMarginGetUniInterestRecords (this.extend (requestUntil, paramsMarginMode));
-        } else {
-            // cross: deprecated and not present in the exchange's docs but still works
-            response = await this.privateMarginGetCrossInterestRecords (this.extend (requestUntil, paramsMarginMode));
+        const isolated = !isUnifiedAccount && (marginMode === 'isolated');
+        if (isolated && (market !== undefined)) {
+            requestUntil['currency_pair'] = market['id'];
         }
+        const response: List = await this.requestBorrowInterest (isUnifiedAccount, isolated, this.extend (requestUntil, paramsMarginMode));
         const interest = this.parseBorrowInterests (response, market);
         return this.filterByCurrencySinceLimit (interest, code, since, limit);
+    }
+
+    async requestBorrowInterest (isUnifiedAccount: boolean, isolated: boolean, request: Dict): Promise<List> {
+        if (isUnifiedAccount === true) {
+            return await this.privateUnifiedGetInterestRecords (request);
+        } else if (isolated) {
+            return await this.privateMarginGetUniInterestRecords (request);
+        }
+        // cross: deprecated and not present in the exchange's docs but still works
+        return await this.privateMarginGetCrossInterestRecords (request);
     }
 
     override parseBorrowInterest (info: Dict, market: Market = undefined): BorrowInterest {
@@ -7343,15 +7336,14 @@ export default class gate extends Exchange {
         const market = this.market (symbol);
         const [ request, query ] = this.prepareRequest (market, undefined, params);
         request['change'] = this.numberToString (amount);
-        let response: Dict;
         if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateFuturesPostSettlePositionsContractMargin (this.extend (request, query));
+            const swapMargin: Dict = await this.privateFuturesPostSettlePositionsContractMargin (this.extend (request, query));
+            return this.parseMarginModification (swapMargin, market);
         } else if (this.safeBool (market, 'future', false)) {
-            response = await this.privateDeliveryPostSettlePositionsContractMargin (this.extend (request, query));
-        } else {
-            throw new NotSupported (this.id + ' modifyMarginHelper() not support this market type');
+            const futureMargin: Dict = await this.privateDeliveryPostSettlePositionsContractMargin (this.extend (request, query));
+            return this.parseMarginModification (futureMargin, market);
         }
-        return this.parseMarginModification (response, market);
+        throw new NotSupported (this.id + ' modifyMarginHelper() not support this market type');
     }
 
     override parseMarginModification (data: Dict, market: Market = undefined): MarginModification {
@@ -7603,7 +7595,23 @@ export default class gate extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let response: Dict;
+        if (isOption) {
+            if (since !== undefined) {
+                request['from'] = since;
+            }
+            if (market === undefined) {
+                const underlying = this.safeString (paramsMarketType, 'underlying');
+                if (underlying === undefined) {
+                    throw new ArgumentsRequired (this.id + ' fetchMySettlementHistory() requires a symbol argument or an underlying parameter in params');
+                }
+            } else {
+                const marketId: string = this.safeString (market, 'id', '');
+                const optionParts = marketId.split ('-');
+                request['underlying'] = this.safeString (optionParts, 0);
+            }
+        }
+        const requestParams: Dict = isFuture ? query : paramsMarketType;
+        const queryParams = this.extend (request, requestParams);
         if (isFuture) {
             //
             //     [
@@ -7620,21 +7628,13 @@ export default class gate extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateDeliveryGetSettleSettlements (this.extend (request, query));
+            const delivery: Dict = await this.privateDeliveryGetSettleSettlements (queryParams);
+            const deliveryResult = this.safeDict (delivery, 'result', {});
+            const deliveryRows: Dict[] = this.safeList (deliveryResult, 'list', []);
+            const deliverySettlements = this.parseSettlements (deliveryRows, market);
+            const sortedDelivery = this.sortBy (deliverySettlements, 'timestamp');
+            return this.filterBySymbolSinceLimit (sortedDelivery, symbolResolved, since, limit);
         } else {
-            if (since !== undefined) {
-                request['from'] = since;
-            }
-            if (market === undefined) {
-                const underlying = this.safeString (paramsMarketType, 'underlying');
-                if (underlying === undefined) {
-                    throw new ArgumentsRequired (this.id + ' fetchMySettlementHistory() requires a symbol argument or an underlying parameter in params');
-                }
-            } else {
-                const marketId: string = this.safeString (market, 'id', '');
-                const optionParts = marketId.split ('-');
-                request['underlying'] = this.safeString (optionParts, 0);
-            }
             //
             //     [
             //         {
@@ -7650,13 +7650,13 @@ export default class gate extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateOptionsGetMySettlements (this.extend (request, paramsMarketType));
+            const options: Dict = await this.privateOptionsGetMySettlements (queryParams);
+            const optionsResult = this.safeDict (options, 'result', {});
+            const optionRows: Dict[] = this.safeList (optionsResult, 'list', []);
+            const optionSettlements = this.parseSettlements (optionRows, market);
+            const sortedOptions = this.sortBy (optionSettlements, 'timestamp');
+            return this.filterBySymbolSinceLimit (sortedOptions, symbolResolved, since, limit);
         }
-        const result = this.safeDict (response, 'result', {});
-        const data: Dict[] = this.safeList (result, 'list', []);
-        const settlements = this.parseSettlements (data, market);
-        const sorted = this.sortBy (settlements, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, symbolResolved, since, limit);
     }
 
     parseSettlement (settlement: Dict, market: Market = undefined): Dict {
@@ -7775,7 +7775,6 @@ export default class gate extends Exchange {
             return await this.fetchPaginatedCallDynamic ('fetchLedger', code, since, limit, paramsPaginate) as LedgerEntry[];
         }
         let currency: Currency = undefined;
-        let response = undefined;
         const request: Dict = {};
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLedger', undefined, paramsPaginate);
         if ((type === 'spot') || (type === 'margin')) {
@@ -7804,17 +7803,6 @@ export default class gate extends Exchange {
             request['limit'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('to', request, paramsSettle);
-        if (type === 'spot') {
-            response = await this.privateSpotGetAccountBook (this.extend (requestUntil, paramsUntil));
-        } else if (type === 'margin') {
-            response = await this.privateMarginGetAccountBook (this.extend (requestUntil, paramsUntil));
-        } else if (type === 'swap') {
-            response = await this.privateFuturesGetSettleAccountBook (this.extend (requestUntil, paramsUntil));
-        } else if (type === 'future') {
-            response = await this.privateDeliveryGetSettleAccountBook (this.extend (requestUntil, paramsUntil));
-        } else if (type === 'option') {
-            response = await this.privateOptionsGetAccountBook (this.extend (requestUntil, paramsUntil));
-        }
         //
         // spot
         //
@@ -7867,7 +7855,18 @@ export default class gate extends Exchange {
         //         }
         //     ]
         //
-        return this.parseLedger (response, currency, since, limit);
+        if (type === 'spot') {
+            return this.parseLedger (await this.privateSpotGetAccountBook (this.extend (requestUntil, paramsUntil)), currency, since, limit);
+        } else if (type === 'margin') {
+            return this.parseLedger (await this.privateMarginGetAccountBook (this.extend (requestUntil, paramsUntil)), currency, since, limit);
+        } else if (type === 'swap') {
+            return this.parseLedger (await this.privateFuturesGetSettleAccountBook (this.extend (requestUntil, paramsUntil)), currency, since, limit);
+        } else if (type === 'future') {
+            return this.parseLedger (await this.privateDeliveryGetSettleAccountBook (this.extend (requestUntil, paramsUntil)), currency, since, limit);
+        } else if (type === 'option') {
+            return this.parseLedger (await this.privateOptionsGetAccountBook (this.extend (requestUntil, paramsUntil)), currency, since, limit);
+        }
+        return this.parseLedger (undefined, currency, since, limit);
     }
 
     override parseLedgerEntry (item: Dict, currency: Currency = undefined): LedgerEntry {
@@ -8133,7 +8132,6 @@ export default class gate extends Exchange {
         const request: Dict = {
             'contract': market['id'],
         };
-        let response: Dict | List;
         if ((this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false))) {
             if (limit !== undefined) {
                 request['limit'] = limit;
@@ -8143,15 +8141,6 @@ export default class gate extends Exchange {
             const marketId: string = this.safeString (market, 'id', '');
             const optionParts = marketId.split ('-');
             request['underlying'] = this.safeString (optionParts, 0);
-        }
-        if (this.safeBool (market, 'swap', false)) {
-            response = await this.privateFuturesGetSettleLiquidates (this.extend (request, params));
-        } else if (this.safeBool (market, 'future', false)) {
-            response = await this.privateDeliveryGetSettleLiquidates (this.extend (request, params));
-        } else if (this.safeBool (market, 'option', false)) {
-            response = await this.privateOptionsGetPositionClose (this.extend (request, params));
-        } else {
-            throw new NotSupported (this.id + ' fetchMyLiquidations() does not support ' + this.safeString (market, 'type', '') + ' orders');
         }
         //
         // swap and future
@@ -8186,7 +8175,17 @@ export default class gate extends Exchange {
         //         }
         //     ]
         //
-        return this.parseLiquidations (this.toArray (response), market, since, limit);
+        if (this.safeBool (market, 'swap', false)) {
+            const swapLiquidations: List = await this.privateFuturesGetSettleLiquidates (this.extend (request, params));
+            return this.parseLiquidations (this.toArray (swapLiquidations), market, since, limit);
+        } else if (this.safeBool (market, 'future', false)) {
+            const futureLiquidations: List = await this.privateDeliveryGetSettleLiquidates (this.extend (request, params));
+            return this.parseLiquidations (this.toArray (futureLiquidations), market, since, limit);
+        } else if (this.safeBool (market, 'option', false)) {
+            const optionLiquidations: List = await this.privateOptionsGetPositionClose (this.extend (request, params));
+            return this.parseLiquidations (this.toArray (optionLiquidations), market, since, limit);
+        }
+        throw new NotSupported (this.id + ' fetchMyLiquidations() does not support ' + this.safeString (market, 'type', '') + ' orders');
     }
 
     override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
@@ -8418,13 +8417,12 @@ export default class gate extends Exchange {
             market = this.market (symbol);
         }
         const request: Dict = {};
-        let response: Dict;
         const isUnified = this.safeBool (params, 'unified', false);
         const paramsOmitted: Dict = this.omit (params, 'unified');
         if (this.safeBool (market, 'spot', false)) {
             request['currency_pair'] = this.safeString (market, 'id');
             if (isUnified) {
-                response = await this.publicMarginGetUniCurrencyPairsCurrencyPair (this.extend (request, paramsOmitted));
+                const unifiedPair: Dict = await this.publicMarginGetUniCurrencyPairsCurrencyPair (this.extend (request, paramsOmitted));
                 //
                 //     {
                 //         "currency_pair": "BTC_USDT",
@@ -8433,8 +8431,9 @@ export default class gate extends Exchange {
                 //         "leverage": "10"
                 //     }
                 //
+                return this.parseLeverage (unifiedPair, market);
             } else {
-                response = await this.publicMarginGetCurrencyPairsCurrencyPair (this.extend (request, paramsOmitted)); // deprecated
+                const marginPair: Dict = await this.publicMarginGetCurrencyPairsCurrencyPair (this.extend (request, paramsOmitted)); // deprecated
                 //
                 //     {
                 //         "id": "BTC_USDT",
@@ -8447,9 +8446,10 @@ export default class gate extends Exchange {
                 //         "status": 1
                 //     }
                 //
+                return this.parseLeverage (marginPair, market);
             }
         } else if (isUnified) {
-            response = await this.privateUnifiedGetAccounts (this.extend (request, paramsOmitted));
+            const unifiedAccount: Dict = await this.privateUnifiedGetAccounts (this.extend (request, paramsOmitted));
             //
             //     {
             //         "user_id": 10001,
@@ -8500,10 +8500,9 @@ export default class gate extends Exchange {
             //         "leverage": "2"
             //     }
             //
-        } else {
-            throw new NotSupported (this.id + ' fetchLeverage() does not support ' + this.safeString (market, 'type', '') + ' markets');
+            return this.parseLeverage (unifiedAccount, market);
         }
-        return this.parseLeverage (response, market);
+        throw new NotSupported (this.id + ' fetchLeverage() does not support ' + this.safeString (market, 'type', '') + ' markets');
     }
 
     /**
@@ -8521,13 +8520,10 @@ export default class gate extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        let response: Dict | List;
         const isUnified = this.safeBool (params, 'unified', false);
         const paramsOmitted: Dict = this.omit (params, 'unified');
-        let marketIdRequest = 'id';
         if (isUnified) {
-            marketIdRequest = 'currency_pair';
-            response = await this.publicMarginGetUniCurrencyPairs (paramsOmitted);
+            const unifiedPairs: List = await this.publicMarginGetUniCurrencyPairs (paramsOmitted);
             //
             //     [
             //         {
@@ -8538,8 +8534,9 @@ export default class gate extends Exchange {
             //         },
             //     ]
             //
+            return this.parseLeverages (this.toArray (unifiedPairs), symbolsNormalized, 'currency_pair', 'spot');
         } else {
-            response = await this.publicMarginGetCurrencyPairs (paramsOmitted); // deprecated
+            const marginPairs: List = await this.publicMarginGetCurrencyPairs (paramsOmitted); // deprecated
             //
             //     [
             //         {
@@ -8554,8 +8551,8 @@ export default class gate extends Exchange {
             //         },
             //     ]
             //
+            return this.parseLeverages (this.toArray (marginPairs), symbolsNormalized, 'id', 'spot');
         }
-        return this.parseLeverages (this.toArray (response), symbolsNormalized, marketIdRequest, 'spot');
     }
 
     override parseLeverage (leverage: Dict, market: Market = undefined): Leverage {
@@ -8803,14 +8800,6 @@ export default class gate extends Exchange {
         if (until !== undefined) {
             request['to'] = this.parseToInt (until / 1000);
         }
-        let response: List;
-        if (marketType === 'swap') {
-            response = await this.privateFuturesGetSettlePositionClose (this.extend (request, paramsValue));
-        } else if (marketType === 'future') {
-            response = await this.privateDeliveryGetSettlePositionClose (this.extend (request, paramsValue));
-        } else {
-            throw new NotSupported (this.id + ' fetchPositionsHistory() does not support markets of type ' + marketType);
-        }
         //
         //    [
         //        {
@@ -8831,11 +8820,16 @@ export default class gate extends Exchange {
         //        ...
         //    ]
         //
-        let responseList: List = [];
-        if (response !== undefined) {
-            responseList = this.toArray (response);
+        if (marketType === 'swap') {
+            const swapHistory: NullableList = await this.privateFuturesGetSettlePositionClose (this.extend (request, paramsValue));
+            const rows: List = (swapHistory === undefined) ? [] : this.toArray (swapHistory);
+            return this.parsePositions (rows, symbols, paramsValue);
+        } else if (marketType === 'future') {
+            const futureHistory: NullableList = await this.privateDeliveryGetSettlePositionClose (this.extend (request, paramsValue));
+            const rows: List = (futureHistory === undefined) ? [] : this.toArray (futureHistory);
+            return this.parsePositions (rows, symbols, paramsValue);
         }
-        return this.parsePositions (responseList, symbols, paramsValue);
+        throw new NotSupported (this.id + ' fetchPositionsHistory() does not support markets of type ' + marketType);
     }
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {

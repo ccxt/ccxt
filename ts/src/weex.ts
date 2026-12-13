@@ -748,18 +748,15 @@ export default class weex extends Exchange {
      */
     override async fetchTime (params: Dict = {}): Promise<Int> {
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
-        let response = undefined;
-        if (type !== 'spot') {
-            response = await this.contractGetCapiV3MarketTime (paramsMarketType);
-        } else {
-            response = await this.publicGetApiV3Time (paramsMarketType);
-        }
         //
         //     {
         //         "serverTime": 1764505776347
         //     }
         //
-        return this.safeInteger (response, 'serverTime');
+        if (type !== 'spot') {
+            return this.safeInteger (await this.contractGetCapiV3MarketTime (paramsMarketType), 'serverTime');
+        }
+        return this.safeInteger (await this.publicGetApiV3Time (paramsMarketType), 'serverTime');
     }
 
     /**
@@ -1163,57 +1160,56 @@ export default class weex extends Exchange {
         if (symbolsLength === 1) {
             request['symbol'] = this.safeString (market, 'id');
         }
-        let response: NullableDict = undefined;
-        if (marketType === 'spot') {
-            //
-            //     [
-            //         {
-            //             "symbol": "ETHUSDT",
-            //             "priceChange": "-72.98",
-            //             "priceChangePercent": "-0.033811",
-            //             "lastPrice": "2085.46",
-            //             "bidPrice": "2085.44",
-            //             "bidQty": "1.53848",
-            //             "askPrice": "2085.47",
-            //             "askQty": "1.87504",
-            //             "openPrice": "2158.44",
-            //             "highPrice": "2168.40",
-            //             "lowPrice": "2061.12",
-            //             "volume": "157359.56105",
-            //             "quoteVolume": "331284305.7193626",
-            //             "openTime": 1775493000000,
-            //             "closeTime": 1775579400000,
-            //             "count": 59727
-            //         }
-            //     ]
-            //
-            response = await this.publicGetApiV3MarketTicker24hr (this.extend (request, paramsMarketType));
-        } else {
-            //
-            //     [
-            //         {
-            //             "symbol": "ETHUSDT",
-            //             "priceChange": "-75.49",
-            //             "priceChangePercent": "-0.034992",
-            //             "lastPrice": "2081.80",
-            //             "openPrice": "2157.29",
-            //             "highPrice": "2167.51",
-            //             "lowPrice": "2059.17",
-            //             "volume": "623160.426",
-            //             "quoteVolume": "1310647345.19346",
-            //             "openTime": 1775493000000,
-            //             "closeTime": 1775579400000,
-            //             "markPrice": "2081.8",
-            //             "indexPrice": "2082.75"
-            //         }
-            //     ]
-            //
-            response = await this.contractGetCapiV3MarketTicker24hr (this.extend (request, paramsMarketType));
+        const query = this.extend (request, paramsMarketType);
+        const response: Dict | List = (marketType === 'spot') ? await this.publicGetApiV3MarketTicker24hr (query) : await this.contractGetCapiV3MarketTicker24hr (query);
+        // spot
+        //
+        //     [
+        //         {
+        //             "symbol": "ETHUSDT",
+        //             "priceChange": "-72.98",
+        //             "priceChangePercent": "-0.033811",
+        //             "lastPrice": "2085.46",
+        //             "bidPrice": "2085.44",
+        //             "bidQty": "1.53848",
+        //             "askPrice": "2085.47",
+        //             "askQty": "1.87504",
+        //             "openPrice": "2158.44",
+        //             "highPrice": "2168.40",
+        //             "lowPrice": "2061.12",
+        //             "volume": "157359.56105",
+        //             "quoteVolume": "331284305.7193626",
+        //             "openTime": 1775493000000,
+        //             "closeTime": 1775579400000,
+        //             "count": 59727
+        //         }
+        //     ]
+        //
+        // swap
+        //
+        //     [
+        //         {
+        //             "symbol": "ETHUSDT",
+        //             "priceChange": "-75.49",
+        //             "priceChangePercent": "-0.034992",
+        //             "lastPrice": "2081.80",
+        //             "openPrice": "2157.29",
+        //             "highPrice": "2167.51",
+        //             "lowPrice": "2059.17",
+        //             "volume": "623160.426",
+        //             "quoteVolume": "1310647345.19346",
+        //             "openTime": 1775493000000,
+        //             "closeTime": 1775579400000,
+        //             "markPrice": "2081.8",
+        //             "indexPrice": "2082.75"
+        //         }
+        //     ]
+        //
+        // A single ticker is returned as an object instead of a list.
+        if (Array.isArray (response)) {
+            return this.parseTickers (response, symbolsNormalized);
         }
-        if (!Array.isArray (response)) {
-            response = [ response ];
-        }
-        return this.parseTickers (response, symbolsNormalized);
+        return this.parseTickers ([ response ], symbolsNormalized);
     }
 
     /**
@@ -1234,17 +1230,14 @@ export default class weex extends Exchange {
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true);
         const market = this.getMarketFromSymbols (symbolsNormalized);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBidsAsks', market, params);
-        let response = undefined;
-        if (marketType === 'spot') {
-            response = await this.publicGetApiV3MarketTickerBookTicker (paramsMarketType);
+        const response: Dict | List = (marketType === 'spot') ? await this.publicGetApiV3MarketTickerBookTicker (paramsMarketType) : await this.contractGetCapiV3MarketTickerBookTicker (paramsMarketType);
+        let tickers: List = [];
+        if (Array.isArray (response)) {
+            tickers = response;
         } else {
-            response = await this.contractGetCapiV3MarketTickerBookTicker (paramsMarketType);
-        }
-        if (!Array.isArray (response)) {
-            response = [ response ];
+            tickers.push (response);
         }
         const results: Dict[] = [];
-        const tickers: List = response;
         for (let i = 0; i < tickers.length; i++) {
             const rawTicker = this.safeDict (tickers, i, {});
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
@@ -1498,12 +1491,7 @@ export default class weex extends Exchange {
         if ((limit !== undefined) && (limit > 15)) {
             request['limit'] = 200; // default is 15, max is 200
         }
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.publicGetApiV3MarketDepth (this.extend (request, params));
-        } else {
-            response = await this.contractGetCapiV3MarketDepth (this.extend (request, params));
-        }
+        const response: Dict = await this.requestDepth (market, this.extend (request, params));
         //
         //     {
         //         "asks": [
@@ -1524,6 +1512,13 @@ export default class weex extends Exchange {
         const orderbook = this.parseOrderBook (response, symbol);
         orderbook['nonce'] = this.safeInteger (response, 'lastUpdateId');
         return orderbook;
+    }
+
+    async requestDepth (market: Market, request: Dict): Promise<Dict> {
+        if (this.safeBool (market, 'spot', false)) {
+            return await this.publicGetApiV3MarketDepth (request);
+        }
+        return await this.contractGetCapiV3MarketDepth (request);
     }
 
     /**
@@ -1621,7 +1616,6 @@ export default class weex extends Exchange {
         };
         const priceType = this.safeStringUpper (paramsHistorical, 'price');
         const paramsOmitted: Dict = this.omit (paramsHistorical, [ 'historical', 'until', 'price' ]);
-        let response = undefined;
         // hardcap threshold
         const limitResolved: Int = (limit === undefined) ? undefined : Math.min (limit, 1000);
         // the recent-klines endpoints ignore startTime and endTime and only ever return the
@@ -1667,20 +1661,22 @@ export default class weex extends Exchange {
             }
             request['startTime'] = startTime;
             request['endTime'] = endTime;
-            response = await this.contractGetCapiV3MarketHistoryKlines (this.extend (request, paramsOmitted));
-        } else {
-            if (limitResolved !== undefined) {
-                request['limit'] = limitResolved;
-            }
-            if (priceType === 'MARK') {
-                response = await this.contractGetCapiV3MarketMarkPriceKlines (this.extend (request, paramsOmitted));
-            } else if (priceType === 'INDEX') {
-                response = await this.contractGetCapiV3MarketIndexPriceKlines (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.contractGetCapiV3MarketKlines (this.extend (request, paramsOmitted));
-            }
+            const history: List = await this.contractGetCapiV3MarketHistoryKlines (this.extend (request, paramsOmitted));
+            return this.parseOHLCVs (this.toArray (history), market, timeframe, since, limitResolved);
         }
-        return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limitResolved);
+        if (limitResolved !== undefined) {
+            request['limit'] = limitResolved;
+        }
+        if (priceType === 'MARK') {
+            const markKlines: List = await this.contractGetCapiV3MarketMarkPriceKlines (this.extend (request, paramsOmitted));
+            return this.parseOHLCVs (this.toArray (markKlines), market, timeframe, since, limitResolved);
+        }
+        if (priceType === 'INDEX') {
+            const indexKlines: List = await this.contractGetCapiV3MarketIndexPriceKlines (this.extend (request, paramsOmitted));
+            return this.parseOHLCVs (this.toArray (indexKlines), market, timeframe, since, limitResolved);
+        }
+        const klines: List = await this.contractGetCapiV3MarketKlines (this.extend (request, paramsOmitted));
+        return this.parseOHLCVs (this.toArray (klines), market, timeframe, since, limitResolved);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -1717,12 +1713,6 @@ export default class weex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 1000);
         }
-        let response = undefined;
-        if (this.safeBool (market, 'spot', false)) {
-            response = await this.publicGetApiV3MarketTrades (this.extend (request, params));
-        } else {
-            response = await this.contractGetCapiV3MarketTrades (this.extend (request, params));
-        }
         //
         //     [
         //         {
@@ -1736,11 +1726,10 @@ export default class weex extends Exchange {
         //         }
         //     ]
         //
-        let responseList: List = [];
-        if (response !== undefined) {
-            responseList = this.toArray (response);
-        }
-        return this.parseTrades (responseList, market, since, limit);
+        const query = this.extend (request, params);
+        const response: NullableList = this.safeBool (market, 'spot', false) ? await this.publicGetApiV3MarketTrades (query) : await this.contractGetCapiV3MarketTrades (query);
+        const trades: List = (response === undefined) ? [] : this.toArray (response);
+        return this.parseTrades (trades, market, since, limit);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -2049,7 +2038,6 @@ export default class weex extends Exchange {
         if ((sandboxMode) && (requestedType === undefined)) {
             type = 'swap';
         }
-        let response = undefined;
         if (type === 'spot') {
             if (sandboxMode) {
                 throw new NotSupported (this.id + ' fetchBalance() only supports the swap account in sandbox mode, use params["type"] = "swap"');
@@ -2080,7 +2068,7 @@ export default class weex extends Exchange {
             //         "uid": 8886281669
             //     }
             //
-            response = await this.privateGetApiV3Account (paramsMarketType);
+            return this.parseBalanceList (await this.privateGetApiV3Account (paramsMarketType));
         } else {
             //
             //     [
@@ -2094,12 +2082,10 @@ export default class weex extends Exchange {
             //     ]
             //
             if (sandboxMode) {
-                response = await this.contractPrivateGetCapiV3SimBalance (paramsMarketType);
-            } else {
-                response = await this.contractPrivateGetCapiV3AccountBalance (paramsMarketType);
+                return this.parseBalanceList (await this.contractPrivateGetCapiV3SimBalance (paramsMarketType));
             }
+            return this.parseBalanceList (await this.contractPrivateGetCapiV3AccountBalance (paramsMarketType));
         }
-        return this.parseBalanceList (response);
     }
 
     parseBalanceList (response: any): Balances {
@@ -2257,8 +2243,6 @@ export default class weex extends Exchange {
         }
         const market = this.market (symbol);
         const request = this.createSpotOrderRequest (symbol, type, side, amount, price, params);
-        let response: Dict | undefined = undefined;
-        response = await this.privatePostApiV3Order (request);
         //
         //     {
         //         "symbol": "DOGEUSDT",
@@ -2267,6 +2251,7 @@ export default class weex extends Exchange {
         //         "transactTime": 1775608924724
         //     }
         //
+        const response: NullableDict = await this.privatePostApiV3Order (request);
         if (response === undefined) {
             throw new NullResponse (this.id + ' parseOrder() returned empty response');
         }
@@ -2343,17 +2328,24 @@ export default class weex extends Exchange {
         const request = this.createContractOrderRequest (symbol, type, side, amount, price, params);
         const triggerPrice = this.safeString (request, 'triggerPrice');
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
-        let response: Dict | undefined = undefined;
         if (triggerPrice !== undefined) {
             if (sandboxMode) {
                 throw new NotSupported (this.id + ' createOrder() does not support stopLossPrice or takeProfitPrice orders in sandbox mode');
             }
-            response = await this.contractPrivatePostCapiV3AlgoOrder (request);
-        } else if (sandboxMode) {
-            response = await this.contractPrivatePostCapiV3SimOrder (request);
-        } else {
-            response = await this.contractPrivatePostCapiV3Order (request);
+            const algoOrder: NullableDict = await this.contractPrivatePostCapiV3AlgoOrder (request);
+            if (algoOrder === undefined) {
+                throw new NullResponse (this.id + ' createOrder() returned empty response');
+            }
+            return this.parseOrder (algoOrder, market);
         }
+        if (sandboxMode) {
+            const simulationOrder: NullableDict = await this.contractPrivatePostCapiV3SimOrder (request);
+            if (simulationOrder === undefined) {
+                throw new NullResponse (this.id + ' createOrder() returned empty response');
+            }
+            return this.parseOrder (simulationOrder, market);
+        }
+        const response: NullableDict = await this.contractPrivatePostCapiV3Order (request);
         if (response === undefined) {
             throw new NullResponse (this.id + ' createOrder() returned empty response');
         }
@@ -2557,7 +2549,9 @@ export default class weex extends Exchange {
         } else {
             request['orderId'] = id;
         }
-        let response = undefined;
+        const extendedParams: Dict = {
+            'status': 'canceled',
+        };
         if (type === 'spot') {
             // by orderId
             //     {
@@ -2571,18 +2565,24 @@ export default class weex extends Exchange {
             //         "status": "CANCELED"
             //     }
             //
-            response = await this.privateDeleteApiV3Order (this.extend (request, paramsOmitted));
-        } else if (trigger) {
-            response = await this.contractPrivateDeleteCapiV3AlgoOrder (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.contractPrivateDeleteCapiV3Order (this.extend (request, paramsOmitted));
+            const spotResponse: NullableDict = await this.privateDeleteApiV3Order (this.extend (request, paramsOmitted));
+            if (spotResponse === undefined) {
+                throw new NullResponse (this.id + ' parseOrder() returned empty response');
+            }
+            return this.extend (this.parseOrder (spotResponse, market), extendedParams) as Order;
         }
+        if (trigger) {
+            const algoResponse: NullableDict = await this.contractPrivateDeleteCapiV3AlgoOrder (this.extend (request, paramsOmitted));
+            if (algoResponse === undefined) {
+                throw new NullResponse (this.id + ' parseOrder() returned empty response');
+            }
+            return this.extend (this.parseOrder (algoResponse, market), extendedParams) as Order;
+        }
+        const response: NullableDict = await this.contractPrivateDeleteCapiV3Order (this.extend (request, paramsOmitted));
         if (response === undefined) {
             throw new NullResponse (this.id + ' parseOrder() returned empty response');
         }
-        const order = this.parseOrder (response, market);
-        order['status'] = 'canceled';
-        return order;
+        return this.extend (this.parseOrder (response, market), extendedParams) as Order;
     }
 
     /**
@@ -2611,21 +2611,19 @@ export default class weex extends Exchange {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
         const trigger = this.safeBool (paramsMarketType, 'trigger', false);
         const paramsOmitted: Dict = this.omit (paramsMarketType, 'trigger');
-        let response = undefined;
+        const extendedParams: Dict = {
+            'status': 'canceled',
+        };
         if (marketType === 'spot') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument for spot markets');
             }
-            response = await this.privateDeleteApiV3OpenOrders (this.extend (request, paramsOmitted));
-        } else if (trigger) {
-            response = await this.contractPrivateDeleteCapiV3AlgoOpenOrders (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.contractPrivateDeleteCapiV3AllOpenOrders (this.extend (request, paramsOmitted));
+            return this.parseOrders (await this.privateDeleteApiV3OpenOrders (this.extend (request, paramsOmitted)), market, undefined, undefined, extendedParams);
         }
-        const extendedParams: Dict = {
-            'status': 'canceled',
-        };
-        return this.parseOrders (response, market, undefined, undefined, extendedParams);
+        if (trigger) {
+            return this.parseOrders (await this.contractPrivateDeleteCapiV3AlgoOpenOrders (this.extend (request, paramsOmitted)), market, undefined, undefined, extendedParams);
+        }
+        return this.parseOrders (await this.contractPrivateDeleteCapiV3AllOpenOrders (this.extend (request, paramsOmitted)), market, undefined, undefined, extendedParams);
     }
 
     /**
@@ -2669,17 +2667,17 @@ export default class weex extends Exchange {
         } else {
             throw new ArgumentsRequired (this.id + ' cancelOrders() requires an ids argument or clientOrderIds parameter');
         }
-        let response = undefined;
-        if (isSpot) {
-            response = await this.privateDeleteApiV3OrderBatch (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.contractPrivateDeleteCapiV3BatchOrders (this.extend (request, paramsOmitted));
-        }
-        const ordersResponse: Dict[] = this.safeList (response, 'orderList', []);
         const extendedParams: Dict = {
             'status': 'canceled',
         };
-        return this.parseOrders (ordersResponse, market, undefined, undefined, extendedParams);
+        if (isSpot) {
+            const spotResponse: NullableDict = await this.privateDeleteApiV3OrderBatch (this.extend (request, paramsOmitted));
+            const spotOrders: Dict[] = this.safeList (spotResponse, 'orderList', []);
+            return this.parseOrders (spotOrders, market, undefined, undefined, extendedParams);
+        }
+        const contractResponse: NullableDict = await this.contractPrivateDeleteCapiV3BatchOrders (this.extend (request, paramsOmitted));
+        const contractOrders: Dict[] = this.safeList (contractResponse, 'orderList', []);
+        return this.parseOrders (contractOrders, market, undefined, undefined, extendedParams);
     }
 
     /**
@@ -2718,7 +2716,6 @@ export default class weex extends Exchange {
         } else {
             request['orderId'] = id;
         }
-        let response = undefined;
         if (isSpot) {
             //
             //     {
@@ -2738,14 +2735,17 @@ export default class weex extends Exchange {
             //         "isWorking": true
             //     }
             //
-            response = await this.privateGetApiV3Order (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.contractPrivateGetCapiV3Order (this.extend (request, paramsOmitted));
+            const spotOrder: NullableDict = await this.privateGetApiV3Order (this.extend (request, paramsOmitted));
+            if (spotOrder === undefined) {
+                throw new NullResponse (this.id + ' parseOrder() returned empty response');
+            }
+            return this.parseOrder (spotOrder, market);
         }
-        if (response === undefined) {
+        const contractOrder: NullableDict = await this.contractPrivateGetCapiV3Order (this.extend (request, paramsOmitted));
+        if (contractOrder === undefined) {
             throw new NullResponse (this.id + ' parseOrder() returned empty response');
         }
-        return this.parseOrder (response, market);
+        return this.parseOrder (contractOrder, market);
     }
 
     /**
@@ -2785,7 +2785,9 @@ export default class weex extends Exchange {
         if (symbol !== undefined) {
             request['symbol'] = this.safeString (market, 'id');
         }
-        let response = undefined;
+        const extendedParams: Dict = {
+            'status': 'open',
+        };
         if (isSpot) {
             //
             //     [
@@ -2807,7 +2809,7 @@ export default class weex extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateGetApiV3OpenOrders (this.extend (request, paramsPaginate));
+            return this.parseOrders (await this.privateGetApiV3OpenOrders (this.extend (request, paramsPaginate)), market, since, limit, extendedParams);
         } else {
             if (since !== undefined) {
                 request['startTime'] = since;
@@ -2850,7 +2852,7 @@ export default class weex extends Exchange {
                 //         }
                 //     ]
                 //
-                response = await this.contractPrivateGetCapiV3OpenAlgoOrders (this.extend (requestUntil, paramsOmitted));
+                return this.parseOrders (await this.contractPrivateGetCapiV3OpenAlgoOrders (this.extend (requestUntil, paramsOmitted)), market, since, limit, extendedParams);
             } else {
                 //
                 //     [
@@ -2876,13 +2878,9 @@ export default class weex extends Exchange {
                 //         }
                 //     ]
                 //
-                response = await this.contractPrivateGetCapiV3OpenOrders (this.extend (requestUntil, paramsUntil));
+                return this.parseOrders (await this.contractPrivateGetCapiV3OpenOrders (this.extend (requestUntil, paramsUntil)), market, since, limit, extendedParams);
             }
         }
-        const extendedParams: Dict = {
-            'status': 'open',
-        };
-        return this.parseOrders (response, market, since, limit, extendedParams);
     }
 
     /**
@@ -2909,16 +2907,15 @@ export default class weex extends Exchange {
             market = this.market (symbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchClosedOrders', market, params);
-        let orders: NullableList = undefined;
         if (marketType === 'spot') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchClosedOrders() requires a symbol argument for spot markets');
             }
-            orders = await this.fetchOrders (symbol, since, undefined, paramsMarketType);
-        } else {
-            orders = await this.fetchCanceledAndClosedOrders (symbol, since, limit, paramsMarketType);
+            const spotOrders: Order[] = await this.fetchOrders (symbol, since, undefined, paramsMarketType);
+            return this.filterBy (spotOrders, 'status', 'closed') as Order[];
         }
-        return this.filterBy (orders, 'status', 'closed') as Order[];
+        const contractOrders: Order[] = await this.fetchCanceledAndClosedOrders (symbol, since, limit, paramsMarketType);
+        return this.filterBy (contractOrders, 'status', 'closed') as Order[];
     }
 
     /**
@@ -2945,16 +2942,15 @@ export default class weex extends Exchange {
             market = this.market (symbol);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchCanceledOrders', market, params);
-        let orders: NullableList = undefined;
         if (marketType === 'spot') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchCanceledOrders() requires a symbol argument for spot markets');
             }
-            orders = await this.fetchOrders (symbol, since, undefined, paramsMarketType);
-        } else {
-            orders = await this.fetchCanceledAndClosedOrders (symbol, since, limit, paramsMarketType);
+            const spotOrders: Order[] = await this.fetchOrders (symbol, since, undefined, paramsMarketType);
+            return this.filterBy (spotOrders, 'status', 'canceled') as Order[];
         }
-        return this.filterBy (orders, 'status', 'canceled') as Order[];
+        const contractOrders: Order[] = await this.fetchCanceledAndClosedOrders (symbol, since, limit, paramsMarketType);
+        return this.filterBy (contractOrders, 'status', 'canceled') as Order[];
     }
 
     /**
@@ -3064,12 +3060,6 @@ export default class weex extends Exchange {
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsPaginate);
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
-        let response = undefined;
-        if (sandboxMode) {
-            response = await this.contractPrivateGetCapiV3SimOrderHistory (this.extend (requestUntil, paramsUntil));
-        } else {
-            response = await this.contractPrivateGetCapiV3OrderHistory (this.extend (requestUntil, paramsUntil));
-        }
         //
         //     [
         //         {
@@ -3094,7 +3084,10 @@ export default class weex extends Exchange {
         //         }
         //     ]
         //
-        return this.parseOrders (response, market, since, limit);
+        if (sandboxMode) {
+            return this.parseOrders (await this.contractPrivateGetCapiV3SimOrderHistory (this.extend (requestUntil, paramsUntil)), market, since, limit);
+        }
+        return this.parseOrders (await this.contractPrivateGetCapiV3OrderHistory (this.extend (requestUntil, paramsUntil)), market, since, limit);
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
@@ -3374,7 +3367,6 @@ export default class weex extends Exchange {
             request['limit'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsPaginate);
-        let response = undefined;
         if (isSpot) {
             //
             //     [
@@ -3391,7 +3383,9 @@ export default class weex extends Exchange {
             //         }
             //     ]
             //
-            response = await this.privateGetApiV3MyTrades (this.extend (requestUntil, paramsUntil));
+            const spotTrades: NullableList = await this.privateGetApiV3MyTrades (this.extend (requestUntil, paramsUntil));
+            const trades: List = (spotTrades === undefined) ? [] : this.toArray (spotTrades);
+            return this.parseTrades (trades, market, since, limit);
         } else {
             //
             //     [
@@ -3413,13 +3407,10 @@ export default class weex extends Exchange {
             //         }
             //     ]
             //
-            response = await this.contractPrivateGetCapiV3UserTrades (this.extend (requestUntil, paramsUntil));
+            const contractTrades: NullableList = await this.contractPrivateGetCapiV3UserTrades (this.extend (requestUntil, paramsUntil));
+            const trades: List = (contractTrades === undefined) ? [] : this.toArray (contractTrades);
+            return this.parseTrades (trades, market, since, limit);
         }
-        let responseList: List = [];
-        if (response !== undefined) {
-            responseList = this.toArray (response);
-        }
-        return this.parseTrades (responseList, market, since, limit);
     }
 
     /**
@@ -3714,13 +3705,10 @@ export default class weex extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
-        let response = undefined;
         if (sandboxMode) {
-            response = await this.contractPrivateGetCapiV3SimPositionAllPosition (params);
-        } else {
-            response = await this.contractPrivateGetCapiV3AccountPositionAllPosition (params);
+            return this.parsePositions (await this.contractPrivateGetCapiV3SimPositionAllPosition (params), symbolsNormalized);
         }
-        return this.parsePositions (response, symbolsNormalized);
+        return this.parsePositions (await this.contractPrivateGetCapiV3AccountPositionAllPosition (params), symbolsNormalized);
     }
 
     /**

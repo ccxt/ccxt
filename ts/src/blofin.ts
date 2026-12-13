@@ -1030,14 +1030,14 @@ export default class blofin extends Exchange {
         const request: Dict = {
             'instId': market['id'],
         };
-        let response = undefined;
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
         const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsNoPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
-        if (method === 'publicGetMarketTrades') {
-            response = await this.publicGetMarketTrades (this.extend (request, paramsMethod));
+        if (method !== 'publicGetMarketTrades') {
+            return this.parseTrades ([], market, since, limit);
         }
+        const response: Dict = await this.publicGetMarketTrades (this.extend (request, paramsMethod));
         const data = this.safeList (response, 'data', []) as List;
         return this.parseTrades (data, market, since, limit);
     }
@@ -1379,14 +1379,13 @@ export default class blofin extends Exchange {
         const [ accountType, paramsAccountType ] = this.handleOptionStringAndParams2 (params, 'fetchBalance', 'accountType', 'type');
         const request: Dict = {
         };
-        let response: Dict;
         if (accountType !== undefined && accountType !== 'swap') {
             const parsedAccountType = this.safeString (this.options['accountsByType'], accountType, accountType);
             request['accountType'] = parsedAccountType;
-            response = await this.privateGetAssetBalances (this.extend (request, paramsAccountType));
-        } else {
-            response = await this.privateGetAccountBalance (this.extend (request, paramsAccountType));
+            const assets: Dict = await this.privateGetAssetBalances (this.extend (request, paramsAccountType));
+            return this.parseBalanceByType (assets);
         }
+        const response: Dict = await this.privateGetAccountBalance (this.extend (request, paramsAccountType));
         return this.parseBalanceByType (response);
     }
 
@@ -1643,25 +1642,23 @@ export default class blofin extends Exchange {
         const [ isTpslEndpoint, paramsTpsl ] = this.handleOptionBoolAndParams (params, 'createOrder', 'tpsl', false);
         const isCombinedSlTp = (isStopLossPriceDefined && isTakeProfitPriceDefined) || isTpslEndpoint;
         const isSlOrTp = isStopLossPriceDefined || isTakeProfitPriceDefined;
-        let response: Dict;
         const reduceOnly = this.safeBool (paramsTpsl, 'reduceOnly');
         if (reduceOnly !== undefined) {
             paramsTpsl['reduceOnly'] = reduceOnly ? 'true' : 'false';
         }
         if (isCombinedSlTp) {
             const tpslRequest = this.createTpslOrderRequest (symbol, type, side, amount, price, paramsTpsl);
-            response = await this.privatePostTradeOrderTpsl (tpslRequest);
-        } else if (isTriggerOrder || isSlOrTp) {
-            const triggerRequest = this.createOrderRequest (symbol, type, side, amount, price, paramsTpsl);
-            response = await this.privatePostTradeOrderAlgo (triggerRequest);
-        } else {
-            const request = this.createOrderRequest (symbol, type, side, amount, price, paramsTpsl);
-            response = await this.privatePostTradeOrder (request);
+            const tpslResponse: Dict = await this.privatePostTradeOrderTpsl (tpslRequest);
+            const tpslData = this.safeDict (tpslResponse, 'data', {});
+            return this.parseOrder (this.extend ({}, tpslData), market);
         }
-        if (isCombinedSlTp || isSlOrTp || isTriggerOrder) {
-            const dataDict = this.safeDict (response, 'data', {});
-            return this.parseOrder (this.extend ({}, dataDict), market);
+        const request = this.createOrderRequest (symbol, type, side, amount, price, paramsTpsl);
+        if (isTriggerOrder || isSlOrTp) {
+            const algoResponse: Dict = await this.privatePostTradeOrderAlgo (request);
+            const algoData = this.safeDict (algoResponse, 'data', {});
+            return this.parseOrder (this.extend ({}, algoData), market);
         }
+        const response: Dict = await this.privatePostTradeOrder (request);
         const data = this.safeList (response, 'data', []);
         const first = this.safeDict (data, 0);
         const order = this.parseOrder (this.extend ({}, first), market);
@@ -1941,8 +1938,17 @@ export default class blofin extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const response: Dict = await this.requestOrderDetail (id, market['id'], params);
+        const data = this.safeDict (response, 'data');
+        if (data === undefined) {
+            throw new OrderNotFound (this.id + ' fetchOrder() could not find order ' + id);
+        }
+        return this.parseOrder (data, market);
+    }
+
+    async requestOrderDetail (id: string, marketId: Str, params: Dict = {}): Promise<Dict> {
         const request: Dict = {
-            'instId': market['id'],
+            'instId': marketId,
         };
         const isTpsl = this.safeBool2 (params, 'tpsl', 'TPSL', false);
         const clientOrderId = this.safeString (params, 'clientOrderId');
@@ -1954,17 +1960,10 @@ export default class blofin extends Exchange {
             request['orderId'] = id;
         }
         const query = this.omit (params, [ 'clientOrderId', 'tpsl', 'TPSL' ]);
-        let response: Dict;
         if (isTpsl) {
-            response = await this.privateGetTradeOrderTpslDetail (this.extend (request, query));
-        } else {
-            response = await this.privateGetTradeOrderDetail (this.extend (request, query));
+            return await this.privateGetTradeOrderTpslDetail (this.extend (request, query));
         }
-        const data = this.safeDict (response, 'data');
-        if (data === undefined) {
-            throw new OrderNotFound (this.id + ' fetchOrder() could not find order ' + id);
-        }
-        return this.parseOrder (data, market);
+        return await this.privateGetTradeOrderDetail (this.extend (request, query));
     }
 
     /**
@@ -2004,17 +2003,16 @@ export default class blofin extends Exchange {
         const isTpSl = this.safeBool2 (paramsPaginate, 'tpsl', 'TPSL', false);
         const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsPaginate, 'fetchOpenOrders', 'method', 'privateGetTradeOrdersPending');
         const query = this.omit (paramsMethod, [ 'method', 'stop', 'trigger', 'tpsl', 'TPSL' ]);
-        let response: Dict;
         if ((isTpSl) || (method === 'privateGetTradeOrdersTpslPending')) {
-            response = await this.privateGetTradeOrdersTpslPending (this.extend (request, query));
+            const tpslResponse: Dict = await this.privateGetTradeOrdersTpslPending (this.extend (request, query));
+            return this.parseOrders (this.safeList (tpslResponse, 'data', []), market, since, limit);
         } else if ((isTrigger) || (method === 'privateGetTradeOrdersAlgoPending')) {
             request['orderType'] = 'trigger';
-            response = await this.privateGetTradeOrdersAlgoPending (this.extend (request, query));
-        } else {
-            response = await this.privateGetTradeOrdersPending (this.extend (request, query));
+            const algoResponse: Dict = await this.privateGetTradeOrdersAlgoPending (this.extend (request, query));
+            return this.parseOrders (this.safeList (algoResponse, 'data', []), market, since, limit);
         }
-        const data = this.safeList (response, 'data', []) as List;
-        return this.parseOrders (data, market, since, limit);
+        const response: Dict = await this.privateGetTradeOrdersPending (this.extend (request, query));
+        return this.parseOrders (this.safeList (response, 'data', []), market, since, limit);
     }
 
     /**
@@ -2056,7 +2054,6 @@ export default class blofin extends Exchange {
         }
         const type = 'swap';
         const [ typeMarketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, paramsUntil, type);
-        let response: Dict;
         if (typeMarketType === 'spot') {
             requestUntil['instType'] = 'SPOT';
             //
@@ -2080,10 +2077,10 @@ export default class blofin extends Exchange {
             //         ]
             //     }
             //
-            response = await this.privateGetSpotTradeFillsHistory (this.extend (requestUntil, paramsMarketType));
-        } else {
-            response = await this.privateGetTradeFillsHistory (this.extend (requestUntil, paramsMarketType));
+            const spotResponse: Dict = await this.privateGetSpotTradeFillsHistory (this.extend (requestUntil, paramsMarketType));
+            return this.parseTrades (this.safeList (spotResponse, 'data', []), market, since, limit);
         }
+        const response: Dict = await this.privateGetTradeFillsHistory (this.extend (requestUntil, paramsMarketType));
         const data = this.safeList (response, 'data', []) as List;
         return this.parseTrades (data, market, since, limit);
     }
@@ -2924,14 +2921,13 @@ export default class blofin extends Exchange {
                 });
             }
         }
-        let response: Dict;
+        // Do not extend request with params, otherwise the array will be turned into an object.
         if (method === 'privatePostTradeCancelTpsl') {
-            response = await this.privatePostTradeCancelTpsl (request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        } else {
-            response = await this.privatePostTradeCancelBatchOrders (request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
+            const tpslResponse: Dict = await this.privatePostTradeCancelTpsl (request);
+            return this.parseOrders (this.safeList (tpslResponse, 'data', []), market, undefined, undefined, params);
         }
-        const ordersData = this.safeList (response, 'data', []) as List;
-        return this.parseOrders (ordersData, market, undefined, undefined, params);
+        const response: Dict = await this.privatePostTradeCancelBatchOrders (request);
+        return this.parseOrders (this.safeList (response, 'data', []), market, undefined, undefined, params);
     }
 
     /**
@@ -3533,14 +3529,12 @@ export default class blofin extends Exchange {
         const isTrigger = this.safeBoolN (paramsPaginate, [ 'stop', 'trigger', 'tpsl', 'TPSL' ], false);
         const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsPaginate, 'fetchClosedOrders', 'method', 'privateGetTradeOrdersHistory');
         const query = this.omit (paramsMethod, [ 'method', 'stop', 'trigger', 'tpsl', 'TPSL' ]);
-        let response: Dict;
         if ((isTrigger) || (method === 'privateGetTradeOrdersTpslHistory')) {
-            response = await this.privateGetTradeOrdersTpslHistory (this.extend (request, query));
-        } else {
-            response = await this.privateGetTradeOrdersHistory (this.extend (request, query));
+            const tpslResponse: Dict = await this.privateGetTradeOrdersTpslHistory (this.extend (request, query));
+            return this.parseOrders (this.safeList (tpslResponse, 'data', []), market, since, limit);
         }
-        const data = this.safeList (response, 'data', []) as List;
-        return this.parseOrders (data, market, since, limit);
+        const response: Dict = await this.privateGetTradeOrdersHistory (this.extend (request, query));
+        return this.parseOrders (this.safeList (response, 'data', []), market, since, limit);
     }
 
     /**

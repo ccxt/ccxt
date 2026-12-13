@@ -528,12 +528,10 @@ export default class bittrade extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const method = this.safeString (this.options['fetchMarkets'], 'method', 'publicGetCommonSymbols');
-        let response = undefined;
-        if (method === 'publicGetCommonSymbols') {
-            response = await this.publicGetCommonSymbols (params);
-        } else {
+        if (method !== 'publicGetCommonSymbols') {
             throw new NotSupported (this.id + ' fetchMarkets() does not support the ' + method + ' method');
         }
+        const response: Dict = await this.publicGetCommonSymbols (params);
         //
         //    {
         //        "status": "ok",
@@ -1278,13 +1276,11 @@ export default class bittrade extends Exchange {
         const request: Dict = {
             'id': account['id'],
         };
-        let response = undefined;
         if (method === 'privateGetAccountAccountsIdBalance') {
-            response = await this.privateGetAccountAccountsIdBalance (this.extend (request, params));
-        } else {
-            throw new NotSupported (this.id + ' fetchBalance() does not support the ' + method + ' method');
+            const balance: Dict = await this.privateGetAccountAccountsIdBalance (this.extend (request, params));
+            return this.parseBalance (balance);
         }
-        return this.parseBalance (response);
+        throw new NotSupported (this.id + ' fetchBalance() does not support the ' + method + ' method');
     }
 
     async fetchOrdersByStates (states: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
@@ -1300,12 +1296,13 @@ export default class bittrade extends Exchange {
             request['symbol'] = market['id'];
         }
         const method = this.safeString (this.options['fetchOrdersByStates'], 'method', 'privateGetOrderOrders');
-        let response = undefined;
         if ((method === 'private_get_order_history') || (method === 'privateGetOrderHistory')) {
-            response = await this.privateGetOrderHistory (this.extend (request, params));
-        } else {
-            response = await this.privateGetOrderOrders (this.extend (request, params));
+            const historyResponse: Dict = await this.privateGetOrderHistory (this.extend (request, params));
+            const history: Dict[] = this.safeList (historyResponse, 'data', []);
+            return this.parseOrders (history, market, since, limit);
         }
+        const response: Dict = await this.privateGetOrderOrders (this.extend (request, params));
+        const orders: Dict[] = this.safeList (response, 'data', []);
         //
         //     { "status":   "ok",
         //         "data": [ {                  id:  13997833016,
@@ -1323,7 +1320,7 @@ export default class bittrade extends Exchange {
         //                                 "state": "filled",
         //                         "canceled-at":  0                      }  ] }
         //
-        return this.parseOrders (this.safeList (response, 'data', []), market, since, limit);
+        return this.parseOrders (orders, market, since, limit);
     }
 
     /**
@@ -1642,12 +1639,10 @@ export default class bittrade extends Exchange {
             request['price'] = this.priceToPrecision (symbol, price);
         }
         const method = this.safeString (this.options['createOrder'], 'method', 'privatePostOrderOrdersPlace');
-        let response = undefined;
-        if (method === 'privatePostOrderOrdersPlace') {
-            response = await this.privatePostOrderOrdersPlace (this.extend (request, paramsOrder));
-        } else {
+        if (method !== 'privatePostOrderOrdersPlace') {
             throw new NotSupported (this.id + ' createOrder() does not support the ' + method + ' method');
         }
+        const response: Dict = await this.privatePostOrderOrdersPlace (this.extend (request, paramsOrder));
         const id = this.safeString (response, 'data');
         return this.safeOrder ({
             'info': response,
