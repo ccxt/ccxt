@@ -40,6 +40,8 @@ const predictionParsers = new Set(['parsePredictionTrade', 'parsePredictionOrder
 type VirtualMethods = Readonly<Record<string, boolean>>;
 
 class BaseContext extends GoEmitCtx {
+    private readonly precisionInputs = new WeakMap<IRExpr, string>();
+
     constructor(mod: IRModule, cls: IRClass, imports: GoImportTracker, readonly virtual: VirtualMethods,
         readonly inherited: ReadonlyMap<string, GoMethodSig>) {
         super(mod, cls, undefined, imports);
@@ -47,6 +49,37 @@ class BaseContext extends GoEmitCtx {
     }
 
     baseStmt(stmt: IRStmt, indent: string) {
+        // The precision API takes any, including nil *string and *float64
+        // values. Normalize once at the TS null guard: a typed nil in an
+        // interface is non-nil and would otherwise round to the string "0".
+        if (stmt.kind === 'ifStmt' && stmt.cond.kind === 'compare' && stmt.cond.op === 'eq'
+            && stmt.cond.left.kind === 'varRef' && stmt.cond.right.kind === 'nullLit'
+            && this.lookupVarType(stmt.cond.left.name) === 'any' && stmt.thenBody.length === 1
+            && stmt.thenBody[0].kind === 'returnStmt' && stmt.thenBody[0].value?.kind === 'nullLit' && !stmt.elseBody) {
+            const name = stmt.cond.left.name;
+            const body = this.ownMethods.get(`${name}ToPrecision`)?.body;
+            if (body?.[0] === stmt && this.currentRetGoType === '*string') {
+                for (const use of body) {
+                    const call = use.kind === 'varDecl' ? use.init : use.kind === 'returnStmt' ? use.value : undefined;
+                    if (call?.kind !== 'methodCall' || call.receiver.kind !== 'thisRef' || call.method !== 'decimalToPrecision'
+                        || call.args[0]?.kind !== 'varRef' || call.args[0].name !== name) continue;
+                    const text = this.nextTmp('decimal');
+                    this.precisionInputs.set(call.args[0], text);
+                    return [`${indent}${text} := this.ForceString(${safeGoName(name)})`, `${indent}if ${text} == nil {`,
+                        `${indent}\treturn nil`, `${indent}}`];
+                }
+            }
+        }
+        if (stmt.kind === 'varDecl' && stmt.init?.kind === 'parseInt' && stmt.init.arg.kind === 'varRef'
+            && this.lookupVarType(stmt.init.arg.name) === '*string' && this.ownMethods.get('parsePrecision')?.body.includes(stmt)) {
+            // Invalid precision cannot be used as a loop bound. Keep it
+            // absent so that the source's following null guard can return.
+            const input = safeGoName(stmt.init.arg.name);
+            const target = this.declareVar(stmt.name, '*int64');
+            this.imports.useStd('strconv');
+            return [`${indent}var ${target} *int64`, `${indent}if parsed, err := strconv.ParseInt(*${input}, 10, 64); err == nil {`,
+                `${indent}\t${target} = &parsed`, `${indent}}`];
+        }
         // parseToInt deliberately converts a decimal via parseFloat and
         // truncates it. A cast to TS `any` does not turn it back into text.
         if (stmt.kind === 'varDecl' && stmt.init?.kind === 'parseFloat' && stmt.init.arg.kind === 'varRef'
@@ -74,6 +107,8 @@ class BaseContext extends GoEmitCtx {
     }
 
     baseExpr(expr: IRExpr, expected?: string): GoExprResult | undefined {
+        const precision = this.precisionInputs.get(expr);
+        if (precision) return { code: `*${precision}`, goType: 'string' };
         const base = emitStateExpr(this, expr) ?? emitDynamicExpr(this, expr) ?? emitBaseRead(this, expr, expected);
         if (base) return base;
         if (expr.kind === 'compare' && expr.left.kind === 'strIndexOf' && expr.left.target.kind === 'varRef'

@@ -3031,8 +3031,10 @@ function emitExpr(ctx: GoEmitCtx, expr: IRExpr, returnType?: string): GoExprResu
         }
         const item = ctx.withExprDepth(ctx.exprDepth + 1, () => emitExpr(ctx, expr.item));
         const elemType = arr.goType.startsWith('[]') ? arr.goType.slice(2) : 'any';
+        // Base candle parsers feed numeric-index sorting and since/limit
+        // filtering: the list must contain rows, not boxed OHLCV structs.
         const itemCode = elemType === 'any'
-            ? unwrapStructOrSliceForAny(ctx, item)
+            ? ctx.baseExpr && item.goType === 'OHLCV' ? coerceValue(ctx, item, '[]any') : unwrapStructOrSliceForAny(ctx, item)
             : coerceValue(ctx, item, elemType);
         if (arr.goType === 'any' && expr.target.kind === 'dictGet') {
             const list = ctx.nextTmp('rows');
