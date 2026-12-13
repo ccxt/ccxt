@@ -12380,7 +12380,7 @@ export default class bitget extends Exchange {
             //
         }
         const data: Dict[] = this.safeList (response, 'data', []);
-        const ratios: List = [];
+        const ratios: Dict[] = [];
         let i = 0;
         const dataLength = data.length;
         while (i < dataLength) {
@@ -12388,11 +12388,10 @@ export default class bitget extends Exchange {
             i = i + 1;
             const timestamp = this.safeInteger (entry, 'ts');
             if ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until))) {
-                ratios.push (this.parseLongShortRatio (entry, market));
+                ratios.push (entry);
             }
         }
-        const sorted = this.sortBy (ratios, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as LongShortRatio[];
+        return this.parseLongShortRatioHistory (ratios, market, since, limit);
     }
 
     override parseLongShortRatio (info: Dict, market: Market = undefined): LongShortRatio {
