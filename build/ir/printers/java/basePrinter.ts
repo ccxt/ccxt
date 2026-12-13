@@ -104,9 +104,11 @@ class BaseContext extends JavaPrintContext {
     }
 
     override baseLocal = (name: string, init?: IRExpr, slot?: number): string | undefined => {
-        // Request bodies passed through option extraction can be lists as well as dictionaries.
         const method = this.currentMethod?.name;
         if (method === 'cleanCache' && name === 'client' && init?.kind === 'arrGet') return 'Client';
+        // The sandbox entry is a boolean, filtered only after the lookup.
+        if (method === 'featuresMapper' && name === 'featureBlock') return 'Object';
+        // Request bodies passed through option extraction can be lists as well as dictionaries.
         if (method === 'fetch2' && (name === 'requestParams' || slot === 1)) return 'Object';
         if (method === 'handleParamString' && name === 'paramsOmitted') return 'Object';
         if (method === 'handleOptionAndParams' && (slot === 1 || name === 'paramsOmitted')) return 'Object';
