@@ -3766,7 +3766,7 @@ export default class kraken extends Exchange {
         if (response === undefined) {
             return undefined;
         }
-        if (this.safeString(body, 0) === '{') {
+        if (body.startsWith('{')) {
             const message = this.id + ' ' + body;
             const errors = this.safeList(response, 'error');
             if (errors !== undefined) {

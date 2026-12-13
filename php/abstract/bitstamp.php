@@ -100,6 +100,12 @@ abstract class bitstamp extends \ccxt\Exchange {
     /**
      * @return list<mixed>
      */
+    public function public_get_margin_tiers($params = array()) {
+        return $this->request('margin_tiers/', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
     public function private_get_travel_rule_contacts($params = array()) {
         return $this->request('travel_rule/contacts/', array('private'), 'GET', $params, array("cost" => 1));
     }
@@ -126,6 +132,24 @@ abstract class bitstamp extends \ccxt\Exchange {
      */
     public function private_get_travel_rule_address_verification($params = array()) {
         return $this->request('travel_rule/address_verification/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_get_travel_rule_contacts_contact_uuid($params = array()) {
+        return $this->request('travel_rule/contacts/{contact_uuid}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_travel_rule_satoshi_test($params = array()) {
+        return $this->request('travel_rule/satoshi_test/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_get_travel_rule_satoshi_test_satoshi_test_uid($params = array()) {
+        return $this->request('travel_rule/satoshi_test/{satoshi_test_uid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -155,7 +179,73 @@ abstract class bitstamp extends \ccxt\Exchange {
      * @return list<mixed>
      */
     public function private_get_trade_history_pair($params = array()) {
-        return $this->request('trade_history/{pair}', array('private'), 'GET', $params, array("cost" => 1));
+        return $this->request('trade_history/{pair}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_my_markets($params = array()) {
+        return $this->request('my_markets/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_open_positions($params = array()) {
+        return $this->request('open_positions/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_open_positions_market_symbol($params = array()) {
+        return $this->request('open_positions/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_get_position_status_position_id($params = array()) {
+        return $this->request('position_status/{position_id}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_position_history($params = array()) {
+        return $this->request('position_history/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_position_history_market_symbol($params = array()) {
+        return $this->request('position_history/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_position_settlement_transactions($params = array()) {
+        return $this->request('position_settlement_transactions/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_position_settlement_transactions_transaction_id($params = array()) {
+        return $this->request('position_settlement_transactions/{transaction_id}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_get_margin_info($params = array()) {
+        return $this->request('margin_info/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_leverage_settings($params = array()) {
+        return $this->request('leverage_settings/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_get_collateral_currencies($params = array()) {
+        return $this->request('collateral_currencies/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -212,6 +302,12 @@ abstract class bitstamp extends \ccxt\Exchange {
         return $this->request('crypto-transactions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_post_crypto_transactions_deposits_deposit_id($params = array()) {
+        return $this->request('crypto-transactions/deposits/{deposit_id}/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
      * @return array<string, mixed>
      */
     public function private_post_crypto_transactions_deposits_deposit_id_reject($params = array()) {
@@ -222,6 +318,12 @@ abstract class bitstamp extends \ccxt\Exchange {
      */
     public function private_post_open_order($params = array()) {
         return $this->request('open_order', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function private_post_open_orders($params = array()) {
+        return $this->request('open_orders/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -329,7 +431,7 @@ abstract class bitstamp extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function private_post_fees_trading_market_symbol($params = array()) {
-        return $this->request('fees/trading/{market_symbol}', array('private'), 'POST', $params, array("cost" => 1));
+        return $this->request('fees/trading/{market_symbol}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -382,6 +484,54 @@ abstract class bitstamp extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function private_post_instant_convert_address_new($params = array()) {
+        return $this->request('instant_convert_address/new/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_instant_convert_address_info($params = array()) {
+        return $this->request('instant_convert_address/info/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_close_position($params = array()) {
+        return $this->request('close_position/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_close_positions($params = array()) {
+        return $this->request('close_positions/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function private_post_adjust_position_collateral($params = array()) {
+        return $this->request('adjust_position_collateral/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_collateral_change_impact($params = array()) {
+        return $this->request('collateral_change_impact/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_estimated_order_impact($params = array()) {
+        return $this->request('estimated_order_impact/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_leverage_settings($params = array()) {
+        return $this->request('leverage_settings/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function private_post_btc_unconfirmed($params = array()) {
         return $this->request('btc_unconfirmed/', array('private'), 'POST', $params, array("cost" => 1));
     }
@@ -414,6 +564,18 @@ abstract class bitstamp extends \ccxt\Exchange {
      */
     public function private_post_account_order_data($params = array()) {
         return $this->request('account_order_data/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_currency_withdrawal($params = array()) {
+        return $this->request('{currency}_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_currency_address($params = array()) {
+        return $this->request('{currency}_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return array<string, mixed>
@@ -1396,6 +1558,18 @@ abstract class bitstamp extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function private_post_travel_rule_addresses($params = array()) {
+        return $this->request('travel_rule/addresses/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_travel_rule_satoshi_test($params = array()) {
+        return $this->request('travel_rule/satoshi_test/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function private_post_travel_rule_utxo_xpub_registrations($params = array()) {
         return $this->request('travel_rule/utxo/xpub_registrations/', array('private'), 'POST', $params, array("cost" => 1));
     }
@@ -1421,7 +1595,7 @@ abstract class bitstamp extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function private_post_earn_unsubscribe($params = array()) {
-        return $this->request('earn/unsubscribe', array('private'), 'POST', $params, array("cost" => 1));
+        return $this->request('earn/unsubscribe/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return array<string, mixed>
@@ -1744,6 +1918,12 @@ abstract class bitstamp extends \ccxt\Exchange {
     /**
      * @return list<mixed>
      */
+    public function publicGetMarginTiers($params = array()) {
+        return $this->request('margin_tiers/', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
     public function privateGetTravelRuleContacts($params = array()) {
         return $this->request('travel_rule/contacts/', array('private'), 'GET', $params, array("cost" => 1));
     }
@@ -1770,6 +1950,24 @@ abstract class bitstamp extends \ccxt\Exchange {
      */
     public function privateGetTravelRuleAddressVerification($params = array()) {
         return $this->request('travel_rule/address_verification/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateGetTravelRuleContactsContactUuid($params = array()) {
+        return $this->request('travel_rule/contacts/{contact_uuid}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetTravelRuleSatoshiTest($params = array()) {
+        return $this->request('travel_rule/satoshi_test/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateGetTravelRuleSatoshiTestSatoshiTestUid($params = array()) {
+        return $this->request('travel_rule/satoshi_test/{satoshi_test_uid}/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -1799,7 +1997,73 @@ abstract class bitstamp extends \ccxt\Exchange {
      * @return list<mixed>
      */
     public function privateGetTradeHistoryPair($params = array()) {
-        return $this->request('trade_history/{pair}', array('private'), 'GET', $params, array("cost" => 1));
+        return $this->request('trade_history/{pair}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetMyMarkets($params = array()) {
+        return $this->request('my_markets/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetOpenPositions($params = array()) {
+        return $this->request('open_positions/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetOpenPositionsMarketSymbol($params = array()) {
+        return $this->request('open_positions/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateGetPositionStatusPositionId($params = array()) {
+        return $this->request('position_status/{position_id}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetPositionHistory($params = array()) {
+        return $this->request('position_history/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetPositionHistoryMarketSymbol($params = array()) {
+        return $this->request('position_history/{market_symbol}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetPositionSettlementTransactions($params = array()) {
+        return $this->request('position_settlement_transactions/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetPositionSettlementTransactionsTransactionId($params = array()) {
+        return $this->request('position_settlement_transactions/{transaction_id}/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateGetMarginInfo($params = array()) {
+        return $this->request('margin_info/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetLeverageSettings($params = array()) {
+        return $this->request('leverage_settings/', array('private'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privateGetCollateralCurrencies($params = array()) {
+        return $this->request('collateral_currencies/', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -1856,6 +2120,12 @@ abstract class bitstamp extends \ccxt\Exchange {
         return $this->request('crypto-transactions/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privatePostCryptoTransactionsDepositsDepositId($params = array()) {
+        return $this->request('crypto-transactions/deposits/{deposit_id}/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
      * @return array<string, mixed>
      */
     public function privatePostCryptoTransactionsDepositsDepositIdReject($params = array()) {
@@ -1866,6 +2136,12 @@ abstract class bitstamp extends \ccxt\Exchange {
      */
     public function privatePostOpenOrder($params = array()) {
         return $this->request('open_order', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return list<mixed>
+     */
+    public function privatePostOpenOrders($params = array()) {
+        return $this->request('open_orders/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -1973,7 +2249,7 @@ abstract class bitstamp extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function privatePostFeesTradingMarketSymbol($params = array()) {
-        return $this->request('fees/trading/{market_symbol}', array('private'), 'POST', $params, array("cost" => 1));
+        return $this->request('fees/trading/{market_symbol}/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return list<mixed>
@@ -2026,6 +2302,54 @@ abstract class bitstamp extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function privatePostInstantConvertAddressNew($params = array()) {
+        return $this->request('instant_convert_address/new/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostInstantConvertAddressInfo($params = array()) {
+        return $this->request('instant_convert_address/info/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostClosePosition($params = array()) {
+        return $this->request('close_position/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostClosePositions($params = array()) {
+        return $this->request('close_positions/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>|list<mixed>
+     */
+    public function privatePostAdjustPositionCollateral($params = array()) {
+        return $this->request('adjust_position_collateral/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostCollateralChangeImpact($params = array()) {
+        return $this->request('collateral_change_impact/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostEstimatedOrderImpact($params = array()) {
+        return $this->request('estimated_order_impact/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostLeverageSettings($params = array()) {
+        return $this->request('leverage_settings/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function privatePostBtcUnconfirmed($params = array()) {
         return $this->request('btc_unconfirmed/', array('private'), 'POST', $params, array("cost" => 1));
     }
@@ -2058,6 +2382,18 @@ abstract class bitstamp extends \ccxt\Exchange {
      */
     public function privatePostAccountOrderData($params = array()) {
         return $this->request('account_order_data/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostCurrencyWithdrawal($params = array()) {
+        return $this->request('{currency}_withdrawal/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostCurrencyAddress($params = array()) {
+        return $this->request('{currency}_address/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return array<string, mixed>
@@ -3040,6 +3376,18 @@ abstract class bitstamp extends \ccxt\Exchange {
     /**
      * @return array<string, mixed>
      */
+    public function privatePostTravelRuleAddresses($params = array()) {
+        return $this->request('travel_rule/addresses/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostTravelRuleSatoshiTest($params = array()) {
+        return $this->request('travel_rule/satoshi_test/', array('private'), 'POST', $params, array("cost" => 1));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function privatePostTravelRuleUtxoXpubRegistrations($params = array()) {
         return $this->request('travel_rule/utxo/xpub_registrations/', array('private'), 'POST', $params, array("cost" => 1));
     }
@@ -3065,7 +3413,7 @@ abstract class bitstamp extends \ccxt\Exchange {
      * @return array<string, mixed>
      */
     public function privatePostEarnUnsubscribe($params = array()) {
-        return $this->request('earn/unsubscribe', array('private'), 'POST', $params, array("cost" => 1));
+        return $this->request('earn/unsubscribe/', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return array<string, mixed>

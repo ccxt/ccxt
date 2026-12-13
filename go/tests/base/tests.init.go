@@ -18,6 +18,7 @@ func baseTestsInitBody(ch chan ccxt.AsyncResult[any]) any {
 	if r.Err != nil {
 		panic(r.Err)
 	}
+	TestConstants()
 	TestAfterConstructor()
 	TestAggregate()
 	TestExtend()

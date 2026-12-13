@@ -382,10 +382,11 @@ public class Woo extends io.github.ccxt.exchanges.Woo
 
     public CompletableFuture<Void> fetchOrderBookSnapshot(Client client, Map<String, Object> message, Map<String, Object> subscription)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(client, message, subscription));
+        var sync = new OrderBookSync(client, this.safeString(subscription, "symbol", ""));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(sync, client, message, subscription));
     }
 
-    private Void fetchOrderBookSnapshotCore(Client client, Map<String, Object> message, Map<String, Object> subscription)
+    private Void fetchOrderBookSnapshotCore(OrderBookSync sync, Client client, Map<String, Object> message, Map<String, Object> subscription)
     {
 
         String symbol = this.safeString(subscription, "symbol", "");
@@ -400,40 +401,44 @@ public class Woo extends io.github.ccxt.exchanges.Woo
             Long limit = this.safeInteger(subscription, "limit", defaultLimit);
             Map<String, Object> parameters = this.safeDict(subscription, "params", null);
             Object snapshot = (this.fetchRestOrderBookSafe(symbol, limit, parameters)).join();
-            if (java.util.Objects.equals(this.safeDict(this.orderbooks, symbol, null), null))
-            {
-                // if the orderbook is dropped before the snapshot is received
-                return null;
-            }
-            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
-            orderbook.reset(snapshot);
-            List<Object> messages = ((List<Object>)(orderbook == null ? null : orderbook.get("cache")));
-            for (var i = 0; i < (messages == null ? 0 : messages.size()); i++)
-            {
-                Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>() {{}});
-                Long ts = this.safeInteger(messageItem, "ts");
-                if (java.util.Objects.equals(ts, null))
+            sync.commit(() -> {
+                if (java.util.Objects.equals(this.safeDict(this.orderbooks, symbol, null), null))
                 {
-                    continue;
+                    // if the orderbook is dropped before the snapshot is received
+                    return;
                 }
-                Long orderbookTimestamp = this.safeInteger(orderbook, "timestamp");
-                if ((!java.util.Objects.equals(orderbookTimestamp, null)) && ((orderbookTimestamp != null && (ts == null || ts < orderbookTimestamp))))
+                io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
+                orderbook.reset(snapshot);
+                List<Object> messages = ((List<Object>)(orderbook == null ? null : orderbook.get("cache")));
+                for (var i = 0; i < (messages == null ? 0 : messages.size()); i++)
                 {
-                    continue;
-                } else
-                {
-                    this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                    Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>() {{}});
+                    Long ts = this.safeInteger(messageItem, "ts");
+                    if (java.util.Objects.equals(ts, null))
+                    {
+                        continue;
+                    }
+                    Long orderbookTimestamp = this.safeInteger(orderbook, "timestamp");
+                    if ((!java.util.Objects.equals(orderbookTimestamp, null)) && ((orderbookTimestamp != null && (ts == null || ts < orderbookTimestamp))))
+                    {
+                        continue;
+                    } else
+                    {
+                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                    }
                 }
-            }
-            this.orderbooks.put(symbol, orderbook);
-            client.resolve(orderbook, messageHash);
+                this.orderbooks.put(symbol, orderbook);
+                client.resolve(orderbook, messageHash);
+            });
         } catch(Exception e)
         {
-            if (!java.util.Objects.equals(messageHash, null))
-            {
-                client.subscriptions.remove((String)messageHash);
-            }
-            client.reject(e, messageHash);
+            sync.commit(() -> {
+                if (!java.util.Objects.equals(messageHash, null))
+                {
+                    client.subscriptions.remove((String)messageHash);
+                }
+                client.reject(e, messageHash);
+            });
         }
         return null;
 

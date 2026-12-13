@@ -5022,6 +5022,327 @@
                         "id": 1
                     }
                 ]
+            },
+            {
+                "description": "linear swap orderbook at 250ms subscribes to the default stream without a speed suffix",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    {
+                        "watchOrderBookRate": "250"
+                    }
+                ],
+                "url": "wss://fstream.binance.com/public/ws/0",
+                "httpResponse": {
+                    "lastUpdateId": 100,
+                    "E": 1754500000500,
+                    "T": 1754500000490,
+                    "bids": [
+                        [
+                            "64000.00",
+                            "1.50000000"
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            "64001.00",
+                            "1.00000000"
+                        ]
+                    ]
+                },
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    },
+                    {
+                        "e": "depthUpdate",
+                        "E": 1754500001000,
+                        "T": 1754500000990,
+                        "s": "BTCUSDT",
+                        "U": 95,
+                        "u": 105,
+                        "pu": 90,
+                        "b": [
+                            [
+                                "64000.00",
+                                "1.20000000"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "64003.00",
+                                "0.70000000"
+                            ]
+                        ]
+                    },
+                    {
+                        "e": "depthUpdate",
+                        "E": 1754500002000,
+                        "T": 1754500001990,
+                        "s": "BTCUSDT",
+                        "U": 106,
+                        "u": 110,
+                        "pu": 105,
+                        "b": [
+                            [
+                                "63998.00",
+                                "5.00000000"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "64001.00",
+                                "0.00000000"
+                            ]
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "bids": [
+                        [
+                            64000,
+                            1.2
+                        ],
+                        [
+                            63998,
+                            5
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            64003,
+                            0.7
+                        ]
+                    ],
+                    "timestamp": 1754500002000,
+                    "datetime": "2025-08-06T17:06:42.000Z",
+                    "nonce": 110,
+                    "symbol": "BTC/USDT:USDT"
+                },
+                "sentMessages": [
+                    {
+                        "method": "SUBSCRIBE",
+                        "params": [
+                            "btcusdt@depth"
+                        ],
+                        "id": 1
+                    }
+                ]
+            },
+            {
+                "description": "linear swap orderbook with an empty rate subscribes without a speed suffix",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    {
+                        "watchOrderBookRate": ""
+                    }
+                ],
+                "url": "wss://fstream.binance.com/public/ws/0",
+                "httpResponse": {
+                    "lastUpdateId": 100,
+                    "E": 1754500000500,
+                    "T": 1754500000490,
+                    "bids": [
+                        [
+                            "64000.00",
+                            "1.50000000"
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            "64001.00",
+                            "1.00000000"
+                        ]
+                    ]
+                },
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    },
+                    {
+                        "e": "depthUpdate",
+                        "E": 1754500001000,
+                        "T": 1754500000990,
+                        "s": "BTCUSDT",
+                        "U": 95,
+                        "u": 105,
+                        "pu": 90,
+                        "b": [
+                            [
+                                "64000.00",
+                                "1.20000000"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "64003.00",
+                                "0.70000000"
+                            ]
+                        ]
+                    },
+                    {
+                        "e": "depthUpdate",
+                        "E": 1754500002000,
+                        "T": 1754500001990,
+                        "s": "BTCUSDT",
+                        "U": 106,
+                        "u": 110,
+                        "pu": 105,
+                        "b": [
+                            [
+                                "63998.00",
+                                "5.00000000"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "64001.00",
+                                "0.00000000"
+                            ]
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "bids": [
+                        [
+                            64000,
+                            1.2
+                        ],
+                        [
+                            63998,
+                            5
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            64003,
+                            0.7
+                        ]
+                    ],
+                    "timestamp": 1754500002000,
+                    "datetime": "2025-08-06T17:06:42.000Z",
+                    "nonce": 110,
+                    "symbol": "BTC/USDT:USDT"
+                },
+                "sentMessages": [
+                    {
+                        "method": "SUBSCRIBE",
+                        "params": [
+                            "btcusdt@depth"
+                        ],
+                        "id": 1
+                    }
+                ]
+            },
+            {
+                "description": "linear swap orderbook at 500ms keeps the speed suffix",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    {
+                        "watchOrderBookRate": "500"
+                    }
+                ],
+                "url": "wss://fstream.binance.com/public/ws/0",
+                "httpResponse": {
+                    "lastUpdateId": 100,
+                    "E": 1754500000500,
+                    "T": 1754500000490,
+                    "bids": [
+                        [
+                            "64000.00",
+                            "1.50000000"
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            "64001.00",
+                            "1.00000000"
+                        ]
+                    ]
+                },
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    },
+                    {
+                        "e": "depthUpdate",
+                        "E": 1754500001000,
+                        "T": 1754500000990,
+                        "s": "BTCUSDT",
+                        "U": 95,
+                        "u": 105,
+                        "pu": 90,
+                        "b": [
+                            [
+                                "64000.00",
+                                "1.20000000"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "64003.00",
+                                "0.70000000"
+                            ]
+                        ]
+                    },
+                    {
+                        "e": "depthUpdate",
+                        "E": 1754500002000,
+                        "T": 1754500001990,
+                        "s": "BTCUSDT",
+                        "U": 106,
+                        "u": 110,
+                        "pu": 105,
+                        "b": [
+                            [
+                                "63998.00",
+                                "5.00000000"
+                            ]
+                        ],
+                        "a": [
+                            [
+                                "64001.00",
+                                "0.00000000"
+                            ]
+                        ]
+                    }
+                ],
+                "parsedResponse": {
+                    "bids": [
+                        [
+                            64000,
+                            1.2
+                        ],
+                        [
+                            63998,
+                            5
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            64003,
+                            0.7
+                        ]
+                    ],
+                    "timestamp": 1754500002000,
+                    "datetime": "2025-08-06T17:06:42.000Z",
+                    "nonce": 110,
+                    "symbol": "BTC/USDT:USDT"
+                },
+                "sentMessages": [
+                    {
+                        "method": "SUBSCRIBE",
+                        "params": [
+                            "btcusdt@depth@500ms"
+                        ],
+                        "id": 1
+                    }
+                ]
             }
         ],
         "watchTrades": [

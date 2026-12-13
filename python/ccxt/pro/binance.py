@@ -716,6 +716,7 @@ class binance(ccxt.async_support.binance):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         #
@@ -746,6 +747,7 @@ class binance(ccxt.async_support.binance):
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.rpi]: *future only* set to True to use the RPI endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -764,12 +766,12 @@ class binance(ccxt.async_support.binance):
             if symbolsLength > 200:
                 raise BadRequest(self.id + ' watchOrderBookForSymbols() accepts 200 symbols at most. To watch more symbols call watchOrderBookForSymbols() multiple times')
             streamHash += '::' + ','.join(symbolsNormalized)
-        watchOrderBookRateOption, paramsRate = self.handle_option_string_and_params(params, 'watchOrderBookForSymbols', 'watchOrderBookRate', '100')
-        watchOrderBookRate = watchOrderBookRateOption
+        rateSuffix = self.get_order_book_rate_suffix(params, type)
+        paramsRate = self.omit(params, 'watchOrderBookRate')
         rpi, paramsRpi = self.handle_option_bool_and_params(paramsRate, 'watchOrderBookForSymbols', 'rpi', False)
         if rpi and type == 'linear':
             name = 'rpiDepth'
-            watchOrderBookRate = self.number_to_string(500)
+            rateSuffix = '@500ms'
         subParams = []
         messageHashes = []
         subscribeHashes = []
@@ -779,9 +781,7 @@ class binance(ccxt.async_support.binance):
             messageHashes.append('orderbook::' + symbol)
             subscribeHashes.append('orderbook::' + symbol)
             subscriptionHash = self.safe_string(market, 'lowercaseId', '') + '@' + name
-            if watchOrderBookRate is None:
-                raise ArgumentsRequired(self.id + ' watchOrderBookForSymbols() watchOrderBookRate is required')
-            symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms'
+            symbolHash = subscriptionHash + rateSuffix
             subParams.append(symbolHash)
         messageHashesLength = len(messageHashes)
         url = self.get_ws_url(type, self.get_future_ws_category(name)) + '/' + self.stream(type, streamHash, messageHashesLength)
@@ -803,6 +803,22 @@ class binance(ccxt.async_support.binance):
         orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, paramsRpi), subscribeHashes, subscription)
         return orderbook.limit()
 
+    def get_order_book_rate_suffix(self, params: dict, marketType: str) -> str:
+        """
+ @ignore
+        builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params(or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param str marketType: spot, linear, inverse or option
+        :returns str: an empty string or a speed like 100ms prefixed with the at sign
+        """
+        rate = self.safe_string(self.options, 'watchOrderBookRate')
+        if 'watchOrderBookRate' in params:
+            rate = self.safe_string(params, 'watchOrderBookRate')
+        isFutures = (marketType == 'linear') or (marketType == 'inverse')
+        if (rate is None) or (isFutures and (rate == '250')):
+            return ''
+        return '@' + rate + 'ms'
+
     async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
@@ -820,6 +836,7 @@ class binance(ccxt.async_support.binance):
 
         :param str[] symbols: unified array of symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -835,7 +852,8 @@ class binance(ccxt.async_support.binance):
         streamHash = 'multipleOrderbook'
         if symbolsNormalized is not None:
             streamHash += '::' + ','.join(symbolsNormalized)
-        watchOrderBookRate = self.safe_string(self.options, 'watchOrderBookRate', '100')
+        rateSuffix = self.get_order_book_rate_suffix(params, type)
+        paramsRate = self.omit(params, 'watchOrderBookRate')
         subParams = []
         subMessageHashes = []
         messageHashes = []
@@ -845,7 +863,7 @@ class binance(ccxt.async_support.binance):
             subMessageHashes.append('orderbook::' + symbol)
             messageHashes.append('unsubscribe:orderbook:' + symbol)
             subscriptionHash = self.safe_string(market, 'lowercaseId', '') + '@' + name
-            symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms'
+            symbolHash = subscriptionHash + rateSuffix
             subParams.append(symbolHash)
         messageHashesLength = len(subMessageHashes)
         url = self.get_ws_url(type, self.get_future_ws_category('depth')) + '/' + self.stream(type, streamHash, messageHashesLength)
@@ -863,7 +881,7 @@ class binance(ccxt.async_support.binance):
             'messageHashes': messageHashes,
             'topic': 'orderbook',
         }
-        return await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes, subscription)
+        return await self.watch_multiple(url, messageHashes, self.extend(request, paramsRate), messageHashes, subscription)
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
@@ -882,6 +900,7 @@ class binance(ccxt.async_support.binance):
 
         :param str symbol: unified array of symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.watchOrderBookRate]: the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         return await self.un_watch_order_book_for_symbols([symbol], params)

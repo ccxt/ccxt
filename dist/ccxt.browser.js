@@ -46584,6 +46584,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    publicGetMarginTiers(params = {}) {
+        return this.request('margin_tiers/', [
+            'public'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     privateGetTravelRuleContacts(params = {}) {
         return this.request('travel_rule/contacts/', [
             'private'
@@ -46619,6 +46626,27 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privateGetTravelRuleContactsContactUuid(params = {}) {
+        return this.request('travel_rule/contacts/{contact_uuid}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetTravelRuleSatoshiTest(params = {}) {
+        return this.request('travel_rule/satoshi_test/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetTravelRuleSatoshiTestSatoshiTestUid(params = {}) {
+        return this.request('travel_rule/satoshi_test/{satoshi_test_uid}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
     privateGetCryptoTransactionsDeposits(params = {}) {
         return this.request('crypto-transactions/deposits/', [
             'private'
@@ -46648,7 +46676,84 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         });
     }
     privateGetTradeHistoryPair(params = {}) {
-        return this.request('trade_history/{pair}', [
+        return this.request('trade_history/{pair}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetMyMarkets(params = {}) {
+        return this.request('my_markets/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetOpenPositions(params = {}) {
+        return this.request('open_positions/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetOpenPositionsMarketSymbol(params = {}) {
+        return this.request('open_positions/{market_symbol}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionStatusPositionId(params = {}) {
+        return this.request('position_status/{position_id}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionHistory(params = {}) {
+        return this.request('position_history/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionHistoryMarketSymbol(params = {}) {
+        return this.request('position_history/{market_symbol}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionSettlementTransactions(params = {}) {
+        return this.request('position_settlement_transactions/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetPositionSettlementTransactionsTransactionId(params = {}) {
+        return this.request('position_settlement_transactions/{transaction_id}/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetMarginInfo(params = {}) {
+        return this.request('margin_info/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetLeverageSettings(params = {}) {
+        return this.request('leverage_settings/', [
+            'private'
+        ], 'GET', params, {
+            'cost': 1
+        });
+    }
+    privateGetCollateralCurrencies(params = {}) {
+        return this.request('collateral_currencies/', [
             'private'
         ], 'GET', params, {
             'cost': 1
@@ -46717,6 +46822,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privatePostCryptoTransactionsDepositsDepositId(params = {}) {
+        return this.request('crypto-transactions/deposits/{deposit_id}/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
     privatePostCryptoTransactionsDepositsDepositIdReject(params = {}) {
         return this.request('crypto-transactions/deposits/{deposit_id}/reject/', [
             'private'
@@ -46726,6 +46838,13 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
     }
     privatePostOpenOrder(params = {}) {
         return this.request('open_order', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostOpenOrders(params = {}) {
+        return this.request('open_orders/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -46851,7 +46970,7 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         });
     }
     privatePostFeesTradingMarketSymbol(params = {}) {
-        return this.request('fees/trading/{market_symbol}', [
+        return this.request('fees/trading/{market_symbol}/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -46913,6 +47032,62 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privatePostInstantConvertAddressNew(params = {}) {
+        return this.request('instant_convert_address/new/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostInstantConvertAddressInfo(params = {}) {
+        return this.request('instant_convert_address/info/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostClosePosition(params = {}) {
+        return this.request('close_position/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostClosePositions(params = {}) {
+        return this.request('close_positions/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostAdjustPositionCollateral(params = {}) {
+        return this.request('adjust_position_collateral/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostCollateralChangeImpact(params = {}) {
+        return this.request('collateral_change_impact/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostEstimatedOrderImpact(params = {}) {
+        return this.request('estimated_order_impact/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostLeverageSettings(params = {}) {
+        return this.request('leverage_settings/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
     privatePostBtcUnconfirmed(params = {}) {
         return this.request('btc_unconfirmed/', [
             'private'
@@ -46950,6 +47125,20 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
     }
     privatePostAccountOrderData(params = {}) {
         return this.request('account_order_data/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostCurrencyWithdrawal(params = {}) {
+        return this.request('{currency}_withdrawal/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostCurrencyAddress(params = {}) {
+        return this.request('{currency}_address/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -48096,6 +48285,20 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 1
         });
     }
+    privatePostTravelRuleAddresses(params = {}) {
+        return this.request('travel_rule/addresses/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
+    privatePostTravelRuleSatoshiTest(params = {}) {
+        return this.request('travel_rule/satoshi_test/', [
+            'private'
+        ], 'POST', params, {
+            'cost': 1
+        });
+    }
     privatePostTravelRuleUtxoXpubRegistrations(params = {}) {
         return this.request('travel_rule/utxo/xpub_registrations/', [
             'private'
@@ -48125,7 +48328,7 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
         });
     }
     privatePostEarnUnsubscribe(params = {}) {
-        return this.request('earn/unsubscribe', [
+        return this.request('earn/unsubscribe/', [
             'private'
         ], 'POST', params, {
             'cost': 1
@@ -266171,6 +266374,9 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         },
                         'derivatives/market_hours/{market_symbol}/': {
                             'cost': 1
+                        },
+                        'margin_tiers/': {
+                            'cost': 1
                         }
                     }
                 },
@@ -266191,6 +266397,15 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'travel_rule/address_verification/': {
                             'cost': 1
                         },
+                        'travel_rule/contacts/{contact_uuid}/': {
+                            'cost': 1
+                        },
+                        'travel_rule/satoshi_test/': {
+                            'cost': 1
+                        },
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/': {
+                            'cost': 1
+                        },
                         'crypto-transactions/deposits/': {
                             'cost': 1
                         },
@@ -266203,7 +266418,40 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'trade_history/': {
                             'cost': 1
                         },
-                        'trade_history/{pair}': {
+                        'trade_history/{pair}/': {
+                            'cost': 1
+                        },
+                        'my_markets/': {
+                            'cost': 1
+                        },
+                        'open_positions/': {
+                            'cost': 1
+                        },
+                        'open_positions/{market_symbol}/': {
+                            'cost': 1
+                        },
+                        'position_status/{position_id}/': {
+                            'cost': 1
+                        },
+                        'position_history/': {
+                            'cost': 1
+                        },
+                        'position_history/{market_symbol}/': {
+                            'cost': 1
+                        },
+                        'position_settlement_transactions/': {
+                            'cost': 1
+                        },
+                        'position_settlement_transactions/{transaction_id}/': {
+                            'cost': 1
+                        },
+                        'margin_info/': {
+                            'cost': 1
+                        },
+                        'leverage_settings/': {
+                            'cost': 1
+                        },
+                        'collateral_currencies/': {
                             'cost': 1
                         }
                     },
@@ -266235,10 +266483,16 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'crypto-transactions/': {
                             'cost': 1
                         },
+                        'crypto-transactions/deposits/{deposit_id}/': {
+                            'cost': 1
+                        },
                         'crypto-transactions/deposits/{deposit_id}/reject/': {
                             'cost': 1
                         },
                         'open_order': {
+                            'cost': 1
+                        },
+                        'open_orders/': {
                             'cost': 1
                         },
                         'open_orders/all/': {
@@ -266292,7 +266546,7 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'fees/trading/': {
                             'cost': 1
                         },
-                        'fees/trading/{market_symbol}': {
+                        'fees/trading/{market_symbol}/': {
                             'cost': 1
                         },
                         'fees/withdrawal/': {
@@ -266319,6 +266573,30 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'liquidation_address/info/': {
                             'cost': 1
                         },
+                        'instant_convert_address/new/': {
+                            'cost': 1
+                        },
+                        'instant_convert_address/info/': {
+                            'cost': 1
+                        },
+                        'close_position/': {
+                            'cost': 1
+                        },
+                        'close_positions/': {
+                            'cost': 1
+                        },
+                        'adjust_position_collateral/': {
+                            'cost': 1
+                        },
+                        'collateral_change_impact/': {
+                            'cost': 1
+                        },
+                        'estimated_order_impact/': {
+                            'cost': 1
+                        },
+                        'leverage_settings/': {
+                            'cost': 1
+                        },
                         'btc_unconfirmed/': {
                             'cost': 1
                         },
@@ -266335,6 +266613,13 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                             'cost': 1
                         },
                         'account_order_data/': {
+                            'cost': 1
+                        },
+                        // the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/': {
+                            'cost': 1
+                        },
+                        '{currency}_address/': {
                             'cost': 1
                         },
                         // individual coins
@@ -266827,6 +267112,12 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'travel_rule/contacts/': {
                             'cost': 1
                         },
+                        'travel_rule/addresses/': {
+                            'cost': 1
+                        },
+                        'travel_rule/satoshi_test/': {
+                            'cost': 1
+                        },
                         'travel_rule/utxo/xpub_registrations/': {
                             'cost': 1
                         },
@@ -266839,7 +267130,7 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
                         'earn/subscriptions/setting/': {
                             'cost': 1
                         },
-                        'earn/unsubscribe': {
+                        'earn/unsubscribe/': {
                             'cost': 1
                         },
                         'wecan_withdrawal/': {
@@ -421258,7 +421549,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
         if (response === undefined) {
             return undefined;
         }
-        if (this.safeString(body, 0) === '{') {
+        if (body.startsWith('{')) {
             const message = this.id + ' ' + body;
             const errors = this.safeList(response, 'error');
             if (errors !== undefined) {
@@ -542246,6 +542537,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async watchOrderBook(symbol, limit = undefined, params = {}) {
         //
@@ -542277,6 +542569,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async watchOrderBookForSymbols(symbols, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -542299,12 +542592,12 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             }
             streamHash += '::' + symbolsNormalized.join(',');
         }
-        const [watchOrderBookRateOption, paramsRate] = this.handleOptionStringAndParams(params, 'watchOrderBookForSymbols', 'watchOrderBookRate', '100');
-        let watchOrderBookRate = watchOrderBookRateOption;
+        let rateSuffix = this.getOrderBookRateSuffix(params, type);
+        const paramsRate = this.omit(params, 'watchOrderBookRate');
         const [rpi, paramsRpi] = this.handleOptionBoolAndParams(paramsRate, 'watchOrderBookForSymbols', 'rpi', false);
         if (rpi && type === 'linear') {
             name = 'rpiDepth';
-            watchOrderBookRate = this.numberToString(500);
+            rateSuffix = '@500ms';
         }
         const subParams = [];
         const messageHashes = [];
@@ -542315,10 +542608,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             messageHashes.push('orderbook::' + symbol);
             subscribeHashes.push('orderbook::' + symbol);
             const subscriptionHash = this.safeString(market, 'lowercaseId', '') + '@' + name;
-            if (watchOrderBookRate === undefined) {
-                throw new _base_errors_js__rspack_import_1.ArgumentsRequired(this.id + ' watchOrderBookForSymbols() watchOrderBookRate is required');
-            }
-            const symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms';
+            const symbolHash = subscriptionHash + rateSuffix;
             subParams.push(symbolHash);
         }
         const messageHashesLength = messageHashes.length;
@@ -542342,6 +542632,25 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         return orderbook.limit();
     }
     /**
+     * @ignore
+     * @method
+     * @name binance#getOrderBookRateSuffix
+     * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} marketType spot, linear, inverse or option
+     * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+     */ getOrderBookRateSuffix(params, marketType) {
+        let rate = this.safeString(this.options, 'watchOrderBookRate');
+        if ('watchOrderBookRate' in params) {
+            rate = this.safeString(params, 'watchOrderBookRate');
+        }
+        const isFutures = marketType === 'linear' || marketType === 'inverse';
+        if (rate === undefined || isFutures && rate === '250') {
+            return '';
+        }
+        return '@' + rate + 'ms';
+    }
+    /**
      * @method
      * @name binance#unWatchOrderBookForSymbols
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -542357,6 +542666,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string[]} symbols unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async unWatchOrderBookForSymbols(symbols, params = {}) {
         if (this.markets === undefined) {
@@ -542375,7 +542685,8 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         if (symbolsNormalized !== undefined) {
             streamHash += '::' + symbolsNormalized.join(',');
         }
-        const watchOrderBookRate = this.safeString(this.options, 'watchOrderBookRate', '100');
+        const rateSuffix = this.getOrderBookRateSuffix(params, type);
+        const paramsRate = this.omit(params, 'watchOrderBookRate');
         const subParams = [];
         const subMessageHashes = [];
         const messageHashes = [];
@@ -542385,7 +542696,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             subMessageHashes.push('orderbook::' + symbol);
             messageHashes.push('unsubscribe:orderbook:' + symbol);
             const subscriptionHash = this.safeString(market, 'lowercaseId', '') + '@' + name;
-            const symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms';
+            const symbolHash = subscriptionHash + rateSuffix;
             subParams.push(symbolHash);
         }
         const messageHashesLength = subMessageHashes.length;
@@ -542404,7 +542715,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             'messageHashes': messageHashes,
             'topic': 'orderbook'
         };
-        return await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes, subscription);
+        return await this.watchMultiple(url, messageHashes, this.extend(request, paramsRate), messageHashes, subscription);
     }
     /**
      * @method
@@ -542422,6 +542733,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string} symbol unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async unWatchOrderBook(symbol, params = {}) {
         return await this.unWatchOrderBookForSymbols([

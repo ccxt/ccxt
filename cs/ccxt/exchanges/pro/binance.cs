@@ -820,6 +820,7 @@ public partial class binance : ccxt.binance
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -853,6 +854,7 @@ public partial class binance : ccxt.binance
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -883,17 +885,15 @@ public partial class binance : ccxt.binance
             }
             streamHash = streamHash + ("::" + String.Join(",", symbolsNormalized.ToArray()));
         }
-        (string?, IDictionary<string, object>) watchOrderBookRateOptionparamsRateVariable = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "watchOrderBookRate", "100");
-        string? watchOrderBookRateOption = watchOrderBookRateOptionparamsRateVariable.Item1;
-        IDictionary<string, object> paramsRate = (watchOrderBookRateOptionparamsRateVariable.Item2);
-        string? watchOrderBookRate = watchOrderBookRateOption;
+        string? rateSuffix = this.getOrderBookRateSuffix(parameters, type);
+        Dictionary<string, object> paramsRate = this.omit(parameters, "watchOrderBookRate");
         (bool?, IDictionary<string, object>) rpiparamsRpiVariable = this.handleOptionBoolAndParams(paramsRate, "watchOrderBookForSymbols", "rpi", false);
         bool? rpi = rpiparamsRpiVariable.Item1;
         IDictionary<string, object> paramsRpi = (rpiparamsRpiVariable.Item2);
         if ((rpi == true) && type == "linear")
         {
             name = "rpiDepth";
-            watchOrderBookRate = this.numberToString(500);
+            rateSuffix = "@500ms";
         }
         List<object> subParams = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
@@ -905,11 +905,7 @@ public partial class binance : ccxt.binance
             messageHashes.Add(("orderbook::" + symbol));
             subscribeHashes.Add(("orderbook::" + symbol));
             string subscriptionHash = ((this.safeString(market, "lowercaseId", "") + "@") + name);
-            if ((watchOrderBookRate == null))
-            {
-                throw new ArgumentsRequired ((this.id + " watchOrderBookForSymbols() watchOrderBookRate is required")) ;
-            }
-            string symbolHash = (((subscriptionHash + "@") + watchOrderBookRate) + "ms");
+            string symbolHash = (subscriptionHash + rateSuffix);
             subParams.Add(symbolHash);
         }
         int messageHashesLength = (messageHashes?.Count ?? 0);
@@ -934,6 +930,30 @@ public partial class binance : ccxt.binance
     }
 
     /**
+     * @ignore
+     * @method
+     * @name binance#getOrderBookRateSuffix
+     * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} marketType spot, linear, inverse or option
+     * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+     */
+    public virtual string? getOrderBookRateSuffix(IDictionary<string, object> parameters, string marketType)
+    {
+        string? rate = this.safeString(this.options, "watchOrderBookRate");
+        if ((parameters != null && parameters.ContainsKey("watchOrderBookRate")))
+        {
+            rate = this.safeString(parameters, "watchOrderBookRate");
+        }
+        bool isFutures = ((marketType == "linear")) || ((marketType == "inverse"));
+        if (((rate == null)) || (isFutures && (rate == "250")))
+        {
+            return "";
+        }
+        return (("@" + rate) + "ms");
+    }
+
+    /**
      * @method
      * @name binance#unWatchOrderBookForSymbols
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -949,6 +969,7 @@ public partial class binance : ccxt.binance
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string[]} symbols unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
@@ -974,7 +995,8 @@ public partial class binance : ccxt.binance
         {
             streamHash = streamHash + ("::" + String.Join(",", symbolsNormalized.ToArray()));
         }
-        string? watchOrderBookRate = this.safeString(this.options, "watchOrderBookRate", "100");
+        string? rateSuffix = this.getOrderBookRateSuffix(parameters, type);
+        Dictionary<string, object> paramsRate = this.omit(parameters, "watchOrderBookRate");
         List<object> subParams = new List<object>() {};
         List<object> subMessageHashes = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
@@ -985,7 +1007,7 @@ public partial class binance : ccxt.binance
             subMessageHashes.Add(("orderbook::" + symbol));
             messageHashes.Add(("unsubscribe:orderbook:" + symbol));
             string subscriptionHash = ((this.safeString(market, "lowercaseId", "") + "@") + name);
-            string symbolHash = (((subscriptionHash + "@") + watchOrderBookRate) + "ms");
+            string symbolHash = (subscriptionHash + rateSuffix);
             subParams.Add(symbolHash);
         }
         int messageHashesLength = (subMessageHashes?.Count ?? 0);
@@ -1004,7 +1026,7 @@ public partial class binance : ccxt.binance
             { "messageHashes", messageHashes },
             { "topic", "orderbook" },
         };
-        return await this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription);
+        return await this.watchMultiple(url, messageHashes, this.extend(request, paramsRate), messageHashes, subscription);
     }
 
     /**
@@ -1023,6 +1045,7 @@ public partial class binance : ccxt.binance
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string} symbol unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
@@ -3255,9 +3278,9 @@ public partial class binance : ccxt.binance
         List<object> resolvedMessageHashes = new List<object>() {};
         IList<object> rawTickers = new List<object>() {};
         Dictionary<string, object> newTickers = new Dictionary<string, object>() {};
-        if ((message is IList<object> hxList160298))
+        if ((message is IList<object> hxList161997))
         {
-            rawTickers = hxList160298;
+            rawTickers = hxList161997;
         } else
         {
             rawTickers.Add(message);

@@ -902,6 +902,7 @@ func (this *Binance) HandleMyLiquidation(client ccxt.ClientInterface, message an
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
@@ -950,6 +951,7 @@ func (this *Binance) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) WatchOrderBookForSymbolsAsync(symbols []any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
@@ -992,12 +994,12 @@ func (this *Binance) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
 		}
 		streamHash += "::" + strings.Join(symbolsNormalized, ",")
 	}
-	watchOrderBookRateOption, paramsRate := this.HandleOptionStringAndParams(params, "watchOrderBookForSymbols", "watchOrderBookRate", "100")
-	var watchOrderBookRate *string = watchOrderBookRateOption
+	var rateSuffix string = this.GetOrderBookRateSuffix(params, typeVar)
+	var paramsRate map[string]any = this.OmitDict(params, "watchOrderBookRate")
 	rpi, paramsRpi := this.HandleOptionBoolAndParams(paramsRate, "watchOrderBookForSymbols", "rpi", false)
 	if rpi && (typeVar == "linear") {
 		name = "rpiDepth"
-		watchOrderBookRate = this.NumberToString(500)
+		rateSuffix = "@500ms"
 	}
 	var subParams []any = []any{}
 	var messageHashes []string = []string{}
@@ -1008,10 +1010,7 @@ func (this *Binance) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
 		messageHashes = append(messageHashes, "orderbook::"+symbol)
 		subscribeHashes = append(subscribeHashes, "orderbook::"+symbol)
 		var subscriptionHash string = *this.SafeString(market, "lowercaseId", "") + "@" + name
-		if watchOrderBookRate == nil {
-			panic(ccxt.ArgumentsRequired(this.Id + " watchOrderBookForSymbols() watchOrderBookRate is required"))
-		}
-		var symbolHash string = subscriptionHash + "@" + *watchOrderBookRate + "ms"
+		var symbolHash string = subscriptionHash + rateSuffix
 		subParams = append(subParams, symbolHash)
 	}
 	var messageHashesLength int = len(messageHashes)
@@ -1044,6 +1043,27 @@ func (this *Binance) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
 }
 
 /**
+ * @ignore
+ * @method
+ * @name binance#getOrderBookRateSuffix
+ * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+ * @param {object} params extra parameters specific to the exchange API endpoint
+ * @param {string} marketType spot, linear, inverse or option
+ * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+ */
+func (this *Binance) GetOrderBookRateSuffix(params map[string]any, marketType string) string {
+	var rate *string = this.SafeString(this.Options, "watchOrderBookRate")
+	if _, ok := params["watchOrderBookRate"]; ok {
+		rate = this.SafeString(params, "watchOrderBookRate")
+	}
+	var isFutures bool = (marketType == "linear") || (marketType == "inverse")
+	if (rate == nil) || (isFutures && (rate != nil && *rate == "250")) {
+		return ""
+	}
+	return "@" + *rate + "ms"
+}
+
+/**
  * @method
  * @name binance#unWatchOrderBookForSymbols
  * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -1059,6 +1079,7 @@ func (this *Binance) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
  * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
  * @param {string[]} symbols unified array of symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) UnWatchOrderBookForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -1095,7 +1116,8 @@ func (this *Binance) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[boo
 	if symbolsNormalized != nil {
 		streamHash += "::" + strings.Join(symbolsNormalized, ",")
 	}
-	var watchOrderBookRate string = *this.SafeString(this.Options, "watchOrderBookRate", "100")
+	var rateSuffix string = this.GetOrderBookRateSuffix(params, typeVar)
+	var paramsRate map[string]any = this.OmitDict(params, "watchOrderBookRate")
 	var subParams []any = []any{}
 	var subMessageHashes []any = []any{}
 	var messageHashes []any = []any{}
@@ -1105,7 +1127,7 @@ func (this *Binance) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[boo
 		subMessageHashes = append(subMessageHashes, "orderbook::"+symbol)
 		messageHashes = append(messageHashes, "unsubscribe:orderbook:"+symbol)
 		var subscriptionHash string = *this.SafeString(market, "lowercaseId", "") + "@" + name
-		var symbolHash string = subscriptionHash + "@" + watchOrderBookRate + "ms"
+		var symbolHash string = subscriptionHash + rateSuffix
 		subParams = append(subParams, symbolHash)
 	}
 	var messageHashesLength int = len(subMessageHashes)
@@ -1126,7 +1148,7 @@ func (this *Binance) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[boo
 		"topic":            "orderbook",
 	}
 
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes, subscription)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsRate), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1162,6 +1184,7 @@ func (this *Binance) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[boo
  * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
  * @param {string} symbol unified array of symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
@@ -1399,18 +1422,18 @@ func (this *Binance) HandleDeltas(bookside ccxt.IOrderBookSide, deltas []any) {
 }
 func (this *Binance) HandleOrderBookMessage(client ccxt.ClientInterface, message map[string]any, orderbook ccxt.OrderBookInterface) any {
 	var u *int64 = this.SafeInteger(message, "u")
-	var deltas11158 []any
-	deltas11158, _ = message["a"].([]any)
-	if deltas11158 == nil {
-		deltas11158 = []any{}
+	var deltas11388 []any
+	deltas11388, _ = message["a"].([]any)
+	if deltas11388 == nil {
+		deltas11388 = []any{}
 	}
-	this.HandleDeltas(orderbook.GetAsks(), deltas11158)
-	var deltas11168 []any
-	deltas11168, _ = message["b"].([]any)
-	if deltas11168 == nil {
-		deltas11168 = []any{}
+	this.HandleDeltas(orderbook.GetAsks(), deltas11388)
+	var deltas11398 []any
+	deltas11398, _ = message["b"].([]any)
+	if deltas11398 == nil {
+		deltas11398 = []any{}
 	}
-	this.HandleDeltas(orderbook.GetBids(), deltas11168)
+	this.HandleDeltas(orderbook.GetBids(), deltas11398)
 	orderbook.SetNonce(u)
 	var timestamp *int64 = this.SafeInteger(message, "E")
 	orderbook.SetTimestamp(timestamp)
@@ -3263,8 +3286,8 @@ func (this *Binance) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol st
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes240415 bool = r.Value
-	ch <- ccxt.AsyncResult[bool]{Value: retRes240415}
+	var retRes242715 bool = r.Value
+	ch <- ccxt.AsyncResult[bool]{Value: retRes242715}
 	return nil
 }
 
@@ -3503,12 +3526,12 @@ func (this *Binance) watchMultiTickerHelperBody(ch chan ccxt.AsyncResult[any], m
 	streamHashStr := streamHash
 	var url string = this.GetWsUrl(rawMarketType, this.GetFutureWsCategory(*channel)) + "/" + this.Stream(rawMarketType, &streamHashStr, 1)
 	var requestId int64 = this.RequestId(url)
-	var ternaryStr258822 string = "SUBSCRIBE"
+	var ternaryStr261122 string = "SUBSCRIBE"
 	if isUnsubscribe {
-		ternaryStr258822 = "UNSUBSCRIBE"
+		ternaryStr261122 = "UNSUBSCRIBE"
 	}
 	var request map[string]any = map[string]any{
-		"method": ternaryStr258822,
+		"method": ternaryStr261122,
 		"params": subscriptionArgs,
 		"id":     requestId,
 	}
@@ -4812,11 +4835,11 @@ func (this *Binance) fetchPositionWsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes354815 []any = ccxt.PositionsToList(r.Value)
-	if retRes354815 == nil {
+	var retRes357115 []any = ccxt.PositionsToList(r.Value)
+	if retRes357115 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(retRes354815)}
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(retRes357115)}
 	}
 	return nil
 }
@@ -5508,13 +5531,13 @@ func (this *Binance) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id st
 	var payloadWithLimits map[string]any = this.Extend(payload, map[string]any{
 		"returnRateLimits": returnRateLimits,
 	})
-	var ternaryStr410322 string = "order.cancelReplace"
+	var ternaryStr412622 string = "order.cancelReplace"
 	if isSwap {
-		ternaryStr410322 = "order.modify"
+		ternaryStr412622 = "order.modify"
 	}
 	var message map[string]any = map[string]any{
 		"id":     messageHash,
-		"method": ternaryStr410322,
+		"method": ternaryStr412622,
 		"params": this.SignParams(this.Extend(payloadWithLimits, paramsReturnRateLimits)),
 	}
 	var subscription map[string]any = map[string]any{
@@ -6403,7 +6426,7 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 		}
 		var stockTimestamp *int64 = this.SafeInteger(order, "T")
 		var stockLastUpdateTimestamp *int64 = this.SafeInteger(order, "U", stockTimestamp)
-		var literal478435 map[string]any = map[string]any{
+		var literal480735 map[string]any = map[string]any{
 			"info":                order,
 			"symbol":              stockSymbol,
 			"id":                  this.SafeString(order, "i"),
@@ -6428,9 +6451,9 @@ func (this *Binance) ParseWsOrder(order any, optionalArgs ...any) map[string]any
 			"trades":              nil,
 		}
 		if stockRemaining != nil {
-			literal478435["remaining"] = *stockRemaining
+			literal480735["remaining"] = *stockRemaining
 		}
-		return ccxt.OrderToMap(this.SafeOrder(literal478435))
+		return ccxt.OrderToMap(this.SafeOrder(literal480735))
 	}
 	var executionType *string = this.SafeString(order, "x")
 	var marketId *string = this.SafeString(order, "s")
@@ -7191,7 +7214,7 @@ func (this *Binance) ParseWsOptionsPosition(position map[string]any, optionalArg
 			side = &sideStr2
 		}
 	}
-	var literal547134 map[string]any = map[string]any{
+	var literal549434 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      this.SafeSymbol(marketId, market, nil, "option"),
@@ -7217,9 +7240,9 @@ func (this *Binance) ParseWsOptionsPosition(position map[string]any, optionalArg
 		"marginRatio":                 nil,
 	}
 	if side != nil {
-		literal547134["side"] = *side
+		literal549434["side"] = *side
 	}
-	return ccxt.PositionToMap(this.SafePosition(literal547134))
+	return ccxt.PositionToMap(this.SafePosition(literal549434))
 }
 
 /**
@@ -8217,6 +8240,7 @@ func (this *Binance) WatchMyLiquidationsForSymbols(symbols []string, options ...
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) WatchOrderBook(symbol string, options ...ccxt.WatchOrderBookOptions) (ccxt.OrderBook, error) {
@@ -8254,6 +8278,7 @@ func (this *Binance) WatchOrderBook(symbol string, options ...ccxt.WatchOrderBoo
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) WatchOrderBookForSymbols(symbols []string, options ...ccxt.WatchOrderBookForSymbolsOptions) (ccxt.OrderBook, error) {
@@ -8287,6 +8312,7 @@ func (this *Binance) WatchOrderBookForSymbols(symbols []string, options ...ccxt.
  * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
  * @param {string[]} symbols unified array of symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) UnWatchOrderBookForSymbols(symbols []string, options ...ccxt.UnWatchOrderBookForSymbolsOptions) (any, error) {
@@ -8319,6 +8345,7 @@ func (this *Binance) UnWatchOrderBookForSymbols(symbols []string, options ...ccx
  * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
  * @param {string} symbol unified array of symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Binance) UnWatchOrderBook(symbol string, options ...ccxt.UnWatchOrderBookOptions) (any, error) {

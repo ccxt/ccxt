@@ -791,6 +791,7 @@ class binance extends \ccxt\async\binance {
          * @param {string} $symbol unified $symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
          * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
          */
         //
@@ -826,6 +827,7 @@ class binance extends \ccxt\async\binance {
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {boolean} [$params->rpi] *future only* set to true to use the RPI endpoint
+         * @param {string} [$params->watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the $market $type
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
         if ($this->markets === null) {
@@ -848,12 +850,12 @@ class binance extends \ccxt\async\binance {
             }
             $streamHash .= '::' . implode(',', $symbolsNormalized);
         }
-        list($watchOrderBookRateOption, $paramsRate) = $this->handle_option_string_and_params($params, 'watchOrderBookForSymbols', 'watchOrderBookRate', '100');
-        $watchOrderBookRate = $watchOrderBookRateOption;
+        $rateSuffix = $this->get_order_book_rate_suffix($params, $type);
+        $paramsRate = $this->omit($params, 'watchOrderBookRate');
         list($rpi, $paramsRpi) = $this->handle_option_bool_and_params($paramsRate, 'watchOrderBookForSymbols', 'rpi', false);
         if ($rpi && $type === 'linear') {
             $name = 'rpiDepth';
-            $watchOrderBookRate = $this->number_to_string(500);
+            $rateSuffix = '@500ms';
         }
         $subParams = array();
         $messageHashes = array();
@@ -864,10 +866,7 @@ class binance extends \ccxt\async\binance {
             $messageHashes[] = 'orderbook::' . $symbol;
             $subscribeHashes[] = 'orderbook::' . $symbol;
             $subscriptionHash = $this->safe_string($market, 'lowercaseId', '') . '@' . $name;
-            if ($watchOrderBookRate === null) {
-                throw new ArgumentsRequired($this->id . ' watchOrderBookForSymbols() watchOrderBookRate is required');
-            }
-            $symbolHash = $subscriptionHash . '@' . $watchOrderBookRate . 'ms';
+            $symbolHash = $subscriptionHash . $rateSuffix;
             $subParams[] = $symbolHash;
         }
         $messageHashesLength = count($messageHashes);
@@ -891,6 +890,25 @@ class binance extends \ccxt\async\binance {
         return $orderbook->limit();
     }
 
+    public function get_order_book_rate_suffix(array $params, string $marketType): string {
+        /**
+         * @ignore
+         * builds the speed suffix of a diff depth stream name from the watchOrderBookRate in $params (is_array(the options) && array_key_exists(or ?? '', the options)), an empty $rate and the 250ms futures default are subscribed without a suffix
+         * @param {array} $params extra parameters specific to the exchange API endpoint
+         * @param {string} $marketType spot, linear, inverse or option
+         * @return {string} an empty string or a speed like 100ms prefixed with the at sign
+         */
+        $rate = $this->safe_string($this->options, 'watchOrderBookRate');
+        if (is_array($params) && array_key_exists('watchOrderBookRate' ?? '', $params)) {
+            $rate = $this->safe_string($params, 'watchOrderBookRate');
+        }
+        $isFutures = ($marketType === 'linear') || ($marketType === 'inverse');
+        if (($rate === null) || ($isFutures && ($rate === '250'))) {
+            return '';
+        }
+        return '@' . $rate . 'ms';
+    }
+
     public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
         return Async\async(self::do_un_watch_order_book_for_symbols(...))($symbols, $params);
     }
@@ -912,6 +930,7 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string[]} $symbols unified array of $symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
          * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
          */
         if ($this->markets === null) {
@@ -930,7 +949,8 @@ class binance extends \ccxt\async\binance {
         if ($symbolsNormalized !== null) {
             $streamHash .= '::' . implode(',', $symbolsNormalized);
         }
-        $watchOrderBookRate = $this->safe_string($this->options, 'watchOrderBookRate', '100');
+        $rateSuffix = $this->get_order_book_rate_suffix($params, $type);
+        $paramsRate = $this->omit($params, 'watchOrderBookRate');
         $subParams = array();
         $subMessageHashes = array();
         $messageHashes = array();
@@ -940,7 +960,7 @@ class binance extends \ccxt\async\binance {
             $subMessageHashes[] = 'orderbook::' . $symbol;
             $messageHashes[] = 'unsubscribe:orderbook:' . $symbol;
             $subscriptionHash = $this->safe_string($market, 'lowercaseId', '') . '@' . $name;
-            $symbolHash = $subscriptionHash . '@' . $watchOrderBookRate . 'ms';
+            $symbolHash = $subscriptionHash . $rateSuffix;
             $subParams[] = $symbolHash;
         }
         $messageHashesLength = count($subMessageHashes);
@@ -959,7 +979,7 @@ class binance extends \ccxt\async\binance {
             'messageHashes' => $messageHashes,
             'topic' => 'orderbook',
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes, $subscription));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsRate), $messageHashes, $subscription));
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
@@ -983,6 +1003,7 @@ class binance extends \ccxt\async\binance {
          *
          * @param {string} $symbol unified array of symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
          * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
          */
         return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));

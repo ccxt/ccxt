@@ -4229,7 +4229,7 @@ public partial class kraken : Exchange
         {
             return ((bool?)((object)(null)));
         }
-        if ((this.safeString(body, 0) == "{"))
+        if (body.StartsWith("{"))
         {
             string message = ((this.id + " ") + body);
             List<object> errors = this.safeList(response, "error");

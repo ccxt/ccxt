@@ -31,6 +31,8 @@ pub use test_binaryToBase64::testBinaryToBase64;
 pub use test_capitalize::testCapitalize;
 #[path = "test.clone.rs"] pub mod test_clone;
 pub use test_clone::testClone;
+#[path = "test.constants.rs"] pub mod test_constants;
+pub use test_constants::testConstants;
 #[path = "test.cryptography.rs"] pub mod test_cryptography;
 pub use test_cryptography::testCryptography;
 #[path = "test.datetime.rs"] pub mod test_datetime;
