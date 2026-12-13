@@ -2222,14 +2222,7 @@ export default class okx extends Exchange {
         const largeLimit = ((limit === undefined) && isFullBook) || ((limit !== undefined) && (limit > 400));
         const limitResolved = (rpi && largeLimit) ? 400 : requestedLimit;
         request['sz'] = limitResolved; // max 400
-        let response: Dict;
-        if (rpi) {
-            response = await this.publicGetMarketBooksRpi (this.extend (request, paramsMethod));
-        } else if (isFullBook || largeLimit) {
-            response = await this.publicGetMarketBooksFull (this.extend (request, paramsMethod));
-        } else {
-            response = await this.publicGetMarketBooks (this.extend (request, paramsMethod));
-        }
+        const response: Dict = await this.fetchOrderBookByType (rpi, isFullBook || largeLimit, this.extend (request, paramsMethod));
         //
         //     {
         //         "code": "0",
@@ -2259,6 +2252,16 @@ export default class okx extends Exchange {
         const first = this.safeDict (data, 0, {}) as Dict;
         const timestamp = this.safeInteger (first, 'ts');
         return this.parseOrderBook (first, symbol, timestamp);
+    }
+
+    async fetchOrderBookByType (rpi: boolean, fullBook: boolean, request: Dict): Promise<Dict> {
+        if (rpi) {
+            return await this.publicGetMarketBooksRpi (request);
+        }
+        if (fullBook) {
+            return await this.publicGetMarketBooksFull (request);
+        }
+        return await this.publicGetMarketBooks (request);
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -2632,20 +2635,20 @@ export default class okx extends Exchange {
         const request: Dict = {
             'instId': market['id'],
         };
-        let response = undefined;
         if (this.safeBool (market, 'option', false)) {
-            response = await this.publicGetPublicOptionTrades (this.extend (request, paramsPaginate));
-        } else {
-            if (limit !== undefined) {
-                request['limit'] = limit; // default 100
-            }
-            const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
-            if (method === 'publicGetMarketTrades') {
-                response = await this.publicGetMarketTrades (this.extend (request, paramsMethod));
-            } else if (method === 'publicGetMarketHistoryTrades') {
-                response = await this.publicGetMarketHistoryTrades (this.extend (request, paramsMethod));
-            }
+            const optionResponse: Dict = await this.publicGetPublicOptionTrades (this.extend (request, paramsPaginate));
+            const optionTrades = this.safeList (optionResponse, 'data', []);
+            return this.parseTrades (optionTrades, market, since, limit);
         }
+        if (limit !== undefined) {
+            request['limit'] = limit; // default 100
+        }
+        const [ method, paramsMethod ] = this.handleOptionStringAndParams (paramsPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
+        if ((method !== 'publicGetMarketTrades') && (method !== 'publicGetMarketHistoryTrades')) {
+            return this.parseTrades ([], market, since, limit);
+        }
+        const query: Dict = this.extend (request, paramsMethod);
+        const response: Dict = (method === 'publicGetMarketTrades') ? await this.publicGetMarketTrades (query) : await this.publicGetMarketHistoryTrades (query);
         //
         //     {
         //         "code": "0",
@@ -2793,32 +2796,14 @@ export default class okx extends Exchange {
         const type = this.safeString (paramsUntil, 'type', defaultType);
         const paramsType: Dict = this.omit (paramsUntil, 'type');
         const isHistoryCandles = (type === 'HistoryCandles');
-        let response = undefined;
-        if (priceType === 'mark') {
-            if (isHistoryCandles) {
-                response = await this.publicGetMarketHistoryMarkPriceCandles (this.extend (request, paramsType));
-            } else {
-                response = await this.publicGetMarketMarkPriceCandles (this.extend (request, paramsType));
-            }
-        } else if (priceType === 'index') {
+        if (priceType === 'index') {
             const marketInfo = this.safeDict (market, 'info', {});
             request['instId'] = marketInfo['instFamily']; // okx index candles require instFamily instead of instId
-            if (isHistoryCandles) {
-                response = await this.publicGetMarketHistoryIndexCandles (this.extend (request, paramsType));
-            } else {
-                response = await this.publicGetMarketIndexCandles (this.extend (request, paramsType));
-            }
-        } else {
-            if (isHistoryCandles) {
-                if (limitIsUndefined && (limitResolved === 100)) {
-                    limitResolved = this.parseToInt (300);
-                    request['limit'] = 300; // reassign to 300, but this whole logic needs to be simplified...
-                }
-                response = await this.publicGetMarketHistoryCandles (this.extend (request, paramsType));
-            } else {
-                response = await this.publicGetMarketCandles (this.extend (request, paramsType));
-            }
+        } else if (!isMarkOrIndex && isHistoryCandles && limitIsUndefined && (limitResolved === 100)) {
+            limitResolved = this.parseToInt (300);
+            request['limit'] = 300;
         }
+        const response: Dict = await this.fetchCandlesByType (priceType, isHistoryCandles, this.extend (request, paramsType));
         //
         //     {
         //         "code": "0",
@@ -2832,6 +2817,25 @@ export default class okx extends Exchange {
         //
         const data = this.safeList (response, 'data', []) as List;
         return this.parseOHLCVs (data, market, timeframe, since, limitResolved);
+    }
+
+    async fetchCandlesByType (priceType: Str, isHistoryCandles: boolean, request: Dict): Promise<Dict> {
+        if (priceType === 'mark') {
+            if (isHistoryCandles) {
+                return await this.publicGetMarketHistoryMarkPriceCandles (request);
+            }
+            return await this.publicGetMarketMarkPriceCandles (request);
+        }
+        if (priceType === 'index') {
+            if (isHistoryCandles) {
+                return await this.publicGetMarketHistoryIndexCandles (request);
+            }
+            return await this.publicGetMarketIndexCandles (request);
+        }
+        if (isHistoryCandles) {
+            return await this.publicGetMarketHistoryCandles (request);
+        }
+        return await this.publicGetMarketCandles (request);
     }
 
     /**
@@ -3062,12 +3066,8 @@ export default class okx extends Exchange {
         const request: Dict = {
             // 'ccy': 'BTC,ETH', // comma-separated list of currency ids
         };
-        let response: Dict;
-        if (marketType === 'funding') {
-            response = await this.privateGetAssetBalances (this.extend (request, query));
-        } else {
-            response = await this.privateGetAccountBalance (this.extend (request, query));
-        }
+        const payload: Dict = this.extend (request, query);
+        const response: Dict = (marketType === 'funding') ? await this.privateGetAssetBalances (payload) : await this.privateGetAccountBalance (payload);
         //
         //     {
         //         "code": "0",
@@ -3601,35 +3601,33 @@ export default class okx extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let request = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const request = this.createOrderRequest (symbol, type, side, amount, price, params);
         let method = this.safeString (this.options, 'createOrder', 'privatePostTradeBatchOrders');
         const requestOrdType = this.safeString (request, 'ordType');
         if ((requestOrdType === 'trigger') || (requestOrdType === 'conditional') || (requestOrdType === 'move_order_stop') || (requestOrdType === 'oco') || (type === 'move_order_stop') || (type === 'oco') || (type === 'iceberg') || (type === 'twap')) {
             method = 'privatePostTradeOrderAlgo';
         }
-        if ((method !== 'privatePostTradeOrder') && (method !== 'privatePostTradeOrderAlgo') && (method !== 'privatePostTradeBatchOrders')) {
-            throw new ExchangeError (this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
-        }
-        if (method === 'privatePostTradeBatchOrders') {
-            // keep the request body the same
-            // submit a single order in an array to the batch order endpoint
-            // because it has a lower ratelimit
-            request = [ request ];
-        }
-        let response: Dict;
-        if (method === 'privatePostTradeOrder') {
-            response = await this.privatePostTradeOrder (request);
-        } else if (method === 'privatePostTradeOrderAlgo') {
-            response = await this.privatePostTradeOrderAlgo (request);
-        } else {
-            response = await this.privatePostTradeBatchOrders (request);
-        }
+        const response: Dict = await this.createOrderByMethod (method, request);
         const data = this.safeList (response, 'data', []);
         const first = this.safeDict (data, 0, {});
         const order = this.parseOrder (first, market);
         order['type'] = type;
         order['side'] = side;
         return order;
+    }
+
+    async createOrderByMethod (method: string, request: Dict): Promise<Dict> {
+        if (method === 'privatePostTradeOrder') {
+            return await this.privatePostTradeOrder (request);
+        }
+        if (method === 'privatePostTradeOrderAlgo') {
+            return await this.privatePostTradeOrderAlgo (request);
+        }
+        if (method === 'privatePostTradeBatchOrders') {
+            // Submit a single order in an array to the batch endpoint for the lower rate limit.
+            return await this.privatePostTradeBatchOrders ([ request ]);
+        }
+        throw new ExchangeError (this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
     }
 
     /**
@@ -3834,12 +3832,8 @@ export default class okx extends Exchange {
         if ((type === 'trigger') || (type === 'conditional') || (type === 'move_order_stop') || (type === 'oco') || (type === 'iceberg') || (type === 'twap')) {
             isAlgoOrder = true;
         }
-        let response: Dict;
-        if (isAlgoOrder) {
-            response = await this.privatePostTradeAmendAlgos (this.extend (request, params));
-        } else {
-            response = await this.privatePostTradeAmendOrder (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (isAlgoOrder) ? await this.privatePostTradeAmendAlgos (query) : await this.privatePostTradeAmendOrder (query);
         //
         //     {
         //        "code": "0",
@@ -4058,12 +4052,8 @@ export default class okx extends Exchange {
                 }
             }
         }
-        let response: Dict;
-        if (method === 'privatePostTradeCancelAlgos') {
-            response = await this.privatePostTradeCancelAlgos (request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        } else {
-            response = await this.privatePostTradeCancelBatchOrders (request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        }
+        // Do not extend the request with params: the body must stay an array.
+        const response: Dict = (method === 'privatePostTradeCancelAlgos') ? await this.privatePostTradeCancelAlgos (request) : await this.privatePostTradeCancelBatchOrders (request);
         //
         //     {
         //         "code": "0",
@@ -4147,12 +4137,8 @@ export default class okx extends Exchange {
             requestItem[idKey] = (clientOrderId !== undefined) ? clientOrderId : id;
             request.push (requestItem);
         }
-        let response: Dict;
-        if (method === 'privatePostTradeCancelAlgos') {
-            response = await this.privatePostTradeCancelAlgos (request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        } else {
-            response = await this.privatePostTradeCancelBatchOrders (request); // * dont extend with params, otherwise ARRAY will be turned into OBJECT
-        }
+        // Do not extend the request with params: the body must stay an array.
+        const response: Dict = (method === 'privatePostTradeCancelAlgos') ? await this.privatePostTradeCancelAlgos (request) : await this.privatePostTradeCancelBatchOrders (request);
         //
         //     {
         //         "code": "0",
@@ -4583,12 +4569,8 @@ export default class okx extends Exchange {
             }
         }
         const query = this.omit (params, [ 'method', 'clOrdId', 'clientOrderId', 'stop', 'trigger', 'trailing' ]);
-        let response: Dict;
-        if (method === 'privateGetTradeOrderAlgo') {
-            response = await this.privateGetTradeOrderAlgo (this.extend (request, query));
-        } else {
-            response = await this.privateGetTradeOrder (this.extend (request, query));
-        }
+        const payload: Dict = this.extend (request, query);
+        const response: Dict = (method === 'privateGetTradeOrderAlgo') ? await this.privateGetTradeOrderAlgo (payload) : await this.privateGetTradeOrder (payload);
         //
         // Spot and Swap
         //
@@ -4750,12 +4732,8 @@ export default class okx extends Exchange {
             request['ordType'] = 'trigger';
         }
         const query = this.omit (paramsPaginate, [ 'method', 'stop', 'trigger', 'trailing' ]);
-        let response: Dict;
-        if (method === 'privateGetTradeOrdersAlgoPending') {
-            response = await this.privateGetTradeOrdersAlgoPending (this.extend (request, query));
-        } else {
-            response = await this.privateGetTradeOrdersPending (this.extend (request, query));
-        }
+        const payload: Dict = this.extend (request, query);
+        const response: Dict = (method === 'privateGetTradeOrdersAlgoPending') ? await this.privateGetTradeOrdersAlgoPending (payload) : await this.privateGetTradeOrdersPending (payload);
         //
         //     {
         //         "code": "0",
@@ -4933,12 +4911,7 @@ export default class okx extends Exchange {
             }
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
-        let response: Dict;
-        if (method === 'privateGetTradeOrdersAlgoHistory') {
-            response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
-        } else {
-            response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
-        }
+        const response: Dict = await this.fetchOrderHistoryByMethod (method, this.extend (request, send), false);
         //
         //     {
         //         "code": "0",
@@ -5123,14 +5096,7 @@ export default class okx extends Exchange {
             request['state'] = 'filled';
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
-        let response: Dict;
-        if (method === 'privateGetTradeOrdersAlgoHistory') {
-            response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
-        } else if (method === 'privateGetTradeOrdersHistoryArchive') {
-            response = await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
-        } else {
-            response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
-        }
+        const response: Dict = await this.fetchOrderHistoryByMethod (method, this.extend (request, send), true);
         //
         //     {
         //         "code": "0",
@@ -5228,6 +5194,16 @@ export default class okx extends Exchange {
         //
         const data = this.safeList (response, 'data', []) as List;
         return this.parseOrders (data, market, since, limit);
+    }
+
+    async fetchOrderHistoryByMethod (method: string, request: Dict, allowArchive: boolean): Promise<Dict> {
+        if (method === 'privateGetTradeOrdersAlgoHistory') {
+            return await this.privateGetTradeOrdersAlgoHistory (request);
+        }
+        if (allowArchive && (method === 'privateGetTradeOrdersHistoryArchive')) {
+            return await this.privateGetTradeOrdersHistoryArchive (request);
+        }
+        return await this.privateGetTradeOrdersHistory (request);
     }
 
     /**
@@ -5391,14 +5367,7 @@ export default class okx extends Exchange {
             request['ccy'] = currency['id'];
         }
         const [ requestUntil ] = this.handleUntilOption ('end', request, paramsMarginMode);
-        let response: Dict;
-        if (method === 'privateGetAccountBillsArchive') {
-            response = await this.privateGetAccountBillsArchive (this.extend (requestUntil, query));
-        } else if (method === 'privateGetAssetBills') {
-            response = await this.privateGetAssetBills (this.extend (requestUntil, query));
-        } else {
-            response = await this.privateGetAccountBills (this.extend (requestUntil, query));
-        }
+        const response: Dict = await this.fetchBillsByMethod (method, this.extend (requestUntil, query));
         //
         // privateGetAccountBills, privateGetAccountBillsArchive
         //
@@ -5449,6 +5418,16 @@ export default class okx extends Exchange {
         //
         const data = this.safeList (response, 'data', []) as List;
         return this.parseLedger (data, currency, since, limit);
+    }
+
+    async fetchBillsByMethod (method: Str, request: Dict): Promise<Dict> {
+        if (method === 'privateGetAccountBillsArchive') {
+            return await this.privateGetAccountBillsArchive (request);
+        }
+        if (method === 'privateGetAssetBills') {
+            return await this.privateGetAssetBills (request);
+        }
+        return await this.privateGetAccountBills (request);
     }
 
     parseLedgerEntryType (type: Str): Str {
@@ -6386,12 +6365,8 @@ export default class okx extends Exchange {
         }
         const fetchPositionsOptions = this.safeDict (this.options, 'fetchPositions', {});
         const method = this.safeString (fetchPositionsOptions, 'method', 'privateGetAccountPositions');
-        let response: Dict;
-        if (method === 'privateGetAccountPositionsHistory') {
-            response = await this.privateGetAccountPositionsHistory (this.extend (request, params));
-        } else {
-            response = await this.privateGetAccountPositions (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (method === 'privateGetAccountPositionsHistory') ? await this.privateGetAccountPositionsHistory (query) : await this.privateGetAccountPositions (query);
         //
         //     {
         //         "code": "0",
@@ -8347,7 +8322,6 @@ export default class okx extends Exchange {
             'ccy': currencyId,
             'period': timeframeValue,
         };
-        let response: Dict;
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenInterestHistory', market, params);
         if ((market !== undefined) && ((this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false)))) {
             const instrumentRequest: Dict = {
@@ -8355,7 +8329,7 @@ export default class okx extends Exchange {
                 'period': timeframeValue,
             };
             const [ instrumentRequestWindow, paramsWindow ] = this.handleTradingStatisticsWindow (instrumentRequest, timeframeValue, since, limit, paramsMarketType);
-            response = await this.publicGetRubikStatContractsOpenInterestHistory (this.extend (instrumentRequestWindow, paramsWindow));
+            const instrumentResponse: Dict = await this.publicGetRubikStatContractsOpenInterestHistory (this.extend (instrumentRequestWindow, paramsWindow));
             //
             //    {
             //        "code": "0",
@@ -8371,26 +8345,21 @@ export default class okx extends Exchange {
             //        "msg": ""
             //    }
             //
-            const instrumentData = this.safeList (response, 'data', []);
-            const instrumentInterests: OpenInterest[] = [];
-            for (let i = 0; i < instrumentData.length; i++) {
-                instrumentInterests.push (this.parseOpenInterestRow (this.safeList (instrumentData, i, []), market));
-            }
-            return this.filterBySymbolSinceLimit (this.sortBy (instrumentInterests, 'timestamp'), this.safeString (market, 'symbol'), since, limit);
+            return this.parseOpenInterestHistoryRows (instrumentResponse, market, since, limit);
         }
         if (type === 'option') {
-            response = await this.publicGetRubikStatOptionOpenInterestVolume (this.extend (request, paramsMarketType));
-        } else {
-            if (since !== undefined) {
-                request['begin'] = since;
-            }
-            const until = this.safeInteger (paramsMarketType, 'until');
-            if (until !== undefined) {
-                request['end'] = until;
-            }
-            const paramsOmitted: Dict = (until !== undefined) ? this.omit (paramsMarketType, [ 'until' ]) : paramsMarketType;
-            response = await this.publicGetRubikStatContractsOpenInterestVolume (this.extend (request, paramsOmitted));
+            const optionResponse: Dict = await this.publicGetRubikStatOptionOpenInterestVolume (this.extend (request, paramsMarketType));
+            return this.parseOpenInterestHistoryRows (optionResponse, undefined, since, limit);
         }
+        if (since !== undefined) {
+            request['begin'] = since;
+        }
+        const until = this.safeInteger (paramsMarketType, 'until');
+        if (until !== undefined) {
+            request['end'] = until;
+        }
+        const paramsOmitted: Dict = (until !== undefined) ? this.omit (paramsMarketType, [ 'until' ]) : paramsMarketType;
+        const response: Dict = await this.publicGetRubikStatContractsOpenInterestVolume (this.extend (request, paramsOmitted));
         //
         //    {
         //        "code": "0",
@@ -8405,12 +8374,16 @@ export default class okx extends Exchange {
         //        "msg": ''
         //    }
         //
+        return this.parseOpenInterestHistoryRows (response, undefined, since, limit);
+    }
+
+    parseOpenInterestHistoryRows (response: Dict, market: Market, since: Int, limit: Int): OpenInterest[] {
         const data = this.safeList (response, 'data', []);
         const interests: OpenInterest[] = [];
         for (let i = 0; i < data.length; i++) {
-            interests.push (this.parseOpenInterestRow (this.safeList (data, i, []), undefined));
+            interests.push (this.parseOpenInterestRow (this.safeList (data, i, []), market));
         }
-        return this.filterBySymbolSinceLimit (this.sortBy (interests, 'timestamp'), undefined, since, limit);
+        return this.filterBySymbolSinceLimit (this.sortBy (interests, 'timestamp'), this.safeString (market, 'symbol'), since, limit);
     }
 
     parseOpenInterestRow (interest: List, market: Market = undefined): OpenInterest {
@@ -8801,12 +8774,8 @@ export default class okx extends Exchange {
             request['end'] = until;
         }
         const query = this.omit (paramsMethod, 'until');
-        let response: Dict = {};
-        if (method === 'privateGetAccountBills') {
-            response = await this.privateGetAccountBills (this.extend (request, query));
-        } else {
-            response = await this.privateGetAccountBillsArchive (this.extend (request, query));
-        }
+        const payload: Dict = this.extend (request, query);
+        const response: Dict = (method === 'privateGetAccountBills') ? await this.privateGetAccountBills (payload) : await this.privateGetAccountBillsArchive (payload);
         const data: List = this.safeList (response, 'data', []);
         const result: List = [];
         for (let i = 0; i < data.length; i++) {
@@ -9770,17 +9739,15 @@ export default class okx extends Exchange {
         if (until !== undefined) {
             request['endTime'] = until;
         }
-        let response: Dict;
         const now = this.milliseconds ();
         const oneWeekAgo = now - 604800000;
         const threeMonthsAgo = now - 7776000000;
-        if ((since === undefined) || (since > oneWeekAgo)) {
-            response = await this.privateGetAccountBills (this.extend (request, paramsOmitted));
-        } else if (since > threeMonthsAgo) {
-            response = await this.privateGetAccountBillsArchive (this.extend (request, paramsOmitted));
-        } else {
+        if ((since !== undefined) && !(since > threeMonthsAgo)) {
             throw new BadRequest (this.id + ' fetchMarginAdjustmentHistory () cannot fetch margin adjustments older than 3 months');
         }
+        const recent = (since === undefined) || (since > oneWeekAgo);
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (recent) ? await this.privateGetAccountBills (query) : await this.privateGetAccountBillsArchive (query);
         //
         //    {
         //        code: '0',

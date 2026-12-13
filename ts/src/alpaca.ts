@@ -1839,24 +1839,7 @@ export default class alpaca extends Exchange {
             //         }
             //     ]
             //
-            const filtered: Dict[] = [];
-            let ledger: Dict[] = [];
-            if (Array.isArray (activities)) {
-                ledger = activities;
-            }
-            for (let i = 0; i < ledger.length; i++) {
-                const entry = ledger[i];
-                const activityType = this.safeString (entry, 'activity_type');
-                const amount = this.safeString (entry, 'net_amount');
-                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt (amount, '0'));
-                let entryDirection: Str = 'OUTGOING';
-                if (isIncoming) {
-                    entryDirection = 'INCOMING';
-                }
-                if ((type === 'BOTH') || (entryDirection === type)) {
-                    filtered.push (entry);
-                }
-            }
+            const filtered = this.filterTransferEntries (activities, type, true);
             return this.parseTransactions (filtered, currency, since, limit, params);
         }
         const response = await this.traderPrivateGetV2WalletsTransfers (params);
@@ -1877,21 +1860,29 @@ export default class alpaca extends Exchange {
         //         "fees": "0.1"
         //     }
         //
-        const results: Dict[] = [];
-        let transfers: Dict[] = [];
-        if (Array.isArray (response)) {
-            transfers = response;
+        const results = this.filterTransferEntries (response, type, false);
+        return this.parseTransactions (results, currency, since, limit, params);
+    }
+
+    filterTransferEntries (response: Dict | List, type: string, fromLedger: boolean): Dict[] {
+        const filtered: Dict[] = [];
+        if (!Array.isArray (response)) {
+            return filtered;
         }
-        for (let i = 0; i < transfers.length; i++) {
-            const entry = transfers[i];
-            const direction = this.safeString (entry, 'direction');
-            if (direction === type) {
-                results.push (entry);
-            } else if (type === 'BOTH') {
-                results.push (entry);
+        for (let i = 0; i < response.length; i++) {
+            const entry = this.safeDict (response, i, {});
+            let direction = this.safeString (entry, 'direction');
+            if (fromLedger) {
+                const activityType = this.safeString (entry, 'activity_type');
+                const amount = this.safeString (entry, 'net_amount');
+                const isIncoming = (activityType === 'CSD') || ((activityType === 'TRANS') && !Precise.stringLt (amount, '0'));
+                direction = isIncoming ? 'INCOMING' : 'OUTGOING';
+            }
+            if ((type === 'BOTH') || (direction === type)) {
+                filtered.push (entry);
             }
         }
-        return this.parseTransactions (results, currency, since, limit, params);
+        return filtered;
     }
 
     /**

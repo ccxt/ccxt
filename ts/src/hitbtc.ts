@@ -1161,17 +1161,15 @@ export default class hitbtc extends Exchange {
         const paramsOmitted: Dict = this.omit (params, [ 'type' ]);
         const accountsByType = this.safeDict (this.options, 'accountsByType', {});
         const account = (type === undefined) ? undefined : this.safeString (accountsByType, type, type);
-        let response: List;
         if (account === 'wallet') {
-            response = await this.privateGetWalletBalance (paramsOmitted);
-        } else if (account === 'spot') {
-            response = await this.privateGetSpotBalance (paramsOmitted);
-        } else if (account === 'derivatives') {
-            response = await this.privateGetFuturesBalance (paramsOmitted);
-        } else {
+            const balances: List = await this.privateGetWalletBalance (paramsOmitted);
+            return this.parseBalanceList (balances);
+        }
+        if ((account !== 'spot') && (account !== 'derivatives')) {
             const keys = Object.keys (accountsByType);
             throw new BadRequest (this.id + ' fetchBalance() type parameter must be one of ' + keys.join (', '));
         }
+        const response: List = (account === 'spot') ? await this.privateGetSpotBalance (paramsOmitted) : await this.privateGetFuturesBalance (paramsOmitted);
         //
         //     [
         //       {
@@ -1385,24 +1383,29 @@ export default class hitbtc extends Exchange {
         if (since !== undefined) {
             request['from'] = since;
         }
-        let response: List = [];
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchMyTrades', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginHistoryTrade (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateGetSpotHistoryTrade (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateGetFuturesHistoryTrade (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginHistoryTrade (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchMyTrades() not support this market type');
-            }
-        }
+        const [ marketType, query ] = this.prepareTradingRequest ('fetchMyTrades', market, request, params);
+        const response: List = await this.fetchTradeHistoryByType (marketType, query);
         return this.parseTrades (response, market, since, limit);
+    }
+
+    prepareTradingRequest (methodName: string, market: Market, request: Dict, params: Dict = {}): [string, Dict] {
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (methodName, market, params);
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams (methodName, paramsMarketType);
+        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
+        const type = (marginMode !== undefined) ? 'margin' : marketType;
+        if ((type !== 'spot') && (type !== 'swap') && (type !== 'margin')) {
+            throw new NotSupported (this.id + ' ' + methodName + '() not support this market type');
+        }
+        return [ type, this.extend (request, paramsOmitted) ];
+    }
+
+    async fetchTradeHistoryByType (marketType: string, request: Dict): Promise<List> {
+        if (marketType === 'margin') {
+            return await this.privateGetMarginHistoryTrade (request);
+        } else if (marketType === 'swap') {
+            return await this.privateGetFuturesHistoryTrade (request);
+        }
+        return await this.privateGetSpotHistoryTrade (request);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -1811,14 +1814,11 @@ export default class hitbtc extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response: Dict;
-        if (market['type'] === 'spot') {
-            response = await this.privateGetSpotFeeSymbol (this.extend (request, params));
-        } else if (market['type'] === 'swap') {
-            response = await this.privateGetFuturesFeeSymbol (this.extend (request, params));
-        } else {
+        if ((market['type'] !== 'spot') && (market['type'] !== 'swap')) {
             throw new NotSupported (this.id + ' fetchTradingFee() not support this market type');
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (market['type'] === 'spot') ? await this.privateGetSpotFeeSymbol (query) : await this.privateGetFuturesFeeSymbol (query);
         //
         //     {
         //         "take_rate":"0.0009",
@@ -1842,14 +1842,10 @@ export default class hitbtc extends Exchange {
             await this.loadMarkets ();
         }
         const [ marketType, query ] = this.handleMarketTypeAndParams ('fetchTradingFees', undefined, params);
-        let response: List;
-        if (marketType === 'spot') {
-            response = await this.privateGetSpotFee (query);
-        } else if (marketType === 'swap') {
-            response = await this.privateGetFuturesFee (query);
-        } else {
+        if ((marketType !== 'spot') && (marketType !== 'swap')) {
             throw new NotSupported (this.id + ' fetchTradingFees() not support this market type');
         }
+        const response: List = (marketType === 'spot') ? await this.privateGetSpotFee (query) : await this.privateGetFuturesFee (query);
         //
         //     [
         //         {
@@ -1909,16 +1905,7 @@ export default class hitbtc extends Exchange {
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('until', request, paramsPaginate);
         const price = this.safeString (paramsUntil, 'price');
         const paramsOmitted: Dict = this.omit (paramsUntil, 'price');
-        let response: Dict | List = [];
-        if (price === 'mark') {
-            response = await this.publicGetPublicFuturesCandlesMarkPriceSymbol (this.extend (requestUntil, paramsOmitted));
-        } else if (price === 'index') {
-            response = await this.publicGetPublicFuturesCandlesIndexPriceSymbol (this.extend (requestUntil, paramsOmitted));
-        } else if (price === 'premiumIndex') {
-            response = await this.publicGetPublicFuturesCandlesPremiumIndexSymbol (this.extend (requestUntil, paramsOmitted));
-        } else {
-            response = await this.publicGetPublicCandlesSymbol (this.extend (requestUntil, paramsOmitted));
-        }
+        const response: List = await this.fetchCandlesByPrice (price, this.extend (requestUntil, paramsOmitted));
         //
         // Spot and Swap
         //
@@ -1948,6 +1935,17 @@ export default class hitbtc extends Exchange {
         //
         const ohlcvs = this.toArray (response);
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
+    }
+
+    async fetchCandlesByPrice (price: Str, request: Dict): Promise<List> {
+        if (price === 'mark') {
+            return await this.publicGetPublicFuturesCandlesMarkPriceSymbol (request);
+        } else if (price === 'index') {
+            return await this.publicGetPublicFuturesCandlesIndexPriceSymbol (request);
+        } else if (price === 'premiumIndex') {
+            return await this.publicGetPublicFuturesCandlesPremiumIndexSymbol (request);
+        }
+        return await this.publicGetPublicCandlesSymbol (request);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -2015,23 +2013,8 @@ export default class hitbtc extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchClosedOrders', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchClosedOrders', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: List;
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginHistoryOrder (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateGetSpotHistoryOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateGetFuturesHistoryOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginHistoryOrder (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchClosedOrders() not support this market type');
-            }
-        }
+        const [ marketType, query ] = this.prepareTradingRequest ('fetchClosedOrders', market, request, params);
+        const response: List = await this.fetchOrderHistoryByType (marketType, query);
         const parsed = this.parseOrders (response, market, since, limit);
         const result: Order[] = [];
         for (let i = 0; i < parsed.length; i++) {
@@ -2041,6 +2024,15 @@ export default class hitbtc extends Exchange {
             }
         }
         return result;
+    }
+
+    async fetchOrderHistoryByType (marketType: string, request: Dict): Promise<List> {
+        if (marketType === 'margin') {
+            return await this.privateGetMarginHistoryOrder (request);
+        } else if (marketType === 'swap') {
+            return await this.privateGetFuturesHistoryOrder (request);
+        }
+        return await this.privateGetSpotHistoryOrder (request);
     }
 
     /**
@@ -2068,23 +2060,8 @@ export default class hitbtc extends Exchange {
         const request: Dict = {
             'client_order_id': id,
         };
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOrder', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: Dict;
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginHistoryOrder (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateGetSpotHistoryOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateGetFuturesHistoryOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginHistoryOrder (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchOrder() not support this market type');
-            }
-        }
+        const [ marketType, query ] = this.prepareTradingRequest ('fetchOrder', market, request, params);
+        const response: List = await this.fetchOrderHistoryByType (marketType, query);
         //
         //     [
         //       {
@@ -2134,23 +2111,8 @@ export default class hitbtc extends Exchange {
         const request: Dict = {
             'order_id': id, // exchange assigned order id as oppose to the client order id
         };
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrderTrades', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOrderTrades', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: List = [];
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginHistoryTrade (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateGetSpotHistoryTrade (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateGetFuturesHistoryTrade (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginHistoryTrade (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchOrderTrades() not support this market type');
-            }
-        }
+        const [ marketType, query ] = this.prepareTradingRequest ('fetchOrderTrades', market, request, params);
+        const response: List = await this.fetchTradeHistoryByType (marketType, query);
         //
         // Spot
         //
@@ -2217,23 +2179,12 @@ export default class hitbtc extends Exchange {
             market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOpenOrders', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: List;
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginOrder (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateGetSpotOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateGetFuturesOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginOrder (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchOpenOrders() not support this market type');
-            }
+        const [ marketType, query ] = this.prepareTradingRequest ('fetchOpenOrders', market, request, params);
+        if (marketType === 'margin') {
+            const orders: List = await this.privateGetMarginOrder (query);
+            return this.parseOrders (orders, market, since, limit);
         }
+        const response: List = (marketType === 'spot') ? await this.privateGetSpotOrder (query) : await this.privateGetFuturesOrder (query);
         //
         //     [
         //       {
@@ -2281,23 +2232,12 @@ export default class hitbtc extends Exchange {
         const request: Dict = {
             'client_order_id': id,
         };
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrder', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOpenOrder', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: Dict;
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginOrderClientOrderId (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateGetSpotOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateGetFuturesOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchOpenOrder() not support this market type');
-            }
+        const [ marketType, query ] = this.prepareTradingRequest ('fetchOpenOrder', market, request, params);
+        if (marketType === 'margin') {
+            const order: Dict = await this.privateGetMarginOrderClientOrderId (query);
+            return this.parseOrder (order, market);
         }
+        const response: Dict = (marketType === 'spot') ? await this.privateGetSpotOrderClientOrderId (query) : await this.privateGetFuturesOrderClientOrderId (query);
         return this.parseOrder (response, market);
     }
 
@@ -2324,23 +2264,12 @@ export default class hitbtc extends Exchange {
             market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelAllOrders', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: List;
-        if (marginMode !== undefined) {
-            response = await this.privateDeleteMarginOrder (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateDeleteSpotOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateDeleteFuturesOrder (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateDeleteMarginOrder (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' cancelAllOrders() not support this market type');
-            }
+        const [ marketType, query ] = this.prepareTradingRequest ('cancelAllOrders', market, request, params);
+        if (marketType === 'margin') {
+            const orders: List = await this.privateDeleteMarginOrder (query);
+            return this.parseOrders (orders, market);
         }
+        const response: List = (marketType === 'spot') ? await this.privateDeleteSpotOrder (query) : await this.privateDeleteFuturesOrder (query);
         return this.parseOrders (response, market);
     }
 
@@ -2369,23 +2298,12 @@ export default class hitbtc extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrder', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelOrder', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: Dict;
-        if (marginMode !== undefined) {
-            response = await this.privateDeleteMarginOrderClientOrderId (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privateDeleteSpotOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privateDeleteFuturesOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateDeleteMarginOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' cancelOrder() not support this market type');
-            }
+        const [ marketType, query ] = this.prepareTradingRequest ('cancelOrder', market, request, params);
+        if (marketType === 'margin') {
+            const order: Dict = await this.privateDeleteMarginOrderClientOrderId (query);
+            return this.parseOrder (order, market);
         }
+        const response: Dict = (marketType === 'spot') ? await this.privateDeleteSpotOrderClientOrderId (query) : await this.privateDeleteFuturesOrderClientOrderId (query);
         return this.parseOrder (response, market);
     }
 
@@ -2407,23 +2325,12 @@ export default class hitbtc extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('editOrder', market, params);
-        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('editOrder', paramsMarketType);
-        const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: Dict;
-        if (marginMode !== undefined) {
-            response = await this.privatePatchMarginOrderClientOrderId (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'spot') {
-                response = await this.privatePatchSpotOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else if (marketType === 'swap') {
-                response = await this.privatePatchFuturesOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privatePatchMarginOrderClientOrderId (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' editOrder() not support this market type');
-            }
+        const [ marketType, query ] = this.prepareTradingRequest ('editOrder', market, request, params);
+        if (marketType === 'margin') {
+            const order: Dict = await this.privatePatchMarginOrderClientOrderId (query);
+            return this.parseOrder (order, market);
         }
+        const response: Dict = (marketType === 'spot') ? await this.privatePatchSpotOrderClientOrderId (query) : await this.privatePatchFuturesOrderClientOrderId (query);
         return this.parseOrder (response, market);
     }
 
@@ -2455,14 +2362,13 @@ export default class hitbtc extends Exchange {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('createOrder', market, params);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('createOrder', paramsMarketType);
         const [ request, paramsValue ] = this.createOrderRequest (market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
-        let response: Dict;
+        const query: Dict = this.extend (request, paramsValue);
         if (marketType === 'swap') {
-            response = await this.privatePostFuturesOrder (this.extend (request, paramsValue));
-        } else if ((marketType === 'margin') || (marginMode !== undefined)) {
-            response = await this.privatePostMarginOrder (this.extend (request, paramsValue));
-        } else {
-            response = await this.privatePostSpotOrder (this.extend (request, paramsValue));
+            const order: Dict = await this.privatePostFuturesOrder (query);
+            return this.parseOrder (order, market);
         }
+        const isMargin = (marketType === 'margin') || (marginMode !== undefined);
+        const response: Dict = (isMargin) ? await this.privatePostMarginOrder (query) : await this.privatePostSpotOrder (query);
         return this.parseOrder (response, market);
     }
 
@@ -2693,9 +2599,8 @@ export default class hitbtc extends Exchange {
             }
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMarginMode', market, params);
-        let response: Dict;
         if (marketType === 'margin') {
-            response = await this.privateGetMarginConfig (paramsMarketType);
+            const response: Dict = await this.privateGetMarginConfig (paramsMarketType);
             //
             //     {
             //         "config": [{
@@ -2713,8 +2618,10 @@ export default class hitbtc extends Exchange {
             //         }]
             //     }
             //
+            const config: Dict[] = this.safeList (response, 'config', []);
+            return this.parseMarginModes (config, symbolsNormalized, 'symbol');
         } else if (marketType === 'swap') {
-            response = await this.privateGetFuturesConfig (paramsMarketType);
+            const response: Dict = await this.privateGetFuturesConfig (paramsMarketType);
             //
             //     {
             //         "config": [{
@@ -2732,11 +2639,10 @@ export default class hitbtc extends Exchange {
             //         }]
             //     }
             //
-        } else {
-            throw new BadSymbol (this.id + ' fetchMarginModes () supports swap contracts and margin only');
+            const config: Dict[] = this.safeList (response, 'config', []);
+            return this.parseMarginModes (config, symbolsNormalized, 'symbol');
         }
-        const config: Dict[] = this.safeList (response, 'config', []);
-        return this.parseMarginModes (config, symbolsNormalized, 'symbol');
+        throw new BadSymbol (this.id + ' fetchMarginModes () supports swap contracts and margin only');
     }
 
     override parseMarginMode (marginMode: Dict, market: Market = undefined): MarginMode {
@@ -3062,26 +2968,14 @@ export default class hitbtc extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const request: Dict = {};
-        const [ marketTypeRaw, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPositions', undefined, params);
-        let marketType: Str = marketTypeRaw;
-        if (marketTypeRaw === 'spot') {
-            marketType = 'swap';
-        }
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPositions', undefined, params);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchPositions', paramsMarketType);
-        const paramsOmitted = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: List = [];
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginAccount (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'swap') {
-                response = await this.privateGetFuturesAccount (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginAccount (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchPositions() not support this market type');
-            }
+        const query: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
+        const isMargin = (marginMode !== undefined) || (marketType === 'margin');
+        if (!isMargin && (marketType !== 'swap') && (marketType !== 'spot')) {
+            throw new NotSupported (this.id + ' fetchPositions() not support this market type');
         }
+        const response: List = (isMargin) ? await this.privateGetMarginAccount (query) : await this.privateGetFuturesAccount (query);
         //
         //     [
         //         {
@@ -3145,18 +3039,12 @@ export default class hitbtc extends Exchange {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchPosition', undefined, params);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchPosition', paramsMarketType);
         const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: Dict;
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-        } else {
-            if (marketType === 'swap') {
-                response = await this.privateGetFuturesAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-            } else if (marketType === 'margin') {
-                response = await this.privateGetMarginAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchPosition() not support this market type');
-            }
+        const isMargin = (marginMode !== undefined) || (marketType === 'margin');
+        if (!isMargin && (marketType !== 'swap')) {
+            throw new NotSupported (this.id + ' fetchPosition() not support this market type');
         }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (isMargin) ? await this.privateGetMarginAccountIsolatedSymbol (query) : await this.privateGetFuturesAccountIsolatedSymbol (query);
         //
         //     [
         //         {
@@ -3497,14 +3385,12 @@ export default class hitbtc extends Exchange {
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('modifyMarginHelper', market, params);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('modifyMarginHelper', paramsMarketType);
-        let response: Dict;
-        if (marketType === 'swap') {
-            response = await this.privatePutFuturesAccountIsolatedSymbol (this.extend (request, paramsMarginMode));
-        } else if ((marketType === 'margin') || (marketType === 'spot') || (marginMode === 'isolated')) {
-            response = await this.privatePutMarginAccountIsolatedSymbol (this.extend (request, paramsMarginMode));
-        } else {
+        const isMargin = (marketType === 'margin') || (marketType === 'spot') || (marginMode === 'isolated');
+        if ((marketType !== 'swap') && !isMargin) {
             throw new NotSupported (this.id + ' modifyMarginHelper() not support this market type');
         }
+        const query: Dict = this.extend (request, paramsMarginMode);
+        const response: Dict = (marketType === 'swap') ? await this.privatePutFuturesAccountIsolatedSymbol (query) : await this.privatePutMarginAccountIsolatedSymbol (query);
         //
         //     {
         //         "symbol": "BTCUSDT_PERP",
@@ -3627,20 +3513,12 @@ export default class hitbtc extends Exchange {
         };
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchLeverage', params);
         const paramsOmitted: Dict = this.omit (paramsMarginMode, [ 'marginMode', 'margin' ]);
-        let response: Dict;
-        if (marginMode !== undefined) {
-            response = await this.privateGetMarginAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-        } else {
-            if (market['type'] === 'spot') {
-                response = await this.privateGetMarginAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-            } else if (market['type'] === 'swap') {
-                response = await this.privateGetFuturesAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-            } else if (market['type'] === 'margin') {
-                response = await this.privateGetMarginAccountIsolatedSymbol (this.extend (request, paramsOmitted));
-            } else {
-                throw new NotSupported (this.id + ' fetchLeverage() not support this market type');
-            }
+        const isMargin = (marginMode !== undefined) || (market['type'] === 'spot') || (market['type'] === 'margin');
+        if (!isMargin && (market['type'] !== 'swap')) {
+            throw new NotSupported (this.id + ' fetchLeverage() not support this market type');
         }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (isMargin) ? await this.privateGetMarginAccountIsolatedSymbol (query) : await this.privateGetFuturesAccountIsolatedSymbol (query);
         //
         //     {
         //         "symbol": "BTCUSDT",

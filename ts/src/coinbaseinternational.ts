@@ -1309,13 +1309,12 @@ export default class coinbaseinternational extends Exchange {
         if (this.isNativeDeribitCredentials ()) {
             paramsOmitted = this.omit (paramsResolved, 'code');
         }
-        let response = undefined;
-        if (this.isNativeDeribitCredentials () && (code !== undefined)) {
-            const request: Dict = { 'currency': this.currencyId (code) };
-            response = await this.privateGetGetAccountSummary (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateGetGetAccountSummaries (paramsOmitted);
+        const request: Dict = {};
+        const singleCurrency = this.isNativeDeribitCredentials () && (code !== undefined);
+        if (singleCurrency) {
+            request['currency'] = this.currencyId (code);
         }
+        const response: Dict = singleCurrency ? await this.privateGetGetAccountSummary (this.extend (request, paramsOmitted)) : await this.privateGetGetAccountSummaries (paramsOmitted);
         //
         // {
         //     "id": 2515,
@@ -2254,12 +2253,8 @@ export default class coinbaseinternational extends Exchange {
         }
         const paramsOrder: Dict = this.omit (paramsResolved, [ 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only' ]);
         await this.authenticateV2 ();
-        let response = undefined;
-        if (side === 'buy') {
-            response = await this.privateGetBuy (this.extend (request, paramsOrder));
-        } else {
-            response = await this.privateGetSell (this.extend (request, paramsOrder));
-        }
+        const query: Dict = this.extend (request, paramsOrder);
+        const response: Dict = (side === 'buy') ? await this.privateGetBuy (query) : await this.privateGetSell (query);
         //
         //     {
         //         "id": 6130,
@@ -2569,16 +2564,12 @@ export default class coinbaseinternational extends Exchange {
             await this.loadMarkets ();
         }
         await this.authenticateV2 ();
-        let response = undefined;
+        const request: Dict = {};
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const request: Dict = {
-                'instrument_name': market['id'],
-            };
-            response = await this.privateGetCancelAllByInstrument (this.extend (request, paramsResolved));
-        } else {
-            response = await this.privateGetCancelAll (paramsResolved);
+            request['instrument_name'] = market['id'];
         }
+        const response: Dict = (symbol !== undefined) ? await this.privateGetCancelAllByInstrument (this.extend (request, paramsResolved)) : await this.privateGetCancelAll (paramsResolved);
         //
         //     {
         //         "id": 47,
@@ -2858,17 +2849,16 @@ export default class coinbaseinternational extends Exchange {
         const until = this.safeInteger (paramsPaginate, 'until');
         const paramsOmitted = this.omit (paramsPaginate, 'until');
         await this.authenticateV2 ();
-        let response = undefined;
-        if ((since !== undefined) || (until !== undefined)) {
+        const byTime = (since !== undefined) || (until !== undefined);
+        if (byTime) {
             request['start_timestamp'] = (since !== undefined) ? since : 0;
             request['end_timestamp'] = (until !== undefined) ? until : this.milliseconds ();
             delete request['include_old'];
-            response = await this.privateGetGetUserTradesByInstrumentAndTime (this.extend (request, paramsOmitted));
-            // Documentation example, shared result envelope with get_user_trades_by_instrument.
-            // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
-        } else {
-            response = await this.privateGetGetUserTradesByInstrument (this.extend (request, paramsOmitted));
         }
+        const query: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = byTime ? await this.privateGetGetUserTradesByInstrumentAndTime (query) : await this.privateGetGetUserTradesByInstrument (query);
+        // Documentation example, shared result envelope with get_user_trades_by_instrument.
+        // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
         //
         //     {
         //         "id": 9292,

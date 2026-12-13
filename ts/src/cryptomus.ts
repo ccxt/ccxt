@@ -747,7 +747,6 @@ export default class cryptomus extends Exchange {
         const paramsCost: Dict = this.omit (paramsOmitted, 'cost');
         const costParam = this.safeString (paramsOmitted, 'cost');
         let cost: Str = costParam;
-        let response: Dict;
         if (type === 'market') {
             const requiresPriceAndParams = this.handleOptionBoolAndParams (paramsCost, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
             let paramsMarket = paramsCost;
@@ -769,23 +768,24 @@ export default class cryptomus extends Exchange {
             } else {
                 request['quantity'] = amountToString;
             }
-            response = await this.privatePostV2UserApiExchangeOrdersMarket (this.extend (request, paramsMarket));
+            //
+            //     {
+            //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
+            //     }
+            //
+            const response: Dict = await this.privatePostV2UserApiExchangeOrdersMarket (this.extend (request, paramsMarket));
+            return this.parseOrder (response, market);
         } else if (type === 'limit') {
             if (price === undefined) {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires a price parameter for a ' + type + ' order');
             }
             request['quantity'] = amountToString;
             request['price'] = price;
-            response = await this.privatePostV2UserApiExchangeOrders (this.extend (request, paramsCost));
+            const response: Dict = await this.privatePostV2UserApiExchangeOrders (this.extend (request, paramsCost));
+            return this.parseOrder (response, market);
         } else {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a type parameter (limit or market)');
         }
-        //
-        //     {
-        //         "order_id": "01JEXAFCCC5ZVJPZAAHHDKQBMG"
-        //     }
-        //
-        return this.parseOrder (response, market);
     }
 
     /**

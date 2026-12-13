@@ -1581,7 +1581,24 @@ export default class whitebit extends Exchange {
                 method = 'v4PublicGetTicker';
             }
         }
-        let response: Dict;
+        const response: Dict = await this.fetchTickersByMethod (method, paramsMethod);
+        const resultList = this.safeList (response, 'result');
+        if (resultList !== undefined) {
+            return this.parseTickers (resultList, symbolsNormalized);
+        }
+        const marketIds = Object.keys (response);
+        const result: Dict = {};
+        for (let i = 0; i < marketIds.length; i++) {
+            const marketId = marketIds[i];
+            const market = this.safeMarket (marketId);
+            const ticker = this.parseTicker (this.safeDict (response, marketId, {}), market);
+            const symbol: Str = this.safeString (ticker, 'symbol');
+            result[(symbol as string)] = ticker;
+        }
+        return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
+    }
+
+    async fetchTickersByMethod (method: string, request: Dict): Promise<Dict> {
         if (method === 'v4PublicGetTicker') {
             //
             //      "BCH_RUB": {
@@ -1594,7 +1611,7 @@ export default class whitebit extends Exchange {
             //          "change":"2.12"
             //      },
             //
-            response = await this.v4PublicGetTicker (paramsMethod);
+            return await this.v4PublicGetTicker (request);
         } else if (method === 'v4PublicGetFutures') {
             //
             //     {
@@ -1635,24 +1652,10 @@ export default class whitebit extends Exchange {
             //         ]
             //     }
             //
-            response = await this.v4PublicGetFutures (paramsMethod);
+            return await this.v4PublicGetFutures (request);
         } else {
-            response = await this.v2PublicGetTicker (paramsMethod);
+            return await this.v2PublicGetTicker (request);
         }
-        const resultList = this.safeList (response, 'result');
-        if (resultList !== undefined) {
-            return this.parseTickers (resultList, symbolsNormalized);
-        }
-        const marketIds = Object.keys (response);
-        const result: Dict = {};
-        for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
-            const market = this.safeMarket (marketId);
-            const ticker = this.parseTicker (this.safeDict (response, marketId, {}), market);
-            const symbol: Str = this.safeString (ticker, 'symbol');
-            result[(symbol as string)] = ticker;
-        }
-        return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
 
     /**
@@ -1757,6 +1760,10 @@ export default class whitebit extends Exchange {
             request['market'] = market['id'];
         }
         const response = await this.v4PrivatePostTradeAccountExecutedHistory (this.extend (request, params));
+        return this.parseExecutedTrades (response, market, since, limit);
+    }
+
+    parseExecutedTrades (response: Dict | List, market: Market, since: Int, limit: Int): Trade[] {
         //
         // when no symbol is provided
         //
@@ -1803,7 +1810,7 @@ export default class whitebit extends Exchange {
             for (let i = 0; i < keys.length; i++) {
                 const marketId = keys[i];
                 const marketNew = this.safeMarket (marketId, undefined, '_');
-                const rawTrades: Dict[] = this.safeList (response, marketId, []);
+                const rawTrades: Dict[] = this.safeList (tradesById, marketId, []);
                 const parsed = this.parseTrades (rawTrades, marketNew, since, limit);
                 results = this.arrayConcat (results, parsed);
             }
@@ -2147,44 +2154,39 @@ export default class whitebit extends Exchange {
         }
         const orderParams: Dict = this.omit (query, [ 'postOnly', 'triggerPrice', 'stopPrice', 'timeInForce' ]);
         const useCollateralEndpoint = marginMode !== undefined || marketType === 'swap';
-        let response: Dict;
         if (isStopOrder) {
             request['activation_price'] = this.priceToPrecision (symbol, triggerPrice);
-            if (isLimitOrder) {
-                // stop limit order
-                request['price'] = this.priceToPrecision (symbol, price);
-                response = await this.v4PrivatePostOrderStopLimit (this.extend (request, orderParams));
-            } else {
-                // stop market order
-                if (useCollateralEndpoint) {
-                    response = await this.v4PrivatePostOrderCollateralTriggerMarket (this.extend (request, orderParams));
-                } else {
-                    response = await this.v4PrivatePostOrderStopMarket (this.extend (request, orderParams));
-                }
-            }
-        } else {
-            if (isLimitOrder) {
-                // limit order
-                request['price'] = this.priceToPrecision (symbol, price);
-                if (useCollateralEndpoint) {
-                    response = await this.v4PrivatePostOrderCollateralLimit (this.extend (request, orderParams));
-                } else {
-                    response = await this.v4PrivatePostOrderNew (this.extend (request, orderParams));
-                }
-            } else {
-                // market order
-                if (useCollateralEndpoint) {
-                    response = await this.v4PrivatePostOrderCollateralMarket (this.extend (request, orderParams));
-                } else {
-                    if (cost !== undefined) {
-                        response = await this.v4PrivatePostOrderMarket (this.extend (request, orderParams));
-                    } else {
-                        response = await this.v4PrivatePostOrderStockMarket (this.extend (request, orderParams));
-                    }
-                }
-            }
         }
+        if (isLimitOrder) {
+            request['price'] = this.priceToPrecision (symbol, price);
+        }
+        const response: Dict = await this.submitOrder (this.extend (request, orderParams), isStopOrder, isLimitOrder, useCollateralEndpoint, cost !== undefined);
         return this.parseOrder (response);
+    }
+
+    async submitOrder (request: Dict, isStopOrder: boolean, isLimitOrder: boolean, useCollateralEndpoint: boolean, hasCost: boolean): Promise<Dict> {
+        if (isStopOrder) {
+            if (isLimitOrder) {
+                return await this.v4PrivatePostOrderStopLimit (request);
+            }
+            if (useCollateralEndpoint) {
+                return await this.v4PrivatePostOrderCollateralTriggerMarket (request);
+            }
+            return await this.v4PrivatePostOrderStopMarket (request);
+        }
+        if (isLimitOrder) {
+            if (useCollateralEndpoint) {
+                return await this.v4PrivatePostOrderCollateralLimit (request);
+            }
+            return await this.v4PrivatePostOrderNew (request);
+        }
+        if (useCollateralEndpoint) {
+            return await this.v4PrivatePostOrderCollateralMarket (request);
+        }
+        if (hasCost) {
+            return await this.v4PrivatePostOrderMarket (request);
+        }
+        return await this.v4PrivatePostOrderStockMarket (request);
     }
 
     /**
@@ -2454,19 +2456,15 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
-        let response: Dict;
         if (marketType === 'swap') {
-            response = await this.v4PrivatePostCollateralAccountBalance (paramsMarketType);
-        } else {
-            const defaultAccount = this.safeString (this.options['fetchBalance'], 'account');
-            const account = this.safeString2 (paramsMarketType, 'account', 'type', defaultAccount);
-            const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'account', 'type' ]);
-            if (account === 'main' || account === 'funding') {
-                response = await this.v4PrivatePostMainAccountBalance (paramsOmitted);
-            } else {
-                response = await this.v4PrivatePostTradeAccountBalance (paramsOmitted);
-            }
+            const collateral = await this.v4PrivatePostCollateralAccountBalance (paramsMarketType);
+            return this.parseBalance (collateral);
         }
+        const defaultAccount = this.safeString (this.options['fetchBalance'], 'account');
+        const account = this.safeString2 (paramsMarketType, 'account', 'type', defaultAccount);
+        const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'account', 'type' ]);
+        const mainAccount = (account === 'main') || (account === 'funding');
+        const response: Dict = mainAccount ? await this.v4PrivatePostMainAccountBalance (paramsOmitted) : await this.v4PrivatePostTradeAccountBalance (paramsOmitted);
         //
         // main account
         //
@@ -2912,8 +2910,8 @@ export default class whitebit extends Exchange {
         const request: Dict = {
             'ticker': currency['id'],
         };
-        let response: Dict;
-        if (this.isFiat (code)) {
+        const fiat = this.isFiat (code);
+        if (fiat) {
             const provider = this.safeString (params, 'provider');
             if (provider === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchDepositAddress() requires a provider when the ticker is fiat');
@@ -2928,10 +2926,9 @@ export default class whitebit extends Exchange {
             if (uniqueId === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchDepositAddress() requires an uniqueId when the ticker is fiat');
             }
-            response = await this.v4PrivatePostMainAccountFiatDepositUrl (this.extend (request, params));
-        } else {
-            response = await this.v4PrivatePostMainAccountAddress (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = fiat ? await this.v4PrivatePostMainAccountFiatDepositUrl (query) : await this.v4PrivatePostMainAccountAddress (query);
         //
         // fiat
         //

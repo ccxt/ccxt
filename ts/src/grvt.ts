@@ -1841,16 +1841,7 @@ export default class grvt extends Exchange {
         if ((toSubAccount !== undefined) && (this.safeString (paramsFundingAccountId, 'to_sub_account_id') === undefined)) {
             request['to_sub_account_id'] = toSubAccount;
         }
-        let response = undefined;
-        try {
-            response = await this.privateTradingPostFullV1Transfer (this.extend (this.createSignedRequest (request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId));
-        } catch (error) {
-            const msg = this.exceptionMessage (error);
-            if (isFromFundingAccount && (msg.indexOf ('You are not authorized') >= 0)) {
-                throw new PermissionDenied (this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
-            }
-            throw error;
-        }
+        const response: Dict = await this.submitTransfer (request, currency, isFromFundingAccount, paramsFundingAccountId);
         //
         // {
         //     "result": {
@@ -1861,6 +1852,18 @@ export default class grvt extends Exchange {
         //
         const result = this.safeDict (response, 'result', {});
         return this.parseTransfer (result, currency);
+    }
+
+    async submitTransfer (request: Dict, currency: Currency, isFromFundingAccount: boolean, params: Dict = {}): Promise<Dict> {
+        try {
+            return await this.privateTradingPostFullV1Transfer (this.extend (this.createSignedRequest (request, 'EIP712_TRANSFER_TYPE', currency), params));
+        } catch (error) {
+            const msg = this.exceptionMessage (error);
+            if (isFromFundingAccount && (msg.indexOf ('You are not authorized') >= 0)) {
+                throw new PermissionDenied (this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
+            }
+            throw error;
+        }
     }
 
     override parseTransfer (transfer: Dict, currency: Currency = undefined): TransferEntry {

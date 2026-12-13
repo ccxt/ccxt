@@ -768,12 +768,8 @@ export default class luno extends Exchange {
         const request: Dict = {
             'pair': market['id'],
         };
-        let response: NullableDict = undefined;
-        if (limit !== undefined && limit <= 100) {
-            response = await this.publicGetOrderbookTop (this.extend (request, params));
-        } else {
-            response = await this.publicGetOrderbook (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = (limit !== undefined && limit <= 100) ? await this.publicGetOrderbookTop (query) : await this.publicGetOrderbook (query);
         const timestamp = this.safeInteger (response, 'timestamp');
         return this.parseOrderBook (response, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
     }
@@ -1349,7 +1345,6 @@ export default class luno extends Exchange {
         const request: Dict = {
             'pair': market['id'],
         };
-        let response: NullableDict = undefined;
         this.checkRequiredArgument ('createOrder', side, 'side');
         if (type === 'market') {
             request['type'] = side.toUpperCase ();
@@ -1359,13 +1354,13 @@ export default class luno extends Exchange {
             } else {
                 request['base_volume'] = this.amountToPrecision (precisionSymbol, amount);
             }
-            response = await this.privatePostMarketorder (this.extend (request, params));
         } else {
             request['volume'] = this.amountToPrecision (precisionSymbol, amount);
             request['price'] = this.priceToPrecision (precisionSymbol, price);
             request['type'] = (side === 'buy') ? 'BID' : 'ASK';
-            response = await this.privatePostPostorder (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: NullableDict = (type === 'market') ? await this.privatePostMarketorder (query) : await this.privatePostPostorder (query);
         if (response === undefined) {
             throw new NullResponse (this.id + ' createOrder() returned empty response');
         }

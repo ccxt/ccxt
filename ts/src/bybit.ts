@@ -2009,17 +2009,19 @@ export default class bybit extends Exchange {
         return result;
     }
 
+    async fetchInstrumentsInfo (usePrivateInstrumentsInfo: Bool, request: Dict): Promise<Dict> {
+        if (usePrivateInstrumentsInfo === true) {
+            return await this.privateGetV5MarketInstrumentsInfo (request);
+        }
+        return await this.publicGetV5MarketInstrumentsInfo (request);
+    }
+
     async fetchSpotMarkets (params: Dict = {}): Promise<Market[]> {
         const request: Dict = {
             'category': 'spot',
         };
         const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
-        let response: Dict;
-        if (usePrivateInstrumentsInfo === true) {
-            response = await this.privateGetV5MarketInstrumentsInfo (this.extend (request, params));
-        } else {
-            response = await this.publicGetV5MarketInstrumentsInfo (this.extend (request, params));
-        }
+        const response: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, this.extend (request, params));
         //
         //     {
         //         "retCode": 0,
@@ -2130,32 +2132,21 @@ export default class bybit extends Exchange {
     async fetchFutureMarkets (params: Dict = {}): Promise<Market[]> {
         const paramsExtended: Dict = this.extend (params, {});
         paramsExtended['limit'] = 1000; // minimize number of requests
-        let preLaunchMarkets: Dict = [];
         const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
-        let response: NullableDict = undefined;
-        if (usePrivateInstrumentsInfo === true) {
-            response = await this.privateGetV5MarketInstrumentsInfo (paramsExtended);
-        } else {
-            const linearPromises = [
-                this.publicGetV5MarketInstrumentsInfo (paramsExtended),
-                this.publicGetV5MarketInstrumentsInfo (this.extend (paramsExtended, { 'status': 'PreLaunch' })),
-            ];
-            const promises = await Promise.all (linearPromises);
-            response = this.safeDict (promises, 0, {});
-            preLaunchMarkets = this.safeDict (promises, 1, {});
+        const linearPromises = [ this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, paramsExtended) ];
+        if (usePrivateInstrumentsInfo !== true) {
+            linearPromises.push (this.publicGetV5MarketInstrumentsInfo (this.extend (paramsExtended, { 'status': 'PreLaunch' })));
         }
+        const responses = await Promise.all (linearPromises);
+        const response = this.safeDict (responses, 0, {});
+        const preLaunchMarkets = this.safeDict (responses, 1, {});
         const data = this.safeDict (response, 'result', {});
         let markets: Dict[] = this.safeList (data, 'list', []);
         let paginationCursor = this.safeString (data, 'nextPageCursor');
         if (paginationCursor !== undefined) {
             while (paginationCursor !== undefined) {
                 paramsExtended['cursor'] = paginationCursor;
-                let responseInner: Dict;
-                if (usePrivateInstrumentsInfo === true) {
-                    responseInner = await this.privateGetV5MarketInstrumentsInfo (paramsExtended);
-                } else {
-                    responseInner = await this.publicGetV5MarketInstrumentsInfo (paramsExtended);
-                }
+                const responseInner: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, paramsExtended);
                 const dataNew = this.safeDict (responseInner, 'result', {});
                 const rawMarkets = this.safeList (dataNew, 'list', []);
                 const rawMarketsLength = rawMarkets.length;
@@ -2339,12 +2330,7 @@ export default class bybit extends Exchange {
             'category': 'option',
         };
         const usePrivateInstrumentsInfo: Bool = this.handleOption ('fetchMarkets', 'usePrivateInstrumentsInfo', false);
-        let response: Dict;
-        if (usePrivateInstrumentsInfo === true) {
-            response = await this.privateGetV5MarketInstrumentsInfo (this.extend (request, params));
-        } else {
-            response = await this.publicGetV5MarketInstrumentsInfo (this.extend (request, params));
-        }
+        const response: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, this.extend (request, params));
         const data = this.safeDict (response, 'result', {});
         let markets: Dict[] = this.safeList (data, 'list', []);
         const loadAllOptions: Bool = this.handleOption ('fetchMarkets', 'loadAllOptions');
@@ -2354,12 +2340,7 @@ export default class bybit extends Exchange {
             if (paginationCursor !== undefined) {
                 while (paginationCursor !== undefined) {
                     request['cursor'] = paginationCursor;
-                    let responseInner: Dict;
-                    if (usePrivateInstrumentsInfo === true) {
-                        responseInner = await this.privateGetV5MarketInstrumentsInfo (this.extend (request, params));
-                    } else {
-                        responseInner = await this.publicGetV5MarketInstrumentsInfo (this.extend (request, params));
-                    }
+                    const responseInner: Dict = await this.fetchInstrumentsInfo (usePrivateInstrumentsInfo, this.extend (request, params));
                     const dataNew = this.safeDict (responseInner, 'result', {});
                     const rawMarkets = this.safeList (dataNew, 'list', []);
                     const rawMarketsLength = rawMarkets.length;
@@ -2898,30 +2879,7 @@ export default class bybit extends Exchange {
         let paramsUntil = undefined;
         [ request, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
         request['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
-        let response: Dict;
-        if (this.safeBool (market, 'spot', false)) {
-            request['category'] = 'spot';
-            response = await this.publicGetV5MarketKline (this.extend (request, paramsUntil));
-        } else {
-            const price = this.safeString (paramsUntil, 'price');
-            const paramsOmitted = this.omit (paramsUntil, 'price');
-            if (this.safeBool (market, 'linear', false)) {
-                request['category'] = 'linear';
-            } else if (this.safeBool (market, 'inverse', false)) {
-                request['category'] = 'inverse';
-            } else {
-                throw new NotSupported (this.id + ' fetchOHLCV() is not supported for option markets');
-            }
-            if (price === 'mark') {
-                response = await this.publicGetV5MarketMarkPriceKline (this.extend (request, paramsOmitted));
-            } else if (price === 'index') {
-                response = await this.publicGetV5MarketIndexPriceKline (this.extend (request, paramsOmitted));
-            } else if (price === 'premiumIndex') {
-                response = await this.publicGetV5MarketPremiumIndexPriceKline (this.extend (request, paramsOmitted));
-            } else {
-                response = await this.publicGetV5MarketKline (this.extend (request, paramsOmitted));
-            }
-        }
+        const response: Dict = await this.fetchMarketKlines (market, request, paramsUntil);
         //
         //     {
         //         "retCode": 0,
@@ -2966,6 +2924,33 @@ export default class bybit extends Exchange {
         const result = this.safeDict (response, 'result', {});
         const ohlcvs = this.safeList (result, 'list', []);
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
+    }
+
+    async fetchMarketKlines (market: Market, request: Dict, paramsUntil: Dict): Promise<Dict> {
+        if (this.safeBool (market, 'spot', false)) {
+            request['category'] = 'spot';
+            return await this.publicGetV5MarketKline (this.extend (request, paramsUntil));
+        }
+        const price = this.safeString (paramsUntil, 'price');
+        const paramsOmitted = this.omit (paramsUntil, 'price');
+        if (this.safeBool (market, 'linear', false)) {
+            request['category'] = 'linear';
+        } else if (this.safeBool (market, 'inverse', false)) {
+            request['category'] = 'inverse';
+        } else {
+            throw new NotSupported (this.id + ' fetchOHLCV() is not supported for option markets');
+        }
+        const query: Dict = this.extend (request, paramsOmitted);
+        if (price === 'mark') {
+            return await this.publicGetV5MarketMarkPriceKline (query);
+        }
+        if (price === 'index') {
+            return await this.publicGetV5MarketIndexPriceKline (query);
+        }
+        if (price === 'premiumIndex') {
+            return await this.publicGetV5MarketPremiumIndexPriceKline (query);
+        }
+        return await this.publicGetV5MarketKline (query);
     }
 
     override parseFundingRate (ticker: NullableDict, market: Market = undefined): FundingRate {
@@ -3814,18 +3799,14 @@ export default class bybit extends Exchange {
         const accountTypes = this.safeDict (this.options, 'accountsByType', {});
         const unifiedType = this.safeStringUpper (accountTypes, type, type);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchBalance', paramsSubType);
-        let response: Dict;
         if (isSpot && (marginMode !== undefined)) {
-            response = await this.privateGetV5SpotCrossMarginTradeAccount (this.extend (request, paramsMarginMode));
-        } else if (isFunding) {
-            // use this endpoint only we have no other choice
-            // because it requires transfer permission
-            request['accountType'] = 'FUND';
-            response = await this.privateGetV5AssetTransferQueryAccountCoinsBalance (this.extend (request, paramsMarginMode));
-        } else {
-            request['accountType'] = unifiedType;
-            response = await this.privateGetV5AccountWalletBalance (this.extend (request, paramsMarginMode));
+            const marginResponse: Dict = await this.privateGetV5SpotCrossMarginTradeAccount (this.extend (request, paramsMarginMode));
+            return this.parseBalance (marginResponse);
         }
+        // Only use the funding endpoint when required, as it needs transfer permission.
+        request['accountType'] = (isFunding) ? 'FUND' : unifiedType;
+        const query: Dict = this.extend (request, paramsMarginMode);
+        const response: Dict = (isFunding) ? await this.privateGetV5AssetTransferQueryAccountCoinsBalance (query) : await this.privateGetV5AccountWalletBalance (query);
         //
         // cross
         //     {
@@ -4303,12 +4284,7 @@ export default class bybit extends Exchange {
             defaultMethod = 'privatePostV5OrderCreate';
         }
         const method = this.handleOptionStringAndParams (params, 'createOrder', 'method', defaultMethod)[0];
-        let response: Dict;
-        if (method === 'privatePostV5PositionTradingStop') {
-            response = await this.privatePostV5PositionTradingStop (orderRequest);
-        } else {
-            response = await this.privatePostV5OrderCreate (orderRequest);
-        }
+        const response: Dict = (method === 'privatePostV5PositionTradingStop') ? await this.privatePostV5PositionTradingStop (orderRequest) : await this.privatePostV5OrderCreate (orderRequest);
         //
         //     {
         //         "retCode": 0,
@@ -6460,17 +6436,10 @@ export default class bybit extends Exchange {
             request['limit'] = limit;
         }
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchLedger', undefined, paramsPaginate);
-        let response: Dict;
-        if (enableUnified) {
-            const unifiedMarginStatus = this.safeInteger (this.options, 'unifiedMarginStatus', 5); // 3/4 uta 1.0, 5/6 uta 2.0
-            if (subType === 'inverse' && (unifiedMarginStatus < 5)) {
-                response = await this.privateGetV5AccountContractTransactionLog (this.extend (request, paramsSubType));
-            } else {
-                response = await this.privateGetV5AccountTransactionLog (this.extend (request, paramsSubType));
-            }
-        } else {
-            response = await this.privateGetV5AccountContractTransactionLog (this.extend (request, paramsSubType));
-        }
+        const unifiedMarginStatus = this.safeInteger (this.options, 'unifiedMarginStatus', 5); // 3/4 uta 1.0, 5/6 uta 2.0
+        const useContract = !enableUnified || ((subType === 'inverse') && (unifiedMarginStatus < 5));
+        const query: Dict = this.extend (request, paramsSubType);
+        const response: Dict = (useContract) ? await this.privateGetV5AccountContractTransactionLog (query) : await this.privateGetV5AccountTransactionLog (query);
         //
         //     {
         //         "ret_code": 0,
@@ -7252,8 +7221,6 @@ export default class bybit extends Exchange {
         const enableUnifiedMargin: boolean = this.safeBool (unifiedEnabled, 0, false);
         const enableUnifiedAccount: boolean = this.safeBool (unifiedEnabled, 1, false);
         const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
-        let market: Market = undefined;
-        let response: Dict;
         const marginModes: Dict = {
             'isolated': 'ISOLATED_MARGIN',
             'cross': 'REGULAR_MARGIN',
@@ -7267,12 +7234,12 @@ export default class bybit extends Exchange {
             const request: Dict = {
                 'setMarginMode': unifiedMarginMode,
             };
-            response = await this.privatePostV5AccountSetMarginMode (this.extend (request, params));
+            return await this.privatePostV5AccountSetMarginMode (this.extend (request, params));
         } else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol parameter for non unified account');
             }
-            market = this.market (symbol);
+            const market = this.market (symbol);
             const marketSettle = this.safeString (market, 'settle');
             const isUsdcSettled = marketSettle === 'USDC';
             if (isUsdcSettled) {
@@ -7282,7 +7249,7 @@ export default class bybit extends Exchange {
                 const request: Dict = {
                     'setMarginMode': this.safeString (marginModes, marginMode),
                 };
-                response = await this.privatePostV5AccountSetMarginMode (this.extend (request, params));
+                return await this.privatePostV5AccountSetMarginMode (this.extend (request, params));
             } else {
                 const [ type, paramsType ] = this.getBybitType ('setPositionMode', market, params);
                 let tradeMode: Int = undefined;
@@ -7324,10 +7291,9 @@ export default class bybit extends Exchange {
                     'buyLeverage': buyLeverage,
                     'sellLeverage': sellLeverage,
                 };
-                response = await this.privatePostV5PositionSwitchIsolated (this.extend (request, paramsOmitted));
+                return await this.privatePostV5PositionSwitchIsolated (this.extend (request, paramsOmitted));
             }
         }
-        return response;
     }
 
     /**

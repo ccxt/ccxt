@@ -2221,14 +2221,12 @@ export default class bitfinex extends Exchange {
         }
         const request: Dict = {};
         let market: Market = undefined;
-        let response: List;
-        if (symbol === undefined) {
-            response = await this.privatePostAuthROrders (this.extend (request, params));
-        } else {
+        if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
-            response = await this.privatePostAuthROrdersSymbol (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: List = (symbol === undefined) ? await this.privatePostAuthROrders (query) : await this.privatePostAuthROrdersSymbol (query);
         //
         //      [
         //          [
@@ -2306,14 +2304,12 @@ export default class bitfinex extends Exchange {
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
         let market: Market = undefined;
-        let response: List;
-        if (symbol === undefined) {
-            response = await this.privatePostAuthROrdersHist (this.extend (requestUntil, paramsUntil));
-        } else {
+        if (symbol !== undefined) {
             market = this.market (symbol);
             requestUntil['symbol'] = market['id'];
-            response = await this.privatePostAuthROrdersSymbolHist (this.extend (requestUntil, paramsUntil));
         }
+        const query: Dict = this.extend (requestUntil, paramsUntil);
+        const response: List = (symbol === undefined) ? await this.privatePostAuthROrdersHist (query) : await this.privatePostAuthROrdersSymbolHist (query);
         //
         //      [
         //          [
@@ -2420,14 +2416,12 @@ export default class bitfinex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 25, max 1000
         }
-        let response: List;
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
-            response = await this.privatePostAuthRTradesSymbolHist (this.extend (request, params));
-        } else {
-            response = await this.privatePostAuthRTradesHist (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: List = (symbol !== undefined) ? await this.privatePostAuthRTradesSymbolHist (query) : await this.privatePostAuthRTradesHist (query);
         const tradesList: Dict[] = [];
         for (let i = 0; i < response.length; i++) {
             tradesList.push ({ 'result': this.safeList (response, i) }); // convert to array of dicts to match parseOrder signature
@@ -3266,14 +3260,12 @@ export default class bitfinex extends Exchange {
             request['limit'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        let response: List;
         if (code !== undefined) {
             currency = this.currency (code);
             requestUntil['currency'] = currency['id'];
-            response = await this.privatePostAuthRLedgersCurrencyHist (this.extend (requestUntil, paramsUntil));
-        } else {
-            response = await this.privatePostAuthRLedgersHist (this.extend (requestUntil, paramsUntil));
         }
+        const query: Dict = this.extend (requestUntil, paramsUntil);
+        const response: List = (code !== undefined) ? await this.privatePostAuthRLedgersCurrencyHist (query) : await this.privatePostAuthRLedgersHist (query);
         //
         //     [
         //         [
@@ -3979,14 +3971,12 @@ export default class bitfinex extends Exchange {
             'id': [ this.parseToNumeric (id) ],
         };
         let market: Market = undefined;
-        let response: Dict;
-        if (symbol === undefined) {
-            response = await this.privatePostAuthROrders (this.extend (request, params));
-        } else {
+        if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
-            response = await this.privatePostAuthROrdersSymbol (this.extend (request, params));
         }
+        const query: Dict = this.extend (request, params);
+        const response: List = (symbol === undefined) ? await this.privatePostAuthROrders (query) : await this.privatePostAuthROrdersSymbol (query);
         //
         //     [
         //         [

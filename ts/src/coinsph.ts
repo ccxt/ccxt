@@ -914,14 +914,7 @@ export default class coinsph extends Exchange {
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
         const options = this.safeDict (this.options, 'fetchTickers', {});
         const method = this.safeString (options, 'method', defaultMethod);
-        let tickers: Dict | List = [];
-        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            tickers = await this.publicGetOpenapiQuoteV1TickerPrice (this.extend (request, params));
-        } else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            tickers = await this.publicGetOpenapiQuoteV1TickerBookTicker (this.extend (request, params));
-        } else {
-            tickers = await this.publicGetOpenapiQuoteV1Ticker24hr (this.extend (request, params));
-        }
+        const tickers: Dict | List = await this.fetchTickerByMethod (method, this.extend (request, params));
         return this.parseTickers (tickers, symbols, params);
     }
 
@@ -947,15 +940,17 @@ export default class coinsph extends Exchange {
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
         const options = this.safeDict (this.options, 'fetchTicker', {});
         const method = this.safeString (options, 'method', defaultMethod);
-        let ticker: Dict = {};
-        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            ticker = await this.publicGetOpenapiQuoteV1TickerPrice (this.extend (request, params));
-        } else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            ticker = await this.publicGetOpenapiQuoteV1TickerBookTicker (this.extend (request, params));
-        } else {
-            ticker = await this.publicGetOpenapiQuoteV1Ticker24hr (this.extend (request, params));
-        }
+        const ticker: Dict | List = await this.fetchTickerByMethod (method, this.extend (request, params));
         return this.parseTicker (this.extend ({}, ticker), market);
+    }
+
+    async fetchTickerByMethod (method: string, request: Dict): Promise<Dict | List> {
+        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
+            return await this.publicGetOpenapiQuoteV1TickerPrice (request);
+        } else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
+            return await this.publicGetOpenapiQuoteV1TickerBookTicker (request);
+        }
+        return await this.publicGetOpenapiQuoteV1Ticker24hr (request);
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -1478,12 +1473,8 @@ export default class coinsph extends Exchange {
         }
         request['newOrderRespType'] = newOrderRespType;
         const paramsRequest: Dict = this.omit (paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
-        let response: NullableDict = undefined;
-        if (testOrder) {
-            response = await this.privatePostOpenapiV1OrderTest (this.extend (request, paramsRequest));
-        } else {
-            response = await this.privatePostOpenapiV1Order (this.extend (request, paramsRequest));
-        }
+        const orderRequest: Dict = this.extend (request, paramsRequest);
+        const response: Dict = testOrder ? await this.privatePostOpenapiV1OrderTest (orderRequest) : await this.privatePostOpenapiV1Order (orderRequest);
         //
         //     {
         //         "symbol": "ETHUSDT",
