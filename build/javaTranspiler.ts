@@ -11,7 +11,6 @@ import log from 'ololog'
 import ansi from 'ansicolor'
 import { Transpiler as OldTranspiler } from "./transpile.js";
 import errorHierarchy from '../js/src/base/errorHierarchy.js'
-import Piscina from 'piscina';
 import os from 'os';
 import { execFileSync } from 'child_process';
 import { isMainEntry } from "./transpile.js";
@@ -71,10 +70,10 @@ import { installJavaBaseMapCallReturns } from './java-local-types.js';
 import { installJavaBaseMapReturnSites } from './java-local-types.js';
 import { installJavaScalarLocals } from './java-local-types.js';
 import { installJavaParamTypesPreScan } from './java-local-types.js';
-import { installJavaStringReturns, installJavaH131J03TestTypes } from './java-local-types.js';
+import { installJavaStringReturns } from './java-local-types.js';
 import { installJavaPredictionMapLocals } from './java-local-types.js';
 import { installJavaListParamSlots } from './java-local-types.js';
-import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping, installJavaH140J01TestTypes, installJavaH140J02TestDispatch, installJavaH143J04ContainerLocals } from './java-local-types.js';
+import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping, installJavaH143J04ContainerLocals } from './java-local-types.js';
 import { installJavaH143J05Locals, nativeJavaH143J05SumNumberLocals } from './java-local-types.js';
 // ---- H143-J06: paren-expr and null-init concrete Java locals
 import { installJavaH143J06ParenAndNullLocals } from './java-local-types.js';
@@ -104,13 +103,13 @@ import { installJavaR77j2ConditionalLocals } from './java-local-types.js';
 import { installJ6ReaderLocals } from './java-local-types.js';
 import { installJ84j6TrueOnlyLocals } from './java-local-types.js';
 import { installJ84j6StringListLocals } from './java-local-types.js';
-import { javaCoreBaseTierSpellings } from './java-local-types.js';
-import { javaBaseMapCallReturnTable, javaTsSrcTree, javaCachedSourceFile, javaRepoAstBundle, javaVenueAsyncReturnSnapshot } from './java-local-types.js';
+import { javaTsSrcTree, javaCachedSourceFile, javaRepoAstBundle } from './java-local-types.js';
 import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
-import { ZERO_REQUIRED_TYPED_WHITELIST } from "./generateJavaWrappers.js";
 import { typeCoreReturns, typedReturnTable, JAVA_ASYNC_SUPPLIER, JAVA_ASYNC_SUPPLIER_IMPORT, isAsyncLambdaClose, javaTypedCoreDirectReturnSelfTest } from "./javaTypedCore.js";
 import { applyJavaImports, shortenJavaReferences, ensureJavaImports } from "./javaUtilImports.js";
 import { createIRProgram, lowerSourceFile, JavaPrinter } from "./ir/index.js";
+import { JavaTestPrinter, type JavaTestMode } from './ir/printers/java/testPrinter.js';
+import { readCoreParamTypes } from './generateJavaWrappers.js';
 ansi.nice
 type dict = { [key: string]: string }
 let exchanges = JSON.parse(fs.readFileSync("./exchanges.json", "utf8"));
@@ -192,26 +191,8 @@ export function nativeJavaDeclaredElementReads (content: string): string {
     }
     return changed ? lines.join('\n') : content;
 }
-// Find a System.out.println(...) call starting at `from` in `src` and return the start, end-of-call (one past the closing paren), and the raw argument string. Walks paren depth an...
-function findPrintlnCall(src: string, from: number): { start: number, end: number, args: string } | null {
-    const marker = 'System.out.println(';
-    const start = src.indexOf(marker, from);
-    if (start < 0) return null;
-    let i = start + marker.length;
-    let depth = 1;
-    let inStr: string | null = null;
-    while (i < src.length && depth > 0) {
-        const ch = src[i];
-        if (inStr) { if (ch === '\\' && i + 1 < src.length) { i += 2; continue; } if (ch === inStr) inStr = null; i++; continue; }
-        if (ch === '"' || ch === '\'') inStr = ch; else if (ch === '(') depth++; else if (ch === ')') depth--;
-        i++;
-    }
-    if (depth !== 0) return null;
-    return { start, end: i, args: src.slice(start + marker.length, i - 1) };
-}
 // this is necessary because for some reason pathname keeps the first '/' for windows paths making them invalid example: /C:Users/user/Desktop/
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
-const EXCHANGE_WRAPPER_FOLDER = './java/lib/src/main/java/io/github/ccxt/'
 const ERRORS_FOLDER = './java/lib/src/main/java/io/github/ccxt/errors/';
 const BASE_METHODS_FILE = './java/lib/src/main/java/io/github/ccxt/BaseExchange.java';
 // hand-written above the delimiter of BaseExchange.java with typed Pair returns
@@ -235,8 +216,6 @@ const EXCHANGES_FOLDER = './java/lib/src/main/java/io/github/ccxt/exchanges/';
 const EXCHANGES_WS_FOLDER = './java/lib/src/main/java/io/github/ccxt/exchanges/pro/';
 const EXCHANGES_PREDICTION_FOLDER = './java/lib/src/main/java/io/github/ccxt/exchanges/prediction/';
 const BASE_TESTS_FOLDER = 'java/tests/src/main/java/tests/base/';
-const BASE_TESTS_FILE = './java/tests/src/main/java/tests/exchange/TestMain.java';
-const EXCHANGE_BASE_FOLDER = './java/tests/src/main/java/tests/exchange/';
 const EXCHANGE_GENERATED_FOLDER = './java/tests/src/main/java/tests/exchange/';
 // the raw-text `final Object finalX = x;` hoists and the async-param snapshots are emitted as plain text, so no local-type family can re-type them; this pass copies the source dec...
 const RETYPE_REFERENCE_TYPES = new Set ([ 'String', 'Long', 'Double', 'Boolean', 'Integer', 'Character', 'java.lang.String', 'java.lang.Long', 'java.lang.Double', 'java.lang.Boolean', 'java.lang.Integer', 'java.lang.Character', ]);
@@ -873,13 +852,6 @@ function javaRepoMethodUsesIndex (): any {
 let javaDeclarationIndex: Map<string, string[][] | undefined> | undefined;
 function javaDeclarationsIndex (): Map<string, string[][] | undefined> {
     if (javaDeclarationIndex !== undefined) { return javaDeclarationIndex; }
-    // workers load the table the main process wrote once, instead of each scanning the Java tree
-    const saved = process.env.CCXT_JAVA_DECLARATIONS_FILE;
-    if (saved !== undefined && fs.existsSync (saved)) {
-        const rows: [string, string[][] | null][] = JSON.parse (fs.readFileSync (saved, 'utf8'));
-        javaDeclarationIndex = new Map (rows.map (([ name, list ]) => [ name, list ?? undefined ]));
-        return javaDeclarationIndex;
-    }
     const index = new Map<string, string[][] | undefined> ();
     const head = /^\s*(?:(?:public|protected|private|static|final|abstract|default|synchronized)\s+)+(<[^(]*>\s+)?[\w.<>, ?\[\]]+?\s+(\w+)\s*\(([^)]*)(\))?/;
     const bare = /^\s*()(?!return\b|new\b|throw\b|else\b)[\w.<>, ?\[\]]+?\s+(\w+)\s*\(([^)]*)(\))\s*(?:throws\s[\w., ]+)?\s*[;{]\s*$/;
@@ -951,14 +923,6 @@ function javaAddPrintedDeclarations (index: Map<string, string[][] | undefined>)
         for (const statement of source.statements) { if (ts.isClassDeclaration (statement)) { statement.members.forEach (visit); } }
     }
 }
-// main process only: scan the Java tree once, before any worker starts or any Java file is rewritten
-function javaWriteDeclarationsFile (): void {
-    if (process.env.CCXT_JAVA_DECLARATIONS_FILE !== undefined) { return; }
-    const file = path.resolve (__dirname, '..', '.cache', 'java-declarations.' + process.pid + '.json');
-    fs.mkdirSync (path.dirname (file), { recursive: true });
-    fs.writeFileSync (file, JSON.stringify ([ ...javaDeclarationsIndex () ].map (([ name, list ]) => [ name, list ?? null ])));
-    process.env.CCXT_JAVA_DECLARATIONS_FILE = file;
-}
 export function installJavaRepoMethodUses (transpiler: any): void {
     const printer = transpiler?.javaTranspiler;
     if (!printer || printer._javaRepoMethodUsesInstalled) { return; }
@@ -1027,7 +991,7 @@ export function installJavaOwnerStores (transpiler: any): void {
     for (const m of header.matchAll (/^ {4}public\s+(?:volatile\s+)?Map<\s*String\s*,\s*Object\s*>\s+(\w+)\s*[=;]/gm)) { mapFields.add (m[1]); }
     printer.javaHeaderMapFields = mapFields;
 }
-// install the resolver the generator reads (printer.javaExpressionTypeResolver). Installed LAST in the main thread and in every worker so the declaration observer below sees the f...
+// Install the resolver the generator reads (printer.javaExpressionTypeResolver).
 export function installJavaExpressionTypeResolver (transpiler: any): void {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaExpressionTypeResolverInstalled) { return; }
@@ -1090,9 +1054,6 @@ export function installJavaExpressionTypeResolver (transpiler: any): void {
     printer.javaBindingElementTypeResolver = (element: any) => emittedBindingBoxes.get (element);
     printer._javaExpressionTypeResolverInstalled = true;
 }
-// default min(2, AP): 2w + shared-Program chunks is within ~10% of 4w and uses fewer cores. Override with CCXT_TRANSPILE_PROCESSES.
-function javaWorkerThreads () { const requested = Number (process.env.CCXT_TRANSPILE_PROCESSES); if (requested > 0) { return Math.min (requested, 3); } return Math.max (1, Math.min (2, os.availableParallelism ())); }
-// Shared Java hook sequence applied identically on the main thread and every piscina worker.
 const JAVA_ALL_HOOK_INSTALLERS = [
     patchJavaLocalTypes, installJavaLocalTypes, patchJavaLiteralLocalTypes, installJavaNumericLocalTypes, patchJavaConsumerStringCasts, patchJavaMapChannelStringCasts, patchJavaStringReceiverCasts,
     installJavaDeclaredLocalTypes, installJavaObjectParamPositions, installJavaExpressionTypeResolver, installJavaStringListParamTypes, installJavaNullScalarLocalTypes, patchJavaOmitLocalTypes,
@@ -1111,10 +1072,8 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaR92j1AssertedStringLocals, installJavaR92j1StringRowLocals, installJavaR92j2MarketTypeParams, installJavaTypedDefaultReaders, installJavaR92j2MapSlotHandOff, installJavaR92j2StringSlotLocals,
     installJavaR93j2ListLocals, installJavaBaseMapCallReturns, installJavaBaseMapReturnSites, installJavaMapCopyLocals, installJavaEventsParamsSlots, installJavaCurrenciesByIdReads,
     installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals,
-    installJavaH131J03TestTypes,
+    // Also supplies the BaseExchange.removeRepeatedElementsFromArray signature.
     installJavaH131J04TestTyping,
-    installJavaH140J01TestTypes,
-    installJavaH140J02TestDispatch,
     installJavaH143J04ContainerLocals,
     installJavaH143J05Locals,
     installJavaH143J06ParenAndNullLocals,
@@ -1128,23 +1087,14 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH145J05SafeOptionJsonLocals,
     installJavaH145J06NullIdentOptLocals,
 ];
-export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
-    (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
-    installJavaOwnerStores (transpiler);
-    if (afterOwnerStores !== undefined) { afterOwnerStores (); }
-    for (const install of JAVA_ALL_HOOK_INSTALLERS) { install (transpiler); }
-}
 class NewTranspiler {
     transpiler!: Transpiler;
     oldTranspiler = new OldTranspiler();
-    // lazily created in webworkerTranspile and kept alive for the lifetime of the transpiler, so worker threads (and their warm Transpiler + ts.Program batch) are reused across every ...
-    piscina: Piscina | undefined;
-    javaCoreHanded: Record<string, Record<string, string[]>> | undefined;
     // Cached transpiled body of the TS `Exchange extends BaseExchange` tier (the 62 trading methods), reused by both the Exchange.java injection and the PredictionExchange.java conven...
     _exchangeTierBody: string | undefined;
-    async destroy () { if (this.piscina) { await this.piscina.destroy (); this.piscina = undefined; } }
     constructor() {
-        javaWriteDeclarationsFile ();
+        // Snapshot declarations before any generated Java files are rewritten.
+        javaDeclarationsIndex ();
         this.setupTranspiler()
     }
     getJavaWsRegexes() {
@@ -1191,7 +1141,10 @@ class NewTranspiler {
     setupTranspiler() {
         this.transpiler = new Transpiler(this.getTranspilerConfig())
         this.transpiler.setVerboseMode(false);
-        installAllJavaHooks(this.transpiler, () => this.patchJavaPropertyTypes());
+        (this.transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
+        installJavaOwnerStores(this.transpiler);
+        this.patchJavaPropertyTypes();
+        for (const install of JAVA_ALL_HOOK_INSTALLERS) { install(this.transpiler); }
     }
     // ast-transpiler resolves CLASS FIELD types through BaseTranspiler.getType(), which for a TypeReference returns the raw TypeScript type name (`Dict`, `Str`, `Num`, `Strings`, ...)...
     patchJavaPropertyTypes() {
@@ -1434,8 +1387,6 @@ class NewTranspiler {
         if (skipUpToDateStage ('java', 'prediction base methods', force, [ predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts', ].concat (predictionSourceFiles ()), [ javaPredictionBase ])) return;
         const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
         const baseFile: any = this.transpiler.transpileJavaByPath(predictionBaseFile);
-        // the base-tier returns just printed here are handed to the venue workers with each task
-        this.javaCoreHanded = javaCoreBaseTierSpellings ((this.transpiler as any).javaTranspiler, [ 'predictionBase', 'exchange', 'base' ]);
         const baseClass = this.applyTierJavaFixes(baseFile.content as string, 'PredictionExchange', [
             // cast callDynamically to CompletableFuture when .join() is called on the result
             [/\(Helpers\.callDynamically\(([^)]+(?:\([^)]*\))*[^)]*)\)\)\.join\(\)/g, '((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically($1)).join()'],
@@ -1511,29 +1462,9 @@ class NewTranspiler {
             // full builds also transpile the prediction-market exchanges (ts/src/prediction/)
             await this.transpilePrediction(force)
         }
-        await this.transpileTests(force)
+        this.transpileTests(force)
         this.transpileErrorHierarchy(force)
         log.bright.green('Transpiled successfully.')
-    }
-    async webworkerTranspile(allFiles: any[], parserConfig: any) {
-        // one shared pool, created lazily and kept alive for the lifetime of the transpiler: the per-thread Transpiler and its sticky ts.Program batch (see build/worker-program-batch.ts) ...
-        const maxThreads = javaWorkerThreads ();
-        if (!this.piscina) { this.piscina = new Piscina({ filename: resolve(__dirname, 'java-worker.ts'), maxThreads }); }
-        const piscina = this.piscina;
-        const configKey = JSON.stringify(parserConfig);
-        const handed = this.javaCoreHanded;
-        const handedKey = handed === undefined ? '' : JSON.stringify (handed);
-        const baseMapReturns = javaBaseMapCallReturnTable ();
-        const venueAsyncReturns = javaVenueAsyncReturnSnapshot ();
-        // One file per task (load-balances; a slow file can't stall others). `roots` is the FULL stage list on every task so each worker builds ONE sticky ts.Program (see build/worker-pro...
-        const promises: any = [];
-        const now = Date.now();
-        for (const file of allFiles) { promises.push(piscina.run({ transpilerConfig: parserConfig, configKey, roots: allFiles, files: [file], handed, handedKey, baseMapReturns, venueAsyncReturns })); }
-        const workerResult = await Promise.all(promises);
-        const elapsed = Date.now() - now;
-        log.green('[ast-transpiler] Transpiled', allFiles.length, 'files in', elapsed, 'ms (webworkerTranspile @ javaTranspiler.ts)');
-        // Order-preserving flatten: Promise.all resolves in input order; each task returns one result, so flat() matches allFiles order.
-        return workerResult.flat();
     }
     async transpileDerivedExchangeFiles(jsFolder: string, options: any, pattern = '.ts', force = false, ws = false, prediction = false) {
         // todo normalize jsFolder and other arguments
@@ -2288,303 +2219,63 @@ class NewTranspiler {
         if (!ws && !prediction && fs.existsSync(apiPath)) { javaSource = nativeJavaLiteralApiDispatch(javaSource, fs.readFileSync(apiPath, 'utf8')) }
         if (javaFolder) { const outputName = this.capitalize(fileNameNoExt) + '.java'; overwriteFileAndFolder(javaFolder + outputName, javaSource) }
     }
-    transpileCryptoTestsToJava(outDir: string, force = true) {
-        const jsFile = './ts/src/test/base/test.cryptography.ts';
-        const csharpFile = `${outDir}/TestCryptography.java`;
-        if (skipUpToDateStage ('java', 'crypto test', force, testStageInputs (), [ csharpFile ])) { return; }
-        log.magenta('[java] Transpiling from', (jsFile as any).yellow)
-        const java = this.transpiler.transpileJavaByPath(jsFile);
-        let content = java.content;
-        content = this.regexAll(content, [
-            [/\s*public\s(?:Object|boolean)\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
-            [/assert/g, 'Assert'],
-        ]).trim()
-        const contentLines = content.split('\n');
-        const contentIdented = contentLines.map(line => '        ' + line).join('\n');
-        const file = [ 'package tests.base;', 'import tests.BaseTest;', '', this.createGeneratedHeader().join('\n'), 'public class TestCryptography extends BaseTest {', contentIdented, '}', ].join('\n')
-        log.magenta('→', (csharpFile as any).yellow)
-        overwriteFileAndFolder(csharpFile, file);
-    }
-    transpileBaseTests(outDir: string, force = true) {
-        const baseFolders = { ts: './ts/src/test/base/', };
-        let baseFunctionTests = fs.readdirSync(baseFolders.ts).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
-        // the AUTO_TRANSPILE_ENABLED filter is hoisted out of the write loop below so the whole-stage gate can name the exact set of files this stage writes
-        const eligible = baseFunctionTests.filter ((testName) => fs.readFileSync (baseFolders.ts + testName + '.ts').toString ().includes ('// AUTO_TRANSPILE_ENABLED'));
-        if (skipUpToDateStage ('java', 'base tests', force, testStageInputs (), eligible.map ((testName) => `${outDir}/Test${this.capitalize (testName.replace ('test.', '').replace ('tests.', ''))}.java`))) { return; }
-        for (const testName of eligible) {
-            const tsFile = baseFolders.ts + testName + '.ts';
-            const correctedTestName = 'Test' + this.capitalize(testName.replace('test.', '').replace('tests.', ''))
-            const javaFile = `${outDir}/${correctedTestName}.java`;
-            log.magenta('Transpiling from', (tsFile as any).yellow)
-            const java = this.transpiler.transpileJavaByPath(tsFile);
-            let content = java.content;
-            content = this.regexAll(content, [
-                [/async public/gm, 'public'],
-                [/object  = functions;/g, ''], // tmp fix
-                [/assert/g, 'Assert'],
-                [/Object exchange(?=[,)])/g, 'Exchange exchange'],
-                [/new ccxt\.Exchange/gm, 'new Exchange'],
-                [/\s*public\s(?:Object|boolean)\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
-                [/testSharedMethods.AssertDeepEqual/gm, 'AssertDeepEqual'], // deepEqual added
-            ]).trim()
-            // cast callDynamically to CompletableFuture when .join() is called on the result
-            content = content.replace(/\(Helpers\.callDynamically\(([^)]+(?:\([^)]*\))*[^)]*)\)\)\.join\(\)/g, '((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically($1)).join()');
-            // Strip parens around a method callee, e.g. `(this.handleSubTypeAndParams)(args)`
-            content = content.replace(/\((this\.[A-Za-z0-9_]+)\)\(/g, '$1(');
-            // Null-safe Array.isArray (see Helpers.isArray).
-            if (correctedTestName === 'TestInit') {
-                content = this.regexAll(content, [ [/(test(\w+))\(\)/gm, '(new Test$2()).$1()'], ])
-            } else if (correctedTestName === 'TestSafeMethods') {
-                // we don't support wS structs yet
-                content = this.regexAll(content, [ [/\/\/ init array cache tests[\s\S]*?(?=\n\s*public void testSafeMethods\(\))/gm, '}'], ]);
-            }
-            const contentLines = content.split('\n');
-            const contentIdented = contentLines.map(line => '        ' + line).join('\n');
-            const usesExchange = java.content.indexOf('ccxt.Exchange') >= 0;
-            const usesPrecise = java.content.indexOf('Precise.') >= 0;
-            const exchangeImport = usesExchange ? 'import io.github.ccxt.Exchange;\n' : '';
-            const preciseImport = usesPrecise ? 'import io.github.ccxt.base.Precise;\n' : '';
-            const file = [
-                'package tests.base;', 'import tests.BaseTest;', JAVA_ASYNC_SUPPLIER_IMPORT, exchangeImport, preciseImport, this.createGeneratedHeader().join('\n'),
-                `public class ${correctedTestName} extends BaseTest`, '{', contentIdented, '}',
-            ].join('\n')
-            log.magenta('→', (javaFile as any).yellow)
-            overwriteFileAndFolder(javaFile, nativeJavaTestCoreArgs(file));
-        }
-    }
     capitalize(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
-    // `(exchange.<m>(args)).join()` in transpiled tests binds a typed TypedSurface default whenever the args are statically typed (String symbol, literals, zero-arg whitelisted names)...
-    lateBindTypedSurfaceCalls(content: string): string {
-        const typedNames = new Set<string>();
-        for (const iface of ['TypedSurface.java', 'PredictionTypedSurface.java']) {
-            const path = EXCHANGE_WRAPPER_FOLDER + iface;
-            if (!fs.existsSync(path)) { log.red(`[java] ${path} missing — run \`tsx build/generateJavaWrappers.ts\` first; typed-surface late-binding skipped`); continue; }
-            const re = /^\s{4}default\s+[^=]+?\s+(\w+)\s*\(/gm;
-            let m;
-            const src = fs.readFileSync(path, 'utf-8');
-            while ((m = re.exec(src)) !== null) typedNames.add(m[1]);
-        }
-        if (typedNames.size === 0) return content;
-        const baseAsync = h140j02BaseExchangeAsyncMethods();
-        const sharedAsync = h141j05SharedSurfaceAsyncMethods();
-        const marker = /\(exchange\.(\w+)\(/g;
-        let result = '';
-        let lastIdx = 0;
-        let match;
-        while ((match = marker.exec(content)) !== null) {
-            const name = match[1];
-            if (!typedNames.has(name) || baseAsync.has(name) || sharedAsync.has(name) || h140j02ReceiverIsExchange(content, match.index)) continue;
-            if (name === 'watchOHLCV' || name === 'watchOrders' || name === 'watchPositions' || name === 'watchBidsAsks' || name === 'watchTickers') continue;
-            const argsStart = match.index + match[0].length;
-            let depth = 1;
-            let j = argsStart;
-            let inStr: string | null = null;
-            while (j < content.length && depth > 0) {
-                const ch = content[j];
-                if (inStr !== null) { if (ch === '\\') j++; else if (ch === inStr) inStr = null; } else if (ch === '"' || ch === '\'') inStr = ch; else if (ch === '(') depth++; else if (ch === ')') depth--;
-                j++;
-            }
-            if (content[j] !== ')' || content.substring(j + 1, j + 8) !== '.join()') continue;
-            const args = content.substring(argsStart, j - 1).trim();
-            const argsArray = args === '' ? 'new Object[]{}' : `new Object[]{${args}}`;
-            result += content.substring(lastIdx, match.index);
-            result += `((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically(exchange, "${name}", ${argsArray})).join()`;
-            lastIdx = j + 8;
-            marker.lastIndex = lastIdx;
-        }
-        return result + content.substring(lastIdx);
-    }
-    transpileMainTest(files: any) {
-        log.magenta('[java] Transpiling from', files.tsFile.yellow)
-        // by path, so the program includes the base Exchange the `any`-typed receivers bind to
-        const java = this.transpiler.transpileJavaByPath(files.tsFile);
-        let contentIndentend = java.content;
-        // ad-hoc fixes
-        contentIndentend = this.regexAll(contentIndentend, [
-            [/Object mockedExchange =/gm, 'var mockedExchange ='],
-            // The shared static-test harness holds either a regular Exchange or a prediction PredictionExchange (both extend BaseExchange, as siblings), so type the shared `exchange` variable...
-            [/public Object initOfflineExchange/g, 'public BaseExchange initOfflineExchange'],
-            [/Object exchange(?=[,)])/g, 'BaseExchange exchange'],
-            [/Object exchange =/g, 'BaseExchange exchange ='],
-            // the main live runner (initExchange (exchangeId, ...)) also serves prediction venues, so it must STAY BaseExchange-typed — only the base-tests literal init is a real Exchange
-            [/BaseExchange exchange = (initExchange\("Exchange"[^;]*\))/g, 'Exchange exchange = ((Exchange)$1)'],
-            [/BaseExchange exchange = this\.initOfflineExchange\(("[a-z0-9]+")\)/g, 'Exchange exchange = ((Exchange)this.initOfflineExchange($1))'],
-            [/testReturnResponseHeaders\(BaseExchange exchange\)/g, 'testReturnResponseHeaders(Exchange exchange)'],
-            [/throw new Error/g, 'throw new Exception'],
-            [/public class TestMainClass/g, 'public class TestMain extends BaseTest'],
-            [/assert/gm, 'Assert'],
-            [/TestMainClass\.this/gm, 'TestMain.this'],
-            [/throw new Exception/g, 'throw new RuntimeException'],
-            // the retyped Map<String, Object> field takes the Object fixture read through an assignment cast
-            [/exchange\.currencies = currencies;/g, 'exchange.currencies = (Map<String, Object>) currencies;'],
-            [/throw e/gm, 'throw new RuntimeException(e)'],
-        ])
-        // Null-safe Array.isArray (see Helpers.isArray).
-        contentIndentend = this.lateBindTypedSurfaceCalls(contentIndentend);
-        const file = [
-            'package tests.exchange;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.BaseExchange;', 'import tests.BaseTest;',
-            'import io.github.ccxt.errors.*;', '', this.createGeneratedHeader().join('\n'), contentIndentend,
-        ].join('\n')
-        overwriteFileAndFolder(files.javaFile, nativeJavaTestCoreArgs(file));
-    }
-    async transpileExchangeTests(force = true) {
-        const baseFolders = { ts: './ts/src/test/Exchange/', tsBase: './ts/src/test/Exchange/base/', javaBase: EXCHANGE_BASE_FOLDER, java: EXCHANGE_GENERATED_FOLDER, };
-        let baseTests = fs.readdirSync(baseFolders.tsBase).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
-        const exchangeTests = fs.readdirSync(baseFolders.ts).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
-        // ignore throttle test for now
-        baseTests = baseTests.filter(filename => filename !== 'test.throttle');
-        const tests = [] as any;
-        baseTests.forEach(baseTest => {
-            let correctedName = 'Test' + this.capitalize(baseTest.replace('test.', ''));
-            correctedName = correctedName.replace('Ohlcv', 'OHLCV'); // special case
-            tests.push({ base: true, name: baseTest, tsFile: baseFolders.tsBase + baseTest + '.ts', javaFile: baseFolders.javaBase + correctedName + '.java', });
-        });
-        exchangeTests.forEach(test => {
-            const correctedName = 'Test' + this.capitalize(test.replace('test.', ''));
-            tests.push({ base: false, name: test, tsFile: baseFolders.ts + test + '.ts', javaFile: baseFolders.java + correctedName + '.java', });
-        });
-        // whole-stage gate — TestMain.java is included because transpileMainTest below writes it from ./ts/src/test/tests.ts, which is part of testStageInputs(). The tests[] list is built...
-        if (skipUpToDateStage ('java', 'exchange tests', force, testStageInputs (), [ BASE_TESTS_FILE ].concat (tests.map ((t: any) => t.javaFile)))) { return; }
-        this.transpileMainTest({ 'tsFile': './ts/src/test/tests.ts', 'javaFile': BASE_TESTS_FILE, });
-        await this.transpileAndSaveJavaExchangeTests(tests);
-    }
-    async transpileWsExchangeTests(force = true) {
-        const baseFolders = { ts: './ts/src/pro/test/Exchange/', java: EXCHANGE_GENERATED_FOLDER + 'ws/', };
-        const wsTests = fs.readdirSync(baseFolders.ts).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
-        if (!fs.existsSync(baseFolders.java)) { fs.mkdirSync(baseFolders.java, { recursive: true }); }
-        const tests = [] as any;
-        wsTests.forEach(test => {
-            const correctedName = 'Test' + this.capitalize(test.replace('test.', ''));
-            tests.push({ base: false, name: test, tsFile: baseFolders.ts + test + '.ts', javaFile: baseFolders.java + correctedName + '.java', });
-        });
-        if (skipUpToDateStage ('java', 'ws exchange tests', force, testStageInputs (), tests.map ((t: any) => t.javaFile))) { return; }
-        await this.transpileAndSaveJavaExchangeTests(tests, true);
-    }
-    async transpileAndSaveJavaExchangeTests(tests: any[], isWs = false) {
-        const paths = tests.map(test => test.tsFile);
-        const flatResult = await this.webworkerTranspile(paths, this.getTranspilerConfig());
-        flatResult.forEach((file, idx) => {
-            let contentIndentend = file.content.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
-            const filename = tests[idx].name;
-            let className = 'Test' + this.capitalize(filename.replace('test.', '').replace('tests.', ''));
-            if (className === 'TestOhlcv') className = 'TestOHLCV'; // special case
-            let regexes = [
-                [/assert/g, 'Assert'],
-                [/testSharedMethods\./gm, 'TestSharedMethods.'],
-                [/async public/gm, 'public'],
-                // REST test functions serve BOTH tiers (regular Exchange and prediction PredictionExchange are siblings under BaseExchange), so type the exchange param as the common base; WS tests take Exchange directly
-                [/Object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange'],
-                [/throw new Exception/g, 'throw new RuntimeException'],
-                [/throw e/gm, 'throw new RuntimeException(e)'],
-                [/TestSharedMethods\.assertTimestampAndDatetime\(exchange, skippedProperties, method, orderbook\)/, '// testSharedMethods.assertTimestampAndDatetime (exchange, skippedProperties, method, orderbook)'], // tmp disabling timestamp check on the orderbook
-                [/void function/g, 'void'],
-                // Test files transpile TS `exchange.spawn(localFn, args)` where `localFn` is a top-level async function in the same file (transpiled as a method on the test class). Java's Exchang...
-                [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn(() -> { try { this.$2($3).join(); } catch(Exception _e) { throw new RuntimeException(_e); } })'],
-                [/exchange.jsonStringifyWithNull/g, 'exchange.json'],
-                [/(response instanceof java.util.Map)/, '(true)'], // in java this check does not really make sense
-            ];
-            if (filename.includes('fetch') || filename.includes('load') || filename.includes('create') || filename.includes('watch')) {
-                // Resolve cross-file static test calls. e.g. testTrade(exchange,...) is rewritten to TestTrade.testTrade(exchange,...). Skip names ending in "Helper": ccxt's TS test files declare...
-                contentIndentend = contentIndentend.replace( /test(\w+)\(exchange,/g, (match: string, name: string) => name.endsWith('Helper') ? match : `Test${name}.test${name}(exchange,` );
-            } else {
-                contentIndentend = this.regexAll(contentIndentend, [
-                    [/testTrade\(exchange\,/, 'TestTrade.testTrade(exchange,'], // quick fix
-                ]);
-            }
-            // Java's System.out.println accepts a single argument: collapse multi-arg println calls into one space-separated string (paren-depth and string-literal aware)
-            {
-                let cursor = 0;
-                let rebuilt = '';
-                while (true) {
-                    const found = findPrintlnCall(contentIndentend, cursor);
-                    if (!found) { rebuilt += contentIndentend.slice(cursor); break; }
-                    rebuilt += contentIndentend.slice(cursor, found.start);
-                    const parts = splitTopLevelArgs(found.args);
-                    rebuilt += parts.length <= 1 ? `System.out.println(${found.args})` : `System.out.println(${parts.map(p => `String.valueOf(${p.trim()})`).join(' + " " + ')})`;
-                    cursor = found.end;
-                }
-                contentIndentend = rebuilt;
-            }
-            // * In java everything is class-based so we don't ahve independent functions laying around so let's say we have the test `testFetchLedger`, it will call the aux function `testledg...
-            contentIndentend = this.regexAll(contentIndentend, regexes)
-            // cast callDynamically to CompletableFuture when .join() is called on the result. The simple regex form only handles one level of nested parens, so a paren-counting pass follows.
-            contentIndentend = contentIndentend.replace(/\(Helpers\.callDynamically\(([^)]+(?:\([^)]*\))*[^)]*)\)\)\.join\(\)/g, '((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically($1)).join()');
-            {
-                const marker = '(Helpers.callDynamically(';
-                let cursor = 0;
-                let rebuilt = '';
-                while (true) {
-                    const start = contentIndentend.indexOf(marker, cursor);
-                    if (start < 0) { rebuilt += contentIndentend.slice(cursor); break; }
-                    let i = start + marker.length;
-                    let depth = 1;
-                    let inStr: string | null = null;
-                    while (i < contentIndentend.length && depth > 0) {
-                        const ch = contentIndentend[i];
-                        if (inStr) { if (ch === '\\' && i + 1 < contentIndentend.length) { i += 2; continue; } if (ch === inStr) inStr = null; i++; continue; }
-                        if (ch === '"' || ch === '\'') inStr = ch; else if (ch === '(') depth++; else if (ch === ')') depth--;
-                        i++;
-                    }
-                    // i is one past the inner closing `)`; the outer `).join()` must follow
-                    if (depth === 0 && contentIndentend.slice(i, i + 8) === ').join()') {
-                        rebuilt += contentIndentend.slice(cursor, start);
-                        rebuilt += `((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically(${contentIndentend.slice(start + marker.length, i - 1)})).join()`;
-                        cursor = i + 8;
-                    } else {
-                        rebuilt += contentIndentend.slice(cursor, start + 1);
-                        cursor = start + 1;
-                    }
-                }
-                contentIndentend = rebuilt;
-            }
-            // Null-safe Array.isArray (see Helpers.isArray).
-            if (!isWs) {
-                // late-bind only awaited unified calls absent from BaseExchange when the receiver is BaseExchange (shared crypto/prediction tier tests)
-                const baseAsync = h140j02BaseExchangeAsyncMethods();
-                const sharedAsync = h141j05SharedSurfaceAsyncMethods();
-                contentIndentend = contentIndentend.replace(/\(exchange\.(\w+)\((.*)\)\)\.join\(\)/g, (match: string, name: string, callArgs: string, offset: number) => {
-                    if (name === 'fetchCurrencies' || name === 'fetchLastPrices' || name === 'fetchMarkets' || baseAsync.has(name) || sharedAsync.has(name) || h140j02ReceiverIsExchange(contentIndentend, offset)) return match;
-                    const argsArray = callArgs.trim() === '' ? 'new Object[]{}' : `new Object[]{${callArgs}}`;
-                    return `((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically(exchange, "${name}", ${argsArray})).join()`;
-                });
-            }
-            const preciseImport = contentIndentend.indexOf('Precise.') >= 0 ? 'import io.github.ccxt.base.Precise;\n' : '';
-            const packageName = isWs ? 'tests.exchange.ws' : 'tests.exchange';
-            const fileHeaders = [
-                `package ${packageName};`, 'import tests.BaseTest;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.errors.*;',
-                ...(isWs ? ['import tests.exchange.*;'] : []), preciseImport, '', this.createGeneratedHeader().join('\n'), '', `public class ${className} extends BaseTest {`,
-            ]
-            let java: string;
-            if (filename === 'test.sharedMethods') {
-                contentIndentend = this.regexAll(contentIndentend, [
-                    [/public void /g, 'public static void '], // make tests static
-                    [/public boolean /g, 'public static boolean '],
-                    [/public (java\.util\.concurrent\.CompletableFuture<[^()\n]+>) /g, 'public static $1 '], // make tests static
-                    [/public ((?:java\.util\.)?List<Object>) /g, 'public static $1 '],
-                    [/public Object /g, 'public static Object ']
-                ])
-                java = [ ...fileHeaders, contentIndentend, '}' ].join('\n');
-            } else {
-                contentIndentend = this.regexAll(contentIndentend, [
-                    [/public void/g, 'public static void'], // make tests static
-                    [/public boolean /g, 'public static boolean '],
-                    [/async public Task/g, 'async static public Task'], // make tests static
-                    [/public object /g, 'public static object '],
-                ])
-                java = [ ...fileHeaders, contentIndentend, '}', ].join('\n');
-            }
-            overwriteFileAndFolder(tests[idx].javaFile, nativeJavaTestCoreArgs(java));
-        });
-    }
-    async transpileTests(force = true) {
+    transpileTests(force = true) {
         if (!shouldTranspileTests) { log.bright.yellow('Skipping tests transpilation'); return; }
-        // each stage is awaited: transpileAndSaveJavaExchangeTests is async, and leaving the promises floating meant transpileEverything logged "Transpiled successfully" and runMain start...
-        this.transpileBaseTests(BASE_TESTS_FOLDER, force);
-        this.transpileCryptoTestsToJava(BASE_TESTS_FOLDER, force);
-        const baseTestsOnly = process.argv.includes('--baseTests')
-        if (baseTestsOnly) return;
-        await this.transpileExchangeTests(force);
-        await this.transpileWsExchangeTests(force);
+
+        const sources = (dir: string) => fs.readdirSync(dir).filter(file => file.endsWith('.ts')).map(file => dir + file);
+        const testFile = (mode: JavaTestMode, tsFile: string) => {
+            const name = basename(tsFile, '.ts').replace(/^tests?\./, '');
+            const className = mode === 'main' ? 'TestMain' : name === 'ohlcv' ? 'TestOHLCV' : 'Test' + this.capitalize(name);
+            const folder = mode === 'base' || mode === 'crypto' ? BASE_TESTS_FOLDER : EXCHANGE_GENERATED_FOLDER;
+            const javaFile = folder + (mode === 'ws' ? 'ws/' : '') + className + '.java';
+            return { mode, tsFile, className, javaFile };
+        };
+        const tests: ReturnType<typeof testFile>[] = [];
+        const addStage = (stage: string, files: typeof tests) => {
+            if (!skipUpToDateStage('java', stage, force, testStageInputs(), files.map(file => file.javaFile))) {
+                tests.push(...files);
+            }
+        };
+
+        const base = sources('./ts/src/test/base/').filter(file => fs.readFileSync(file, 'utf8').includes('// AUTO_TRANSPILE_ENABLED'));
+        addStage('base tests', base.map(file => testFile('base', file)));
+        addStage('crypto test', [ testFile('crypto', './ts/src/test/base/test.cryptography.ts') ]);
+        if (!process.argv.includes('--baseTests')) {
+            // TestMain and the REST tests share one incremental gate.
+            const shared = sources('./ts/src/test/Exchange/base/').filter(file => basename(file) !== 'test.throttle.ts');
+            addStage('exchange tests', [
+                testFile('main', './ts/src/test/tests.ts'),
+                ...shared.map(file => testFile('exchange', file)),
+                ...sources('./ts/src/test/Exchange/').map(file => testFile('exchange', file)),
+            ]);
+            addStage('ws exchange tests', sources('./ts/src/pro/test/Exchange/').map(file => testFile('ws', file)));
+        }
+        if (!tests.length) { return; }
+
+        const { program, checker, repoRoot } = createIRProgram(tests.map(test => test.tsFile));
+        // Read the async ABI once, before printing. BaseExchange also inherits the
+        // common crypto/prediction futures through SharedExchangeSurface.
+        const core = readCoreParamTypes([BASE_METHODS_FILE, EXCHANGE_METHODS_FILE]);
+        const shared = new Set(readCoreParamTypes([BASE_METHODS_FILE]).keys());
+        const surface = path.join(path.dirname(BASE_METHODS_FILE), 'SharedExchangeSurface.java');
+        for (const line of fs.readFileSync(surface, 'utf8').split('\n')) {
+            const declaration = line.trim();
+            if (declaration.startsWith('default CompletableFuture<')) {
+                shared.add(declaration.slice(0, declaration.indexOf('(')).split(' ').at(-1)!);
+            }
+        }
+        for (const { mode, tsFile, className, javaFile } of tests) {
+            const absPath = resolve(repoRoot, tsFile);
+            const sf = program.getSourceFile(absPath);
+            if (!sf) { throw new Error(`[java-ir] Failed to load TS test source file: ${absPath}`); }
+            const isWs = mode === 'ws';
+            const mod = lowerSourceFile(sf, checker, { strict: false, isWs });
+            const content = new JavaTestPrinter(mode, className, core, shared).print(mod);
+            assertNoForbiddenHelpers(content, 'java', JAVA_FORBIDDEN_HELPERS, javaFile);
+            overwriteFileAndFolder(javaFile, content, true);
+        }
+        log.green('[java-ir] Transpiled', tests.length, 'test files');
     }
 }
 // Two gates over the generated Java tree, run against a base ref (default origin/master): 1. ternary gate: no ADDED ` ? ` line under java/ that is not a retype of a removed line (...
@@ -3388,23 +3079,24 @@ async function runMain() {
     const examples = process.argv.includes('--examples');
     const force = process.argv.includes('--force')
     const baseClassOnly = process.argv.includes('--baseClass')
-    // single-process REST+WS (default via npm run transpileJava / CI): keeps the one piscina pool (and its warm per-thread Transpilers) alive across both stages instead of paying a se...
     const restAndWs = process.argv.includes('--rest-and-ws')
     shouldTranspileTests = process.argv.includes('--noTests') ? false : true
     log.bright.green({ force })
     const transpiler = new NewTranspiler();
-    try {
-        if (baseClassOnly) {
-            transpiler.transpileBaseMethods('./ts/src/base/Exchange.ts');
-            transpiler.transpilePredictionBaseMethods();
-        } else if (restAndWs) {
-            await transpiler.transpileEverything(force, false, examples)
-            await transpiler.transpileWS(force)
-        } else if (prediction) {
-            await transpiler.transpilePrediction(force)
-        } else if (ws) { await transpiler.transpileWS(force) } else if (test || baseTestsOnly) { await transpiler.transpileTests() } else { await transpiler.transpileEverything(force, false, examples) }
-    } finally {
-        await transpiler.destroy();
+    if (baseClassOnly) {
+        transpiler.transpileBaseMethods('./ts/src/base/Exchange.ts');
+        transpiler.transpilePredictionBaseMethods();
+    } else if (restAndWs) {
+        await transpiler.transpileEverything(force, false, examples)
+        await transpiler.transpileWS(force)
+    } else if (prediction) {
+        await transpiler.transpilePrediction(force)
+    } else if (ws) {
+        await transpiler.transpileWS(force)
+    } else if (test || baseTestsOnly) {
+        transpiler.transpileTests()
+    } else {
+        await transpiler.transpileEverything(force, false, examples)
     }
 }
 // Native top-level newMap (declaration initializer / return value) `Map<String, Object> x = Helpers.newMap("k", v, ...);` -> `new HashMap` + one put per pair, and `return Helpers....
@@ -3925,7 +3617,6 @@ export function nativeJavaReassignedNewMap (content: string): string {
 const H30J05_READERS = /^(?:(?:this|\w+\.this)\.(?:safeString|safeString2|safeBool|safeNumber|safeInteger|arrayConcat)|Precise\.stringAdd|(?:io\.github\.ccxt\.)?Helpers\.(?:GetValue|newMap)|java\.util\.Objects\.(?:equals|requireNonNullElse)|Arrays\.asList)$/;
 // after the pass constants above: they are consts, so the entry must not run before their initialization
 if (isMainEntry(metaUrl)) {
-    // Deliberately not `await runMain()`: build/java-worker.ts imports this module for patchJavaLocalTypes, and piscina loads worker modules through tsx's CJS require hook, whose esbu...
     runMain();
 }
 // Integer-literal counters print `long`; a counter read as a value (map literal, call argument) or captured stays Object
@@ -4444,18 +4135,6 @@ export function nativeJavaCoreArgIdentities (content: string): string {
         }
     }
     return changed ? lines.join ('\n') : content;
-}
-// Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges).
-export function nativeJavaTestCoreArgs (content: string): string {
-    content = nativeJavaNestedNewMaps (nativeJavaReassignedNewMap (nativeJavaTopLevelNewMap (content)));
-    if (!/Helpers\.(?:toMapArg|toStringListArg)\(/.test (content)) return content;
-    const lines = content.split ('\n');
-    const deep = lines.map ((l) => /^        (?:public|private|protected)\b/.test (l));
-    // the exchange test param is a BaseExchange: its market/safeMarket print the Map the Map-locals proof reads off `this`
-    const shifted = lines.map ((l, i) => (deep[i] ? l.slice (4) : l)).join ('\n').replace (/\bexchange\.(market|safeMarket)\(/g, 'this.$1(');
-    const done = nativeJavaCoreArgIdentities (nativeJavaMapLocalsRetype (shifted)).replace (/\bthis\.(market|safeMarket)\(/g, 'exchange.$1(').split ('\n');
-    if (done.length !== lines.length) return content;
-    return done.map ((l, i) => (deep[i] ? '    ' + l : l)).join ('\n');
 }
 function javaCoreArgIdentitiesSelfTest (): string[] {
     const problems: string[] = [];
@@ -7415,43 +7094,6 @@ function h30J05HoistSelfTest (): string[] {
         [ 'self reference', '        Map<String, Object> f = (s == null) ? null : Helpers.newMap("a", this.g(f));', 'switch (0)' ],
     ];
     return runSnippetCases(cases, cls, nativeJavaContainerOps, (name, out) => `h30-J05 hoist self test: ${name}\n${out}`);
-}
-// ---- H140-J02: typed Java test-tier exchange dispatch
-function h140j02BaseExchangeAsyncMethods (): Set<string> {
-    const cached: Set<string> | undefined = (h140j02BaseExchangeAsyncMethods as any).cache;
-    if (cached !== undefined) return cached;
-    const names = new Set<string> ();
-    const p = './java/lib/src/main/java/io/github/ccxt/BaseExchange.java';
-    if (fs.existsSync (p)) {
-        const src = fs.readFileSync (p, 'utf-8');
-        const re = /^\s*public\s+(?:java\.util\.concurrent\.)?CompletableFuture<(?:[^<>]|<[^<>]*>)+>\s+(\w+)\s*\(/gm;
-        let m;
-        while ((m = re.exec (src)) !== null) names.add (m[1]);
-    }
-    (h140j02BaseExchangeAsyncMethods as any).cache = names;
-    return names;
-}
-function h140j02ReceiverIsExchange (content: string, pos: number): boolean {
-    const header = content.lastIndexOf ('\n    public ', pos);
-    const slice = content.slice (header >= 0 ? header : 0, pos);
-    const matches = slice.match (/\b(?:Base)?Exchange\s+exchange\b/g);
-    if (!matches || matches.length === 0) return false;
-    return /^Exchange\s+exchange$/.test (matches[matches.length - 1]);
-}
-// ---- H141-J05: shared covariant exchange surface dispatch
-function h141j05SharedSurfaceAsyncMethods (): Set<string> {
-    const cached: Set<string> | undefined = (h141j05SharedSurfaceAsyncMethods as any).cache;
-    if (cached !== undefined) return cached;
-    const names = new Set<string> ();
-    const p = './java/lib/src/main/java/io/github/ccxt/SharedExchangeSurface.java';
-    if (fs.existsSync (p)) {
-        const src = fs.readFileSync (p, 'utf-8');
-        const re = /^\s*default\s+(?:java\.util\.concurrent\.)?CompletableFuture<(?:[^<>]|<[^<>]*>)+>\s+(\w+)\s*\(/gm;
-        let m;
-        while ((m = re.exec (src)) !== null) names.add (m[1]);
-    }
-    (h141j05SharedSurfaceAsyncMethods as any).cache = names;
-    return names;
 }
 // ---- H144-J03: Java blob elimination native pass
 function h144j03IsLongAtom (e: string, declaredType: (n: string) => string | undefined, classHasSum: boolean): { ok: boolean, isLong: boolean } {
