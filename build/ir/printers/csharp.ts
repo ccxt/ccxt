@@ -45,7 +45,7 @@ const CSHARP_RESERVED = new Set<string>([
     'unsafe', 'ushort', 'using', 'virtual', 'void', 'volatile', 'while',
 ]);
 
-function csharpIdent(name: string): string {
+export function csharpIdent(name: string): string {
     if (name === 'params') {
         return 'parameters';
     }
@@ -151,8 +151,12 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
 
 let cachedBaseContracts: LoadedBaseContracts | null = null;
 
-function getBaseContracts(cwd: string): LoadedBaseContracts {
-    if (cachedBaseContracts !== null) return cachedBaseContracts;
+export function invalidateBaseContracts(): void {
+    cachedBaseContracts = null;
+}
+
+export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBaseContracts {
+    if (!handWrittenOnly && cachedBaseContracts !== null) return cachedBaseContracts;
 
     const baseExchangeVirtuals = new Map<string, CSharpMethodContract[]>();
     const exchangeOnlyVirtuals = new Map<string, CSharpMethodContract[]>();
@@ -163,8 +167,7 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
 
     const baseFiles = [
         'cs/ccxt/base/Exchange.cs',
-        'cs/ccxt/base/Exchange.BaseMethods.cs',
-        'cs/ccxt/base/Exchange.TradingMethods.cs',
+        ...handWrittenOnly ? [] : ['cs/ccxt/base/Exchange.BaseMethods.cs', 'cs/ccxt/base/Exchange.TradingMethods.cs'],
         'cs/ccxt/base/Exchange.Options.cs',
         'cs/ccxt/base/Exchange.Misc.cs',
         'cs/ccxt/base/Exchange.Number.cs',
@@ -177,7 +180,7 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
         'cs/ccxt/base/Exchange.Generic.cs',
         'cs/ccxt/base/Exchange.Lighter.cs',
         'cs/ccxt/ws/Exchange.WsBridge.cs',
-        'cs/ccxt/base/PredictionExchange.cs',
+        ...handWrittenOnly ? [] : ['cs/ccxt/base/PredictionExchange.cs'],
     ];
 
     const classRe = /^public\s+(?:partial\s+)?class\s+(\w+)/;
@@ -289,8 +292,9 @@ function getBaseContracts(cwd: string): LoadedBaseContracts {
             if (isIndex) wrappers.set(owner, { field: field.name, valType: field.type.slice('Dictionary<string, '.length, -1) });
         }
     }
-    cachedBaseContracts = { exchangeVirtuals, predictionVirtuals, exchangeReturns, predictionReturns, structFields, wrappers };
-    return cachedBaseContracts;
+    const contracts = { exchangeVirtuals, predictionVirtuals, exchangeReturns, predictionReturns, structFields, wrappers };
+    if (!handWrittenOnly) cachedBaseContracts = contracts;
+    return contracts;
 }
 
 // ---------------------------------------------------------------------------
@@ -803,7 +807,7 @@ interface PromiseBatch {
     variants?: { source: string; tasks: string[] };
 }
 
-interface CSharpCoreConfig {
+export interface CSharpCoreConfig {
     base: Record<string, string>;
     prediction: Record<string, string>;
     snapshot: Record<string, { type: string; helper: string; predictionType?: string; predictionHelper?: string }>;
@@ -814,7 +818,7 @@ interface CSharpCoreConfig {
     parentClass?: (name: string, isWs: boolean, isPrediction: boolean) => IRClass | undefined;
 }
 
-interface MethodSignature {
+export interface MethodSignature {
     csName: string;
     typeParams?: string;
     returnCs: string;
@@ -859,14 +863,14 @@ export class CSharpPrinter implements IRPrinter {
 
     private indentUnit = '    ';
     private isWs = false;
-    private isPrediction = false;
-    private baseContracts: LoadedBaseContracts | null = null;
-    private className = '';
+    protected isPrediction = false;
+    protected baseContracts: LoadedBaseContracts | null = null;
+    protected className = '';
     private scopes: VarScope[] = [];
-    private currentMethod: IRMethod | null = null;
-    private currentMethodReturnCs = 'object';
+    protected currentMethod: IRMethod | null = null;
+    protected currentMethodReturnCs = 'object';
     private currentMethodIsAsync = false;
-    private classMethodSignatures = new Map<string, MethodSignature>();
+    protected classMethodSignatures = new Map<string, MethodSignature>();
     private inheritedMethods = new Map<string, MethodSignature>();
     private signatureCache = new Map<string, Map<string, MethodSignature>>();
     private genericWatches = new Set<string>();
@@ -1205,7 +1209,7 @@ export class CSharpPrinter implements IRPrinter {
         this.scopes.pop();
     }
 
-    private defineVar(csName: string, csType: string): void {
+    protected defineVar(csName: string, csType: string): void {
         if (this.scopes.length > 0) {
             this.scopes[this.scopes.length - 1].vars.set(csName, csType);
         }
@@ -1225,7 +1229,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.lookupVar(csName) !== undefined;
     }
 
-    private nextTemp(prefix: string): string {
+    protected nextTemp(prefix: string): string {
         this.tempCounter += 1;
         return `${prefix}${this.tempCounter}`;
     }
@@ -2270,7 +2274,7 @@ export class CSharpPrinter implements IRPrinter {
         lines.push('}');
     }
 
-    private printMethod(m: IRMethod, lines: string[]): void {
+    protected printMethod(m: IRMethod, lines: string[]): void {
         const ind = this.indentUnit;
         const bodyInd = indentOf(2, this.indentUnit);
 
@@ -2369,7 +2373,7 @@ export class CSharpPrinter implements IRPrinter {
     // Statement emission (exhaustive switch with assertNever)
     // -----------------------------------------------------------------------
 
-    private printStmt(stmt: IRStmt, level: number, lines: string[]): void {
+    protected printStmt(stmt: IRStmt, level: number, lines: string[]): void {
         stmt = this.payloadConsumers.get(stmt) ?? stmt;
         const ind = indentOf(level, this.indentUnit);
         this.printLeadingComments(stmt.comments, ind, lines);
@@ -3209,7 +3213,7 @@ export class CSharpPrinter implements IRPrinter {
     // Expression emission (exhaustive switch with assertNever)
     // -----------------------------------------------------------------------
 
-    private printExpr(expr: IRExpr, expectedCsType?: string, feeTiers = false): string {
+    protected printExpr(expr: IRExpr, expectedCsType?: string, feeTiers = false): string {
         switch (expr.kind) {
         case 'strLit':
             return escapeCSharpString(expr.value);
@@ -5093,7 +5097,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.wsExprType(init);
     }
 
-    private inferExprCsType(expr: IRExpr): string {
+    protected inferExprCsType(expr: IRExpr): string {
         const wsType = this.returnLocalTypes.get(expr) ?? this.wsExprType(expr);
         if (wsType !== undefined) return wsType;
         switch (expr.kind) {
@@ -5463,7 +5467,7 @@ export class CSharpPrinter implements IRPrinter {
 
     // Collect evidence once, and only for methods containing an erased local.
     // Do not mix sibling block declarations that happen to have the same name.
-    private localFlow(name: string): LocalFlow | undefined {
+    protected localFlow(name: string): LocalFlow | undefined {
         if (!this.localUses) {
             const locals = new Map<string, LocalFlow>();
             const get = (n: string): LocalFlow => {
@@ -6031,7 +6035,7 @@ export class CSharpPrinter implements IRPrinter {
         return parts.length >= 2 ? parts : null;
     }
 
-    private coerceExpr(expr: IRExpr, targetCsType: string, knownSrcType?: string): string {
+    protected coerceExpr(expr: IRExpr, targetCsType: string, knownSrcType?: string): string {
         if (expr.kind === 'intLit' && (targetCsType === 'double' || targetCsType === 'double?') && Number.isSafeInteger(expr.value)) {
             return `${expr.value}.0`;
         }
@@ -6137,7 +6141,7 @@ export class CSharpPrinter implements IRPrinter {
         return this.coerceRaw(raw, srcType, targetCsType);
     }
 
-    private coerceRaw(raw: string, srcType: string, targetCsType: string): string {
+    protected coerceRaw(raw: string, srcType: string, targetCsType: string): string {
         const tgt = targetCsType.endsWith('?') && !isNullableValueCsType(targetCsType)
             ? targetCsType.slice(0, -1)
             : targetCsType;

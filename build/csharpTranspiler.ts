@@ -23,7 +23,8 @@ import { isMainEntry } from "./transpile.js";
 import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
 import { unCamelCase } from "../js/src/base/functions.js";
 import { createIRProgram, lowerSourceFile } from "./ir/index.js";
-import { CSharpPrinter } from "./ir/printers/csharp.js";
+import { CSharpPrinter, invalidateBaseContracts } from "./ir/printers/csharp.js";
+import { CSharpBasePrinter } from "./ir/printers/csharp/basePrinter.js";
 import { CSharpTestPrinter, type CSharpTestMode } from './ir/printers/csharp/testPrinter.js';
 ansi.nice
 let exchanges = JSON.parse (fs.readFileSync("./exchanges.json", "utf8"));
@@ -4516,109 +4517,38 @@ class NewTranspiler {
         return baseMethods;
     }
     transpileBaseMethods(baseExchangeFile: string, force = true) {
-        // the four generated base files all come out of this one pass; `exchanges.json` is a real input too — createExchangesWrappers() emits one `public class <Id>` per listed exchange i...
-        if (skipUpToDateStage ('csharp', 'base methods', force, [ baseExchangeFile, './ts/src/base/types.ts', './exchanges.json', ], [ BASE_METHODS_FILE, BASE_TRADING_METHODS_FILE, GLOBAL_WRAPPER_FILE, GLOBAL_TRADING_WRAPPER_FILE, ])) return;
-        const csharpExchangeBase = BASE_METHODS_FILE;
-        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
-        const strippedBaseFile = writeOverloadStrippedFile (baseExchangeFile);
-        const baseFile: any = this.transpiler.transpileCSharpByPath(strippedBaseFile);
-        removeOverloadStrippedFile (strippedBaseFile, baseExchangeFile);
-        let baseClass = baseFile.content as any;
-        // the 62 symbol-based trading methods declared in TS `class Exchange extends BaseExchange`
-        const exchangeTierNames = this.getExchangeTierMethodNames (baseExchangeFile);
-        // loadOrderBook is hand-written on partial class Exchange (WsBridge.cs); drop the transpiled copy. fetchOrderBook / fetchRestOrderBookSafe stay on the Exchange tier so the predict...
-        const droppedOnBase = [ 'loadOrderBook' ];
-        const isExchangeTier = (methodName: string) => exchangeTierNames.has (methodName) && !droppedOnBase.includes (methodName);
-        // create wrappers with specific types — base-tier wrappers stay on BaseExchange (inherited by both Exchange and the sibling PredictionExchange); the trading-tier wrappers land on ...
-        const allWrapperTypes = baseFile.methodsTypes || [];
-        const baseTierWrapperTypes = allWrapperTypes.filter ((w: any) => !isExchangeTier (w.name));
-        const exchangeTierWrapperTypes = allWrapperTypes.filter ((w: any) => isExchangeTier (w.name));
-        this.createCSharpWrappers('BaseExchange', GLOBAL_WRAPPER_FILE, baseTierWrapperTypes)
-        this.createCSharpWrappers('Exchange', GLOBAL_TRADING_WRAPPER_FILE, exchangeTierWrapperTypes)
-        // custom transformations needed for c#
-        baseClass = baseClass.replace("((object)this).number = String;", "this.number = typeof(String);"); // tmp fix for c#
-        baseClass = baseClass.replaceAll("((object)this).number = float;", "this.number = typeof(float);"); // tmp fix for c#
-        baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2'); // tmp fix for c#
-        // Fix setMarketsFromExchange parameter type — typed as BaseExchange so it lives on the base tier (returning `this`) and accepts both Exchange and PredictionExchange source instances
-        baseClass = baseClass.replaceAll(/public virtual object setMarketsFromExchange\(object sourceExchange\)/g, 'public virtual BaseExchange setMarketsFromExchange(BaseExchange sourceExchange)');
-        // implodeHostname forwards implodeParams (object -> string in Exchange.Misc.cs), so its generated `object` signature only erased the string it already returns; the local-typing cl...
-        baseClass = baseClass.replaceAll(/public virtual object implodeHostname\(object url\)/g, 'public virtual string implodeHostname(object url)');
-
-        // WS fixes
-        baseClass = baseClass.replace(/\(object client,/gm, '(WebSocketClient client,');
-        baseClass = baseClass.replace(/(object \w+) = client\.futures/gm, '$1 = (client as WebSocketClient).futures');
-        baseClass = baseClass.replace(/inOp\(client\.futures, ("[^"\\]*")\)/gm, '((WebSocketClient)client).futures.ContainsKey($1)');
-        baseClass = baseClass.replace(/\(\(IDictionary<string,object>\)client\.futures\)\.Remove\(/gm, '((WebSocketClient)client).futures.Remove(');
-        baseClass = baseClass.replace(/Dictionary<string,object>\)client\.futures/gm, 'Dictionary<string, ccxt.Exchange.Future>)client.futures');
-        baseClass = baseClass.replaceAll (/(\b\w*)RestInstance.describe/g, "(\(Exchange\)$1RestInstance).describe");
-        const jsDelimiter = '// ' + delimiter
-        const parts = baseClass.split (jsDelimiter)
-        if (parts.length > 1) {
-            const rest = parts[1];
-            // parts[1] holds the BaseExchange methods below the delimiter, its closing brace, then the whole transpiled `class Exchange : BaseExchange { ...62 trading methods... }`. Split the...
-            const exchangeClassMatch = /class Exchange\s*:\s*BaseExchange\s*\{/.exec (rest);
-            let baseMethods = rest;
-            let exchangeBody = '';
-            if (exchangeClassMatch) {
-                baseMethods = rest.substring (0, exchangeClassMatch.index); // BaseExchange methods + its closing }
-                exchangeBody = rest.substring (exchangeClassMatch.index + exchangeClassMatch[0].length).replace (/\}\s*$/, ''); // Exchange class body
-                // drop the hand-written-elsewhere method(s)
-                for (const name of droppedOnBase) { exchangeBody = this.stripCSharpMethod (exchangeBody, name).body; }
-            }
-            // hand-written in Exchange.Options.cs: each credential is read from its own declared member
-            baseMethods = this.stripCSharpMethod (baseMethods, 'checkRequiredCredentials').body;
-            // hand-written in Exchange.cs: instantiate the matched exception Type directly via Activator.CreateInstance
-            baseMethods = this.stripCSharpMethod (baseMethods, 'throwExactlyMatchedException').body;
-            baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
-            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
-            const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
-            const baseFinal = h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase)));
-            if (isCSharpGeneratedLibraryPath (csharpExchangeBase)) { assertNoForbiddenHelpers (baseFinal, 'csharp', CSHARP_FORBIDDEN_HELPERS, csharpExchangeBase); }
-            fs.writeFileSync (csharpExchangeBase, baseFinal);
-            log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
-            if (exchangeClassMatch) {
-                const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
-                const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
-                const tradingFinal = h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE)));
-                if (isCSharpGeneratedLibraryPath (BASE_TRADING_METHODS_FILE)) { assertNoForbiddenHelpers (tradingFinal, 'csharp', CSHARP_FORBIDDEN_HELPERS, BASE_TRADING_METHODS_FILE); }
-                fs.writeFileSync (BASE_TRADING_METHODS_FILE, tradingFinal);
-                log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
-            }
+        const inputs = [ baseExchangeFile, './ts/src/base/types.ts', './exchanges.json' ];
+        if (skipUpToDateStage ('csharp', 'base methods', force, inputs, [ BASE_METHODS_FILE, BASE_TRADING_METHODS_FILE, GLOBAL_WRAPPER_FILE ])) return;
+        const printer = new CSharpBasePrinter ({ base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES, sync: SYNC_TYPED_CORES }, baseExchangeFile);
+        const header = this.createGeneratedHeader ().join ('\n');
+        const files = [
+            [ BASE_METHODS_FILE, printer.printBase ('BaseExchange', header) ],
+            [ BASE_TRADING_METHODS_FILE, printer.printBase ('Exchange', header) ],
+            [ GLOBAL_WRAPPER_FILE, printer.printAliases (exchangeIds, header) ],
+        ];
+        for (const [ file, content ] of files) {
+            assertNoForbiddenHelpers (content, 'csharp', CSHARP_FORBIDDEN_HELPERS, file);
+            fs.writeFileSync (file, content);
+            log.green ('Transpiled base methods to', file);
         }
+        if (fs.existsSync (GLOBAL_TRADING_WRAPPER_FILE)) fs.unlinkSync (GLOBAL_TRADING_WRAPPER_FILE);
+        invalidateBaseContracts ();
     }
     // the shared tail of the BaseExchange / Exchange tier passes
     baseTierPasses (content: string, venue: string): string {
         return nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams ((this.typeVenueNumericArgs (this.typeVenueStringArgs (content, venue)))))))))));
     }
     transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
-        // PredictionExchange is the base class for prediction-market exchanges; it lives in the ccxt namespace (like Exchange) and is transpiled the same way as the base
         const predictionBase = './cs/ccxt/base/PredictionExchange.cs';
-        // PredictionExchange extends BaseExchange and returns prediction-typed wrappers, so Exchange.ts and types.ts are inputs as well. Note a full run reaches this twice (once from the ...
-        if (skipUpToDateStage ('csharp', 'prediction base methods', force, [ predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts', ], [ predictionBase ])) { return; }
-        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
-        const baseFile: any = this.transpiler.transpileCSharpByPath(predictionBaseFile);
-        let baseClass = baseFile.content as any;
-        baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2');
-        const jsDelimiter = '// ' + delimiter
-        const parts = baseClass.split (jsDelimiter)
-        if (parts.length > 1) {
-            // fetchOrderBook lives on the Exchange / PredictionExchange siblings, not on BaseExchange, so the prediction declaration is virtual (not override).
-            const baseMethods = parts[1];
-            const fields = [
-                '    public PredictionExchange(object args = null) : base(args) {}', '', '    public Dictionary<string, object> outcomes { get; set; } = null;',
-                '    public IDictionary<string, object> outcomes_by_id { get; set; } = null;', '    public IDictionary<string, object> events { get; set; } = null;',
-                '    public IDictionary<string, object> events_by_slug { get; set; } = null;', '    public bool reloadingEvents { get; set; } = false;',
-                '    public Task<object> eventsLoading { get; set; } = null;', '',
-            ].join('\n')
-            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
-            // method wrappers retired: PascalCase cores on PredictionExchange are the public API
-            const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
-            const predictionFinal = h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase), predictionBase), predictionBase)));
-            if (isCSharpGeneratedLibraryPath (predictionBase)) { assertNoForbiddenHelpers (predictionFinal, 'csharp', CSHARP_FORBIDDEN_HELPERS, predictionBase); }
-            fs.writeFileSync (predictionBase, predictionFinal);
-            this._predictionBaseWritten = true;
-            log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
-        }
+        const exchangeBase = './ts/src/base/Exchange.ts';
+        if (skipUpToDateStage ('csharp', 'prediction base methods', force, [ predictionBaseFile, exchangeBase, './ts/src/base/types.ts' ], [ predictionBase ])) return;
+        const printer = new CSharpBasePrinter ({ base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES, sync: SYNC_TYPED_CORES }, exchangeBase, predictionBaseFile);
+        const content = printer.printBase ('PredictionExchange', this.createGeneratedHeader ().join ('\n'));
+        assertNoForbiddenHelpers (content, 'csharp', CSHARP_FORBIDDEN_HELPERS, predictionBase);
+        fs.writeFileSync (predictionBase, content);
+        invalidateBaseContracts ();
+        this._predictionBaseWritten = true;
+        log.green ('Transpiled prediction base methods to', predictionBase);
     }
     async transpileWS(force = false, prediction = false) {
         // prediction WS methods now live in the REST prediction classes (no ts/src/prediction/pro)
