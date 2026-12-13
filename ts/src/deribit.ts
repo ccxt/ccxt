@@ -1798,7 +1798,8 @@ export default class deribit extends Exchange {
         //         "testnet": false
         //     }
         //
-        const fees: Dict[] = this.safeList (this.safeDict (response, 'result', {}), 'fees', []);
+        const result: Dict = this.safeDict (response, 'result', {});
+        const fees: Dict[] = this.safeList (result, 'fees', []);
         let perpetualFee: Dict = {};
         let futureFee: Dict = {};
         let optionFee: Dict = {};
@@ -1826,7 +1827,7 @@ export default class deribit extends Exchange {
             }
         }
         const parsedFees: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);

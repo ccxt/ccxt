@@ -939,7 +939,7 @@ export default class hollaex extends Exchange {
         const makerFees = this.safeDict (fees, 'maker', {});
         const takerFees = this.safeDict (fees, 'taker', {});
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
@@ -1045,8 +1045,7 @@ export default class hollaex extends Exchange {
         if (this.currencies_by_id === undefined) {
             throw new ExchangeError (this.id + ' currencies not loaded');
         }
-        const currenciesById: Dictionary<CurrencyInterface> = this.currencies_by_id;
-        const currencyIds = Object.keys (currenciesById);
+        const currencyIds = Object.keys (this.currencies_by_id);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = this.safeString (currencyIds, i, '');
             const code = this.safeCurrencyCode (currencyId);

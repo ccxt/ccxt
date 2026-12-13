@@ -1432,11 +1432,10 @@ export default class backpack extends Exchange {
         if (symbols !== undefined) {
             symbolsLength = symbols.length;
         }
-        const markets: NullableDict = this.markets;
-        if (markets === undefined) {
+        if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        let symbolsResolved: string[] = Object.keys (markets);
+        let symbolsResolved: string[] = Object.keys (this.markets);
         if (symbolsLength !== 0) {
             symbolsResolved = this.marketSymbols (symbols, undefined, false);
         }

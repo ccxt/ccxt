@@ -2680,9 +2680,8 @@ export default class poloniex extends Exchange {
         };
         // for spot
         if (Array.isArray (response)) {
-            const accounts: List = this.arraySlice (response, 0);
-            for (let i = 0; i < accounts.length; i++) {
-                const account = this.safeDict (accounts, i, {});
+            for (let i = 0; i < response.length; i++) {
+                const account = this.safeDict (response, i, {});
                 const balances = this.safeList (account, 'balances', []);
                 for (let j = 0; j < balances.length; j++) {
                     const balance = this.safeDict (balances, j);
@@ -2814,7 +2813,7 @@ export default class poloniex extends Exchange {
         //     }
         //
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             result[symbol] = {

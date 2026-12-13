@@ -6,7 +6,7 @@ import Exchange from './abstract/paymium.js';
 import { ExchangeError } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order, NullableDict, Bool, CurrencyInterface, Dictionary } from './base/types.js';
+import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order, NullableDict, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -161,8 +161,7 @@ export default class paymium extends Exchange {
 
     override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const currenciesByCode: Dictionary<CurrencyInterface> = this.currencies;
-        const currencies = Object.keys (currenciesByCode);
+        const currencies = Object.keys (this.currencies);
         for (let i = 0; i < currencies.length; i++) {
             const code = currencies[i];
             const currency = this.currency (code);

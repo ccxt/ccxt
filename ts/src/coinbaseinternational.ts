@@ -3322,13 +3322,12 @@ export default class coinbaseinternational extends Exchange {
      * @returns {boolean} true for Ed25519 keys
      */
     isEddsaSecret (): boolean {
-        const secret: string = this.secret;
-        const secretIsPem = secret.indexOf ('BEGIN') >= 0;
+        const secretIsPem = this.secret.indexOf ('BEGIN') >= 0;
         if (secretIsPem) {
             return false;
         }
         const useV2CloudApiKey = this.safeBool (this.options, 'v2CloudAPiKey', false);
-        return (secret.length === 88) || useV2CloudApiKey || secret.endsWith ('=');
+        return (this.secret.length === 88) || useV2CloudApiKey || this.secret.endsWith ('=');
     }
 
     /**
@@ -3399,13 +3398,10 @@ export default class coinbaseinternational extends Exchange {
         if ((this.apiKey === undefined) || (this.apiKey === '') || (this.secret === undefined) || (this.secret === '')) {
             return false;
         }
-        const apiKey: string = this.apiKey;
-        const secret: string = this.secret;
-        const isOrganizationKey = apiKey.indexOf ('organizations/') >= 0;
-        if (isOrganizationKey || (secret.indexOf ('BEGIN') >= 0) || this.isEddsaSecret ()) {
+        if ((this.apiKey.indexOf ('organizations/') >= 0) || (this.secret.indexOf ('BEGIN') >= 0) || this.isEddsaSecret ()) {
             return false;
         }
-        return (apiKey.length === 8) && (secret.length === 43);
+        return (this.apiKey.length === 8) && (this.secret.length === 43);
     }
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {

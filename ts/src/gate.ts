@@ -1786,8 +1786,7 @@ export default class gate extends Exchange {
 
     async fetchOptionMarkets (params: Dict = {}): Promise<Market[]> {
         const result: List = [];
-        const names: string[] = await this.fetchOptionUnderlyings ();
-        const underlyings: string[] = this.arraySlice (names, 0);
+        const underlyings = await this.fetchOptionUnderlyings ();
         for (let i = 0; i < underlyings.length; i++) {
             const underlying = this.safeString (underlyings, i, '');
             const query: Dict = this.extend ({}, params);
@@ -2576,7 +2575,7 @@ export default class gate extends Exchange {
 
     parseTradingFees (response: Dict): TradingFees {
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
@@ -6892,9 +6891,8 @@ export default class gate extends Exchange {
         }
         let minNotional: number = 0;
         const tiers: object[] = [];
-        const rows: List = this.arraySlice (info as List, 0);
-        for (let i = 0; i < rows.length; i++) {
-            const item = this.safeDict (rows, i);
+        for (let i = 0; i < info.length; i++) {
+            const item = this.safeDict (info, i);
             const maxNotional = this.safeNumber (item, 'risk_limit');
             tiers.push ({
                 'tier': this.sum (i, 1),

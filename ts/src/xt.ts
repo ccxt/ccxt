@@ -5112,7 +5112,7 @@ export default class xt extends Exchange {
         //
         const fee = this.safeDict (response, 'result', {});
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);

@@ -2768,9 +2768,8 @@ export default class bitfinex extends Exchange {
         const takerFee = this.safeNumber (takerData, 0);
         const takerFeeFiat = this.safeNumber (takerData, 2);
         const takerFeeDeriv = this.safeNumber (takerData, 5);
-        const symbols: string[] = this.symbols;
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = this.safeString (symbols, i, '');
+        for (let i = 0; i < this.symbols.length; i++) {
+            const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
             const fee: Dict = {
                 'info': response,

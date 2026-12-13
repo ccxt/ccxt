@@ -4350,11 +4350,12 @@ export default class interactivebrokers extends Exchange {
         //         }
         //     ]
         //
-        const positions: List = Array.isArray (response) ? response : [];
         const result: Position[] = [];
-        for (let i = 0; i < positions.length; i++) {
-            const rawPosition = this.safeDict (positions, i, {});
-            const position = this.parsePosition (rawPosition, market);
+        if (!Array.isArray (response)) {
+            return result;
+        }
+        for (let i = 0; i < response.length; i++) {
+            const position = this.parsePosition (this.safeDict (response, i, {}), market);
             if (Precise.stringGt (this.safeString (position, 'contracts', '0'), '0')) {
                 result.push (position);
             }

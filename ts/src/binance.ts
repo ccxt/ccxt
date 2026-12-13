@@ -13486,9 +13486,8 @@ export default class binance extends Exchange {
                 query = this.urlencode (extendedParams);
             }
             let signature: Str = undefined;
-            const secret: string = this.secret;
-            if (secret.indexOf ('PRIVATE KEY') > -1) {
-                if (secret.length > 120) {
+            if (this.secret.indexOf ('PRIVATE KEY') > -1) {
+                if (this.secret.length > 120) {
                     signature = this.encodeURIComponent (rsa (query, this.secret, sha256));
                 } else {
                     signature = this.encodeURIComponent (eddsa (this.encode (query), this.secret, ed25519));
@@ -13641,14 +13640,16 @@ export default class binance extends Exchange {
         if (!success) {
             throw new ExchangeError (this.id + ' ' + body);
         }
-        // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-        const errors: List = Array.isArray (responseParsed) ? responseParsed : [];
-        const arrayLength = errors.length;
-        if (arrayLength === 1) { // when there's a single error we can throw, otherwise we have a partial success
-            const errorCode = this.safeString (this.safeDict (errors, 0), 'code');
-            if (errorCode !== undefined) {
-                this.throwExactlyMatchedException (this.getExceptionsByUrl (url, 'exact'), errorCode, this.id + ' ' + body);
-                this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, this.id + ' ' + body);
+        if (Array.isArray (responseParsed)) {
+            // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
+            const arrayLength = responseParsed.length;
+            if (arrayLength === 1) { // when there's a single error we can throw, otherwise we have a partial success
+                const element = this.safeDict (responseParsed, 0);
+                const errorCode = this.safeString (element, 'code');
+                if (errorCode !== undefined) {
+                    this.throwExactlyMatchedException (this.getExceptionsByUrl (url, 'exact'), errorCode, this.id + ' ' + body);
+                    this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, this.id + ' ' + body);
+                }
             }
         }
         return undefined;

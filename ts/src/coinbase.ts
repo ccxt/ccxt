@@ -815,9 +815,9 @@ export default class coinbase extends Exchange {
         let accountId: Str = this.safeString (params, 'account_id');
         const paramsOmitted: Dict = this.omit (params, 'account_id');
         if (accountId === undefined) {
-            const accounts: Account[] = await this.loadAccounts ();
-            for (let i = 0; i < accounts.length; i++) {
-                const account = this.safeDict (accounts, i);
+            await this.loadAccounts ();
+            for (let i = 0; i < this.accounts.length; i++) {
+                const account = this.accounts[i];
                 if ((this.safeString (account, 'code') === code) && (this.safeString (account, 'type') === 'wallet')) {
                     accountId = this.safeString (account, 'id');
                     break;
@@ -3065,9 +3065,9 @@ export default class coinbase extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const accounts: Account[] = await this.loadAccounts (false, params);
-        for (let i = 0; i < accounts.length; i++) {
-            const account = this.safeDict (accounts, i);
+        await this.loadAccounts (false, params);
+        for (let i = 0; i < this.accounts.length; i++) {
+            const account = this.accounts[i];
             if (this.safeString (account, 'code') === code) {
                 return this.safeString (account, 'id');
             }
@@ -5181,9 +5181,8 @@ export default class coinbase extends Exchange {
         const taker_fee = this.safeNumber (data, 'taker_fee_rate');
         const maker_fee = this.safeNumber (data, 'maker_fee_rate');
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = this.safeString (symbols, i, '');
+        for (let i = 0; i < this.symbols.length; i++) {
+            const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
             if ((isSpot && (this.safeBool (market, 'spot', false))) || (!isSpot && (!this.safeBool (market, 'spot', false)))) {
                 result[symbol] = {
@@ -5279,8 +5278,7 @@ export default class coinbase extends Exchange {
      */
     isEddsaApiKey (): boolean {
         // using the size might be fragile, so we add an option to force v2 cloud api key if needed
-        const secret: string = this.secret;
-        return secret.length === 88 || this.safeBool (this.options, 'v2CloudAPiKey', false) || secret.endsWith ('=');
+        return this.secret.length === 88 || this.safeBool (this.options, 'v2CloudAPiKey', false) || this.secret.endsWith ('=');
     }
 
     createAuthToken (seconds: int, url: string, method: Str = undefined, useEddsa = false): string {

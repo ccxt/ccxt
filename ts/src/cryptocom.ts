@@ -3434,14 +3434,13 @@ export default class cryptocom extends Exchange {
             const key: string = this.safeString (paramsKeys, i, '');
             returnString += key;
             const value = objectDict[key];
-            const items: List | undefined = Array.isArray (value) ? value : undefined;
-            if (Array.isArray (items)) {
-                for (let j = 0; j < items.length; j++) {
-                    const itemString: string = this.safeString (items, j, '');
+            if (Array.isArray (value)) {
+                for (let j = 0; j < value.length; j++) {
+                    const itemString: string = this.safeString (value, j, '');
                     if (itemString !== '') {
                         returnString += itemString;
                     } else {
-                        returnString += this.paramsToString (items[j], depth + 1);
+                        returnString += this.paramsToString (value[j], depth + 1);
                     }
                 }
             } else {
@@ -3593,9 +3592,8 @@ export default class cryptocom extends Exchange {
         //
         const result: Dict = {};
         result['info'] = response;
-        const symbols: string[] = this.symbols;
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = this.safeString (symbols, i, '');
+        for (let i = 0; i < this.symbols.length; i++) {
+            const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
             const isSwap = this.safeBool (market, 'swap', false);
             let takerFeeKey: Str = 'effective_spot_taker_rate_bps';

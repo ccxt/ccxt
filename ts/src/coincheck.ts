@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/coincheck.js';
 import { BadSymbol, ExchangeError, AuthenticationError, ArgumentsRequired } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, Fee, FeeString, Int, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, Status, Endpoint, Bool, CurrencyInterface, Dictionary } from './base/types.js';
+import type { Balances, Currency, Dict, Fee, FeeString, Int, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, Status, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -268,8 +268,7 @@ export default class coincheck extends Exchange {
 
     override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const currenciesByCode: Dictionary<CurrencyInterface> = this.currencies;
-        const codes = Object.keys (currenciesByCode);
+        const codes = Object.keys (this.currencies);
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
             const currency = this.currency (code);
@@ -724,7 +723,7 @@ export default class coincheck extends Exchange {
         //
         const fees = this.safeDict (response, 'exchange_fees', {});
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         if (symbols === undefined) {
             return result;
         }

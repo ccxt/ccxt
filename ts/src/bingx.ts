@@ -6580,8 +6580,8 @@ export default class bingx extends Exchange {
         const rawKeysLength = rawKeys.length;
         for (let i = 0; i < rawKeysLength; i++) {
             const key = rawKeys[i];
-            const value = this.safeList (sortedParams, key);
-            if (value !== undefined) {
+            const value = sortedParams[key];
+            if (Array.isArray (value)) {
                 let arrStr = '[';
                 for (let j = 0; j < value.length; j++) {
                     const elementStr: string = this.safeString (value, j, '');
@@ -7273,18 +7273,17 @@ export default class bingx extends Exchange {
         for (let i = 0; i < rawKeysLength; i++) {
             const key = rawKeys[i];
             const value = sortedParams[key];
-            const items: List | undefined = Array.isArray (value) ? value : undefined;
             let pair: string = this.safeString (sortedParams, key, '');
             const flag = this.safeBool (sortedParams, key);
             if (flag !== undefined) {
                 pair = flag ? 'true' : 'false';
             }
-            if (Array.isArray (items)) {
+            if (Array.isArray (value)) {
                 let arrStr: string = '';
-                for (let j = 0; j < items.length; j++) {
-                    const arrayElement = items[j];
+                for (let j = 0; j < value.length; j++) {
+                    const arrayElement = value[j];
                     const isString = (typeof arrayElement === 'string');
-                    let piece: string = this.safeString (items, j, '');
+                    let piece: string = this.safeString (value, j, '');
                     if (isString) {
                         piece = '"' + piece + '"';
                     }

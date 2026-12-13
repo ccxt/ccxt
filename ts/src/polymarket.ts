@@ -1240,9 +1240,8 @@ export default class polymarket extends Exchange {
         }
         const fallback = this.safeDict (schedule, 0, {});
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = this.safeString (symbols, i, '');
+        for (let i = 0; i < this.symbols.length; i++) {
+            const symbol = this.safeString (this.symbols, i, '');
             const market = this.market (symbol);
             const category = this.safeString (market['info'], 'category');
             const entry = this.safeDict (byCategory, category, fallback);

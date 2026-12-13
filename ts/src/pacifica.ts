@@ -2139,7 +2139,7 @@ export default class pacifica extends Exchange {
         //   "has_more": true
         // }
         //
-        const data: Dict[] = this.addPaginationCursorToResult (response);
+        const data = this.addPaginationCursorToResult (response);
         const result: FundingRateHistory[] = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -2970,7 +2970,7 @@ export default class pacifica extends Exchange {
         const response = await this.publicGetAccount (this.extend (request, paramsOriginAndSingleAddress));
         const data = this.safeDict (response, 'data', {});
         const result: Dict = {};
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             result[symbol] = this.parseTradingFee (data, this.market (symbol));
@@ -3756,16 +3756,15 @@ export default class pacifica extends Exchange {
                 result[key] = this.sortJsonKeys (valueCopy[key]);
             }
             return result;
-        }
-        const items: List | undefined = Array.isArray (value) ? value : undefined;
-        if (Array.isArray (items)) {
-            const sortedList: List = [];
-            for (let i = 0; i < items.length; i++) {
-                sortedList.push (this.sortJsonKeys (items[i]));
+        } else if (Array.isArray (value)) {
+            const sortedList: Dict[] = [];
+            for (let i = 0; i < value.length; i++) {
+                sortedList.push (this.sortJsonKeys (value[i]));
             }
             return sortedList;
+        } else {
+            return value;
         }
-        return value;
     }
 
     prepareMessage (header: Dict, payload: Dict): string {

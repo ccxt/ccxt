@@ -1132,7 +1132,7 @@ export default class cryptomus extends Exchange {
         const feeTiers = this.safeList (data, 'tariff_steps', []);
         const result: Dict = {};
         const tiers = this.parseFeeTiers (feeTiers);
-        const symbols: string[] = this.symbols;
+        const symbols = this.symbols;
         if (symbols === undefined) {
             return result;
         }

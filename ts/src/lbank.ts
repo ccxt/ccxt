@@ -3097,8 +3097,7 @@ export default class lbank extends Exchange {
                 'api_key': this.apiKey,
             }, paramsOmitted);
             let signatureMethod: Str = undefined;
-            const secret: string = this.secret;
-            if (secret.length > 32) {
+            if (this.secret.length > 32) {
                 signatureMethod = 'RSA';
             } else {
                 signatureMethod = 'HmacSHA256';
