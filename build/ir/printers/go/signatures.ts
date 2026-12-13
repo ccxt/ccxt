@@ -1,7 +1,23 @@
-import { isNullableType, type IRExpr, type IRMethod, type IRParam, type IRStmt, type IRType } from '../../types.js';
+import { isNullableType, unwrapNullable, type IRExpr, type IRMethod, type IRParam, type IRStmt, type IRType } from '../../types.js';
 
 type Call = Extract<IRExpr, { kind: 'methodCall' }>;
-type Binding = 'array' | 'pointer' | 'requiredString' | 'payload';
+interface Binding {
+    param?: IRParam;
+    init?: IRExpr;
+    integer?: boolean;
+    compound?: boolean;
+    writes?: IRExpr[];
+    tag?: 'array' | 'pointer' | 'requiredString' | 'payload';
+}
+
+// A number alias inside a tuple can be erased by the checker. The spelling
+// on the declaration survives on both a local method and a resolved Pro call.
+function integerAnnotation(raw?: string, slot?: number): boolean {
+    if (slot === undefined) return raw === 'int';
+    const type = raw?.trim();
+    const tuple = type?.startsWith('Promise<') && type.endsWith('>') ? type.slice(8, -1).trim() : type;
+    return !!tuple && /^\[[\w\s,]+\]$/.test(tuple) && tuple.slice(1, -1).split(',')[slot]?.trim() === 'int';
+}
 
 function canBeArray(type: IRType): boolean {
     if (type.kind === 'nullable') return canBeArray(type.inner);
@@ -10,23 +26,59 @@ function canBeArray(type: IRType): boolean {
 }
 
 // Collect direct calls once, before planning any signature: helpers may be
-// declared after their callers. Only follow const bindings in their own block.
+// declared after their callers. Keep lexical identity through nested blocks.
 export class GoSignatureFacts {
     private readonly calls = new Map<string, Call[]>();
     private readonly forwardedStrings = new WeakSet<IRExpr>();
     private readonly escaped = new Set<string>();
+    private readonly nullable = new WeakSet<IRParam>();
+    private readonly dynamic = new WeakSet<IRParam>();
+    private readonly integers = new WeakSet<IRParam>();
+    private readonly integerResults = new Set<string>();
     private arrayPayload = false;
     private arrayRequest = false;
     private nullableUrl = false;
 
-    constructor(methods: IRMethod[], channelType: (name: string) => string | undefined) {
-        const candidates = new Set(methods.filter(m => !m.baseDeclaringClass && !m.isOverride
-            && (m.isAsync || m.returnType.kind === 'promise') && /^(?:fetch|create|subscribe|unSubscribe|negotiate)/.test(m.name))
-            .map(m => m.name));
+    constructor(methods: IRMethod[], channelType: (name: string) => string | undefined, baseType: (name: string) => string | undefined) {
+        const refs = new WeakMap<IRExpr, Binding>();
+        const returns = new Map<IRMethod, IRExpr[]>();
+        const candidates = new Set(methods.map(m => m.name));
+        const floats = new WeakSet<IRParam>();
+        const floatResults = new Set<string>();
+        const bounds = new Map<IRParam, Set<string>>();
+        const integerSlot = (expr: IRExpr, slot: number): boolean => {
+            if (expr.kind === 'awaitExpr' || expr.kind === 'paren') return integerSlot(expr.expr, slot);
+            const binding = refs.get(expr);
+            if (binding?.init && !binding.compound && !binding.writes) return integerSlot(binding.init, slot);
+            return expr.kind === 'methodCall' && integerAnnotation(expr.calleeSig?.rawReturnTypeName, slot);
+        };
+        const scalar = (expr: IRExpr): IRParam | undefined => {
+            if (expr.kind === 'cast' || expr.kind === 'paren') return scalar(expr.expr);
+            return refs.get(expr)?.param;
+        };
+        // A runtime shape test can be on a fallback alias of the parameter
+        // (e.g. a decoded message or the original, unwrapped message).
+        const testShape = (expr: IRExpr, check: Extract<IRExpr, { kind: 'typeCheck' }>['check']): void => {
+            if (expr.kind === 'cast' || expr.kind === 'paren') return testShape(expr.expr, check);
+            if (expr.kind === 'ternary') {
+                testShape(expr.thenExpr, check);
+                testShape(expr.elseExpr, check);
+            }
+            const binding = refs.get(expr);
+            if (binding?.init && !binding.writes && !binding.compound) testShape(binding.init, check);
+            const param = binding?.param;
+            if (!param) return;
+            const kind = unwrapNullable(param.type).kind;
+            if (check === 'isArray' ? !canBeArray(param.type)
+                : check === 'isString' ? kind !== 'string'
+                : check === 'isNumber' ? kind !== 'float' && kind !== 'int'
+                : check === 'isBool' ? kind !== 'bool'
+                : check === 'isDict' && kind !== 'dict' && kind !== 'struct') this.dynamic.add(param);
+        };
         const arrayArg = (arg: IRExpr | undefined, scope: Map<string, Binding>): boolean => {
             if (!arg) return false;
             if (arg.kind === 'cast' || arg.kind === 'paren') return arrayArg(arg.expr, scope);
-            return arg.kind === 'arrayLit' || canBeArray(arg.type) || (arg.kind === 'varRef' && scope.get(arg.name) === 'array');
+            return arg.kind === 'arrayLit' || canBeArray(arg.type) || (arg.kind === 'varRef' && scope.get(arg.name)?.tag === 'array');
         };
         const stringChannel = (arg: IRExpr | undefined) => arg?.kind === 'awaitExpr' && arg.expr.kind === 'methodCall'
             && arg.expr.receiver.kind === 'thisRef' && channelType(arg.expr.method) === '*string';
@@ -34,9 +86,20 @@ export class GoSignatureFacts {
             if (method.name === 'describe') continue;
             const bindings = new Map<string, Binding>();
             for (const p of method.params) {
-                if (!p.isOptional && !p.defaultValue && p.type.kind === 'string') bindings.set(p.name, 'requiredString');
+                const tag = !p.isOptional && !p.defaultValue && p.type.kind === 'string' ? 'requiredString' : undefined;
+                bindings.set(p.name, { param: p, tag });
             }
-            if (method.name === 'sign' && method.params[3]) bindings.set(method.params[3].name, 'payload');
+            if (method.name === 'sign' && method.params[3]) bindings.get(method.params[3].name)!.tag = 'payload';
+            for (const comment of method.comments?.leading ?? []) {
+                if (comment.kind !== 'jsdoc' || method.isOverride || method.baseDeclaringClass) continue;
+                for (const [, type, name] of comment.text.matchAll(/@param\s+\{(int|integer|float)\}\s+\[?(\w+)(?=[\s=\]])/gi)) {
+                    const p = bindings.get(name)?.param;
+                    if (p?.type.kind === 'float') (type.toLowerCase() === 'float' ? floats : this.integers).add(p);
+                }
+                if (/@returns?\s+\{int(?:eger)?\}/i.test(comment.text)) this.integerResults.add(method.name);
+                if (/@returns?\s+\{float\}/i.test(comment.text)) floatResults.add(method.name);
+            }
+            let lambdaDepth = 0;
             const visit = (value: unknown, scope: Map<string, Binding>): void => {
                 if (!value || typeof value !== 'object') return;
                 if (Array.isArray(value)) {
@@ -45,18 +108,55 @@ export class GoSignatureFacts {
                     return;
                 }
                 const node = value as IRExpr | IRStmt;
-                if (node.kind === 'varDecl') {
-                    if (node.isConst && stringChannel(node.init)) scope.set(node.name, 'pointer');
-                    else if (node.isConst && arrayArg(node.init, scope)) scope.set(node.name, 'array');
-                    else scope.delete(node.name);
+                if (node.kind === 'varRef') {
+                    const binding = scope.get(node.name);
+                    if (binding) refs.set(node, binding);
+                    return;
+                } else if (node.kind === 'varDecl') {
+                    visit(node.init, scope);
+                    const tag = node.isConst && stringChannel(node.init) ? 'pointer'
+                        : node.isConst && arrayArg(node.init, scope) ? 'array' : undefined;
+                    scope.set(node.name, { init: node.init, tag, integer: node.rawTypeName === 'int' });
+                    return;
                 } else if (node.kind === 'arrayDestructure' || node.kind === 'objectDestructure') {
-                    for (const target of node.targets) if (target) scope.delete(target.name);
+                    visit(node.init, scope);
+                    for (const [slot, target] of node.targets.entries()) {
+                        if (!target) continue;
+                        if (node.kind === 'arrayDestructure' && node.isConst && integerSlot(node.init, slot)) {
+                            scope.set(target.name, { integer: true });
+                        } else scope.delete(target.name);
+                    }
+                    return;
                 } else if (node.kind === 'lambda') {
                     scope = new Map(scope);
                     for (const p of node.params) scope.delete(p.name);
+                    lambdaDepth++;
+                    visit(node.body, scope);
+                    lambdaDepth--;
+                    return;
                 } else if (node.kind === 'forOf' || node.kind === 'forIn' || node.kind === 'forRange') {
                     scope = new Map(scope);
-                    scope.delete(node.varName);
+                    if (node.kind === 'forRange') scope.set(node.varName, { integer: true });
+                    else scope.delete(node.varName);
+                } else if (node.kind === 'forLoop') {
+                    scope = new Map(scope);
+                } else if (node.kind === 'tryStmt' && node.catchVar) {
+                    visit(node.tryBody, scope);
+                    const caught = new Map(scope);
+                    caught.delete(node.catchVar);
+                    visit(node.catchBody, caught);
+                    visit(node.finallyBody, scope);
+                    return;
+                } else if (node.kind === 'returnStmt' && node.value && !lambdaDepth && method.returnType.kind === 'float') {
+                    const values = returns.get(method) ?? [];
+                    values.push(node.value);
+                    returns.set(method, values);
+                } else if ((node.kind === 'assign' || node.kind === 'compoundAssign') && node.target.kind === 'varRef') {
+                    const binding = scope.get(node.target.name);
+                    if (binding) {
+                        if (node.kind === 'compoundAssign') binding.compound = true;
+                        else (binding.writes ??= []).push(node.value);
+                    }
                 } else if (node.kind === 'propGet' && node.target.kind === 'thisRef' && node.isMethodRef) {
                     this.escaped.add(node.prop);
                 } else if (node.kind === 'methodCall' && node.receiver.kind === 'thisRef') {
@@ -68,18 +168,18 @@ export class GoSignatureFacts {
                     if (node.method === 'requestPrivate' && arrayArg(node.args[1], scope)) this.arrayRequest = true;
                     const first = node.args[0];
                     if (node.method === 'unSubscribe' && first && (isNullableType(first.type) || stringChannel(first)
-                        || (first.kind === 'varRef' && scope.get(first.name) === 'pointer'))) this.nullableUrl = true;
-                    if (!node.isImplicitApi && candidates.has(node.method)) {
+                        || (first.kind === 'varRef' && scope.get(first.name)?.tag === 'pointer'))) this.nullableUrl = true;
+                    if (!node.isImplicitApi && (candidates.has(node.method) || node.calleeSig?.params.some(p => p.type.kind === 'float'))) {
                         const sites = this.calls.get(node.method) ?? [];
                         sites.push(node);
                         this.calls.set(node.method, sites);
                         for (const arg of node.args) {
-                            if (arg.kind === 'varRef' && scope.get(arg.name) === 'requiredString') this.forwardedStrings.add(arg);
+                            if (arg.kind === 'varRef' && scope.get(arg.name)?.tag === 'requiredString') this.forwardedStrings.add(arg);
                         }
                     }
                 } else if (method.name === 'sign' && ((node.kind === 'typeCheck' && node.check === 'isArray')
                     || node.kind === 'arrGet' || node.kind === 'arrSlice' || node.kind === 'arrLen' || node.kind === 'arrPush')
-                    && node.target.kind === 'varRef' && scope.get(node.target.name) === 'payload') {
+                    && node.target.kind === 'varRef' && scope.get(node.target.name)?.tag === 'payload') {
                     this.arrayPayload = true;
                 }
                 // Visit statement blocks, expression children and literal entries,
@@ -87,9 +187,100 @@ export class GoSignatureFacts {
                 for (const [key, child] of Object.entries(value)) {
                     if (key !== 'type' && key !== 'span' && key !== 'calleeSig' && key !== 'comments' && !key.endsWith('Type')) visit(child, scope);
                 }
+                if (node.kind === 'typeCheck' && node.check !== 'isNull') testShape(node.target, node.check);
+                const checked = node.kind === 'compare' ? (node.left.kind === 'nullLit' ? node.right : node.right.kind === 'nullLit' ? node.left : undefined)
+                    : node.kind === 'typeCheck' && node.check === 'isNull' ? node.target : undefined;
+                const param = checked && scalar(checked);
+                if (param) this.nullable.add(param);
+                if (node.kind === 'compare' && node.right.kind === 'intLit' && (node.op === 'lt' || node.op === 'gt')) {
+                    const input = scalar(node.left);
+                    if (input?.type.kind === 'float') {
+                        const limits = bounds.get(input) ?? new Set<string>();
+                        limits.add(node.op);
+                        bounds.set(input, limits);
+                    }
+                }
             };
             visit(method.body, bindings);
         }
+
+        // The TS checker widens many integer producers to number. Prove each
+        // argument on every call, including forwards through other helpers.
+        // Never take a single integer use as proof for a mixed numeric slot.
+        const checkingWrites = new Set<Binding>();
+        const integer = (expr: IRExpr): boolean => {
+            if (expr.kind === 'cast' || expr.kind === 'paren') return integer(expr.expr);
+            if (expr.kind === 'varRef') {
+                const binding = refs.get(expr);
+                if (!binding) return unwrapNullable(expr.type).kind === 'int';
+                if (binding.compound) return false;
+                // Induction over a loop-carried integer: prove its seed first,
+                // then assume that invariant only while verifying every write.
+                if (checkingWrites.has(binding)) return true;
+                const source = binding.param ? this.integers.has(binding.param) || unwrapNullable(binding.param.type).kind === 'int' || integerAnnotation(binding.param.rawTypeName)
+                    : binding.integer || (binding.init ? integer(binding.init) : unwrapNullable(expr.type).kind === 'int');
+                if (!source || !binding.writes) return source;
+                checkingWrites.add(binding);
+                const result = binding.writes.every(integer);
+                checkingWrites.delete(binding);
+                return result;
+            }
+            if (expr.kind === 'ternary') return integer(expr.thenExpr) && integer(expr.elseExpr);
+            if (expr.kind === 'arrGet' && expr.index.kind === 'intLit' && integerSlot(expr.target, expr.index.value)) return true;
+            if (expr.kind === 'numAdd' || expr.kind === 'arith') {
+                if (expr.kind === 'arith' && (expr.op === 'div' || expr.op === 'pow')) return false;
+                return integer(expr.left) && (!expr.right || integer(expr.right));
+            }
+            if (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef' && !expr.isImplicitApi) {
+                if (candidates.has(expr.method)) return this.integerResults.has(expr.method) || expr.type.kind === 'int';
+                if (expr.method === 'sum') return expr.args.length > 0 && expr.args.every(integer);
+                const result = baseType(expr.method);
+                if (result) return result === 'int64' || result === '*int64';
+            }
+            return expr.kind === 'intLit' || unwrapNullable(expr.type).kind === 'int';
+        };
+        let changed: boolean;
+        do {
+            changed = false;
+            for (const method of methods) {
+                if (method.baseDeclaringClass || method.isOverride || this.escaped.has(method.name)) continue;
+                const sites = this.calls.get(method.name);
+                for (const [i, p] of method.params.entries()) {
+                    if (p.type.kind !== 'float' || p.isOptional || this.integers.has(p) || floats.has(p)) continue;
+                    // A numeric type discriminator may be called only by a
+                    // subclass. Its range validation supplies the two bounds.
+                    if (sites?.length ? sites.every(site => site.args[i] && integer(site.args[i]))
+                        : p.name === 'type' && bounds.get(p)?.size === 2) {
+                        this.integers.add(p);
+                        changed = true;
+                    }
+                }
+                const results = returns.get(method);
+                if (results?.length && !floatResults.has(method.name) && !this.integerResults.has(method.name) && results.every(integer)) {
+                    this.integerResults.add(method.name);
+                    changed = true;
+                }
+            }
+        } while (changed);
+    }
+
+    integerParam(name: string, p: IRParam, index: number): boolean {
+        if (this.integers.has(p) || integerAnnotation(p.rawTypeName)) return true;
+        // The resolved declaration on a subclass has no body or JSDoc.
+        const sites = this.calls.get(name);
+        return p.name === 'type' && !!sites?.length && sites.every(site => site.calleeSig?.params[index] === p && site.args[index]?.kind === 'intLit');
+    }
+
+    integerReturn(name: string, raw?: string, slot?: number): boolean {
+        return integerAnnotation(raw, slot) || (slot === undefined && this.integerResults.has(name));
+    }
+
+    nullChecked(p: IRParam): boolean {
+        return this.nullable.has(p);
+    }
+
+    runtimeTested(p: IRParam): boolean {
+        return this.dynamic.has(p);
     }
 
     payloadType(name: string, index: number, type: IRType): string | undefined {
@@ -101,20 +292,22 @@ export class GoSignatureFacts {
 
     // These are internal calls, not options-based public wrappers. Leave
     // polymorphic key types and methods used as callbacks on the variadic ABI.
-    concreteHelper(name: string, params: IRParam[]): boolean {
-        if (this.escaped.has(name)) return false;
+    concreteHelper(name: string, params: IRParam[], own?: IRMethod): boolean {
+        if (this.escaped.has(name) || own?.baseDeclaringClass || own?.isOverride) return false;
         if (name === 'customParseOrderBook') {
             // Pro may call the inherited REST implementation; use only the
             // declaration shape, also available on the resolved callee.
             return params.length === 8 && params[5].type.kind === 'float' && params[6].type.kind === 'float'
                 && params[7].name === 'market';
         }
-        if (name !== 'subscribe' && name !== 'unSubscribe' && name !== 'negotiate') return false;
         const sites = this.calls.get(name);
-        return !!sites?.length && sites.every(c => c.args.length <= params.length)
-            && params.some(p => p.type.kind === 'bool' && p.defaultValue?.kind === 'boolLit')
+        if (own && (!sites?.length || sites.some(c => c.args.length > params.length))) return false;
+        // A resolved inherited parameter carries hasDefault, not the literal.
+        // Use the same positional shape for a standalone Pro print as for REST.
+        return params.some(p => p.type.kind === 'bool' && p.isOptional && (!own || p.defaultValue?.kind === 'boolLit'))
             && params.every(p => !p.isRest && (!p.isOptional || p.defaultValue?.kind === 'boolLit'
-                || p.defaultValue?.kind === 'dictLit' || p.defaultValue?.kind === 'nullLit'));
+                || p.defaultValue?.kind === 'dictLit' || p.defaultValue?.kind === 'nullLit'
+                || p.defaultValue?.kind === 'strLit' || (!own && 'hasDefault' in p && p.hasDefault)));
     }
 
     // A public options wrapper can require a value even where the shared
@@ -129,7 +322,6 @@ export class GoSignatureFacts {
         const numeric = args.every(a => a.type.kind === 'int' || a.type.kind === 'float');
         if (method.name.startsWith('fetch')) {
             if (core === 'any' && param.name === 'params' && method.params.length === 1 && args.every(a => a.type.kind === 'dict')) return 'map[string]any';
-            if (core === 'float64' && args.every(a => a.kind === 'intLit')) return 'int64';
             if (core === '*int64' && numeric && args.some(a => a.type.kind === 'int')) return 'int64';
             // A guarded nullable local can also have a string flow type. Require
             // a literal or a non-optional caller parameter as evidence of the ABI.

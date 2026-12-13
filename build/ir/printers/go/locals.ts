@@ -10,6 +10,9 @@ interface Binding {
     init?: IRExpr;
     reads: Use[];
     writes: Write[];
+    nullChecked?: boolean;
+    presenceBit?: boolean;
+    shapeChecked?: boolean;
     guardedListCopy?: boolean;
     unsupported?: boolean;
 }
@@ -78,6 +81,9 @@ export class GoLocals {
     private readonly guards = new Set<IRExpr>();
     private readonly standaloneCalls = new Set<IRExpr>();
     private readonly initializers = new Map<IRExpr, Binding>();
+    private readonly shapeTargets: IRExpr[] = [];
+    private readonly shapeValues = new WeakSet<IRExpr>();
+    private readonly firstSlots = new WeakMap<IRExpr, Binding>();
     private readonly projected = new Map<IRExpr, { ref: Ref; presence: boolean }>();
 
     private readonly parameters = new Map<string, Binding>();
@@ -94,6 +100,9 @@ export class GoLocals {
         }
         this.block(method.body);
         this.scopes.pop();
+        // Inspect the complete set of writes, including those after a guard
+        // in a loop. A TS cast or fallback alias does not change a JSON value.
+        for (const target of this.shapeTargets) this.traceShape(target);
     }
 
     parameterUsage(name: string): 'read' | 'written' | 'unused' {
@@ -144,6 +153,7 @@ export class GoLocals {
                     if (!prev) this.bind(t);
                     else if (s.kind === 'arrayDestructure') prev.writes.push({ expr: s.init, slot: i });
                     else prev.unsupported = true;
+                    if (s.kind === 'arrayDestructure' && i === 0) this.firstSlots.set(s.init, prev || this.bindings.get(t)!);
                 });
                 break;
             case 'assign':
@@ -207,6 +217,16 @@ export class GoLocals {
     }
 
     private expr(e: IRExpr, parent: IRExpr | IRStmt): void {
+        if (e.kind === 'typeCheck' && e.check !== 'isNull' && e.check !== 'instanceOf') this.shapeTargets.push(e.target);
+        if (e.kind === 'methodCall' && isThisCall(e, 'isDictionary') && e.args[0]) this.shapeTargets.push(e.args[0]);
+        let tested = e.kind === 'typeCheck' && e.check === 'isNull' ? e.target
+            : e.kind === 'compare' && (e.op === 'eq' || e.op === 'neq')
+                ? (e.left.kind === 'nullLit' ? e.right : e.right.kind === 'nullLit' ? e.left : undefined) : undefined;
+        while (tested?.kind === 'paren' || tested?.kind === 'cast') tested = tested.expr;
+        if (tested?.kind === 'varRef') {
+            const binding = this.lookup(tested.name);
+            if (binding) binding.nullChecked = true;
+        }
         if (e.kind === 'varRef') {
             const binding = this.lookup(e.name);
             if (binding) {
@@ -279,10 +299,65 @@ export class GoLocals {
         return undefined;
     }
 
-    checksArray(decl: Decl): boolean {
+    private traceShape(value: IRExpr): void {
+        if (this.shapeValues.has(value)) return;
+        this.shapeValues.add(value);
+        if (value.kind === 'paren' || value.kind === 'cast') this.traceShape(value.expr);
+        if (value.kind === 'ternary') {
+            this.traceShape(value.thenExpr);
+            this.traceShape(value.elseExpr);
+        }
+        if (value.kind !== 'varRef') return;
+        const source = this.refs.get(value);
+        if (!source || source.shapeChecked) return;
+        source.shapeChecked = true;
+        if (source.init) this.traceShape(source.init);
+        for (const write of source.writes) if (write.slot === undefined) this.traceShape(write.expr);
+    }
+
+    shapeValue(value: IRExpr): boolean {
+        return this.shapeValues.has(value) || (value.kind === 'varRef' && !!this.refs.get(value)?.shapeChecked);
+    }
+
+    checksShape(decl: Decl | Slot): boolean {
+        return !!this.bindings.get(decl)?.shapeChecked;
+    }
+
+    checksNull(decl: Decl | Slot): boolean {
+        return !!this.bindings.get(decl)?.nullChecked;
+    }
+
+    checksFirstSlot(value: IRExpr): boolean {
+        return !!this.firstSlots.get(value)?.nullChecked;
+    }
+
+    credentialFallback(ref: Ref): boolean {
+        const init = this.refs.get(ref)?.init;
+        const call = init?.kind === 'arrGet' && init.index.kind === 'intLit' && init.index.value === 0 ? init.target : init;
+        if (call?.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') return false;
+        const fallback = call.method === 'safeString' ? call.args[2] : call.method === 'handleOptionStringAndParams' ? call.args[3] : undefined;
+        return fallback?.kind === 'propGet' && fallback.target.kind === 'thisRef' && fallback.type.kind === 'string';
+    }
+
+    // A type guard observes the original value, not the zero result of a
+    // failed projection. A typed reader (e.g. SafeList) can stay concrete.
+    guardedType(decl: Decl, type: string, initial?: string): string {
         const binding = this.bindings.get(decl);
-        return !!binding && !binding.unsupported && !binding.writes.length && binding.reads.some(({ parent }) =>
-            parent.kind === 'typeCheck' && parent.check === 'isArray');
+        if (!binding) return type;
+        // A projected SafeValue guard already stores `value != nil`, not
+        // the nullable value. Its consumers test that boolean directly.
+        if (binding.presenceBit) return 'bool';
+        if (binding.shapeChecked) {
+            // A concrete first write does not prove that a later alias or
+            // cast has the same shape. Only an immutable source can narrow.
+            if (binding.writes.length || !initial) return 'any';
+            type = initial;
+        }
+        if (!binding.nullChecked || !['string', 'bool', 'int64', 'float64'].includes(type)) return type;
+        if (initial === `*${type}` || (type === 'float64' && initial === '*int64' && !binding.writes.length)) return initial;
+        if (binding.writes.some(w => isThisCall(w.expr, 'safeValue'))) return 'any';
+        if (!initial || initial === 'any' || type !== 'string' || binding.writes.some(w => w.expr.kind === 'nullLit')) return `*${type}`;
+        return type;
     }
 
     promiseConcat(decl: Decl): boolean {
@@ -296,6 +371,7 @@ export class GoLocals {
         const b = this.bindings.get(decl);
         if (!b || b.unsupported || b.writes.length || !b.reads.length) return false;
         if (!b.reads.every(u => isNilTest(u) && u.parent.kind === 'compare' && this.guards.has(u.parent))) return false;
+        b.presenceBit = true;
         for (const { ref, parent } of b.reads) this.projected.set(parent as IRExpr, { ref, presence: true });
         return true;
     }
@@ -384,9 +460,20 @@ export class GoLocals {
         return this.projected.get(expr);
     }
 
-    singleAwait(expr: IRExpr): boolean {
-        const b = this.initializers.get(expr);
-        return !!b && !b.unsupported && !b.writes.length && b.reads.length === 1 && b.reads[0].parent.kind === 'awaitExpr';
+    // An empty array built only from string-producing expressions can stay
+    // []string through Join. Reject aliases, other writes and escaping slices.
+    joinedStringList(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        return !!b && !b.unsupported && !b.writes.length && b.reads.some(({ parent }) => parent.kind === 'arrJoin')
+            && b.reads.every(({ parent, ref }) => (parent.kind === 'arrJoin' || parent.kind === 'arrLen') && parent.target === ref
+                || parent.kind === 'arrPush' && parent.target === ref && (parent.item.kind === 'strLit' || parent.item.kind === 'strConcat'));
+    }
+
+    exceptionTable(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        return !!b && !b.unsupported && !b.writes.length && b.reads.length > 0 && b.reads.every(({ parent, ref }) =>
+            parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === ref
+            && (parent.method === 'throwExactlyMatchedException' || parent.method === 'throwBroadlyMatchedException'));
     }
 
     isInitializer(expr: IRExpr): boolean {
@@ -559,6 +646,18 @@ export class GoLocals {
     numericRebind(decl: Decl, type: string, initial: string): string | undefined {
         const b = this.bindings.get(decl);
         if (!b || b.unsupported || !b.writes.length || b.writes.some(w => w.slot !== undefined)) return undefined;
+        // An optional ID can be a string or a JSON number. Keep the raw value
+        // through a missing-option fallback and any cache stores; the source
+        // already specifies exactly where to convert it to an integer.
+        if (type === '*int64' && initial === 'any' && b.nullChecked && b.writes.every(w => w.expr.kind === 'dictGet')
+            && b.reads.some(({ parent }) => parent.kind === 'methodCall' && isThisCall(parent, 'parseToInt'))
+            && b.reads.every(u => isNilTest(u) || (u.parent.kind === 'methodCall' && isThisCall(u.parent, 'parseToInt'))
+                || ((u.parent.kind === 'assign' || u.parent.kind === 'dictSet') && u.parent.value === u.ref))) return 'any';
+        // The TS number alias is wider than the Go type of many counters.
+        // Prove all writes by binding, not by the spelling of a loop local.
+        if (type === 'float64' && (initial === 'int64' || (initial === '*int64' && b.init && this.hasIntegerDefault(b.init)))
+            && b.writes.every(w => this.integerWrite(w.expr, b))) return 'int64';
+        if (type === '*float64' && b.init?.kind === 'intLit' && b.writes.every(w => w.expr.kind === 'parseInt')) return 'int64';
         // Avoid eager dereferences of ParseNumber/SafeNumber before fallback
         // assignments (including `x = this.safeNumber(...) as number`).
         if (initial === `*${type}` && b.writes.every(w => w.expr.kind === 'nullLit' || this.numberSource(w.expr) === initial)) return initial;
@@ -567,7 +666,7 @@ export class GoLocals {
         // be absent, and a running sum of fractional amounts must not truncate.
         if (b.writes.every(w => this.numberSource(w.expr) === '*float64')) return '*float64';
         if (b.writes.every(({ expr }) => isThisCall(expr, 'sum') && expr.args.some(a => a.kind === 'varRef' && this.refs.get(a) === b)
-            && expr.args.some(a => this.numberSource(a) === '*float64' || this.numberSource(a) === 'float64'))) return 'float64';
+            && expr.args.some(a => this.numberSource(a) === '*float64' || this.numberSource(a) === 'float64'))) return '*float64';
         return undefined;
     }
 
@@ -575,15 +674,91 @@ export class GoLocals {
     // distinction of ParseToNumeric and the []any shape used by Go signers.
     numericPayload(decl: Decl, allowPush = false): boolean {
         const b = this.bindings.get(decl);
-        if (!b || b.unsupported || b.writes.length || !b.reads.length) return false;
+        if (!b || b.unsupported || !b.reads.length) return false;
+        if (b.writes.length && (allowPush || !b.writes.every(w => w.slot === undefined && isThisCall(w.expr, 'parseToNumeric')))) return false;
+        if (!allowPush && !b.writes.length && (!b.init || !isThisCall(b.init, 'parseToNumeric'))) return false;
         return b.reads.every(({ parent, ref }) => (parent.kind === 'dictLit' && parent.entries.some(entry => entry.value === ref))
             || (parent.kind === 'dictSet' && parent.value === ref)
             || (parent.kind === 'assign' && parent.target.kind === 'dictGet' && parent.value === ref)
+            || (!allowPush && parent.kind === 'methodCall' && isThisCall(parent, 'numberToString') && parent.args[0] === ref)
             || (allowPush ? parent.kind === 'arrPush' && parent.target === ref : parent.kind === 'arrayLit'));
     }
 
     isIntegerSum(e: IRExpr): e is Call {
         return isThisCall(e, 'sum') && e.args.length > 0 && e.args.every(arg => this.isInteger(arg));
+    }
+
+    // Both wire payloads and precision formatters accept the original numeric
+    // box. Follow a copy or a choice, but never round an integer through Num.
+    precisionInput(expr: IRExpr): boolean {
+        if (expr.kind !== 'ternary' && expr.kind !== 'varRef') return false;
+        const b = this.initializers.get(expr);
+        if (!b || b.unsupported || !b.reads.length || b.writes.some(w => w.slot !== undefined || w.expr.kind !== 'varRef')) return false;
+        const parsed = (v: IRExpr) => {
+            if (v.kind !== 'varRef') return false;
+            const source = this.refs.get(v);
+            if (!source || source.unsupported) return false;
+            // `absent ? -1 : entry` must not round an opaque row ID through
+            // ParseToInt. Its use in Sum doesn't prove the original is int64.
+            if (expr.kind === 'ternary' && expr.type.kind === 'int' && v.type.kind === 'any'
+                && source === this.parameters.get(v.name) && this.ctx.lookupVarType(v.name) === 'any') return true;
+            if (!source.init) return false;
+            return source.writes.length === 0 ? isThisCall(source.init, 'parseToNumeric')
+                : source.init.kind === 'intLit' && source.writes.every(w => w.slot === undefined && w.expr.kind === 'parseInt');
+        };
+        const source = expr.kind === 'ternary' ? parsed(expr.thenExpr) || parsed(expr.elseExpr) : parsed(expr);
+        return source && b.reads.every(({ parent, ref }) => {
+            if (parent.kind === 'varDecl') return parent.rawTypeName === 'any';
+            if (parent.kind === 'dictSet') return parent.value === ref;
+            if (parent.kind === 'dictLit') return parent.entries.some(e => e.value === ref);
+            if (parent.kind !== 'methodCall' || parent.receiver.kind !== 'thisRef') return false;
+            if (parent.method === 'sum') return true;
+            return parent.method === 'numberToString' ? parent.args[0] === ref
+                : ['costToPrecision', 'costToPredictionPrecision', 'amountToPrecision'].includes(parent.method) && parent.args[1] === ref;
+        });
+    }
+
+    feedsPrecision(decl: Decl): boolean {
+        const b = this.bindings.get(decl);
+        return !!b && !b.unsupported && !b.writes.length && !!b.reads.length && b.reads.every(({ parent, ref }) =>
+            (parent.kind === 'ternary' && this.precisionInput(parent)) || (parent.kind === 'varDecl' && this.precisionInput(ref)));
+    }
+
+    private integerWrite(e: IRExpr, self: Binding): boolean {
+        if (e.kind === 'intLit') return true;
+        if (e.kind === 'paren') return this.integerWrite(e.expr, self);
+        if (e.kind === 'varRef') {
+            const b = this.refs.get(e);
+            if (b === self) return true;
+            if (!b || b.unsupported) return false;
+            if (b === this.parameters.get(e.name)) return e.type.kind === 'int' && this.ctx.lookupVarType(e.name)?.endsWith('int64') === true;
+            if (b.init && !b.writes.length) return this.integerWrite(b.init, self);
+            return b.init?.kind === 'intLit' && b.writes.every(w => w.slot === undefined && isThisCall(w.expr, 'parseToInt'));
+        }
+        if (e.kind === 'numAdd' || (e.kind === 'arith' && (e.op === 'mul' || e.op === 'sub'))) {
+            return this.integerWrite(e.left, self) && !!e.right && this.integerWrite(e.right, self);
+        }
+        if (e.kind !== 'methodCall' || e.receiver.kind !== 'thisRef') return false;
+        if (e.method === 'sum') return e.args.length > 1 && e.args.every(arg => this.integerWrite(arg, self));
+        return this.ctx.localCallType(e) === 'int64' || this.hasIntegerDefault(e);
+    }
+
+    hasIntegerDefault(e: IRExpr): boolean {
+        if (e.kind !== 'methodCall' || e.receiver.kind !== 'thisRef' || !['safeInteger', 'safeInteger2', 'safeIntegerN'].includes(e.method)
+            || this.ctx.localCallType(e) !== '*int64') return false;
+        const fallback = e.args[e.method === 'safeInteger2' ? 3 : 2];
+        return !!fallback && (this.isInteger(fallback) || this.isIntegerSum(fallback)
+            || (fallback.kind === 'arith' && fallback.op === 'neg' && fallback.left.kind === 'intLit'));
+    }
+
+    // A non-null read of a nullable TS binding carries the lowerer's flow
+    // proof. An `as number` on a reader is not such a proof.
+    narrowedInteger(e: IRExpr): boolean {
+        if (e.kind !== 'varRef' || (e.type.kind !== 'int' && e.type.kind !== 'float')) return false;
+        const b = this.refs.get(e);
+        if (!b) return false;
+        if (b === this.parameters.get(e.name)) return this.method.params.some(p => p.name === e.name && p.type.kind === 'nullable');
+        return b.init?.type.kind === 'nullable' || this.isInteger(e);
     }
 
     private isInteger(e: IRExpr): boolean {
@@ -630,7 +805,7 @@ export class GoLocals {
 
     infer(decl: Decl | Slot, expr?: IRExpr, slot?: number): string | undefined {
         const binding = this.bindings.get(decl);
-        if (!binding || binding.unsupported) return undefined;
+        if (!binding || binding.unsupported || binding.shapeChecked) return undefined;
         const { reads, writes } = binding;
         if (!expr || expr.kind === 'nullLit') {
             if (reads.some(u => isReceiver(u, 'getLimit')) && writes.length && writes.every(w => w.slot === undefined && (w.expr.kind === 'awaitExpr'
