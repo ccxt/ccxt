@@ -1032,27 +1032,28 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const symbolValue = this.safeString (market, 'symbol', '');
-        const trades: ArrayCache = await this.subscribeTrades (market, symbolValue, params);
-        this.requireValue (trades, 'watchTrades() trades is required');
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = trades.getLimit (symbolValue, limit);
-        }
-        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
-    }
-
-    async subscribeTrades (market: MarketInterface, symbolValue: string, params: Dict): Promise<ArrayCache> {
         const messageHash = 'trades:' + symbolValue;
+        let limitResolved: Int = limit;
         const marketId = this.safeString (market, 'id', '');
         if (this.safeBool (market, 'spot', false)) {
             const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
-            return await this.watchSpotPublic (spotChannel, messageHash, params);
+            const spotTrades: ArrayCache = await this.watchSpotPublic (spotChannel, messageHash, params);
+            this.requireValue (spotTrades, 'watchTrades() trades is required');
+            if (this.newUpdates) {
+                limitResolved = spotTrades.getLimit (symbolValue, limit);
+            }
+            return this.filterBySinceLimit (spotTrades, since, limitResolved, 'timestamp', true);
         }
         const channel = 'sub.deal';
         const requestParams: Dict = {
             'symbol': marketId,
         };
-        return await this.watchSwapPublic (channel, messageHash, requestParams, params);
+        const trades = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+        this.requireValue (trades, 'watchTrades() trades is required');
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: Dict) {

@@ -3240,7 +3240,12 @@ export default class polymarket extends Exchange {
      */
     async cancelAllOrders (outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiCredentials ();
-        const response: Dict = await this.cancelClobOrders (outcome, params);
+        let request: NullableDict = undefined;
+        if (outcome !== undefined) {
+            const outcomeObj = await this.loadOutcome (outcome);
+            request = { 'asset_id': this.safeString (outcomeObj, 'outcomeId') };
+        }
+        const response: Dict = await this.cancelClobOrders (params, request);
         const canceled = this.safeList (response, 'canceled', []);
         const orders: PredictionOrder[] = [];
         for (let i = 0; i < canceled.length; i++) {
@@ -3249,11 +3254,9 @@ export default class polymarket extends Exchange {
         return orders as PredictionOrder[];
     }
 
-    async cancelClobOrders (outcome: Str, params: Dict): Promise<Dict> {
-        if (outcome !== undefined) {
+    async cancelClobOrders (params: Dict = {}, request: NullableDict = undefined): Promise<Dict> {
+        if (request !== undefined) {
             // scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
-            const outcomeObj = await this.loadOutcome (outcome);
-            const request: Dict = { 'asset_id': this.safeString (outcomeObj, 'outcomeId') };
             const scoped: Dict = await this.clobPrivateDeleteCancelMarketOrders (this.extend (request, params));
             return scoped;
         }

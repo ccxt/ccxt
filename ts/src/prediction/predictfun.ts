@@ -2145,10 +2145,10 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const parsed: PredictionPosition[] = this.parsePredictionPositions (this.safeList (response, 'data', []));
         if (outcomesLength === 0) {
-            return parsed;
+            return this.parsePredictionPositions (this.safeList (response, 'data', []));
         }
+        const parsed: PredictionPosition[] = this.parsePredictionPositions (this.safeList (response, 'data', []));
         // the venue filters by marketId only, so a set of outcome handles is applied here
         const wanted: Dict = {};
         for (let i = 0; i < outcomesLength; i++) {
