@@ -64,6 +64,7 @@ const FIELDS: Record<string, string> = {
     accounts: LIST, symbols: LIST, codes: LIST, last_request_headers: MAP, userAgents: MAP, httpExceptions: MAP,
     isSandboxModeEnabled: 'bool', certified: 'bool', verbose: 'bool', pro: 'bool', alias: 'bool', enableRateLimit: 'bool',
     rateLimit: 'double', precisionMode: 'long?', paddingMode: 'int', minFundingAddressLength: 'int', returnResponseHeaders: 'bool',
+    lastRestRequestTimestamp: 'long', rollingWindowSize: 'double', fetchHistoryCacheSize: 'int',
 };
 function ident(name: string) { return KEYWORDS.has(name) ? '@' + name : name; }
 function value(code: string, type = 'object'): Value { return { code, type }; }
@@ -239,6 +240,7 @@ export class CSharpTestPrinter {
         if (name === 'fetchedOrder') return MAP;
         if (['globalSettings', 'localSettings', 'computedNumeric', 'storedNumeric', 'newOutputVal', 'frame'].includes(name)) return 'object';
         if (this.decoded.has(name)) return 'object';
+        if (raw === 'Tickers' && this.mode === 'ws') return 'object';
         if (name === 'reqHeaders') return MAP;
         if (raw === 'Str') return 'string';
         if (raw === 'Bool') return 'bool?';
@@ -351,7 +353,8 @@ export class CSharpTestPrinter {
                 const args = ['watchOrderBook', 'watchMyTrades', 'watchTicker', 'watchTrades', 'watchOrders', 'watchPosition'].includes(m) ? ['string'] : ['watchOHLCV', 'fetchOHLCV'].includes(m) ? ['string', 'string'] : [];
                 const call = `await exchange.${upper(m)}(${this.args(e.args, args)})`;
                 if (m === 'watchOrderBook' || m === 'watchOrderBookForSymbols') return value(`(${call}).Copy()`, DICT);
-                const result = ['watchPositions', 'watchOrders', 'watchMyTrades', 'watchTrades', 'watchTradesForSymbols', 'watchOHLCV', 'fetchOHLCV', 'watchLiquidationsForSymbols'].includes(m) ? LIST : DICT;
+                const result = ['watchPositions', 'watchOrders', 'watchMyTrades', 'watchTrades', 'watchTradesForSymbols', 'watchOHLCV', 'fetchOHLCV', 'watchLiquidationsForSymbols'].includes(m) ? LIST
+                    : m === 'watchBalance' || m === 'watchOHLCVForSymbols' ? DICT : 'object';
                 return value(`detypeForComparison(${call})`, result);
             }
         }
