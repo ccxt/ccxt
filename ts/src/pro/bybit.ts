@@ -1654,8 +1654,8 @@ export default class bybit extends bybitRest {
 
     async loadPositionsSnapshot (client: Client, messageHash: string) {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        const linearPositions = await this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'linear' });
-        const inversePositions = await this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'inverse' });
+        const linearPositions: Position[] = await this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'linear' });
+        const inversePositions: Position[] = await this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'inverse' });
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < linearPositions.length; i++) {
@@ -1738,7 +1738,7 @@ export default class bybit extends bybitRest {
                 cache.append (position);
             }
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -2459,7 +2459,8 @@ export default class bybit extends bybitRest {
             // recorded on any subscription so a later call with a new hash
             // does not resend already-subscribed topics.
             const subscribedTopics: Dict = {};
-            const subscriptionHashes = Object.keys (client.subscriptions);
+            const subscriptionMap: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptionMap);
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const existing = this.safeDict (client.subscriptions, subscriptionHashes[i], {});
                 const recordedTopics = this.safeList (existing, 'topics', []);
@@ -2606,7 +2607,8 @@ export default class bybit extends bybitRest {
             const reqId = this.safeString2 (message, 'req_id', 'reqId');
             let foundSubscription = false;
             if (reqId !== undefined) {
-                const keys = Object.keys (client.subscriptions);
+                const subscriptionMap: Dict = client.subscriptions;
+                const keys = Object.keys (subscriptionMap);
                 for (let i = 0; i < keys.length; i++) {
                     const messageHash = keys[i];
                     if (!(messageHash in client.subscriptions)) {
@@ -2827,7 +2829,8 @@ export default class bybit extends bybitRest {
         //     },
         // }
         const reqId = this.safeString (message, 'req_id');
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionMap);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {

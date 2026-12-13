@@ -3,7 +3,7 @@
 
 import hashkeyRest from '../hashkey.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
-import type { List, Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface } from '../base/types.js';
+import type { List, Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface, NullableList } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -303,7 +303,7 @@ export default class hashkey extends hashkeyRest {
             this.trades[symbol] = new ArrayCache (limit);
         }
         const stored = this.trades[symbol];
-        let data = this.safeList (message, 'data');
+        let data: NullableList = this.safeList (message, 'data');
         if (data !== undefined) {
             data = this.sortBy (data, 't');
             for (let i = 0; i < data.length; i++) {

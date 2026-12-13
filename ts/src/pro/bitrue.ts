@@ -432,7 +432,7 @@ export default class bitrue extends bitrueRest {
         if (this.markets === undefined) {
             return undefined;
         }
-        const markets = this.markets;
+        const markets: Dict = this.markets;
         const symbols = Object.keys (markets);
         for (let i = 0; i < symbols.length; i++) {
             const symbolId: string = symbols[i];

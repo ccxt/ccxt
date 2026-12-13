@@ -889,7 +889,7 @@ export default class bitvavo extends bitvavoRest {
         snapshot['nonce'] = this.safeInteger (response, 'nonce');
         orderbook.reset (snapshot);
         // unroll the accumulated deltas
-        const messages = orderbook.cache;
+        const messages: List = orderbook.cache;
         for (let i = 0; i < messages.length; i++) {
             const messageItem = this.safeDict (messages, i, {});
             this.handleOrderBookMessage (client, messageItem, orderbook);
@@ -969,7 +969,8 @@ export default class bitvavo extends bitvavoRest {
         //
         // the confirmation carries the remaining subscriptions without identifying
         // which unsubscribe request it belongs to, so settle every pending unsubscription
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionMap);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (!(key in client.subscriptions)) {

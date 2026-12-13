@@ -1388,7 +1388,8 @@ export default class aster extends asterRest {
         } catch (error) {
             const url = this.safeString (this.urls['api']['ws']['private'], type, '') + '/' + listenKey;
             const client = this.client (url);
-            const messageHashes = Object.keys (client.futures);
+            const pendingFutures: Dict = client.futures;
+            const messageHashes = Object.keys (pendingFutures);
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);
@@ -1622,7 +1623,7 @@ export default class aster extends asterRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string) {
-        const positions = await this.fetchPositions ();
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
@@ -2062,7 +2063,7 @@ export default class aster extends asterRest {
         }
         const rawStatus = this.safeString (order, 'X');
         const status = this.parseOrderStatus (rawStatus);
-        let clientOrderId = this.safeString2 (order, 'C', 'caid');
+        let clientOrderId: Str = this.safeString2 (order, 'C', 'caid');
         if ((clientOrderId === undefined) || (clientOrderId.length === 0)) {
             clientOrderId = this.safeString (order, 'c');
         }

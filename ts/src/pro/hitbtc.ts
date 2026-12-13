@@ -784,7 +784,7 @@ export default class hitbtc extends hitbtcRest {
                 stored = new ArrayCache (tradesLimit);
                 this.trades[symbol] = stored;
             }
-            const trades = this.parseWsTrades (this.safeList (data, marketId, []), market);
+            const trades: Trade[] = this.parseWsTrades (this.safeList (data, marketId, []), market);
             for (let j = 0; j < trades.length; j++) {
                 stored.append (trades[j]);
             }
@@ -1427,7 +1427,7 @@ export default class hitbtc extends hitbtcRest {
         // in that window invisible to the consumer forever (same class as
         // issue #26773); the free/used/total aggregates are rebuilt from the
         // merged currencies by safeBalance
-        const balance = this.parseBalanceList (params);
+        const balance: Dict = this.parseBalanceList (params);
         if (this.balance === undefined) {
             this.balance = {};
         }
@@ -1571,7 +1571,8 @@ export default class hitbtc extends hitbtcRest {
         // the answers can arrive in a different order than the requests, so they are matched by id
         //
         const id = this.safeString (message, 'id');
-        const subscriptionHashes = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const subscriptionHashes = Object.keys (subscriptionMap);
         for (let i = 0; i < subscriptionHashes.length; i++) {
             const subscription = client.subscriptions[subscriptionHashes[i]];
             const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
@@ -1646,7 +1647,8 @@ export default class hitbtc extends hitbtcRest {
                 // subscriptions keep the request id, reject the futures waiting for a subscription refused by the exchange,
                 // authentication errors included: a private channel the api key has no access to is refused with 1003
                 // the login request has no id, so a login error matches no subscription
-                const subscriptionHashes = Object.keys (client.subscriptions);
+                const subscriptionMap: Dict = client.subscriptions;
+                const subscriptionHashes = Object.keys (subscriptionMap);
                 for (let i = 0; i < subscriptionHashes.length; i++) {
                     const subscriptionHash = subscriptionHashes[i];
                     const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');

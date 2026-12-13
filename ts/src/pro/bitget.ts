@@ -5,7 +5,7 @@ import bitgetRest from '../bitget.js';
 import { AuthenticationError, BadRequest, ArgumentsRequired, ChecksumError, ExchangeError, RateLimitExceeded, UnsubscribeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num, List } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, Bool, Fee, FeeString, Market, Num, List, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -1026,8 +1026,8 @@ export default class bitget extends bitgetRest {
             // so only validate the checksum when the exchange actually sends one
             const responseChecksum = this.safeInteger (rawOrderBook, 'checksum');
             if (!isSnapshot && (checksum === true) && (responseChecksum !== undefined)) {
-                const storedAsks = storedOrderBook['asks'];
-                const storedBids = storedOrderBook['bids'];
+                const storedAsks: List = storedOrderBook['asks'];
+                const storedBids: List = storedOrderBook['bids'];
                 const asksLength = storedAsks.length;
                 const bidsLength = storedBids.length;
                 const payloadArray: string[] = [];
@@ -1571,7 +1571,7 @@ export default class bitget extends bitgetRest {
             newPositions.push (position);
             cache.append (position);
         }
-        const messageHashes = this.findMessageHashes (client, instType + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, instType + ':positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -3156,7 +3156,7 @@ export default class bitget extends bitgetRest {
         //  or
         // {"event":"unsubscribe","arg":{"instType":"SPOT","channel":"books","instId":"BTCUSDT"}}
         //
-        let argsList = this.safeList (message, 'args');
+        let argsList: NullableList = this.safeList (message, 'args');
         if (argsList === undefined) {
             const arg = this.safeDict (message, 'arg', {});
             argsList = [ arg ];

@@ -944,7 +944,7 @@ export default class derive extends deriveRest {
                 'subaccount_id': subaccountId,
             };
             const snapshotParams = this.extend (snapshotRequest, paramsDeriveSubaccountId);
-            const positionsSnapshot = await this.fetchPositions (undefined, snapshotParams);
+            const positionsSnapshot: Position[] = await this.fetchPositions (undefined, snapshotParams);
             const cache = this.safeValue (this.positionsByType, subaccountIdKey);
             for (let i = 0; i < positionsSnapshot.length; i++) {
                 const snapshotPosition = this.safeDict (positionsSnapshot, i);
@@ -1153,7 +1153,8 @@ export default class derive extends deriveRest {
         if ('id' in message) {
             const id = this.safeString (message, 'id');
             // the subscriptions are scanned with safeString comparisons: an indexBy over the integer ids would need an integer lookup key in python while the object keys are always strings in javascript
-            const subscriptionKeys = Object.keys (client.subscriptions);
+            const subscriptionMap: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionMap);
             let matched = false;
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscription = this.safeDict (client.subscriptions, subscriptionKeys[i], {});

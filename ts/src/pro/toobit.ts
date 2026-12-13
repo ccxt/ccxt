@@ -1102,7 +1102,7 @@ export default class toobit extends toobitRest {
         const params: Dict = {
             'type': type,
         };
-        const positions = await this.fetchPositions (undefined, params);
+        const positions: Position[] = await this.fetchPositions (undefined, params);
         this.positionsByType[type] = new ArrayCacheBySymbolBySide ();
         const cache = this.positionsByType[type];
         for (let i = 0; i < positions.length; i++) {
@@ -1155,7 +1155,7 @@ export default class toobit extends toobitRest {
         // appends `$` to every local name wherever it appears, string literals
         // included, so a local `positions` rewrites the hash prefix below to
         // ':$positions::' and find_message_hashes () matches nothing in PHP
-        const messageHashes = this.findMessageHashes (client, accountType + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, accountType + ':positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -1265,7 +1265,8 @@ export default class toobit extends toobitRest {
         } catch (error) {
             const url = this.getUserStreamUrl ();
             const client = this.client (url);
-            const messageHashes = Object.keys (client.futures);
+            const pendingFutures: Dict = client.futures;
+            const messageHashes = Object.keys (pendingFutures);
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);

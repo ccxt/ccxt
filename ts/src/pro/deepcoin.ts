@@ -826,7 +826,7 @@ export default class deepcoin extends deepcoinRest {
         const timestamp = this.safeInteger (message, 'mt', 0);
         const snapshot = this.parseOrderBook (orderedEntries, symbol, timestamp);
         orderbook.reset (snapshot);
-        const cachedMessages = orderbook.cache;
+        const cachedMessages: List = orderbook.cache;
         for (let j = 0; j < cachedMessages.length; j++) {
             const cachedMessage = this.safeDict (cachedMessages, j, {});
             this.handleOrderBookMessage (client, cachedMessage, orderbook);

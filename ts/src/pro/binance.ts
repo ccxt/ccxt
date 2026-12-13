@@ -1053,7 +1053,7 @@ export default class binance extends binanceRest {
             const orderbook = this.safeValue (this.orderbooks, symbol);
             orderbook.reset (snapshot);
             // unroll the accumulated deltas
-            const messages = orderbook.cache;
+            const messages: List = orderbook.cache;
             orderbook.cache = [];
             for (let i = 0; i < messages.length; i++) {
                 const messageItem = this.safeDict (messages, i, {});
@@ -2956,14 +2956,15 @@ export default class binance extends binanceRest {
         extendedParams = this.keysort (extendedParams);
         const query = this.rawencode (extendedParams);
         let signature: Str = undefined;
-        if (this.secret.indexOf ('PRIVATE KEY') > -1) {
-            if (this.secret.length > 120) {
-                signature = rsa (query, this.secret, sha256);
+        const secret: string = this.secret;
+        if (secret.indexOf ('PRIVATE KEY') > -1) {
+            if (secret.length > 120) {
+                signature = rsa (query, secret, sha256);
             } else {
-                signature = eddsa (this.encode (query), this.secret, ed25519);
+                signature = eddsa (this.encode (query), secret, ed25519);
             }
         } else {
-            signature = this.hmac (this.encode (query), this.encode (this.secret), sha256);
+            signature = this.hmac (this.encode (query), this.encode (secret), sha256);
         }
         extendedParams['signature'] = signature;
         return extendedParams;
@@ -3351,7 +3352,8 @@ export default class binance extends binanceRest {
                 url = this.getPrivateWsUrl (urlType, cachedListenKey);
             }
             const client = this.client (url);
-            const messageHashes = Object.keys (client.futures);
+            const pendingFutures: Dict = client.futures;
+            const messageHashes = Object.keys (pendingFutures);
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);
@@ -3367,7 +3369,8 @@ export default class binance extends binanceRest {
             'lastAuthenticatedTime': time,
         });
         // whether or not to schedule another listenKey keepAlive request
-        const clients = Object.values (this.clients);
+        const clientsByUrl: Dict = this.clients;
+        const clients = Object.values (clientsByUrl);
         let refreshRateKey: Str = 'listenKeyRefreshRate';
         if (isStock) {
             refreshRateKey = 'stockListenKeyRefreshRate';
@@ -3842,7 +3845,7 @@ export default class binance extends binanceRest {
      * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
      */
     getAccountTypeFromClient (client: Client): string {
-        const subscriptions = client.subscriptions;
+        const subscriptions: Dict = client.subscriptions;
         const subscriptionsKeys = Object.keys (subscriptions);
         return this.getAccountTypeFromSubscriptions (subscriptionsKeys);
     }
@@ -4475,7 +4478,7 @@ export default class binance extends binanceRest {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async fetchClosedOrdersWs (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        const orders = await this.fetchOrdersWs (symbol, since, limit, params);
+        const orders: Order[] = await this.fetchOrdersWs (symbol, since, limit, params);
         const closedOrders: Order[] = [];
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
@@ -4864,7 +4867,7 @@ export default class binance extends binanceRest {
         }
         const rawStatus = this.safeString (order, 'X');
         const status = this.parseOrderStatus (rawStatus);
-        let clientOrderId = this.safeString2 (order, 'C', 'caid');
+        let clientOrderId: Str = this.safeString2 (order, 'C', 'caid');
         if ((clientOrderId === undefined) || (clientOrderId.length === 0)) {
             clientOrderId = this.safeString (order, 'c');
         }
@@ -5326,7 +5329,7 @@ export default class binance extends binanceRest {
         if (isPortfolioMargin) {
             params['portfolioMargin'] = true;
         }
-        const positions = await this.fetchPositions (undefined, params);
+        const positions: Position[] = await this.fetchPositions (undefined, params);
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
@@ -5398,7 +5401,7 @@ export default class binance extends binanceRest {
             newPositions.push (position);
             cache.append (position);
         }
-        const messageHashes = this.findMessageHashes (client, accountType + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, accountType + ':positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -5933,7 +5936,7 @@ export default class binance extends binanceRest {
             newPositions.push (position);
             cache.append (position);
         }
-        const messageHashes = this.findMessageHashes (client, accountType + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, accountType + ':positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -5970,7 +5973,8 @@ export default class binance extends binanceRest {
             // private endpoint uses id as messageHash
             client.reject (e, id);
             // public endpoint stores messageHash in subscriptions
-            const subscriptionKeys = Object.keys (client.subscriptions);
+            const subscriptionMap: Dict = client.subscriptions;
+            const subscriptionKeys = Object.keys (subscriptionMap);
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscriptionHash = subscriptionKeys[i];
                 const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');

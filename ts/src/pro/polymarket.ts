@@ -4,7 +4,7 @@
 import polymarketRest from '../polymarket.js';
 import { ExchangeError, NotSupported, AuthenticationError } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
-import type { Int, Str, Bool, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances, int } from '../base/types.js';
+import type { Int, Str, Bool, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances, int, List } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 
 //  ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ export default class polymarket extends polymarketRest {
         // as a single object, so both shapes are handled here
         //
         const dataList = this.safeList (message, 'data');
-        let rows = [];
+        let rows: List = [];
         if (dataList !== undefined) {
             rows = dataList;
         } else {
@@ -823,7 +823,7 @@ export default class polymarket extends polymarketRest {
         //     }
         //
         const dataList = this.safeList (message, 'data');
-        let rows = [];
+        let rows: List = [];
         if (dataList !== undefined) {
             rows = dataList;
         } else {
@@ -908,7 +908,7 @@ export default class polymarket extends polymarketRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string) {
-        const positions = await this.fetchPositions ();
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {

@@ -5,7 +5,7 @@ import krakenfuturesRest from '../krakenfutures.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, NullableDict, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, Position, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -364,7 +364,7 @@ export default class krakenfutures extends krakenfuturesRest {
             newPositions.push (position);
             cache.append (position);
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -855,7 +855,8 @@ export default class krakenfutures extends krakenfuturesRest {
                 }
                 // get order without symbol
                 const cancelledOrderId = this.safeString (message, 'order_id');
-                for (let i = 0; i < orders.length; i++) {
+                const orderRows: List = orders;
+                for (let i = 0; i < orderRows.length; i++) {
                     const currentOrder = orders[i];
                     const currentOrderId = this.safeString (currentOrder, 'id');
                     if (currentOrderId === cancelledOrderId) {
@@ -957,7 +958,8 @@ export default class krakenfutures extends krakenfuturesRest {
         // no longer open on the venue - it filled or was cancelled while we were
         // disconnected. the snapshot does not say which, so mark it canceled
         // instead of leaving it open in the cache forever
-        const cachedSymbols = Object.keys (cachedOrders.hashmap);
+        const ordersBySymbol: Dict = cachedOrders.hashmap;
+        const cachedSymbols = Object.keys (ordersBySymbol);
         for (let i = 0; i < cachedSymbols.length; i++) {
             const cachedSymbol = cachedSymbols[i];
             const ordersById = this.safeDict (cachedOrders.hashmap, cachedSymbol, {});
@@ -980,7 +982,8 @@ export default class krakenfutures extends krakenfuturesRest {
                 }
             }
         }
-        const length = this.orders.length;
+        const orderRows: List = this.orders;
+        const length = orderRows.length;
         if (length > 0) {
             client.resolve (this.orders, messageHash);
             const keys = Object.keys (symbols);

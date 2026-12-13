@@ -949,7 +949,8 @@ export default class mexc extends mexcRest {
         const nonce = this.safeInteger (storedOrderBook, 'nonce');
         let shouldReturn = false;
         if (nonce === undefined) {
-            const cacheLength = this.parseToInt (storedOrderBook.cache.length);
+            const cache: List = storedOrderBook.cache;
+            const cacheLength = this.parseToInt (cache.length);
             const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 25));
             if (cacheLength === snapshotDelay) {
                 this.spawn (this.loadOrderBook, client, messageHash, symbol, limit, {});
@@ -1110,7 +1111,7 @@ export default class mexc extends mexcRest {
             this.trades[symbol] = stored;
         }
         const d = this.safeDictN (message, [ 'd', 'publicAggreDeals' ]);
-        let trades = this.safeList2 (d, 'deals', 'dealsList', [ d ]);
+        let trades: List = this.safeList2 (d, 'deals', 'dealsList', [ d ]);
         if (d === undefined) {
             trades = this.safeList (message, 'data', []);
         }
@@ -2028,7 +2029,8 @@ export default class mexc extends mexcRest {
                 const symbol = messageHash.replace ('unsubscribe:ticker:', '');
                 if (symbol.indexOf ('unsubscribe') >= 0) {
                     // unWatchTickers
-                    const symbols = Object.keys (this.tickers);
+                    const tickers: Dict = this.tickers;
+                    const symbols = Object.keys (tickers);
                     for (let j = 0; j < symbols.length; j++) {
                         delete this.tickers[symbols[j]];
                     }
@@ -2164,7 +2166,8 @@ export default class mexc extends mexcRest {
             // the venue names the refused channel between brackets, reject only that watcher
             // and drop its subscription so a corrected retry sends a new frame
             const error = new ExchangeError (this.id + ' ' + msg);
-            const subscriptionHashes = Object.keys (client.subscriptions);
+            const subscriptionMap: Dict = client.subscriptions;
+            const subscriptionHashes = Object.keys (subscriptionMap);
             let rejected = false;
             for (let i = 0; i < subscriptionHashes.length; i++) {
                 const subscriptionHash = subscriptionHashes[i];

@@ -982,7 +982,7 @@ export default class cryptocom extends cryptocomRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string) {
-        const positions = await this.fetchPositions ();
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
@@ -1041,7 +1041,7 @@ export default class cryptocom extends cryptocomRest {
             newPositions.push (position);
             cache.append (position);
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -1507,7 +1507,8 @@ export default class cryptocom extends cryptocomRest {
 
     handleUnsubscribe (client: Client, message: Dict) {
         const id = this.safeString (message, 'id');
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionMap);
         for (let i = 0; i < keys.length; i++) {
             const messageHash = keys[i];
             if (!(messageHash in client.subscriptions)) {

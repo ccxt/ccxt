@@ -375,7 +375,7 @@ export default class hollaex extends hollaexRest {
         //
         const channel = this.safeString (message, 'topic');
         const dataDict = this.safeDict (message, 'data');
-        let rawOrders = this.safeList (message, 'data', []);
+        let rawOrders: Dict[] = this.safeList (message, 'data', []);
         if (dataDict !== undefined) {
             rawOrders = [ dataDict ];
         }

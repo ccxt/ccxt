@@ -371,7 +371,8 @@ export default class extended extends extendedRest {
             client.resolve (stored, messageHash);
         }
         client.resolve (stored, 'myTrades');
-        const subscriptions = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const subscriptions = Object.keys (subscriptionMap);
         for (let i = 0; i < subscriptions.length; i++) {
             const messageHash = subscriptions[i];
             if (messageHash.indexOf ('myTrades:') === 0) {
@@ -454,7 +455,7 @@ export default class extended extends extendedRest {
             newPositions.push (position);
             stored.append (position);
         }
-        const messageHashes = this.findMessageHashes (client, 'positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -524,7 +525,8 @@ export default class extended extends extendedRest {
             client.resolve (orders, messageHash);
         }
         client.resolve (orders, 'orders');
-        const subscriptions = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const subscriptions = Object.keys (subscriptionMap);
         for (let i = 0; i < subscriptions.length; i++) {
             const messageHash = subscriptions[i];
             if (messageHash.indexOf ('orders:') === 0) {
@@ -861,7 +863,8 @@ export default class extended extends extendedRest {
     }
 
     findSubscription (client: Client, name: string): NullableDict {
-        const keys = Object.keys (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const keys = Object.keys (subscriptionMap);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             const subscription = this.safeDict (client.subscriptions, key);

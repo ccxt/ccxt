@@ -325,7 +325,7 @@ export default class hyperliquid extends Exchange {
                     const thresholdParts = thresholdsRaw.split (',');
                     const thresholds: string[] = [];
                     for (let i = 0; i < thresholdParts.length; i++) {
-                        const trimmed = thresholdParts[i].trim ();
+                        const trimmed: string = thresholdParts[i].trim ();
                         if (trimmed.length > 0) {
                             thresholds.push (trimmed);
                         }
@@ -632,7 +632,7 @@ export default class hyperliquid extends Exchange {
         }
         const midStr = this.numberToString (midPx);
         const parts = midStr.split ('.');
-        const intPart = parts[0];
+        const intPart: string = parts[0];
         const intPartLength = intPart.length;
         const szDecimalsInt = this.parseToInt (szDecimals);
         const maxDecimals = this.parseToInt (8 - szDecimalsInt);
@@ -716,7 +716,7 @@ export default class hyperliquid extends Exchange {
         //
         const mids = this.safeDict (allMids, 'mids', allMids);
         const tickers: PredictionTickers = {};
-        const outcomesMap = (this.outcomes !== undefined) ? this.outcomes : {};
+        const outcomesMap: Dict = (this.outcomes !== undefined) ? this.outcomes : {};
         const outcomeHandles = Object.keys (outcomesMap);
         for (let i = 0; i < outcomeHandles.length; i++) {
             const outcomeHandle = outcomeHandles[i];
@@ -1191,7 +1191,7 @@ export default class hyperliquid extends Exchange {
             candidates.push ('#' + outcomeInput.slice (1));
         }
         const digitChars = '0123456789';
-        const inputChars = this.stringToCharsArray (outcomeInput);
+        const inputChars: string[] = this.stringToCharsArray (outcomeInput);
         const inputCharsLength = inputChars.length;
         let isNumericInput = inputCharsLength > 0;
         for (let di = 0; di < inputChars.length; di++) {
@@ -1221,7 +1221,7 @@ export default class hyperliquid extends Exchange {
             if (sideHint !== undefined) {
                 sideHintOrDefault = sideHint;
             }
-            const found = this.findOutcomeInMarket (market, sideHintOrDefault);
+            const found: Dict = this.findOutcomeInMarket (market, sideHintOrDefault);
             if (Object.keys (found).length > 0) {
                 return found;
             }
@@ -1416,7 +1416,7 @@ export default class hyperliquid extends Exchange {
         const outcomeInfo = this.safeDict (outcomeObj, 'info', {});
         const assetId = this.safeInteger (outcomeInfo, 'assetId');
         const nonce = this.incrementingNonce ();
-        const clientOrderIds = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
+        const clientOrderIds: Strings = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_id' ]);
         const cancelReq: Dict[] = [];
         const cancelAction: Dict = { 'type': 'cancel', 'cancels': [] };
@@ -1890,7 +1890,7 @@ export default class hyperliquid extends Exchange {
      */
     override async fetchEvents (params: fetchEventsParams = {}): Promise<PredictionEvent[]> {
         this.requireEventQuery (params);
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         // hyperliquid has no dedicated events endpoint - events are grouped from the outcome
         // markets. use the cached load so the handles advertised here always match the
         // outcome cache (hyperliquid re-assigns outcome ids over time; a fresh fetch could
@@ -1985,7 +1985,7 @@ export default class hyperliquid extends Exchange {
      */
     parseEvent (raw: Dict): PredictionEvent {
         const parentSymbol = this.safeString (raw, 'parentSymbol');
-        const markets = this.safeList (raw, 'markets', []) as any[];
+        const markets: List = this.safeList (raw, 'markets', []);
         // Extract info from first market
         const marketsLength = markets.length;
         const firstMarket = (marketsLength > 0) ? markets[0] : {};

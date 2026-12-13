@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import blofinRest from '../blofin.js';
 import { NotSupported, ArgumentsRequired, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, IndexType, Dict } from '../base/types.js';
+import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, IndexType, Dict, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -161,7 +161,7 @@ export default class blofin extends blofinRest {
         //
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        const data = this.safeList (message, 'data') as List;
+        const data: NullableList = this.safeList (message, 'data');
         if (data === undefined) {
             return;
         }
@@ -335,7 +335,7 @@ export default class blofin extends blofinRest {
         this.handleBidAsk (client, message);
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        const data = this.safeList (message, 'data') as List;
+        const data: List = this.safeList (message, 'data') as List;
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseTicker (this.safeDict (data, i, {}));
             const symbol = this.safeString (ticker, 'symbol', '');
@@ -390,7 +390,7 @@ export default class blofin extends blofinRest {
     }
 
     handleBidAsk (client: Client, message: Dict) {
-        const data = this.safeList (message, 'data') as List;
+        const data: List = this.safeList (message, 'data') as List;
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseWsBidAsk (this.safeDict (data, i, {}));
             const symbol = this.safeString (ticker, 'symbol', '');
@@ -514,7 +514,7 @@ export default class blofin extends blofinRest {
         //
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        const data = this.safeList (message, 'data') as List;
+        const data: List = this.safeList (message, 'data') as List;
         const marketId = this.safeString (arg, 'instId');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
@@ -582,7 +582,7 @@ export default class blofin extends blofinRest {
         // as issue #26773); the free/used/total aggregates are rebuilt from
         // the merged currencies by safeBalance
         this.balance[marketType] = this.safeDict (this.balance, marketType, {});
-        const parsed = this.parseWsBalance (message);
+        const parsed: Dict = this.parseWsBalance (message);
         const marketBalance = this.safeDict (this.balance, marketType, {});
         const reserved = [ 'free', 'used', 'total' ];
         const keys = Object.keys (parsed);
@@ -702,7 +702,7 @@ export default class blofin extends blofinRest {
         const orders = this.orders;
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        const data = this.safeList (message, 'data') as List;
+        const data: List = this.safeList (message, 'data') as List;
         const symbols: string[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = this.parseWsOrder (this.safeDict (data, i, {}));
@@ -760,7 +760,7 @@ export default class blofin extends blofinRest {
         const cache = this.positions;
         const arg = this.safeDict (message, 'arg');
         const channelName = this.safeString (arg, 'channel');
-        const data = this.safeList (message, 'data') as List;
+        const data: List = this.safeList (message, 'data') as List;
         const newPositions: List = [];
         for (let i = 0; i < data.length; i++) {
             const position = this.parsePosition (this.safeDict (data, i, {}));

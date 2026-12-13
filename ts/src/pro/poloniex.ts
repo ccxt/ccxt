@@ -695,7 +695,7 @@ export default class poloniex extends poloniexRest {
     }
 
     async loadBalanceSnapshot (client: Client, messageHash: string, type: string) {
-        const response = await this.fetchBalance ();
+        const response: Dict = await this.fetchBalance ();
         // merge the snapshot into the existing balance object per currency so
         // the object keeps its identity and deltas that arrived while the
         // snapshot was in flight are not overwritten; the free/used/total
@@ -1217,7 +1217,7 @@ export default class poloniex extends poloniexRest {
                 }
             }
         }
-        const messageHashes = this.findMessageHashes (client, 'ticker::');
+        const messageHashes: string[] = this.findMessageHashes (client, 'ticker::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');

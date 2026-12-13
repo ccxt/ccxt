@@ -261,7 +261,7 @@ export default class luno extends lunoRest {
     }
 
     override parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) {
-        const bidasksValue: any = this.toArray (bidasks);
+        const bidasksValue: List = this.toArray (bidasks);
         const result: any[] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.customParseBidAsk (bidasksValue[i], priceKey, amountKey, thirdKey));
@@ -371,7 +371,8 @@ export default class luno extends lunoRest {
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
     reduceOrderVolume (orderSide: OrderBookSide, orderId: string, tradedAmount: string): boolean {
-        const sideLength = orderSide.length;
+        const levels: List = orderSide;
+        const sideLength = levels.length;
         for (let i = 0; i < sideLength; i++) {
             const order = orderSide[i];
             const entryId = this.safeString (order, 2);
@@ -448,7 +449,8 @@ export default class luno extends lunoRest {
     }
 
     override handleMessage (client: Client, message: Dict) {
-        const subscriptions = Object.values (client.subscriptions);
+        const subscriptionMap: Dict = client.subscriptions;
+        const subscriptions = Object.values (subscriptionMap);
         const subscriptionsLength = subscriptions.length;
         if (subscriptionsLength === 0) {
             // the subscription was dropped after a sequence gap, ignore the

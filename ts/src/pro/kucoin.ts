@@ -5,7 +5,7 @@ import kucoinRest from '../kucoin.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, FundingRate, Int, Market, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Bool, Dict, FundingRate, Int, Market, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -536,10 +536,10 @@ export default class kucoin extends kucoinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true);
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
         const messageHash = 'uta:ticker';
         const messageHashes: string[] = [];
-        for (let i = 0; i < (symbolsNormalized as string[]).length; i++) {
+        for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = this.safeString (symbolsNormalized, i);
             const market = this.market (symbol);
             const subMessageHash = messageHash + ':' + this.safeString (market, 'symbol', '');
@@ -796,14 +796,14 @@ export default class kucoin extends kucoinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true, false);
-        const length = (symbolsNormalized as string[]).length;
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, false);
+        const length = symbolsNormalized.length;
         if (length > 100) {
             throw new ArgumentsRequired (this.id + ' ' + methodName + '() accepts a maximum of 100 symbols');
         }
         const messageHashes: string[] = [];
-        for (let i = 0; i < (symbolsNormalized as string[]).length; i++) {
-            const symbol = (symbolsNormalized as string[])[i];
+        for (let i = 0; i < length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
             messageHashes.push ('bidask@' + market['symbol']);
         }
@@ -1714,8 +1714,10 @@ export default class kucoin extends kucoinRest {
             const nonce = this.safeInteger (orderbook, 'nonce');
             const deltaEnd = this.safeInteger2 (data, 'sequenceEnd', 'timestamp');
             if (nonce === undefined) {
-                const cacheLength = this.parseToInt (orderbook.cache.length);
-                const subscriptions = Object.keys (client.subscriptions);
+                const cache: List = orderbook.cache;
+                const cacheLength = this.parseToInt (cache.length);
+                const subscriptionMap: Dict = client.subscriptions;
+                const subscriptions = Object.keys (subscriptionMap);
                 let subscription: NullableDict = undefined;
                 for (let i = 0; i < subscriptions.length; i++) {
                     const key = subscriptions[i];
@@ -1779,7 +1781,8 @@ export default class kucoin extends kucoinRest {
             const nonce = this.safeInteger (orderbook, 'nonce');
             const deltaEnd = this.safeInteger (data, 'C');
             if (nonce === undefined) {
-                const cacheLength = this.parseToInt (orderbook.cache.length);
+                const cache: List = orderbook.cache;
+                const cacheLength = this.parseToInt (cache.length);
                 const subscription = this.safeDict (client.subscriptions, messageHash, {});
                 const limit = this.safeInteger (subscription, 'limit');
                 const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', 5));
@@ -3010,7 +3013,7 @@ export default class kucoin extends kucoinRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string, uta: boolean) {
-        const positions = await this.fetchPositions (undefined, { 'uta': uta });
+        const positions: Position[] = await this.fetchPositions (undefined, { 'uta': uta });
         this.positions = new ArrayCacheBySymbolById ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {

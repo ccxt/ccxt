@@ -2,7 +2,7 @@
 
 import coinbaseinternationalRest from '../coinbaseinternational.js';
 import { ExchangeError, NotSupported, ArgumentsRequired } from '../base/errors.js';
-import { Ticker, Int, Str, Trade, OrderBook, Market, Dict, Strings, FundingRate, FundingRates, Tickers, OHLCV, Bool, Balances, Order, Position, OrderType, OrderSide, Num, type int } from '../base/types.js';
+import { Ticker, Int, Str, Trade, OrderBook, Market, Dict, Strings, FundingRate, FundingRates, Tickers, OHLCV, Bool, Balances, Order, Position, OrderType, OrderSide, Num, type int, Dictionary } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
@@ -532,7 +532,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const channel = this.safeString (params, 'channel');
         const data = this.safeDict (params, 'data', {});
         const rawPositions = this.safeList (data, 'positions', []);
-        const positions = this.parsePositions (rawPositions);
+        const positions: Position[] = this.parsePositions (rawPositions);
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {
             const position = positions[i];
@@ -585,7 +585,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const tickers = await this.watchTickers (symbols, paramsResolved);
+        const tickers: Dictionary<Ticker> = await this.watchTickers (symbols, paramsResolved);
         const result: Dict = {};
         const tickerSymbols = Object.keys (tickers);
         const tickerSymbolsLength = tickerSymbols.length;

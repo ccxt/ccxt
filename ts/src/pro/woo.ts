@@ -308,7 +308,7 @@ export default class woo extends wooRest {
             }
             const orderbook = this.safeValue (this.orderbooks, symbol);
             orderbook.reset (snapshot);
-            const messages = orderbook.cache;
+            const messages: List = orderbook.cache;
             for (let i = 0; i < messages.length; i++) {
                 const messageItem = this.safeDict (messages, i, {});
                 const ts = this.safeInteger (messageItem, 'ts');
@@ -1389,7 +1389,7 @@ export default class woo extends wooRest {
     }
 
     async loadPositionsSnapshot (client: Client, messageHash: string) {
-        const positions = await this.fetchPositions ();
+        const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
         for (let i = 0; i < positions.length; i++) {
