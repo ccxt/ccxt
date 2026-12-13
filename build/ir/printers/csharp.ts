@@ -1255,7 +1255,10 @@ export class CSharpPrinter implements IRPrinter {
             // Check if TS default differs from C# compile-time default (or base override has no default but callers pass null)
             if (p !== undefined && p.defaultValue !== undefined) {
                 const dv = p.defaultValue;
-                const needsNullFallback = csDef === 'null' || csDef === undefined;
+                // Dynamic callers pad omitted arguments with null. A signature default
+                // alone only works at statically compiled call sites.
+                const needsNullFallback = csDef === 'null' || csDef === undefined || isNullableValueCsType(csParamType)
+                    || csParamType === 'string' || csParamType === 'string?';
                 if (dv.kind === 'dictLit' && dv.entries.length === 0 && needsNullFallback) {
                     defaultInitLines.push(`${bodyInd}${csParamName} ??= new Dictionary<string, object>();`);
                 } else if (dv.kind === 'arrayLit' && needsNullFallback) {
@@ -2957,11 +2960,13 @@ export class CSharpPrinter implements IRPrinter {
             const elem = index === null ? undefined : this.parseCsTupleType(type)?.[index];
             if (index !== null && elem && isListCsType(elem)) return { type: elem, render: () => `${this.printExpr(source)}.Item${index + 1}` };
         }
-        if (expr.method === 'safeDict' && type === 'List<ccxt.DepositAddress>' && source.kind === 'varRef') {
-            return { type: 'ccxt.DepositAddress', render: () => {
+        if (expr.method === 'safeDict' && source.kind === 'varRef' && (key.kind === 'varRef' || key.kind === 'intLit')
+            && (type === 'List<ccxt.DepositAddress>' || type === 'List<ccxt.PredictionOrder>')) {
+            const element = type.slice(5, -1);
+            return { type: element, render: () => {
                 const list = this.printExpr(source);
                 const idx = this.coerceExpr(key, 'Int64');
-                return `(${list} != null && ${idx} >= 0 && ${idx} < ${list}.Count ? ${list}[(int)${idx}] : default(ccxt.DepositAddress))`;
+                return `(${list} != null && ${idx} >= 0 && ${idx} < ${list}.Count ? ${list}[(int)${idx}] : default(${element}))`;
             } };
         }
         if (key.kind !== 'strLit') return undefined;
