@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import mexcRest from '../mexc.js';
 import { ArgumentsRequired, AuthenticationError, NotSupported, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Fee, Market } from '../base/types.js';
+import type { Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Fee, Market, MarketInterface } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import Client from '../base/ws/Client.js';
 
@@ -607,33 +607,31 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const symbolValue = this.safeString (market, 'symbol', '');
+        const ohlcv: ArrayCacheByTimestamp = await this.subscribeOHLCV (market, symbolValue, timeframe, params);
+        this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = ohlcv.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
+    }
+
+    async subscribeOHLCV (market: MarketInterface, symbolValue: string, timeframe: string, params: Dict): Promise<ArrayCacheByTimestamp> {
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe);
         const messageHash = 'candles:' + symbolValue + ':' + timeframe;
-        let limitResolved: Int = limit;
         if (this.safeBool (market, 'spot', false)) {
             const spotTimeframeId: string = this.safeString (timeframes, timeframe, '');
             const marketId = this.safeString (market, 'id', '');
             const spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId;
-            const ohlcv: ArrayCacheByTimestamp = await this.watchSpotPublic (spotChannel, messageHash, params);
-            this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
-            if (this.newUpdates) {
-                limitResolved = ohlcv.getLimit (symbolValue, limit);
-            }
-            return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
-        } else {
-            const channel = 'sub.kline';
-            const requestParams: Dict = {
-                'symbol': market['id'],
-                'interval': timeframeId,
-            };
-            const ohlcv = await this.watchSwapPublic (channel, messageHash, requestParams, params);
-            this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
-            if (this.newUpdates) {
-                limitResolved = ohlcv.getLimit (symbolValue, limit);
-            }
-            return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
+            return await this.watchSpotPublic (spotChannel, messageHash, params);
         }
+        const channel = 'sub.kline';
+        const requestParams: Dict = {
+            'symbol': market['id'],
+            'interval': timeframeId,
+        };
+        return await this.watchSwapPublic (channel, messageHash, requestParams, params);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -1034,29 +1032,27 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const symbolValue = this.safeString (market, 'symbol', '');
-        const messageHash = 'trades:' + symbolValue;
+        const trades: ArrayCache = await this.subscribeTrades (market, symbolValue, params);
+        this.requireValue (trades, 'watchTrades() trades is required');
         let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit (symbolValue, limit);
+        }
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+    }
+
+    async subscribeTrades (market: MarketInterface, symbolValue: string, params: Dict): Promise<ArrayCache> {
+        const messageHash = 'trades:' + symbolValue;
         if (this.safeBool (market, 'spot', false)) {
             const marketId = this.safeString (market, 'id', '');
             const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
-            const trades: ArrayCache = await this.watchSpotPublic (spotChannel, messageHash, params);
-            this.requireValue (trades, 'watchTrades() trades is required');
-            if (this.newUpdates) {
-                limitResolved = trades.getLimit (symbolValue, limit);
-            }
-            return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
-        } else {
-            const channel = 'sub.deal';
-            const requestParams: Dict = {
-                'symbol': market['id'],
-            };
-            const trades = await this.watchSwapPublic (channel, messageHash, requestParams, params);
-            this.requireValue (trades, 'watchTrades() trades is required');
-            if (this.newUpdates) {
-                limitResolved = trades.getLimit (symbolValue, limit);
-            }
-            return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
+            return await this.watchSpotPublic (spotChannel, messageHash, params);
         }
+        const channel = 'sub.deal';
+        const requestParams: Dict = {
+            'symbol': market['id'],
+        };
+        return await this.watchSwapPublic (channel, messageHash, requestParams, params);
     }
 
     handleTrades (client: Client, message: Dict) {

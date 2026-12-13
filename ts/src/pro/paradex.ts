@@ -1105,8 +1105,7 @@ export default class paradex extends paradexRest {
             for (let i = 0; i < symbolsLength; i++) {
                 messageHashes.push (channel + '.' + (symbolsNormalized as string[])[i]);
             }
-            const newTicker: Ticker = await this.subscribeMarketsSummary (symbolsNormalized as string[], messageHashes, params);
-            return this.getWatchedTickers (newTicker, symbolsNormalized);
+            return this.getWatchedTickers (await this.subscribeMarketsSummary (symbolsNormalized as string[], messageHashes, params), symbolsNormalized);
         } else {
             // every listed market, options included
             const url = this.getWsUrl ();
@@ -1131,8 +1130,7 @@ export default class paradex extends paradexRest {
                 'id': request['id'],
                 'messageHashes': [ channel ],
             };
-            const newTicker: Ticker = await this.watch (url, channel, this.deepExtend (request, params), channel, subscription);
-            return this.getWatchedTickers (newTicker, symbolsNormalized);
+            return this.getWatchedTickers (await this.watch (url, channel, this.deepExtend (request, params), channel, subscription), symbolsNormalized);
         }
     }
 

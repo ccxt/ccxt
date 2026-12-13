@@ -458,8 +458,7 @@ export default class sxbet extends Exchange {
         } else if (sportId !== undefined) {
             request = this.extend ({ 'sportId': sportId }, rest);
         }
-        const page: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
-        let rawMarkets: Dict[] = this.arrayConcat ([], page);
+        let rawMarkets: Dict[] = await this.fetchRawMarketsPaged (request, undefined);
         if (eventId !== undefined) {
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
             // returning every fixture) — enforce the scope client-side
@@ -526,7 +525,7 @@ export default class sxbet extends Exchange {
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const page: Dict[] = await this.fetchRawMarketsPaged (this.extend ({ 'sportXeventId': id }, params), undefined);
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
-        const rawMarkets: Dict[] = this.filterRawMarketsByFixture (this.arrayConcat ([], page), id);
+        const rawMarkets: Dict[] = this.filterRawMarketsByFixture (page, id);
         const rawMarketsLength = rawMarkets.length;
         if (rawMarketsLength === 0) {
             throw new BadSymbol (this.id + ' fetchEvent() could not find an active fixture ' + id);
@@ -1128,8 +1127,7 @@ export default class sxbet extends Exchange {
         this.checkRequiredCredentials ();
         const request: Dict = { 'orders': [ { 'orderId': id } ] };
         const response = await this.sxbetPrivateDeleteOrdersV3 (this.extend (request, params));
-        const orders = this.parseSxbetCancelResponse (response);
-        const first = this.safeDict (orders, 0);
+        const first = this.safeDict (this.parseSxbetCancelResponse (response), 0);
         return first as PredictionOrder;
     }
 
@@ -1211,9 +1209,11 @@ export default class sxbet extends Exchange {
             // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
             // body-less DELETE params
             const request: Dict = { 'eventId': eventId };
-            return await this.sxbetPrivateDeleteOrdersV3Event (this.extend (request, rest));
+            const scoped: Dict = await this.sxbetPrivateDeleteOrdersV3Event (this.extend (request, rest));
+            return scoped;
         }
-        return await this.sxbetPrivateDeleteOrdersV3All (rest);
+        const all: Dict = await this.sxbetPrivateDeleteOrdersV3All (rest);
+        return all;
     }
 
     /**

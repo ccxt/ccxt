@@ -223,18 +223,22 @@ export default class myriad extends Exchange {
         const queries: string[] = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
         const queriesLength = queries.length;
-        let rawMarkets: Dict[] = [];
+        const rawMarkets: Dict[] = [];
         if (queriesLength > 0) {
             const matches: Dict[] = await this.fetchRawMarketsBySearch (queries, rest);
-            rawMarkets = this.arrayConcat (rawMarkets, matches);
+            for (let i = 0; i < matches.length; i++) {
+                rawMarkets.push (matches[i]);
+            }
         } else {
             const listed: Dict[] = await this.fetchRawMarketsList (rest);
-            rawMarkets = this.arrayConcat (rawMarkets, listed);
+            for (let i = 0; i < listed.length; i++) {
+                rawMarkets.push (listed[i]);
+            }
         }
         const flatMarkets: Market[] = [];
         const eventsDict: Dict = {};
         for (let i = 0; i < rawMarkets.length; i++) {
-            const raw = rawMarkets[i];
+            const raw = this.safeDict (rawMarkets, i, {});
             const m = this.parseMyriadMarket (raw);
             flatMarkets.push (m);
             const ev = this.parseMarketToEvent (raw, m);
@@ -1446,10 +1450,12 @@ export default class myriad extends Exchange {
         const request: Dict = {
             'address': trader,
         };
-        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
+        let outcomeObj: Market = undefined;
         let outcomeSymbol: Str = undefined;
         let rowOutcomeId: Str = undefined;
         if (outcome !== undefined) {
+            await this.loadOutcome (outcome);
+            outcomeObj = this.outcome (outcome);
             outcomeSymbol = this.safeString (outcomeObj, 'outcome', outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['market_id'] = this.safeString (info, 'marketId');

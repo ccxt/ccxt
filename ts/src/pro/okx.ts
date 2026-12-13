@@ -126,6 +126,10 @@ export default class okx extends okxRest {
     }
 
     async subscribeMultiple (access: string, channel: string, symbols: Strings = undefined, params: Dict = {}) {
+        if ((symbols === undefined) && (access === 'private') && (channel === 'positions')) {
+            // Account-wide positions use one channel hash, not one subscription per market.
+            return await this.subscribe (access, channel, channel, undefined, params);
+        }
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1969,27 +1973,9 @@ export default class okx extends okxRest {
         const request: Dict = {
             'instType': 'ANY',
         };
-        const channel = 'positions';
-        if (symbolsNormalized === undefined) {
-            const arg: Dict = {
-                'channel': 'positions',
-                'instType': 'ANY',
-            };
-            const args = [ this.extend (arg, params) ];
-            const nonSymbolRequest: Dict = {
-                'op': 'subscribe',
-                'args': args,
-            };
-            const url = this.getUrl (channel, 'private');
-            const newPositions: Position[] = await this.watch (url, channel, nonSymbolRequest, channel);
-            if (this.newUpdates) {
-                return newPositions;
-            }
-        } else {
-            const newPositions: Position[] = await this.subscribeMultiple ('private', channel, symbolsNormalized, this.extend (request, params));
-            if (this.newUpdates) {
-                return newPositions;
-            }
+        const newPositions: Position[] = await this.subscribeMultiple ('private', 'positions', symbolsNormalized, this.extend (request, params));
+        if (this.newUpdates) {
+            return newPositions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }

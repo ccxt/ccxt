@@ -1223,9 +1223,11 @@ export default class opinion extends Exchange {
      */
     override async fetchOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         await this.loadApiKey ();
-        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const request: Dict = {};
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
+            await this.loadOutcome (outcome);
+            outcomeObj = this.outcome (outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger (info, 'marketId');
         }
@@ -1247,7 +1249,11 @@ export default class opinion extends Exchange {
      */
     async fetchOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadApiKey ();
-        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
+        let outcomeObj: Market = undefined;
+        if (outcome !== undefined) {
+            await this.loadOutcome (outcome);
+            outcomeObj = this.outcome (outcome);
+        }
         const response = await this.opinionPrivateGetOrderOrderId (this.extend ({ 'orderId': id }, params));
         const result = this.safeDict (response, 'result', {});
         const orderData = this.safeDict (result, 'orderData', {});
@@ -1304,9 +1310,11 @@ export default class opinion extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a walletAddress');
         }
         await this.loadApiKey ();
-        const outcomeObj: Market = (outcome !== undefined) ? await this.loadOutcome (outcome) : undefined;
         const request: Dict = { 'walletAddress': this.walletAddress };
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
+            await this.loadOutcome (outcome);
+            outcomeObj = this.outcome (outcome);
             const info = this.safeDict (outcomeObj, 'info', {});
             request['marketId'] = this.safeInteger (info, 'marketId');
         }
@@ -1651,11 +1659,13 @@ export default class opinion extends Exchange {
 
     async loadApiKeyCredentials (): Promise<Dict> {
         try {
-            return await this.fetchApiKey ();
+            const fetched: Dict = await this.fetchApiKey ();
+            return fetched;
         } catch (e) {
             // no key exists for this wallet yet (11010) - self-issue one; any other
             // failure (unregistered wallet, disabled issuance) surfaces from the create call
-            return await this.createApiKey ();
+            const issued: Dict = await this.createApiKey ();
+            return issued;
         }
     }
 

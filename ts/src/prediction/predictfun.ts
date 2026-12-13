@@ -352,7 +352,9 @@ export default class predictfun extends Exchange {
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
             const matches: Dict[] = await this.fetchRawTopicsByQueries (queries, paramsValue);
-            rawTopics = this.arrayConcat (rawTopics, matches);
+            for (let i = 0; i < matches.length; i++) {
+                rawTopics.push (matches[i]);
+            }
         } else {
             const request: Dict = {};
             const tags = this.safeList (paramsValue, 'tags', []);
@@ -2143,11 +2145,10 @@ export default class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        const rows = this.safeList (response, 'data', []);
+        const parsed: PredictionPosition[] = this.parsePredictionPositions (this.safeList (response, 'data', []));
         if (outcomesLength === 0) {
-            return this.parsePredictionPositions (rows);
+            return parsed;
         }
-        const parsed: PredictionPosition[] = this.parsePredictionPositions (rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         const wanted: Dict = {};
         for (let i = 0; i < outcomesLength; i++) {
