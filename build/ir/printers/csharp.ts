@@ -1591,12 +1591,12 @@ export class CSharpPrinter implements IRPrinter {
         const caches = new Map<string, string>();
         const locals = new Map<string, IRExpr>();
         const calls = body.flatMap(s => s.kind === 'exprStmt' && s.expr.kind === 'methodCall' ? [s.expr] : []);
-        const payloads = calls.filter(c => c.method === 'resolve').map(c => c.args[0]);
+        const payloads = calls.filter(c => c.method === 'resolve' && c.args.length >= 2).map(c => c.args[0]);
         if (!payloads.length) return;
         for (const stmt of body) {
             if (stmt.kind !== 'varDecl' || !stmt.init) continue;
             locals.set(stmt.name, stmt.init);
-            if (stmt.init.kind !== 'propGet' && stmt.init.kind !== 'methodCall') continue;
+            if (stmt.init.kind !== 'propGet' && !(stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue')) continue;
             const cache = /^ccxt\.pro\.ArrayCache<(ccxt\.\w+)>$/.exec(this.inferExprCsType(stmt.init));
             if (cache) caches.set(stmt.name, cache[1]);
         }
@@ -4533,7 +4533,13 @@ export class CSharpPrinter implements IRPrinter {
             const args = expr.args.map((a, idx) => {
                 if (idx === 0 && (m === 'resolve' || m === 'reject')) {
                     const batch = this.cacheBatches.get(a);
-                    if (batch) return this.coerceExpr(a, batch);
+                    if (batch) {
+                        // Resolving a whole live cache is different from resolving
+                        // a fresh batch. Snapshot it on its owning receive loop.
+                        if (this.inferExprCsType(a) === `ccxt.pro.ArrayCache<${isStructListCsType(batch)}>`)
+                            return `new ${batch}(${this.printExpr(a)})`;
+                        return this.coerceExpr(a, batch);
+                    }
                     const payload = this.wsPayloads.get(a);
                     if (payload) return payload;
                     const at = this.inferExprCsType(a);
