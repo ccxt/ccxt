@@ -11,7 +11,7 @@ import {
 } from '../../types.js';
 import { indentOf, splitCommentLines } from '../../printer.js';
 import { BASE_CALL_SPECS, EXCHANGE_FIELDS } from './contracts.js';
-import { freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
+import { exchangeField, freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
 import { isNullLit, printBoolExpr, printExpr, printThrowExpr } from './expr.js';
 import {
     coerce,
@@ -59,7 +59,21 @@ export function printStmts(ctx: RustMethodContext, lines: string[], stmts: IRStm
         ctx.vars = new Map(outer);
         ctx.cacheRows = new Map(outerRows);
     }
-    for (const stmt of stmts) {
+    for (let i = 0; i < stmts.length; i++) {
+        const stmt = stmts[i];
+        const next = stmts[i + 1];
+        // `const col = result[key]; col.push(x)` must update the original
+        // dictionary's Arc, not a detached copy. Fold only single-use aliases.
+        if (ctx.base && stmt.kind === 'varDecl' && stmt.isConst && stmt.init?.kind === 'dictGet'
+            && stmt.init.target.kind === 'varRef' && ctx.vars.get(stmt.init.target.name) === 'Dict'
+            && (stmt.init.key.kind === 'varRef' || stmt.init.key.kind === 'strLit')
+            && next?.kind === 'exprStmt' && next.expr.kind === 'arrPush'
+            && next.expr.target.kind === 'varRef' && next.expr.target.name === stmt.name
+            && everyNode([next.expr.item, ...stmts.slice(i + 2)], n => n.kind !== 'varRef' || n.name !== stmt.name)) {
+            emitArrPush(ctx, lines, stmt.init, next.expr.item, level);
+            i++;
+            continue;
+        }
         printStmt(ctx, lines, stmt, level);
     }
     ctx.vars = outer;
@@ -244,12 +258,19 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
     const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
+    // Cursor tokens can be opaque strings even when the TS seed is annotated
+    // Int. A dynamic safeValue write is not evidence for an integer coercion.
+    if (ctx.base && declTy === 'OptI64' && stmt.isMutated && stmt.init && isNullLit(stmt.init)
+        && !everyNode(ctx.method.body, n => !(n.kind === 'assign' && n.target.kind === 'varRef' && n.target.name === stmt.name
+            && n.value.kind === 'methodCall' && n.value.method === 'safeValue'))) return 'Value';
     if (stmt.varType.kind === 'promise' && stmt.init?.kind === 'methodCall' && stmt.init.method === 'safeValue') {
         return makeOptionalTy(declTy);
     }
     if (stmt.init?.kind === 'awaitExpr' && stmt.init.expr.kind === 'methodCall' && stmt.init.expr.method === 'fetchRestOrderBookSafe') {
         return 'Dict';
     }
+    // A REST snapshot is a plain dictionary, never a shared WS book marker.
+    if (ctx.base && stmt.init?.kind === 'awaitExpr' && stmt.init.expr.kind === 'methodCall' && stmt.init.expr.method === 'fetchOrderBook') return 'Dict';
     if (declTy === 'OptBook' && initExpr?.ty === 'Dict') return 'Dict';
     if (stmt.init?.kind === 'methodCall') {
         // parseToNumeric intentionally returns integer or float according to
@@ -493,8 +514,20 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             lines.push(`${pad}return;`);
             return;
         }
+        if (ctx.base && stmt.value) {
+            if (ctx.method.name === 'handleTriggerPricesAndParams' && stmt.value.kind === 'arrayLit') {
+                const items = stmt.value.elements.map((el, i) => coerce(printExpr(ctx, el.expr), i === 3 ? 'Dict' : 'OptString'));
+                lines.push(`${pad}return (${items.join(', ')});`);
+                return;
+            }
+            if (ctx.method.name === 'parsePredictionPositions') {
+                const rows = coerce(printExpr(ctx, stmt.value), 'List');
+                lines.push(`${pad}return (${rows}).iter().filter_map(|v| if let Value::Dict(d) = v { Some(d.clone()) } else { None }).collect();`);
+                return;
+            }
+        }
         const val = stmt.value ? coerce(printExpr(ctx, stmt.value), ctx.retTy) : defaultInitForTy(ctx.retTy);
-        lines.push(`${pad}return ${val};`);
+        lines.push(`${pad}return ${ctx.base?.fallible ? `Ok(${val})` : val};`);
         return;
     }
     case 'throwStmt': {
@@ -503,7 +536,8 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
             lines.push(`${pad}break '${ctx.tryLabel!} Err((${errStr}).to_string());`);
             return;
         }
-        lines.push(`${pad}panic!("{}", ${errStr});`);
+        if (ctx.base?.fallible) lines.push(`${pad}return Err((${errStr}).to_string());`);
+        else lines.push(`${pad}panic!("{}", ${errStr});`);
         return;
     }
     case 'ifStmt': {
@@ -650,20 +684,38 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         const prevLabel = ctx.tryLabel;
         const prevCatch = ctx.catchVar;
         if (ctx.isAsync) {
+            // A break cannot jump across an async block. Carry it back to the
+            // surrounding loop; breaks in loops *inside* the try stay local.
+            const exits: IRStmt[] = [];
+            const collect = (s: IRStmt): void => {
+                if (s.kind === 'breakStmt') exits.push(s);
+                if (s.kind === 'blockStmt') s.body.forEach(collect);
+                if (s.kind === 'ifStmt') { s.thenBody.forEach(collect); s.elseBody?.forEach(collect); }
+            };
+            if (ctx.breakFlags) stmt.tryBody.forEach(collect);
+            const flag = `${resTmp}_break`;
+            if (exits.length) {
+                lines.push(`${pad}let mut ${flag} = false;`);
+                for (const exit of exits) ctx.breakFlags!.set(exit, flag);
+            }
+            const typedTry = ctx.base && !everyNode(stmt.tryBody, node => node.kind !== 'breakStmt');
             ctx.inTryAsync = true;
-            lines.push(`${pad}let ${resTmp} = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {`);
+            lines.push(typedTry ? `${pad}let ${resTmp} = crate::runtime::call_typed(async {`
+                : `${pad}let ${resTmp} = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {`);
             printStmts(ctx, lines, stmt.tryBody, level + 1);
             lines.push(`${pad}    #[allow(unreachable_code)]`);
             lines.push(`${pad}    None::<${retSyntax}>`);
-            lines.push(`${pad}})).await;`);
+            lines.push(typedTry ? `${pad}}).await;` : `${pad}})).await;`);
             ctx.inTryAsync = prevAsync;
+            if (exits.length) lines.push(`${pad}if ${flag} { break; }`);
             lines.push(`${pad}if let Ok(Some(__ret)) = ${resTmp} {`);
-            lines.push(`${pad}    return __ret;`);
+            lines.push(`${pad}    return ${prevAsync ? 'Some(__ret)' : '__ret'};`);
             if (stmt.catchBody && stmt.catchBody.length > 0) {
                 const errName = stmt.catchVar ?? '__err';
                 const rn = rustIdent(errName);
                 lines.push(`${pad}} else if let Err(__payload) = ${resTmp} {`);
-                lines.push(`${pad}    let ${rn} = crate::error::CaughtError::from_panic(__payload);`);
+                const payload = typedTry ? 'Box::new(__payload.to_string())' : '__payload';
+                lines.push(`${pad}    let ${rn} = crate::error::CaughtError::from_panic(${payload});`);
                 ctx.catchVar = errName;
                 printStmts(ctx, lines, stmt.catchBody, level + 1);
                 ctx.catchVar = prevCatch;
@@ -699,9 +751,11 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
         }
         return;
     }
-    case 'breakStmt':
-        lines.push(`${pad}break;`);
+    case 'breakStmt': {
+        const flag = ctx.breakFlags?.get(stmt);
+        lines.push(flag ? `${pad}${flag} = true; return None;` : `${pad}break;`);
         return;
+    }
     case 'continueStmt':
         lines.push(`${pad}continue;`);
         return;
@@ -801,7 +855,7 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
     }
     // 2. Direct `this.<field> = value`
     if (target.kind === 'propGet' && target.target.kind === 'thisRef') {
-        const field = EXCHANGE_FIELDS[target.prop];
+        const field = exchangeField(ctx, target.prop, true);
         const val = printExpr(ctx, value);
         if (field) {
             switch (field.kind) {
@@ -864,7 +918,7 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
         const { root, keys } = chain;
         // 4a. `this.<field>[k]... = val`
         if (root.kind === 'propGet' && root.target.kind === 'thisRef') {
-            const field = EXCHANGE_FIELDS[root.prop];
+            const field = exchangeField(ctx, root.prop, true);
             if (field) {
                 const val = printExpr(ctx, value);
                 if (field.kind === 'book_map' && keys.length === 1) {
@@ -953,6 +1007,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
             const val = printExpr(ctx, value);
             // Typed records keep their wire representation in `raw`. Rebuild
             // projected fields as well, so future native reads see the write.
+            if (ctx.base && (rty === 'OptMarket' || rty === 'OptCurrency') && keys.length === 1) {
+                const key = coerce(printExpr(ctx, keys[0]), 'String');
+                const record = rty === 'OptMarket' ? 'Market' : 'Currency';
+                lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value')}; if let Some(__row) = &mut ${rn} { if let Value::Dict(__d) = &mut __row.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } *__row = crate::types::${record}::from_value(std::mem::take(&mut __row.raw)); } }`);
+                return;
+            }
             if ((rty === 'Currency' || rty === 'Market') && keys.length === 1) {
                 const key = coerce(printExpr(ctx, keys[0]), 'String');
                 lines.push(`${pad}{ let __key = ${key}; let __item = ${coerce(val, 'Value')}; if let Value::Dict(__d) = &mut ${rn}.raw { std::sync::Arc::make_mut(__d).insert(__key, __item); } ${rn} = crate::types::${rty}::from_value(${rn}.raw); }`);
@@ -984,6 +1044,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 lines.push(`${pad}{ let __i = ${i}; let __item = ${coerce(val, 'Value')}; let __v = std::sync::Arc::make_mut(&mut ${rn}); if __i >= 0 && (__i as usize) < __v.len() { __v[__i as usize] = __item; } }`);
                 return;
             }
+            // Nested numeric list updates, e.g. ohlcvs[candle][i_high].
+            if (ctx.base && rty === 'List' && keys.length === 2) {
+                const [row, col] = keys.map(k => coerce(printExpr(ctx, k), 'i64'));
+                lines.push(`${pad}{ let __i = ${row}; let __j = ${col}; let __item = ${coerce(val, 'Value')}; if let Some(Value::Arr(__row)) = std::sync::Arc::make_mut(&mut ${rn}).get_mut(__i as usize) { if let Some(__cell) = std::sync::Arc::make_mut(__row).get_mut(__j as usize) { *__cell = __item; } } }`);
+                return;
+            }
             // Multi-level Dict / OptDict / Value path
             if (rty === 'Dict') {
                 const tmp = freshTmp(ctx, '__dv');
@@ -1003,10 +1069,12 @@ function emitAssign(ctx: RustMethodContext, lines: string[], target: IRExpr, val
                 emitValueMutatePath(ctx, lines, `&mut ${rn}`, keys, coerce(val, 'Value'), level);
                 return;
             }
+            if (ctx.base) throw new Error(`Unsupported base assignment to ${root.name} (${rty}) in ${ctx.method.name}`);
             lines.push(`${pad}let _ = ${val.code};`);
             return;
         }
     }
+    if (ctx.base) throw new Error(`Unsupported base assignment to ${target.kind} in ${ctx.method.name}`);
     lines.push(`${pad}let _ = ${printExpr(ctx, value).code};`);
 }
 
@@ -1166,7 +1234,11 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
         }
     }
     if (target.kind === 'propGet' && target.target.kind === 'thisRef') {
-        const field = EXCHANGE_FIELDS[target.prop];
+        const field = exchangeField(ctx, target.prop, true);
+        if (ctx.base && field?.kind === 'value') {
+            lines.push(`${pad}if let Value::Dict(__d) = &mut self.${field.rustField} { std::sync::Arc::make_mut(__d).shift_remove(${toStrArg(kExpr)}); }`);
+            return;
+        }
         if (field?.kind === 'dict') {
             lines.push(`${pad}std::sync::Arc::make_mut(&mut self.${field.rustField}).shift_remove(${toStrArg(kExpr)});`);
             return;
@@ -1198,5 +1270,6 @@ function emitDictDelete(ctx: RustMethodContext, lines: string[], target: IRExpr,
         lines.push(`${pad}{ let mut __c = crate::pro::ws_client::ClientHandle::from_value(&(${coerce(recv, 'Value')})); __c.${rmFn}(${toOptStrArg(kExpr)}); }`);
         return;
     }
+    if (ctx.base) throw new Error(`Unsupported base delete from ${target.kind} in ${ctx.method.name}`);
     lines.push(`${pad}let _ = ${kExpr.code};`);
 }

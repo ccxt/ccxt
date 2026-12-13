@@ -22,7 +22,7 @@ import {
     type BaseArgKind,
     type BaseCallSpec,
 } from './contracts.js';
-import { freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
+import { exchangeField, freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
 import {
     coerce,
     escapeRustString,
@@ -343,7 +343,7 @@ function printDictHasKeyBool(ctx: RustMethodContext, target: IRExpr, key: IRExpr
     const k = printExpr(ctx, key);
     // `k in this.orderbooks` / `this.trades` / `this.ohlcvs` / `this.markets` / `this.tickers` ...
     if (target.kind === 'propGet' && target.target.kind === 'thisRef') {
-        const field = EXCHANGE_FIELDS[target.prop];
+        const field = exchangeField(ctx, target.prop);
         if (field) {
             if (field.kind === 'book_map' || field.kind === 'cache_map' || field.kind === 'cache_shelf') {
                 return `self.${field.rustField}.has(${toCacheKeyRef(k)})`;
@@ -483,7 +483,7 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         if (expr.name === 'undefined' || expr.name === 'null') return typed('Value::Null', 'Value');
         if (expr.name === 'Infinity') return typed('f64::INFINITY', 'f64');
         if (expr.name === 'NaN') return typed('f64::NAN', 'f64');
-        const rn = rustIdent(expr.name);
+        const rn = ctx.base && expr.name === 'str' && ctx.params.has('str') ? 'str_val' : rustIdent(expr.name);
         const ty = lookupVarTy(ctx, expr.name);
         if (ty === 'SideRef' || ty === 'RestInstance') {
             return typed(rn, ty);
@@ -932,7 +932,7 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
         if (expr.isMethodRef || ctx.ownMethods.has(expr.prop)) {
             return typed(escapeRustString(rustMethodIdent(expr.prop)), 'StrRef');
         }
-        const field = EXCHANGE_FIELDS[expr.prop];
+        const field = exchangeField(ctx, expr.prop);
         if (field) {
             switch (field.kind) {
             case 'value': return typed(`self.${field.rustField}.clone()`, 'Value');
@@ -951,6 +951,11 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
     }
 
     const target = printExpr(ctx, expr.target);
+    if (ctx.base && target.ty === 'RestInstance') {
+        const field = EXCHANGE_FIELDS[expr.prop];
+        const ty = field?.kind === 'opt_dict' ? 'OptDict' : field?.kind === 'dict' ? 'Dict' : field?.kind === 'list' ? 'List' : 'Value';
+        return typed(`${target.code}.${field?.rustField ?? rustIdent(expr.prop)}.clone()`, ty);
+    }
     if ((target.ty === 'Book' || target.ty === 'OptBook') && expr.prop === 'cache') {
         // The property is a handle to the live buffer. Take a snapshot before
         // TS clears the book's cache and replays the buffered messages.
@@ -988,9 +993,12 @@ function printPropGet(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'pro
 }
 
 function printDictGet(ctx: RustMethodContext, targetExpr: IRExpr, keyExpr: IRExpr): TypedExpr {
+    if (ctx.base && targetExpr.kind === 'thisRef') {
+        return typed(`self.prop(&(${coerce(printExpr(ctx, keyExpr), 'Value')}))`, 'Value');
+    }
     // `this.orderbooks[symbol]`, `this.trades[symbol]`, `this.ohlcvs[symbol]`, `this.markets[symbol]`
     if (targetExpr.kind === 'propGet' && targetExpr.target.kind === 'thisRef') {
-        const field = EXCHANGE_FIELDS[targetExpr.prop];
+        const field = exchangeField(ctx, targetExpr.prop);
         if (field) {
             const k = printExpr(ctx, keyExpr);
             if (field.kind === 'book_map') {
@@ -1140,6 +1148,9 @@ function printArithExpr(ctx: RustMethodContext, op: string, leftExpr: IRExpr, ri
     if (op === 'neg') {
         if (l.ty === 'i64') return typed(`-(${l.code})`, 'i64');
         if (l.ty === 'f64') return typed(`-(${l.code})`, 'f64');
+        // Negative slice offsets must stay integers; array_slice ignores floats.
+        if (ctx.base && l.ty === 'OptI64') return typed(`(${l.code}).map(|n| -n)`, 'OptI64');
+        if (ctx.base && l.ty === 'Value') return typed(`match ${l.code} { Value::Int(n) => Value::Int(-n), Value::Float(n) => Value::Float(-n), _ => Value::Null }`, 'Value');
         return typed(`-(${coerce(l, 'f64')})`, 'f64');
     }
     if (op === 'pos') {
@@ -1735,7 +1746,7 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
             const target = rawIrArgs[0];
             const k = printExpr(ctx, rawIrArgs[1]);
             if (target.kind === 'propGet' && target.target.kind === 'thisRef') {
-                const field = EXCHANGE_FIELDS[target.prop];
+                const field = exchangeField(ctx, target.prop);
                 if (field?.kind === 'book_map') return typed(`self.${field.rustField}.lookup(${toCacheKeyRef(k)})`, 'OptBook');
                 if (field?.kind === 'cache_map') return typed(`self.${field.rustField}.lookup(${toCacheKeyRef(k)})`, 'OptCache');
             }
@@ -1961,7 +1972,8 @@ function needsMutableReceiver(ctx: RustMethodContext, node: unknown): boolean {
 }
 
 function ownCall(ctx: RustMethodContext, method: IRMethod, args: string[]): string {
-    const call = `self.${rustMethodIdent(method.name)}(${args.join(', ')})`;
+    const name = rustMethodIdent(method.name);
+    const call = ctx.base ? ctx.base.qualify(name, args) : `self.${name}(${args.join(', ')})`;
     if (!method.isAsync) return call;
     return ctx.recursiveCalls.has(method.name) ? `Box::pin(${call}).await` : `${call}.await`;
 }
@@ -1992,6 +2004,15 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
 
     const args = expr.args.map((a) => printExpr(ctx, a));
 
+    if (ctx.base) {
+        if (m === 'handleBookDelta') return typed(`self.handle_book_delta(&mut ${coerce(args[0], 'OptBook')}, ${coerce(args[1], 'Value')})`, 'Void');
+        if (m === 'handleDelta' && expr.args[0].kind === 'varRef' && args[0].ty === 'Side') {
+            return typed(`self.handle_delta(&mut ${rustIdent(expr.args[0].name)}, ${coerce(args[1], 'Value')})`, 'Void');
+        }
+        if (snake === 'proxy' || snake.endsWith('_proxy_callback') || snake === 'proxy_url_callback') {
+            return typed(`self.${snake}_fn(${args.map(a => coerce(a, 'Value')).join(', ')})`, 'Value');
+        }
+    }
     if (m === 'isDictionary') {
         return typed(`(${coerce(args[0], 'Value')}).as_map().is_some()`, 'bool');
     }
@@ -2117,7 +2138,7 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
 
     // 5. Known ExchangeBase / ExchangeRuntime / ExchangeStubs method
     const spec: BaseCallSpec | undefined = m === 'hash' && expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary'
-        ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : BASE_CALL_SPECS[m];
+        ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : ctx.base?.calls.get(m) ?? BASE_CALL_SPECS[m];
     if (spec) {
         const rustFn = spec.rustName ?? snake;
         const bindings: string[] = [];
@@ -2143,7 +2164,7 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
             callParts.push(`&[${rRefs.join(', ')}]`);
         }
         const isAsync = Boolean(spec.isAsync) || awaited;
-        let call = `self.${rustFn}(${callParts.join(', ')})`;
+        let call = ctx.base ? ctx.base.qualify(rustFn, callParts) : `self.${rustFn}(${callParts.join(', ')})`;
         // delay only queues a timer and never suspends.
         if (m === 'delay' && !ctx.isAsync) call = `futures::FutureExt::now_or_never(${call}).expect("queue timer")`;
         else if (isAsync) call += '.await';
@@ -2185,7 +2206,7 @@ function printSuperCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 's
         const parts = sig.paramTys.map((ty, i) => args[i] ? coerce(args[i], ty) : defaultForParamTy(ty));
         return typed(`self.parent.${snake}(${parts.join(', ')})${cs.isAsync ? '.await' : ''}`, sig.retTy);
     }
-    if (m === 'describe' && ctx.isPrediction) return typed('PredictionBase::describe(self)', 'Dict');
+    if (m === 'describe' && ctx.isPrediction && !ctx.base) return typed('PredictionBase::describe(self)', 'Dict');
     const spec = SUPER_CALL_SPECS[m];
     if (!spec) throw new Error(`Missing base super shim for ${m}`);
     const bindings: string[] = [];
@@ -2265,13 +2286,16 @@ function printFuncCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'fu
 
 function printDynamicCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'dynamicCall' }>, awaited: boolean): TypedExpr {
     const args = expr.args.map((a) => printExpr(ctx, a));
-    const callee = printExpr(ctx, expr.callee);
+    // `this[method](...)` dispatches by method name, unlike a property read.
+    const callee = printExpr(ctx, ctx.base && expr.callee.kind === 'dictGet' && expr.callee.target.kind === 'thisRef'
+        ? expr.callee.key : expr.callee);
     if ((ctx.isWs || ctx.isPrediction) && !awaited) {
         const bindings = args.map((a, i) => `let __da${i} = ${coerce(a, 'Value')};`).join(' ');
         const refs = args.map((_, i) => `&__da${i}`).join(', ');
         return typed(`{ let __m = ${coerce(callee, 'Value')}; ${bindings} self.dispatch_ws_handler(&__m, &[${refs}]); }`, 'Void');
     }
     const vals = args.map((a) => coerce(a, 'Value')).join(', ');
+    if (ctx.base) return typed(`self.call_dynamic_checked(${coerce(callee, 'Value')}, vec![${vals}]).await`, 'Value');
     return typed(`{ let __m = ${coerce(callee, 'String')}; self.call_dynamic_checked(__m.as_str(), &[${vals}]).await }`, 'Value');
 }
 

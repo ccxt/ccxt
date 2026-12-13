@@ -1,10 +1,28 @@
 // Method-scoped typing & control-flow context for the Rust Typed IR printer.
 
-import type { IRMethod } from '../../types.js';
-import type { NonUnifiedMethodSig } from './contracts.js';
+import type { IRMethod, IRStmt } from '../../types.js';
 import type { RustTy } from './types.js';
+import { EXCHANGE_FIELDS, type BaseCallSpec, type NonUnifiedMethodSig } from './contracts.js';
+
+// Only trait defaults have a second receiver (pred), supertrait name
+// collisions and methods whose TS arguments are packed into a slice.
+export interface RustBaseContext {
+    calls: ReadonlyMap<string, BaseCallSpec>;
+    qualify: (name: string, args: string[]) => string;
+    fallible: boolean;
+}
+
+export function exchangeField(ctx: RustMethodContext, name: string, write = false) {
+    if (ctx.base && name === 'features') return { rustField: name, kind: 'value' as const };
+    const field = EXCHANGE_FIELDS[name];
+    if (ctx.base && ctx.isPrediction && field?.rustField.startsWith('exchange.')) {
+        return { ...field, rustField: `${write ? 'pred_mut' : 'pred'}().${name}` };
+    }
+    return field;
+}
 
 export interface RustMethodContext {
+    readonly base?: RustBaseContext;
     readonly method: IRMethod;
     readonly isWs: boolean;
     readonly isPrediction: boolean;
@@ -35,6 +53,8 @@ export interface RustMethodContext {
     inTrySync: boolean;
     /** Label name for the active sync `try` block. */
     tryLabel?: string;
+    /** Loop exits crossing an async try boundary, with their result flag. */
+    readonly breakFlags?: Map<IRStmt, string>;
     /** True while emitting inside an async `catch_unwind(async { ... })` block. */
     inTryAsync: boolean;
     /** Catch variable name when inside a catch block. */
