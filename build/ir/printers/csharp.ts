@@ -1791,24 +1791,40 @@ export class CSharpPrinter implements IRPrinter {
 
     }
 
-    private preservesListRows(call: Extract<IRExpr, { kind: 'methodCall' }>): boolean {
+    private preservesListRows(call: Extract<IRExpr, { kind: 'methodCall' }>, rows?: string): boolean {
         if (call.receiver.kind !== 'thisRef' || !call.args.length) return false;
+        if (rows && isStructListCsType(rows)) {
+            // Ask the same overload resolver used when printing the call. In
+            // particular, some filters accept only value-type row arguments.
+            return this.collectionCallContract(call, rows)?.result === rows;
+        }
         return call.method === 'sortBy' || (call.method.startsWith('filterBy') && this.selectBaseContract(call.method)?.params[0]?.type === 'IList<T>');
     }
 
     // Trace a typed result through the row-preserving overloads and single-use
-    // locals. An alias, reassignment, or another consumer may require a raw list.
-    private returnedListSource(value: IRExpr): IRExpr | undefined {
+    // locals. Rebinding the accumulator is safe only when every assignment
+    // keeps the same element type, including the other half of a concatenation.
+    private returnedListSource(value: IRExpr, rows?: string): IRExpr | undefined {
         const seen = new Set<IRExpr>();
+        const struct = rows && isStructListCsType(rows);
         while (!seen.has(value)) {
             seen.add(value);
             if (value.kind === 'paren' || (value.kind === 'cast' && value.targetType.kind === 'array')) {
                 value = value.expr;
-            } else if (value.kind === 'methodCall' && this.preservesListRows(value)) {
+            } else if (value.kind === 'methodCall' && (this.preservesListRows(value, rows)
+                || (struct && !BASE_FROM_HELPERS[rows!] && value.receiver.kind === 'thisRef' && value.method === 'toArray' && value.args.length === 1))) {
                 value = value.args[0];
             } else if (value.kind === 'varRef') {
                 const flow = this.localFlow(value.name);
-                if (!flow?.init || flow.writes.length || flow.slots.length || !flow.reads.every(({ ref, parent }) => ref === value
+                if (!flow?.init || flow.slots.length) return;
+                const name = value.name;
+                if (flow.writes.length && !(struct && flow.init.kind === 'arrayLit' && flow.writes.every(w =>
+                    w.kind === 'methodCall' && w.receiver.kind === 'thisRef' && w.args[0]?.kind === 'varRef' && w.args[0].name === name
+                    && (this.preservesListRows(w, rows) || (w.method === 'arrayConcat' && w.args.length === 2
+                        && this.inferExprCsType(w.args[1]) === rows))))) return;
+                if (!flow.reads.every(({ ref, parent }) => ref === value
+                    || (struct && parent.kind === 'returnStmt' && parent.value === ref)
+                    || (parent.kind === 'methodCall' && parent.args[0] === ref && flow.writes.includes(parent))
                     || (parent.kind === 'arrLen' && parent.target === ref)
                     || (flow.init?.kind === 'arrayLit' && parent.kind === 'arrPush' && parent.target === ref))) return;
                 if (flow.init.kind === 'arrayLit') return value;
@@ -1831,7 +1847,7 @@ export class CSharpPrinter implements IRPrinter {
             const returns = stmts.filter(s => s.kind === 'returnStmt');
             if (specialize && returns.length !== 1) return;
             for (const stmt of returns) {
-                const source = stmt.value && this.returnedListSource(stmt.value);
+                const source = stmt.value && this.returnedListSource(stmt.value, rows);
                 if (source?.kind === 'methodCall' && source.receiver.kind === 'thisRef' && !specialize && rows === DICT_ROWS) {
                     requested.add(source.method);
                     continue;
@@ -1841,6 +1857,7 @@ export class CSharpPrinter implements IRPrinter {
                 if (flow.init?.kind !== 'arrayLit' || flow.init.elements.length) continue;
                 const items = flow.reads.flatMap(({ parent }) => parent.kind === 'arrPush' ? [parent.item] : []);
                 const rowLocals = new Set<IRExpr>();
+                const inputs = new Set<IRExpr>();
                 const producers = new Set<MethodSignature>();
                 const fits = (item: IRExpr): boolean => {
                     if (rows === 'List<Int64>') {
@@ -1861,6 +1878,24 @@ export class CSharpPrinter implements IRPrinter {
                             return true;
                         }
                     }
+                    const element = isStructListCsType(rows);
+                    if (element && value.kind === 'arrGet') {
+                        // The planner runs before locals are in scope. Follow
+                        // an indexed copy to its parser, or back to the inner
+                        // accumulator of a hand-written filter/reverse loop.
+                        const input = this.returnedListSource(value.target, rows);
+                        if (!input) return false;
+                        if (this.inferExprCsType(input) === rows) return true;
+                        if (input.kind !== 'varRef' || item.kind !== 'varRef') return false;
+                        const inner = this.localFlow(input.name)!;
+                        if (inner.init?.kind !== 'arrayLit' || inner.init.elements.length || inputs.has(inner.init) || inner.init === flow.init) return false;
+                        if (!this.localFlow(item.name)!.reads.every(({ ref, parent }) => ref === item
+                            || (parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.method === 'safeString'
+                                && parent.args[0] === ref && parent.args[1]?.kind === 'strLit' && this.structField(element, parent.args[1].value)))) return false;
+                        inputs.add(inner.init);
+                        const pushes = inner.reads.flatMap(({ parent }) => parent.kind === 'arrPush' ? [parent.item] : []);
+                        return pushes.length > 0 && pushes.every(fits);
+                    }
                     const actual = this.inferExprCsType(value);
                     if (rows !== DICT_ROWS) return isDictCsType(actual) || actual === isStructListCsType(rows);
                     if (value !== item) rowLocals.add(value);
@@ -1874,9 +1909,10 @@ export class CSharpPrinter implements IRPrinter {
                     producers.add(sig);
                     return true;
                 };
-                if (!items.length || !items.every(fits)) continue;
+                if ((!items.length && !flow.writes.length) || !items.every(fits)) continue;
                 for (const sig of producers) sig.returnCs = 'Dictionary<string, object>';
                 for (const init of rowLocals) this.returnLocalTypes.set(init, 'Dictionary<string, object>');
+                for (const init of inputs) this.returnLocalTypes.set(init, rows);
                 this.returnLocalTypes.set(flow.init, rows);
                 if (specialize) this.classMethodSignatures.get(m.name)!.returnCs = rows;
             }
@@ -3993,11 +4029,11 @@ export class CSharpPrinter implements IRPrinter {
 
     // Bind the first argument and result together, before the name-only base
     // contracts erase overloads or expose a declaration's unbound T at a call.
-    private collectionCallContract(expr: Extract<IRExpr, { kind: 'methodCall' }>):
+    private collectionCallContract(expr: Extract<IRExpr, { kind: 'methodCall' }>, inputType?: string):
         { input: 'direct' | 'list' | 'array'; result: string } | undefined {
         const m = expr.method;
         if ((!m.startsWith('filterBy') && m !== 'sortBy' && m !== 'indexBy') || !expr.args.length) return undefined;
-        const src = this.inferExprCsType(expr.args[0]);
+        const src = inputType ?? this.inferExprCsType(expr.args[0]);
         // ArrayCache and its subclasses inherit List<object>; ArrayCache<X> inherits List<X>.
         const list = isListCsType(src) ? (src.startsWith('IList<') ? src.slice(1) : src)
             : src.startsWith('ccxt.pro.ArrayCache<') ? `List${src.slice('ccxt.pro.ArrayCache'.length)}`
