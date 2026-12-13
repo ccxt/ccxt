@@ -65,6 +65,7 @@ export class JavaPrintContext {
     readonly typedTable: Map<string, MethodInfo>;
     readonly ownMethods = new Map<string, JavaMethodSpec>();
     readonly wsDynamicHandlers = new Set<string>();
+    hasListRequestBody = false;
     readonly typeCheckedVars = new Map<string, Set<string>>();
     readonly varAssignedKinds = new Map<string, Set<string>>();
     readonly varAssignedTypes = new Map<string, Set<string>>();
@@ -147,13 +148,14 @@ export class JavaPrintContext {
     analyzeClass(cls: IRClass): void {
         this.ownMethods.clear();
         this.wsDynamicHandlers.clear();
+        this.hasListRequestBody = false;
         for (const m of cls.methods) {
             const spec = this.resolveMethodSpec(m);
             this.ownMethods.set(m.name, spec);
         }
         for (const m of cls.methods) {
             if (m.name === 'describe' || m.name === 'describeData') continue;
-            collectWsDynamicHandlers(m.body, this.ownMethods, this.wsDynamicHandlers);
+            collectClassUsage(m.body, this);
         }
     }
 
@@ -450,22 +452,30 @@ export class JavaPrintContext {
     }
 }
 
-function collectWsDynamicHandlers(node: unknown, ownMethods: Map<string, JavaMethodSpec>, out: Set<string>): void {
+function collectClassUsage(node: unknown, ctx: JavaPrintContext): void {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
-        for (const item of node) collectWsDynamicHandlers(item, ownMethods, out);
+        for (const item of node) collectClassUsage(item, ctx);
         return;
     }
     const rec = node as Record<string, unknown>;
+    const { ownMethods, wsDynamicHandlers: out } = ctx;
     if (rec.kind === 'methodCall') {
         const recv = rec.receiver as Record<string, unknown> | undefined;
         const method = rec.method as string | undefined;
+        if (rec.isImplicitApi) {
+            // A batch endpoint can pass an entire list through request() to sign(),
+            // even when TypeScript casts the request to Dict at the call site.
+            let body = (rec.args as IRExpr[])[0];
+            while (body && (body.kind === 'cast' || body.kind === 'paren')) body = body.expr;
+            if (body && unwrapNullable(body.type).kind !== 'dict') ctx.hasListRequestBody = true;
+        }
         if (recv?.kind === 'thisRef' && (method === 'spawn' || method === 'delay')) {
             const cbIdx = method === 'spawn' ? 0 : 1;
             const args = rec.args as unknown[] | undefined;
             if (args) {
                 for (let i = 0; i < args.length; i++) {
-                    if (i !== cbIdx) collectWsDynamicHandlers(args[i], ownMethods, out);
+                    if (i !== cbIdx) collectClassUsage(args[i], ctx);
                 }
             }
             return;
@@ -482,7 +492,7 @@ function collectWsDynamicHandlers(node: unknown, ownMethods: Map<string, JavaMet
     }
     for (const [k, v] of Object.entries(rec)) {
         if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        collectWsDynamicHandlers(v, ownMethods, out);
+        collectClassUsage(v, ctx);
     }
 }
 

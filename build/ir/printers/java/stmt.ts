@@ -374,8 +374,11 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
                 const valType = extractMapValueType(exprJavaType(ctx, init.args[0]));
                 if (valType && valType !== 'Object') return valType;
             }
-            if (init.method === 'omit' && exprJavaType(ctx, init) === 'Object'
-                && unwrapNullable(varType).kind !== 'dict' && rawTypeName !== 'Dict') return 'Object';
+            if (init.method === 'omit' && exprJavaType(ctx, init) === 'Object') {
+                // omit preserves a list body rather than returning a dictionary.
+                if (ctx.currentMethod?.name === 'sign' && ctx.hasListRequestBody) return 'Object';
+                if (unwrapNullable(varType).kind !== 'dict' && rawTypeName !== 'Dict') return 'Object';
+            }
             const own = ctx.ownMethods.get(init.method);
             if (own && own.publicReturnType === 'Object' && unwrapNullable(varType).kind === 'int' && !rawTypeName) {
                 return 'Object';
@@ -391,6 +394,8 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
             return 'Precise';
         }
         if (init.kind === 'newExpr' && !init.targetExpr) {
+            // Some exceptions (InvalidNonce, BadRequest, ...) lower as structural types.
+            if (ctx.mod.metadata.referencedErrors.includes(init.className)) return exprJavaType(ctx, init);
             const restImp = ctx.mod.metadata.restExchangeImports?.find((r) => r.localName === init.className);
             if (restImp) return `io.github.ccxt.exchanges.${capitalizeJava(restImp.exchangeId)}`;
         }
@@ -410,6 +415,10 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         const uses = varName ? ctx.localUsage.get(varName) : undefined;
         if (inferred.size === 0 || inferred.has('Object')) {
             // A dynamic read can be narrowed at its source if all consumers agree.
+            // A later consumer doesn't constrain an overwritten initial value, nor
+            // does it rule out an explicit union (e.g. Dict | List API payloads).
+            if (unwrapNullable(varType).kind === 'union') return 'Object';
+            if (!empty && writes?.size && writes.has('Object')) return 'Object';
             if (uses?.size !== 1 || (!empty && !isDynamicRead(init))) return 'Object';
             inferred.delete('Object');
             inferred.add([...uses][0]);

@@ -82,7 +82,7 @@ const TEXT_INPUTS = new Set([
 type Call = Extract<IRExpr, { kind: 'methodCall' | 'superCall' | 'funcCall' | 'staticCall' }>;
 type Use = (expr: IRExpr | undefined, type: string | undefined) => void;
 
-function collectCall(ctx: JavaPrintContext, e: Call, use: Use): void {
+function collectCall(ctx: JavaPrintContext, e: Call, use: Use, useKeyed: Use): void {
     const { args, calleeSig } = e;
     if (e.kind === 'methodCall' && e.isImplicitApi) return; // request bodies need not be maps
     const self = e.kind === 'methodCall' && e.receiver.kind === 'thisRef';
@@ -95,10 +95,10 @@ function collectCall(ctx: JavaPrintContext, e: Call, use: Use): void {
                 const keys = unwrap(args[1]);
                 use(keys, LIST);
                 if (keys.kind === 'arrayLit' && !keys.elements.some(el => el.spread)) {
-                    use(args[0], keyedReceiverKind(keys.elements.map(el => el.expr)));
+                    useKeyed(args[0], keyedReceiverKind(keys.elements.map(el => el.expr)));
                 }
             } else {
-                use(args[0], keyedReceiverKind(method.endsWith('2') ? [args[1], args[2]] : [args[1]]));
+                useKeyed(args[0], keyedReceiverKind(method.endsWith('2') ? [args[1], args[2]] : [args[1]]));
             }
             if (method === 'safeIntegerOmitZero') use(args[2], 'Number');
             return;
@@ -111,7 +111,7 @@ function collectCall(ctx: JavaPrintContext, e: Call, use: Use): void {
         // Unlike a general REST response, the WS cache forwarded to a list
         // filter is the same collection that the enclosing method returns.
         if ((ctx.isWs || ctx.isPrediction) && returnKind(ctx) === LIST
-            && /^(?:filterBy(?:SymbolSinceLimit|SinceLimit|OutcomeSinceLimit|ArrayPositions)|parseOrders|parseTrades)$/.test(method)) {
+            && /^(?:filterBy(?:Symbols?SinceLimit|SinceLimit|OutcomeSinceLimit|ArrayPositions)|parseOrders|parseTrades)$/.test(method)) {
             use(args[0], LIST);
         }
         if (method === 'extend' || method === 'deepExtend') {
@@ -162,13 +162,26 @@ function collectCall(ctx: JavaPrintContext, e: Call, use: Use): void {
  */
 export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<string, Set<string>> {
     const out = new Map<string, Set<string>>();
-    const declared = new Set<string>();
+    const declared = new Map<string, number>();
     const blocked = new Set<string>();
     const result = returnKind(ctx);
+    const returnsTickers = ctx.currentMethod?.typedInfo?.javaReturnType === 'Tickers';
+    const tickerWrites = new Map<string, IRExpr[]>();
+    let branchDepth = 0;
 
     function bind(name: string): void {
         if (declared.has(name) || ctx.currentMethod?.paramNames?.includes(javaIdent(name))) blocked.add(name);
-        declared.add(name);
+        declared.set(name, branchDepth);
+    }
+    function useKeyed(expr: IRExpr | undefined, type: string | undefined): void {
+        // A safe reader inside one branch can probe a different shape than its
+        // siblings (e.g. spot data is a list, swap data a dictionary).
+        const e = expr && unwrap(expr);
+        if (e?.kind === 'varRef' && declared.get(e.name) === branchDepth) use(e, type);
+    }
+    function block(expr: IRExpr | undefined): void {
+        const e = expr && unwrap(expr);
+        if (e?.kind === 'varRef') blocked.add(e.name);
     }
     function use(expr: IRExpr | undefined, type: string | undefined): void {
         if (!expr || !type) return;
@@ -214,7 +227,17 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
             if (target.kind === 'varRef') blocked.add(target.name);
             break;
         }
-        case 'returnStmt': use(n.value, result); break;
+        case 'returnStmt':
+            // Erased passthroughs (fetch2, watch/unwatch) can also return raw
+            // arrays or boolean acknowledgements, even if a field is probed.
+            if (result) use(n.value, result);
+            else block(n.value);
+            if (returnsTickers && n.value?.kind === 'varRef') {
+                // The record stored under a symbol in a returned Tickers dictionary
+                // is a single ticker, even if populated only in newUpdates mode.
+                for (const row of tickerWrites.get(n.value.name) ?? []) use(row, MAP);
+            }
+            break;
         case 'cast': use(n.expr, localKind(javaTypeOf(n.targetType))); break;
         case 'assign':
             if (n.target.kind === 'varRef') use(n.value, localKind(javaTypeOf(n.target.type)));
@@ -229,10 +252,20 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
             break;
         // Method references are lowered to their Java method-name string.
         case 'dynamicCall': use(n.callee, 'String'); break;
-        case 'methodCall': case 'superCall': case 'funcCall': case 'staticCall': collectCall(ctx, n, use); break;
+        case 'methodCall': case 'superCall': case 'funcCall': case 'staticCall':
+            // Some feeds resolve either a single row or an entire batch, which
+            // filterByArray accepts in either form. Do not cast the batch to Map.
+            if (returnsTickers && n.kind === 'methodCall' && n.method === 'filterByArray') block(n.args[0]);
+            collectCall(ctx, n, use, useKeyed);
+            break;
         case 'newExpr': if (JAVA_WS_CACHE_CLASSES.has(n.className)) use(n.args[0], 'Number'); break;
         case 'dictGet': case 'dictSet': case 'dictDelete': case 'dictHasKey':
             if (unwrapNullable(n.key.type).kind === 'string' || unwrapNullable(n.target.type).kind === 'dict') use(n.target, MAP);
+            if (returnsTickers && n.kind === 'dictSet' && n.target.kind === 'varRef') {
+                let values = tickerWrites.get(n.target.name);
+                if (!values) tickerWrites.set(n.target.name, values = []);
+                values.push(n.value);
+            }
             break;
         case 'dictLen': case 'dictKeys': case 'dictValues': use(n.target, MAP); break;
         case 'arrGet': case 'arrSet': use(n.target, LIST); use(n.index, 'Number'); break;
@@ -264,7 +297,11 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
             }
             break;
         case 'compare':
-            if (n.op !== 'eq' && n.op !== 'neq') {
+            if (n.op === 'eq' || n.op === 'neq') {
+                // WS subscriptions and replies can contain true instead of a record.
+                if (unwrap(n.left).kind === 'boolLit') block(n.right);
+                if (unwrap(n.right).kind === 'boolLit') block(n.left);
+            } else {
                 const l = unwrapNullable(n.leftType).kind;
                 const r = unwrapNullable(n.rightType).kind;
                 const type = l === 'string' || r === 'string' ? 'String'
@@ -277,7 +314,11 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
         // Also descend through untagged dict entries, array elements and switch cases.
         for (const [k, child] of Object.entries(node)) {
             if (k === 'span' || k === 'comments' || k === 'calleeSig' || k === 'type' || k.endsWith('Type')) continue;
+            const branch = k === 'thenBody' || k === 'elseBody' || k === 'thenExpr' || k === 'elseExpr'
+                || (n.kind === 'logical' && k === 'right');
+            if (branch) branchDepth++;
             visit(child);
+            if (branch) branchDepth--;
         }
     }
     visit(body);
