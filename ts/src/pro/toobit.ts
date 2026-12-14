@@ -86,23 +86,9 @@ export default class toobit extends toobitRest {
 
     handleListItem (client: Client, item: Dict): void {
         // private streams
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'kline': this.handleOHLCV,
-            'realtimes': this.handleTickers,
-            'depth': this.handleOrderBookPartialSnapshot,
-            'diffDepth': this.handleOrderBook,
-            'outboundAccountInfo': this.handleBalance,
-            'outboundContractAccountInfo': this.handleBalance,
-            'executionReport': this.handleOrder,
-            'contractExecutionReport': this.handleOrder,
-            'ticketInfo': this.handleMyTrade,
-            'outboundContractPositionInfo': this.handlePositions,
-        };
         const event = this.safeString (item, 'e');
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
-            method.call (this, client, item);
+        if (event !== undefined) {
+            this.handleStreamMessage (client, item, event);
         }
     }
 
@@ -157,22 +143,30 @@ export default class toobit extends toobitRest {
             this.handleIncomingPong (client, pongTimestamp);
             return;
         }
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'kline': this.handleOHLCV,
-            'realtimes': this.handleTickers,
-            'depth': this.handleOrderBookPartialSnapshot,
-            'diffDepth': this.handleOrderBook,
-            'outboundAccountInfo': this.handleBalance,
-            'outboundContractAccountInfo': this.handleBalance,
-            'executionReport': this.handleOrder,
-            'contractExecutionReport': this.handleOrder,
-            'ticketInfo': this.handleMyTrade,
-            'outboundContractPositionInfo': this.handlePositions,
-        };
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
-            method.call (this, client, message);
+        if (topic !== undefined) {
+            this.handleStreamMessage (client, message, topic);
+        }
+    }
+
+    handleStreamMessage (client: Client, message: Dict, topic: string): void {
+        if (topic === 'trade') {
+            this.handleTrades (client, message);
+        } else if (topic === 'kline') {
+            this.handleOHLCV (client, message);
+        } else if (topic === 'realtimes') {
+            this.handleTickers (client, message);
+        } else if (topic === 'depth') {
+            this.handleOrderBookPartialSnapshot (client, message);
+        } else if (topic === 'diffDepth') {
+            this.handleOrderBook (client, message);
+        } else if ((topic === 'outboundAccountInfo') || (topic === 'outboundContractAccountInfo')) {
+            this.handleBalance (client, message);
+        } else if ((topic === 'executionReport') || (topic === 'contractExecutionReport')) {
+            this.handleOrder (client, message);
+        } else if (topic === 'ticketInfo') {
+            this.handleMyTrade (client, message);
+        } else if (topic === 'outboundContractPositionInfo') {
+            this.handlePositions (client, message);
         }
     }
 
@@ -223,7 +217,7 @@ export default class toobit extends toobitRest {
             'topic': 'trade',
             'event': 'sub',
         };
-        const trades: ArrayCache = await this.watchMultiple (this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
+        const trades: ArrayCache = await this.watchMultiple (this.safeString (this.safeDict (this.urls['api'], 'ws'), 'common', '') + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -314,7 +308,7 @@ export default class toobit extends toobitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'common', '') + '/quote/ws/v1';
         const messageHashes: List = [];
         const timeframes = this.safeDict (this.options['ws'], 'timeframes', {});
         const marketIds: string[] = [];
@@ -380,27 +374,24 @@ export default class toobit extends toobitRest {
         const params = this.safeDict (message, 'params', {});
         const timeframeId = this.safeString (params, 'klineType');
         const timeframe = this.findTimeframe (timeframeId);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
+        if (timeframe === undefined) {
+            return;
         }
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options['ws'], 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i], market);
             stored.append (parsed);
         }
-        if (timeframe !== undefined) {
-            const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
-            const resolveData = [ symbol, timeframe, stored ];
-            client.resolve (resolveData, messageHash);
-        }
+        const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
+        const resolveData = [ symbol, timeframe, stored ];
+        client.resolve (resolveData, messageHash);
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -466,7 +457,7 @@ export default class toobit extends toobitRest {
             'topic': 'realtimes',
             'event': 'sub',
         };
-        const ticker = await this.watchMultiple (this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
+        const ticker = await this.watchMultiple (this.safeString (this.safeDict (this.urls['api'], 'ws'), 'common', '') + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
             const tickerSymbol = this.safeString (ticker, 'symbol');
@@ -580,7 +571,7 @@ export default class toobit extends toobitRest {
             messageHashes.push ('orderBook::' + symbol + '::' + channel);
         }
         const marketIds = this.marketIds (symbolsNormalized);
-        const url = this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'common', '') + '/quote/ws/v1';
         const request: Dict = {
             'symbol': marketIds.join (','),
             'topic': channel,
@@ -1070,11 +1061,11 @@ export default class toobit extends toobitRest {
         const url = this.getUserStreamUrl ();
         const client = this.client (url);
         this.setPositionsCache (client, type, symbolsNormalized);
-        const cache = this.safeValue (this.positionsByType, type);
-        if (cache === undefined) {
+        if (!(type in this.positionsByType)) {
             const snapshot = await client.future (type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
+        const cache = this.positionsByType[type];
         const newPositions = await this.watch (url, messageHash, undefined, messageHash);
         if (this.newUpdates) {
             return newPositions;
@@ -1279,7 +1270,7 @@ export default class toobit extends toobitRest {
     }
 
     getUserStreamUrl (): string {
-        const wsBaseUrl = this.safeString (this.urls['api']['ws'], 'common', '');
+        const wsBaseUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'common', '');
         const listenKey = this.safeString (this.options['ws'], 'listenKey', '');
         return wsBaseUrl + '/api/v1/ws/' + listenKey;
     }

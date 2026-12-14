@@ -125,17 +125,15 @@ export default class whitebit extends whitebitRest {
             const symbol: string = this.safeString (market, 'symbol', '');
             const messageHash = 'candles' + ':' + symbol;
             const parsed = this.parseOHLCV (data, market);
-            if (!(symbol in this.ohlcvs)) {
-                this.ohlcvs[symbol] = {};
-            }
-            if (!('unknown' in this.ohlcvs[symbol])) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!('unknown' in symbolOhlcvs)) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                const stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol]['unknown'] = stored;
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol]['unknown'] = new ArrayCacheByTimestamp (limit);
             }
-            const ohlcv = this.ohlcvs[symbol]['unknown'];
-            ohlcv.append (parsed);
-            client.resolve (ohlcv, messageHash);
+            const stored = this.ohlcvs[symbol]['unknown'];
+            stored.append (parsed);
+            client.resolve (stored, messageHash);
         }
         return message;
     }
@@ -409,12 +407,11 @@ export default class whitebit extends whitebitRest {
         const marketId = this.safeString (params, 0);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored: ArrayCache = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (params, 1, []);
         const parsedTrades = this.parseTrades (data, market);
         // every re-subscribe replays the recent trades of the markets already subscribed
@@ -916,10 +913,9 @@ export default class whitebit extends whitebitRest {
         }
         const url = this.safeString (this.urls['api'], 'ws');
         const id = this.incrementingNonce ();
-        const client = this.safeValue (this.clients, url);
         let request: NullableDict = undefined;
         let marketIds: List = [];
-        if (client === undefined) {
+        if ((url === undefined) || !(url in this.clients)) {
             const subscription: Dict = {};
             const market = this.market (symbol);
             const marketId: Str = this.safeString (market, 'id');
@@ -938,7 +934,9 @@ export default class whitebit extends whitebitRest {
             const message = this.extend (request, params);
             return await this.watch (url, messageHash, message, method, subscription);
         } else {
-            const subscription = this.safeDict (client.subscriptions, method, {});
+            const client = this.client (url);
+            const subscriptions: Dict = client.subscriptions;
+            const subscription: Dict = this.safeDict (subscriptions, method, {});
             let hasSymbolSubscription = true;
             const market = this.market (symbol);
             const marketId: Str = this.safeString (market, 'id');
@@ -1011,7 +1009,7 @@ export default class whitebit extends whitebitRest {
             await client.future (messageHash);
             return authorized;
         }
-        const authenticated = this.safeValue (client.subscriptions, subscribeHash);
+        const authenticated = this.safeDict (client.subscriptions, subscribeHash);
         if (authenticated !== undefined) {
             // a previous flight already completed the handshake on the client
             return authorized;
@@ -1144,8 +1142,8 @@ export default class whitebit extends whitebitRest {
             'deals_update': this.handleMyTrades,
         };
         const topic = this.safeString (message, 'method');
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
+        if ((topic !== undefined) && (topic in methods)) {
+            const method = methods[topic];
             method.call (this, client, message);
         }
     }
@@ -1157,16 +1155,11 @@ export default class whitebit extends whitebitRest {
         const subs: Dict = client.subscriptions;
         const values = Object.values (subs);
         for (let i = 0; i < values.length; i++) {
-            const subscription = this.safeDict (values, i);
-            if (subscription !== undefined) {
-                const subId = this.safeInteger (subscription, 'id');
-                if ((subId !== undefined) && (subId === id)) {
-                    const method = this.safeValue (subscription, 'method');
-                    if (method !== undefined) {
-                        this.handleAuthenticate (client, message);
-                        return;
-                    }
-                }
+            const subscription: Dict = this.safeDict (values, i, {});
+            const subId = this.safeInteger (subscription, 'id');
+            if ((subId !== undefined) && (subId === id) && ('method' in subscription)) {
+                this.handleAuthenticate (client, message);
+                return;
             }
         }
     }

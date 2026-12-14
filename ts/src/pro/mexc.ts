@@ -529,7 +529,7 @@ export default class mexc extends mexcRest {
     async watchSpotPublic (channel: string, messageHash: string, params: Dict = {}) {
         const unsubscribed = this.safeBool (params, 'unsubscribed', false);
         const paramsOmitted: Dict = this.omit (params, [ 'unsubscribed' ]);
-        const url = this.urls['api']['ws']['spot'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'spot', '');
         let method: Str = 'SUBSCRIPTION';
         if (unsubscribed) {
             method = 'UNSUBSCRIPTION';
@@ -560,7 +560,7 @@ export default class mexc extends mexcRest {
     }
 
     async watchSwapPublic (channel: string, messageHash: string, requestParams: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws']['swap'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'swap', '');
         const request: Dict = {
             'method': channel,
             'param': requestParams,
@@ -699,40 +699,37 @@ export default class mexc extends mexcRest {
         //    }
         // }
         //
-        let parsed: Dict;
+        let parsed: OHLCV;
         let market: Market = undefined;
-        let timeframe: Str = undefined;
+        let timeframeId: Str = undefined;
         if ('publicSpotKline' in message) {
             market = this.safeMarket (this.symbol (this.safeString (message, 'symbol')));
             const data = this.safeDict (message, 'publicSpotKline', {});
-            const timeframeId = this.safeString (data, 'interval');
-            timeframe = this.findTimeframe (timeframeId, this.safeDict (this.options, 'timeframes'));
+            timeframeId = this.safeString (data, 'interval');
             parsed = this.parseWsOHLCV (data, market);
         } else {
             const d = this.safeDict2 (message, 'd', 'data', {});
             const rawOhlcv = this.safeDict (d, 'k', d);
-            const timeframeId = this.safeString2 (rawOhlcv, 'i', 'interval');
-            const timeframes = this.safeDict (this.options, 'timeframes', {});
-            timeframe = this.findTimeframe (timeframeId, timeframes);
+            timeframeId = this.safeString2 (rawOhlcv, 'i', 'interval');
             const marketId = this.safeString2 (message, 's', 'symbol');
             market = this.safeMarket (marketId);
             parsed = this.parseWsOHLCV (rawOhlcv, market);
         }
+        const timeframe = this.findTimeframe (timeframeId, this.safeDict (this.options, 'timeframes', {}));
+        if (timeframe === undefined) {
+            return;
+        }
         const symbol = this.safeString (market, 'symbol', '');
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         stored.append (parsed);
-        if (timeframe !== undefined) {
-            const messageHash = 'candles:' + symbol + ':' + timeframe;
-            client.resolve (stored, messageHash);
-        }
+        const messageHash = 'candles:' + symbol + ':' + timeframe;
+        client.resolve (stored, messageHash);
     }
 
     override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -986,10 +983,11 @@ export default class mexc extends mexcRest {
         //    }]
         //
         for (let i = 0; i < bidasks.length; i++) {
-            const bidask = bidasks[i];
-            if (Array.isArray (bidask)) {
-                bookside.storeArray (bidask);
+            const row = this.safeList (bidasks, i);
+            if (row !== undefined) {
+                bookside.storeArray (row);
             } else {
+                const bidask = this.safeDict (bidasks, i, {});
                 const price = this.safeFloat2 (bidask, 'p', 'price');
                 const amount = this.safeFloat2 (bidask, 'v', 'quantity');
                 bookside.store (price, amount);
@@ -1111,12 +1109,11 @@ export default class mexc extends mexcRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const d = this.safeDictN (message, [ 'd', 'publicAggreDeals' ]);
         let trades: List = this.safeList2 (d, 'deals', 'dealsList', [ d ]);
         if (d === undefined) {
@@ -1706,7 +1703,7 @@ export default class mexc extends mexcRest {
         balance['datetime'] = this.iso8601 (timestamp);
         const currencyId = this.safeString2 (data, 'currency', 'vcoinName');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString2 (data, 'balanceAmount', 'availableBalance');
         account['used'] = this.safeString2 (data, 'frozenBalance', 'frozenAmount');
         if (code !== undefined) {
@@ -2201,13 +2198,8 @@ export default class mexc extends mexcRest {
         } else if (msg.indexOf ('@') > -1) {
             const parts = msg.split ('@');
             const channel = this.safeString (parts, 1);
-            const methods: Dict = {
-                'public.increase.depth.v3.api': this.handleOrderBookSubscription,
-                'public.aggre.depth.v3.api.pb': this.handleOrderBookSubscription,
-            };
-            const method = this.safeValue (methods, channel);
-            if (method !== undefined) {
-                method.call (this, client, message);
+            if ((channel === 'public.increase.depth.v3.api') || (channel === 'public.aggre.depth.v3.api.pb')) {
+                this.handleOrderBookSubscription (client, message);
             }
         }
     }
@@ -2298,8 +2290,8 @@ export default class mexc extends mexcRest {
             'pong': this.handlePong,
             'push.funding.rate': this.handleFundingRate,
         };
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, message);
         }
     }

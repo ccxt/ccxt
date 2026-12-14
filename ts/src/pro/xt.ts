@@ -96,7 +96,7 @@ export default class xt extends xtRest {
                 // a flight is already in progress - wake when the leader
                 // settles it: the token is then in the bucket
                 await client.future (messageHash);
-                return client.subscriptions['token'];
+                return this.safeString (client.subscriptions, 'token');
             }
             // client.futures is the same registry Exchange.watch () dedupes on, so registering
             // the flight here, before any suspension point, makes concurrent callers wait
@@ -146,7 +146,7 @@ export default class xt extends xtRest {
             }
             await future;
         }
-        return client.subscriptions['token'];
+        return this.safeString (client.subscriptions, 'token');
     }
 
     override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
@@ -1089,13 +1089,13 @@ export default class xt extends xtRest {
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
             const parsed = this.parseOHLCV (data, market);
-            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-            if (stored === undefined) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(timeframe in symbolOhlcvs)) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
             }
+            const stored = this.ohlcvs[symbol][timeframe];
             stored.append (parsed);
             const event = this.safeString (message, 'event');
             if (event !== undefined) {
@@ -1149,12 +1149,11 @@ export default class xt extends xtRest {
             const market = this.safeMarket (marketId, undefined, undefined, tradeType);
             const symbol: string = this.safeString (market, 'symbol', '');
             const event = this.safeString (message, 'event');
-            let tradesArray = this.safeValue (this.trades, symbol);
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache (tradesLimit);
-                this.trades[symbol] = tradesArray;
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const tradesArray = this.trades[symbol];
             tradesArray.append (trade);
             if (event !== undefined) {
                 const messageHash = event + '::' + tradeType;
@@ -1523,7 +1522,7 @@ export default class xt extends xtRest {
         const data = this.safeDict (message, 'data', {});
         const currencyId = this.safeString2 (data, 'c', 'coin');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString (data, 'availableBalance');
         account['used'] = this.safeString (data, 'f');
         account['total'] = this.safeString2 (data, 'b', 'walletBalance');
@@ -1605,7 +1604,7 @@ export default class xt extends xtRest {
             client.onPong ();
         } else if (event !== undefined) {
             const topic = this.safeString (message, 'topic');
-            const methods = {
+            const methods: Dict = {
                 'kline': this.handleOHLCV,
                 'depth': this.handleOrderBook,
                 'depth_update': this.handleOrderBook,
@@ -1618,16 +1617,15 @@ export default class xt extends xtRest {
                 'position': this.handlePosition,
                 'fund_rate': this.handleFundingRate,
             };
-            let method = (topic === undefined) ? undefined : this.safeValue (methods, topic);
             if (topic === 'trade') {
                 const data = this.safeDict (message, 'data');
                 if ((data !== undefined) && (('oi' in data) || ('orderId' in data))) {
-                    method = this.handleMyTrades;
+                    this.handleMyTrades (client, message);
                 } else {
-                    method = this.handleTrade;
+                    this.handleTrade (client, message);
                 }
-            }
-            if (method !== undefined) {
+            } else if ((topic !== undefined) && (topic in methods)) {
+                const method = methods[topic];
                 method.call (this, client, message);
             }
         } else {

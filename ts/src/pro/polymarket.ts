@@ -464,7 +464,10 @@ export default class polymarket extends polymarketRest {
         if (dataList !== undefined) {
             rows = dataList;
         } else {
-            rows.push (this.safeValue (message, 'data'));
+            const data = this.safeDict (message, 'data');
+            if (data !== undefined) {
+                rows.push (data);
+            }
         }
         const rowsLength = rows.length;
         if (rowsLength === 0) {
@@ -618,13 +621,10 @@ export default class polymarket extends polymarketRest {
         if (rowsLength === 0) {
             return;
         }
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
+        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         if (!(timeframe in this.ohlcvs[symbol])) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            const stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const ohlcv = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < rows.length; i++) {
@@ -649,7 +649,7 @@ export default class polymarket extends polymarketRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const id = this.requestId ();
             const pending: Dict = {
@@ -827,7 +827,10 @@ export default class polymarket extends polymarketRest {
         if (dataList !== undefined) {
             rows = dataList;
         } else {
-            rows.push (this.safeValue (message, 'data'));
+            const data = this.safeDict (message, 'data');
+            if (data !== undefined) {
+                rows.push (data);
+            }
         }
         const rowsLength = rows.length;
         if (rowsLength === 0) {
@@ -1034,7 +1037,7 @@ export default class polymarket extends polymarketRest {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['total'] = this.safeString (margin, 'total_account_value');
         account['free'] = this.safeString (margin, 'available_order_margin');
         account['used'] = this.safeString (margin, 'total_initial_margin');
@@ -1067,19 +1070,20 @@ export default class polymarket extends polymarketRest {
                     delete client.subscriptions[postKey];
                     const postAction = this.safeString (postPending, 'method');
                     if (postAction === 'auth') {
+                        const authHash = 'authenticated';
                         const authStatus = this.safeString (data, 'status');
                         if (authStatus === 'ok') {
                             // resolve the future object directly so it stays
                             // cached and later authenticate calls reuse it
-                            const future = this.safeValue (client.futures, 'authenticated');
-                            if (future !== undefined) {
+                            if (authHash in client.futures) {
+                                const future = client.futures[authHash];
                                 future.resolve (true);
                             }
                         } else {
                             const authError = new AuthenticationError (this.id + ' authentication failed ' + this.json (data));
-                            client.reject (authError, 'authenticated');
-                            if ('authenticated' in client.subscriptions) {
-                                delete client.subscriptions['authenticated'];
+                            client.reject (authError, authHash);
+                            if (authHash in client.subscriptions) {
+                                delete client.subscriptions[authHash];
                             }
                         }
                         return;
@@ -1124,7 +1128,7 @@ export default class polymarket extends polymarketRest {
                     delete client.subscriptions[messageHash];
                 }
                 if (action === 'sub') {
-                    const subMessageHash = subMessageHashes[i];
+                    const subMessageHash = this.safeString (subMessageHashes, i, '');
                     if (subMessageHash in client.subscriptions) {
                         delete client.subscriptions[subMessageHash];
                     }
@@ -1182,8 +1186,8 @@ export default class polymarket extends polymarketRest {
             'fills': this.handleMyTrades,
             'portfolio': this.handlePortfolio,
         };
-        const method = this.safeValue (methods, family);
-        if (method !== undefined) {
+        if ((family !== undefined) && (family in methods)) {
+            const method = methods[family];
             method.call (this, client, message);
         }
     }

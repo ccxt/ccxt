@@ -2126,35 +2126,31 @@ export default class hyperliquid extends hyperliquidRest {
             return;
         }
         const topic = this.safeString (message, 'channel', '');
-        const methods: Dict = {
-            'pong': this.handlePong,
-            'trades': this.handleTrades,
-            'l2Book': this.handleOrderBook,
-            'bbo': this.handleBidAsk,
-            'candle': this.handleOHLCV,
-            'orderUpdates': this.handleOrder,
-            'userFills': this.handleMyTrades,
-            'allMids': this.handleWsTickers,
-            'activeAssetCtx': this.handleActiveAssetCtx,
-            'activeSpotAssetCtx': this.handleActiveAssetCtx,
-            'post': this.handleWsPost,
-            'subscriptionResponse': this.handleSubscriptionResponse,
-            'clearinghouseState': this.handleBalance,
-            'spotState': this.handleBalance,
-        };
-        const exacMethod = this.safeValue (methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call (this, client, message);
-            return;
-        }
-        const keys = Object.keys (methods);
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            if (topic.indexOf (keys[i]) >= 0) {
-                const method = methods[key];
-                method.call (this, client, message);
-                return;
-            }
+        // Match exact and decorated channel names in priority order.
+        if (topic.indexOf ('pong') >= 0) {
+            this.handlePong (client, message);
+        } else if (topic.indexOf ('trades') >= 0) {
+            this.handleTrades (client, message);
+        } else if (topic.indexOf ('l2Book') >= 0) {
+            this.handleOrderBook (client, message);
+        } else if (topic.indexOf ('bbo') >= 0) {
+            this.handleBidAsk (client, message);
+        } else if (topic.indexOf ('candle') >= 0) {
+            this.handleOHLCV (client, message);
+        } else if (topic.indexOf ('orderUpdates') >= 0) {
+            this.handleOrder (client, message);
+        } else if (topic.indexOf ('userFills') >= 0) {
+            this.handleMyTrades (client, message);
+        } else if (topic.indexOf ('allMids') >= 0) {
+            this.handleWsTickers (client, message);
+        } else if ((topic.indexOf ('activeAssetCtx') >= 0) || (topic.indexOf ('activeSpotAssetCtx') >= 0)) {
+            this.handleActiveAssetCtx (client, message);
+        } else if (topic.indexOf ('post') >= 0) {
+            this.handleWsPost (client, message);
+        } else if (topic.indexOf ('subscriptionResponse') >= 0) {
+            this.handleSubscriptionResponse (client, message);
+        } else if ((topic.indexOf ('clearinghouseState') >= 0) || (topic.indexOf ('spotState') >= 0)) {
+            this.handleBalance (client, message);
         }
     }
 

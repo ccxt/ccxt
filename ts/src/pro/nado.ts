@@ -1020,7 +1020,7 @@ export default class nado extends nadoRest {
     }
 
     async watchPublic (streamType: Str, market: Market | undefined, messageHash: string, params: Dict = {}) {
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const stream: Dict = {
             'type': streamType,
         };
@@ -1038,7 +1038,7 @@ export default class nado extends nadoRest {
             'symbol': this.safeString (market, 'symbol'),
         };
         const client = this.client (url);
-        const clientSubscription = this.safeValue (client.subscriptions, subscribeHash);
+        const clientSubscription = this.safeDict (client.subscriptions, subscribeHash);
         if (clientSubscription === undefined) {
             client.subscriptions['subscription:' + this.safeString (request, 'id', '')] = {
                 'subscribeHash': subscribeHash,
@@ -1049,9 +1049,9 @@ export default class nado extends nadoRest {
     }
 
     async watchPrivate (streamType: Str, stream: Dict, messageHash: string, params: Dict = {}) {
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
-        const clientSubscription = this.safeValue (client.subscriptions, messageHash);
+        const clientSubscription = this.safeDict (client.subscriptions, messageHash);
         if (clientSubscription !== undefined) {
             return await this.watch (url, messageHash);
         }
@@ -1073,7 +1073,7 @@ export default class nado extends nadoRest {
     }
 
     async unWatchPrivate (stream: Dict, messageHash: string, params: Dict = {}) {
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const id = this.requestId ();
         const unsubscribeHash = 'unsubscribe:' + messageHash;
         const request: Dict = {
@@ -1095,16 +1095,16 @@ export default class nado extends nadoRest {
 
     async authenticate (params: Dict = {}) {
         this.checkRequiredCredentials ();
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
         const messageHash = 'authenticated';
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
-        if (authenticated !== undefined) {
-            const future = this.safeValue (client.futures, messageHash);
-            if (future !== undefined) {
+        const subscriptions: Dict = client.subscriptions;
+        if (messageHash in subscriptions) {
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
                 return await future;
             }
-            return authenticated;
+            return subscriptions[messageHash];
         }
         const [ recvWindow, paramsRecvWindow ] = this.handleOptionIntegerAndParams (params, 'authenticate', 'recvWindow', 5000);
         const [ subaccount, paramsSubaccount ] = this.handleOptionStringAndParams (paramsRecvWindow, 'authenticate', 'subaccount', 'default');
@@ -1164,18 +1164,18 @@ export default class nado extends nadoRest {
     }
 
     async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}) {
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = this.safeString (messageHashes, i, '');
-            const clientSubscription = this.safeValue (client.subscriptions, messageHash);
+            const clientSubscription = this.safeBool (client.subscriptions, messageHash);
             if (clientSubscription === undefined) {
                 const market = markets[i];
                 const id = this.requestId ();
                 const requestParams = (subscriptionParams === undefined) ? params : subscriptionParams[i];
-                const request = this.createPublicSubscriptionRequest ('subscribe', streamType, market, id, requestParams);
+                const request: Dict = this.createPublicSubscriptionRequest ('subscribe', streamType, market, id, requestParams);
                 const subscribeHash = 'subscribe:' + this.json (request['stream']);
-                const streamSubscription = this.safeValue (client.subscriptions, subscribeHash);
+                const streamSubscription = this.safeDict (client.subscriptions, subscribeHash);
                 if (streamSubscription === undefined) {
                     const subscription: Dict = {
                         'streamType': streamType,
@@ -1192,7 +1192,7 @@ export default class nado extends nadoRest {
     }
 
     async unWatchPublic (streamType: Str, market: Market, messageHash: string, params: Dict = {}) {
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const id = this.requestId ();
         const request = this.createPublicSubscriptionRequest ('unsubscribe', streamType, market, id, params);
         const subscription: Dict = {
@@ -1209,7 +1209,7 @@ export default class nado extends nadoRest {
     }
 
     async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = this.safeString (messageHashes, i, '');
@@ -1346,12 +1346,11 @@ export default class nado extends nadoRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trade:' + symbol;
-        let trades = this.safeValue (this.trades, symbol);
-        if (trades === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            trades = new ArrayCache (limit);
-            this.trades[symbol] = trades;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const trades = this.trades[symbol];
         const trade = this.parseWsTrade (message, market);
         trades.append (trade);
         client.resolve (trades, messageHash);
@@ -1391,15 +1390,13 @@ export default class nado extends nadoRest {
         if (timeframe === undefined) {
             return;
         }
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const parsed = this.parseOHLCV (message, market);
         stored.append (parsed);
         const messageHash = 'ohlcv:' + timeframe + ':' + symbol;
@@ -1557,10 +1554,10 @@ export default class nado extends nadoRest {
         const positions = this.positions;
         const side = this.safeString (position, 'side');
         if (side === undefined) {
-            const longPosition = this.extend ({}, position);
+            const longPosition: Dict = this.extend ({}, position);
             longPosition['side'] = 'long';
             positions.append (longPosition);
-            const shortPosition = this.extend ({}, position);
+            const shortPosition: Dict = this.extend ({}, position);
             shortPosition['side'] = 'short';
             positions.append (shortPosition);
         } else {
@@ -1707,7 +1704,7 @@ export default class nado extends nadoRest {
                     delete client.subscriptions[subscriptionHash];
                 }
             }
-            const subscriptionMsg = this.safeValue (client.subscriptions, messageHash);
+            const subscriptionMsg = this.safeBool (client.subscriptions, messageHash);
             if (subscriptionMsg !== undefined) {
                 delete client.subscriptions[messageHash];
             }
@@ -1745,7 +1742,7 @@ export default class nado extends nadoRest {
             return;
         }
         const messageHash = 'execute:' + id;
-        const subscription = this.safeValue (client.subscriptions, messageHash);
+        const subscription = this.safeBool (client.subscriptions, messageHash);
         if (subscription !== undefined) {
             delete client.subscriptions[messageHash];
         }
@@ -1896,7 +1893,7 @@ export default class nado extends nadoRest {
     }
 
     handleErrorMessage (client: Client, message: Dict): boolean {
-        const error = this.safeValue (message, 'error');
+        const error = this.safeString (message, 'error');
         const status = this.safeString (message, 'status');
         if ((error === undefined) && (status !== 'failure')) {
             return false;
@@ -1905,7 +1902,7 @@ export default class nado extends nadoRest {
         const id = this.safeString (message, 'id', '');
         if (id !== undefined) {
             const executeHash = 'execute:' + id;
-            const executeSubscription = this.safeValue (client.subscriptions, executeHash);
+            const executeSubscription = this.safeBool (client.subscriptions, executeHash);
             if (executeSubscription !== undefined) {
                 delete client.subscriptions[executeHash];
                 client.reject (feedback, executeHash);
@@ -1972,8 +1969,8 @@ export default class nado extends nadoRest {
             'order_update': this.handleOrder,
             'position_change': this.handlePosition,
         };
-        const handler = this.safeValue (methods, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in methods)) {
+            const handler = methods[type];
             handler.call (this, client, message);
         }
     }

@@ -4,7 +4,7 @@
 import paradexRest from '../paradex.js';
 import Precise from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, int, Str, Trade, Order, Dict, NullableDict, OrderBook, Ticker, Strings, Tickers, Market, FundingRate, FundingRates, Position, Balances, Liquidation } from '../base/types.js';
+import type { Int, int, Str, Trade, Order, Dict, Dictionary, NullableDict, OrderBook, Ticker, Strings, Tickers, Market, FundingRate, FundingRates, Position, Balances, Liquidation } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, ExchangeError, RequestTimeout } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -201,13 +201,14 @@ export default class paradex extends paradexRest {
             return await this.watchMultiple (url, messageHashes, undefined, channels);
         }
         const index = missing[0];
-        const request = this.subscribeRequest (channels[index]);
+        const lastChannel = this.safeString (channels, index, '');
+        const request = this.subscribeRequest (lastChannel);
         // a failed subscribe rejects the watchers of its own channel only
         const subscription: Dict = {
             'id': request['id'],
-            'messageHashes': [ messageHashes[index] ],
+            'messageHashes': [ this.safeString (messageHashes, index, '') ],
         };
-        return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), [ channels[index] ], subscription);
+        return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), [ lastChannel ], subscription);
     }
 
     /**
@@ -413,7 +414,7 @@ export default class paradex extends paradexRest {
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture ('authenticated');
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeDict (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const token = await this.authenticateRest ();
             const requestId = this.requestId ();
@@ -442,8 +443,8 @@ export default class paradex extends paradexRest {
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        const future = this.safeValue (client.futures, 'authenticated');
-        if (future !== undefined) {
+        if ('authenticated' in client.futures) {
+            const future = client.futures['authenticated'];
             future.resolve (true);
         }
     }
@@ -677,12 +678,17 @@ export default class paradex extends paradexRest {
         const channel = 'trades.' + marketId;
         const messageHash = 'liquidations:' + market['symbol'];
         const url = this.getWsUrl ();
-        const liquidations: ArrayCache = await this.subscribeChannels (url, [ messageHash ], [ channel ], params);
+        const cache: ArrayCache = await this.subscribeChannels (url, [ messageHash ], [ channel ], params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limitResolved = liquidations.getLimit (market['symbol'], limit);
+            limitResolved = cache.getLimit (market['symbol'], limit);
         }
-        return this.filterBySinceLimit (liquidations, since, limitResolved, 'timestamp', true);
+        const filtered = this.filterBySinceLimit (cache, since, limitResolved, 'timestamp', true);
+        const result: Liquidation[] = [];
+        for (let i = 0; i < filtered.length; i++) {
+            result.push (this.safeDict (filtered, i, {}) as Liquidation);
+        }
+        return result;
     }
 
     parseWsLiquidation (liquidation: Dict, market: Market = undefined): Liquidation {
@@ -739,26 +745,24 @@ export default class paradex extends paradexRest {
         const params: Dict = this.safeDict (message, 'params', {});
         const data: Dict = this.safeDict (params, 'data', {});
         const parsedTrade = this.parseTrade (data);
-        const symbol = this.safeString (parsedTrade, 'symbol');
+        const symbol = this.safeString (parsedTrade, 'symbol', '');
         const messageHash = this.safeString (params, 'channel');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
-            stored = new ArrayCache (this.safeInteger (this.options, 'tradesLimit', 1000));
-            this.trades[(symbol as string)] = stored;
+        if (!(symbol in this.trades)) {
+            this.trades[symbol] = new ArrayCache (this.safeInteger (this.options, 'tradesLimit', 1000));
         }
+        const stored = this.trades[symbol];
         stored.append (parsedTrade);
         client.resolve (stored, messageHash);
         if (this.safeString (data, 'trade_type') === 'LIQUIDATION') {
             // one cache per market, kept in the options next to the request id counter: this.liquidations
             // is typed as a single cache in some languages and initialized as a map in others
             const liquidation = this.parseWsLiquidation (data);
-            const caches = this.safeDict (this.options, 'liquidationsBySymbol', {});
-            let liquidations = this.safeValue (caches, symbol);
-            if (liquidations === undefined) {
-                liquidations = new ArrayCache (this.safeInteger (this.options, 'liquidationsLimit', 1000));
-                caches[(symbol as string)] = liquidations;
+            const caches: Dictionary<ArrayCache> = this.safeDict (this.options, 'liquidationsBySymbol', {});
+            if (!(symbol in caches)) {
+                caches[symbol] = new ArrayCache (this.safeInteger (this.options, 'liquidationsLimit', 1000));
                 this.options['liquidationsBySymbol'] = caches;
             }
+            const liquidations = caches[symbol];
             liquidations.append (liquidation);
             if (symbol !== undefined) {
                 client.resolve (liquidations, 'liquidations:' + symbol);
@@ -984,11 +988,11 @@ export default class paradex extends paradexRest {
         }
         if (this.safeString (data, 'update_type') === 'd') {
             const deltasChannel = this.getOrderBookChannel (this.safeString (data, 'market', ''), true);
-            const stored = this.safeValue (this.orderbooks, symbol);
             // a delta applies only to the book of the deltas feed
-            if ((stored === undefined) || !(deltasChannel in client.subscriptions)) {
+            if (!(symbol in this.orderbooks) || !(deltasChannel in client.subscriptions)) {
                 return;
             }
+            const stored = this.orderbooks[symbol];
             const storedNonce = this.safeInteger (stored, 'nonce');
             // no book to apply it to: before the first snapshot, and between a resync and its snapshot
             if ((storedNonce === undefined) || (nonce === undefined) || (nonce <= storedNonce)) {
@@ -1825,7 +1829,7 @@ export default class paradex extends paradexRest {
             'datetime': this.iso8601 (timestamp),
         };
         const code = this.safeCurrencyCode (this.safeString (data, 'settlement_asset'));
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['total'] = this.safeString (data, 'account_value');
         account['free'] = this.safeString (data, 'free_collateral');
         account['used'] = this.safeString (data, 'initial_margin_requirement');
@@ -2761,8 +2765,8 @@ export default class paradex extends paradexRest {
                 'positions': this.handlePositions,
                 'account': this.handleBalance,
             };
-            const method = this.safeValue (methods, name);
-            if (method !== undefined) {
+            if ((name !== undefined) && (name in methods)) {
+                const method = methods[name];
                 method.call (this, client, message);
             }
         }

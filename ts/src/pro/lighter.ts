@@ -589,18 +589,17 @@ export default class lighter extends lighterRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             // keyed by trade id so a trade resent by the exchange (e.g. in the
             // subscribed/trade snapshot after a resubscribe) is not stored twice
-            stored = new ArrayCacheBySymbolById (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCacheBySymbolById (limit);
         }
+        const stored = this.trades[symbol];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt (dataLength - 1 - i);
-            const trade = this.parseWsTrade (data[iReversed], market);
+            const trade = this.parseWsTrade (this.safeDict (data, iReversed, {}), market);
             stored.append (trade);
         }
         const messageHash = this.getMessageHash ('trade', symbol);
@@ -805,7 +804,7 @@ export default class lighter extends lighterRest {
             const tradesLength = trades.length;
             for (let j = 0; j < tradesLength; j++) {
                 const jReversed: int = tradesLength - 1 - j;
-                const tradeRaw = this.safeDict (trades, jReversed, {});
+                const tradeRaw: Dict = this.safeDict (trades, jReversed, {});
                 tradeRaw['accountIndex'] = accountIndex;
                 const trade = this.parseWsOrderTrade (tradeRaw, market);
                 stored.append (trade);
@@ -977,16 +976,15 @@ export default class lighter extends lighterRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol');
-        let stored = this.safeValue (this.liquidations, symbol);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
-            this.liquidations = new ArrayCache (limit);
-            stored = this.liquidations;
-        }
+        // watchLiquidations returns the batch directly, without filtering other symbols.
+        const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
+        this.liquidations = new ArrayCache (limit);
+        const stored = this.liquidations;
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt (dataLength - 1 - i);
-            const liquidation = this.parseWsLiquidation (this.safeDict (data, iReversed, {}), market);
+            const raw = this.safeDict (data, iReversed, {});
+            const liquidation = this.parseWsLiquidation (raw, market) as Liquidation;
             stored.append (liquidation);
         }
         const messageHash = this.getMessageHash ('liquidations', symbol);

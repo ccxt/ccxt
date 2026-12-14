@@ -631,7 +631,7 @@ export default class polymarket extends Exchange {
             const seen: Dict = {};
             const unioned: Dict[] = [];
             for (let ti = 0; ti < requestedTagsLength; ti++) {
-                const singleTagParams = this.extend ({}, params);
+                const singleTagParams: Dict = this.extend ({}, params);
                 singleTagParams['tags'] = [ requestedTags[ti] ];
                 const tagEvents: Dict[] = await this.fetchRawEventsList (singleTagParams);
                 for (let ei = 0; ei < tagEvents.length; ei++) {
@@ -4018,12 +4018,11 @@ export default class polymarket extends Exchange {
         if (this.trades === undefined) {
             this.trades = {};
         }
-        let stored = this.safeValue (this.trades, outcome);
-        if (stored === undefined) {
+        if (!(outcome in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[outcome] = stored;
+            this.trades[outcome] = new ArrayCache (limit);
         }
+        const stored = this.trades[outcome];
         stored.append (trade);
         client.resolve (stored, 'trades::' + outcome);
     }
@@ -4066,7 +4065,7 @@ export default class polymarket extends Exchange {
         const messageHash = 'trades::' + outcomeValue;
         const subscribeHash = 'subscribe::' + tokenId;
         const subscribeMsg = { 'assets_ids': [ tokenId ], 'type': 'market' };
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const trades = await this.watch (url, messageHash, subscribeMsg, subscribeHash);
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }

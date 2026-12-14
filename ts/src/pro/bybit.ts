@@ -465,7 +465,7 @@ export default class bybit extends bybitRest {
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString (marketIds, i, '');
-            const symbol = symbolsValue[i];
+            const symbol = this.safeString (symbolsValue, i, '');
             topics.push (topic + '.' + marketId);
             subMessageHashes.push ('ticker:' + symbol);
             messageHashes.push ('unsubscribe:ticker:' + symbol);
@@ -694,7 +694,7 @@ export default class bybit extends bybitRest {
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString (marketIds, i, '');
-            const symbol = symbolsValue[i];
+            const symbol = this.safeString (symbolsValue, i, '');
             topics.push ('orderbook.1.' + marketId);
             subMessageHashes.push ('bidask:' + symbol);
             messageHashes.push ('unsubscribe:bidask:' + symbol);
@@ -876,11 +876,10 @@ export default class bybit extends bybitRest {
         }
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol: string = this.safeString (market, 'symbol', '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe) === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const stored = this.ohlcvs[symbol][timeframe];
@@ -1265,12 +1264,11 @@ export default class bybit extends bybitRest {
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         for (let j = 0; j < trades.length; j++) {
             const parsed = this.parseWsTrade (trades[j], market);
             stored.append (parsed);
@@ -1325,7 +1323,7 @@ export default class bybit extends bybitRest {
         const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const timestamp = this.safeInteger2 (trade, 't', 'T');
         let side = this.safeStringLower (trade, 'S');
-        let takerOrMaker: Str = undefined;
+        let takerOrMaker: Bool = undefined;
         if (side === undefined) {
             side = 'sell';
             if (this.safeBool (trade, 'm', false)) {
@@ -1333,7 +1331,7 @@ export default class bybit extends bybitRest {
             }
         } else {
             // spot private
-            takerOrMaker = this.safeValue (trade, 'm');
+            takerOrMaker = this.safeBool (trade, 'm');
         }
         const price = this.safeString (trade, 'p');
         const amount = this.safeString2 (trade, 'q', 'v');
@@ -2410,7 +2408,7 @@ export default class bybit extends bybitRest {
         //         "bonus": "0"
         //     }
         //
-        const account = this.account ();
+        const account: Dict = this.account ();
         const currencyId = this.safeString2 (balance, 'a', 'coin');
         const code = this.safeCurrencyCode (currencyId);
         account['free'] = this.safeStringN (balance, [ 'availableToWithdraw', 'f', 'free' ]);
@@ -2519,7 +2517,7 @@ export default class bybit extends bybitRest {
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const expiresInt = this.milliseconds () + 10000;
             const expires = this.numberToString (expiresInt);
@@ -2699,9 +2697,9 @@ export default class bybit extends bybitRest {
             'auth': this.handleAuthenticate,
             'unsubscribe': this.handleUnSubscribe,
         };
-        const exacMethod = this.safeValue (methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call (this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call (this, client, message);
             return;
         }
         // 'order' is a substring of 'orderbook', so an orderbook topic like
@@ -2785,8 +2783,10 @@ export default class bybit extends bybitRest {
         const code = this.safeInteger (message, 'retCode');
         const messageHash = 'authenticated';
         if (success || (code === 0)) {
-            const future = this.safeValue (client.futures, messageHash);
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);

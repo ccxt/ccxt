@@ -86,7 +86,7 @@ export default class lbank extends lbankRest {
      * @returns {boolean} true
      */
     async unSubscribe (subHash: string, request: Dict, subscription: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const client = this.client (url);
         if (subHash in client.subscriptions) {
             try {
@@ -290,14 +290,14 @@ export default class lbank extends lbankRest {
                 return;
             }
         }
-        const timeframe = this.findTimeframe (timeframeId, timeframes);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const timeframe = this.findTimeframe (timeframeId, timeframes) as string;
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe as string] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         if (records !== undefined) {
             const rawOHLCV = this.safeList (records, 0, []);
             const parsed = [
@@ -586,23 +586,21 @@ export default class lbank extends lbankRest {
             // a trade lbank pushed before it processed an unWatchTrades, which it does not acknowledge
             return;
         }
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const rawTrades: Dict[] = this.safeList (message, 'trades', [ rawTrade ]);
         for (let i = 0; i < rawTrades.length; i++) {
             const trade = this.parseWsTrade (rawTrades[i], market);
             trade['symbol'] = symbol;
             stored.append (trade);
         }
-        this.trades[symbol] = stored;
         let messageHash = 'trades:' + symbol;
-        client.resolve (this.trades[symbol], messageHash);
+        client.resolve (stored, messageHash);
         messageHash = 'fetchTrades:' + symbol;
-        client.resolve (this.trades[symbol], messageHash);
+        client.resolve (stored, messageHash);
     }
 
     override parseWsTrade (trade: Dict | List, market: Market = undefined): Trade {
@@ -1066,8 +1064,8 @@ export default class lbank extends lbankRest {
             'orderUpdate': this.handleOrders,
             'assetUpdate': this.handleBalance,
         };
-        const handler = this.safeValue (handlers, type);
-        if (handler !== undefined) {
+        if ((type !== undefined) && (type in handlers)) {
+            const handler = handlers[type];
             handler.call (this, client, message);
         }
     }

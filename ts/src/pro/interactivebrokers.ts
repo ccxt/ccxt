@@ -4,7 +4,7 @@
 import interactivebrokersRest from '../interactivebrokers.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, NullableList, List } from '../base/types.js';
+import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -144,6 +144,8 @@ export default class interactivebrokers extends interactivebrokersRest {
             // instantiate client
             const newClient = this.client (url);
             this.options['ws'] = wsOptions;
+            // A replacement connection can reuse the same URL while an old timer is still pending.
+            newClient.subscriptions['ibkrConnectionId'] = this.uuid ();
             const tickleInterval = this.safeInteger (this.options, 'tickleInterval', 240000);
             this.delay (tickleInterval, this.ibkrKeepAliveSession, newClient);
         }
@@ -172,9 +174,15 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {undefined}
      */
     async ibkrKeepAliveSession (client: Client): Promise<any> {
-        const current = this.safeValue (this.clients, client.url);
-        if (current !== client) {
-            return undefined; // the connection was closed or replaced
+        const url = client.url.toString ();
+        if (!(url in this.clients)) {
+            return undefined; // the connection was closed
+        }
+        const current = this.client (url);
+        const connectionId = this.safeString (client.subscriptions, 'ibkrConnectionId');
+        const currentId = this.safeString (current.subscriptions, 'ibkrConnectionId');
+        if ((connectionId === undefined) || (currentId !== connectionId)) {
+            return undefined; // the connection was replaced
         }
         try {
             await this.webapiPostV1ApiTickle ();
@@ -189,7 +197,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const subscriptionsByHash: Dict = client.subscriptions;
         const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
-            const request = this.safeString (client.subscriptions[keys[i]], 'request');
+            const request = this.safeString (subscriptionsByHash[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+') && !(request in sent)) {
                 sent[request] = true;
                 try {
@@ -273,9 +281,9 @@ export default class interactivebrokers extends interactivebrokersRest {
         const subscriptionsByHash: Dict = client.subscriptions;
         const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
-            const request = this.safeString (client.subscriptions[keys[i]], 'request');
+            const request = this.safeString (subscriptionsByHash[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+')) {
-                const conid = this.safeString (client.subscriptions[keys[i]], 'conid');
+                const conid = this.safeString (subscriptionsByHash[keys[i]], 'conid');
                 if (conid === marketId) {
                     return undefined; // still in use
                 }
@@ -466,7 +474,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             previous = this.safeDict (this.bidsasks, symbol, {});
         }
         const previousInfo = this.safeDict (previous, 'info', {});
-        const merged = this.extend (previousInfo, message);
+        const merged: Dict = this.extend (previousInfo, message);
         if (this.safeInteger (message, '_updated') === undefined) {
             merged['_updated'] = this.milliseconds ();
         }
@@ -627,13 +635,18 @@ export default class interactivebrokers extends interactivebrokersRest {
         if (subscription === undefined) {
             return;
         }
-        const symbol = this.safeString (subscription, 'symbol') as string;
-        const timeframe = this.safeString (subscription, 'timeframe') as string;
-        const market = this.safeMarket (marketId);
-        const stored: NullableList = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbol = this.safeString (subscription, 'symbol');
+        const timeframe = this.safeString (subscription, 'timeframe');
+        if ((symbol === undefined) || (timeframe === undefined)) {
             return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            return;
+        }
+        const liveCache = this.ohlcvs[symbol][timeframe];
+        const market = this.safeMarket (marketId);
+        const stored: List = this.toArray (liveCache);
         const data = this.safeList (message, 'data', []);
         const bars: OHLCV[] = [];
         let lastHistoryTimestamp: Int = undefined;
@@ -656,7 +669,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
         for (let i = 0; i < stored.length; i++) {
-            const candle = stored[i];
+            const candle = this.safeList (stored, i) as OHLCV;
             const candleTimestamp = this.safeInteger (candle, 0, 0);
             if ((lastHistoryTimestamp === undefined) || (candleTimestamp > lastHistoryTimestamp)) {
                 bars.push (candle);
@@ -664,8 +677,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         const sorted = this.sortBy (bars, 0);
         const ohlcvLimit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-        this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (ohlcvLimit);
-        const cache = this.ohlcvs[symbol][timeframe];
+        const cache = new ArrayCacheByTimestamp (ohlcvLimit);
+        this.ohlcvs[symbol][timeframe] = cache;
         for (let i = 0; i < sorted.length; i++) {
             cache.append (sorted[i]);
         }
@@ -756,7 +769,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const timeframes = Object.keys (ohlcvsBySymbol);
         for (let i = 0; i < timeframes.length; i++) {
             const timeframe = timeframes[i];
-            const stored: ArrayCacheByTimestamp = ohlcvsBySymbol[timeframe];
+            const stored = this.ohlcvs[symbol][timeframe];
             const duration = this.parseTimeframe (timeframe) * 1000;
             const candleTimestamp = this.parseToInt (timestamp / duration) * duration;
             const candles: List = this.toArray (stored);
@@ -957,11 +970,10 @@ export default class interactivebrokers extends interactivebrokersRest {
         client.subscriptions[messageHash] = subscription;
         const timestamp = this.milliseconds ();
         const snapshot = this.parseOrderBook ({ 'bids': bids, 'asks': asks }, symbol, timestamp);
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
-            this.orderbooks[symbol] = orderbook;
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
         }
+        const orderbook = this.orderbooks[symbol];
         orderbook.reset (snapshot);
         client.resolve (orderbook, messageHash);
     }
@@ -1084,7 +1096,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the updates are partial, e.g. { "acct": "U1234567", "orderId": 1911471157, "status": "Cancelled" } without the conid,
         // they are merged into the previous raw order of the same orderId
         const subscription = this.safeDict (client.subscriptions, 'sor');
-        const rawOrders = this.safeDict (subscription, 'rawOrders', {});
+        const rawOrders: Dict = this.safeDict (subscription, 'rawOrders', {});
         const symbols: Dict = {};
         for (let i = 0; i < args.length; i++) {
             const rawOrder = args[i];
@@ -1337,7 +1349,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 continue; // aggregated entry in the account base currency
             }
             const code = this.safeCurrencyCode (currencyId) as string;
-            const account = this.safeDict (this.balance, code, this.account ());
+            const account: Dict = this.safeDict (this.balance, code, this.account ());
             account['total'] = cash;
             account['free'] = undefined; // recomputed from total - used
             this.balance[code] = account;

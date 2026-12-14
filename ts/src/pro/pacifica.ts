@@ -1177,15 +1177,13 @@ export default class pacifica extends pacificaRest {
             return;
         }
         const messageHash = 'candles:' + timeframe + ':' + symbol;
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        let ohlcv = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (ohlcv === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            ohlcv = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = ohlcv;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const ohlcv = this.ohlcvs[symbol][timeframe];
         const parsed = this.parseOHLCV (data);
         ohlcv.append (parsed);
         client.resolve (ohlcv, messageHash);
@@ -1413,10 +1411,8 @@ export default class pacifica extends pacificaRest {
         const subMessageHash = 'candles:' + timeframe + ':' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
-        if ((symbol !== undefined) && (symbol in this.ohlcvs)) {
-            if (timeframe in this.ohlcvs[symbol]) {
-                delete this.ohlcvs[symbol][timeframe];
-            }
+        if (symbol !== undefined) {
+            this.cleanCache ({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [ [ symbol, timeframe ] ] });
         }
     }
 
@@ -1511,9 +1507,9 @@ export default class pacifica extends pacificaRest {
             'subscribe': this.handleSubscriptionResponse,
             'unsubscribe': this.handleSubscriptionResponse,
         };
-        const exacMethod = this.safeValue (methods, topic);
-        if (exacMethod !== undefined) {
-            exacMethod.call (this, client, message);
+        if (topic in methods) {
+            const exactMethod = methods[topic];
+            exactMethod.call (this, client, message);
             return;
         }
         if (postType !== undefined) {

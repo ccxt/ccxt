@@ -537,12 +537,11 @@ export default class bingx extends bingxRest {
         } else {
             trades = [ this.parseTrade (this.safeDict (message, 'data', {}), market) ];
         }
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         for (let j = 0; j < trades.length; j++) {
             stored.append (trades[j]);
         }
@@ -706,8 +705,7 @@ export default class bingx extends bingxRest {
         }
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
+        if (!(symbol in this.orderbooks)) {
             // const limit = [ 5, 10, 20, 50, 100 ]
             const subscriptionHash = dataType;
             const subscription = this.safeDict (client.subscriptions, subscriptionHash);
@@ -716,7 +714,7 @@ export default class bingx extends bingxRest {
             const limit = this.safeInteger (subscription, 'limit', 100);
             this.orderbooks[symbol] = this.orderBook ({}, limit);
         }
-        orderbook = this.orderbooks[symbol];
+        const orderbook = this.orderbooks[symbol];
         let snapshot: OrderBook;
         let timestamp = this.safeInteger2 (message, 'timestamp', 'ts');
         timestamp = this.safeInteger2 (data, 'timestamp', 'ts', timestamp);
@@ -858,22 +856,25 @@ export default class bingx extends bingxRest {
             candles = [ this.safeDict (data, 'K', {}) ];
         }
         const symbol: string = this.safeString (market, 'symbol', '');
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         const timeframeParts = dataType.split ('_');
         const rawTimeframe = this.safeString (timeframeParts, 1);
         const marketOptions = this.safeDict (this.options, marketType);
         const timeframes = this.safeDict (marketOptions, 'timeframes', {});
         const unifiedTimeframe = this.findTimeframe (rawTimeframe, timeframes);
-        if (this.safeValue (this.ohlcvs[symbol], unifiedTimeframe) === undefined) {
-            const subscriptionHash = dataType;
-            const subscription = this.safeDict (client.subscriptions, subscriptionHash);
+        if (unifiedTimeframe === undefined) {
+            return;
+        }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(unifiedTimeframe in symbolOhlcvs)) {
+            const subscription = this.safeDict (client.subscriptions, dataType);
             // subscription.limit is only set when watchOHLCV registers the subscription;
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
             const limit = this.safeInteger (subscription, 'limit', this.safeInteger (this.options, 'OHLCVLimit', 1000));
-            this.ohlcvs[symbol][(unifiedTimeframe as string)] = new ArrayCacheByTimestamp (limit);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][unifiedTimeframe] = new ArrayCacheByTimestamp (limit);
         }
-        const stored = this.ohlcvs[symbol][(unifiedTimeframe as string)];
+        const stored = this.ohlcvs[symbol][unifiedTimeframe];
         for (let i = 0; i < candles.length; i++) {
             const candle = candles[i];
             const parsed = this.parseWsOHLCV (candle, market);
@@ -1405,7 +1406,7 @@ export default class bingx extends bingxRest {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
         const cache = this.positions;
-        const data = this.safeDict (message, 'a', {});
+        const data: Dict = this.safeDict (message, 'a', {});
         if (!('P' in data)) {
             return;
         }
@@ -1837,7 +1838,7 @@ export default class bingx extends bingxRest {
             const balance = data[i];
             const currencyId = this.safeString (balance, 'a');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             account['info'] = balance;
             account['used'] = this.safeString (balance, 'lk');
             account['free'] = this.safeString (balance, 'wb');

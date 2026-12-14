@@ -105,18 +105,16 @@ export default class luno extends lunoRest {
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbolValue;
-        let stored = this.safeValue (this.trades, symbolValue);
-        if (stored === undefined) {
+        if (!(symbolValue in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbolValue] = stored;
+            this.trades[symbolValue] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbolValue];
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
             const trade = this.parseTrade (rawTrade, market);
             stored.append (trade);
         }
-        this.trades[symbolValue] = stored;
         client.resolve (stored, messageHash);
     }
 
@@ -229,7 +227,7 @@ export default class luno extends lunoRest {
         const orderbook = this.orderbooks[symbol];
         const asks = this.safeList (message, 'asks');
         if (asks === undefined) {
-            const inSequence = this.isOrderBookDeltaInSequence (client, message, symbol);
+            const inSequence = this.handleOrderBookSequence (client, message, symbol, orderbook);
             if (!inSequence) {
                 return;
             }
@@ -395,15 +393,15 @@ export default class luno extends lunoRest {
     /**
      * @ignore
      * @method
-     * @name luno#isOrderBookDeltaInSequence
+     * @name luno#handleOrderBookSequence
      * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
      * @param {object} client the websocket client the frame arrived on
      * @param {object} message the delta frame
      * @param {string} symbol unified market symbol of the book
+     * @param {object} orderbook the stored book for this symbol
      * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
      */
-    isOrderBookDeltaInSequence (client: Client, message: Dict, symbol: string): boolean {
-        const orderbook = this.orderbooks[symbol];
+    handleOrderBookSequence (client: Client, message: Dict, symbol: string, orderbook: WsOrderBook): boolean {
         const storedNonce = this.safeInteger (orderbook, 'nonce');
         if (storedNonce === undefined) {
             // no snapshot was received yet, deltas cannot be applied to an

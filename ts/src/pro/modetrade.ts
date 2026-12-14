@@ -6,7 +6,7 @@ import { AuthenticationError, NotSupported, ExchangeError } from '../base/errors
 import { ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCache, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 import { eddsa } from '../base/functions/crypto.js';
-import type { Balances, Bool, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Fee, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -462,16 +462,16 @@ export default class modetrade extends modetradeRest {
             this.safeNumber (data, 'close'),
             this.safeNumber (data, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        const ohlcvCache = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        ohlcvCache.append (parsed);
-        client.resolve (ohlcvCache, topic);
+        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        const stored: ArrayCacheByTimestamp = current[timeframe];
+        stored.append (parsed);
+        client.resolve (stored, topic);
     }
 
     /**
@@ -623,8 +623,7 @@ export default class modetrade extends modetradeRest {
         const success = this.safeBool (message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = this.safeValue (client.futures, 'authenticated');
-            future.resolve (true);
+            client.reusableFuture (messageHash).resolve (true);
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);
@@ -648,7 +647,7 @@ export default class modetrade extends modetradeRest {
         const messageHash = 'authenticated';
         const event = 'auth';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const ts = this.nonce ().toString ();
             let secret = this.secret;
@@ -981,7 +980,7 @@ export default class modetrade extends modetradeRest {
             const orders = this.safeDict (cachedOrders.hashmap, symbol, {});
             const order = (orderId === undefined) ? undefined : this.safeDict (orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue (order, 'fee');
+                const fee = this.safeDict (order, 'fee') as Fee;
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -1123,9 +1122,8 @@ export default class modetrade extends modetradeRest {
             }
         }
         // don't remove the future from the .futures cache
-        const future = this.safeValue (client.futures, messageHash);
-        if (future !== undefined) {
-            future.resolve (cache);
+        if (messageHash in client.futures) {
+            client.reusableFuture (messageHash).resolve (cache);
             client.resolve (cache, 'positions');
         }
     }
@@ -1318,7 +1316,7 @@ export default class modetrade extends modetradeRest {
             const key = keys[i];
             const value = this.safeDict (balances, key);
             const code = this.safeCurrencyCode (key);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const total = this.safeString (value, 'holding');
             const used = this.safeString (value, 'frozen');
             account['total'] = total;
@@ -1384,41 +1382,24 @@ export default class modetrade extends modetradeRest {
             'balance': this.handleBalance,
             'bbos': this.handleBidAsk,
         };
-        const event = this.safeString (message, 'event');
-        let method = (event === undefined) ? undefined : this.safeValue (methods, event);
-        if (method !== undefined) {
-            method.call (this, client, message);
-            return;
+        let name = this.safeString (message, 'event', '');
+        if (!(name in methods)) {
+            name = this.safeString (message, 'topic', '');
         }
-        const topic = this.safeString (message, 'topic');
-        if (topic !== undefined) {
-            method = this.safeValue (methods, topic);
-            if (method !== undefined) {
-                method.call (this, client, message);
+        if (!(name in methods)) {
+            const splitTopic = name.split ('@');
+            const splitLength = splitTopic.length;
+            if (splitLength !== 2) {
                 return;
             }
-            const splitTopic = topic.split ('@');
-            const splitLength = splitTopic.length;
-            if (splitLength === 2) {
-                const name = this.safeString (splitTopic, 1);
-                if (name === undefined) {
-                    return;
-                }
-                method = this.safeValue (methods, name);
-                if (method !== undefined) {
-                    method.call (this, client, message);
-                    return;
-                }
-                const splitName = name.split ('_');
-                const splitNameLength = splitTopic.length;
-                if (splitNameLength === 2) {
-                    const splitNameFirst = this.safeString (splitName, 0);
-                    method = (splitNameFirst === undefined) ? undefined : this.safeValue (methods, splitNameFirst);
-                    if (method !== undefined) {
-                        method.call (this, client, message);
-                    }
-                }
+            name = this.safeString (splitTopic, 1, '');
+            if (!(name in methods)) {
+                name = this.safeString (name.split ('_'), 0, '');
             }
+        }
+        if (name in methods) {
+            const method = methods[name];
+            method.call (this, client, message);
         }
     }
 

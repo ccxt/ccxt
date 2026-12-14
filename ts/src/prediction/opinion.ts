@@ -1551,7 +1551,7 @@ export default class opinion extends Exchange {
         return {
             'r': '0x' + r,
             's': '0x' + s,
-            'v': this.sum (27, signature['v']),
+            'v': this.sum (27, this.safeInteger (signature, 'v')),
         };
     }
 
@@ -1804,14 +1804,18 @@ export default class opinion extends Exchange {
             'marketId': marketId,
         };
         const subscriptionKey = channel + ':' + this.safeString (subscribeMsg, 'marketId', '');
-        const isNewSubscription = this.safeValue (client.subscriptions, subscriptionKey) === undefined;
+        const isNewSubscription = this.safeBool (client.subscriptions, subscriptionKey) === undefined;
         if (isNewSubscription) {
             await this.seedOrderBook (outcome, sym, limit);
         }
         const future = this.watch (url, messageHash, subscribeMsg, subscriptionKey);
         if (isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next delta
-            client.resolve (this.safeValue (this.orderbooks, sym), messageHash);
+            if (sym !== undefined) {
+                client.resolve (this.orderbooks[sym], messageHash);
+            } else {
+                client.resolve (undefined, messageHash);
+            }
         }
         const orderbook: WsOrderBook = await future;
         return orderbook.limit ();
@@ -1905,7 +1909,7 @@ export default class opinion extends Exchange {
             'last': last,
             'info': message,
         }, outcomeObj);
-        const cachedTickers = this.safeDict (this.options, 'wsTickers', {});
+        const cachedTickers: Dict = this.safeDict (this.options, 'wsTickers', {});
         cachedTickers[sym] = ticker;
         this.options['wsTickers'] = cachedTickers;
         client.resolve (ticker, 'ticker::' + sym);
@@ -1973,7 +1977,7 @@ export default class opinion extends Exchange {
         if (this.trades === undefined) {
             this.trades = this.createSafeDictionary ();
         }
-        if (this.safeValue (this.trades, sym) === undefined) {
+        if (!(sym in this.trades)) {
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[sym] = new ArrayCache (tradesLimit);
         }

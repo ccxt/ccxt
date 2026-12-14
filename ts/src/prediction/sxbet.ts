@@ -2075,7 +2075,7 @@ export default class sxbet extends Exchange {
     override async fetchOrderBook (outcome: string, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrderBook> {
         await this.loadOutcome (outcome);
         const outcomeObj = this.outcome (outcome);
-        const marketHash = this.safeString (outcomeObj['info'], 'marketHash');
+        const marketHash = this.safeString (this.safeDict (outcomeObj, 'info'), 'marketHash');
         const outcomeId = this.safeString (outcomeObj, 'outcomeId');
         const isOutcomeOne = (outcomeId === marketHash);
         const request: Dict = { 'marketHash': marketHash };
@@ -2156,17 +2156,13 @@ export default class sxbet extends Exchange {
     }
 
     requestId (url: Str): int {
-        const existing = this.safeValue (this.options, 'requestId');
-        if (existing === undefined) {
-            this.options['requestId'] = this.createSafeDictionary ();
-        }
         const options: Dict = this.safeDict (this.options, 'requestId', {});
         const previousValue = this.safeInteger (options, url, 0);
         const newValue = this.sum (previousValue, 1);
         if (url !== undefined) {
             options[url] = newValue;
-            this.options['requestId'] = options;
         }
+        this.options['requestId'] = options;
         return newValue;
     }
 
@@ -2206,8 +2202,7 @@ export default class sxbet extends Exchange {
         // per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
         const client = this.client (url);
-        const connectSent = this.safeValue (client.subscriptions, 'connect');
-        if (connectSent === undefined) {
+        if (this.safeBool (client.subscriptions, 'connect') === undefined) {
             this.options['wsConnected'] = false;
             const token = await this.fetchSxbetRealtimeToken ();
             const requestId = this.requestId (url);
@@ -2265,6 +2260,10 @@ export default class sxbet extends Exchange {
         const requestIdString = this.safeString (msg, 'id');
         const pendingRequests = this.safeDict (this.options, 'wsPendingRequests', {});
         const pendingEntry = this.safeDict (pendingRequests, requestIdString);
+        if (pendingEntry !== undefined) {
+            // Both a success and an error reply complete this pending request.
+            this.options['wsPendingRequests'] = this.omit (pendingRequests, requestIdString);
+        }
         const errorReply = this.safeDict (msg, 'error');
         if (errorReply !== undefined) {
             // a rejected connect (bad or expired realtime token) or subscribe (unauthorized or
@@ -2278,20 +2277,15 @@ export default class sxbet extends Exchange {
                 if (subscription === 'connect') {
                     this.options['wsConnected'] = false;
                 }
-                if ((subscription !== undefined) && (subscription in client.subscriptions)) {
+                if ((subscription !== undefined) && (this.safeBool (client.subscriptions, subscription) !== undefined)) {
                     delete client.subscriptions[subscription];
                 }
-                this.options['wsPendingRequests'] = this.omit (pendingRequests, requestIdString);
                 client.reject (error, failedHash);
             } else {
                 // an error that cannot be correlated to one command fails the whole connection
                 client.reject (error);
             }
             return;
-        }
-        if (pendingEntry !== undefined) {
-            // a successful command ack - the tracked request has served its purpose
-            this.options['wsPendingRequests'] = this.omit (pendingRequests, requestIdString);
         }
         const connectReply = this.safeDict (msg, 'connect');
         if (connectReply !== undefined) {
@@ -2309,16 +2303,16 @@ export default class sxbet extends Exchange {
             return;
         }
         const pub = this.safeDict (push, 'pub', {});
-        const data = this.safeValue (pub, 'data');
-        if (data === undefined) {
-            return;
-        }
         // rows arrive either shaped like one object or like an array of objects - normalize to a list
         const batch = this.safeList (pub, 'data');
         let rows: Dict[] = [];
         if (batch !== undefined) {
             rows = batch;
         } else {
+            const data = this.safeDict (pub, 'data');
+            if (data === undefined) {
+                return;
+            }
             rows.push (data);
         }
         const parts = channel.split (':');
@@ -2353,21 +2347,21 @@ export default class sxbet extends Exchange {
         await this.loadOutcome (outcome);
         const outcomeObj = this.outcome (outcome);
         const sym = this.safeString (outcomeObj, 'outcome', '');
-        const marketHash = this.safeString (outcomeObj['info'], 'marketHash', '');
+        const marketHash = this.safeString (this.safeDict (outcomeObj, 'info'), 'marketHash', '');
         const channel = 'orderbook_v3:' + marketHash;
         const messageHash = 'orderbook::' + sym;
         const url = this.safeString (this.urls['api'] as Dict, 'ws');
         await this.connectSxbetCentrifugo (url);
         const client = this.client (url);
-        const isNewSubscription = this.safeValue (client.subscriptions, channel) === undefined;
-        if (this.safeValue (this.orderbooks, sym) === undefined) {
+        const isNewSubscription = this.safeBool (client.subscriptions, channel) === undefined;
+        if (!(sym in this.orderbooks)) {
             // seed from the REST snapshot so the book is served before the first publication
             this.setWsOption ('wsWatchedBooks', sym, marketHash);
             const snapshot = await this.fetchSxbetBookSnapshot (marketHash);
             this.applySxbetWsSnapshot (snapshot);
-            if (this.safeValue (this.orderbooks, sym) === undefined) {
+            if (!(sym in this.orderbooks)) {
                 const emptyBook = this.orderBook ({});
-                this.orderbooks[sym as string] = emptyBook;
+                this.orderbooks[sym] = emptyBook;
             }
         }
         const requestId = this.requestId (url);
@@ -2376,7 +2370,7 @@ export default class sxbet extends Exchange {
         const future = this.watch (url, messageHash, subscribeMsg, channel);
         if (isNewSubscription) {
             // return the freshly-seeded book immediately instead of blocking until the next publication
-            client.resolve (this.safeValue (this.orderbooks, sym), messageHash);
+            client.resolve (this.orderbooks[sym], messageHash);
         }
         const orderbook: WsOrderBook = await future;
         return orderbook.limit ();
@@ -2416,11 +2410,10 @@ export default class sxbet extends Exchange {
             const outcomeId = this.safeString (outcomeObj, 'outcomeId');
             const isOutcomeOne = (outcomeId === marketHash);
             const sides = this.parseSxbetV3BookSides (snapshot, isOutcomeOne);
-            let orderbook = this.safeValue (this.orderbooks, sym);
-            if (orderbook === undefined) {
-                orderbook = this.orderBook ({});
-                this.orderbooks[sym] = orderbook;
+            if (!(sym in this.orderbooks)) {
+                this.orderbooks[sym] = this.orderBook ({});
             }
+            const orderbook = this.orderbooks[sym];
             const bookSnapshot: Dict = {
                 'bids': this.safeList (sides, 'bids', []),
                 'asks': this.safeList (sides, 'asks', []),
@@ -2449,7 +2442,7 @@ export default class sxbet extends Exchange {
             const refreshedLength = refreshed.length;
             for (let j = 0; j < refreshedLength; j++) {
                 const sym = this.safeString (refreshed, j, '');
-                client.resolve (this.safeValue (this.orderbooks, sym), 'orderbook::' + sym);
+                client.resolve (this.orderbooks[sym], 'orderbook::' + sym);
             }
         }
     }
@@ -2467,7 +2460,7 @@ export default class sxbet extends Exchange {
         await this.loadOutcome (outcome);
         const outcomeObj = this.outcome (outcome);
         const sym = this.safeString (outcomeObj, 'outcome', '');
-        const marketHash = this.safeString (outcomeObj['info'], 'marketHash');
+        const marketHash = this.safeString (this.safeDict (outcomeObj, 'info'), 'marketHash');
         const messageHash = 'ticker::' + sym;
         this.setWsOption ('wsWatchedTickers', sym, marketHash);
         const url = this.safeString (this.urls['api'] as Dict, 'ws');
@@ -2621,7 +2614,7 @@ export default class sxbet extends Exchange {
             if (this.trades === undefined) {
                 this.trades = this.createSafeDictionary ();
             }
-            if (this.safeValue (this.trades, sym) === undefined) {
+            if (!(sym in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
                 this.trades[sym] = new ArrayCache (tradesLimit);
             }
@@ -2788,7 +2781,7 @@ export default class sxbet extends Exchange {
         let url = baseUrl + '/' + this.implodeParams (path, params);
         const query: Dict = this.extend ({}, this.omit (params, this.extractParams (path)));
         const existingHeaders = {};
-        const headersExtended: any = this.extend ({
+        const headersExtended: Dict = this.extend ({
             'Accept': 'application/json',
             'Content-Type': 'application/json',
         }, existingHeaders);

@@ -4,6 +4,7 @@ import extendedRest from '../extended.js';
 import { ExchangeError, InvalidNonce } from '../base/errors.js';
 import type { Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 
 // ----------------------------------------------------------------------------
@@ -105,11 +106,11 @@ export default class extended extends extendedRest {
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
             this.orderbooks[symbol] = this.orderBook ({}, limit);
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (type === 'SNAPSHOT') {
             const snapshot = this.parseOrderBook (data, symbol, timestamp, 'b', 'a', 'p', 'q');
             snapshot['nonce'] = nonce;
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
             client.resolve (orderbook, messageHash);
             return;
         }
@@ -732,13 +733,12 @@ export default class extended extends extendedRest {
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const defaultLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const previousNonce = this.safeInteger (subscription, 'nonce');
         const nonce = this.safeInteger (message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
@@ -829,6 +829,9 @@ export default class extended extends extendedRest {
             return;
         }
         const symbol = this.safeString (subscription, 'symbol');
+        if (symbol === undefined) {
+            return;
+        }
         const timeframe: string = this.safeString (subscription, 'timeframe', '');
         const candleType: string = this.safeString (subscription, 'candleType', '');
         let cacheKey: string = timeframe;
@@ -836,14 +839,14 @@ export default class extended extends extendedRest {
             cacheKey = cacheKey + ':' + candleType;
         }
         const messageHash = this.safeString (subscription, 'messageHash');
-        this.ohlcvs[symbol as string] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol as string], cacheKey);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(cacheKey in symbolOhlcvs)) {
             const defaultLimit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol as string][cacheKey as string] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][cacheKey] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][cacheKey];
         const previousNonce = this.safeInteger (subscription, 'nonce');
         const nonce = this.safeInteger (message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {

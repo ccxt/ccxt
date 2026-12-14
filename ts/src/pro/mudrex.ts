@@ -72,7 +72,7 @@ export default class mudrex extends mudrexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'ticker:' + symbolValue;
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         this.setBrokerHeaders ();
         const baseIdString = this.safeString (market, 'baseId', '');
         const quoteIdString = this.safeString (market, 'quoteId', '');
@@ -106,7 +106,7 @@ export default class mudrex extends mudrexRest {
                 assets.push (assetId);
             }
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         this.setBrokerHeaders ();
         const subscribe: Dict = {
             'id': this.requestId (),
@@ -147,7 +147,7 @@ export default class mudrex extends mudrexRest {
         const streamQuoteId = this.safeString (market, 'quoteId', '');
         const stream = prefix + '@' + interval + '@' + streamBaseId.toLowerCase () + streamQuoteId.toLowerCase ();
         const messageHash = stream;
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         this.setBrokerHeaders ();
         const subscribe: Dict = {
             'id': this.requestId (),
@@ -203,7 +203,7 @@ export default class mudrex extends mudrexRest {
         const tf = this.findTimeframe (interval);
         const data = this.safeDict (message, 'data', {});
         const s = this.safeString (data, 's');
-        if (s === undefined) {
+        if ((s === undefined) || (tf === undefined)) {
             return;
         }
         const market = this.safeMarket (s.toUpperCase ());
@@ -216,15 +216,13 @@ export default class mudrex extends mudrexRest {
             this.safeNumber (data, 'c'),
             this.safeNumber (data, 'v'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), tf);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(tf in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && tf !== undefined) {
-                this.ohlcvs[symbol][tf] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][tf] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][tf];
         stored.append (parsed);
         const messageHash = stream;
         client.resolve (stored, messageHash);

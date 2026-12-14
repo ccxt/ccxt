@@ -167,7 +167,7 @@ export default class bitrue extends bitrueRest {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'a');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const free = this.safeString (balance, 'F');
             const used = this.safeString (balance, 'L');
             const balanceUpdateTime = this.safeInteger (balance, 'T', 0);
@@ -436,7 +436,7 @@ export default class bitrue extends bitrueRest {
         const symbols = Object.keys (markets);
         for (let i = 0; i < symbols.length; i++) {
             const symbolId: string = symbols[i];
-            const candidate = this.safeValue (markets, symbolId);
+            const candidate = this.safeDict (markets, symbolId);
             if (!this.safeBool (candidate, 'swap', false)) {
                 continue;
             }
@@ -491,7 +491,7 @@ export default class bitrue extends bitrueRest {
      * @returns {boolean} true
      */
     async unSubscribe (subHash: string, channel: string, cbId: string, subscription: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws']['futurePublic'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'futurePublic', '');
         const client = this.client (url);
         if (subHash in client.subscriptions) {
             const request: Dict = {
@@ -626,21 +626,20 @@ export default class bitrue extends bitrueRest {
         }
         const tick = this.safeDict (message, 'tick', {});
         const data: Dict[] = this.safeList (tick, 'data', []);
-        let appended = false;
-        let stored = this.safeValue (this.trades, symbol);
-        for (let i = 0; i < data.length; i++) {
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                stored = new ArrayCache (limit);
-                this.trades[symbol] = stored;
-            }
+        const dataLength = data.length;
+        if (dataLength === 0) {
+            return;
+        }
+        if (!(symbol in this.trades)) {
+            const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
+            this.trades[symbol] = new ArrayCache (limit);
+        }
+        const stored = this.trades[symbol];
+        for (let i = 0; i < dataLength; i++) {
             const trade = this.parseWsTrade (data[i], market);
             stored.append (trade);
-            appended = true;
         }
-        if (appended) {
-            client.resolve (stored, messageHash);
-        }
+        client.resolve (stored, messageHash);
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
@@ -975,13 +974,10 @@ export default class bitrue extends bitrueRest {
             this.handlePing (client, message);
         } else {
             const event = this.safeString (message, 'e');
-            const handlers: Dict = {
-                'BALANCE': this.handleBalance,
-                'ORDER': this.handleOrder,
-            };
-            const handler = this.safeValue (handlers, event);
-            if (handler !== undefined) {
-                handler.call (this, client, message);
+            if (event === 'BALANCE') {
+                this.handleBalance (client, message);
+            } else if (event === 'ORDER') {
+                this.handleOrder (client, message);
             }
         }
     }

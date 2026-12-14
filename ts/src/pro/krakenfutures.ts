@@ -80,7 +80,7 @@ export default class krakenfutures extends krakenfuturesRest {
         const messageHash = 'challenge';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const request: Dict = {
                 'event': 'challenge',
@@ -574,14 +574,11 @@ export default class krakenfutures extends krakenfuturesRest {
             const market = this.market (marketId);
             const symbol = market['symbol'];
             const messageHash = this.getMessageHash ('trade', undefined, symbol);
-            // safeValue, not safeList: the values are ArrayCache instances, and
-            // the typed accessor casts them to a plain list in c#, which throws
-            let tradesArray = this.safeValue (this.trades, symbol);
-            if (tradesArray === undefined) {
+            if (!(symbol in this.trades)) {
                 const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
-                tradesArray = new ArrayCache (tradesLimit);
-                this.trades[symbol] = tradesArray;
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const tradesArray = this.trades[symbol];
             if (channel === 'trade_snapshot') {
                 const trades: Dict[] = this.safeList (message, 'trades', []);
                 const length = trades.length;
@@ -806,7 +803,7 @@ export default class krakenfutures extends krakenfuturesRest {
                 let totalAmount: Str = '0';
                 const trades: Dict[] = this.safeList (previousOrder, 'trades', []);
                 for (let i = 0; i < trades.length; i++) {
-                    const currentTrade = trades[i];
+                    const currentTrade: Dict = trades[i];
                     totalCost = Precise.stringAdd (totalCost, this.numberToString (currentTrade['cost']));
                     totalAmount = Precise.stringAdd (totalAmount, this.numberToString (currentTrade['amount']));
                 }
@@ -968,7 +965,7 @@ export default class krakenfutures extends krakenfuturesRest {
             for (let j = 0; j < cachedIds.length; j++) {
                 const cachedId = cachedIds[j];
                 if (!(cachedId in snapshotIds)) {
-                    const cachedOrder = this.safeDict (ordersById, cachedId, {});
+                    const cachedOrder: Dict = this.safeDict (ordersById, cachedId, {});
                     const cachedStatus = this.safeString (cachedOrder, 'status');
                     // parseWsOrder leaves status undefined for snapshot and
                     // non-cancel updates, so undefined means open here
@@ -1786,8 +1783,8 @@ export default class krakenfutures extends krakenfuturesRest {
                 'balances_snapshot': this.handleBalance,
                 'open_positions': this.handlePositions,
             };
-            const method = this.safeValue (methods, feed);
-            if (method !== undefined) {
+            if ((feed !== undefined) && (feed in methods)) {
+                const method = methods[feed];
                 method.call (this, client, message);
             }
         }
@@ -1814,12 +1811,14 @@ export default class krakenfutures extends krakenfuturesRest {
             const signature = this.hmac (hashedChallenge, base64Secret, sha512, 'base64');
             this.options['challenge'] = challenge;
             this.options['signedChallenge'] = signature;
-            const future = this.safeValue (client.futures, messageHash);
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
-            if (messageHash in client.subscriptions) {
+            if (this.safeBool (client.subscriptions, messageHash) !== undefined) {
                 delete client.subscriptions[messageHash];
             }
         }
