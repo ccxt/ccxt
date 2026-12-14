@@ -99,7 +99,22 @@ jobs:
       - name: export exchanges
         run: npm run export-exchanges
       - name: Generate implicit API
-        run: npm run emitAPI
+        run: |
+          npm run emitAPI
+          if [ "$important_modified" = "false" ]; then
+            # Untouched Rust cores still use the signatures in their committed API wrappers.
+            # Keep the new wrappers only where the corresponding core will be transpiled.
+            api_paths=(':(glob)rust/ccxt-base/src/exchanges/*_api.rs' ':(glob)rust/ccxt-base/src/prediction/*_api.rs')
+            read -r -a rest_ids <<< "$rest_files $ws_files"
+            for id in "${rest_ids[@]}"; do
+              api_paths+=(":(exclude,literal)rust/ccxt-base/src/exchanges/${id}_api.rs")
+            done
+            read -r -a prediction_ids <<< "$prediction_files"
+            for id in "${prediction_ids[@]}"; do
+              api_paths+=(":(exclude,literal)rust/ccxt-base/src/prediction/${id}_api.rs")
+            done
+            git restore --worktree -- "${api_paths[@]}"
+          fi
       - name: Transpile To Rust
         if: env.important_modified == 'true'
         run: tsx build/rustTranspiler.ts && tsx build/rustTranspiler.ts --ws
@@ -116,6 +131,22 @@ jobs:
           else
             echo "Files to process: ${files[*]} (prediction: ${prediction[*]})"
             tsx build/granular-rust-build.ts "${files[@]}" --prediction "${prediction[@]}"
+          fi
+          # Whole-crate passes can rewrite calls in retained cores that were
+          # not transpiled. Keep those cores and their API wrappers as a pair.
+          retained_paths=(':(glob)rust/ccxt-base/src/exchanges/*.rs' ':(glob)rust/ccxt-base/src/prediction/*.rs' ':(glob)rust/ccxt-pro/src/pro/*.rs' ':(exclude,glob)rust/**/mod.rs')
+          for id in "${files[@]}"; do
+            retained_paths+=(":(exclude,literal)rust/ccxt-base/src/exchanges/${id}.rs"
+                             ":(exclude,literal)rust/ccxt-base/src/exchanges/${id}_api.rs"
+                             ":(exclude,literal)rust/ccxt-pro/src/pro/${id}.rs")
+          done
+          for id in "${prediction[@]}"; do
+            retained_paths+=(":(exclude,literal)rust/ccxt-base/src/prediction/${id}.rs"
+                             ":(exclude,literal)rust/ccxt-base/src/prediction/${id}_api.rs")
+          done
+          mapfile -d '' -t retained < <(git diff --name-only -z --diff-filter=M -- "${retained_paths[@]}")
+          if [ "${#retained[@]}" -gt 0 ]; then
+            git restore --worktree -- "${retained[@]}"
           fi
       - name: Build
         run: npm run buildRust

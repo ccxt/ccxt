@@ -3498,6 +3498,62 @@
         ],
         "fetchOpenInterestHistory": [
             {
+                "description": "USDⓈ-M returns the earliest records in a bounded window",
+                "method": "fetchOpenInterestHistory",
+                "url": "https://fapi.binance.com/futures/data/openInterestHist?period=5m&limit=2&symbol=BTCUSDT&startTime=1796716800000&endTime=1796717399999",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    1796716800000,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
+                "description": "linear futures returns latest records with only an upper bound",
+                "method": "fetchOpenInterestHistory",
+                "url": "https://fapi.binance.com/futures/data/openInterestHist?period=5m&limit=2&symbol=BTCUSDT&endTime=1796718000000",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
+                "description": "inverse futures returns latest records with only an upper bound",
+                "method": "fetchOpenInterestHistory",
+                "url": "https://dapi.binance.com/futures/data/openInterestHist?period=5m&limit=2&pair=BTCUSD&contractType=PERPETUAL&endTime=1796718000000",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
+                "description": "COIN-M caps the bounded request at two periods",
+                "method": "fetchOpenInterestHistory",
+                "url": "https://dapi.binance.com/futures/data/openInterestHist?period=5m&limit=2&pair=BTCUSD&contractType=PERPETUAL&startTime=1796716800000&endTime=1796717399999",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    1796716800000,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
                 "description": "Fetch Open Interest History - linear",
                 "method": "fetchOpenInterestHistory",
                 "url": "https://fapi.binance.com/futures/data/openInterestHist?period=5m&symbol=BTCUSDT",
@@ -4603,6 +4659,62 @@
             }
         ],
         "fetchLongShortRatioHistory": [
+            {
+                "description": "USDⓈ-M returns the earliest records in a bounded window",
+                "method": "fetchLongShortRatioHistory",
+                "url": "https://fapi.binance.com/futures/data/globalLongShortAccountRatio?period=5m&endTime=1796717399999&startTime=1796716800000&limit=2&symbol=BTCUSDT",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    1796716800000,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
+                "description": "linear futures returns latest records with only an upper bound",
+                "method": "fetchLongShortRatioHistory",
+                "url": "https://fapi.binance.com/futures/data/globalLongShortAccountRatio?period=5m&endTime=1796718000000&limit=2&symbol=BTCUSDT",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
+                "description": "inverse futures returns latest records with only an upper bound",
+                "method": "fetchLongShortRatioHistory",
+                "url": "https://dapi.binance.com/futures/data/globalLongShortAccountRatio?period=5m&endTime=1796718000000&limit=2&pair=BTCUSD",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
+            {
+                "description": "COIN-M caps the bounded request at two periods",
+                "method": "fetchLongShortRatioHistory",
+                "url": "https://dapi.binance.com/futures/data/globalLongShortAccountRatio?period=5m&endTime=1796717399999&startTime=1796716800000&limit=2&pair=BTCUSD",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    1796716800000,
+                    2,
+                    {
+                        "until": 1796718000000
+                    }
+                ]
+            },
             {
                 "description": "inverse swap fetch long short ratio history",
                 "method": "fetchLongShortRatioHistory",
