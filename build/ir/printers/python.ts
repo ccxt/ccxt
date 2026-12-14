@@ -1436,6 +1436,17 @@ class PythonPrintContext {
         }).join('\n');
     }
 
+    private formatDocLiterals(line: string): string {
+        // Keep URLs and quoted wire values such as 'false' verbatim.
+        return line.split(/(https?:\/\/\S+|['"`](?:true|false|null|undefined)['"`])/g).map((text, i) => {
+            if (i % 2) return text;
+            return text.replace(/\b(true|false)\b/g, (value) => value === 'true' ? 'True' : 'False')
+                .replace(/(?<!-)\b(?:undefined|null)\b/g, 'None')
+                .replace(/\bNone(?:\/[Nn]one)+\b/g, 'None')
+                .replace(/(!==|===) None\b/g, (_, op) => op === '!==' ? 'is not None' : 'is None');
+        }).join('');
+    }
+
     private formatDocstring(c: IRComment, level: number): string {
         const ind = this.ind(level);
         const rawLines = splitCommentLines(c);
@@ -1460,6 +1471,7 @@ class PythonPrintContext {
             }
             prevWasSee = isSee;
 
+            if (!isSee) line = this.formatDocLiterals(line);
             line = line.replace(/\[([^\[\]]*)\]\{@link ([^}]+)\}/g, '`$1 <$2>`');
             if (line.startsWith('@description ')) {
                 line = line.slice('@description '.length);
