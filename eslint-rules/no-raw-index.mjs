@@ -37,12 +37,42 @@ function loadBaseline () {
     return defaultBaseline;
 }
 
-const DICT_TYPES = new Set ([ 'Dict', 'Dictionary', 'Record', 'Market', 'MarketInterface', 'Currency', 'CurrencyInterface' ]);
-const LIST_TYPES = new Set ([ 'List', 'Array', 'Strings' ]);
-const DICT_CALLS = new Set ([ 'safeDict', 'safeDict2', 'safeDictN', 'extend', 'deepExtend', 'indexBy', 'groupBy', 'omit', 'market', 'currency', 'safeMarket', 'safeCurrency' ]);
+const DICT_TYPES = new Set ([
+    'Dict', 'NullableDict', 'Dictionary', 'Record', 'NestedDictionary', 'ExchangeOptions',
+    'Market', 'MarketInterface', 'Currency', 'CurrencyInterface', 'Currencies',
+    'WsOrderBook', 'IndexedOrderBook', 'CountedOrderBook', 'OrderBook', 'OrderBookL3', 'OrderBooks',
+    'Balances', 'Balance', 'BalanceAccount', 'Account', 'PartialBalances',
+    'Order', 'Trade', 'Ticker', 'Tickers', 'Position', 'Transaction', 'TransferEntry', 'LedgerEntry',
+    'FundingRate', 'FundingRates', 'FundingRateHistory', 'FundingHistory',
+    'DepositAddress', 'DepositAddresses', 'DepositWithdrawFee', 'DepositWithdrawFees',
+    'Liquidation', 'Fee', 'FeeInterface', 'FeeString', 'FeeStringInterface', 'TradingFeeInterface', 'TradingFees',
+    'Status', 'MarginModification', 'MarginMode', 'MarginModes', 'MarginLoan',
+    'Leverage', 'Leverages', 'LeverageTier', 'LeverageTiers', 'OpenInterest', 'OpenInterests',
+    'BorrowInterest', 'CrossBorrowRate', 'CrossBorrowRates', 'IsolatedBorrowRate', 'IsolatedBorrowRates',
+    'Greeks', 'AllGreeks', 'Option', 'OptionChain', 'Conversion', 'LastPrice', 'LastPrices',
+    'LongShortRatio', 'PositionModeInfo', 'OrderRequest', 'WithdrawalResponse',
+    'PredictionEvent', 'PredictionMarket', 'PredictionOutcome', 'PredictionOutcomeHandle', 'PredictionOutcomeMarket',
+    'PredictionOrder', 'PredictionTrade', 'PredictionPosition', 'PredictionTicker', 'PredictionTickers',
+    'PredictionOrderBook', 'PredictionTradingFee', 'PredictionOpenInterest', 'PredictionSettlement', 'PredictionOrderRequest',
+]);
+const LIST_TYPES = new Set ([ 'List', 'NullableList', 'Array', 'Strings', 'ReadonlyArray' ]);
+const DICT_CALLS = new Set ([
+    'safeDict', 'safeDict2', 'safeDictN', 'extend', 'deepExtend', 'indexBy', 'groupBy', 'omit',
+    'market', 'currency', 'safeMarket', 'safeCurrency', 'outcome', 'safeOutcome',
+    'orderBook', 'indexedOrderBook', 'countedOrderBook', 'account',
+    'safeMarketStructure', 'depositWithdrawFee', 'safeOrder', 'safeTrade', 'safeBalance',
+    'safeTicker', 'safePosition', 'safeFundingRate', 'safeTransaction', 'safeTransfer', 'safeLedgerEntry',
+]);
 const LIST_CALLS = new Set ([ 'safeList', 'safeList2', 'safeListN', 'toArray', 'arrayConcat', 'sortBy', 'filterBy' ]);
-// typed Exchange fields: Go/Java/C#/Rust declare them as dicts, so `this.options[k]` prints a native index
-const THIS_DICT_FIELDS = new Set ([ 'options', 'urls', 'exceptions', 'fees', 'userAgents', 'has', 'api', 'timeframes', 'precision', 'requiredCredentials', 'headers', 'commonCurrencies', 'features' ]);
+// typed Exchange fields: Go/Java/C#/Rust declare them as typed dicts/SyncMaps/BookMaps/CacheShelves
+const THIS_DICT_FIELDS = new Set ([
+    'options', 'urls', 'exceptions', 'fees', 'userAgents', 'has', 'api', 'timeframes',
+    'precision', 'requiredCredentials', 'headers', 'commonCurrencies', 'features',
+    'httpExceptions', 'networkAliases', 'markets_by_id', 'currencies', 'currencies_by_id',
+    'orderbooks', 'ohlcvs', 'trades', 'tickers', 'balance', 'bidsasks', 'positionsByType', 'fundingRates', 'clients',
+    'outcomes', 'outcomes_by_id', 'events', 'events_by_slug',
+]);
+const CLIENT_DICT_FIELDS = new Set ([ 'subscriptions', 'futures', 'rejections' ]);
 const THIS_LIST_FIELDS = new Set ([ 'symbols', 'ids', 'codes' ]);
 const LIST_RETURNING = new Set ([ 'marketSymbols', 'marketIds', 'marketCodes', 'getListFromObjectValues' ]);
 const SKIP_PATH = /(^|\/)(test|tests|abstract|static_dependencies)\//;
@@ -74,7 +104,68 @@ function kindOfType (t) {
     }
 }
 
-function kindOfInit (e) {
+function unwrapNode (n) {
+    while (n && (n.type === 'TSAsExpression' || n.type === 'TSNonNullExpression' || n.type === 'ChainExpression')) {
+        n = n.expression;
+    }
+    return n;
+}
+
+function isThisProp (n, name) {
+    return n && n.type === 'MemberExpression' && !n.computed && n.object.type === 'ThisExpression' && n.property.type === 'Identifier' && n.property.name === name;
+}
+
+function isStringLit (n, value) {
+    return n && n.type === 'Literal' && n.value === value;
+}
+
+function isClientProp (n) {
+    return n && n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && n.object.name === 'client'
+        && n.property.type === 'Identifier' && CLIENT_DICT_FIELDS.has (n.property.name);
+}
+
+// Go UrlsApiSectionStrings / C# urlsApiSections lower this.urls['api'][...] directly
+function isUrlsApiChain (obj) {
+    const inner = unwrapNode (obj);
+    if (!inner || inner.type !== 'MemberExpression' || !inner.computed) {
+        return false;
+    }
+    if (isThisProp (inner.object, 'urls') && isStringLit (inner.property, 'api')) {
+        return true;
+    }
+    return isUrlsApiChain (inner.object);
+}
+
+function sameClassMethodReturnKind (node, methodName, awaited) {
+    let p = node.parent;
+    while (p && p.type !== 'ClassBody') {
+        p = p.parent;
+    }
+    if (!p) {
+        return undefined;
+    }
+    for (const member of p.body) {
+        if (member.type === 'MethodDefinition' && !member.computed && member.key.type === 'Identifier' && member.key.name === methodName && member.value) {
+            if (member.value.async && !awaited) {
+                return undefined;
+            }
+            let rt = member.value.returnType;
+            if (rt && rt.type === 'TSTypeAnnotation') {
+                rt = rt.typeAnnotation;
+            }
+            if (awaited && rt && rt.type === 'TSTypeReference' && rt.typeName.type === 'Identifier' && rt.typeName.name === 'Promise' && rt.typeArguments && rt.typeArguments.params.length === 1) {
+                rt = rt.typeArguments.params[0];
+            }
+            if (rt && rt.type === 'TSTupleType') {
+                return 'tuple';
+            }
+            return kindOfType (rt);
+        }
+    }
+    return undefined;
+}
+
+function kindOfInit (e, awaited = false) {
     if (!e) {
         return undefined;
     }
@@ -82,10 +173,13 @@ function kindOfInit (e) {
         case 'ObjectExpression': return 'dict';
         case 'ArrayExpression': return 'list';
         case 'TSAsExpression': case 'TSTypeAssertion': return kindOfType (e.typeAnnotation);
-        case 'AwaitExpression': return kindOfInit (e.argument);
+        case 'AwaitExpression': return kindOfInit (e.argument, true);
         case 'MemberExpression':
             if (!e.computed && e.object.type === 'ThisExpression' && THIS_LIST_FIELDS.has (e.property.name)) {
                 return 'list';
+            }
+            if (e.computed && (isThisProp (e.object, 'orderbooks') || isThisProp (e.object, 'ohlcvs'))) {
+                return 'dict';
             }
             return undefined;
         case 'CallExpression': {
@@ -94,7 +188,7 @@ function kindOfInit (e) {
                 return undefined;
             }
             const m = c.property.name;
-            if (c.object.type === 'ThisExpression') {
+            if (c.object.type === 'ThisExpression' || c.object.type === 'Super') {
                 if (DICT_CALLS.has (m)) {
                     return 'dict';
                 }
@@ -108,6 +202,9 @@ function kindOfInit (e) {
                 // typed parsers: parseOrder/parseTradingFee return a structure, parseOrders/parseTrades a list
                 if (/^parse[A-Z]\w*$/.test (m) && !/^parse(Number|ToInt|ToNumeric|Json|Date|Timeframe|Precision)/.test (m)) {
                     return m.endsWith ('s') ? 'list' : 'dict';
+                }
+                if (c.object.type === 'ThisExpression') {
+                    return sameClassMethodReturnKind (e, m, awaited);
                 }
                 return undefined;
             }
@@ -244,7 +341,9 @@ export default {
             return {};
         }
         const options = context.options[0] || {};
-        const baseline = options.baseline || loadBaseline ();
+        const baseline = options.baseline !== undefined
+            ? options.baseline
+            : (process.env.CCXT_SAFE_NO_BASELINE === '1' ? {} : loadBaseline ());
         const source = context.sourceCode || context.getSourceCode ();
         const findings = [];
         return {
@@ -260,6 +359,19 @@ export default {
                     if (THIS_LIST_FIELDS.has (obj.property.name) && node.property.type === 'Literal') {
                         return;
                     }
+                }
+                if (isClientProp (obj)) {
+                    return;
+                }
+                // 2-level typed WS tables lowered natively by Typed IR (CacheShelf / UrlsApiSectionStrings / ExceptionsWs)
+                if (obj.type === 'MemberExpression' && obj.computed && isThisProp (obj.object, 'ohlcvs')) {
+                    return;
+                }
+                if (isUrlsApiChain (obj)) {
+                    return;
+                }
+                if (obj.type === 'MemberExpression' && obj.computed && isThisProp (obj.object, 'exceptions') && isStringLit (obj.property, 'ws')) {
+                    return;
                 }
                 // `this.handleUntilOption (..)[0]`: typed tuple readers are destructured natively
                 if (obj.type === 'CallExpression' && obj.callee.type === 'MemberExpression' && obj.callee.object.type === 'ThisExpression'

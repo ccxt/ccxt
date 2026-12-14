@@ -8,7 +8,7 @@ import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 
 ;
-import type { Balances, Currencies, Currency, Dict, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, LedgerEntry, DepositAddress, FundingRateHistory, FundingRate, NullableDict, FeeString, FeeStringInterface, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Currency, Dict, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, LedgerEntry, DepositAddress, FundingRateHistory, FundingRate, NullableDict, FeeString, FeeStringInterface, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1355,7 +1355,7 @@ export default class bitstamp extends Exchange {
         return this.parseTrades (response, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "high": "9064.77",
@@ -1469,7 +1469,7 @@ export default class bitstamp extends Exchange {
             const currencyBalance = this.safeDict (responseEntries, i);
             const currencyId = this.safeString (currencyBalance, 'currency');
             const currencyCode = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (currencyBalance, 'available');
             account['used'] = this.safeString (currencyBalance, 'reserved');
             account['total'] = this.safeString (currencyBalance, 'total');
@@ -1632,7 +1632,7 @@ export default class bitstamp extends Exchange {
         return this.parseTransactionFees (response);
     }
 
-    parseTransactionFees (response: any, codes: Strings = undefined): Dict {
+    parseTransactionFees (response: List, codes: Strings = undefined): Dict {
         const result: Dict = {};
         const currencies = this.indexBy (response, 'currency');
         const ids = Object.keys (currencies);
@@ -1902,7 +1902,7 @@ export default class bitstamp extends Exchange {
         return this.safeString (statuses, status, status);
     }
 
-    override async fetchOrderStatus (id: string, symbol: Str = undefined, params: Dict = {}) {
+    override async fetchOrderStatus (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Str> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2874,7 +2874,7 @@ export default class bitstamp extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -2884,9 +2884,28 @@ export default class bitstamp extends Exchange {
         //     reuse of a nonce gives: { status: 'error', reason: 'Invalid nonce', code: 'API0004' }
         //
         const status = this.safeString (response, 'status');
-        const error = this.safeValue (response, 'error');
-        if ((status === 'error') || (error !== undefined)) {
-            const errors = this.parseErrorMessages (error, this.safeValue (response, 'reason', {}));
+        const errorDict = this.safeDict (response, 'error');
+        const errorMessage = this.safeString (response, 'error');
+        if ((status === 'error') || (errorDict !== undefined) || (errorMessage !== undefined)) {
+            const reasonDict = this.safeDict (response, 'reason');
+            const reasonMessage = this.safeString (response, 'reason');
+            const errors: string[] = [];
+            if (errorDict !== undefined) {
+                const messages = this.parseErrorMessages (errorDict, {});
+                for (let i = 0; i < messages.length; i++) {
+                    errors.push (messages[i]);
+                }
+            } else if (errorMessage !== undefined) {
+                errors.push (errorMessage);
+            }
+            if (reasonDict !== undefined) {
+                const reasons = this.safeList (reasonDict, '__all__', []);
+                for (let i = 0; i < reasons.length; i++) {
+                    errors.push (reasons[i]);
+                }
+            } else if (reasonMessage !== undefined) {
+                errors.push (reasonMessage);
+            }
             const codeError = this.safeString (response, 'code');
             if (codeError === 'API0005') {
                 throw new AuthenticationError (this.id + ' invalid signature, use the uid for the main account if you have subaccounts');
@@ -2915,7 +2934,7 @@ export default class bitstamp extends Exchange {
                 if (values !== undefined) {
                     errors = this.arrayConcat (errors, values);
                 } else {
-                    errors.push (this.safeValue (errorDict, key));
+                    errors.push (errorDict[key]);
                 }
             }
         }

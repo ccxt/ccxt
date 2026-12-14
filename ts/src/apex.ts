@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { Precise } from './base/Precise.js';
 import Exchange from './abstract/apex.js';
 import { TICK_SIZE, TRUNCATE } from './base/functions/number.js';
-import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Endpoint, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, Market, MarketInterface, NullableDict, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int } from './base/types.js';
+import type { Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Endpoint, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, List, Market, MarketInterface, NullableDict, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int } from './base/types.js';
 import { ArgumentsRequired, BadRequest, BadResponse, ExchangeError, InvalidOrder, RateLimitExceeded } from './base/errors.js';
 
 //  ---------------------------------------------------------------------------
@@ -350,7 +350,7 @@ export default class apex extends Exchange {
             'datetime': undefined,
         };
         const code = 'USDT';
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['free'] = this.safeString (response, 'availableBalance');
         account['total'] = this.safeString (response, 'totalEquityValue');
         result[code] = account;
@@ -858,7 +858,7 @@ export default class apex extends Exchange {
         return this.parseOHLCVs (OHLCVs, market, timeframe, since, limitResolved);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //  {
         //     "start": 1647511440000,
@@ -1416,13 +1416,13 @@ export default class apex extends Exchange {
         let marketResolved: Market = market;
         if (market === undefined && marketId !== undefined) {
             if ((this.markets !== undefined) && (marketId in this.markets)) {
-                marketResolved = this.markets[marketId];
+                marketResolved = this.safeDict (this.markets, marketId) as MarketInterface;
             } else if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
-                marketResolved = this.safeDict (this.markets_by_id[marketId], 0) as MarketInterface;
+                marketResolved = this.safeDict (this.safeList (this.markets_by_id, marketId), 0) as MarketInterface;
             } else {
                 const newMarketId = this.addHyphenBeforeUsdt (marketId);
                 if ((this.markets_by_id !== undefined) && (newMarketId in this.markets_by_id)) {
-                    const markets: MarketInterface[] = this.markets_by_id[newMarketId];
+                    const markets: MarketInterface[] = this.safeList (this.markets_by_id, newMarketId, []);
                     const numMarkets = markets.length;
                     for (let i = 0; i < numMarkets; i++) {
                         const secondId = this.safeString (markets[i], 'id2');
@@ -2045,7 +2045,7 @@ export default class apex extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -2150,7 +2150,7 @@ export default class apex extends Exchange {
             'Content-Type': 'application/x-www-form-urlencoded',
         };
         let signPath = '/api/' + path;
-        let signBody = undefined;
+        let signBody: Str = undefined;
         if (method.toUpperCase () !== 'POST') {
             if (Object.keys (params).length > 0) {
                 signPath += '?' + this.rawencode (params);
@@ -2176,7 +2176,7 @@ export default class apex extends Exchange {
         return { 'url': url, 'method': method, 'body': signBody, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         //
         // {"code":3,"msg":"Order price must be greater than 0. Order price is 0.","key":"ORDER_PRICE_MUST_GREETER_ZERO","detail":{"price":"0"}}
         // {"code":400,"msg":"strconv.ParseInt: parsing \"dsfdfsd\": invalid syntax","timeCost":5320995}

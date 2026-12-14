@@ -4,9 +4,10 @@ import independentreserveRest from '../independentreserve.js';
 import { NotSupported, ChecksumError, ExchangeError } from '../base/errors.js';
 import { ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from '../base/functions/number.js';
 import { ArrayCache } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Dict , Market, Num, Bool, List } from '../base/types.js';
+import type { Int, OrderBook, Trade, Dict, Market, Num, Bool, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -70,7 +71,7 @@ export default class independentreserve extends independentreserveRest {
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //    {
         //        "Channel": "ticker-btc-usd",
@@ -93,15 +94,13 @@ export default class independentreserve extends independentreserveRest {
         const marketId = this.safeString (data, 'Pair');
         const symbol = this.safeSymbol (marketId, undefined, '-');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const trade = this.parseWsTrade (data);
         stored.append (trade);
-        this.trades[symbol] = stored;
         client.resolve (stored, messageHash);
     }
 
@@ -169,7 +168,7 @@ export default class independentreserve extends independentreserveRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //    {
         //        "Channel": "orderbook/1/eth/aud",
@@ -212,7 +211,6 @@ export default class independentreserve extends independentreserveRest {
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
         const receivedSnapshot = this.safeBool (subscription, 'receivedSnapshot', false);
         const timestamp = this.safeInteger (message, 'Time');
-        // let orderbook = this.safeValue (this.orderbooks, symbol);
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ({});
         }
@@ -240,15 +238,17 @@ export default class independentreserve extends independentreserveRest {
             const asksLength = storedAsks.length;
             const bidsLength = storedBids.length;
             let payload = '';
-            for (let i = 0; i < 10; i++) {
-                if (i < bidsLength) {
-                    payload = payload + this.valueToChecksum (this.safeNumber (storedBids[i], 0)) + this.valueToChecksum (this.safeNumber (storedBids[i], 1));
+            for (let i = 0; i < bidsLength; i++) {
+                if (i >= 10) {
+                    break;
                 }
+                payload = payload + this.valueToChecksum (this.safeNumber (storedBids[i], 0)) + this.valueToChecksum (this.safeNumber (storedBids[i], 1));
             }
-            for (let i = 0; i < 10; i++) {
-                if (i < asksLength) {
-                    payload = payload + this.valueToChecksum (this.safeNumber (storedAsks[i], 0)) + this.valueToChecksum (this.safeNumber (storedAsks[i], 1));
+            for (let i = 0; i < asksLength; i++) {
+                if (i >= 10) {
+                    break;
                 }
+                payload = payload + this.valueToChecksum (this.safeNumber (storedAsks[i], 0)) + this.valueToChecksum (this.safeNumber (storedAsks[i], 1));
             }
             const calculatedChecksum = this.crc32 (payload, false);
             const responseChecksum = this.safeInteger (orderBook, 'Crc32');
@@ -279,12 +279,12 @@ export default class independentreserve extends independentreserveRest {
         return result;
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict): void {
         const bidAsk = this.parseOrderBookBidAsk (delta, 'Price', 'Volume');
         bookside.storeArray (bidAsk);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -311,20 +311,18 @@ export default class independentreserve extends independentreserveRest {
         return message;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const event = this.safeString (message, 'Event');
-        const handlers: Dict = {
-            'Subscriptions': this.handleSubscriptions,
-            'Heartbeat': this.handleHeartbeat,
-            'Trade': this.handleTrades,
-            'OrderBookSnapshot': this.handleOrderBook,
-            'OrderBookChange': this.handleOrderBook,
-        };
-        const handler = this.safeValue (handlers, event);
-        if (handler !== undefined) {
-            handler.call (this, client, message);
-            return;
+        if (event === 'Subscriptions') {
+            this.handleSubscriptions (client, message);
+        } else if (event === 'Heartbeat') {
+            this.handleHeartbeat (client, message);
+        } else if (event === 'Trade') {
+            this.handleTrades (client, message);
+        } else if ((event === 'OrderBookSnapshot') || (event === 'OrderBookChange')) {
+            this.handleOrderBook (client, message);
+        } else {
+            throw new NotSupported (this.id + ' received an unsupported message: ' + this.json (message));
         }
-        throw new NotSupported (this.id + ' received an unsupported message: ' + this.json (message));
     }
 }

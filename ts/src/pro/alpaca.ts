@@ -6,6 +6,7 @@ import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../ba
 import type { List, Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -90,7 +91,7 @@ export default class alpaca extends alpacaRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //    {
         //         "T": "q",
@@ -183,7 +184,7 @@ export default class alpaca extends alpacaRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //    {
         //        "T": "b",
@@ -200,13 +201,13 @@ export default class alpaca extends alpacaRest {
         //
         const marketId = this.safeString (message, 'S');
         const symbol = this.safeSymbol (marketId);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), '1m');
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!('1m' in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol]['1m'] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol]['1m'] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol]['1m'];
         const parsed = this.parseOHLCV (message);
         stored.append (parsed);
         const messageHash = 'ohlcv:' + symbol;
@@ -240,7 +241,7 @@ export default class alpaca extends alpacaRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // snapshot
         //    {
@@ -270,10 +271,10 @@ export default class alpaca extends alpacaRest {
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (isSnapshot) {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'b', 'a', 'p', 's');
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
         } else {
             const asks = this.safeList (message, 'a', []);
             const bids = this.safeList (message, 'b', []);
@@ -283,11 +284,10 @@ export default class alpaca extends alpacaRest {
             orderbook['datetime'] = datetime;
         }
         const messageHash = 'orderbook' + ':' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict): void {
         const bidAsk = this.parseOrderBookBidAsk (delta, 'p', 's');
         bookside.storeArray (bidAsk);
     }
@@ -324,7 +324,7 @@ export default class alpaca extends alpacaRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "t",
@@ -338,12 +338,11 @@ export default class alpaca extends alpacaRest {
         //
         const marketId = this.safeString (message, 'S');
         const symbol = this.safeSymbol (marketId);
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseTrade (message);
         stored.append (parsed);
         const messageHash = 'trade' + ':' + symbol;
@@ -428,12 +427,12 @@ export default class alpaca extends alpacaRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleTradeUpdate (client: Client, message: Dict) {
+    handleTradeUpdate (client: Client, message: Dict): void {
         this.handleOrder (client, message);
         this.handleMyTrade (client, message);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "trade_updates",
@@ -495,7 +494,7 @@ export default class alpaca extends alpacaRest {
         client.resolve (orders, messageHash);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "trade_updates",
@@ -564,7 +563,7 @@ export default class alpaca extends alpacaRest {
         client.resolve (myTrades, messageHash);
     }
 
-    parseMyTrade (trade: Dict, market: Market = undefined) {
+    parseMyTrade (trade: Dict, market: Market = undefined): Trade | undefined {
         //
         //    {
         //        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
@@ -630,14 +629,13 @@ export default class alpaca extends alpacaRest {
         }, market);
     }
 
-    async authenticate (url: Str, params: Dict = {}) {
+    async authenticate (url: Str, params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
-        if (authenticated === undefined) {
-            let request = {
+        if (!(messageHash in client.subscriptions)) {
+            let request: Dict = {
                 'action': 'auth',
                 'key': this.apiKey,
                 'secret': this.secret,
@@ -651,7 +649,7 @@ export default class alpaca extends alpacaRest {
                         'key_id': this.apiKey,
                         'secret_key': this.secret,
                     },
-                } as any;
+                };
             }
             this.watch (url, messageHash, request, messageHash, future);
         }
@@ -686,9 +684,9 @@ export default class alpaca extends alpacaRest {
         return message;
     }
 
-    handleCryptoMessage (client: Client, message: Dict[]) {
+    handleCryptoMessage (client: Client, message: Dict[]): void {
         for (let i = 0; i < message.length; i++) {
-            const data = message[i];
+            const data = this.safeDict (message, i, {});
             const T = this.safeString (data, 'T');
             const msg = this.safeString (data, 'msg');
             if (T === 'subscription') {
@@ -703,42 +701,42 @@ export default class alpaca extends alpacaRest {
                 this.handleAuthenticate (client, data);
                 return;
             }
-            const methods: Dict = {
-                'error': this.handleErrorMessage,
-                'b': this.handleOHLCV,
-                'q': this.handleTicker,
-                't': this.handleTrades,
-                'o': this.handleOrderBook,
-            };
-            const method = this.safeValue (methods, T);
-            if (method !== undefined) {
-                method.call (this, client, data);
+            if (T === 'error') {
+                this.handleErrorMessage (client, data);
+            } else if (T === 'b') {
+                this.handleOHLCV (client, data);
+            } else if (T === 'q') {
+                this.handleTicker (client, data);
+            } else if (T === 't') {
+                this.handleTrades (client, data);
+            } else if (T === 'o') {
+                this.handleOrderBook (client, data);
             }
         }
     }
 
-    handleTradingMessage (client: Client, message: Dict) {
+    handleTradingMessage (client: Client, message: Dict): void {
         const stream = this.safeString (message, 'stream');
         const methods: Dict = {
             'authorization': this.handleAuthenticate,
             'listening': this.handleSubscription,
             'trade_updates': this.handleTradeUpdate,
         };
-        const method = this.safeValue (methods, stream);
-        if (method !== undefined) {
+        if ((stream !== undefined) && (stream in methods)) {
+            const method = methods[stream];
             method.call (this, client, message);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         this.handleTradingMessage (client, message);
     }
 
-    override handleListMessage (client: Client, message: List) {
+    override handleListMessage (client: Client, message: List): void {
         this.handleCryptoMessage (client, message);
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         //
         // crypto
         //    {
@@ -768,8 +766,7 @@ export default class alpaca extends alpacaRest {
         const data = this.safeDict (message, 'data', {});
         const status = this.safeString (data, 'status');
         if (T === 'success' || status === 'authorized') {
-            const promise = client.futures['authenticated'];
-            promise.resolve (message);
+            client.reusableFuture ('authenticated').resolve (message);
             return;
         }
         throw new AuthenticationError (this.id + ' failed to authenticate.');

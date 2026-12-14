@@ -7,6 +7,7 @@ import type { Dict, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/t
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -67,7 +68,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'ORDERBOOK',
@@ -81,7 +82,7 @@ export default class coinone extends coinoneRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "response_type": "DATA",
@@ -117,25 +118,20 @@ export default class coinone extends coinoneRest {
         const marketSymbol = base + '/' + quote;
         const symbol = this.symbol (marketSymbol);
         const timestamp = this.safeInteger (data, 'timestamp');
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ();
-        } else {
-            orderbook.reset ();
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ();
         }
-        orderbook['symbol'] = symbol;
+        const orderbook = this.orderbooks[symbol];
+        orderbook.reset ({ 'symbol': symbol, 'timestamp': timestamp });
         const asks = this.safeList (data, 'asks', []);
         const bids = this.safeList (data, 'bids', []);
         this.handleDeltas (orderbook['asks'], asks);
         this.handleDeltas (orderbook['bids'], bids);
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601 (timestamp);
         const messageHash = 'orderbook:' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict): void {
         const bidAsk = this.parseOrderBookBidAsk (delta, 'price', 'qty');
         bookside.storeArray (bidAsk);
     }
@@ -155,7 +151,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'ticker:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'TICKER',
@@ -168,7 +164,7 @@ export default class coinone extends coinoneRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "response_type": "DATA",
@@ -287,7 +283,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'TRADE',
@@ -305,7 +301,7 @@ export default class coinone extends coinoneRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "response_type": "DATA",
@@ -324,12 +320,11 @@ export default class coinone extends coinoneRest {
         const data = this.safeDict (message, 'data', {});
         const trade = this.parseWsTrade (data);
         const symbol = this.safeString (trade, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[(symbol as string)] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         stored.append (trade);
         const messageHash = 'trade:' + symbol;
         client.resolve (stored, messageHash);
@@ -396,7 +391,7 @@ export default class coinone extends coinoneRest {
         return false;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -406,25 +401,13 @@ export default class coinone extends coinoneRest {
             return;
         }
         if (type === 'DATA') {
-            const topic = this.safeString (message, 'channel', '') as string;
-            const methods: Dict = {
-                'ORDERBOOK': this.handleOrderBook,
-                'TICKER': this.handleTicker,
-                'TRADE': this.handleTrades,
-            };
-            const exacMethod = this.safeValue (methods, topic);
-            if (exacMethod !== undefined) {
-                exacMethod.call (this, client, message);
-                return;
-            }
-            const keys = Object.keys (methods);
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                if (topic.indexOf (key) >= 0) {
-                    const method = methods[key];
-                    method.call (this, client, message);
-                    return;
-                }
+            const topic = this.safeString (message, 'channel', '');
+            if (topic.indexOf ('ORDERBOOK') >= 0) {
+                this.handleOrderBook (client, message);
+            } else if (topic.indexOf ('TICKER') >= 0) {
+                this.handleTicker (client, message);
+            } else if (topic.indexOf ('TRADE') >= 0) {
+                this.handleTrades (client, message);
             }
         }
     }

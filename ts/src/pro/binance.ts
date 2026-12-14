@@ -7,7 +7,8 @@ import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
 import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, BalanceAccount, Bool, Dict, Dictionary, Int, List, Liquidation, Market, Num, FeeString, NullableDict, NullableList, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import { rsa } from '../base/functions/rsa.js';
 import { eddsa } from '../base/functions/crypto.js';
 import Client from '../base/ws/Client.js';
@@ -373,7 +374,7 @@ export default class binance extends binanceRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object} the raw stream subscription response
      */
-    async watchStockMarketStream (streams: string[], messageHashes: string[], params: Dict = {}) {
+    async watchStockMarketStream (streams: string[], messageHashes: string[], params: Dict = {}): Promise<Dict | List> {
         const url = this.getStockWsUrl ('market');
         const requestId = this.requestId (url);
         const query = this.omit (params, [ 'stock', 'name', 'callerMethodName', 'type', 'subType', 'symbol', 'timeframe' ]);
@@ -472,7 +473,7 @@ export default class binance extends binanceRest {
         return this.filterBySymbolsSinceLimit (this.liquidations, symbolsNormalized, since, limit, true);
     }
 
-    handleLiquidation (client: Client, message: Dict) {
+    handleLiquidation (client: Client, message: Dict): void {
         //
         // future
         //    {
@@ -682,7 +683,7 @@ export default class binance extends binanceRest {
         return this.filterBySymbolsSinceLimit (this.liquidations, symbolsNormalized, since, limit);
     }
 
-    handleMyLiquidation (client: Client, message: Dict) {
+    handleMyLiquidation (client: Client, message: Dict): void {
         //
         //    {
         //        "s":"BTCUSDT",              // Symbol
@@ -900,7 +901,7 @@ export default class binance extends binanceRest {
      * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -969,7 +970,7 @@ export default class binance extends binanceRest {
      * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
 
@@ -1025,7 +1026,7 @@ export default class binance extends binanceRest {
         return orderbook;
     }
 
-    handleFetchOrderBook (client: Client, message: Dict) {
+    handleFetchOrderBook (client: Client, message: Dict): void {
         //
         //    {
         //        "id":"51e2affb-0aba-4821-ba75-f2625006eb43",
@@ -1057,7 +1058,7 @@ export default class binance extends binanceRest {
         client.resolve (orderbook, messageHash);
     }
 
-    async fetchOrderBookSnapshot (client: Client, message: any, subscription: any) {
+    async fetchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict): Promise<void> {
         const symbol: string = this.safeString (subscription, 'symbol', '');
         const messageHash = 'orderbook::' + symbol;
         try {
@@ -1069,11 +1070,11 @@ export default class binance extends binanceRest {
             // todo: this is a synch blocking call - make it async
             // default 100, max 1000, valid limits 5, 10, 20, 50, 100, 500, 1000
             const snapshot = await this.fetchRestOrderBookSafe (symbol, limit, params);
-            if (this.safeValue (this.orderbooks, symbol) === undefined) {
+            if (!(symbol in this.orderbooks)) {
                 // if the orderbook is dropped before the snapshot is received
                 return;
             }
-            const orderbook = this.safeValue (this.orderbooks, symbol);
+            const orderbook: WsOrderBook = this.orderbooks[symbol];
             orderbook.reset (snapshot);
             // unroll the accumulated deltas
             const messages: List = orderbook.cache;
@@ -1124,19 +1125,19 @@ export default class binance extends binanceRest {
         }
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: NullableList): void {
         const price = this.safeFloat (delta, 0);
         const amount = this.safeFloat (delta, 1);
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, this.safeList (deltas, i));
         }
     }
 
-    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook) {
+    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook {
         const u = this.safeInteger (message, 'u');
         this.handleDeltas (orderbook['asks'], this.safeList (message, 'a', []));
         this.handleDeltas (orderbook['bids'], this.safeList (message, 'b', []));
@@ -1147,7 +1148,7 @@ export default class binance extends binanceRest {
         return orderbook;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -1267,7 +1268,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict): void {
         const defaultLimit = this.safeInteger (this.options, 'watchOrderBookLimit', 1000);
         // const messageHash = this.safeString (subscription, 'messageHash');
         const symbolOfSubscription = this.safeString (subscription, 'symbol'); // watchOrderBook
@@ -1297,9 +1298,9 @@ export default class binance extends binanceRest {
         //
         const id = this.safeString (message, 'id');
         const subscriptionsById = this.indexBy (client.subscriptions, 'id');
-        const subscription = this.safeDict (subscriptionsById, id, {});
-        const method = this.safeValue (subscription, 'method');
-        if (method !== undefined) {
+        const subscription: Dict = this.safeDict (subscriptionsById, id, {});
+        if ('method' in subscription) {
+            const method = (subscription['method']);
             method.call (this, client, message, subscription);
         }
         const isUnSubMessage = this.safeBool (subscription, 'unsubscribe', false);
@@ -1309,7 +1310,7 @@ export default class binance extends binanceRest {
         return message;
     }
 
-    handleUnSubscription (client: Client, subscription: Dict) {
+    handleUnSubscription (client: Client, subscription: Dict): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
         const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
         if (messageHashes !== undefined) {
@@ -1429,7 +1430,7 @@ export default class binance extends binanceRest {
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1517,7 +1518,7 @@ export default class binance extends binanceRest {
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
@@ -1714,7 +1715,7 @@ export default class binance extends binanceRest {
         });
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         // the trade streams push raw trade information in real-time
         // each trade has a unique buyer and seller
         const marketId = this.safeString (message, 's');
@@ -1729,13 +1730,12 @@ export default class binance extends binanceRest {
         const symbol: string = this.safeString (market, 'symbol', '');
         const messageHash = 'trade::' + symbol;
         const trade = this.parseWsTrade (message, market);
-        let tradesArray = this.safeValue (this.trades, symbol);
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            tradesArray = new ArrayCache (limit);
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const tradesArray = this.trades[symbol];
         tradesArray.append (trade);
-        this.trades[symbol] = tradesArray;
         client.resolve (tradesArray, messageHash);
     }
 
@@ -1772,8 +1772,8 @@ export default class binance extends binanceRest {
             paramsStock['stock'] = true;
         }
         paramsStock['callerMethodName'] = 'watchOHLCV';
-        const result = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, paramsStock);
-        const bySymbol: Dict = result[symbolValue];
+        const result: Dictionary<Dictionary<OHLCV[]>> = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, paramsStock);
+        const bySymbol: Dictionary<OHLCV[]> = result[symbolValue];
         return bySymbol[timeframe];
     }
 
@@ -1795,7 +1795,7 @@ export default class binance extends binanceRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1817,7 +1817,7 @@ export default class binance extends binanceRest {
                 stockStreams.push (stockTickerString + '@kline_' + stockInterval);
                 stockMessageHashes.push ('ohlcv::' + stockMarket['symbol'] + '::' + stockTimeframeString);
             }
-            const stockRes: any[] = await this.watchStockMarketStream (stockStreams, stockMessageHashes, paramsStock);
+            const stockRes = await this.watchStockMarketStream (stockStreams, stockMessageHashes, paramsStock) as List;
             const [ stockSymbol, stockTimeframe, stockCandles ] = stockRes;
             let stockLimit: Int = limit;
             if (this.newUpdates) {
@@ -1880,7 +1880,7 @@ export default class binance extends binanceRest {
             'id': requestId,
         };
         const paramsOmitted: Dict = this.omit (paramsTimezone, 'callerMethodName');
-        const res: any[] = await this.watchMultiple (url, messageHashes, this.extend (request, paramsOmitted), subscribeHashes, subscribe);
+        const res: List = await this.watchMultiple (url, messageHashes, this.extend (request, paramsOmitted), subscribeHashes, subscribe);
         const [ symbol, timeframe, candles ] = res;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -1904,7 +1904,7 @@ export default class binance extends binanceRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1986,7 +1986,7 @@ export default class binance extends binanceRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1996,7 +1996,7 @@ export default class binance extends binanceRest {
         return await this.unWatchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], params);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "kline",
@@ -2058,17 +2058,15 @@ export default class binance extends binanceRest {
             this.safeFloat (kline, 'c'),
             this.safeFloat (kline, volumeKey),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), unifiedTimeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && unifiedTimeframe !== undefined) {
-                this.ohlcvs[symbol][unifiedTimeframe] = stored;
-            }
-        }
-        stored.append (parsed);
         if (unifiedTimeframe !== undefined) {
+            const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+            if (!(unifiedTimeframe in symbolOhlcvs)) {
+                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+                this.ohlcvs[symbol][unifiedTimeframe] = new ArrayCacheByTimestamp (limit);
+            }
+            const stored = this.ohlcvs[symbol][unifiedTimeframe];
+            stored.append (parsed);
             const messageHash = 'ohlcv::' + symbol + '::' + unifiedTimeframe;
             const resolveData = [ symbol, unifiedTimeframe, stored ];
             client.resolve (resolveData, messageHash);
@@ -2184,7 +2182,7 @@ export default class binance extends binanceRest {
         return await this.watch (url, messageHash, message, messageHash, subscription);
     }
 
-    handleFetchOHLCV (client: Client, message: Dict) {
+    handleFetchOHLCV (client: Client, message: Dict): void {
         //
         //    {
         //        "id": "1dbbeb56-8eea-466a-8f6e-86bdcfa2fc0b",
@@ -2248,7 +2246,8 @@ export default class binance extends binanceRest {
         }
         const symbolValue: string = this.symbol (symbol);
         const tickers = await this.watchTickers ([ symbolValue ], this.extend (params, { 'callerMethodName': 'watchTicker' }));
-        return this.safeValue (tickers, symbolValue);
+        const ticker = this.safeDict (tickers, symbolValue);
+        return ticker as Ticker;
     }
 
     /**
@@ -2268,7 +2267,8 @@ export default class binance extends binanceRest {
         }
         const symbolValue: string = this.symbol (symbol);
         const tickers = await this.watchMarkPrices ([ symbolValue ], this.extend (params, { 'callerMethodName': 'watchMarkPrice' }));
-        return this.safeValue (tickers, symbolValue);
+        const ticker = this.safeDict (tickers, symbolValue);
+        return ticker as Ticker;
     }
 
     /**
@@ -2289,7 +2289,7 @@ export default class binance extends binanceRest {
         const [ channelName, paramsName ] = this.handleOptionStringAndParams (params, 'watchMarkPrices', 'name', 'markPrice');
         const newTickers = await this.watchMultiTickerHelper ('watchMarkPrices', channelName, symbols, paramsName);
         if (this.newUpdates) {
-            return newTickers;
+            return newTickers as Tickers;
         }
         return this.filterByArray (this.tickers, 'symbol', symbols);
     }
@@ -2324,7 +2324,7 @@ export default class binance extends binanceRest {
             const stockSymbols: string[] = this.marketSymbols (symbols, undefined, false, false, true);
             const stockResult = await this.watchStockMarketStream ([ 'price' ], [ 'stock:price' ], paramsStock);
             if (this.newUpdates) {
-                return stockResult;
+                return stockResult as Dict;
             }
             return this.filterByArray (this.tickers, 'symbol', stockSymbols);
         }
@@ -2334,7 +2334,7 @@ export default class binance extends binanceRest {
         }
         const newTickers = await this.watchMultiTickerHelper ('watchTickers', channelName, symbols, paramsName);
         if (this.newUpdates) {
-            return newTickers;
+            return newTickers as Tickers;
         }
         return this.filterByArray (this.tickers, 'symbol', symbols);
     }
@@ -2355,7 +2355,7 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         // same channel lookup as watchTickers, so that the stream that was subscribed is the one that is unsubscribed
         const [ channelName, paramsName ] = this.handleOptionStringAndParams (params, 'watchTickers', 'name', 'miniTicker');
         if (channelName === 'bookTicker') {
@@ -2374,7 +2374,7 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const [ channelName, paramsName ] = this.handleOptionStringAndParams (params, 'watchMarkPrices', 'name', 'markPrice');
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -2392,7 +2392,7 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchMarkPrices ([ symbol ], params);
     }
 
@@ -2407,7 +2407,7 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         return await this.watchMultiTickerHelper ('unWatchBidsAsks', 'bookTicker', symbols, params, true);
     }
 
@@ -2427,7 +2427,7 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         // read the channel under watchTicker's options, the stream watchTicker subscribed
         return await this.unWatchTickers ([ symbol ], this.extend (params, { 'callerMethodName': 'watchTicker' }));
     }
@@ -2464,19 +2464,19 @@ export default class binance extends binanceRest {
             }
             const stockResult = await this.watchStockMarketStream (stockStreams, stockMessageHashes, paramsStock);
             if (this.newUpdates) {
-                return stockResult;
+                return stockResult as Dict;
             }
             return this.filterByArray (this.bidsasks, 'symbol', stockSymbols);
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, false, true);
         const result = await this.watchMultiTickerHelper ('watchBidsAsks', 'bookTicker', symbolsNormalized, paramsStock);
         if (this.newUpdates) {
-            return result;
+            return result as Tickers;
         }
         return this.filterByArray (this.bidsasks, 'symbol', symbolsNormalized);
     }
 
-    async watchMultiTickerHelper (methodName: string, channelName: string, symbols: Strings = undefined, params: Dict = {}, isUnsubscribe: boolean = false) {
+    async watchMultiTickerHelper (methodName: string, channelName: string, symbols: Strings = undefined, params: Dict = {}, isUnsubscribe: boolean = false): Promise<Tickers | boolean> {
         const channel = this.safeString ({ 'name': channelName }, 'name', '');
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -2518,7 +2518,7 @@ export default class binance extends binanceRest {
         // eOptions tickers have a different stream name (@optionTicker) but the same event type (24hrTicker)
         // so only the subscription arg changes — channel stays as-is to keep messageHashes aligned
         const isOptionTicker = (marketType === 'option' && !isMarkPrice && !isBidAsk);
-        if (isMarkPrice && !this.inArray (marketType, [ 'swap', 'future', 'option' ])) {
+        if (isMarkPrice && (marketType !== 'swap') && (marketType !== 'future') && (marketType !== 'option')) {
             throw new NotSupported (this.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet');
         }
         const subscriptionArgs: string[] = [];
@@ -2801,7 +2801,7 @@ export default class binance extends binanceRest {
         }, market);
     }
 
-    handleTickerWs (client: Client, message: Dict) {
+    handleTickerWs (client: Client, message: Dict): void {
         //
         // ticker.price
         //    {
@@ -2834,7 +2834,7 @@ export default class binance extends binanceRest {
         client.resolve (ticker, messageHash);
     }
 
-    handleBidsAsks (client: Client, message: any) {
+    handleBidsAsks (client: Client, message: Dict | List): void {
         //
         // arrives one symbol dict or array of symbol dicts
         //
@@ -2850,7 +2850,7 @@ export default class binance extends binanceRest {
         this.handleTickersAndBidsAsks (client, message, 'bidasks');
     }
 
-    handleTickers (client: Client, message: any) {
+    handleTickers (client: Client, message: Dict | List): void {
         //
         // arrives one symbol dict or array of symbol dicts
         //
@@ -2883,11 +2883,11 @@ export default class binance extends binanceRest {
         this.handleTickersAndBidsAsks (client, message, 'tickers');
     }
 
-    handleMarkPrices (client: Client, message: any) {
+    handleMarkPrices (client: Client, message: Dict | List): void {
         this.handleTickersAndBidsAsks (client, message, 'markPrices');
     }
 
-    handleTickersAndBidsAsks (client: Client, message: any, methodType: string) {
+    handleTickersAndBidsAsks (client: Client, message: Dict | List, methodType: string): void {
         const isBidAsk = (methodType === 'bidasks');
         const isMarkPrice = (methodType === 'markPrices');
         let unifiedPrefix: Str = undefined;
@@ -2901,13 +2901,9 @@ export default class binance extends binanceRest {
         let channelName: Str = undefined;
         let batchMessageHash: string = '';
         const resolvedMessageHashes: string[] = [];
-        let rawTickers: Dict[] = [];
+        const frames = [ message ];
+        const rawTickers = this.safeList (frames, 0, frames);
         const newTickers: Dict = {};
-        if (Array.isArray (message)) {
-            rawTickers = message;
-        } else {
-            rawTickers.push (message);
-        }
         for (let i = 0; i < rawTickers.length; i++) {
             const ticker = this.safeDict (rawTickers, i);
             let event = this.safeString (ticker, 'e');
@@ -2962,7 +2958,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    signParams (params: Dict = {}) {
+    signParams (params: Dict = {}): Dict {
         this.checkRequiredCredentials ();
         const defaultRecvWindow = this.safeInteger (this.options, 'recvWindow');
         if (defaultRecvWindow !== undefined) {
@@ -2998,9 +2994,9 @@ export default class binance extends binanceRest {
      * @description watches best bid & ask for symbols
      * @param {string} [marketType] only supports 'spot'
      * @see {@link https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/user-data-stream-requests#subscribe-to-user-data-stream-through-signature-subscription-user_data Binance User Data Stream Documentation}
-     * @returns Promise<number> The subscription ID for the user data stream
+     * @returns Promise<void>
      */
-    async ensureUserDataStreamWsSubscribeSignature (marketType: string = 'spot') {
+    async ensureUserDataStreamWsSubscribeSignature (marketType: string = 'spot'): Promise<void> {
         const urlsApi: Dict = this.safeDict (this.urls, 'api', {});
         const wsApiUrls: Dict = this.safeDict (urlsApi, 'ws', {});
         const wsApiDict: Dict = this.safeDict (wsApiUrls, 'ws-api', {});
@@ -3047,7 +3043,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    handleUserDataStreamSubscribe (client: Client, message: Dict) {
+    handleUserDataStreamSubscribe (client: Client, message: Dict): void {
         //
         //   {
         //     "id": 1,
@@ -3083,7 +3079,7 @@ export default class binance extends binanceRest {
      * @see {@link https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/user-data-streams Binance User Data Stream Documentation}
      * @returns Promise<void>
      */
-    async ensureUserDataStreamWsSubscribeListenToken (marketType: string, params: Dict = {}) {
+    async ensureUserDataStreamWsSubscribeListenToken (marketType: string, params: Dict = {}): Promise<void> {
         const urlsApi: Dict = this.safeDict (this.urls, 'api', {});
         const wsApiUrls: Dict = this.safeDict (urlsApi, 'ws', {});
         const wsApiDict: Dict = this.safeDict (wsApiUrls, 'ws-api', {});
@@ -3174,7 +3170,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    async renewListenToken (params: Dict = {}) {
+    async renewListenToken (params: Dict = {}): Promise<void> {
         const type = this.safeString (params, 'type', 'margin');
         const options = this.safeDict (this.options, type, {});
         const symbol = this.safeString (options, 'symbol');
@@ -3218,7 +3214,7 @@ export default class binance extends binanceRest {
         return streamResponse;
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<void> {
         const time = this.milliseconds ();
         const resolvedAuth = this.resolveAuthType ('authenticate', undefined, params);
         const type = resolvedAuth[0];
@@ -3311,7 +3307,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    async keepAliveListenKey (params: Dict = {}) {
+    async keepAliveListenKey (params: Dict = {}): Promise<void> {
         // https://binance-docs.github.io/apidocs/spot/en/#listen-key-spot
         let type = this.safeString2 (this.options, 'defaultType', 'authenticate', 'spot');
         type = this.safeString (params, 'type', type);
@@ -3433,7 +3429,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    setBalanceCache (client: Client, type: string, isPortfolioMargin: boolean = false) {
+    setBalanceCache (client: Client, type: string, isPortfolioMargin: boolean = false): void {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
@@ -3450,7 +3446,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    async loadBalanceSnapshot (client: Client, messageHash: string, type: string, isPortfolioMargin: boolean) {
+    async loadBalanceSnapshot (client: Client, messageHash: string, type: string, isPortfolioMargin: boolean): Promise<void> {
         const params: Dict = {
             'type': type,
         };
@@ -3461,9 +3457,9 @@ export default class binance extends binanceRest {
         this.balance[type] = this.extend (response, this.safeDict (this.balance, type, {}));
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
-            const future = this.safeValue (client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve ();
-            client.resolve (this.balance[type], type + ':balance');
+            client.resolve (this.safeDict (this.balance, type), type + ':balance');
         }
     }
 
@@ -3517,7 +3513,7 @@ export default class binance extends binanceRest {
         return await this.watch (url, messageHash, message, messageHash, subscription);
     }
 
-    handleBalanceWs (client: Client, message: Dict) {
+    handleBalanceWs (client: Client, message: Dict): void {
         //
         //
         const messageHash = this.safeString (message, 'id');
@@ -3533,7 +3529,7 @@ export default class binance extends binanceRest {
         client.resolve (this.parseBalanceList (assets), messageHash);
     }
 
-    handleAccountStatusWs (client: Client, message: Dict) {
+    handleAccountStatusWs (client: Client, message: Dict): void {
         //
         // spot
         //    {
@@ -3658,7 +3654,7 @@ export default class binance extends binanceRest {
         return this.filterByArrayPositions (result, 'symbol', symbolsNormalized);
     }
 
-    handlePositionsWs (client: Client, message: Dict) {
+    handlePositionsWs (client: Client, message: Dict): void {
         //
         //    {
         //        id: '1',
@@ -3755,7 +3751,7 @@ export default class binance extends binanceRest {
         return await this.watch (url, messageHash, undefined, type);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // sent upon a balance update not related to orders
         //
@@ -3825,10 +3821,11 @@ export default class binance extends binanceRest {
         // each account is connected to a different endpoint
         const accountType = this.getAccountTypeFromClient (client);
         const messageHash = accountType + ':balance';
-        if (this.balance[accountType] === undefined) {
+        const accountBalance = this.safeDict (this.balance, accountType);
+        if (accountBalance === undefined) {
             this.balance[accountType] = {};
         }
-        const balance = this.safeDict (this.balance, accountType, {});
+        const balance: Dict = this.safeDict (this.balance, accountType, {});
         balance['info'] = message;
         const event = this.safeString (message, 'e');
         // balanceUpdate carries the asset code (a string) under 'a', so it reads as the message itself
@@ -3836,7 +3833,7 @@ export default class binance extends binanceRest {
         if (event === 'balanceUpdate') {
             const currencyId = this.safeString (message, 'a');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const delta = this.safeString (message, 'd');
             if ((code !== undefined) && (code in balance)) {
                 const previousValue = this.safeString (balance[code], 'free');
@@ -3856,7 +3853,7 @@ export default class binance extends binanceRest {
                 const entry = B[i];
                 const currencyId = this.safeString (entry, 'a');
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (entry, 'f');
                 account['used'] = this.safeString (entry, 'l');
                 account['total'] = this.safeString (entry, wallet);
@@ -3869,7 +3866,7 @@ export default class binance extends binanceRest {
         balance['timestamp'] = timestamp;
         balance['datetime'] = this.iso8601 (timestamp);
         this.balance[accountType] = this.safeBalance (balance);
-        client.resolve (this.balance[accountType], messageHash);
+        client.resolve (this.safeDict (this.balance, accountType), messageHash);
     }
 
     /**
@@ -3979,7 +3976,7 @@ export default class binance extends binanceRest {
             throw new NotSupported (this.id + ' createOrderWs() does not support conditional orders for inverse markets, the exchange only accepts them through the REST API, use createOrder() instead');
         }
         const isAlgoOrder = (market['linear'] === true) && ((market['swap'] === true) || (market['future'] === true)) && isConditional;
-        const payload = this.createOrderRequest (symbol, type, side, amount, price, this.extend (paramsOmitted, { 'isAlgoOrder': isAlgoOrder }));
+        const payload: Dict = this.createOrderRequest (symbol, type, side, amount, price, this.extend (paramsOmitted, { 'isAlgoOrder': isAlgoOrder }));
         const [ returnRateLimits, paramsReturnRateLimits ] = this.handleOptionBoolAndParams (paramsOmitted, 'createOrderWs', 'returnRateLimits', false);
         payload['returnRateLimits'] = returnRateLimits;
         const test = this.safeBool (paramsReturnRateLimits, 'test', false);
@@ -4008,7 +4005,7 @@ export default class binance extends binanceRest {
         return await this.watch (url, messageHash, message, messageHash, subscription);
     }
 
-    handleOrderWs (client: Client, message: Dict) {
+    handleOrderWs (client: Client, message: Dict): void {
         //
         //    {
         //        "id": 1,
@@ -4062,7 +4059,7 @@ export default class binance extends binanceRest {
         client.resolve (order, messageHash);
     }
 
-    handleOrdersWs (client: Client, message: Dict) {
+    handleOrdersWs (client: Client, message: Dict): void {
         //
         //    {
         //        "id": 1,
@@ -4168,7 +4165,7 @@ export default class binance extends binanceRest {
         return await this.watch (url, messageHash, message, messageHash, subscription);
     }
 
-    handleEditOrderWs (client: Client, message: Dict) {
+    handleEditOrderWs (client: Client, message: Dict): void {
         //
         // spot
         //    {
@@ -4947,7 +4944,7 @@ export default class binance extends binanceRest {
         });
     }
 
-    handleOrderUpdate (client: Client, message: Dict) {
+    handleOrderUpdate (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -5098,7 +5095,7 @@ export default class binance extends binanceRest {
         this.handleMyLiquidation (client, orderValue);
     }
 
-    handleStockPrice (client: Client, message: Dict) {
+    handleStockPrice (client: Client, message: Dict): void {
         //
         //     {
         //         "rates": [
@@ -5141,7 +5138,7 @@ export default class binance extends binanceRest {
         client.resolve (tickers, 'stock:price');
     }
 
-    handleStockQuote (client: Client, message: Dict) {
+    handleStockQuote (client: Client, message: Dict): void {
         const stockSymbol = this.safeString (message, 's');
         const symbol = this.getStockUnifiedSymbol (stockSymbol, 'USDC');
         if (symbol === undefined) {
@@ -5163,7 +5160,7 @@ export default class binance extends binanceRest {
         client.resolve (parsed, 'stock:quote:' + quoteSymbol);
     }
 
-    handleOptionsOrderUpdate (client: Client, message: Dict) {
+    handleOptionsOrderUpdate (client: Client, message: Dict): void {
         //
         // eOptions ORDER_TRADE_UPDATE: "o" is an array of orders (not a dict like futures)
         //
@@ -5282,7 +5279,7 @@ export default class binance extends binanceRest {
         }
         let type: Str = undefined;
         let subType: Str = undefined;
-        let paramsAuth = undefined;
+        let paramsAuth: NullableDict = undefined;
         [ type, subType, paramsAuth ] = this.resolveAuthType ('watchPositions', market, params);
         // spot and margin have no positions - whatever still RESOLVES to spot
         // or margin after the helper falls through to the derivatives stream
@@ -5318,7 +5315,7 @@ export default class binance extends binanceRest {
         this.setPositionsCache (client, type, symbolsNormalized, isPortfolioMargin);
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
-        const cache = this.safeValue (this.positionsByType, type);
+        const cache = (type in this.positionsByType) ? this.positionsByType[type] : undefined;
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future (type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
@@ -5330,7 +5327,7 @@ export default class binance extends binanceRest {
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, type: string, symbols: Strings = undefined, isPortfolioMargin: boolean = false) {
+    setPositionsCache (client: Client, type: string, symbols: Strings = undefined, isPortfolioMargin: boolean = false): void {
         if (type === 'spot') {
             return;
         }
@@ -5358,7 +5355,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string, type: string, isPortfolioMargin: boolean) {
+    async loadPositionsSnapshot (client: Client, messageHash: string, type: string, isPortfolioMargin: boolean): Promise<void> {
         const params: Dict = {
             'type': type,
         };
@@ -5369,12 +5366,12 @@ export default class binance extends binanceRest {
         // the client may have been replaced by a reconnect while the
         // snapshot was in flight: a stale snapshot must not overwrite
         // the fresh one loaded for the new client
-        const currentClient = this.safeValue (this.clients, client.url);
-        if (currentClient !== client) {
+        const clients: Client[] = Object.values (this.clients);
+        if (!this.inArray (client, clients)) {
             return;
         }
-        this.positionsByType[type] = new ArrayCacheBySymbolBySide ();
-        const cache = this.positionsByType[type];
+        const cache = new ArrayCacheBySymbolBySide ();
+        this.positionsByType[type] = cache;
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             const contracts = this.safeNumber (position, 'contracts', 0);
@@ -5384,13 +5381,13 @@ export default class binance extends binanceRest {
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
-            const future = this.safeValue (client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve (cache);
             client.resolve (cache, type + ':position');
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         e: 'ACCOUNT_UPDATE',
@@ -5667,7 +5664,7 @@ export default class binance extends binanceRest {
         return this.filterBySinceLimit (trades, since, limit);
     }
 
-    handleTradesWs (client: Client, message: Dict) {
+    handleTradesWs (client: Client, message: Dict): void {
         //
         // fetchMyTradesWs
         //
@@ -5786,7 +5783,7 @@ export default class binance extends binanceRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         const messageHash = 'myTrades';
         const executionType = this.safeString (message, 'x');
         if (executionType === 'TRADE') {
@@ -5871,8 +5868,8 @@ export default class binance extends binanceRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict) {
-        const parsed = this.parseWsOrder (message);
+    handleOrder (client: Client, message: Dict): void {
+        const parsed: Dict = this.parseWsOrder (message);
         const symbol = this.safeString (parsed, 'symbol');
         const orderId = this.safeString (parsed, 'id');
         if (symbol !== undefined) {
@@ -5884,15 +5881,15 @@ export default class binance extends binanceRest {
             const orders = this.safeDict (cachedOrders.hashmap, symbol, {});
             const order = this.safeDict (orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue (order, 'fee');
+                const fee = this.safeDict (order, 'fee');
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
                 const fees = this.safeList (order, 'fees');
                 if (fees !== undefined) {
-                    (parsed as Dict)['fees'] = fees;
+                    parsed['fees'] = fees;
                 }
-                parsed['trades'] = this.safeValue (order, 'trades');
+                parsed['trades'] = this.safeList (order, 'trades');
                 const timestamp = this.safeInteger (parsed, 'timestamp');
                 if (timestamp === undefined) {
                     parsed['timestamp'] = this.safeInteger (order, 'timestamp');
@@ -5907,12 +5904,12 @@ export default class binance extends binanceRest {
         }
     }
 
-    handleAcountUpdate (client: Client, message: Dict) {
+    handleAcountUpdate (client: Client, message: Dict): void {
         this.handleBalance (client, message);
         this.handlePositions (client, message);
     }
 
-    handleOptionsAccountUpdate (client: Client, message: Dict) {
+    handleOptionsAccountUpdate (client: Client, message: Dict): void {
         //
         // BALANCE_POSITION_UPDATE (options user data stream)
         //
@@ -5936,7 +5933,8 @@ export default class binance extends binanceRest {
         //
         // --- balance ---
         const accountType = 'option';
-        if (this.balance[accountType] === undefined) {
+        const accountBalance = this.safeDict (this.balance, accountType);
+        if (accountBalance === undefined) {
             this.balance[accountType] = {};
         }
         const balance = this.safeDict (this.balance, accountType, {});
@@ -5947,7 +5945,7 @@ export default class binance extends binanceRest {
             const currencyId = this.safeString (entry, 'a');
             const code = this.safeCurrencyCode (currencyId);
             if (code !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['total'] = this.safeString (entry, 'b');
                 balance[code] = account;
             }
@@ -5986,7 +5984,7 @@ export default class binance extends binanceRest {
         client.resolve (newPositions, accountType + ':positions');
     }
 
-    handleWsError (client: Client, message: Dict) {
+    handleWsError (client: Client, message: Dict): void {
         //
         //    {
         //        "error": {
@@ -6013,8 +6011,8 @@ export default class binance extends binanceRest {
             const subscriptionKeys = Object.keys (subscriptionsByHash);
             for (let i = 0; i < subscriptionKeys.length; i++) {
                 const subscriptionHash = subscriptionKeys[i];
-                const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');
-                const subscription = this.safeString (client.subscriptions[subscriptionHash], 'subscription');
+                const subscriptionId = this.safeString (subscriptionsByHash[subscriptionHash], 'id');
+                const subscription = this.safeString (subscriptionsByHash[subscriptionHash], 'subscription');
                 if (id === subscriptionId) {
                     client.reject (e, subscriptionHash);
                     if (subscription !== undefined) {
@@ -6035,7 +6033,7 @@ export default class binance extends binanceRest {
         }
     }
 
-    handleEventStreamTerminated (client: Client, message: Dict) {
+    handleEventStreamTerminated (client: Client, message: Dict): void {
         //
         //    {
         //        e: 'eventStreamTerminated',
@@ -6073,33 +6071,30 @@ export default class binance extends binanceRest {
         client.reset (error);
     }
 
-    override handleListMessage (client: Client, message: List) {
+    override handleListMessage (client: Client, message: List): void {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
         // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
-        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
-        const wrapper: Dict = { 'frames': message };
-        const frames = this.safeValue (wrapper, 'frames');
         const first = this.safeDict (message, 0, {});
         const event = this.safeString (first, 'e');
         const tickerEvents = [ '1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker' ];
         if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
-            this.handleMarkPrices (client, frames);
+            this.handleMarkPrices (client, message);
         } else if (this.inArray (event, tickerEvents)) {
-            this.handleTickers (client, frames);
+            this.handleTickers (client, message);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         // eOptions combined stream endpoints (/public/stream, /market/stream) wrap events as:
         //   { "stream": "<streamName>", "data": { "e": "...", ... } }
         const streamWrapper = this.safeString (message, 'stream');
-        const messageValue3: any = (streamWrapper !== undefined) ? this.safeDict (message, 'data', message) : message;
+        const messageValue3: Dict = (streamWrapper !== undefined) ? this.safeDict (message, 'data', message) : message;
         // handle WebSocketAPI
         const eventMsg = this.safeDict (messageValue3, 'event');
-        const messageValue2: any = (eventMsg !== undefined) ? eventMsg : messageValue3;
+        const messageValue2: Dict = (eventMsg !== undefined) ? eventMsg : messageValue3;
         // handle combined stream wrapper payloads
         const eventData = this.safeDict (messageValue2, 'data');
-        const messageValue: any = (eventData !== undefined) ? eventData : messageValue2;
+        const messageValue: Dict = (eventData !== undefined) ? eventData : messageValue2;
         const status = this.safeString (messageValue, 'status');
         const error = this.safeDict (messageValue, 'error');
         if ((error !== undefined) || (status !== undefined && status !== '200')) {
@@ -6108,10 +6103,10 @@ export default class binance extends binanceRest {
         }
         // user subscription wraps message in subscriptionId and event
         const id = this.safeString (messageValue, 'id');
-        const subscriptions = this.safeDict (client.subscriptions, id);
-        let method = this.safeValue (subscriptions, 'method');
-        if (method !== undefined) {
-            method.call (this, client, messageValue);
+        const subscriptions: Dict = this.safeDict (client.subscriptions, id, {});
+        if ('method' in subscriptions) {
+            const subscriptionMethod = subscriptions['method'];
+            subscriptionMethod.call (this, client, messageValue);
             return;
         }
         // handle other APIs
@@ -6159,10 +6154,8 @@ export default class binance extends binanceRest {
             const arrayEvent: string = this.safeString (arrayMessage, 'e', '');
             event = arrayEvent + '@arr';
         }
-        method = this.safeValue (methods, event);
-        if (method === undefined) {
-            const requestId = this.safeString (messageValue, 'id');
-            if (requestId !== undefined) {
+        if ((event === undefined) || !(event in methods)) {
+            if (id !== undefined) {
                 this.handleSubscriptionStatus (client, messageValue);
                 return;
             }
@@ -6181,6 +6174,7 @@ export default class binance extends binanceRest {
                 this.handleBidsAsks (client, messageValue);
             }
         } else {
+            const method = methods[event];
             method.call (this, client, messageValue);
         }
     }

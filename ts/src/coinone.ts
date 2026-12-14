@@ -6,7 +6,7 @@ import Exchange from './abstract/coinone.js';
 import { BadSymbol, BadRequest, ExchangeError, ArgumentsRequired, OrderNotFound, OnMaintenance } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currencies, CurrencyInterface, DepositAddress, Dict, Int, List, Market, NullableDict, FeeString, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, CurrencyInterface, DepositAddress, Dict, Int, List, Market, NullableDict, FeeString, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -492,7 +492,7 @@ export default class coinone extends Exchange {
             const currencyId = currencyIds[i];
             const balance = this.safeDict (balances, currencyId);
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'avail');
             account['total'] = this.safeString (balance, 'balance');
             if (code !== undefined) {
@@ -1261,14 +1261,14 @@ export default class coinone extends Exchange {
             const currencyId = this.safeString (parts, 0);
             const secondPart = this.safeString (parts, 1);
             const code = this.safeCurrencyCode (currencyId);
-            const address = this.safeString (this.safeValue (result, code), 'address', value);
+            const address = this.safeString (this.safeDict (result, code), 'address', value);
             this.checkAddress (address);
             const depositAddress: Dict = {
                 'info': address,
                 'currency': code,
                 'network': undefined,
                 'address': address,
-                'tag': this.safeString (this.safeValue (result, code), 'tag'),
+                'tag': this.safeString (this.safeDict (result, code), 'tag'),
             };
             if ((secondPart === 'tag' || secondPart === 'memo')) {
                 depositAddress['tag'] = value;
@@ -1278,7 +1278,12 @@ export default class coinone extends Exchange {
                 result[code] = depositAddress;
             }
         }
-        return this.toArray (result);
+        const addresses: DepositAddress[] = [];
+        const currencyCodes = Object.keys (result);
+        for (let i = 0; i < currencyCodes.length; i++) {
+            addresses.push (this.safeDict (result, currencyCodes[i], {}) as DepositAddress);
+        }
+        return addresses;
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -1345,7 +1350,7 @@ export default class coinone extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

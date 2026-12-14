@@ -9,6 +9,7 @@ import Client from '../base/ws/Client.js';
 import { Str, OrderBook, Order, Trade, Ticker, Balances } from '../base/types.js';
 import { AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -92,14 +93,14 @@ export default class hitbtc extends hitbtcRest {
      * @see https://api.hitbtc.com/#socket-authentication
      * @returns {object} response from exchange
      */
-    async authenticate () {
+    async authenticate (): Promise<boolean> {
         this.checkRequiredCredentials ();
         const wsUrls = this.safeDict (this.urls['api'], 'ws');
         const url = this.safeString (wsUrls, 'private');
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const timestamp = this.milliseconds ();
             const timestampString = this.numberToString (timestamp);
@@ -147,7 +148,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {string[]} [symbols] unified CCXT symbol(s)
      * @param {object} [params] extra parameters specific to the hitbtc api
      */
-    async subscribePublic (name: string, messageHashPrefix: string, symbols: Strings = undefined, params: Dict = {}) {
+    async subscribePublic (name: string, messageHashPrefix: string, symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -189,8 +190,8 @@ export default class hitbtc extends hitbtcRest {
      * @param {object} [params] extra parameters specific to the hitbtc api
      * @returns {boolean} true once the exchange acknowledges the unsubscribe
      */
-    async unSubscribePublic (name: string, messageHashPrefix: string, symbols: string[], subscription: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws']['public'];
+    async unSubscribePublic (name: string, messageHashPrefix: string, symbols: string[], subscription: Dict, params: Dict = {}): Promise<unknown> {
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
         const subMessageHashes: string[] = [];
         const messageHashes: string[] = [];
         for (let i = 0; i < symbols.length; i++) {
@@ -223,7 +224,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {string} [symbol] unified CCXT symbol
      * @param {object} [params] extra parameters specific to the hitbtc api
      */
-    async subscribePrivate (name: string, symbol: Str = undefined, params: Dict = {}) {
+    async subscribePrivate (name: string, symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -254,7 +255,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {string} name websocket endpoint name
      * @param {object} [params] extra parameters specific to the hitbtc api
      */
-    async tradeRequest (name: string, params: Dict = {}) {
+    async tradeRequest (name: string, params: Dict = {}): Promise<Order | Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -306,11 +307,11 @@ export default class hitbtc extends hitbtcRest {
                 'symbols': [ market['id'] ],
             },
         };
-        const orderbook: WsOrderBook = await this.subscribePublic (name, 'orderbooks', [ symbol ], this.deepExtend (request, paramsOmitted));
+        const orderbook: WsOrderBook = await this.subscribePublic (name, 'orderbooks', [ symbol ], this.deepExtend (request, paramsOmitted)) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //    {
         //        "ch": "orderbook/full",                 // Channel
@@ -369,12 +370,13 @@ export default class hitbtc extends hitbtcRest {
                 const limit = this.safeInteger (subscription, 'limit');
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
             }
-            const orderbook = this.orderbooks[symbol];
+            const orderbook: Dict = this.orderbooks[symbol];
             const timestamp = this.safeInteger (item, 't');
             const nonce = this.safeInteger (item, 's');
             if (type === 'snapshot') {
                 const parsedSnapshot = this.parseOrderBook (item, symbol, timestamp, 'b', 'a');
-                orderbook.reset (parsedSnapshot);
+                const snapshotBook = this.orderbooks[symbol];
+                snapshotBook.reset (parsedSnapshot);
             } else {
                 const asks = this.safeList (item, 'a', []);
                 const bids = this.safeList (item, 'b', []);
@@ -385,12 +387,11 @@ export default class hitbtc extends hitbtcRest {
             orderbook['datetime'] = this.iso8601 (timestamp);
             orderbook['nonce'] = nonce;
             orderbook['symbol'] = symbol;
-            this.orderbooks[symbol] = orderbook;
             client.resolve (orderbook, messageHash);
         }
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const price = this.safeNumber (delta, 0);
         const amount = this.safeNumber (delta, 1);
         bookside.store (price, amount);
@@ -412,7 +413,7 @@ export default class hitbtc extends hitbtcRest {
      */
     override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         const ticker = await this.watchTickers ([ symbol ], this.extend (params, { 'callerMethodName': 'watchTicker' }));
-        return this.safeValue (ticker, symbol);
+        return this.safeDict (ticker, symbol) as Ticker;
     }
 
     /**
@@ -457,7 +458,7 @@ export default class hitbtc extends hitbtcRest {
                 'symbols': marketIds,
             },
         };
-        const newTickers = await this.subscribePublic (name, 'tickers', symbolsNormalized, this.deepExtend (request, paramsOmitted));
+        const newTickers = await this.subscribePublic (name, 'tickers', symbolsNormalized, this.deepExtend (request, paramsOmitted)) as Ticker | Tickers;
         // a per-symbol hash resolves one ticker, the batch hash resolves the list
         const isBatch = name.indexOf ('batch') >= 0;
         const resolvedPerSymbol = !isBatch && (symbolsNormalized !== undefined);
@@ -474,7 +475,7 @@ export default class hitbtc extends hitbtcRest {
         return this.filterByArray (newTickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //    {
         //        "ch": "ticker/1s",
@@ -614,7 +615,7 @@ export default class hitbtc extends hitbtcRest {
                 'symbols': marketIds,
             },
         };
-        const newTickers = await this.subscribePublic (name, 'bidask', symbolsNormalized, this.deepExtend (request, paramsOmitted));
+        const newTickers = await this.subscribePublic (name, 'bidask', symbolsNormalized, this.deepExtend (request, paramsOmitted)) as Ticker | Tickers;
         // a per-symbol hash resolves one ticker, the batch hash resolves the list
         const isBatch = name.indexOf ('batch') >= 0;
         if (this.newUpdates) {
@@ -630,7 +631,7 @@ export default class hitbtc extends hitbtcRest {
         return this.filterByArray (newTickers, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //         "ch": "orderbook/top/100ms", // or 'orderbook/top/100ms/batch'
@@ -705,7 +706,7 @@ export default class hitbtc extends hitbtcRest {
             request['limit'] = limit;
         }
         const name = 'trades';
-        const trades: ArrayCache = await this.subscribePublic (name, 'trades', [ symbol ], this.deepExtend (request, params));
+        const trades = await this.subscribePublic (name, 'trades', [ symbol ], this.deepExtend (request, params)) as ArrayCache;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -722,7 +723,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} true once hitbtc acknowledges the unsubscribe
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const subscription: Dict = {
@@ -779,11 +780,10 @@ export default class hitbtc extends hitbtcRest {
             const market = this.safeMarket (marketId);
             const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const symbol = this.safeSymbol (marketId, market);
-            let stored = this.safeValue (this.trades, symbol);
-            if (stored === undefined) {
-                stored = new ArrayCache (tradesLimit);
-                this.trades[symbol] = stored;
+            if (!(symbol in this.trades)) {
+                this.trades[symbol] = new ArrayCache (tradesLimit);
             }
+            const stored = this.trades[symbol];
             const trades: Trade[] = this.parseWsTrades (this.safeList (data, marketId, []), market);
             for (let j = 0; j < trades.length; j++) {
                 stored.append (trades[j]);
@@ -859,7 +859,7 @@ export default class hitbtc extends hitbtcRest {
         const request: Dict = {
             'params': subscribeParams,
         };
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribePublic (name, name, [ symbol ], this.deepExtend (request, params));
+        const ohlcv = await this.subscribePublic (name, name, [ symbol ], this.deepExtend (request, params)) as ArrayCacheByTimestamp;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbol, limit);
@@ -877,7 +877,7 @@ export default class hitbtc extends hitbtcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} true once hitbtc acknowledges the unsubscribe
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const period = this.safeString (this.timeframes, timeframe, timeframe);
@@ -937,12 +937,11 @@ export default class hitbtc extends hitbtcRest {
             const market = this.safeMarket (marketId);
             const symbol = this.safeSymbol (marketId, market);
             this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-            let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-            if (stored === undefined) {
+            if (!(timeframe in this.ohlcvs[symbol])) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
             }
+            const stored = this.ohlcvs[symbol][timeframe];
             // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
             const rawOhlcvs = this.safeList (data, marketId, []);
             for (let j = 0; j < rawOhlcvs.length; j++) {
@@ -955,7 +954,7 @@ export default class hitbtc extends hitbtcRest {
         return message;
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //    {
         //        "t": 1626860340000,             // Message timestamp
@@ -1005,7 +1004,7 @@ export default class hitbtc extends hitbtcRest {
             'swap': 'futures_subscribe',
             'future': 'futures_subscribe',
         });
-        const orders: ArrayCacheBySymbolById = await this.subscribePrivate (name, symbol, paramsMarketType);
+        const orders = await this.subscribePrivate (name, symbol, paramsMarketType) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbol, limit);
@@ -1092,7 +1091,7 @@ export default class hitbtc extends hitbtcRest {
         return message;
     }
 
-    handleOrderHelper (client: Client, message: Dict, order: Dict) {
+    handleOrderHelper (client: Client, message: Dict, order: Dict): void {
         if (this.orders === undefined) {
             return;
         }
@@ -1257,7 +1256,7 @@ export default class hitbtc extends hitbtcRest {
         const request: Dict = {
             'mode': mode,
         };
-        return await this.subscribePrivate (name, undefined, this.extend (request, paramsOmitted));
+        return await this.subscribePrivate (name, undefined, this.extend (request, paramsOmitted)) as Balances;
     }
 
     /**
@@ -1290,11 +1289,11 @@ export default class hitbtc extends hitbtcRest {
         const [ orderRequest, paramsValue ] = this.createOrderRequest (market, marketType, type, side, amount, price, marginMode, paramsMarginMode);
         const request = this.extend (orderRequest, paramsValue);
         if (marketType === 'swap') {
-            return await this.tradeRequest ('futures_new_order', request);
+            return await this.tradeRequest ('futures_new_order', request) as Order;
         } else if ((marketType === 'margin') || (marginMode !== undefined)) {
-            return await this.tradeRequest ('margin_new_order', request);
+            return await this.tradeRequest ('margin_new_order', request) as Order;
         } else {
-            return await this.tradeRequest ('spot_new_order', request);
+            return await this.tradeRequest ('spot_new_order', request) as Order;
         }
     }
 
@@ -1327,11 +1326,11 @@ export default class hitbtc extends hitbtcRest {
         const [ marginMode, query ] = this.handleMarginModeAndParams ('cancelOrderWs', paramsMarketType);
         request = this.extend (request, query);
         if (marketType === 'swap') {
-            return await this.tradeRequest ('futures_cancel_order', request);
+            return await this.tradeRequest ('futures_cancel_order', request) as Order;
         } else if ((marketType === 'margin') || (marginMode !== undefined)) {
-            return await this.tradeRequest ('margin_cancel_order', request);
+            return await this.tradeRequest ('margin_cancel_order', request) as Order;
         } else {
-            return await this.tradeRequest ('spot_cancel_order', request);
+            return await this.tradeRequest ('spot_cancel_order', request) as Order;
         }
     }
 
@@ -1358,11 +1357,11 @@ export default class hitbtc extends hitbtcRest {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrdersWs', market, params);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelAllOrdersWs', paramsMarketType);
         if (marketType === 'swap') {
-            return await this.tradeRequest ('futures_cancel_orders', paramsMarginMode);
+            return await this.tradeRequest ('futures_cancel_orders', paramsMarginMode) as Order[];
         } else if ((marketType === 'margin') || (marginMode !== undefined)) {
             throw new NotSupported (this.id + ' cancelAllOrdersWs is not supported for margin orders');
         } else {
-            return await this.tradeRequest ('spot_cancel_orders', paramsMarginMode);
+            return await this.tradeRequest ('spot_cancel_orders', paramsMarginMode) as Order[];
         }
     }
 
@@ -1394,15 +1393,15 @@ export default class hitbtc extends hitbtcRest {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrdersWs', market, params);
         const [ marginMode ] = this.handleMarginModeAndParams ('fetchOpenOrdersWs', paramsMarketType);
         if (marketType === 'swap') {
-            return await this.tradeRequest ('futures_get_orders', request);
+            return await this.tradeRequest ('futures_get_orders', request) as Order[];
         } else if ((marketType === 'margin') || (marginMode !== undefined)) {
-            return await this.tradeRequest ('margin_get_orders', request);
+            return await this.tradeRequest ('margin_get_orders', request) as Order[];
         } else {
-            return await this.tradeRequest ('spot_get_orders', request);
+            return await this.tradeRequest ('spot_get_orders', request) as Order[];
         }
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //    {
         //        "jsonrpc": "2.0",
@@ -1496,7 +1495,7 @@ export default class hitbtc extends hitbtcRest {
         return message;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleError (client, message)) {
             return;
         }
@@ -1525,12 +1524,12 @@ export default class hitbtc extends hitbtcRest {
                 'spot_balance': this.handleBalance,
                 'futures_balance': this.handleBalance,
             };
-            const method = this.safeValue (methods, channel);
-            if (method !== undefined) {
+            if ((channel !== undefined) && (channel in methods)) {
+                const method = methods[channel];
                 method.call (this, client, message);
             }
         } else {
-            const result = this.safeValue (message, 'result');
+            const result = this.safeDict (message, 'result');
             const resultChannel = this.safeString (result, 'ch');
             if (resultChannel !== undefined) {
                 this.handleUnSubscription (client, message);
@@ -1556,7 +1555,7 @@ export default class hitbtc extends hitbtcRest {
         }
     }
 
-    handleUnSubscription (client: Client, message: Dict) {
+    handleUnSubscription (client: Client, message: Dict): void {
         //
         // hitbtc answers subscribe and unsubscribe requests alike, listing the symbols still subscribed on the channel
         //
@@ -1574,7 +1573,7 @@ export default class hitbtc extends hitbtcRest {
         const subscriptionsByHash: Dict = client.subscriptions;
         const subscriptionHashes = Object.keys (subscriptionsByHash);
         for (let i = 0; i < subscriptionHashes.length; i++) {
-            const subscription = client.subscriptions[subscriptionHashes[i]];
+            const subscription = this.safeDict (subscriptionsByHash, subscriptionHashes[i]);
             const isUnSubscription = this.safeBool (subscription, 'unsubscribe', false);
             const subscriptionId = this.safeString (subscription, 'id');
             if (isUnSubscription && (subscriptionId !== undefined) && (subscriptionId === id)) {
@@ -1599,8 +1598,10 @@ export default class hitbtc extends hitbtcRest {
         const success = this.safeBool (message, 'result', false);
         const messageHash = 'authenticated';
         if (success) {
-            const future = this.safeValue (client.futures, messageHash);
-            future.resolve (true);
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
@@ -1651,7 +1652,7 @@ export default class hitbtc extends hitbtcRest {
                 const subscriptionHashes = Object.keys (subscriptionsByHash);
                 for (let i = 0; i < subscriptionHashes.length; i++) {
                     const subscriptionHash = subscriptionHashes[i];
-                    const subscriptionId = this.safeString (client.subscriptions[subscriptionHash], 'id');
+                    const subscriptionId = this.safeString (this.safeDict (client.subscriptions, subscriptionHash), 'id');
                     if ((subscriptionId !== undefined) && (subscriptionId === id)) {
                         client.reject (e, subscriptionHash);
                         delete client.subscriptions[subscriptionHash]; // so a retry sends the subscribe request again

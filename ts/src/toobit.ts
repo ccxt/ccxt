@@ -5,7 +5,7 @@ import Exchange from './abstract/toobit.js';
 import { OperationFailed, ArgumentsRequired, ExchangeError, BadRequest, OrderNotFound, BadSymbol, NotSupported, PermissionDenied, RateLimitExceeded, OperationRejected, InvalidOrder, InsufficientFunds } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, List, Market, MarketInterface, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, Status, Endpoint, LastPrice, LastPrices } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, List, Market, MarketInterface, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, Status, Endpoint, LastPrice, LastPrices } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1424,7 +1424,7 @@ export default class toobit extends Exchange {
         }
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         return [
             this.safeIntegerN (ohlcv, [ 0, 'time', 't' ]),
             this.safeNumberN (ohlcv, [ 1, 'open', 'o' ]),
@@ -1810,17 +1810,17 @@ export default class toobit extends Exchange {
         }
     }
 
-    parseBalanceList (response: any): Balances {
+    parseBalanceList (response: Dict | List): Balances {
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const balances: Dict[] = this.safeList (response, 'balances', response);
+        const balances: Dict[] = Array.isArray (response) ? response : this.safeList (response, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'asset'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString2 (balance, 'free', 'availableBalance');
             account['total'] = this.safeString2 (balance, 'total', 'balance');
             account['used'] = this.safeString (balance, 'locked');
@@ -1967,7 +1967,10 @@ export default class toobit extends Exchange {
             'last': 'CONTRACT_PRICE',
         };
         if (hasStopLoss) {
-            request['stopLoss'] = this.safeValue (stopLoss, 'triggerPrice');
+            request['stopLoss'] = undefined;
+            if (this.safeString (stopLoss, 'triggerPrice') !== undefined) {
+                request['stopLoss'] = stopLoss['triggerPrice'];
+            }
             const limitPrice = this.safeString (stopLoss, 'price');
             if (limitPrice !== undefined) {
                 request['slOrderType'] = 'LIMIT';
@@ -1979,7 +1982,10 @@ export default class toobit extends Exchange {
             }
         }
         if (hasTakeProfit) {
-            request['takeProfit'] = this.safeValue (takeProfit, 'triggerPrice');
+            request['takeProfit'] = undefined;
+            if (this.safeString (takeProfit, 'triggerPrice') !== undefined) {
+                request['takeProfit'] = takeProfit['triggerPrice'];
+            }
             const limitPrice = this.safeString (takeProfit, 'price');
             if (limitPrice !== undefined) {
                 request['tpOrderType'] = 'LIMIT';
@@ -3143,7 +3149,7 @@ export default class toobit extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -3176,7 +3182,7 @@ export default class toobit extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -3383,7 +3389,7 @@ export default class toobit extends Exchange {
                 'X-BB-API-PLATFORM': this.safeString (this.options, 'brokerId', '177321641268789'),
                 'Content-Type': 'application/x-www-form-urlencoded',
             };
-            let requestBody = undefined;
+            let requestBody: Str = undefined;
             if (isPost || isDelete) {
                 requestBody = privateBody;
             }
@@ -3392,7 +3398,7 @@ export default class toobit extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

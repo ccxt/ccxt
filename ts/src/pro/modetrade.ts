@@ -6,7 +6,7 @@ import { AuthenticationError, NotSupported, ExchangeError } from '../base/errors
 import { ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCache, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 import { eddsa } from '../base/functions/crypto.js';
-import type { Balances, Bool, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Fee, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -80,7 +80,7 @@ export default class modetrade extends modetradeRest {
         return newValue;
     }
 
-    async watchPublic (messageHash: string, message: Dict) {
+    async watchPublic (messageHash: string, message: Dict): Promise<unknown> {
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const wsUrls = this.safeDict (apiUrls, 'ws', {});
         const wsUrl = this.safeString (wsUrls, 'public');
@@ -123,11 +123,11 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const orderbook: WsOrderBook = await this.watchPublic (topic, message);
+        const orderbook = await this.watchPublic (topic, message) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDC@orderbook",
@@ -186,7 +186,7 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPublic (topic, message);
+        return await this.watchPublic (topic, message) as Ticker;
     }
 
     parseWsTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -277,11 +277,11 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const tickers = await this.watchPublic (topic, message);
+        const tickers = await this.watchPublic (topic, message) as Ticker[];
         return this.filterByArray (tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTickers (client: Client, message: Dict) {
+    handleTickers (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"tickers",
@@ -336,11 +336,11 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const tickers = await this.watchPublic (topic, message);
+        const tickers = await this.watchPublic (topic, message) as Ticker[];
         return this.filterByArray (tickers, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //       "topic": "bbos",
@@ -417,7 +417,7 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const ohlcv: ArrayCacheByTimestamp = await this.watchPublic (topic, message);
+        const ohlcv = await this.watchPublic (topic, message) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (market['symbol'], limit);
@@ -425,7 +425,7 @@ export default class modetrade extends modetradeRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"PERP_BTC_USDC@kline_1m",
@@ -462,16 +462,16 @@ export default class modetrade extends modetradeRest {
             this.safeNumber (data, 'close'),
             this.safeNumber (data, 'volume'),
         ];
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        const ohlcvCache = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        ohlcvCache.append (parsed);
-        client.resolve (ohlcvCache, topic);
+        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        const stored: ArrayCacheByTimestamp = current[timeframe];
+        stored.append (parsed);
+        client.resolve (stored, topic);
     }
 
     /**
@@ -497,7 +497,7 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const trades: ArrayCache = await this.watchPublic (topic, message);
+        const trades = await this.watchPublic (topic, message) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
@@ -505,7 +505,7 @@ export default class modetrade extends modetradeRest {
         return this.filterBySymbolSinceLimit (trades, this.safeString (market, 'symbol'), since, limitResolved, true);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         // {
         //     "topic":"PERP_ADA_USDC@trade",
@@ -611,7 +611,7 @@ export default class modetrade extends modetradeRest {
         }, marketResolved);
     }
 
-    handleAuth (client: Client, message: Dict) {
+    handleAuth (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "auth",
@@ -623,8 +623,7 @@ export default class modetrade extends modetradeRest {
         const success = this.safeBool (message, 'success', false);
         if (success) {
             // client.resolve (message, messageHash);
-            const future = this.safeValue (client.futures, 'authenticated');
-            future.resolve (true);
+            client.reusableFuture (messageHash).resolve (true);
         } else {
             const error = new AuthenticationError (this.json (message));
             client.reject (error, messageHash);
@@ -635,7 +634,7 @@ export default class modetrade extends modetradeRest {
         }
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const wsUrls = this.safeDict (apiUrls, 'ws', {});
@@ -648,7 +647,7 @@ export default class modetrade extends modetradeRest {
         const messageHash = 'authenticated';
         const event = 'auth';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const ts = this.nonce ().toString ();
             let secret = this.secret;
@@ -671,7 +670,7 @@ export default class modetrade extends modetradeRest {
         return await future;
     }
 
-    async watchPrivate (messageHash: string, message: Dict, params: Dict = {}) {
+    async watchPrivate (messageHash: string, message: Dict, params: Dict = {}): Promise<unknown> {
         await this.authenticate (params);
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const wsUrls = this.safeDict (apiUrls, 'ws', {});
@@ -688,7 +687,7 @@ export default class modetrade extends modetradeRest {
         return await this.watch (url, messageHash, request, messageHash, subscribe);
     }
 
-    async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}) {
+    async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}): Promise<Position[]> {
         await this.authenticate (params);
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const wsUrls = this.safeDict (apiUrls, 'ws', {});
@@ -740,7 +739,7 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, paramsOmitted);
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, message);
+        const orders = await this.watchPrivate (messageHash, message) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -783,7 +782,7 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, paramsOmitted);
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, message);
+        const orders = await this.watchPrivate (messageHash, message) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -912,7 +911,7 @@ export default class modetrade extends modetradeRest {
         });
     }
 
-    handleOrderUpdate (client: Client, message: Dict) {
+    handleOrderUpdate (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "executionreport",
@@ -968,7 +967,7 @@ export default class modetrade extends modetradeRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict, topic: string) {
+    handleOrder (client: Client, message: Dict, topic: string): void {
         const parsed = this.parseWsOrder (message);
         const symbol = this.safeString (parsed, 'symbol');
         const orderId = this.safeString (parsed, 'id');
@@ -981,7 +980,7 @@ export default class modetrade extends modetradeRest {
             const orders = this.safeDict (cachedOrders.hashmap, symbol, {});
             const order = (orderId === undefined) ? undefined : this.safeDict (orders, orderId);
             if (order !== undefined) {
-                const fee = this.safeValue (order, 'fee');
+                const fee = this.safeDict (order, 'fee') as Fee;
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
@@ -999,7 +998,7 @@ export default class modetrade extends modetradeRest {
         }
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         // {
         //     symbol: 'PERP_XRP_USDC',
@@ -1098,7 +1097,7 @@ export default class modetrade extends modetradeRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, symbols: Strings = undefined): void {
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
@@ -1111,7 +1110,7 @@ export default class modetrade extends modetradeRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
         const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
@@ -1123,14 +1122,13 @@ export default class modetrade extends modetradeRest {
             }
         }
         // don't remove the future from the .futures cache
-        const future = this.safeValue (client.futures, messageHash);
-        if (future !== undefined) {
-            future.resolve (cache);
+        if (messageHash in client.futures) {
+            client.reusableFuture (messageHash).resolve (cache);
             client.resolve (cache, 'positions');
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        "topic":"position",
@@ -1179,7 +1177,7 @@ export default class modetrade extends modetradeRest {
             cache.append (position);
             const marketSymbol = this.safeString (market, 'symbol', '');
             const messageHash = 'positions::' + marketSymbol;
-            client.resolve (position, messageHash);
+            client.resolve ([ position ], messageHash);
         }
         client.resolve (newPositions, 'positions');
     }
@@ -1276,10 +1274,10 @@ export default class modetrade extends modetradeRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPrivate (messageHash, message);
+        return await this.watchPrivate (messageHash, message) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"balance",
@@ -1318,7 +1316,7 @@ export default class modetrade extends modetradeRest {
             const key = keys[i];
             const value = this.safeDict (balances, key);
             const code = this.safeCurrencyCode (key);
-            const account = this.account ();
+            const account: Dict = this.account ();
             const total = this.safeString (value, 'holding');
             const used = this.safeString (value, 'frozen');
             account['total'] = total;
@@ -1364,7 +1362,7 @@ export default class modetrade extends modetradeRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message)) {
             return;
         }
@@ -1384,41 +1382,24 @@ export default class modetrade extends modetradeRest {
             'balance': this.handleBalance,
             'bbos': this.handleBidAsk,
         };
-        const event = this.safeString (message, 'event');
-        let method = (event === undefined) ? undefined : this.safeValue (methods, event);
-        if (method !== undefined) {
-            method.call (this, client, message);
-            return;
+        let name = this.safeString (message, 'event', '');
+        if (!(name in methods)) {
+            name = this.safeString (message, 'topic', '');
         }
-        const topic = this.safeString (message, 'topic');
-        if (topic !== undefined) {
-            method = this.safeValue (methods, topic);
-            if (method !== undefined) {
-                method.call (this, client, message);
+        if (!(name in methods)) {
+            const splitTopic = name.split ('@');
+            const splitLength = splitTopic.length;
+            if (splitLength !== 2) {
                 return;
             }
-            const splitTopic = topic.split ('@');
-            const splitLength = splitTopic.length;
-            if (splitLength === 2) {
-                const name = this.safeString (splitTopic, 1);
-                if (name === undefined) {
-                    return;
-                }
-                method = this.safeValue (methods, name);
-                if (method !== undefined) {
-                    method.call (this, client, message);
-                    return;
-                }
-                const splitName = name.split ('_');
-                const splitNameLength = splitTopic.length;
-                if (splitNameLength === 2) {
-                    const splitNameFirst = this.safeString (splitName, 0);
-                    method = (splitNameFirst === undefined) ? undefined : this.safeValue (methods, splitNameFirst);
-                    if (method !== undefined) {
-                        method.call (this, client, message);
-                    }
-                }
+            name = this.safeString (splitTopic, 1, '');
+            if (!(name in methods)) {
+                name = this.safeString (name.split ('_'), 0, '');
             }
+        }
+        if (name in methods) {
+            const method = methods[name];
+            method.call (this, client, message);
         }
     }
 
@@ -1426,11 +1407,11 @@ export default class modetrade extends modetradeRest {
         return { 'event': 'ping' };
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         await client.send ({ 'event': 'pong' });
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 

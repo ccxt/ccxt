@@ -5,7 +5,7 @@ import kucoinRest from '../kucoin.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, FundingRate, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
+import type { BalanceAccount, Balances, Bool, Dict, FundingRate, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -106,20 +106,23 @@ export default class kucoin extends kucoinRest {
             connectId += 'Futures';
         }
         const urls = this.safeDict (this.options, 'urls', {});
-        let future: Promise<string> = this.safeValue (urls, connectId);
-        if (future !== undefined) {
-            return await future;
+        const url = this.safeString (urls, connectId);
+        if (url !== undefined) {
+            return url;
         }
-        // we store an awaitable to the url
-        // so that multiple calls don't asynchronously
-        // fetch different urls and overwrite each other
-        urls[connectId] = this.spawn (this.negotiateHelper, privateChannel, connectId, params);
-        this.options['urls'] = urls;
-        future = urls[connectId];
+        // The socket URL is not known yet. Share the in-flight negotiation on
+        // a never-dialed client and cache only completed URLs in options.
+        const client = this.client ('negotiationFlights');
+        const pending = (connectId in client.futures);
+        const future = client.reusableFuture (connectId);
+        if (!pending) {
+            await this.negotiateHelper (privateChannel, connectId, params);
+        }
         return await future;
     }
 
-    async negotiateHelper (privateChannel: any, connectId: string, params: Dict = {}): Promise<Str> {
+    async negotiateHelper (privateChannel: boolean, connectId: string, params: Dict = {}): Promise<Str> {
+        const flights = this.client ('negotiationFlights');
         try {
             let data: Dict;
             if (connectId === 'private') {
@@ -167,12 +170,13 @@ export default class kucoin extends kucoinRest {
             });
             const client = this.client (result);
             client.keepAlive = pingInterval as number;
+            const urls: Dict = this.safeDict (this.options, 'urls', {});
+            urls[connectId] = result;
+            this.options['urls'] = urls;
+            flights.resolve (result, connectId);
             return result;
         } catch (e) {
-            const urls = this.safeDict (this.options, 'urls', {});
-            const future = this.safeValue (urls, connectId);
-            future.reject (e);
-            this.options['urls'] = this.omit (urls, connectId);
+            flights.reject (e, connectId);
         }
         return undefined;
     }
@@ -185,7 +189,7 @@ export default class kucoin extends kucoinRest {
         return requestId;
     }
 
-    async subscribe (url: string, messageHash: string, subscriptionHash: string, params: Dict = {}, subscription: NullableDict = undefined) {
+    async subscribe (url: string, messageHash: string, subscriptionHash: string, params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         const requestId = this.requestId ().toString ();
         const request: Dict = {
             'id': requestId,
@@ -201,7 +205,7 @@ export default class kucoin extends kucoinRest {
         return await this.watch (url, messageHash, message, subscriptionHash, subscription);
     }
 
-    async subscribePublicUta (messageHash: string, channel: string, symbol: string, params: Dict = {}, subscription: NullableDict = undefined) {
+    async subscribePublicUta (messageHash: string, channel: string, symbol: string, params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         const requestId = this.requestId ().toString ();
         const market = this.market (symbol);
         let urlType: Str = 'spot';
@@ -222,7 +226,7 @@ export default class kucoin extends kucoinRest {
             'symbol': market['id'],
         };
         const message = this.extend (request, params);
-        const url = this.safeString (this.urls['api']['ws'], urlType);
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), urlType);
         const client = this.client (url);
         if (!(messageHash in client.subscriptions)) {
             client.subscriptions[requestId] = messageHash;
@@ -230,7 +234,7 @@ export default class kucoin extends kucoinRest {
         return await this.watch ((url as string), messageHash, message, messageHash, subscription);
     }
 
-    async subscribePrivateUta (messageHashes: string[], subscribeHash: string, channel: string, symbol: Str = undefined, params: Dict = {}, subscription: NullableDict = undefined) {
+    async subscribePrivateUta (messageHashes: string[], subscribeHash: string, channel: string, symbol: Str = undefined, params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         this.checkRequiredCredentials ();
         const requestId = this.requestId ().toString ();
         let action = 'subscribe';
@@ -258,7 +262,7 @@ export default class kucoin extends kucoinRest {
 
     async getUtaUrl (): Promise<string> {
         const utaToken = await this.authenticateUta ();
-        const wsUrl = this.safeString (this.urls['api']['ws'], 'private');
+        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' getUtaUrl() has no private websocket url');
         }
@@ -276,7 +280,7 @@ export default class kucoin extends kucoinRest {
         const now = this.milliseconds ();
         const expired = (now - lastUpdate) >= refreshInterval;
         const messageHash = 'utaToken';
-        const url = this.safeString (this.urls['api']['ws'], 'private', '');
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
         const client = this.client (url);
         if ((utaToken === undefined) || expired) {
             if (messageHash in client.futures) {
@@ -301,11 +305,11 @@ export default class kucoin extends kucoinRest {
         return this.safeString (this.options, 'utaToken');
     }
 
-    unSubscribe (url: string, messageHash: string, topic: string, subscriptionHash: string, params: Dict = {}, subscription: NullableDict = undefined): Promise<any> {
+    unSubscribe (url: string, messageHash: string, topic: string, subscriptionHash: string, params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         return this.unSubscribeMultiple (url, [ messageHash ], topic, [ subscriptionHash ], params, subscription);
     }
 
-    async subscribeMultiple (url: string, messageHashes: string[], topic: string, subscriptionHashes: string[], params: Dict = {}, subscription: NullableDict = undefined) {
+    async subscribeMultiple (url: string, messageHashes: string[], topic: string, subscriptionHashes: string[], params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         const requestId = this.requestId ().toString ();
         const request: Dict = {
             'id': requestId,
@@ -324,7 +328,7 @@ export default class kucoin extends kucoinRest {
         return await this.watchMultiple (url, messageHashes, message, subscriptionHashes, subscription);
     }
 
-    async unSubscribeMultiple (url: string, messageHashes: string[], topic: string, subscriptionHashes: string[], params: Dict = {}, subscription: NullableDict = undefined) {
+    async unSubscribeMultiple (url: string, messageHashes: string[], topic: string, subscriptionHashes: string[], params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
         const requestId = this.requestId ().toString ();
         const request: Dict = {
             'id': requestId,
@@ -369,7 +373,7 @@ export default class kucoin extends kucoinRest {
         if (uta) {
             messageHash = 'uta:' + messageHash;
             const channel = 'ticker';
-            return await this.subscribePublicUta (messageHash, channel, symbolValue, paramsUta);
+            return await this.subscribePublicUta (messageHash, channel, symbolValue, paramsUta) as Ticker;
         }
         const isFuturesMethod = market['contract'];
         const url = await this.negotiate (false, isFuturesMethod);
@@ -380,7 +384,7 @@ export default class kucoin extends kucoinRest {
         if (isFuturesMethod !== true) {
             topic = spotMethod + ':' + tickerMarketId;
         }
-        return await this.subscribe (url, messageHash, topic, query);
+        return await this.subscribe (url, messageHash, topic, query) as Ticker;
     }
 
     /**
@@ -395,7 +399,7 @@ export default class kucoin extends kucoinRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}) {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -484,11 +488,11 @@ export default class kucoin extends kucoinRest {
         const url = await this.negotiate (false, isFuturesMethod);
         if (symbolsNormalized === undefined) {
             const allTopic = method + ':all';
-            return this.getWatchedTickers (await this.subscribe (url, messageHash, allTopic, query), symbolsNormalized);
+            return this.getWatchedTickers (await this.subscribe (url, messageHash, allTopic, query) as Tickers, symbolsNormalized);
         }
         const marketIds = this.marketIds (symbolsNormalized);
         const symbolsTopic = method + ':' + marketIds.join (',');
-        return this.getWatchedTickers (await this.subscribeMultiple (url, messageHashes, symbolsTopic, topics, query), symbolsNormalized);
+        return this.getWatchedTickers (await this.subscribeMultiple (url, messageHashes, symbolsTopic, topics, query) as Ticker, symbolsNormalized);
     }
 
     getWatchedTickers (update: Dict, symbolsNormalized: Strings): Tickers {
@@ -506,7 +510,7 @@ export default class kucoin extends kucoinRest {
         return result;
     }
 
-    async subscribePublicMultipleUta (messageHashes: string[], channel: string, symbols: string[], params: Dict = {}, subscription: NullableDict = undefined) {
+    async subscribePublicMultipleUta (messageHashes: string[], channel: string, symbols: string[], params: Dict = {}, subscription: NullableDict = undefined): Promise<Dict> {
         const requestId = this.requestId ().toString ();
         const market = this.getMarketFromSymbols (symbols);
         const isContract = this.safeBool (market, 'contract', false);
@@ -528,7 +532,7 @@ export default class kucoin extends kucoinRest {
             'symbols': this.marketIds (symbols),
         };
         const message = this.extend (request, params);
-        const url = this.safeString (this.urls['api']['ws'], urlType);
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), urlType);
         const client = this.client (url);
         const messageHashWithSymbols = channel + ':' + symbols.join (',');
         if (!(messageHashWithSymbols in client.subscriptions)) {
@@ -557,7 +561,7 @@ export default class kucoin extends kucoinRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // market/snapshot
         //
@@ -660,7 +664,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    handleContractTicker (client: Client, message: Dict) {
+    handleContractTicker (client: Client, message: Dict): void {
         //
         // ticker (v1)
         //
@@ -690,7 +694,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (ticker, 'ticker:' + this.safeString (market, 'symbol', ''));
     }
 
-    handleUtaTicker (client: Client, message: Dict) {
+    handleUtaTicker (client: Client, message: Dict): void {
         //
         // watchTicker
         //     {
@@ -826,7 +830,7 @@ export default class kucoin extends kucoinRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         // arrives one symbol dict
         //
@@ -943,7 +947,7 @@ export default class kucoin extends kucoinRest {
             const extendedParams: Dict = {
                 'interval': period,
             };
-            return await this.subscribePublicUta (utaHash, channel, symbolValue, this.extend (extendedParams, paramsUta));
+            return await this.subscribePublicUta (utaHash, channel, symbolValue, this.extend (extendedParams, paramsUta)) as ArrayCacheByTimestamp;
         }
         const isFuturesMethod = this.safeBool (market, 'contract', false);
         const url = await this.negotiate (false, isFuturesMethod);
@@ -953,7 +957,7 @@ export default class kucoin extends kucoinRest {
         }
         const marketId = this.safeString (market, 'id', '');
         const topic = channelName + marketId + '_' + period;
-        return await this.subscribe (url, messageHash, topic, paramsUta);
+        return await this.subscribe (url, messageHash, topic, paramsUta) as ArrayCacheByTimestamp;
     }
 
     /**
@@ -969,7 +973,7 @@ export default class kucoin extends kucoinRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}) {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1013,7 +1017,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "data": {
@@ -1064,13 +1068,15 @@ export default class kucoin extends kucoinRest {
         const timeframe = this.findTimeframe (interval);
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][(timeframe as string)] = stored;
+        if (timeframe === undefined) {
+            return;
         }
+        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in this.ohlcvs[symbol])) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const isContractMarket = ((topic as string).indexOf ('contractMarket') >= 0);
         let baseVolumeIndex = 5;
         if (isContractMarket) {
@@ -1085,13 +1091,11 @@ export default class kucoin extends kucoinRest {
             this.safeNumber (candles, baseVolumeIndex),
         ];
         stored.append (parsed);
-        if (timeframe !== undefined) {
-            const messageHash = 'candles:' + symbol + ':' + timeframe;
-            client.resolve (stored, messageHash);
-        }
+        const messageHash = 'candles:' + symbol + ':' + timeframe;
+        client.resolve (stored, messageHash);
     }
 
-    handleUtaOHLCV (client: Client, message: Dict) {
+    handleUtaOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "kline.SPOT",
@@ -1117,13 +1121,15 @@ export default class kucoin extends kucoinRest {
         const symbol = this.safeString (market, 'symbol', '');
         const interval = this.safeString (data, 'i');
         const timeframe = this.findTimeframe (interval);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][(timeframe as string)] = stored;
+        if (timeframe === undefined) {
+            return;
         }
+        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in this.ohlcvs[symbol])) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const parsed = [
             this.safeIntegerProduct (data, 'O', 1000),
             this.safeNumber (data, 'o'),
@@ -1133,10 +1139,8 @@ export default class kucoin extends kucoinRest {
             this.safeNumber (data, 'v'),
         ];
         stored.append (parsed);
-        if (timeframe !== undefined) {
-            const messageHash = 'uta:candles:' + symbol + ':' + timeframe;
-            client.resolve (stored, messageHash);
-        }
+        const messageHash = 'uta:candles:' + symbol + ':' + timeframe;
+        client.resolve (stored, messageHash);
     }
 
     /**
@@ -1162,7 +1166,7 @@ export default class kucoin extends kucoinRest {
             const symbolResolved: string = this.safeString (market, 'symbol', '');
             const messageHash = 'uta:trades:' + symbolResolved;
             const channel = 'trade';
-            const trades: ArrayCache = await this.subscribePublicUta (messageHash, channel, symbolResolved, paramsUta);
+            const trades = await this.subscribePublicUta (messageHash, channel, symbolResolved, paramsUta) as ArrayCache;
             const first = this.safeDict (trades, 0);
             const tradeSymbol = this.safeString (first, 'symbol');
             let limitResolved: Int = limit;
@@ -1212,7 +1216,7 @@ export default class kucoin extends kucoinRest {
             const marketId = this.safeString (marketIds, i, '');
             subscriptionHashes.push (channelName + marketId);
         }
-        const trades: ArrayCache = await this.subscribeMultiple (url, messageHashes, topic, subscriptionHashes, params);
+        const trades = await this.subscribeMultiple (url, messageHashes, topic, subscriptionHashes, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -1232,7 +1236,7 @@ export default class kucoin extends kucoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1280,7 +1284,7 @@ export default class kucoin extends kucoinRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         const uta = false;
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'watchTrades', 'uta', uta);
         if (utaOption) {
@@ -1302,7 +1306,7 @@ export default class kucoin extends kucoinRest {
         return await this.unWatchTradesForSymbols ([ symbol ], paramsUta);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "data": {
@@ -1338,7 +1342,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (cache, messageHash);
     }
 
-    handleUtaTrade (client: Client, message: Dict) {
+    handleUtaTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "trade.SPOT",
@@ -1469,7 +1473,7 @@ export default class kucoin extends kucoinRest {
             const paramsExtended = this.extend (paramsDepth, {
                 'depth': depth,
             });
-            const orderbook: WsOrderBook = await this.subscribePublicUta (messageHash, channel, symbolResolved, paramsExtended, subscription);
+            const orderbook = await this.subscribePublicUta (messageHash, channel, symbolResolved, paramsExtended, subscription) as WsOrderBook;
             return orderbook.limit ();
         }
         return await this.watchOrderBookForSymbols ([ symbol ], limit, paramsUta);
@@ -1492,7 +1496,7 @@ export default class kucoin extends kucoinRest {
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         const [ uta, paramsUta ] = this.handleOptionBoolAndParams (params, 'unWatchOrderBook', 'uta', false);
         if (uta) {
             await this.loadMarkets ();
@@ -1587,7 +1591,7 @@ export default class kucoin extends kucoinRest {
                 'limit': limit,
             };
         }
-        const orderbook: WsOrderBook = await this.subscribeMultiple (url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription);
+        const orderbook = await this.subscribeMultiple (url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -1606,7 +1610,7 @@ export default class kucoin extends kucoinRest {
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         const limit = this.safeInteger (params, 'limit');
         const paramsOmitted = this.omit (params, 'limit');
         if (this.markets === undefined) {
@@ -1658,7 +1662,7 @@ export default class kucoin extends kucoinRest {
         return await this.unSubscribeMultiple (url, messageHashes, topic, messageHashes, paramsMethod, subscription);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -1740,7 +1744,7 @@ export default class kucoin extends kucoinRest {
                 if (cacheLength === snapshotDelay) {
                     this.spawn (this.loadOrderBook, client, messageHash, symbol, limit, {});
                 }
-                (orderbook.cache as any[]).push (data);
+                orderbook.cache.push (data);
                 return;
             } else if ((deltaEnd !== undefined) && (nonce >= deltaEnd)) {
                 return;
@@ -1751,7 +1755,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (book, messageHash);
     }
 
-    handleUtaOrderBook (client: Client, message: Dict) {
+    handleUtaOrderBook (client: Client, message: Dict): void {
         //
         // snapshot
         //     {
@@ -1801,7 +1805,7 @@ export default class kucoin extends kucoinRest {
                 if (cacheLength === snapshotDelay) {
                     this.spawn (this.loadOrderBook, client, messageHash, symbol, limit, utaParams);
                 }
-                (orderbook.cache as any[]).push (data);
+                orderbook.cache.push (data);
                 return;
             } else if ((deltaEnd !== undefined) && (nonce >= deltaEnd)) {
                 return;
@@ -1812,7 +1816,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (book, messageHash);
     }
 
-    override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
+    override getCacheIndex (orderbook: NullableDict, cache: List): number {
         const firstDelta = this.safeDict (cache, 0);
         const nonce = this.safeInteger (orderbook, 'nonce');
         const firstDeltaStart = this.safeIntegerN (firstDelta, [ 'sequenceStart', 'sequence', 'O' ]);
@@ -1836,7 +1840,7 @@ export default class kucoin extends kucoinRest {
         return cache.length;
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: unknown): void {
         let timestamp = this.safeIntegerProduct (delta, 'M', 0.000001);
         if (timestamp === undefined) {
             timestamp = this.safeInteger2 (delta, 'time', 'timestamp');
@@ -1864,27 +1868,29 @@ export default class kucoin extends kucoinRest {
                 storedAsks.storeArray (value);
             }
         } else {
-            const bids = this.safeList (this.safeDict (delta, 'changes', delta), 'bids', []);
-            const asks = this.safeList (this.safeDict (delta, 'changes', delta), 'asks', []);
+            const changes = this.safeDict (delta, 'changes');
+            const data = (changes !== undefined) ? changes : delta;
+            const bids = this.safeList (data, 'bids', []);
+            const asks = this.safeList (data, 'asks', []);
             this.handleBidAsks (storedBids, bids);
             this.handleBidAsks (storedAsks, asks);
         }
     }
 
-    handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {
+    handleBidAsks (bookSide: OrderBookSide, bidAsks: List): void {
         for (let i = 0; i < bidAsks.length; i++) {
             const bidAsk = this.parseOrderBookBidAsk (bidAsks[i]);
             bookSide.storeArray (bidAsk);
         }
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict): void {
         const limit = this.safeInteger (subscription, 'limit');
         const symbols: Strings = this.safeStringList (subscription, [ 'symbols', 'symbol' ]);
         if (symbols === undefined) {
             return;
         }
-        const limits = this.safeDict (this.options, 'orderBookLimits', {});
+        const limits: Dict = this.safeDict (this.options, 'orderBookLimits', {});
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const storedLimit = this.safeInteger (limits, symbol);
@@ -1905,7 +1911,7 @@ export default class kucoin extends kucoinRest {
         // but not before, because otherwise we cannot synchronize the feed
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         // classic
         //     {
@@ -1923,11 +1929,11 @@ export default class kucoin extends kucoinRest {
         if (!((id as string) in client.subscriptions)) {
             return;
         }
-        const subscriptionHash = this.safeString (client.subscriptions, id);
-        const subscription = this.safeDict (client.subscriptions, subscriptionHash);
+        const subscriptions: Dict = client.subscriptions;
+        const subscriptionHash = this.safeString (subscriptions, id);
+        const subscription: Dict = this.safeDict (subscriptions, subscriptionHash, {});
         delete client.subscriptions[(id as string)];
-        const method = this.safeValue (subscription, 'method');
-        if ((subscription !== undefined) && (method !== undefined)) {
+        if ('method' in subscription) {
             this.handleOrderBookSubscription (client, message, subscription);
         }
         const isUnSub = this.safeBool (subscription, 'unsubscribe', false);
@@ -2028,7 +2034,7 @@ export default class kucoin extends kucoinRest {
             if (symbolResolved === undefined) {
                 channel += 'All';
             }
-            const utaOrders = await this.subscribePrivateUta ([ messageHash ], messageHash, channel, symbolResolved, paramsExtended);
+            const utaOrders = await this.subscribePrivateUta ([ messageHash ], messageHash, channel, symbolResolved, paramsExtended) as ArrayCacheBySymbolById;
             if (this.newUpdates) {
                 limitResolved = utaOrders.getLimit (symbolResolved, limit);
             }
@@ -2053,7 +2059,7 @@ export default class kucoin extends kucoinRest {
         const request: Dict = {
             'privateChannel': true,
         };
-        const orders = await this.subscribe (url, messageHash, topic, this.extend (request, paramsMarketType));
+        const orders = await this.subscribe (url, messageHash, topic, this.extend (request, paramsMarketType)) as ArrayCacheBySymbolById;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
         }
@@ -2085,7 +2091,7 @@ export default class kucoin extends kucoinRest {
         return this.safeString (statuses, status, status);
     }
 
-    override parseWsOrder (order: Dict, market: Market = undefined) {
+    override parseWsOrder (order: Dict, market: Market = undefined): Order {
         //
         // /spotMarket/tradeOrders
         //
@@ -2274,7 +2280,7 @@ export default class kucoin extends kucoinRest {
         }, marketResolved);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         // Trigger Orders
         //
@@ -2356,7 +2362,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (cachedOrders, symbolSpecificMessageHash);
     }
 
-    handleUtaOrder (client: Client, message: Dict) {
+    handleUtaOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "orderAll.UNIFIED",
@@ -2466,7 +2472,7 @@ export default class kucoin extends kucoinRest {
             });
             messageHash = 'uta:' + messageHash;
             const channel = 'execution.lite';
-            return await this.subscribePrivateUta ([ messageHash ], channel, channel, undefined, paramsExtended);
+            return await this.subscribePrivateUta ([ messageHash ], channel, channel, undefined, paramsExtended) as ArrayCacheBySymbolById;
         }
         const url = await this.negotiate (true, isFuturesMethod);
         let defaultTopic: Str = '/spotMarket/tradeOrders';
@@ -2485,7 +2491,7 @@ export default class kucoin extends kucoinRest {
             const suffix = this.getMyTradesMessageHashSuffix (topic);
             messageHash += suffix;
         }
-        return await this.subscribe (url, messageHash, topic, this.extend (request, paramsTopic));
+        return await this.subscribe (url, messageHash, topic, this.extend (request, paramsTopic)) as ArrayCacheBySymbolById;
     }
 
     getMyTradesMessageHashSuffix (topic: string): string {
@@ -2496,7 +2502,7 @@ export default class kucoin extends kucoinRest {
         return suffix;
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "message",
@@ -2542,7 +2548,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (this.myTrades, symbolSpecificMessageHash);
     }
 
-    handleUtaMyTrade (client: Client, message: Dict) {
+    handleUtaMyTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "execution.lite.UNIFIED",
@@ -2575,7 +2581,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (cache, messageHash + ':' + this.safeString (trade, 'symbol', ''));
     }
 
-    override parseWsTrade (trade: any, market: Market = undefined): Trade {
+    override parseWsTrade (trade: NullableDict, market: Market = undefined): Trade {
         //
         // /spotMarket/tradeOrders
         //
@@ -2698,7 +2704,7 @@ export default class kucoin extends kucoinRest {
                 'accountType': uniformType,
             };
             const channel = 'balance';
-            return await this.subscribePrivateUta ([ messageHash ], uniformType, channel, undefined, this.extend (extendedParams, paramsOmitted));
+            return await this.subscribePrivateUta ([ messageHash ], uniformType, channel, undefined, this.extend (extendedParams, paramsOmitted)) as Balances;
         } else {
             let subscriptionHash: Str = '/account/balance';
             if (isClassicFuturesMethod) {
@@ -2727,7 +2733,7 @@ export default class kucoin extends kucoinRest {
         return fetchBalanceSnapshot && awaitBalanceSnapshot;
     }
 
-    setBalanceCache (client: Client, type: string) {
+    setBalanceCache (client: Client, type: string): void {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
@@ -2744,7 +2750,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    async loadBalanceSnapshot (client: Client, messageHash: string, type: string) {
+    async loadBalanceSnapshot (client: Client, messageHash: string, type: string): Promise<void> {
         const uta = (type === 'unified');
         const params: Dict = {
             'type': type,
@@ -2760,7 +2766,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // {
         //     "id":"6217a451294b030001e3a26a",
@@ -2852,7 +2858,7 @@ export default class kucoin extends kucoinRest {
             balance['timestamp'] = timestamp;
             balance['datetime'] = this.iso8601 (timestamp);
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             let used = this.safeString2 (data, 'hold', 'holdBalance');
             const isolatedPosMargin = this.omitZero (this.safeString (data, 'isolatedPosMargin'));
             if (isolatedPosMargin !== undefined) {
@@ -2869,7 +2875,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    handleUtaBalance (client: Client, message: Dict) {
+    handleUtaBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "balance.UNIFIED",
@@ -2897,7 +2903,7 @@ export default class kucoin extends kucoinRest {
         const timestamp = this.safeIntegerProduct (data, 'U', 0.000001);
         balance['timestamp'] = timestamp;
         balance['datetime'] = this.iso8601 (timestamp);
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['free'] = this.safeString (data, 'a');
         account['used'] = this.safeString (data, 'h');
         account['total'] = this.safeString (data, 'b');
@@ -2943,7 +2949,7 @@ export default class kucoin extends kucoinRest {
             const snapshot = await client.future ('fetchPositionSnapshot:' + symbol);
             return snapshot;
         }
-        return await this.subscribe (url, messageHash, topic, this.extend (request, params));
+        return await this.subscribe (url, messageHash, topic, this.extend (request, params)) as Position;
     }
 
     /**
@@ -2993,7 +2999,7 @@ export default class kucoin extends kucoinRest {
         const paramsExtended: Dict = this.extend (paramsUta, {
             'tradeType': tradeType,
         });
-        const newPositions = await this.subscribePrivateUta (messageHashes, channel, channel, undefined, paramsExtended);
+        const newPositions = await this.subscribePrivateUta (messageHashes, channel, channel, undefined, paramsExtended) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
@@ -3009,7 +3015,7 @@ export default class kucoin extends kucoinRest {
         return this.safeDict (values, 0);
     }
 
-    setPositionsCache (client: Client, uta: boolean) {
+    setPositionsCache (client: Client, uta: boolean): void {
         if (!(this.isEmpty (this.positions))) {
             return;
         }
@@ -3025,7 +3031,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string, uta: boolean) {
+    async loadPositionsSnapshot (client: Client, messageHash: string, uta: boolean): Promise<void> {
         const positions: Position[] = await this.fetchPositions (undefined, { 'uta': uta });
         this.positions = new ArrayCacheBySymbolById ();
         const cache = this.positions;
@@ -3044,7 +3050,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    setPositionCache (client: Client, symbol: string) {
+    setPositionCache (client: Client, symbol: string): void {
         const fetchPositionSnapshot: Bool = this.handleOption ('watchPosition', 'fetchPositionSnapshot', false);
         if (fetchPositionSnapshot === true) {
             const messageHash = 'fetchPositionSnapshot:' + symbol;
@@ -3055,7 +3061,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    async loadPositionSnapshot (client: Client, messageHash: string, symbol: string) {
+    async loadPositionSnapshot (client: Client, messageHash: string, symbol: string): Promise<void> {
         const position = await this.fetchPosition (symbol);
         this.positions = new ArrayCacheBySymbolById ();
         const cache = this.positions;
@@ -3068,7 +3074,7 @@ export default class kucoin extends kucoinRest {
         }
     }
 
-    handlePosition (client: Client, message: Dict) {
+    handlePosition (client: Client, message: Dict): void {
         //
         // Position Changes Caused Operations
         //    {
@@ -3170,14 +3176,15 @@ export default class kucoin extends kucoinRest {
         const messageHash = 'position:' + symbol;
         const data = this.safeDict (message, 'data', {});
         const newPosition: Dict = this.parsePosition (data);
+        const updates: Dict = {};
         const keys = Object.keys (newPosition);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (newPosition[key] === undefined) {
-                delete newPosition[key];
+            if (newPosition[key] !== undefined) {
+                updates[key] = newPosition[key];
             }
         }
-        const position = this.extend (currentPosition, newPosition);
+        const position = this.extend (currentPosition, updates);
         // the cache exists once watchPosition(s) set it up
         if (cache !== undefined) {
             cache.append (position);
@@ -3185,7 +3192,7 @@ export default class kucoin extends kucoinRest {
         client.resolve (position, messageHash);
     }
 
-    handleUtaPosition (client: Client, message: Dict) {
+    handleUtaPosition (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "positionAll.UNIFIED",
@@ -3220,14 +3227,15 @@ export default class kucoin extends kucoinRest {
         const cache = this.positions;
         const currentPosition = this.getCurrentPosition (symbol);
         const newPosition: Dict = this.parseWsUtaPosition (data);
+        const updates: Dict = {};
         const keys = Object.keys (newPosition);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (newPosition[key] === undefined) {
-                delete newPosition[key];
+            if (newPosition[key] !== undefined) {
+                updates[key] = newPosition[key];
             }
         }
-        const position = this.extend (currentPosition, newPosition);
+        const position = this.extend (currentPosition, updates);
         cache.append (position);
         const messageHash = 'positions';
         const symbolMessageHash = messageHash + ':' + symbol;
@@ -3314,7 +3322,7 @@ export default class kucoin extends kucoinRest {
         const symbolValue: string = this.safeSymbol (symbol);
         const channel = 'funding-fee';
         const messageHash = 'fundingRate:' + symbolValue;
-        return await this.subscribePublicUta (messageHash, channel, symbolValue, params);
+        return await this.subscribePublicUta (messageHash, channel, symbolValue, params) as FundingRate;
     }
 
     /**
@@ -3326,7 +3334,7 @@ export default class kucoin extends kucoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -3344,7 +3352,7 @@ export default class kucoin extends kucoinRest {
         return await this.subscribePublicUta (unSubMessageHash, channel, symbolValue, params, subscription);
     }
 
-    handleUtaFundingRate (client: Client, message: Dict) {
+    handleUtaFundingRate (client: Client, message: Dict): void {
         //
         //     {
         //         "T": "funding-fee",
@@ -3424,7 +3432,7 @@ export default class kucoin extends kucoinRest {
         const symbolValue: string = this.safeSymbol (symbol);
         const channel = 'mark-price';
         const messageHash = 'uta:ticker:' + symbolValue;
-        return await this.subscribePublicUta (messageHash, channel, symbolValue, params);
+        return await this.subscribePublicUta (messageHash, channel, symbolValue, params) as Ticker;
     }
 
     /**
@@ -3436,7 +3444,7 @@ export default class kucoin extends kucoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -3454,7 +3462,7 @@ export default class kucoin extends kucoinRest {
         return await this.subscribePublicUta (unSubMessageHash, channel, symbolValue, params, subscription);
     }
 
-    handleSubject (client: Client, message: Dict) {
+    handleSubject (client: Client, message: Dict): void {
         //
         //     {
         //         "type":"message",
@@ -3538,8 +3546,8 @@ export default class kucoin extends kucoinRest {
             'funding-fee': this.handleUtaFundingRate,
             'mark-price': this.handleUtaTicker,
         };
-        const method = this.safeValue (methods, subject);
-        if (method !== undefined) {
+        if ((subject !== undefined) && (subject in methods)) {
+            const method = methods[subject];
             method.call (this, client, message);
         }
     }
@@ -3555,7 +3563,7 @@ export default class kucoin extends kucoinRest {
         };
     }
 
-    handlePong (client: Client, message: Dict) {
+    handlePong (client: Client, message: Dict): void {
         client.lastPong = this.milliseconds ();
         // https://docs.kucoin.com/#ping
     }
@@ -3593,7 +3601,7 @@ export default class kucoin extends kucoinRest {
         return false;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const type = this.safeString2 (message, 'type', 'message');
         const methods: Dict = {
             // 'heartbeat': this.handleHeartbeat,
@@ -3603,8 +3611,8 @@ export default class kucoin extends kucoinRest {
             'pong': this.handlePong,
             'error': this.handleErrorMessage,
         };
-        const method = this.safeValue (methods, type);
-        if (method !== undefined) {
+        if ((type !== undefined) && (type in methods)) {
+            const method = methods[type];
             method.call (this, client, message);
         } else if ('T' in message) { // uta messages
             this.handleSubject (client, message);

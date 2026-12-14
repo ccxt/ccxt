@@ -6,7 +6,7 @@ import Exchange from './abstract/coinbaseinternational.js';
 import { ExchangeError, ArgumentsRequired, InvalidOrder, AuthenticationError, NotSupported, BadRequest } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Int, Num, OrderSide, OrderType, Order, Trade, Ticker, Str, Transaction, Balances, Tickers, Strings, Market, MarketInterface, Currency, CurrencyInterface, TransferEntry, Position, FundingRateHistory, Currencies, Dict, NullableDict, int, OHLCV, Endpoint, Leverage, Bool } from './base/types.js';
+import type { Int, Num, OrderSide, OrderType, Order, Trade, Ticker, Str, Transaction, Balances, Tickers, Strings, Market, MarketInterface, Currency, CurrencyInterface, TransferEntry, Position, FundingRateHistory, Currencies, Dict, NullableDict, int, OHLCV, Endpoint, Leverage, Bool, List, OrderBook, FundingRate, BalanceAccount } from './base/types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -908,11 +908,11 @@ export default class coinbaseinternational extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const candles = this.convertTradingViewToOHLCV (result as any, 'ticks', 'open', 'high', 'low', 'close', 'volume', true);
+        const candles = this.convertTradingViewToOHLCV (result, 'ticks', 'open', 'high', 'low', 'close', 'volume', true);
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         const isArray = Array.isArray (ohlcv);
         if (isArray) {
             return [
@@ -1016,7 +1016,7 @@ export default class coinbaseinternational extends Exchange {
         } as FundingRateHistory;
     }
 
-    override parseFundingRate (contract: NullableDict, market: Market = undefined) {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         // fetchFundingRateHistory
         //
@@ -1210,7 +1210,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}) {
+    override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         const paramsResolved = this.handleRouteAndParams ('fetchOrderBook', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1571,7 +1571,7 @@ export default class coinbaseinternational extends Exchange {
         return this.parseBalanceList (result, [ result ]);
     }
 
-    parseBalanceList (response: any, summaries: Dict[]): Balances {
+    parseBalanceList (response: Dict | List, summaries: Dict[]): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -1579,7 +1579,7 @@ export default class coinbaseinternational extends Exchange {
             const data = this.safeDict (summaries, i);
             const currencyId = this.safeString (data, 'currency');
             const currencyCode = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (data, 'available_funds');
             // available_funds is max(0, margin_balance - initial_margin), so using
             // margin_balance as total lets safeBalance derive the used collateral
@@ -2839,21 +2839,22 @@ export default class coinbaseinternational extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol argument');
         }
         const market = this.market (symbol);
+        const until = this.safeInteger (paramsPaginate, 'until');
+        const byTime = (since !== undefined) || (until !== undefined);
         const request: Dict = {
             'instrument_name': market['id'],
-            'include_old': true,
         };
+        if (!byTime) {
+            request['include_old'] = true;
+        }
         if (limit !== undefined) {
             request['count'] = limit;
         }
-        const until = this.safeInteger (paramsPaginate, 'until');
         const paramsOmitted = this.omit (paramsPaginate, 'until');
         await this.authenticateV2 ();
-        const byTime = (since !== undefined) || (until !== undefined);
         if (byTime) {
             request['start_timestamp'] = (since !== undefined) ? since : 0;
             request['end_timestamp'] = (until !== undefined) ? until : this.milliseconds ();
-            delete request['include_old'];
         }
         const query: Dict = this.extend (request, paramsOmitted);
         const response: Dict = byTime ? await this.privateGetGetUserTradesByInstrumentAndTime (query) : await this.privateGetGetUserTradesByInstrument (query);
@@ -3126,7 +3127,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {boolean} [useEddsa] true for Ed25519 keys, false for ECDSA PEM keys
      * @returns {string} signed JWT
      */
-    createAuthToken (seconds: Int, method: Str = undefined, url: Str = undefined, useEddsa: boolean = false) {
+    createAuthToken (seconds: Int, method: Str = undefined, url: Str = undefined, useEddsa: boolean = false): string {
         let uri: Str = undefined;
         if ((url !== undefined) && (method !== undefined)) {
             const fullUri: string = method + ' ' + url.replace ('https://', '');
@@ -3394,7 +3395,7 @@ export default class coinbaseinternational extends Exchange {
         return (this.apiKey.length === 8) && (this.secret.length === 43);
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         //
         //     { "jsonrpc": "2.0", "id": 1, "error": { "code": 13004, "message": "invalid_credentials" } }
         //

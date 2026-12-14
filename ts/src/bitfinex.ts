@@ -4,7 +4,7 @@ import { ExchangeError, ArgumentsRequired, InsufficientFunds, AuthenticationErro
 import { Precise } from './base/Precise.js';
 import Exchange from './abstract/bitfinex.js';
 import { SIGNIFICANT_DIGITS, DECIMAL_PLACES, TRUNCATE, ROUND } from './base/functions/number.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderBook, Str, Transaction, Ticker, Balances, Tickers, Strings, Currency, Market, OpenInterest, Liquidation, OrderRequest, Num, MarginModification, Currencies, TradingFees, Dict, LedgerEntry, List, FundingRate, FundingRates, DepositAddress, OpenInterests, Position, IndexType, NullableDict, FeeString, int, Status, Endpoint, Bool, OrderBookL3 } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderBook, Str, Transaction, Ticker, BalanceAccount, Balances, Tickers, Strings, Currency, Market, OpenInterest, Liquidation, OrderRequest, Num, MarginModification, Currencies, TradingFees, Dict, LedgerEntry, List, FundingRate, FundingRates, DepositAddress, OpenInterests, Position, IndexType, NullableDict, FeeString, int, Status, Endpoint, Bool, OrderBookL3 } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -535,7 +535,7 @@ export default class bitfinex extends Exchange {
         });
     }
 
-    isFiat (code: any): boolean {
+    isFiat (code: string): boolean {
         const fiat: Dict = this.safeDict (this.options, 'fiat', {});
         return this.safeString (fiat, code) !== undefined;
     }
@@ -549,19 +549,19 @@ export default class bitfinex extends Exchange {
         throw new NotSupported (this.id + ' ' + code + ' not supported for withdrawal');
     }
 
-    override amountToPrecision (symbol: Str, amount: any): string {
+    override amountToPrecision (symbol: Str, amount: Num | string): string {
         // https://docs.bitfinex.com/docs/introduction#amount-precision
         // The amount field allows up to 8 decimals.
         // Anything exceeding this will be rounded to the 8th decimal.
         const symbolValue: Str = this.safeSymbol (symbol);
         const market = this.market (symbolValue);
-        return this.decimalToPrecision (amount, TRUNCATE, this.safeValue (market['precision'], 'amount'), DECIMAL_PLACES);
+        return this.decimalToPrecision (amount, TRUNCATE, this.safeInteger (market['precision'], 'amount'), DECIMAL_PLACES);
     }
 
-    override priceToPrecision (symbol: Str, price: any): string {
+    override priceToPrecision (symbol: Str, price: Num | string): string {
         const symbolValue: Str = this.safeSymbol (symbol);
         const market = this.market (symbolValue);
-        const priceValue: string = this.decimalToPrecision (price, ROUND, this.safeValue (market['precision'], 'price'), this.precisionMode);
+        const priceValue: string = this.decimalToPrecision (price, ROUND, this.safeInteger (market['precision'], 'price'), this.precisionMode);
         // https://docs.bitfinex.com/docs/introduction#price-precision
         // The precision level of all trading prices is based on significant figures.
         // All pairs on Bitfinex use up to 5 significant digits and up to 8 decimals (e.g. 1.2345, 123.45, 1234.5, 0.00012345).
@@ -869,7 +869,7 @@ export default class bitfinex extends Exchange {
         return this.parseCurrenciesCustom (ids, indexed, indexedNetworks);
     }
 
-    parseCurrenciesCustom (ids: any[], indexed: Dict, indexedNetworks: Dict): Dict {
+    parseCurrenciesCustom (ids: string[], indexed: Dict, indexedNetworks: Dict): Dict {
         const result: Dict = {};
         for (let i = 0; i < ids.length; i++) {
             const id: string = this.safeString (ids, i, '');
@@ -987,7 +987,7 @@ export default class bitfinex extends Exchange {
         const result: Dict = { 'info': response };
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeList (balances, i);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const interest = this.safeString (balance, 3);
             if (interest !== '0') {
                 account['debt'] = interest;
@@ -1202,8 +1202,8 @@ export default class bitfinex extends Exchange {
         }
         const fullRequest = this.extend (request, params);
         const orderbook = await this.publicGetBookSymbolPrecision (fullRequest);
-        const bids: any[] = [];
-        const asks: any[] = [];
+        const bids: List[] = [];
+        const asks: List[] = [];
         const result: Dict = {
             'symbol': market['symbol'],
             'timestamp': undefined,
@@ -1211,7 +1211,7 @@ export default class bitfinex extends Exchange {
             'nonce': undefined,
         };
         const priceIndex = isL3 ? 1 : 0;
-        const orders: any[][] = this.toArray (orderbook);
+        const orders: List[] = this.toArray (orderbook);
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             const price = this.safeNumber (order, priceIndex);
@@ -1284,7 +1284,7 @@ export default class bitfinex extends Exchange {
             minusIndex = 1;
         }
         const marketId = this.safeString (ticker, 0);
-        let marketResolved = undefined;
+        let marketResolved: Market = undefined;
         if (isFetchTicker) {
             marketResolved = market;
         } else {
@@ -1619,7 +1619,7 @@ export default class bitfinex extends Exchange {
         return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limitResolved);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List | undefined, market: Market = undefined): OHLCV {
         //
         //     [
         //         1457539800000,
@@ -3130,7 +3130,7 @@ export default class bitfinex extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         // ["error", 11010, "ratelimit: error"]
         if (response !== undefined) {
             if (!Array.isArray (response)) {
@@ -3413,7 +3413,7 @@ export default class bitfinex extends Exchange {
         //       ]
         //   ]
         //
-        const rawRatesData: any[][] = this.toArray (response);
+        const rawRatesData: List[] = this.toArray (response);
         const rates: FundingRateHistory[] = [];
         for (let i = 0; i < rawRatesData.length; i++) {
             const fr = rawRatesData[i];
@@ -3424,10 +3424,10 @@ export default class bitfinex extends Exchange {
         const ratesLength = rawRates.length;
         for (let i = 0; i < ratesLength; i++) {
             const index = ratesLength - i - 1;
-            const valueAtIndex = rawRates[index];
-            reversedArray.push (valueAtIndex);
+            const valueAtIndex = this.safeDict (rawRates, index);
+            reversedArray.push (valueAtIndex as FundingRateHistory);
         }
-        return reversedArray as FundingRateHistory[];
+        return reversedArray;
     }
 
     parseFundingRateRow (contract: List, market: Market = undefined): FundingRate {
@@ -3484,7 +3484,7 @@ export default class bitfinex extends Exchange {
         } as FundingRate;
     }
 
-    parseFundingRateHistoryRow (contract: any, market: Market = undefined): FundingRateHistory {
+    parseFundingRateHistoryRow (contract: List, market: Market = undefined): FundingRateHistory {
         //
         // [
         //     1691165494000,
@@ -3919,7 +3919,7 @@ export default class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        const data = this.safeValue (response, 0);
+        const data = this.safeList (response, 0) as List;
         return this.parseMarginModificationRow (data, market);
     }
 

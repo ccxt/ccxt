@@ -6,7 +6,7 @@ import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, Exchange
 import { sha384 } from '@noble/hashes/sha2.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { NullableDict, Balances, Dict, Endpoint, Fee, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
+import type { NullableDict, BalanceAccount, Balances, Dict, Endpoint, Fee, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -883,7 +883,7 @@ export default class btse extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "1786600800", // timestamp in seconds
@@ -1145,7 +1145,7 @@ export default class btse extends Exchange {
         const codes = Object.keys (totals);
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (totals, code);
             account['free'] = this.safeString (frees, code);
             account['used'] = this.safeString (useds, code);
@@ -2553,7 +2553,7 @@ export default class btse extends Exchange {
      * @param {string} [params.type] 'spot', 'swap' or 'future', default is 'spot'
      * @returns {object} the api result
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}) {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
         const request: Dict = {};
         const marketType = 'spot';
@@ -2879,7 +2879,7 @@ export default class btse extends Exchange {
         //         "success": true
         //     }
         //
-        const rawRows: Dict[] = this.safeList (response, 'data', response as any);
+        const rawRows: Dict[] = this.parseResponseRows (response);
         // the requested types are also filtered client side over both the legacy
         // and the unified enum vocabularies as the legacy endpoint ignored the
         // filter and returned the whole mixed ledger
@@ -3088,7 +3088,7 @@ export default class btse extends Exchange {
         //         }
         //     ]
         //
-        const rows = this.safeList (response, 'data', response as any);
+        const rows = this.parseResponseRows (response);
         return this.parseLedger (rows, currency, since, limit);
     }
 
@@ -3230,7 +3230,7 @@ export default class btse extends Exchange {
         //
         // the response is a bare array of position rows
         //
-        const rows = this.safeList (response, 'data', response as any);
+        const rows = this.parseResponseRows (response);
         return this.parsePositions (rows, symbolsNormalized);
     }
 
@@ -3483,7 +3483,7 @@ export default class btse extends Exchange {
      * @param {bool} [params.hedged] set to true to use dualSidePosition, required for setting marginMode to cross on btse
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         // btse do not have specific endpoint for marginMode
         // both marginMode and positionMode are set and get with the same endpoints
         // it terms of btse positionMode could be HEDGE, ONE_WAY or ISOLATED
@@ -3637,7 +3637,7 @@ export default class btse extends Exchange {
      * @param {string} [params.positionId] existing position id to update, disambiguates the target position in hedge mode
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -3658,7 +3658,7 @@ export default class btse extends Exchange {
         return response;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -3734,10 +3734,10 @@ export default class btse extends Exchange {
         return undefined;
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params = {}) {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
         let requestBody: Str = undefined;
-        let requestHeaders = undefined;
+        let requestHeaders: NullableDict = undefined;
         const apiUrl = this.safeString (this.urls['api'], apiName);
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');

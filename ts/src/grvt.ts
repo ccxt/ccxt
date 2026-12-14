@@ -6,7 +6,7 @@ import { secp256k1 } from '@noble/curves/secp256k1.js';
 import Exchange from './abstract/grvt.js';
 import { ExchangeError, ArgumentsRequired, InsufficientFunds, InvalidOrder, InvalidNonce, AuthenticationError, RateLimitExceeded, PermissionDenied, BadRequest, BadSymbol, OperationFailed, OperationRejected } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import type{ Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, NullableDict, List, FundingRateHistory, FundingHistory, Int, Leverage, Leverages, MarginMode, MarginModes, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, int, Fee, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, NullableDict, List, FundingRateHistory, FundingHistory, Int, Leverage, Leverages, MarginMode, MarginModes, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Trade, Transaction, TransferEntry, int, Fee, Endpoint } from './base/types.js';
 import { ecdsa } from './base/functions/crypto.js';
 import { TICK_SIZE } from './base/functions/number.js';
 
@@ -513,7 +513,7 @@ export default class grvt extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns response from exchange
      */
-    override async signIn (params: Dict = {}) {
+    override async signIn (params: Dict = {}): Promise<boolean> {
         // if (this.usesPrivateKey ()) {
         //     await this.signInWithPrivateKey (params);
         //     await this.initializeClient (params);
@@ -679,7 +679,7 @@ export default class grvt extends Exchange {
         //            },
         //            ...
         //
-        const promises: Promise<any>[] = [ marketsPromise ];
+        const promises: Promise<Dict | boolean>[] = [ marketsPromise ];
         if (!this.isEmptyString (this.apiKey) || !this.isEmptyString (this.privateKey)) {
             promises.push (this.signIn ());
         }
@@ -1222,7 +1222,7 @@ export default class grvt extends Exchange {
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //            {
         //                "open_time": "1767288240000000000",
@@ -1421,7 +1421,7 @@ export default class grvt extends Exchange {
             const balance = this.safeDict (spotBalances, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'balance');
             account['free'] = availableBalance; // todo: revise after API team clarification
             if (code !== undefined) {
@@ -1764,7 +1764,7 @@ export default class grvt extends Exchange {
         return this.toArray (this.safeList (this.filterTransfersByType (transfers, 'internal', false), 1, []));
     }
 
-    filterTransfersByType (transfers: Dict[], transferType: string, onlyMainAccount = true): List[] {
+    filterTransfersByType (transfers: Dict[], transferType: string, onlyMainAccount: boolean = true): List[] {
         const matchedResults: List = [];
         const nonMatchedResults: List = [];
         for (let i = 0; i < transfers.length; i++) {
@@ -1954,7 +1954,7 @@ export default class grvt extends Exchange {
         //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
         //     }
         //
-        const responses = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         const result1 = this.safeDict (responses[0], 'result', {});
         const mainAccountId = this.safeString (result1, 'main_account_id');
         this.options['userMainAccountId'] = mainAccountId;
@@ -2229,7 +2229,7 @@ export default class grvt extends Exchange {
         return this.parseOrder (data, market);
     }
 
-    convertToBigIntCustom (x: any): int {
+    convertToBigIntCustom (x: string | int): int {
         return this.parseToInt (x);
     }
 
@@ -2238,7 +2238,7 @@ export default class grvt extends Exchange {
         const orderLegs: Dict[] = this.safeList (order, 'legs', []);
         const legs: List = [];
         for (let i = 0; i < orderLegs.length; i++) {
-            const leg = orderLegs[i];
+            const leg: Dict = orderLegs[i];
             const instrument = this.safeString (leg, 'instrument');
             const market = this.market (instrument);
             const precisionValue = this.precisionFromString (this.safeString (market['precision'], 'base'));
@@ -2686,7 +2686,7 @@ export default class grvt extends Exchange {
         return this.parseIncomes (result, market, since, limit);
     }
 
-    override parseIncome (income: Dict, market: Market = undefined) {
+    override parseIncome (income: Dict, market: Market = undefined): FundingHistory {
         //
         //            {
         //                "event_time": "1765267200004987902",
@@ -3287,7 +3287,7 @@ export default class grvt extends Exchange {
         const usesPrivKey = this.usesPrivateKey (); // py transpiler needs this line separated
         const secretOrPrivkey = usesPrivKey ? this.privateKey : this.secret;
         const privateKeyWithoutZero = this.remove0xPrefix (secretOrPrivkey);
-        const signature = ecdsa (this.hash (ethEncodedMessage, keccak, 'hex'), privateKeyWithoutZero, secp256k1, undefined);
+        const signature: Dict = ecdsa (this.hash (ethEncodedMessage, keccak, 'hex'), privateKeyWithoutZero, secp256k1, undefined);
         const rHex = this.safeString (signature, 'r', '');
         const sHex = this.safeString (signature, 's', '');
         const signatureEntry: Dict = {
@@ -3407,7 +3407,7 @@ export default class grvt extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (url.endsWith ('auth/api_key/login') || url.endsWith ('auth/wallet/login')) {
             const accountId = this.safeString2 (headers, 'X-Grvt-Account-Id', 'x-grvt-account-id');
             this.options['AuthAccountId'] = accountId;

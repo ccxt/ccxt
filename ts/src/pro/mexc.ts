@@ -7,6 +7,7 @@ import { ArgumentsRequired, AuthenticationError, NotSupported, ExchangeError } f
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import type { Int, List, OHLCV, Str, OrderBook, Order, Trade, Ticker, Balances, Dict, NullableDict, Tickers, Strings, FundingRate, Fee, Market, MarketInterface } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 
 //  ---------------------------------------------------------------------------
@@ -101,17 +102,17 @@ export default class mexc extends mexcRest {
         const messageHash = 'ticker:' + market['symbol'];
         if (this.safeBool (market, 'spot', false)) {
             const channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
-            return await this.watchSpotPublic (channel, messageHash, params);
+            return await this.watchSpotPublic (channel, messageHash, params) as Ticker;
         } else {
             const channel = 'sub.ticker';
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            return await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            return await this.watchSwapPublic (channel, messageHash, requestParams, params) as Ticker;
         }
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // swap
         //
@@ -261,7 +262,7 @@ export default class mexc extends mexcRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTickers (client: Client, message: Dict) {
+    handleTickers (client: Client, message: Dict): void {
         //
         // swap
         //
@@ -468,7 +469,7 @@ export default class mexc extends mexcRest {
         return this.filterByArray (this.bidsasks, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         // protobuf
         //
@@ -526,10 +527,10 @@ export default class mexc extends mexcRest {
         }, marketResolved);
     }
 
-    async watchSpotPublic (channel: string, messageHash: string, params: Dict = {}) {
+    async watchSpotPublic (channel: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         const unsubscribed = this.safeBool (params, 'unsubscribed', false);
         const paramsOmitted: Dict = this.omit (params, [ 'unsubscribed' ]);
-        const url = this.urls['api']['ws']['spot'];
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'spot', '');
         let method: Str = 'SUBSCRIPTION';
         if (unsubscribed) {
             method = 'UNSUBSCRIPTION';
@@ -544,7 +545,7 @@ export default class mexc extends mexcRest {
         return await this.watch (url, messageHash, this.extend (request, paramsOmitted), messageHash, subscription);
     }
 
-    async watchSpotPrivate (channel: string, messageHash: string, params: Dict = {}) {
+    async watchSpotPrivate (channel: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         const listenKey = await this.authenticate (channel);
         const wsUrl = this.safeString (this.urls['api']['ws'], 'spot');
@@ -559,8 +560,8 @@ export default class mexc extends mexcRest {
         return await this.watch (url, messageHash, this.extend (request, params), channel);
     }
 
-    async watchSwapPublic (channel: string, messageHash: string, requestParams: Dict, params: Dict = {}) {
-        const url = this.urls['api']['ws']['swap'];
+    async watchSwapPublic (channel: string, messageHash: string, requestParams: Dict, params: Dict = {}): Promise<unknown> {
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'swap', '');
         const request: Dict = {
             'method': channel,
             'param': requestParams,
@@ -569,7 +570,7 @@ export default class mexc extends mexcRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
-    async watchSwapPrivate (messageHash: string, params: Dict = {}) {
+    async watchSwapPrivate (messageHash: string, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         const channel = 'login';
         const url = this.urls['api']['ws']['swap'];
@@ -624,17 +625,17 @@ export default class mexc extends mexcRest {
         if (this.safeBool (market, 'spot', false)) {
             const spotTimeframeId = (timeframeId !== undefined) ? timeframeId : '';
             const spotChannel = 'spot@public.kline.v3.api.pb@' + marketId + '@' + spotTimeframeId;
-            return await this.watchSpotPublic (spotChannel, messageHash, params);
+            return await this.watchSpotPublic (spotChannel, messageHash, params) as ArrayCacheByTimestamp;
         }
         const channel = 'sub.kline';
         const requestParams: Dict = {
             'symbol': marketId,
             'interval': timeframeId,
         };
-        return await this.watchSwapPublic (channel, messageHash, requestParams, params);
+        return await this.watchSwapPublic (channel, messageHash, requestParams, params) as ArrayCacheByTimestamp;
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -701,41 +702,38 @@ export default class mexc extends mexcRest {
         //
         let parsed: OHLCV;
         let market: Market = undefined;
-        let timeframe: Str = undefined;
+        let timeframeId: Str = undefined;
         if ('publicSpotKline' in message) {
             market = this.safeMarket (this.symbol (this.safeString (message, 'symbol')));
             const data = this.safeDict (message, 'publicSpotKline', {});
-            const timeframeId = this.safeString (data, 'interval');
-            timeframe = this.findTimeframe (timeframeId, this.safeDict (this.options, 'timeframes'));
+            timeframeId = this.safeString (data, 'interval');
             parsed = this.parseWsOHLCV (data, market);
         } else {
             const d = this.safeDict2 (message, 'd', 'data', {});
             const rawOhlcv = this.safeDict (d, 'k', d);
-            const timeframeId = this.safeString2 (rawOhlcv, 'i', 'interval');
-            const timeframes = this.safeDict (this.options, 'timeframes', {});
-            timeframe = this.findTimeframe (timeframeId, timeframes);
+            timeframeId = this.safeString2 (rawOhlcv, 'i', 'interval');
             const marketId = this.safeString2 (message, 's', 'symbol');
             market = this.safeMarket (marketId);
             parsed = this.parseWsOHLCV (rawOhlcv, market);
         }
+        const timeframe = this.findTimeframe (timeframeId, this.safeDict (this.options, 'timeframes', {}));
+        if (timeframe === undefined) {
+            return;
+        }
         const symbol = this.safeString (market, 'symbol', '');
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         stored.append (parsed);
-        if (timeframe !== undefined) {
-            const messageHash = 'candles:' + symbol + ':' + timeframe;
-            client.resolve (stored, messageHash);
-        }
+        const messageHash = 'candles:' + symbol + ':' + timeframe;
+        client.resolve (stored, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: NullableDict, market: Market = undefined): OHLCV {
         //
         // spot
         //
@@ -816,19 +814,19 @@ export default class mexc extends mexcRest {
         if (this.safeBool (market, 'spot', false)) {
             const [ frequency, paramsFrequency ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'frequency', '100ms');
             const spotChannel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString (market, 'id', '');
-            const spotOrderbook: WsOrderBook = await this.watchSpotPublic (spotChannel, messageHash, paramsFrequency);
+            const spotOrderbook = await this.watchSpotPublic (spotChannel, messageHash, paramsFrequency) as WsOrderBook;
             return spotOrderbook.limit ();
         } else {
             const channel = 'sub.depth';
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            const orderbook: WsOrderBook = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+            const orderbook = await this.watchSwapPublic (channel, messageHash, requestParams, params) as WsOrderBook;
             return orderbook.limit ();
         }
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict): void {
         // the ack echoes the subscribed channel, the market id is always its last segment
         //
         //     { id: 0, code: 0, msg: "spot@public.aggre.depth.v3.api.pb@100ms@BTCUSDT" }
@@ -847,7 +845,7 @@ export default class mexc extends mexcRest {
         orderbook.cache = [];
     }
 
-    override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
+    override getCacheIndex (orderbook: NullableDict, cache: List): number {
         // return the first index of the cache that can be applied to the orderbook or -1 if not possible
         const nonce = this.safeInteger (orderbook, 'nonce');
         const firstDelta = this.safeDict (cache, 0);
@@ -871,7 +869,7 @@ export default class mexc extends mexcRest {
         return cache.length;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // spot
         //    {
@@ -978,7 +976,7 @@ export default class mexc extends mexcRest {
         client.resolve (storedOrderBook, messageHash);
     }
 
-    handleBooksideDelta (bookside: any, bidasks: any[]) {
+    handleBooksideDelta (bookside: OrderBookSide, bidasks: List): void {
         //
         //    [{
         //        "p": "20290.89",
@@ -986,10 +984,11 @@ export default class mexc extends mexcRest {
         //    }]
         //
         for (let i = 0; i < bidasks.length; i++) {
-            const bidask = bidasks[i];
-            if (Array.isArray (bidask)) {
-                bookside.storeArray (bidask);
+            const row = this.safeList (bidasks, i);
+            if (row !== undefined) {
+                bookside.storeArray (row);
             } else {
+                const bidask = this.safeDict (bidasks, i, {});
                 const price = this.safeFloat2 (bidask, 'p', 'price');
                 const amount = this.safeFloat2 (bidask, 'v', 'quantity');
                 bookside.store (price, amount);
@@ -997,7 +996,7 @@ export default class mexc extends mexcRest {
         }
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List | undefined): void {
         const existingNonce = this.safeInteger (orderbook, 'nonce');
         const deltaNonce = this.safeIntegerN (delta, [ 'r', 'version', 'fromVersion' ]);
         if ((deltaNonce !== undefined) && (existingNonce !== undefined) && (deltaNonce < existingNonce)) {
@@ -1037,7 +1036,7 @@ export default class mexc extends mexcRest {
         const marketId = this.safeString (market, 'id', '');
         if (this.safeBool (market, 'spot', false)) {
             const spotChannel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + marketId;
-            const spotTrades: ArrayCache = await this.watchSpotPublic (spotChannel, messageHash, params);
+            const spotTrades = await this.watchSpotPublic (spotChannel, messageHash, params) as ArrayCache;
             this.requireValue (spotTrades, 'watchTrades() trades is required');
             if (this.newUpdates) {
                 limitResolved = spotTrades.getLimit (symbolValue, limit);
@@ -1048,7 +1047,7 @@ export default class mexc extends mexcRest {
         const requestParams: Dict = {
             'symbol': marketId,
         };
-        const trades = await this.watchSwapPublic (channel, messageHash, requestParams, params);
+        const trades = await this.watchSwapPublic (channel, messageHash, requestParams, params) as ArrayCache;
         this.requireValue (trades, 'watchTrades() trades is required');
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolValue, limit);
@@ -1056,7 +1055,7 @@ export default class mexc extends mexcRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         // protobuf
         // {
         // "channel": "spot@public.aggre.deals.v3.api.pb@100ms@BTCUSDT",
@@ -1111,12 +1110,11 @@ export default class mexc extends mexcRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const d = this.safeDictN (message, [ 'd', 'publicAggreDeals' ]);
         let trades: List = this.safeList2 (d, 'deals', 'dealsList', [ d ]);
         if (d === undefined) {
@@ -1164,14 +1162,14 @@ export default class mexc extends mexcRest {
         let limitResolved: Int = limit;
         if (type === 'spot') {
             const channel = 'spot@private.deals.v3.api.pb';
-            const trades: ArrayCacheBySymbolById = await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            const trades = await this.watchSpotPrivate (channel, messageHash, paramsMarketType) as ArrayCacheBySymbolById;
             this.requireValue (trades, 'watchMyTrades() trades is required');
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolResolved, limit);
             }
             return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
         } else {
-            const trades: ArrayCacheBySymbolById = await this.watchSwapPrivate (messageHash, paramsMarketType);
+            const trades = await this.watchSwapPrivate (messageHash, paramsMarketType) as ArrayCacheBySymbolById;
             this.requireValue (trades, 'watchMyTrades() trades is required');
             if (this.newUpdates) {
                 limitResolved = trades.getLimit (symbolResolved, limit);
@@ -1180,7 +1178,7 @@ export default class mexc extends mexcRest {
         }
     }
 
-    handleMyTrade (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleMyTrade (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         //    {
         //        "c": "spot@private.deals.v3.api",
@@ -1241,7 +1239,7 @@ export default class mexc extends mexcRest {
         client.resolve (trades, symbolSpecificMessageHash);
     }
 
-    override parseWsTrade (trade: any, market: Market = undefined): Trade {
+    override parseWsTrade (trade: NullableDict, market: Market = undefined): Trade {
         //
         // public trade (protobuf)
         //    {
@@ -1359,14 +1357,14 @@ export default class mexc extends mexcRest {
         let limitResolved: Int = limit;
         if (type === 'spot') {
             const channel = 'spot@private.orders.v3.api.pb';
-            const orders: ArrayCacheBySymbolById = await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            const orders = await this.watchSpotPrivate (channel, messageHash, paramsMarketType) as ArrayCacheBySymbolById;
             this.requireValue (orders, 'watchOrders() orders is required');
             if (this.newUpdates) {
                 limitResolved = orders.getLimit (symbolResolved, limit);
             }
             return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
         } else {
-            const orders: ArrayCacheBySymbolById = await this.watchSwapPrivate (messageHash, paramsMarketType);
+            const orders = await this.watchSwapPrivate (messageHash, paramsMarketType) as ArrayCacheBySymbolById;
             this.requireValue (orders, 'watchOrders() orders is required');
             if (this.newUpdates) {
                 limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1375,7 +1373,7 @@ export default class mexc extends mexcRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         // spot
         //    {
@@ -1478,7 +1476,7 @@ export default class mexc extends mexcRest {
         client.resolve (orders, symbolSpecificMessageHash);
     }
 
-    override parseWsOrder (order: any, market: Market = undefined) {
+    override parseWsOrder (order: NullableDict, market: Market = undefined): Order {
         //
         // spot
         //     {
@@ -1645,13 +1643,13 @@ export default class mexc extends mexcRest {
         const messageHash = 'balance:' + type;
         if (type === 'spot') {
             const channel = 'spot@private.account.v3.api.pb';
-            return await this.watchSpotPrivate (channel, messageHash, paramsMarketType);
+            return await this.watchSpotPrivate (channel, messageHash, paramsMarketType) as Balances;
         } else {
-            return await this.watchSwapPrivate (messageHash, paramsMarketType);
+            return await this.watchSwapPrivate (messageHash, paramsMarketType) as Balances;
         }
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -1706,7 +1704,7 @@ export default class mexc extends mexcRest {
         balance['datetime'] = this.iso8601 (timestamp);
         const currencyId = this.safeString2 (data, 'currency', 'vcoinName');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = this.safeString2 (data, 'balanceAmount', 'availableBalance');
         account['used'] = this.safeString2 (data, 'frozenBalance', 'frozenAmount');
         if (code !== undefined) {
@@ -1735,7 +1733,7 @@ export default class mexc extends mexcRest {
         const requestParams: Dict = {
             'symbol': market['id'],
         };
-        return await this.watchSwapPublic (channel, messageHash, requestParams, params);
+        return await this.watchSwapPublic (channel, messageHash, requestParams, params) as FundingRate;
     }
 
     /**
@@ -1747,7 +1745,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1764,7 +1762,7 @@ export default class mexc extends mexcRest {
         return undefined;
     }
 
-    handleFundingRate (client: Client, message: Dict) {
+    handleFundingRate (client: Client, message: Dict): void {
         //
         //     {
         //         "symbol": "BTC_USDT",
@@ -1795,7 +1793,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1829,7 +1827,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1891,7 +1889,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1939,7 +1937,7 @@ export default class mexc extends mexcRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1977,7 +1975,7 @@ export default class mexc extends mexcRest {
      * @param {string} [params.frequency] the frequency of the order book updates, default is '10ms', can be '100ms' or '10ms
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2012,7 +2010,7 @@ export default class mexc extends mexcRest {
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2037,7 +2035,7 @@ export default class mexc extends mexcRest {
         return undefined;
     }
 
-    handleUnsubscriptions (client: Client, messageHashes: string[]) {
+    handleUnsubscriptions (client: Client, messageHashes: string[]): void {
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = this.safeString (messageHashes, i, '');
             const subMessageHash = messageHash.replace ('unsubscribe:', '');
@@ -2129,7 +2127,7 @@ export default class mexc extends mexcRest {
         return listenKey;
     }
 
-    async keepAliveListenKey (listenKey: Str, params: Dict = {}) {
+    async keepAliveListenKey (listenKey: Str, params: Dict = {}): Promise<void> {
         if (listenKey === undefined) {
             return;
         }
@@ -2158,7 +2156,7 @@ export default class mexc extends mexcRest {
         return message;
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         //    {
         //        "id": 0,
@@ -2201,13 +2199,8 @@ export default class mexc extends mexcRest {
         } else if (msg.indexOf ('@') > -1) {
             const parts = msg.split ('@');
             const channel = this.safeString (parts, 1);
-            const methods: Dict = {
-                'public.increase.depth.v3.api': this.handleOrderBookSubscription,
-                'public.aggre.depth.v3.api.pb': this.handleOrderBookSubscription,
-            };
-            const method = this.safeValue (methods, channel);
-            if (method !== undefined) {
-                method.call (this, client, message);
+            if ((channel === 'public.increase.depth.v3.api') || (channel === 'public.aggre.depth.v3.api.pb')) {
+                this.handleOrderBookSubscription (client, message);
             }
         }
     }
@@ -2252,19 +2245,19 @@ export default class mexc extends mexcRest {
         return true;
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         if (message === 'Invalid listen key') {
             const error = new AuthenticationError (this.id + ' invalid listen key');
             client.reject (error);
         }
     }
 
-    override handleBinaryMessage (client: Client, message: unknown) {
+    override handleBinaryMessage (client: Client, message: unknown): void {
         const decodedMessage = this.decodeProtoMsg (message);
         this.handleProtobufMessage (client, decodedMessage);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if ('msg' in message) {
             this.handleSubscriptionStatus (client, message);
             return;
@@ -2298,13 +2291,13 @@ export default class mexc extends mexcRest {
             'pong': this.handlePong,
             'push.funding.rate': this.handleFundingRate,
         };
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, message);
         }
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         return { 'method': 'ping' };
     }
 }

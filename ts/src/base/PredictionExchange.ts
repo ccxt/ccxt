@@ -3,7 +3,7 @@
 import { BaseExchange } from './Exchange.js';
 import { Precise } from './Precise.js';
 import { ExchangeError, BadSymbol, NotSupported, ArgumentsRequired, BadRequest } from './errors.js';
-import type { Str, Strings, Num, Int, Bool, Dictionary, OHLCV, OrderType, OrderSide, PredictionOrderRequest, Dict, Market, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionOrderBook, PredictionTradingFee, PredictionOpenInterest, PredictionEvent, PredictionSettlement, PredictionOutcomeMarket, PredictionOutcomeHandle, fetchEventsParams } from './types.js';
+import type { Str, Strings, Num, Int, Bool, Dictionary, OHLCV, OrderType, OrderSide, PredictionOrderRequest, Dict, List, NullableDict, Market, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionOrderBook, PredictionTradingFee, PredictionOpenInterest, PredictionEvent, PredictionSettlement, PredictionOutcomeMarket, PredictionOutcomeHandle, fetchEventsParams } from './types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -15,10 +15,10 @@ import type { Str, Strings, Num, Int, Bool, Dictionary, OHLCV, OrderType, OrderS
  * single-market unified methods using an `outcome` symbol instead of a `symbol`.
  */
 export default class PredictionExchange extends BaseExchange {
-    outcomes: Dictionary<any> | undefined = undefined;
-    outcomes_by_id: Dictionary<any> | undefined = undefined;
-    events: Dictionary<any> | undefined = undefined;
-    events_by_slug: Dictionary<any> | undefined = undefined;
+    outcomes: Dictionary<Dict> | undefined = undefined;
+    outcomes_by_id: Dictionary<Dict> | undefined = undefined;
+    events: Dictionary<Dict> | undefined = undefined;
+    events_by_slug: Dictionary<Dict> | undefined = undefined;
 
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
@@ -92,7 +92,7 @@ export default class PredictionExchange extends BaseExchange {
             return [ singleQuery ];
         }
         // every element must be a string (a number is stringified like safeString does), so all ports see string[]
-        const rawQueries: any[] = this.toArray (this.safeList (params, 'queries', []));
+        const rawQueries: List = this.toArray (this.safeList (params, 'queries', []));
         const rawQueriesLength = rawQueries.length;
         const queries: string[] = [];
         for (let i = 0; i < rawQueriesLength; i++) {
@@ -105,7 +105,7 @@ export default class PredictionExchange extends BaseExchange {
         return queries;
     }
 
-    requireEventQuery (params: Dict = {}) {
+    requireEventQuery (params: Dict = {}): void {
         // fetchEvents must be scoped by at least one selector — an unfiltered call would page the
         // entire exchange. require one of query / queries / tags / eventId / slug, or one of the
         // venue-specific scope params an exchange declares in options['eventScopeParams'],
@@ -118,7 +118,7 @@ export default class PredictionExchange extends BaseExchange {
         const queriesLength = queries.length;
         const tagsLength = tags.length;
         if ((query !== undefined) || (queriesLength > 0) || (tagsLength > 0) || (eventId !== undefined) || (slug !== undefined)) {
-            return undefined;
+            return;
         }
         const extraScopeParams = this.safeList (this.options, 'eventScopeParams', []);
         const extraScopeParamsLength = extraScopeParams.length;
@@ -126,14 +126,14 @@ export default class PredictionExchange extends BaseExchange {
         for (let i = 0; i < extraScopeParamsLength; i++) {
             const scopeKey: string = this.safeString (extraScopeParams, i, '');
             if (scopeKey in params) {
-                return undefined;
+                return;
             }
             extraNames = extraNames + ', ' + scopeKey;
         }
         throw new ArgumentsRequired (this.id + ' fetchEvents() requires at least one of query, queries, tags, eventId, slug' + extraNames + ' to scope the search');
     }
 
-    applyEventFetchParams (events: any[], params: Dict = {}, queries: Strings = undefined): any[] {
+    applyEventFetchParams (events: Dict[], params: Dict = {}, queries: Strings = undefined): List {
         // applies the unified fetchEvents options client-side (eventId/slug/status/searchIn/sort/limit)
         // so exchanges whose API can't filter natively still support them consistently.
         // every fetched event lands in the cache before filtering, so loadEvents()/event()
@@ -149,7 +149,7 @@ export default class PredictionExchange extends BaseExchange {
                 const idMatch = (eventId !== undefined) && (this.safeString (event, 'id') === eventId);
                 const slugMatch = (slug !== undefined) && (this.safeString (event, 'slug') === slug);
                 if (idMatch || slugMatch) {
-                    filtered.push (this.safeValue (result, i));
+                    filtered.push (result[i]);
                 }
             }
             result = filtered;
@@ -203,7 +203,7 @@ export default class PredictionExchange extends BaseExchange {
         return result;
     }
 
-    filterEventsByStatus (events: any[], status: Str = undefined): any[] {
+    filterEventsByStatus (events: Dict[], status: Str = undefined): Dict[] {
         // 'active' | 'inactive' | 'closed' | 'all' — 'inactive' and 'closed' are interchangeable
         if ((status === undefined) || (status === 'all')) {
             return events;
@@ -215,13 +215,13 @@ export default class PredictionExchange extends BaseExchange {
             const isActive = this.safeBool (event, 'active');
             // keep events whose status is unknown (already filtered server-side, no `active` field)
             if ((isActive === undefined) || (isActive === wantActive)) {
-                result.push (this.safeValue (events, i));
+                result.push (events[i]);
             }
         }
         return result;
     }
 
-    filterEventsBySearchIn (events: any[], queries: Strings = undefined, searchIn: Str = undefined): any[] {
+    filterEventsBySearchIn (events: Dict[], queries: Strings = undefined, searchIn: Str = undefined): Dict[] {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         let queriesLength = 0;
@@ -251,7 +251,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             if (matched) {
-                result.push (this.safeValue (events, i));
+                result.push (events[i]);
             }
         }
         return result;
@@ -283,7 +283,7 @@ export default class PredictionExchange extends BaseExchange {
         return s;
     }
 
-    filterEventsByTags (events: any[], tags: Strings = undefined): any[] {
+    filterEventsByTags (events: Dict[], tags: Strings = undefined): Dict[] {
         // keep events carrying one of the requested tags; tolerant to string tags and to
         // object tags ({ slug, title, ... }) since venues differ. no-op when no tags requested
         let tagsLength = 0;
@@ -329,7 +329,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             if (matched) {
-                result.push (this.safeValue (events, i));
+                result.push (events[i]);
             }
         }
         return result;
@@ -343,7 +343,7 @@ export default class PredictionExchange extends BaseExchange {
         throw new NotSupported (this.id + ' fetchEvent() is not supported yet');
     }
 
-    setEvents (events: any[]): Dictionary<any> {
+    setEvents (events: Dict[]): Dictionary<Dict> {
         // merge (not reset) so successive scoped fetchEvents calls accumulate into the cache.
         // index by the unified `event` handle too (that's the identifier every outcome's `event`
         // field carries), so getEvent (handle) resolves without each exchange hand-writing it
@@ -355,6 +355,9 @@ export default class PredictionExchange extends BaseExchange {
         }
         for (let i = 0; i < events.length; i++) {
             const event = this.safeDict (events, i);
+            if (event === undefined) {
+                continue;
+            }
             const id = this.safeString (event, 'id');
             const slug = this.safeString (event, 'slug');
             const handle = this.safeString (event, 'event');
@@ -371,7 +374,7 @@ export default class PredictionExchange extends BaseExchange {
         return this.events;
     }
 
-    eventsList (): any[] {
+    eventsList (): Dict[] {
         // the cached events as a list; empty on a cold instance (this.events is keyed by both
         // id and handle, so de-duplicate by identity before returning)
         if (this.events === undefined) {
@@ -392,7 +395,7 @@ export default class PredictionExchange extends BaseExchange {
         return result;
     }
 
-    async loadEventsHelper (reload = false, params: Dict = {}) {
+    async loadEventsHelper (reload: boolean = false, params: Dict = {}): Promise<Dictionary<Dict>> {
         // note: the cache-hit shortcut ignores params, so events fetched under one scope are
         // returned for a later differently-scoped call. events are scoped (unlike global
         // markets), so prefer fetchEvents (params) directly when you need a specific scope
@@ -403,14 +406,14 @@ export default class PredictionExchange extends BaseExchange {
         return this.setEvents (events);
     }
 
-    async loadEvents (reload = false, params: Dict = {}): Promise<Dictionary<any>> {
+    async loadEvents (reload: boolean = false, params: Dict = {}): Promise<Dictionary<Dict>> {
         // cached entry point mirroring loadMarkets. unlike loadMarkets there is no cross-call
         // promise coalescing: the promise-sharing idiom is not expressible in the transpiled
         // base, so two truly concurrent first calls may fetch twice (both land in the cache)
         return await this.loadEventsHelper (reload, params);
     }
 
-    getEvent (eventIdOrSlug: string): any {
+    getEvent (eventIdOrSlug: string): NullableDict {
         // cache-only event resolver (the event analogue of this.outcome) - the cache fills
         // through fetchEvents; this never fetches
         if ((this.events !== undefined) && (eventIdOrSlug in this.events)) {
@@ -430,10 +433,10 @@ export default class PredictionExchange extends BaseExchange {
             throw new ExchangeError (this.id + ' outcomes not loaded - call loadOutcomes () or an outcome-addressed method first');
         }
         if (outcomeSymbol in this.outcomes) {
-            return this.safeValue (this.outcomes, outcomeSymbol);
+            return this.safeDict (this.outcomes, outcomeSymbol) as PredictionOutcomeMarket;
         }
         if ((this.outcomes_by_id !== undefined) && (outcomeSymbol in this.outcomes_by_id)) {
-            return this.safeValue (this.outcomes_by_id, outcomeSymbol);
+            return this.safeDict (this.outcomes_by_id, outcomeSymbol) as PredictionOutcomeMarket;
         }
         throw new BadSymbol (this.id + ' does not have outcome ' + outcomeSymbol + ' - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first');
     }
@@ -457,27 +460,27 @@ export default class PredictionExchange extends BaseExchange {
     safeOutcome (outcomeIdOrSymbol: Str, market: Market = undefined): PredictionOutcomeHandle {
         if (outcomeIdOrSymbol !== undefined) {
             if ((this.outcomes !== undefined) && (outcomeIdOrSymbol in this.outcomes)) {
-                return this.safeValue (this.outcomes, outcomeIdOrSymbol);
+                return this.safeDict (this.outcomes, outcomeIdOrSymbol) as PredictionOutcomeHandle;
             }
             if ((this.outcomes_by_id !== undefined) && (outcomeIdOrSymbol in this.outcomes_by_id)) {
-                return this.safeValue (this.outcomes_by_id, outcomeIdOrSymbol);
+                return this.safeDict (this.outcomes_by_id, outcomeIdOrSymbol) as PredictionOutcomeHandle;
             }
         }
         if (market !== undefined) {
             return market;
         }
         // stub for an unknown handle; it only carries the identity keys, not the market fields
-        const outcomeObjValue: any = { 'outcome': outcomeIdOrSymbol, 'outcomeId': outcomeIdOrSymbol, 'market': undefined, 'label': undefined, 'event': undefined, 'info': {}};
-        return outcomeObjValue;
+        const outcomeObjValue: Dict = { 'outcome': outcomeIdOrSymbol, 'outcomeId': outcomeIdOrSymbol, 'market': undefined, 'label': undefined, 'event': undefined, 'info': {}};
+        return outcomeObjValue as PredictionOutcomeHandle;
     }
 
-    safeOutcomeSymbol (outcomeIdOrSymbol: Str, outcomeObj: any = undefined): Str {
+    safeOutcomeSymbol (outcomeIdOrSymbol: Str, outcomeObj: NullableDict = undefined): Str {
         // outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
         // handing it to safeOutcome (whose fallback slot is a Market)
         if (!this.hasOutcome (outcomeIdOrSymbol) && (outcomeObj !== undefined)) {
             return this.safeString (outcomeObj, 'outcome');
         }
-        const outcomeObjValue: any = this.safeOutcome (outcomeIdOrSymbol);
+        const outcomeObjValue = this.safeOutcome (outcomeIdOrSymbol);
         return this.safeString (outcomeObjValue, 'outcome');
     }
 
@@ -598,12 +601,13 @@ export default class PredictionExchange extends BaseExchange {
         return this.slugToMarketSymbol (eventSlug, marketSlug) + ':' + label;
     }
 
-    override setMarkets (markets: any, currencies = undefined) {
+    override setMarkets (markets: unknown, currencies: Dict | List | undefined = undefined): Dictionary<Market> {
         // prediction market rows carry only the unified `market` handle — `symbol` is
         // deprecated there. the base indexer keys this.markets/this.symbols by 'symbol',
         // so alias the handle onto a shallow copy per row; the caller's rows stay symbol-free
-        const marketsList = this.toArray (markets);
-        const aliased: string[] = [];
+        // setMarkets accepts both a list and a symbol-indexed dictionary, including a cold cache.
+        const marketsList: Dict[] = ((markets !== undefined) && (markets !== null)) ? this.toArray (markets) : [];
+        const aliased: Dict[] = [];
         for (let i = 0; i < marketsList.length; i++) {
             const row = marketsList[i];
             const copy = this.extend ({}, row);
@@ -624,7 +628,7 @@ export default class PredictionExchange extends BaseExchange {
         return stored;
     }
 
-    indexMarketOutcomes (market: any) {
+    indexMarketOutcomes (market: NullableDict): void {
         // index one market's outcome tokens into this.outcomes / this.outcomes_by_id,
         // normalizing each to the canonical identity keys (outcome / outcomeId / market) so
         // consumers and the safe* helpers stay uniform even when an exchange's parseMarket
@@ -678,7 +682,7 @@ export default class PredictionExchange extends BaseExchange {
         }
     }
 
-    populateOutcomes () {
+    populateOutcomes (): void {
         // rebuild the whole outcome lookup cache from this.markets (each market carries its
         // outcome tokens under the outcomes key) so cached market data works offline. no-op on
         // a cold instance where markets are not loaded yet (avoids a null-access crash on the
@@ -690,11 +694,11 @@ export default class PredictionExchange extends BaseExchange {
         }
         const marketKeys = Object.keys (this.markets);
         for (let i = 0; i < marketKeys.length; i++) {
-            this.indexMarketOutcomes (this.markets[marketKeys[i]]);
+            this.indexMarketOutcomes (this.safeDict (this.markets, marketKeys[i]));
         }
     }
 
-    indexEventOutcomes (event: any) {
+    indexEventOutcomes (event: Dict): void {
         // register a single event's markets into this.markets and rebuild the outcome cache so the
         // handles fetchEvent() returns resolve immediately in outcome-addressed methods (fetchTicker,
         // createOrder, ...). without this, on a cold instance or a loadAllOutcomes:false venue
@@ -715,7 +719,7 @@ export default class PredictionExchange extends BaseExchange {
         this.populateOutcomes ();
     }
 
-    async loadOutcomes (outcomes: Strings = undefined, reload = false, params: Dict = {}) {
+    async loadOutcomes (outcomes: Strings = undefined, reload: boolean = false, params: Dict = {}): Promise<NullableDict> {
         // outcome-addressed methods call this first, mirroring loadMarkets(). two modes:
         // - an `outcomes` list (scoped): sync-filter the cache and resolve ONLY the misses through
         //   fetchOutcomes — venues with a batch by-id endpoint (kalshi, polymarket) override it to
@@ -769,14 +773,14 @@ export default class PredictionExchange extends BaseExchange {
      * @param {string[]} outcomeSymbols the uncached outcome handles or ids to resolve
      * @returns {object} the outcome cache
      */
-    async fetchOutcomes (outcomeSymbols: string[]): Promise<any> {
+    async fetchOutcomes (outcomeSymbols: string[]): Promise<NullableDict> {
         for (let i = 0; i < outcomeSymbols.length; i++) {
             await this.fetchOutcome (this.safeString (outcomeSymbols, i, ''));
         }
         return this.outcomes;
     }
 
-    async loadOutcome (outcomeSymbol: Str, reload = false): Promise<PredictionOutcomeHandle> {
+    async loadOutcome (outcomeSymbol: Str, reload: boolean = false): Promise<PredictionOutcomeHandle> {
         // resolve a single outcome — the per-outcome analogue of loadMarkets()+market(). a cache hit
         // returns at once (pass reload=true to skip the cache and refetch the outcome's metadata).
         // on a miss, fetchOutcome resolves just the requested outcome on demand — a by-id fetch on
@@ -813,7 +817,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
         }
-        return await this.fetchOutcome (outcomeSymbol);
+        return await this.fetchOutcome (outcomeSymbol) as PredictionOutcomeHandle;
     }
 
     outcomeSearchQuery (outcomeSymbol: string): Str {
@@ -866,7 +870,7 @@ export default class PredictionExchange extends BaseExchange {
         return words.join (' ');
     }
 
-    async fetchOutcome (outcomeSymbol: string) {
+    async fetchOutcome (outcomeSymbol: string): Promise<Dict> {
         // fetch just one outcome on demand — never through a bulk listing download. the base has
         // no generic by-id endpoint, so it derives a search query from the handle and resolves it
         // through the venue's own scoped fetchEvents (which caches everything it finds), then
@@ -1399,7 +1403,7 @@ export default class PredictionExchange extends BaseExchange {
             'label': this.safeString (outcomeOrder, 'label'),
             'market': this.safeString (outcomeOrder, 'market'),
             'event': this.safeString (outcomeOrder, 'event'),
-            'info': this.safeValue (outcomeOrder, 'info', outcomeOrder),
+            'info': this.safeDict (outcomeOrder, 'info', outcomeOrder),
         };
         return result as PredictionOrder;
     }
@@ -1434,7 +1438,7 @@ export default class PredictionExchange extends BaseExchange {
             'outcomeId': this.safeString (trade, 'outcomeId'),
             'label': this.safeString (trade, 'label'),
             'market': this.safeString (trade, 'market'),
-            'info': this.safeValue (trade, 'info', trade),
+            'info': this.safeDict (trade, 'info', trade),
         };
         return result as PredictionTrade;
     }
@@ -1486,7 +1490,7 @@ export default class PredictionExchange extends BaseExchange {
             'label': this.safeString (ticker, 'label'),
             'market': this.safeString (ticker, 'market'),
             'event': this.safeString (ticker, 'event'),
-            'info': this.safeValue (ticker, 'info', ticker),
+            'info': this.safeDict (ticker, 'info', ticker),
         };
         return result as PredictionTicker;
     }
@@ -1523,7 +1527,7 @@ export default class PredictionExchange extends BaseExchange {
             'label': this.safeString (position, 'label'),
             'market': this.safeString (position, 'market'),
             'event': this.safeString (position, 'event'),
-            'info': this.safeValue (position, 'info', position),
+            'info': this.safeDict (position, 'info', position),
         };
         return result as PredictionPosition;
     }
@@ -1577,7 +1581,7 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed trade
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    parsePredictionTrades (trades: any[], outcomeObj: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionTrade[] {
+    parsePredictionTrades (trades: Dict[], outcomeObj: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionTrade[] {
         // prediction-market analogue of the base parseTrades: the base aggregator post-filters
         // by the market's `symbol` key, but prediction structures carry an `outcome` handle
         // instead — and an outcome object rebuilt from cached markets may still hold a legacy
@@ -1606,7 +1610,7 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed order
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    parsePredictionOrders (orders: any[], outcomeObj: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionOrder[] {
+    parsePredictionOrders (orders: Dict[], outcomeObj: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionOrder[] {
         // prediction-market analogue of the base parseOrders — see parsePredictionTrades
         const rows = this.toArray (orders);
         let results: PredictionOrder[] = [];
@@ -1629,7 +1633,7 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed position
      * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    parsePredictionPositions (positions: any[], params: Dict = {}): PredictionPosition[] {
+    parsePredictionPositions (positions: Dict[], params: Dict = {}): PredictionPosition[] {
         // prediction-market analogue of the base parsePositions, which resolves its `symbols`
         // argument through marketSymbols() and would throw BadSymbol on outcome handles.
         // venue-specific outcome filtering stays in the exchange (position identity differs
@@ -1644,28 +1648,28 @@ export default class PredictionExchange extends BaseExchange {
         return results as PredictionPosition[];
     }
 
-    filterByOutcomeSinceLimit (array: object[] | undefined, outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterByOutcomeSinceLimit (array: object[] | undefined, outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, tail: boolean = false): List {
         return this.filterByValueSinceLimit (array, 'outcome', outcome, since, limit, 'timestamp', tail);
     }
 
-    filterByOutcomesSinceLimit (array: object[] | undefined, outcomes: Strings = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterByOutcomesSinceLimit (array: object[] | undefined, outcomes: Strings = undefined, since: Int = undefined, limit: Int = undefined, tail: boolean = false): List {
         const result = this.filterByArray (array, 'outcome', outcomes, false);
         return this.filterBySinceLimit (result, since, limit, 'timestamp', tail);
     }
 
-    amountToPredictionPrecision (outcome: Str, amount: any): Str {
+    amountToPredictionPrecision (outcome: Str, amount: Num | Str): Str {
         const outcomeObj = this.outcome (outcome);
         const marketSymbol = this.safeString (outcomeObj, 'market');
         return this.amountToPrecision (marketSymbol, amount);
     }
 
-    priceToPredictionPrecision (outcome: Str, price: any): Str {
+    priceToPredictionPrecision (outcome: Str, price: Num | Str): Str {
         const outcomeObj = this.outcome (outcome);
         const marketSymbol = this.safeString (outcomeObj, 'market');
         return this.priceToPrecision (marketSymbol, price);
     }
 
-    costToPredictionPrecision (outcome: Str, cost: any): Str {
+    costToPredictionPrecision (outcome: Str, cost: Num | Str): Str {
         const outcomeObj = this.outcome (outcome);
         const marketSymbol = this.safeString (outcomeObj, 'market');
         return this.costToPrecision (marketSymbol, cost);
@@ -1785,20 +1789,22 @@ export default class PredictionExchange extends BaseExchange {
         throw new NotSupported (this.id + ' signEvmTransaction() must be overridden by the exchange');
     }
 
-    async ethRpc (rpcUrl: Str, method: string, rpcParams: any[]) {
+    async ethRpc (rpcUrl: Str, method: string, rpcParams: List): Promise<Dict | Str> {
         const payload: Dict = { 'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': rpcParams };
         const headers: Dict = { 'Content-Type': 'application/json' };
-        const response = await this.fetch (rpcUrl, 'POST', headers, this.json (payload));
-        const rpcError = this.safeValue (response, 'error');
+        const response: Dict = await this.fetch (rpcUrl, 'POST', headers, this.json (payload));
+        const rpcError = this.safeDict (response, 'error');
         if (rpcError !== undefined) {
             throw new ExchangeError (this.id + ' rpc ' + method + ' error: ' + this.json (rpcError));
         }
-        // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        // safeString would coerce a receipt object to "[object Object]"
-        return this.safeValue (response, 'result');
+        // A receipt is an object; the remaining RPC methods return hex strings.
+        if (this.safeDict (response, 'result') !== undefined) {
+            return response['result'];
+        }
+        return this.safeString (response, 'result');
     }
 
-    async sendEvmTransaction (rpcUrl: Str, chainId: number, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str): Promise<string> {
+    async sendEvmTransaction (rpcUrl: Str, chainId: number, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str): Promise<Str> {
         const nonce = await this.ethRpc (rpcUrl, 'eth_getTransactionCount', [ fromAddress, 'pending' ]);
         const gasPrice = await this.ethRpc (rpcUrl, 'eth_gasPrice', []);
         const tx: Dict = {
@@ -1812,10 +1818,10 @@ export default class PredictionExchange extends BaseExchange {
             'data': data,
         };
         const signed = this.signEvmTransaction (tx, this.privateKey);
-        return await this.ethRpc (rpcUrl, 'eth_sendRawTransaction', [ signed ]);
+        return await this.ethRpc (rpcUrl, 'eth_sendRawTransaction', [ signed ]) as Str;
     }
 
-    async waitForTransactionReceipt (rpcUrl: Str, txHash: Str, timeout: Int = 60000): Promise<any> {
+    async waitForTransactionReceipt (rpcUrl: Str, txHash: Str, timeout: Int = 60000): Promise<Dict> {
         if (txHash === undefined) {
             throw new ArgumentsRequired (this.id + ' waitForTransactionReceipt() requires a txHash argument');
         }
@@ -1823,7 +1829,7 @@ export default class PredictionExchange extends BaseExchange {
         while ((this.milliseconds () - start) < timeout) {
             const receipt = await this.ethRpc (rpcUrl, 'eth_getTransactionReceipt', [ txHash ]);
             if ((receipt !== undefined) && (receipt !== null)) {
-                return receipt;
+                return receipt as Dict;
             }
             await this.sleep (2000);
         }

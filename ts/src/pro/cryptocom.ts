@@ -5,9 +5,10 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import cryptocomRest from '../cryptocom.js';
 import { AuthenticationError, ArgumentsRequired, ChecksumError, ExchangeError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, OHLCV, Position, Balances, Num, Dict, Tickers, Market, List, NullableList, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -59,7 +60,7 @@ export default class cryptocom extends cryptocomRest {
         });
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         // {
         //     "id": 1587523073344,
         //     "method": "public/heartbeat",
@@ -100,7 +101,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {int} [params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
 
@@ -150,7 +151,7 @@ export default class cryptocom extends cryptocomRest {
             messageHashes.push ('orderbook:' + market['symbol']);
             topics.push ('book.' + this.safeString (market, 'id', '') + '.' + limitString);
         }
-        const orderbook: WsOrderBook = await this.watchPublicMultiple (messageHashes, topics, paramsWithFrequency);
+        const orderbook = await this.watchPublicMultiple (messageHashes, topics, paramsWithFrequency) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -166,7 +167,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {int} [params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}) {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -201,20 +202,20 @@ export default class cryptocom extends cryptocomRest {
         return await this.unWatchPublicMultiple ('orderbook', symbolsNormalized, messageHashes, subMessageHashes, topics, paramsWithFrequency);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: NullableList): void {
         const price = this.safeFloat (delta, 0);
         const amount = this.safeFloat (delta, 1);
         const count = this.safeInteger (delta, 2);
         bookside.storeArray ([ price, amount, count ]);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, this.safeList (deltas, i));
         }
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // snapshot
         //    {
@@ -332,7 +333,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}) {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
@@ -358,7 +359,7 @@ export default class cryptocom extends cryptocomRest {
             const market = this.market (symbol);
             topics.push ('trade.' + this.safeString (market, 'id', ''));
         }
-        const trades: ArrayCache = await this.watchPublicMultiple (topics, topics, params);
+        const trades = await this.watchPublicMultiple (topics, topics, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -377,7 +378,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -394,7 +395,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.unWatchPublicMultiple ('trades', symbolsNormalized, messageHashes, topics, topics, params);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         // {
         //     "code": 0,
@@ -425,12 +426,11 @@ export default class cryptocom extends cryptocomRest {
         const symbolSpecificMessageHash = this.safeString (message, 'subscription');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const data = this.safeList (message, 'data', []);
         const dataLength = data.length;
         if (dataLength === 0) {
@@ -438,7 +438,7 @@ export default class cryptocom extends cryptocomRest {
         }
         const parsedTrades = this.parseTrades (data, market);
         for (let j = 0; j < parsedTrades.length; j++) {
-            stored.append (this.safeDict (parsedTrades, j));
+            stored.append (parsedTrades[j]);
         }
         const channelName: string = this.safeString (message, 'channel', '');
         const marketIdName: string = this.safeString (message, 'instrument_name', '');
@@ -472,7 +472,7 @@ export default class cryptocom extends cryptocomRest {
         if (market !== undefined) {
             messageHash = 'user.trade.' + this.safeString (market, 'id', '');
         }
-        const trades: ArrayCache = await this.watchPrivateSubscribe (messageHash, params);
+        const trades = await this.watchPrivateSubscribe (messageHash, params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -494,7 +494,7 @@ export default class cryptocom extends cryptocomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        return await this.watchPublic ('ticker.' + this.safeString (market, 'id', ''), params);
+        return await this.watchPublic ('ticker.' + this.safeString (market, 'id', ''), params) as Ticker;
     }
 
     /**
@@ -506,7 +506,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -565,7 +565,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -580,7 +580,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.unWatchPublicMultiple ('ticker', symbolsNormalized, messageHashes, subMessageHashes, subMessageHashes, params);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //       "instrument_name": "ETHUSD-PERP",
@@ -721,7 +721,7 @@ export default class cryptocom extends cryptocomRest {
         return this.filterByArray (this.bidsasks, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         const data = this.safeList (message, 'data', []);
         const ticker = this.safeDict (data, 0, {});
         const parsedTicker = this.parseWsBidAsk (ticker);
@@ -768,7 +768,7 @@ export default class cryptocom extends cryptocomRest {
         }
         const market = this.market (symbol);
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
-        const ohlcv: ArrayCacheByTimestamp = await this.watchPublic ('candlestick.' + interval + '.' + this.safeString (market, 'id', ''), params);
+        const ohlcv = await this.watchPublic ('candlestick.' + interval + '.' + this.safeString (market, 'id', ''), params) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (market['symbol'], limit);
@@ -786,7 +786,7 @@ export default class cryptocom extends cryptocomRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -800,7 +800,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.unWatchPublicMultiple ('ohlcv', [ market['symbol'] ], [ messageHash ], [ subMessageHash ], [ subMessageHash ], params, subExtend);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //  {
         //       "instrument_name": "BTC_USDT",
@@ -817,18 +817,19 @@ export default class cryptocom extends cryptocomRest {
         const symbol = market['symbol'];
         const interval = this.safeString (message, 'interval');
         const timeframe = this.findTimeframe (interval);
-        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if ((symbol === undefined) || (timeframe === undefined)) {
+            return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const tick = this.safeDict (data, i);
+            const tick = this.safeDict (data, i, {});
             const parsed = this.parseOHLCV (tick, market);
             stored.append (parsed);
         }
@@ -860,7 +861,7 @@ export default class cryptocom extends cryptocomRest {
         if (market !== undefined) {
             messageHash = 'user.order.' + this.safeString (market, 'id', '');
         }
-        const orders: ArrayCacheBySymbolById = await this.watchPrivateSubscribe (messageHash, params);
+        const orders = await this.watchPrivateSubscribe (messageHash, params) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -868,7 +869,7 @@ export default class cryptocom extends cryptocomRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleOrders (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         //    {
         //        "method": "subscribe",
@@ -968,7 +969,7 @@ export default class cryptocom extends cryptocomRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, type: any, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, type: Strings, symbols: Strings = undefined): void {
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
@@ -981,7 +982,7 @@ export default class cryptocom extends cryptocomRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
         const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
@@ -1000,7 +1001,7 @@ export default class cryptocom extends cryptocomRest {
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        "subscription": "user.position_balance",
@@ -1065,10 +1066,10 @@ export default class cryptocom extends cryptocomRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         const messageHash = 'user.balance';
-        return await this.watchPrivateSubscribe (messageHash, params);
+        return await this.watchPrivateSubscribe (messageHash, params) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "id": 1,
@@ -1122,7 +1123,7 @@ export default class cryptocom extends cryptocomRest {
             const balance = this.safeDict (positionBalances, i);
             const currencyId = this.safeString (balance, 'instrument_name');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: Dict = this.account ();
             account['total'] = this.safeString (balance, 'quantity');
             account['used'] = this.safeString (balance, 'reserved_qty');
             if (code !== undefined) {
@@ -1160,7 +1161,7 @@ export default class cryptocom extends cryptocomRest {
             'params': paramsValue,
         };
         const messageHash = this.incrementingNonce ();
-        return await this.watchPrivateRequest (messageHash, request);
+        return await this.watchPrivateRequest (messageHash, request) as Order;
     }
 
     /**
@@ -1188,10 +1189,10 @@ export default class cryptocom extends cryptocomRest {
             'params': paramsValue,
         };
         const messageHash = this.incrementingNonce ();
-        return await this.watchPrivateRequest (messageHash, request);
+        return await this.watchPrivateRequest (messageHash, request) as Order;
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //    {
         //        "id": 1,
@@ -1231,7 +1232,7 @@ export default class cryptocom extends cryptocomRest {
             'params': paramsExtended,
         };
         const messageHash = this.incrementingNonce ();
-        return await this.watchPrivateRequest (messageHash, request);
+        return await this.watchPrivateRequest (messageHash, request) as Order;
     }
 
     /**
@@ -1261,7 +1262,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.watchPrivateRequest (messageHash, request) as Order[];
     }
 
-    handleCancelAllOrders (client: Client, message: Dict) {
+    handleCancelAllOrders (client: Client, message: Dict): void {
         //
         //    {
         //        "id": 1688914586647,
@@ -1273,8 +1274,8 @@ export default class cryptocom extends cryptocomRest {
         client.resolve (message, messageHash);
     }
 
-    async watchPublic (messageHash: Str, params: Dict = {}) {
-        const url = this.urls['api']['ws']['public'];
+    async watchPublic (messageHash: Str, params: Dict = {}): Promise<unknown> {
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
         const id = this.incrementingNonce ();
         const request: Dict = {
             'method': 'subscribe',
@@ -1287,8 +1288,8 @@ export default class cryptocom extends cryptocomRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
-    async watchPublicMultiple (messageHashes: string[], topics: string[], params: Dict = {}) {
-        const url = this.urls['api']['ws']['public'];
+    async watchPublicMultiple (messageHashes: string[], topics: string[], params: Dict = {}): Promise<unknown> {
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
         const id = this.incrementingNonce ();
         const request: Dict = {
             'method': 'subscribe',
@@ -1300,7 +1301,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), messageHashes);
     }
 
-    async unWatchPublicMultiple (topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], topics: string[], params: Dict = {}, subExtend: Dict = {}) {
+    async unWatchPublicMultiple (topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], topics: string[], params: Dict = {}, subExtend: Dict = {}): Promise<unknown> {
         const url = this.urls['api']['ws']['public'];
         const id = this.incrementingNonce ();
         const request: Dict = {
@@ -1321,7 +1322,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, params), messageHashes, this.extend (subscription, subExtend));
     }
 
-    async watchPrivateRequest (nonce: number, params: Dict = {}) {
+    async watchPrivateRequest (nonce: int, params: Dict = {}): Promise<unknown> {
         await this.authenticate ();
         const url = this.urls['api']['ws']['private'];
         const request: Dict = {
@@ -1332,7 +1333,7 @@ export default class cryptocom extends cryptocomRest {
         return await this.watch (url, this.numberToString (nonce), message, true);
     }
 
-    async watchPrivateSubscribe (messageHash: Str, params: Dict = {}) {
+    async watchPrivateSubscribe (messageHash: Str, params: Dict = {}): Promise<unknown> {
         await this.authenticate ();
         const url = this.urls['api']['ws']['private'];
         const id = this.incrementingNonce ();
@@ -1383,7 +1384,7 @@ export default class cryptocom extends cryptocomRest {
         }
     }
 
-    handleSubscribe (client: Client, message: Dict) {
+    handleSubscribe (client: Client, message: Dict): void {
         const methods: Dict = {
             'candlestick': this.handleOHLCV,
             'ticker': this.handleTicker,
@@ -1405,13 +1406,13 @@ export default class cryptocom extends cryptocomRest {
             // channel might be user.order.BTC_USDT
             this.handleOrders (client, result);
         }
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call (this, client, result);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // ping
         //    {
@@ -1461,19 +1462,19 @@ export default class cryptocom extends cryptocomRest {
             'subscribe': this.handleSubscribe,
             'unsubscribe': this.handleUnsubscribe,
         };
-        const callMethod = this.safeValue (methods, method);
-        if (callMethod !== undefined) {
+        if ((method !== undefined) && (method in methods)) {
+            const callMethod = methods[method];
             callMethod.call (this, client, message);
         }
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const url = this.urls['api']['ws']['private'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
+        const authenticated = this.safeBool (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const method = 'public/auth';
             const nonceValue = this.incrementingNonce ();
@@ -1493,19 +1494,22 @@ export default class cryptocom extends cryptocomRest {
         return await future;
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         //
         //  { id: 1648132625434, method: "public/auth", code: 0 }
         //
-        const future = this.safeValue (client.futures, 'authenticated');
-        future.resolve (true);
+        const messageHash = 'authenticated';
+        if (messageHash in client.futures) {
+            const future = client.futures[messageHash];
+            future.resolve (true);
+        }
     }
 
-    handleUnsubscribe (client: Client, message: Dict) {
+    handleUnsubscribe (client: Client, message: Dict): void {
         const id = this.safeString (message, 'id');
         const subscriptionsByHash: Dict = client.subscriptions;
         const keys = Object.keys (subscriptionsByHash);
@@ -1516,7 +1520,7 @@ export default class cryptocom extends cryptocomRest {
                 // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (messageHash.startsWith ('unsubscribe')) {
-                const subscription = this.safeValue (client.subscriptions, messageHash);
+                const subscription = this.safeDict (client.subscriptions, messageHash);
                 const subId = this.safeString (subscription, 'id');
                 if (id !== subId) {
                     continue;

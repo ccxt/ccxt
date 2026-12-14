@@ -4,7 +4,7 @@
 import interactivebrokersRest from '../interactivebrokers.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, NullableList, List } from '../base/types.js';
+import type { Balances, Dict, Int, Num, OHLCV, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -142,20 +142,22 @@ export default class interactivebrokers extends interactivebrokersRest {
             });
             this.options['ws'] = this.extend (wsOptions, { 'options': this.extend (this.safeDict (wsOptions, 'options'), { 'headers': headers }) });
             // instantiate client
-            const newClient = this.client (url);
+            const client = this.client (url);
             this.options['ws'] = wsOptions;
+            // A replacement connection can reuse the same URL while an old timer is still pending.
+            client.subscriptions['ibkrConnectionId'] = this.uuid ();
             const tickleInterval = this.safeInteger (this.options, 'tickleInterval', 240000);
-            this.delay (tickleInterval, this.ibkrKeepAliveSession, newClient);
+            this.delay (tickleInterval, this.ibkrKeepAliveSession, client);
         }
-        const client = this.client (url);
+        const activeClient = this.client (url);
         const awaitAuthenticated = this.safeBool (this.options, 'awaitAuthenticated', true);
-        const isAuthenticated = this.safeBool (client.subscriptions, 'ibkrAuthenticated', false);
+        const isAuthenticated = this.safeBool (activeClient.subscriptions, 'ibkrAuthenticated', false);
         // watch () dials the connection, the raw sends (ibkrSubscribe, ibkrUnsubscribe) need it open
         if (awaitAuthenticated && !isAuthenticated) {
             // resolved by the sts message
             const messageHash = 'authenticated';
             await this.watch (url, messageHash, undefined, messageHash);
-        } else if (!this.safeBool (client.subscriptions, 'ibkrConnected', false)) {
+        } else if (!this.safeBool (activeClient.subscriptions, 'ibkrConnected', false)) {
             // resolved by the first system message, sent by IBKR right after the connection opens
             const messageHash = 'connected';
             await this.watch (url, messageHash, undefined, messageHash);
@@ -171,10 +173,16 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} client the websocket client
      * @returns {undefined}
      */
-    async ibkrKeepAliveSession (client: Client): Promise<any> {
-        const current = this.safeValue (this.clients, client.url);
-        if (current !== client) {
-            return undefined; // the connection was closed or replaced
+    async ibkrKeepAliveSession (client: Client): Promise<undefined> {
+        const url = client.url.toString ();
+        if (!(url in this.clients)) {
+            return undefined; // the connection was closed
+        }
+        const current = this.client (url);
+        const connectionId = this.safeString (client.subscriptions, 'ibkrConnectionId');
+        const currentId = this.safeString (current.subscriptions, 'ibkrConnectionId');
+        if ((connectionId === undefined) || (currentId !== connectionId)) {
+            return undefined; // the connection was replaced
         }
         try {
             await this.webapiPostV1ApiTickle ();
@@ -189,7 +197,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const subscriptionsByHash: Dict = client.subscriptions;
         const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
-            const request = this.safeString (client.subscriptions[keys[i]], 'request');
+            const request = this.safeString (subscriptionsByHash[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+') && !(request in sent)) {
                 sent[request] = true;
                 try {
@@ -218,7 +226,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [subscription] extra data stored with the subscription
      * @returns {undefined}
      */
-    async ibkrSubscribe (client: Client, subscribeHash: string, request: string, subscription: Dict = {}): Promise<any> {
+    async ibkrSubscribe (client: Client, subscribeHash: string, request: string, subscription: Dict = {}): Promise<undefined> {
         if (subscribeHash in client.subscriptions) {
             return undefined;
         }
@@ -243,7 +251,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [subscription] the cache to clean, see cleanCache
      * @returns {boolean} true
      */
-    async ibkrUnsubscribe (client: Client, subHashes: string[], request: Str, subscription: Dict = {}): Promise<any> {
+    async ibkrUnsubscribe (client: Client, subHashes: string[], request: Str, subscription: Dict = {}): Promise<boolean> {
         for (let i = 0; i < subHashes.length; i++) {
             const subHash: string = this.safeString (subHashes, i, '');
             const unsubHash = 'unsubscribe::' + subHash;
@@ -266,16 +274,16 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} marketId the conid
      * @returns {undefined}
      */
-    async ibkrUnsubscribeMarketData (client: Client, marketId: Str): Promise<any> {
+    async ibkrUnsubscribeMarketData (client: Client, marketId: Str): Promise<undefined> {
         if (marketId === undefined) {
             return undefined; // nothing to release without a conid
         }
         const subscriptionsByHash: Dict = client.subscriptions;
         const keys = Object.keys (subscriptionsByHash);
         for (let i = 0; i < keys.length; i++) {
-            const request = this.safeString (client.subscriptions[keys[i]], 'request');
+            const request = this.safeString (subscriptionsByHash[keys[i]], 'request');
             if ((request !== undefined) && request.startsWith ('smd+')) {
-                const conid = this.safeString (client.subscriptions[keys[i]], 'conid');
+                const conid = this.safeString (subscriptionsByHash[keys[i]], 'conid');
                 if (conid === marketId) {
                     return undefined; // still in use
                 }
@@ -376,7 +384,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             const market = this.market (marketSymbols[i]);
             const [ request, query ] = this.ibkrMarketDataRequest (this.safeString (market, 'id', ''), params);
             const subscription: Dict = this.extend ({ 'conid': market['id'], 'symbol': market['symbol'] }, query);
-            await this.ibkrSubscribe (client, messageHashes[i], request, subscription);
+            await this.ibkrSubscribe (client, this.safeString (messageHashes, i, ''), request, subscription);
         }
         const ticker = await this.watchMultiple (url, messageHashes);
         return ticker;
@@ -391,7 +399,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
         return await this.ibkrUnWatchMarketData ('ticker', symbols, params);
     }
 
@@ -404,7 +412,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
         return await this.ibkrUnWatchMarketData ('bidask', symbols, params);
     }
 
@@ -418,7 +426,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    async ibkrUnWatchMarketData (topic: string, symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    async ibkrUnWatchMarketData (topic: string, symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
         await this.loadMarkets ();
         const marketSymbols = this.marketSymbols (symbols, undefined, false);
         const url = await this.ibkrConnect ();
@@ -440,7 +448,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         return true;
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "server_id": "q0",
@@ -466,7 +474,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             previous = this.safeDict (this.bidsasks, symbol, {});
         }
         const previousInfo = this.safeDict (previous, 'info', {});
-        const merged = this.extend (previousInfo, message);
+        const merged: Dict = this.extend (previousInfo, message);
         if (this.safeInteger (message, '_updated') === undefined) {
             merged['_updated'] = this.milliseconds ();
         }
@@ -568,7 +576,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<boolean> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const unifiedSymbol: string = this.safeString (market, 'symbol', '');
@@ -586,7 +594,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         return true;
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "serverId": "smh265598",
@@ -627,13 +635,18 @@ export default class interactivebrokers extends interactivebrokersRest {
         if (subscription === undefined) {
             return;
         }
-        const symbol = this.safeString (subscription, 'symbol') as string;
-        const timeframe = this.safeString (subscription, 'timeframe') as string;
-        const market = this.safeMarket (marketId);
-        const stored: NullableList = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
+        const symbol = this.safeString (subscription, 'symbol');
+        const timeframe = this.safeString (subscription, 'timeframe');
+        if ((symbol === undefined) || (timeframe === undefined)) {
             return;
         }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            return;
+        }
+        const liveCache = this.ohlcvs[symbol][timeframe];
+        const market = this.safeMarket (marketId);
+        const stored: List = this.toArray (liveCache);
         const data = this.safeList (message, 'data', []);
         const bars: OHLCV[] = [];
         let lastHistoryTimestamp: Int = undefined;
@@ -656,7 +669,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // the live candles built from smd before the history arrived are kept only when they are newer than the history
         for (let i = 0; i < stored.length; i++) {
-            const candle = stored[i];
+            const candle = this.safeList (stored, i) as OHLCV;
             const candleTimestamp = this.safeInteger (candle, 0, 0);
             if ((lastHistoryTimestamp === undefined) || (candleTimestamp > lastHistoryTimestamp)) {
                 bars.push (candle);
@@ -664,8 +677,8 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         const sorted = this.sortBy (bars, 0);
         const ohlcvLimit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-        this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (ohlcvLimit);
-        const cache = this.ohlcvs[symbol][timeframe];
+        const cache = new ArrayCacheByTimestamp (ohlcvLimit);
+        this.ohlcvs[symbol][timeframe] = cache;
         for (let i = 0; i < sorted.length; i++) {
             cache.append (sorted[i]);
         }
@@ -723,7 +736,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} serverId the serverId of the smh response
      * @returns {undefined}
      */
-    async ibkrCancelHistory (client: Client, serverId: string): Promise<any> {
+    async ibkrCancelHistory (client: Client, serverId: string): Promise<undefined> {
         await client.send ('umh+' + serverId);
         return undefined;
     }
@@ -737,7 +750,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} symbol unified market symbol
      * @param {object} delta the raw smd message
      */
-    ibkrUpdateOHLCVs (client: Client, symbol: string, delta: Dict) {
+    ibkrUpdateOHLCVs (client: Client, symbol: string, delta: Dict): void {
         const lastString = this.ibkrParseValue (this.safeString (delta, '31'));
         if (lastString === undefined) {
             return;
@@ -756,13 +769,13 @@ export default class interactivebrokers extends interactivebrokersRest {
         const timeframes = Object.keys (ohlcvsBySymbol);
         for (let i = 0; i < timeframes.length; i++) {
             const timeframe = timeframes[i];
-            const stored: ArrayCacheByTimestamp = ohlcvsBySymbol[timeframe];
+            const stored = this.ohlcvs[symbol][timeframe];
             const duration = this.parseTimeframe (timeframe) * 1000;
             const candleTimestamp = this.parseToInt (timestamp / duration) * duration;
             const candles: List = this.toArray (stored);
             const length = candles.length;
             if (length > 0) {
-                const candle = candles[length - 1];
+                const candle = this.safeList (candles, length - 1);
                 const lastTimestamp = this.safeInteger (candle, 0, 0);
                 if (lastTimestamp > candleTimestamp) {
                     continue;
@@ -832,7 +845,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
      * @returns {boolean} true
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<boolean> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const unifiedSymbol: string = this.safeString (market, 'symbol', '');
@@ -846,7 +859,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         return await this.ibkrUnsubscribe (client, [ 'orderbook::' + unifiedSymbol ], 'ubd+' + accountId, subscription);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // the price ladder is a list of rows, the first message after subscribing is an empty placeholder ladder,
         // then the full ladder is sent, then only the changed rows are sent, every row carries its full state
@@ -957,11 +970,10 @@ export default class interactivebrokers extends interactivebrokersRest {
         client.subscriptions[messageHash] = subscription;
         const timestamp = this.milliseconds ();
         const snapshot = this.parseOrderBook ({ 'bids': bids, 'asks': asks }, symbol, timestamp);
-        let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (orderbook === undefined) {
-            orderbook = this.orderBook ({});
-            this.orderbooks[symbol] = orderbook;
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook ({});
         }
+        const orderbook = this.orderbooks[symbol];
         orderbook.reset (snapshot);
         client.resolve (orderbook, messageHash);
     }
@@ -1040,7 +1052,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<boolean> {
         const url = await this.ibkrConnect ();
         const client = this.client (url);
         this.cleanUnsubscription (client, 'orders', 'unsubscribe::orders', true);
@@ -1048,7 +1060,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         return await this.ibkrUnsubscribe (client, [ 'sor' ], 'uor+' + emptyArgs, { 'topic': 'orders' });
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "sor",
@@ -1084,7 +1096,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the updates are partial, e.g. { "acct": "U1234567", "orderId": 1911471157, "status": "Cancelled" } without the conid,
         // they are merged into the previous raw order of the same orderId
         const subscription = this.safeDict (client.subscriptions, 'sor');
-        const rawOrders = this.safeDict (subscription, 'rawOrders', {});
+        const rawOrders: Dict = this.safeDict (subscription, 'rawOrders', {});
         const symbols: Dict = {};
         for (let i = 0; i < args.length; i++) {
             const rawOrder = args[i];
@@ -1168,14 +1180,14 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<boolean> {
         const url = await this.ibkrConnect ();
         const client = this.client (url);
         this.cleanUnsubscription (client, 'myTrades', 'unsubscribe::myTrades', true);
         return await this.ibkrUnsubscribe (client, [ 'str' ], 'utr', { 'topic': 'myTrades' });
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "str",
@@ -1300,7 +1312,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @param {string} [params.accountId] the account id, defaults to options["accountId"]
      * @returns {boolean} true
      */
-    async unWatchBalance (params: Dict = {}): Promise<any> {
+    async unWatchBalance (params: Dict = {}): Promise<boolean> {
         const [ accountId, query ] = await this.loadAccountId (params);
         const url = await this.ibkrConnect ();
         const client = this.client (url);
@@ -1310,7 +1322,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         return await this.ibkrUnsubscribe (client, [ 'balance', ledgerHash ], 'uld+' + accountId + '+' + emptyArgs, query);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "result": [
@@ -1337,7 +1349,7 @@ export default class interactivebrokers extends interactivebrokersRest {
                 continue; // aggregated entry in the account base currency
             }
             const code = this.safeCurrencyCode (currencyId) as string;
-            const account = this.safeDict (this.balance, code, this.account ());
+            const account: Dict = this.safeDict (this.balance, code, this.account ());
             account['total'] = cash;
             account['free'] = undefined; // recomputed from total - used
             this.balance[code] = account;
@@ -1353,7 +1365,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         client.resolve (this.balance, 'balance');
     }
 
-    handleSessionStatus (client: Client, message: Dict) {
+    handleSessionStatus (client: Client, message: Dict): void {
         //
         //     { "topic": "sts", "args": { "authenticated": true, "competing": false, "message": "", "fail": "", "serverName": "...", "serverVersion": "..." } }
         //
@@ -1394,17 +1406,17 @@ export default class interactivebrokers extends interactivebrokersRest {
         return true;
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): string {
         // https://www.interactivebrokers.com/docs/web-api/ws/ping - "tic" keeps the websocket session alive, no response is sent
         return 'tic';
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         // plain text frames carry no data, but like every message they prove the connection is alive
         client.lastPong = this.milliseconds ();
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // every message (including the 10 second system heartbeats) proves the connection is alive
         //

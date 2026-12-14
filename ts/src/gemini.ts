@@ -6,7 +6,7 @@ import Exchange from './abstract/gemini.js';
 import { ExchangeError, ArgumentsRequired, BadRequest, OrderNotFound, InvalidOrder, InvalidNonce, InsufficientFunds, AuthenticationError, PermissionDenied, NotSupported, OnMaintenance, RateLimitExceeded, ExchangeNotAvailable } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Currency, CurrencyInterface, Dict, Dictionary, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, Bool, Fee, NullableDict, Endpoint, DepositAddresses } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Currency, CurrencyInterface, Dict, Dictionary, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, DepositAddress, Bool, Fee, NullableDict, Endpoint, DepositAddresses } from './base/types.js';
 import type { OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
@@ -563,7 +563,7 @@ export default class gemini extends Exchange {
             const promises: List = [];
             promises.push (this.fetchMarketsFromWeb (params)); // get usd markets
             promises.push (this.fetchUSDTMarkets (params)); // get usdt markets
-            const promisesResult = await Promise.all (promises);
+            const promisesResult: Market[][] = await Promise.all (promises);
             return this.arrayConcat (promisesResult[0], promisesResult[1]);
         }
         return await this.fetchMarketsFromAPI (params);
@@ -572,7 +572,7 @@ export default class gemini extends Exchange {
     async fetchMarketsFromWeb (params: Dict = {}): Promise<Market[]> {
         const data = await this.fetchWebEndpoint ('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
-        if (typeof data !== 'string') {
+        if (data === undefined) {
             throw new NotSupported (error);
         }
         const tables = (data as string).split ('tbody>');
@@ -1320,7 +1320,7 @@ export default class gemini extends Exchange {
             const balance = this.safeDict (response, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['total'] = this.safeString (balance, 'amount');
             if (code !== undefined) {
@@ -2103,14 +2103,14 @@ export default class gemini extends Exchange {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
         const fullUrl = apiUrl + url;
-        let bodyResolved = undefined;
+        let bodyResolved: Str = undefined;
         if ((method === 'POST') || (method === 'DELETE')) {
             bodyResolved = this.json (query);
         }
         return { 'url': fullUrl, 'method': method, 'body': bodyResolved, 'headers': headersSigned };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             if (typeof body === 'string') {
                 const feedback = this.id + ' ' + body;

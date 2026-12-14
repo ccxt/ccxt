@@ -5,7 +5,7 @@ import bit2meRest from '../bit2me.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Trade, Order, Balances, Dict, Num, OrderSide, OrderType, Market } from '../base/types.js';
+import type { Fee, FeeString, Int, Str, OrderBook, Trade, Order, Balances, Dict, Num, OrderSide, OrderType, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -53,7 +53,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    async subscribePublic (name: string, symbol: string, messageHash: string, params = {}) {
+    async subscribePublic (name: string, symbol: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const url = this.urls['api']['ws'];
@@ -77,7 +77,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the resolved value of the subscription
      */
-    async subscribePrivate (name: string, messageHash: string, params = {}) {
+    async subscribePrivate (name: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         await this.authenticate ();
         const url = this.urls['api']['ws'];
@@ -100,15 +100,15 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures](https://docs.ccxt.com/#/?id=order-book-structure) indexed by market symbols
      */
-    override async watchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
+    override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const orderbook: WsOrderBook = await this.subscribePublic ('order-book', symbol, messageHash, params);
+        const orderbook = await this.subscribePublic ('order-book', symbol, messageHash, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // every message is a full snapshot of the book
         //
@@ -149,11 +149,11 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const messageHash = 'trades:' + market['symbol'];
-        const trades = await this.subscribePublic ('public-trades', symbol, messageHash, params);
+        const trades = await this.subscribePublic ('public-trades', symbol, messageHash, params) as ArrayCache;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = trades.getLimit (market['symbol'], limit);
@@ -161,7 +161,7 @@ export default class bit2me extends bit2meRest {
         return this.filterBySinceLimit (trades, since, finalLimit, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "public-trades",
@@ -225,7 +225,7 @@ export default class bit2me extends bit2meRest {
         if (isMaker !== undefined) {
             takerOrMaker = (isMaker) ? 'maker' : 'taker';
         }
-        let fee = undefined;
+        let fee: FeeString = undefined;
         const rawFee = this.safeDict (trade, 'fee');
         if (rawFee !== undefined) {
             let feeRate: Str = undefined;
@@ -267,7 +267,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
+    override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         let messageHash = 'orders';
         let unifiedSymbol: Str = undefined;
@@ -277,7 +277,7 @@ export default class bit2me extends bit2meRest {
             messageHash = 'orders:' + marketSymbol;
             unifiedSymbol = marketSymbol;
         }
-        const orders = await this.subscribePrivate ('my-orders', messageHash, params);
+        const orders = await this.subscribePrivate ('my-orders', messageHash, params) as ArrayCacheBySymbolById;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = orders.getLimit (unifiedSymbol, limit);
@@ -285,7 +285,7 @@ export default class bit2me extends bit2meRest {
         return this.filterBySymbolSinceLimit (orders, unifiedSymbol, since, finalLimit, true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "my-orders",
@@ -351,7 +351,7 @@ export default class bit2me extends bit2meRest {
         const marketId = this.safeString (order, 'symbol');
         const resolvedMarket = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (order, 'timestamp');
-        let fee = undefined;
+        let fee: Fee = undefined;
         const feeCost = this.safeNumber (order, 'feeAmount');
         if (feeCost !== undefined) {
             fee = {
@@ -397,7 +397,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    override async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         let messageHash = 'myTrades';
         let unifiedSymbol: Str = undefined;
@@ -407,7 +407,7 @@ export default class bit2me extends bit2meRest {
             messageHash = 'myTrades:' + marketSymbol;
             unifiedSymbol = marketSymbol;
         }
-        const trades = await this.subscribePrivate ('my-trades', messageHash, params);
+        const trades = await this.subscribePrivate ('my-trades', messageHash, params) as ArrayCacheBySymbolById;
         let finalLimit = limit;
         if (this.newUpdates) {
             finalLimit = trades.getLimit (unifiedSymbol, limit);
@@ -415,7 +415,7 @@ export default class bit2me extends bit2meRest {
         return this.filterBySymbolSinceLimit (trades, unifiedSymbol, since, finalLimit, true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "my-trades",
@@ -456,11 +456,11 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    override async watchBalance (params = {}): Promise<Balances> {
-        return await this.subscribePrivate ('my-balance', 'balance', params);
+    override async watchBalance (params: Dict = {}): Promise<Balances> {
+        return await this.subscribePrivate ('my-balance', 'balance', params) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "my-balance",
@@ -495,7 +495,7 @@ export default class bit2me extends bit2meRest {
      * @param {string} [params.clientOrderId] a unique identifier for the order
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    override async createOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params = {}): Promise<Order> {
+    override async createOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         await this.authenticate ();
         const market = this.market (symbol);
@@ -529,7 +529,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} result the value to resolve with
      * @param {object} [error] when set the command is rejected with it instead
      */
-    settleRequest (client: Client, messageHash: string, result: any, error: any = undefined) {
+    settleRequest (client: Client, messageHash: string, result: Order | Order[] | undefined, error: unknown = undefined): void {
         if (messageHash in client.subscriptions) {
             delete client.subscriptions[messageHash];
         }
@@ -540,7 +540,7 @@ export default class bit2me extends bit2meRest {
         }
     }
 
-    handleCreateOrder (client: Client, message: Dict) {
+    handleCreateOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "added-order",
@@ -588,7 +588,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    override async cancelOrderWs (id: string, symbol: Str = undefined, params = {}): Promise<Order> {
+    override async cancelOrderWs (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         await this.authenticate ();
         const request: Dict = {
@@ -600,7 +600,7 @@ export default class bit2me extends bit2meRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
-    handleCancelOrder (client: Client, message: Dict) {
+    handleCancelOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "canceled-order",
@@ -634,7 +634,7 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure), orders the exchange refused to cancel keep an undefined status and carry the reason in info
      */
-    override async cancelOrdersWs (ids: string[], symbol: Str = undefined, params = {}): Promise<Order[]> {
+    override async cancelOrdersWs (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         await this.authenticate ();
         const request: Dict = {
@@ -646,7 +646,7 @@ export default class bit2me extends bit2meRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
-    handleCancelOrders (client: Client, message: Dict) {
+    handleCancelOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "canceled-orders",
@@ -698,7 +698,7 @@ export default class bit2me extends bit2meRest {
      * @param {string} [params.side] 'buy' or 'sell', to cancel only that side
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    override async cancelAllOrdersWs (symbol: Str = undefined, params = {}): Promise<Order[]> {
+    override async cancelAllOrdersWs (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' cancelAllOrdersWs() requires a symbol argument');
         }
@@ -714,7 +714,7 @@ export default class bit2me extends bit2meRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
-    handleCancelAllOrders (client: Client, message: Dict) {
+    handleCancelAllOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "canceled-all-orders",
@@ -749,13 +749,12 @@ export default class bit2me extends bit2meRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the authentication message
      */
-    async authenticate (params = {}) {
-        const url = this.urls['api']['ws'];
+    async authenticate (params: Dict = {}): Promise<Dict> {
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
-        const authenticated = this.safeValue (client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool (client.subscriptions, messageHash) === undefined) {
             // the token is valid for one minute, it is only used to open the session
             const response = await this.privatePostV1SigninApikey (params);
             //
@@ -771,7 +770,7 @@ export default class bit2me extends bit2meRest {
         return await future;
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         //
         //     { "event": "authenticate" }
         //     { "event": "authenticate", "error": "jwt expired" }
@@ -780,7 +779,7 @@ export default class bit2me extends bit2meRest {
         const error = this.safeString (message, 'error');
         if (error === undefined) {
             // the future is reusable, every later authenticate() call awaits the same resolved value
-            const future = this.safeValue (client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve (message);
         } else {
             const exception = new AuthenticationError (this.id + ' ' + this.json (message));
@@ -791,7 +790,7 @@ export default class bit2me extends bit2meRest {
         }
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): Dict {
         //
         //     { "event": "subscribe", "symbol": "BTC/USDC", "subscription": { "name": "order-book" }, "result": "subscribed" }
         //     { "event": "unsubscribe" }
@@ -809,7 +808,7 @@ export default class bit2me extends bit2meRest {
         const code = this.safeString (error, 'code');
         const errorMessage = this.safeString (error, 'message');
         const feedback = this.id + ' ' + this.json (message);
-        let exception = undefined;
+        let exception: unknown = undefined;
         try {
             this.throwExactlyMatchedException (this.exceptions['exact'], code, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], errorMessage, feedback);
@@ -874,14 +873,13 @@ export default class bit2me extends bit2meRest {
         return false;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const event = this.safeString (message, 'event');
         if (event === 'authenticate') {
             this.handleAuthenticate (client, message);
             return;
         }
-        const error = this.safeValue (message, 'error');
-        if (error !== undefined) {
+        if ((this.safeDict (message, 'error') !== undefined) || (this.safeString (message, 'error') !== undefined)) {
             this.handleErrorMessage (client, message);
             return;
         }
@@ -898,8 +896,8 @@ export default class bit2me extends bit2meRest {
             'subscribe': this.handleSubscriptionStatus,
             'unsubscribe': this.handleSubscriptionStatus,
         };
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call (this, client, message);
         }
     }

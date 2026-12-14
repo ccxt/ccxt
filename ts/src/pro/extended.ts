@@ -2,8 +2,10 @@
 
 import extendedRest from '../extended.js';
 import { ExchangeError, InvalidNonce } from '../base/errors.js';
-import type { Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import type { BalanceAccount, Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 
 // ----------------------------------------------------------------------------
@@ -74,7 +76,7 @@ export default class extended extends extendedRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "ts": 1701563440000,
@@ -105,11 +107,11 @@ export default class extended extends extendedRest {
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
             this.orderbooks[symbol] = this.orderBook ({}, limit);
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: Dict = this.orderbooks[symbol];
         if (type === 'SNAPSHOT') {
             const snapshot = this.parseOrderBook (data, symbol, timestamp, 'b', 'a', 'p', 'q');
             snapshot['nonce'] = nonce;
-            orderbook.reset (snapshot);
+            (orderbook as WsOrderBook).reset (snapshot);
             client.resolve (orderbook, messageHash);
             return;
         }
@@ -129,19 +131,19 @@ export default class extended extends extendedRest {
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict): void {
         const price = this.safeFloat (delta, 'p');
         const amount = this.safeFloat2 (delta, 'c', 'q');
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: Dict[]): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    async watchPrivate (messageHash: string, subscription: NullableDict = undefined) {
+    async watchPrivate (messageHash: string, subscription: NullableDict = undefined): Promise<unknown> {
         this.checkRequiredCredentials ();
         const url = this.safeString (this.urls['api'], 'ws', '') + '/account';
         if ((this.clients === undefined) || !(url in this.clients)) {
@@ -194,10 +196,10 @@ export default class extended extends extendedRest {
             symbolResolved = this.safeString (market, 'symbol', '');
             messageHash = 'orders:' + this.safeString (market, 'symbol', '');
         }
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, {
+        const orders = await this.watchPrivate (messageHash, {
             'symbol': symbolResolved,
             'limit': limit,
-        });
+        }) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -217,10 +219,10 @@ export default class extended extends extendedRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        return await this.watchPrivate ('balance', params);
+        return await this.watchPrivate ('balance', params) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "BALANCE",
@@ -261,7 +263,7 @@ export default class extended extends extendedRest {
             const currencyId = this.safeString (balance, 'collateralName');
             const code = this.safeCurrencyCode (currencyId);
             if (code !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (balance, 'availableForWithdrawal');
                 account['total'] = this.safeString (balance, 'balance');
                 this.balance[code] = account;
@@ -273,7 +275,7 @@ export default class extended extends extendedRest {
             const currencyId = this.safeString (spotBalance, 'asset');
             const code = this.safeCurrencyCode (currencyId);
             if (code !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (spotBalance, 'availableToWithdraw');
                 account['total'] = this.safeString (spotBalance, 'balance');
                 this.balance[code] = account;
@@ -308,10 +310,10 @@ export default class extended extends extendedRest {
             symbolResolved = this.safeString (market, 'symbol', '');
             messageHash = 'myTrades:' + this.safeString (market, 'symbol', '');
         }
-        const trades: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, {
+        const trades = await this.watchPrivate (messageHash, {
             'symbol': symbolResolved,
             'limit': limit,
-        });
+        }) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -319,7 +321,7 @@ export default class extended extends extendedRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "TRADE",
@@ -404,14 +406,14 @@ export default class extended extends extendedRest {
         const positions = await this.watchPrivate (messageHash, {
             'symbols': symbolsNormalized,
             'limit': limit,
-        });
+        }) as Position[];
         if (this.newUpdates) {
             return positions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "POSITION",
@@ -469,7 +471,7 @@ export default class extended extends extendedRest {
         client.resolve (newPositions, 'positions');
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "ORDER",
@@ -562,7 +564,7 @@ export default class extended extends extendedRest {
         });
     }
 
-    handleFundingRate (client: Client, message: Dict) {
+    handleFundingRate (client: Client, message: Dict): void {
         //
         //     {
         //         "ts": 1701563440000,
@@ -637,7 +639,7 @@ export default class extended extends extendedRest {
         });
     }
 
-    handleMarkPrice (client: Client, message: Dict) {
+    handleMarkPrice (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "MP",
@@ -704,7 +706,7 @@ export default class extended extends extendedRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "ts": 1701563440000,
@@ -732,13 +734,12 @@ export default class extended extends extendedRest {
         const symbol = this.safeString (market, 'symbol', '');
         const messageHash = 'trades:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
-        let stored = this.safeValue (this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const defaultLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
-            stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache (limit);
         }
+        const stored = this.trades[symbol];
         const previousNonce = this.safeInteger (subscription, 'nonce');
         const nonce = this.safeInteger (message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
@@ -807,7 +808,7 @@ export default class extended extends extendedRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "ts": 1695738675123,
@@ -829,6 +830,9 @@ export default class extended extends extendedRest {
             return;
         }
         const symbol = this.safeString (subscription, 'symbol');
+        if (symbol === undefined) {
+            return;
+        }
         const timeframe: string = this.safeString (subscription, 'timeframe', '');
         const candleType: string = this.safeString (subscription, 'candleType', '');
         let cacheKey: string = timeframe;
@@ -836,14 +840,14 @@ export default class extended extends extendedRest {
             cacheKey = cacheKey + ':' + candleType;
         }
         const messageHash = this.safeString (subscription, 'messageHash');
-        this.ohlcvs[symbol as string] = this.safeDict (this.ohlcvs, symbol, {});
-        let stored = this.safeValue (this.ohlcvs[symbol as string], cacheKey);
-        if (stored === undefined) {
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(cacheKey in symbolOhlcvs)) {
             const defaultLimit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             const limit = this.safeInteger (subscription, 'limit', defaultLimit);
-            stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol as string][cacheKey as string] = stored;
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][cacheKey] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][cacheKey];
         const previousNonce = this.safeInteger (subscription, 'nonce');
         const nonce = this.safeInteger (message, 'seq');
         if ((previousNonce !== undefined) && (nonce !== undefined) && (nonce <= previousNonce)) {
@@ -892,7 +896,7 @@ export default class extended extends extendedRest {
         throw new ExchangeError (feedback);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }

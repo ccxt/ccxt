@@ -6,7 +6,7 @@ import Exchange from './abstract/woo.js';
 import { AccountSuspended, AuthenticationError, BadSymbol, DuplicateOrderId, InsufficientFunds, OrderNotFound, RateLimitExceeded, BadRequest, OperationFailed, ExchangeError, InvalidOrder, ArgumentsRequired, NotSupported, OnMaintenance, RequestTimeout } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { ADL, Account, Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, MarginModification, Market, MarketType, Num, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, Status, MarginLoan, Endpoint, List } from './base/types.js';
+import type { ADL, Account, BalanceAccount, Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, LedgerEntry, Leverage, MarginModification, Market, MarketType, Num, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, Status, MarginLoan, Endpoint, List } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1403,10 +1403,12 @@ export default class woo extends Exchange {
             request['marginMode'] = this.encodeMarginMode (marginMode);
         }
         const triggerPrice = this.safeString2 (paramsMarginMode, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue (paramsMarginMode, 'stopLoss');
-        const takeProfit = this.safeValue (paramsMarginMode, 'takeProfit');
-        const hasStopLoss = (stopLoss !== undefined);
-        const hasTakeProfit = (takeProfit !== undefined);
+        const stopLoss = this.safeDict (paramsMarginMode, 'stopLoss');
+        const takeProfit = this.safeDict (paramsMarginMode, 'takeProfit');
+        const stopLossValue = this.safeString (paramsMarginMode, 'stopLoss');
+        const takeProfitValue = this.safeString (paramsMarginMode, 'takeProfit');
+        const hasStopLoss = (stopLoss !== undefined) || (stopLossValue !== undefined);
+        const hasTakeProfit = (takeProfit !== undefined) || (takeProfitValue !== undefined);
         const algoType = this.safeString (paramsMarginMode, 'algoType');
         const trailingTriggerPrice = this.safeString2 (paramsMarginMode, 'trailingTriggerPrice', 'activatedPrice', this.numberToString (price));
         const trailingAmount = this.safeString2 (paramsMarginMode, 'trailingAmount', 'callbackValue');
@@ -1493,7 +1495,7 @@ export default class woo extends Exchange {
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeString (stopLoss, 'triggerPrice', stopLoss);
+                const stopLossPrice = this.safeString (stopLoss, 'triggerPrice', stopLossValue);
                 const stopLossOrder: Dict = {
                     'side': closeSide,
                     'algoType': 'STOP_LOSS',
@@ -1504,7 +1506,7 @@ export default class woo extends Exchange {
                 childOrders.push (stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeString (takeProfit, 'triggerPrice', takeProfit);
+                const takeProfitPrice = this.safeString (takeProfit, 'triggerPrice', takeProfitValue);
                 const takeProfitOrder: Dict = {
                     'side': closeSide,
                     'algoType': 'TAKE_PROFIT',
@@ -1781,7 +1783,7 @@ export default class woo extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}) {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2560,7 +2562,7 @@ export default class woo extends Exchange {
         return this.parseOHLCVs (rows, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 'startTimestamp'),
             this.safeNumber (ohlcv, 'open'),
@@ -2754,7 +2756,7 @@ export default class woo extends Exchange {
         return this.parseAccounts (rows, params);
     }
 
-    override parseAccount (account: Dict) {
+    override parseAccount (account: Dict): Account {
         //
         //     {
         //         "applicationId": "251bf5c4-f3c8-4544-bb8b-80001007c3c0",
@@ -2843,7 +2845,7 @@ export default class woo extends Exchange {
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'token'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'holding');
             account['free'] = this.safeString (balance, 'availableBalance');
             if (code !== undefined) {
@@ -3571,7 +3573,7 @@ export default class woo extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -4101,7 +4103,7 @@ export default class woo extends Exchange {
      * @param {string} [params.positionMode] *for swap markets only* 'ONE_WAY' or 'HEDGE_MODE'
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -4359,7 +4361,7 @@ export default class woo extends Exchange {
         const notional = Precise.stringMul (size, markPrice);
         const positionSide = this.safeString (position, 'positionSide'); // 'SHORT' or 'LONG' for hedged, 'BOTH' for non-hedged
         const marginMode = this.safeStringLower2 (position, 'marginMode', 'margin_mode');
-        let positionMargin = undefined;
+        let positionMargin: Num = undefined;
         if (marginMode === 'isolated') {
             positionMargin = this.safeNumber2 (position, 'isolatedMarginAmount', 'isolated_margin_amount');
         }
@@ -4803,7 +4805,7 @@ export default class woo extends Exchange {
         return this.safeString (networkKeys, 0);
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
     }

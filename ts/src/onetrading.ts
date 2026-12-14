@@ -5,7 +5,7 @@ import Exchange from './abstract/onetrading.js';
 import { AuthenticationError, ExchangeError, PermissionDenied, BadRequest, ArgumentsRequired, OrderNotFound, InsufficientFunds, ExchangeNotAvailable, DDoSProtection, InvalidAddress, InvalidOrder, NotSupported } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currencies, CurrencyInterface, Dict, NullableDict, FeeString, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, int, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, CurrencyInterface, Dict, NullableDict, FeeString, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, int, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1062,7 +1062,7 @@ export default class onetrading extends Exchange {
         return this.parseOrderBook (response, market['symbol'], timestamp, 'bids', 'asks', 'price', 'amount');
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "instrument_code":"BTC_EUR",
@@ -1255,7 +1255,7 @@ export default class onetrading extends Exchange {
             const balance = this.safeDict (balances, i);
             const currencyId = this.safeString (balance, 'currency_code');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'available');
             account['used'] = this.safeString (balance, 'locked');
             if (code !== undefined) {
@@ -1527,24 +1527,14 @@ export default class onetrading extends Exchange {
         }
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_id');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_id' ]);
-        let method = 'privateDeleteAccountOrdersOrderId';
         const request: Dict = {};
-        if (clientOrderId !== undefined) {
-            method = 'privateDeleteAccountOrdersClientClientId';
-            request['client_id'] = clientOrderId;
-        } else {
-            request['order_id'] = id;
-        }
-        let response: NullableDict = undefined;
-        if (method === 'privateDeleteAccountOrdersOrderId') {
-            response = await this.privateDeleteAccountOrdersOrderId (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateDeleteAccountOrdersClientClientId (this.extend (request, paramsOmitted));
-        }
-        //
         // responds with an empty body
-        //
-        return this.parseOrder (this.extend ({}, response));
+        if (clientOrderId !== undefined) {
+            request['client_id'] = clientOrderId;
+            return this.parseOrder (this.extend ({}, await this.privateDeleteAccountOrdersClientClientId (this.extend (request, paramsOmitted))));
+        }
+        request['order_id'] = id;
+        return this.parseOrder (this.extend ({}, await this.privateDeleteAccountOrdersOrderId (this.extend (request, paramsOmitted))));
     }
 
     /**
@@ -1976,7 +1966,7 @@ export default class onetrading extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

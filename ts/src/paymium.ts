@@ -6,7 +6,7 @@ import Exchange from './abstract/paymium.js';
 import { ExchangeError } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order, NullableDict, Bool } from './base/types.js';
+import type { TransferEntry, BalanceAccount, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order, NullableDict, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -168,7 +168,7 @@ export default class paymium extends Exchange {
             const currencyId = currency['id'];
             const freeAmount = this.safeString (response, 'balance_' + currencyId);
             if (freeAmount !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = freeAmount;
                 account['used'] = this.safeString (response, 'locked_' + currencyId);
                 result[code] = account;
@@ -680,12 +680,11 @@ export default class paymium extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
-        const errors = this.safeValue (response, 'errors');
-        if (errors !== undefined) {
+        if ((this.safeList (response, 'errors') !== undefined) || (this.safeDict (response, 'errors') !== undefined) || (this.safeString (response, 'errors') !== undefined)) {
             throw new ExchangeError (this.id + ' ' + this.json (response));
         }
         return undefined;

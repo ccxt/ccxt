@@ -21,7 +21,7 @@ import Exchange from '../abstract/prediction/limitless.js';
 import type { OrderSide, OrderType, int,
     Int, Str, Num, Dict, List,
     Strings,
-    Market, PredictionOrderBook, OHLCV,
+    Market, PredictionOutcome, PredictionOutcomeHandle, PredictionOrderBook, OHLCV,
     Bool,
     Account, fetchEventsParams,
     PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, Fee, NullableDict, Endpoint } from '../base/types.js';
@@ -221,7 +221,7 @@ export default class limitless extends Exchange {
         // scope the listing: without a search query loadMarkets would otherwise page through
         // every active limitless market. Cap the total number of markets collected.
         const maxMarkets = this.safeInteger (params, 'limit', this.safeInteger (this.options, 'fetchMarketsLimit', 1000));
-        let allRaw: any[] = [];
+        let allRaw: List = [];
         const queriesLength = queries.length;
         if (queriesLength > 0) {
             const requestedLimit = this.safeInteger (params, 'limit', 50);
@@ -440,7 +440,7 @@ export default class limitless extends Exchange {
             'amount': this.parseNumber (this.parsePrecision (this.numberToString (collateralDecimals))),
             'price': 0.001,
         };
-        const outcomes: any[] = [];
+        const outcomes: PredictionOutcome[] = [];
         const tokenEntries = Object.keys (tokens);
         for (let i = 0; i < tokenEntries.length; i++) {
             const outcomeLabel = tokenEntries[i];
@@ -578,7 +578,7 @@ export default class limitless extends Exchange {
      * @param {object[]} rawRows raw listing rows, single-market and group rows mixed
      * @returns {object[]} raw single-market rows only
      */
-    expandGroupRows (rawRows: any[]): Dict[] {
+    expandGroupRows (rawRows: List): Dict[] {
         const result: Dict[] = [];
         for (let i = 0; i < rawRows.length; i++) {
             const raw = rawRows[i];
@@ -877,7 +877,7 @@ export default class limitless extends Exchange {
             'lastUpdatedAt': this.parse8601 (this.safeString (event, 'updatedAt')),
             'resolutionSource': this.safeString (event, 'resolutionSource'),
             'info': event,
-        }) as any;
+        });
     }
 
     /**
@@ -901,7 +901,7 @@ export default class limitless extends Exchange {
             this.limitlessPublicGetMarketsAddressOrSlug (this.extend (request, params)),
             this.limitlessPublicGetMarketsSlugOrderbook ({ 'slug': slug }),
         ];
-        const responses = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         const response = responses[0];
         //
         //     {
@@ -1182,7 +1182,7 @@ export default class limitless extends Exchange {
                 outcomesBySlug[slug] = grouped;
             }
         }
-        const promises: any[] = [];
+        const promises: Promise<Dict>[] = [];
         for (let i = 0; i < slugs.length; i++) {
             const slug = slugs[i];
             promises.push (this.limitlessPublicGetMarketsAddressOrSlug (this.extend ({ 'addressOrSlug': slug }, params)));
@@ -1253,7 +1253,7 @@ export default class limitless extends Exchange {
         //     }
         //
         const rows: Dict[] = this.safeList (response, 'events', []);
-        const filtered: any[] = [];
+        const filtered: Dict[] = [];
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
             const rowTokenId = this.safeString (row, 'tokenId');
@@ -1311,8 +1311,8 @@ export default class limitless extends Exchange {
         const rawBids = this.safeList (response, 'bids', []);
         const rawAsks = this.safeList (response, 'asks', []);
         // the book endpoint is quoted in the yes token, the no side mirrors at 1 - price with bids and asks swapped
-        const bids: any[] = [];
-        const asks: any[] = [];
+        const bids: Num[][] = [];
+        const asks: Num[][] = [];
         for (let bi = 0; bi < rawBids.length; bi++) {
             let priceStr = this.safeString (this.safeDict (rawBids, bi), 'price');
             if (!isYes && (priceStr !== undefined)) {
@@ -1410,7 +1410,7 @@ export default class limitless extends Exchange {
         //
         const responseRows: Dict[] = this.parseListResponse (response);
         const rawHistory = this.safeList (response, 'data', this.safeList (response, 'prices', responseRows));
-        let history: any[] = rawHistory;
+        let history: Dict[] = rawHistory;
         const rawHistoryLength = rawHistory.length;
         if (rawHistoryLength > 0) {
             const first = this.safeDict (rawHistory, 0, {});
@@ -1492,7 +1492,10 @@ export default class limitless extends Exchange {
         }
         const result: OHLCV[] = [];
         for (let i = 0; i < bucketOrder.length; i++) {
-            result.push (this.safeValue (candles, bucketOrder[i]));
+            const candle = this.safeList (candles, bucketOrder[i]);
+            if (candle !== undefined) {
+                result.push ([ candle[0], candle[1], candle[2], candle[3], candle[4], candle[5] ]);
+            }
         }
         return this.filterBySinceLimit (result, since, limit, 0) as OHLCV[];
     }
@@ -2240,12 +2243,12 @@ export default class limitless extends Exchange {
         return this.signMessage (msg, this.privateKey);
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         return '0x' + this.hash (message, keccak, 'hex');
     }
 
     signHash (hash: string, privateKey: string): string {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         const r = this.safeString (signature, 'r', '');
         const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
@@ -2255,7 +2258,7 @@ export default class limitless extends Exchange {
         return result.toLowerCase ();
     }
 
-    signMessage (message: any, privateKey: string): string {
+    signMessage (message: string | Uint8Array, privateKey: string): string {
         return this.signHash (this.hashMessage (message), privateKey.slice (-64));
     }
 
@@ -2302,7 +2305,7 @@ export default class limitless extends Exchange {
      * @param {string} [params.gasLimit] gas limit hex for the approve tx (default '0x186a0')
      * @returns {object} the transaction receipt
      */
-    async approve (params: Dict = {}): Promise<any> {
+    async approve (params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         if (this.privateKey === undefined) {
             throw new ArgumentsRequired (this.id + ' approve() requires a privateKey to sign the on-chain transaction');
@@ -2374,7 +2377,7 @@ export default class limitless extends Exchange {
      * @param {string} [params.conditionId] the CTF condition id (bytes32 hex) to redeem directly, instead of resolving it from an outcome
      * @returns {object} the raw redemption response
      */
-    async redeem (outcome: Str = undefined, params: Dict = {}): Promise<any> {
+    async redeem (outcome: Str = undefined, params: Dict = {}): Promise<unknown> {
         let conditionId = this.safeString2 (params, 'conditionId', 'condition_id');
         if (conditionId === undefined) {
             if (outcome === undefined) {
@@ -2450,7 +2453,7 @@ export default class limitless extends Exchange {
         const request: Dict = {};
         const slug = this.safeString (paramsValue, 'slug');
         if (outcome !== undefined) {
-            const outcomeObj = await this.loadOutcome (outcome);
+            const outcomeObj: PredictionOutcomeHandle = await this.loadOutcome (outcome);
             request['slug'] = this.safeString (outcomeObj['info'], 'slug');
         } else if (slug === undefined) {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders requires either an outcome argument or a slug parameter');
@@ -2558,7 +2561,7 @@ export default class limitless extends Exchange {
         const data = this.safeList (response, 'data', []);
         // response contains both trade, settlement, split and merge history
         // we filter out the settlements here and only return the trades
-        const trades: any[] = [];
+        const trades: List = [];
         for (let i = 0; i < data.length; i++) {
             const item = this.safeDict (data, i);
             const strategy = this.safeStringLower (item, 'strategy');
@@ -2710,7 +2713,7 @@ export default class limitless extends Exchange {
         });
     }
 
-    getOutcomeBySlugAndLabel (slug: Str, label: Str, market: Market = undefined): any {
+    getOutcomeBySlugAndLabel (slug: Str, label: Str, market: Market = undefined): NullableDict {
         const mkt = this.safeMarket (slug, market);
         const outcomes = this.safeList (mkt, 'outcomes', []);
         for (let i = 0; i < outcomes.length; i++) {
@@ -2838,7 +2841,7 @@ export default class limitless extends Exchange {
         return result;
     }
 
-    getPositionFromClobEntry (label: Str, entry: Dict) {
+    getPositionFromClobEntry (label: Str, entry: Dict): PredictionPosition | undefined {
         const tokensBalance = this.safeDict (entry, 'tokensBalance');
         const contracts = this.omitZero (this.safeString (tokensBalance, label));
         if (contracts === undefined) {
@@ -2870,7 +2873,7 @@ export default class limitless extends Exchange {
      * @param {object} [market] the outcome object the position belongs to
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    override parsePredictionPosition (position: Dict, market: Market = undefined): PredictionPosition {
+    override parsePredictionPosition (position: Dict, market: Market | Dict = undefined): PredictionPosition {
         //
         //     {
         //         "cost": "995720",
@@ -2942,7 +2945,7 @@ export default class limitless extends Exchange {
         const eventId = this.safeString2 (params, 'eventId', 'slug');
         // always fetch fresh from the API (never serve the possibly-cold cache): a query searches, an
         // eventId/slug does a direct lookup, and any other scope (tags) pages the active-markets listing
-        const rawMarkets: any[] = [];
+        const rawMarkets: Dict[] = [];
         if (queriesLength > 0) {
             const requestedLimit = this.safeInteger (params, 'limit', 50);
             // the search endpoint rejects limit > 50 - cap the per-query request
@@ -2998,11 +3001,11 @@ export default class limitless extends Exchange {
             const raw = expandedMarkets[i];
             const groupId = this.safeStringN (raw, [ 'groupSlug', 'groupId' ], this.safeString (raw, 'slug'));
             const eventKey = this.shortenSlug (groupId);
-            const m = this.parseMarket (raw);
+            const m: NullableDict = this.parseMarket (raw);
             if (m === undefined) {
                 throw new ExchangeError (this.id + ' fetchEvents() missing m');
             }
-            this.markets[(m as Dict)['market']] = m;
+            this.markets[m['market']] = m;
             if (eventKey !== '') {
                 const eventGroup: Dict = this.safeDict (eventGroups, eventKey, { 'groupId': groupId, 'title': this.safeString2 (raw, 'groupTitle', 'title', groupId), 'raw': raw, 'markets': [] });
                 const groupMarkets = eventGroup['markets'];
@@ -3011,7 +3014,7 @@ export default class limitless extends Exchange {
                 eventGroups[eventKey] = eventGroup;
             }
         }
-        const result: any[] = [];
+        const result: PredictionEvent[] = [];
         const eventKeys = Object.keys (eventGroups);
         const eventKeysLength = eventKeys.length;
         for (let i = 0; i < eventKeysLength; i++) {
@@ -3164,7 +3167,7 @@ export default class limitless extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    override sign (path: string, api: string[] = [ 'limitless' ], method: string = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'limitless' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiGroup: string = api[0];
         const baseUrl = this.safeString (this.urls['api'], apiGroup, this.safeString (this.urls['api'], 'limitless', ''));
         let url = '/' + this.implodeParams (path, params);
@@ -3173,8 +3176,8 @@ export default class limitless extends Exchange {
         if (method === 'GET' && (querystring !== '')) {
             url += '?' + querystring;
         }
-        let headersValue: any = undefined;
-        let bodyValue: any = undefined;
+        let headersValue: NullableDict = undefined;
+        let bodyValue: Str = undefined;
         if (api[1] === 'private') {
             let bodyString = '';
             headersValue = {};
@@ -3211,7 +3214,7 @@ export default class limitless extends Exchange {
      * @name limitless#handleErrors
      * @description maps limitless error responses to ccxt exceptions
      */
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

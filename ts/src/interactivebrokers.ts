@@ -4,7 +4,7 @@ import Exchange from './abstract/interactivebrokers.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, ExchangeClosedByUser, ExchangeError, InsufficientFunds, InvalidOrder, InvalidProxySettings, OperationFailed, OrderNotFound, NullResponse } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Account, Balances, Dict, Endpoint, Int, LastPrice, LastPrices, List, Market, Num, NullableDict, OHLCV, OpenInterest, OpenInterests, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, int, Bool } from './base/types.js';
+import type { Account, BalanceAccount, Balances, Dict, Dictionary, Endpoint, FeeString, Int, LastPrice, LastPrices, List, Market, Num, NullableDict, OHLCV, OpenInterest, OpenInterests, Order, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, int, Bool } from './base/types.js';
 import { rsa } from './base/functions/rsa.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { sha1 } from '@noble/hashes/legacy.js';
@@ -910,7 +910,7 @@ export default class interactivebrokers extends Exchange {
      * @ignore
      * @returns {undefined}
      */
-    async ibkrGatewayRegainLoop (): Promise<any> {
+    async ibkrGatewayRegainLoop (): Promise<undefined> {
         this.options['gatewayRegainScheduled'] = false;
         const useGateway = this.safeBool (this.options, 'useGateway', false);
         const lostTimestamp = this.safeInteger (this.options, 'gatewaySessionLostTimestamp');
@@ -968,7 +968,7 @@ export default class interactivebrokers extends Exchange {
      * @see https://www.interactivebrokers.com/docs/web-api/api-reference/trading/trading-session/get-session-token
      * @returns {undefined}
      */
-    async ibkrGatewayKeepAlive (): Promise<any> {
+    async ibkrGatewayKeepAlive (): Promise<undefined> {
         const useGateway = this.safeBool (this.options, 'useGateway', false);
         const keepAlive = this.safeBool (this.options, 'gatewayKeepAlive', true);
         if (!useGateway || !keepAlive) {
@@ -1173,7 +1173,7 @@ export default class interactivebrokers extends Exchange {
                 continue;
             }
             const code = this.safeCurrencyCode (currencyId) as string;
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'cashbalance');
             result[code] = account;
         }
@@ -1191,7 +1191,7 @@ export default class interactivebrokers extends Exchange {
             if ((code === undefined) || (code in result)) {
                 continue; // the ledger takes precedence
             }
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (position, 'position');
             result[code] = account;
         }
@@ -1297,15 +1297,15 @@ export default class interactivebrokers extends Exchange {
      * @ignore
      * @returns {undefined}
      */
-    override beforeClose (): any {
+    override beforeClose (): unknown {
         this.options['gatewayKeepAlive'] = false;
         this.options['autoRegainSession'] = 0;
         return undefined;
     }
 
-    override async loadMarkets (reload = false, params: Dict = {}) {
+    override async loadMarkets (reload: unknown = false, params: Dict = {}): Promise<Dictionary<Market>> {
         await this.authenticate ();
-        return await super.loadMarkets (reload, params);
+        return await super.loadMarkets (reload as boolean, params);
     }
 
     /**
@@ -1467,7 +1467,7 @@ export default class interactivebrokers extends Exchange {
         const fxResults: List = await Promise.all (promises);
         for (let i = 0; i < fxResults.length; i++) {
             const pairsResponse = fxResults[i];
-            const fxCurrency = forexCurrencies[i];
+            const fxCurrency = this.safeString (forexCurrencies, i);
             const pairs = this.safeList (pairsResponse, fxCurrency, []);
             for (let j = 0; j < pairs.length; j++) {
                 const pair = this.safeDict (pairs, j, {});
@@ -2083,7 +2083,7 @@ export default class interactivebrokers extends Exchange {
                 'exchange': exchange,
                 'assetClass': 'STK',
             };
-            const stocks: List = await this.marketsEndpointCall (this.extend (stockRequest, params), 'webapiGetV1ApiTrsrvAllConids', []);
+            const stocks: Dict[] = await this.marketsEndpointCall (this.extend (stockRequest, params), 'webapiGetV1ApiTrsrvAllConids', []) as Dict[];
             //
             //     [ { "ticker": "AAPL", "conid": 265598, "exchange": "NMS" } ]
             //
@@ -2099,7 +2099,7 @@ export default class interactivebrokers extends Exchange {
         return this.parseMarkets (markets);
     }
 
-    async marketsEndpointCall (request: Dict, ep: string, defaultValue: any = undefined) {
+    async marketsEndpointCall (request: Dict, ep: string, defaultValue: Dict | List | undefined = undefined): Promise<Dict | List | undefined> {
         const opts = this.safeDict (this.options, 'fetchMarkets', {});
         const retries = this.safeInteger (opts, 'endpointRetries', 3);
         let retryDelay = this.safeInteger (opts, 'retryDelay', 1000);
@@ -3075,7 +3075,7 @@ export default class interactivebrokers extends Exchange {
         return this.yyyymmdd (timestamp, '') + '-' + iso.slice (11, 19);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 't'),
             this.safeNumber (ohlcv, 'o'),
@@ -3485,7 +3485,7 @@ export default class interactivebrokers extends Exchange {
      * @param {string} methodName the calling method name
      * @returns {object} the accepted order entry
      */
-    async ibkrHandleOrderReplies (response: any, methodName: string): Promise<Dict> {
+    async ibkrHandleOrderReplies (response: Dict | List, methodName: string): Promise<Dict> {
         const options = this.safeDict (this.options, 'createOrder', {});
         const autoConfirm = this.safeBool (options, 'autoConfirmOrderReplies', true);
         const maxReplies = this.safeInteger (options, 'maxReplies', 10);
@@ -4246,7 +4246,7 @@ export default class interactivebrokers extends Exchange {
             side = 'sell';
         }
         const commission = this.safeString (trade, 'commission');
-        let fee = undefined;
+        let fee: FeeString = undefined;
         if (commission !== undefined) {
             fee = {
                 'cost': commission,
@@ -4654,7 +4654,7 @@ export default class interactivebrokers extends Exchange {
         return this.inArray (path, authPaths);
     }
 
-    override async request (path: string, api: string[] = [ 'public' ], method: any = 'GET', params: Dict = {}, config: Dict = {}) {
+    override async request (path: string, api: string[] = [ 'public' ], method: unknown = 'GET', params: Dict = {}, config: Dict = {}): Promise<unknown> {
         // every non-auth call renews an expired live session token (or re-checks the gateway session) first,
         // so methods that do not call authenticate () themselves never send a stale token
         if (!this.ibkrIsAuthRequest (path) && !this.safeBool (this.options, 'signInInProgress', false)) {
@@ -4674,7 +4674,7 @@ export default class interactivebrokers extends Exchange {
         const retryDelay = this.safeInteger (options, 'retryDelay', 1000);
         for (let i = 0; i <= retries; i++) {
             try {
-                return await this.fetch2 (path, api, method, params, config);
+                return await this.fetch2 (path, api, method as string, params, config);
             } catch (e) {
                 const message = this.exceptionMessage (e, false);
                 const mustQueryAccounts = message.indexOf ('query /accounts first') >= 0;
@@ -4690,7 +4690,7 @@ export default class interactivebrokers extends Exchange {
         return undefined;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 401) && this.safeBool (this.options, 'useGateway', false)) {
             // the gateway answers every request with 401 once its sso login is lost (daily reset, container restart, competing login)
             this.options['gatewayAuthenticatedTimestamp'] = undefined;

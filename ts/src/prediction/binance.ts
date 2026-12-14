@@ -3,7 +3,7 @@ import { Precise } from '../base/Precise.js';
 import { TRUNCATE, ROUND, DECIMAL_PLACES } from '../base/functions/number.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InvalidNonce, PermissionDenied, RateLimitExceeded, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound } from '../base/errors.js';
-import type { OrderSide, OrderType, Int, int, Str, Dict, Bool, List, Strings, Num, Market, PredictionOrderBook, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, fetchEventsParams, Balances, PredictionPosition, PredictionTrade, Endpoint, NullableDict } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Dict, Bool, List, Strings, Num, Market, PredictionOutcome, PredictionOrderBook, PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, fetchEventsParams, BalanceAccount, Balances, PredictionPosition, PredictionTrade, Endpoint, NullableDict } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -173,7 +173,7 @@ export default class binance extends Exchange {
         const maxMarkets = this.safeInteger (params, 'limit', this.safeInteger (this.options, 'maxFetchMarketsLimit', 200));
         const rest = this.omit (params, [ 'query', 'queries', 'limit' ]);
         const rawTopics: Dict[] = await this.fetchRawTopics (maxMarkets, rest);
-        const parsedEvents: any[] = [];
+        const parsedEvents: Dict[] = [];
         const flatMarkets: Market[] = [];
         const rawTopicsLength = rawTopics.length;
         for (let i = 0; i < rawTopicsLength; i++) {
@@ -550,7 +550,7 @@ export default class binance extends Exchange {
         //     }
         //
         const rawMarkets: Dict[] = this.safeList (rawTopic, 'markets', []);
-        const marketsList: any[] = [];
+        const marketsList: Market[] = [];
         let anyActive = false;
         const rawMarketsLength = rawMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
@@ -651,8 +651,8 @@ export default class binance extends Exchange {
         const volume = this.safeNumber (rawMarket, 'tradeVolume');
         const liquidity = this.safeNumber (rawMarket, 'liquidity');
         const rawOutcomes: Dict[] = this.safeList (rawMarket, 'outcomes', []);
-        const outcomes: any[] = [];
-        let resolvedOutcomeRaw = undefined;
+        const outcomes: PredictionOutcome[] = [];
+        let resolvedOutcomeRaw: Str = undefined;
         const rawOutcomesLength = rawOutcomes.length;
         for (let oi = 0; oi < rawOutcomesLength; oi++) {
             const rawOutcome = this.safeDict (rawOutcomes, oi);
@@ -778,7 +778,7 @@ export default class binance extends Exchange {
         //
         //     { "marketId": 5567895, "lastTradePrice": "0.52" }
         //
-        return this.parsePredictionTicker (response, outcomeObj as any);
+        return this.parsePredictionTicker (response, outcomeObj);
     }
 
     /**
@@ -874,7 +874,7 @@ export default class binance extends Exchange {
                 response = await this.sapiPrivateGetOrderBookLastTradePrice (this.extend (request, params));
                 responsesByMarketId[marketId] = response;
             }
-            const ticker = this.parsePredictionTicker (this.extend ({}, response), outcomeObj as any);
+            const ticker = this.parsePredictionTicker (this.extend ({}, response), outcomeObj);
             const symbolKey = this.safeString (ticker, 'outcome', outcomes[i]);
             result[symbolKey] = ticker;
         }
@@ -947,7 +947,7 @@ export default class binance extends Exchange {
             const accountType = this.safeString (balance, 'accountType');
             if (accountType === type) {
                 const free = this.safeString (balance, 'availableBalanceDisplay');
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = free;
                 result['USDT'] = account;
             }
@@ -1084,7 +1084,7 @@ export default class binance extends Exchange {
         if (offSet > 0) {
             request['offset'] = offSet;
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1167,7 +1167,7 @@ export default class binance extends Exchange {
         if (offSet > 0) {
             request['offset'] = offSet;
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1329,7 +1329,7 @@ export default class binance extends Exchange {
      */
     override async fetchPosition (outcome: string, params: Dict = {}): Promise<PredictionPosition> {
         const request: Dict = {};
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1434,7 +1434,7 @@ export default class binance extends Exchange {
         if (offSet > 0) {
             request['offset'] = offSet;
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1546,7 +1546,7 @@ export default class binance extends Exchange {
         const cost = this.safeString (trade, 'filledUsdtAmount');
         const price = this.safeString (trade, 'price');
         const orderType = this.safeStringLower (trade, 'orderType');
-        let fee = undefined;
+        let fee: NullableDict = undefined;
         if ((orderType === 'market') && (cost !== undefined) && (price !== undefined) && (filled !== undefined)) {
             // buys pay cost above price*filled, sells receive proceeds net of the fee —
             // either way the fee is the absolute difference
@@ -1666,7 +1666,7 @@ export default class binance extends Exchange {
         return response;
     }
 
-    override priceToPrecision (outcome: Str, price: any): string {
+    override priceToPrecision (outcome: Str, price: Num | Str): string {
         const market = this.market (outcome);
         const prec = this.safeNumber (this.safeDict (market, 'precision', {}), 'price', 0.0001);
         let decimals = 4;
@@ -1676,7 +1676,7 @@ export default class binance extends Exchange {
         return this.decimalToPrecision (price, ROUND, decimals, DECIMAL_PLACES, this.paddingMode);
     }
 
-    override amountToPrecision (outcome: Str, amount: any): string {
+    override amountToPrecision (outcome: Str, amount: Num | Str): string {
         const market = this.market (outcome);
         const prec = this.safeNumber (this.safeDict (market, 'precision', {}), 'amount', 0.01);
         let decimals = 2;
@@ -1709,7 +1709,7 @@ export default class binance extends Exchange {
      */
     override async createOrder (outcome: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.loadOutcome (outcome);
-        const outcomeObj = this.outcome (outcome);
+        const outcomeObj: Market = this.outcome (outcome);
         // markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
         // is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
         const marketSymbol = this.safeString (outcomeObj, 'market') as string;
@@ -1809,7 +1809,7 @@ export default class binance extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    async createMarketOrderWithCost (symbol: string, side: OrderSide, cost: number, params: Dict = {}) {
+    async createMarketOrderWithCost (symbol: string, side: OrderSide, cost: number, params: Dict = {}): Promise<PredictionOrder> {
         const req = {
             'cost': cost,
         };
@@ -1843,7 +1843,7 @@ export default class binance extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     override async cancelOrders (ids: string[], outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1907,7 +1907,7 @@ export default class binance extends Exchange {
         return orders;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -1933,7 +1933,7 @@ export default class binance extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    override sign (path: string, api: string[] = [ 'sapi' ], method: string = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'sapi' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiGroup: string = api[0];
         const baseUrls: Dict = this.safeDict (this.urls, 'api', {});
         let baseUrl: string = this.safeString (baseUrls, apiGroup, '');
@@ -1955,10 +1955,10 @@ export default class binance extends Exchange {
         const cleanQuery = bracketedQuery.replaceAll ('%5D', ']');
         const signature = this.hmac (this.encode (cleanQuery), this.encode (this.secret), sha256);
         const querystring = cleanQuery + '&signature=' + signature;
-        const headersValue: any = {
+        const headersValue: Dict = {
             'X-MBX-APIKEY': this.apiKey,
         };
-        let bodyValue: any = undefined;
+        let bodyValue: Str = undefined;
         if ((method === 'GET') || (method === 'DELETE')) {
             url = url + '?' + querystring;
         } else {

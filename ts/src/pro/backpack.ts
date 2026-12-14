@@ -3,7 +3,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import backpackRest from '../backpack.js';
 import { ArgumentsRequired, BadRequest, BadSymbol, ExchangeError, NotSupported } from '../base/errors.js';
-import type { Balances, Bool, Dict, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
+import type { Balances, Bool, Dict, Dictionary, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import { eddsa } from '../base/functions/crypto.js';
@@ -231,7 +231,7 @@ export default class backpack extends backpackRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsResolved);
     }
 
-    async watchPublic (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false) {
+    async watchPublic (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -254,7 +254,7 @@ export default class backpack extends backpackRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes);
     }
 
-    async watchPrivate (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false) {
+    async watchPrivate (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false): Promise<unknown> {
         this.checkRequiredCredentials ();
         const apiUrls = this.safeDict (this.urls, 'api', {});
         const wsUrls = this.safeDict (apiUrls, 'ws', {});
@@ -283,7 +283,7 @@ export default class backpack extends backpackRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes);
     }
 
-    handleUnsubscriptions (url: string, messageHashes: string[], message: Dict) {
+    handleUnsubscriptions (url: string, messageHashes: string[], message: Dict): void {
         const client = this.client (url);
         this.watchMultiple (url, messageHashes, message, messageHashes);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -347,7 +347,7 @@ export default class backpack extends backpackRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
-        const tickers = await this.subscribeWsTickers ('watchTicker', [ symbol ], params);
+        const tickers: Dictionary<Ticker> = await this.subscribeWsTickers ('watchTicker', [ symbol ], params);
         return tickers[this.symbol (symbol)];
     }
 
@@ -364,7 +364,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.subscribeWsTickers ('watchTicker', [ symbol ], params, false, true);
         return undefined;
     }
@@ -399,12 +399,12 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         await this.subscribeWsTickers ('watchTickers', symbols, params, false, true);
         return undefined;
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         data: {
@@ -570,12 +570,12 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         await this.subscribeWsTickers ('watchBidsAsks', symbols, params, true, true);
         return undefined;
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //         data: {
@@ -671,7 +671,7 @@ export default class backpack extends backpackRest {
      */
     override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         const query = await this.prepareWsStockParams ('watchOHLCV', params);
-        const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, query);
+        const result: Dict = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, query);
         const bySymbol: Dict = result[symbol];
         return bySymbol[timeframe];
     }
@@ -688,7 +688,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchOHLCV', params);
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], query);
     }
@@ -706,7 +706,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         const query = await this.prepareWsStockParams ('watchOHLCVForSymbols', params);
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
@@ -726,7 +726,7 @@ export default class backpack extends backpackRest {
             topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
             messageHashes.push ('candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
         }
-        const [ symbol, timeframe, candles ] = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
+        const [ symbol, timeframe, candles ] = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ])) as [string, string, ArrayCacheByTimestamp];
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = candles.getLimit (symbol, limit);
@@ -746,7 +746,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchOHLCVForSymbols', params);
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
@@ -769,7 +769,7 @@ export default class backpack extends backpackRest {
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         data: {
@@ -796,22 +796,22 @@ export default class backpack extends backpackRest {
         const stream = this.safeString (message, 'stream', '');
         const parts = stream.split ('.');
         const timeframe = this.safeString (parts, 1, '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (!(timeframe in this.ohlcvs[symbol])) {
+        const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            const stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            symbolOhlcvs[timeframe] = new ArrayCacheByTimestamp (limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
-        const ohlcv = this.ohlcvs[symbol][timeframe];
+        const ohlcv: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
         const parsed = this.parseWsOHLCV (data);
         ohlcv.append (parsed);
         const messageHash = 'candles:' + symbol + ':' + timeframe;
         client.resolve ([ symbol, timeframe, ohlcv ], messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         E: '1754519557526056',
@@ -867,7 +867,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchTrades', params);
         return await this.unWatchTradesForSymbols ([ symbol ], query);
     }
@@ -904,7 +904,7 @@ export default class backpack extends backpackRest {
             topics.push ('trade.' + this.safeString (market, 'id', ''));
             messageHashes.push ('trades:' + symbol);
         }
-        const trades: ArrayCache = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
+        const trades = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ])) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -926,7 +926,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchTradesForSymbols', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -948,7 +948,7 @@ export default class backpack extends backpackRest {
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         data: {
@@ -970,12 +970,13 @@ export default class backpack extends backpackRest {
         const marketId = this.safeString (data, 's');
         const market = this.market (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            const stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            tradesBySymbol[symbol] = new ArrayCache (limit);
+            this.trades = tradesBySymbol;
         }
-        const cache = this.trades[symbol];
+        const cache: ArrayCache = tradesBySymbol[symbol];
         const trade = this.parseWsTrade (data, market);
         cache.append (trade);
         const messageHash = 'trades:' + symbol;
@@ -1090,7 +1091,7 @@ export default class backpack extends backpackRest {
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
             }
         }
-        const orderbook: WsOrderBook = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
+        const orderbook = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ])) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -1104,7 +1105,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchOrderBook', params);
         return await this.unWatchOrderBookForSymbols ([ symbol ], query);
     }
@@ -1120,7 +1121,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchOrderBookForSymbols', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1138,7 +1139,7 @@ export default class backpack extends backpackRest {
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // initial snapshot is fetched with ccxt's fetchOrderBook
         // the feed does not include a snapshot, just the deltas
@@ -1160,10 +1161,12 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const symbol = this.safeSymbol (marketId);
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ();
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook ();
+            this.orderbooks = orderbooks;
         }
-        const storedOrderBook = this.orderbooks[symbol];
+        const storedOrderBook: WsOrderBook = orderbooks[symbol];
         const nonce = this.safeInteger (storedOrderBook, 'nonce');
         const deltaNonce = this.safeInteger (data, 'u');
         const messageHash = 'orderbook:' + symbol;
@@ -1189,7 +1192,7 @@ export default class backpack extends backpackRest {
         client.resolve (storedOrderBook, messageHash);
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List): void {
         const microseconds = this.safeInteger (delta, 'T', 0);
         const timestamp = this.parseToInt (microseconds / 1000);
         orderbook['timestamp'] = timestamp;
@@ -1197,20 +1200,19 @@ export default class backpack extends backpackRest {
         orderbook['nonce'] = this.safeInteger (delta, 'u');
         const bids = this.safeList (delta, 'b', []);
         const asks = this.safeList (delta, 'a', []);
-        const storedBids = orderbook['bids'];
-        const storedAsks = orderbook['asks'];
-        this.handleBidAsks (storedBids, bids);
-        this.handleBidAsks (storedAsks, asks);
+        const book: Dict = orderbook;
+        this.handleBidAsks (book['bids'], bids);
+        this.handleBidAsks (book['asks'], asks);
     }
 
-    handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {
+    handleBidAsks (bookSide: OrderBookSide, bidAsks: List): void {
         for (let i = 0; i < bidAsks.length; i++) {
             const bidAsk = this.parseOrderBookBidAsk (bidAsks[i]);
             bookSide.storeArray (bidAsk);
         }
     }
 
-    override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
+    override getCacheIndex (orderbook: NullableDict, cache: List): number {
         //
         // {"E":"1759338824897386","T":"1759338824895616","U":1662976171,"a":[],"b":[["117357.0","0.00000"]],"e":"depth","s":"BTC_USDC_PERP","u":1662976171}
         const firstDelta = this.safeDict (cache, 0);
@@ -1276,7 +1278,7 @@ export default class backpack extends backpackRest {
         if (market === undefined) {
             topics.push ('account.rfqUpdate');
         }
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'));
+        const orders = await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock')) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1298,7 +1300,7 @@ export default class backpack extends backpackRest {
      * @param {boolean} [params.stock] selects tokenized stock order subscriptions
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchOrders', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1324,7 +1326,7 @@ export default class backpack extends backpackRest {
         return await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'), true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //     {
         //         data: {
@@ -1459,7 +1461,7 @@ export default class backpack extends backpackRest {
      * @param {boolean} [params.stock] accepts the tokenized stock view selector; explicit because this method has no symbol
      * @returns {object} unsubscription result
      */
-    async unWatchBalance (params: Dict = {}): Promise<any> {
+    async unWatchBalance (params: Dict = {}): Promise<unknown> {
         const query = await this.prepareWsStockParams ('watchBalance', params);
         return await this.watchPrivate ([ 'account.balanceUpdate' ], [ 'unsubscribe:balance' ], this.omit (query, 'stock'), true);
     }
@@ -1620,7 +1622,7 @@ export default class backpack extends backpackRest {
             messageHashes.push ('positions');
             topics.push ('account.positionUpdate');
         }
-        const positions = await this.watchPrivate (topics, messageHashes, params);
+        const positions = await this.watchPrivate (topics, messageHashes, params) as Position[];
         if (this.newUpdates) {
             return positions;
         }
@@ -1636,7 +1638,7 @@ export default class backpack extends backpackRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}) {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1657,7 +1659,7 @@ export default class backpack extends backpackRest {
         return await this.watchPrivate (topics, messageHashes, params, true);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         data: {
@@ -1773,7 +1775,7 @@ export default class backpack extends backpackRest {
         });
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) !== true) {
             return;
         }

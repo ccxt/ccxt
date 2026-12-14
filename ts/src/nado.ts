@@ -7,7 +7,7 @@ import { ecdsa } from './base/functions/crypto.js';
 import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadResponse, BadSymbol, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidNonce, InvalidOrder, NotSupported, OnMaintenance, OperationFailed, OperationRejected, OrderImmediatelyFillable, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RestrictedLocation } from './base/errors.js';
-import type { Balances, Bool, Currencies, Currency, Dict, Fee, NullableDict, FundingHistory, FundingRate, FundingRates, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, Status, Endpoint, List, OpenInterest, OpenInterests, int } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currencies, Currency, Dict, Fee, NullableDict, FundingHistory, FundingRate, FundingRates, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, Status, Endpoint, List, OpenInterest, OpenInterests, int } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -473,12 +473,7 @@ export default class nado extends Exchange {
         const request = await this.createOrderRequest (symbol, type, side, amount, price, params);
         const placeOrder = this.safeDict (request, 'place_order', {});
         const isTriggerOrder = ('trigger' in placeOrder);
-        let response: NullableDict = undefined;
-        if (isTriggerOrder) {
-            response = await this.triggerPrivatePostExecute (request);
-        } else {
-            response = await this.gatewayPrivatePostExecute (request);
-        }
+        const response: Dict = await this.executeOrderRequest (request, isTriggerOrder);
         //
         //     {
         //         "status": "success",
@@ -491,6 +486,13 @@ export default class nado extends Exchange {
         //     }
         //
         return this.parseOrder (this.extend ({ 'place_order': placeOrder }, response), market);
+    }
+
+    async executeOrderRequest (request: Dict, trigger: boolean): Promise<Dict> {
+        if (trigger === true) {
+            return await this.triggerPrivatePostExecute (request);
+        }
+        return await this.gatewayPrivatePostExecute (request);
     }
 
     /**
@@ -795,44 +797,8 @@ export default class nado extends Exchange {
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
         const request = await this.cancelAllOrdersRequest (symbol, paramsOmitted);
-        let response: NullableDict = undefined;
-        if (trigger === true) {
-            response = await this.triggerPrivatePostExecute (request);
-            //
-            // {
-            //     "status": "success",
-            //     "signature": {signature},
-            //     "request_type": "execute_cancel_product_orders"
-            // }
-            //
-        } else {
-            response = await this.gatewayPrivatePostExecute (request);
-            //
-            //     {
-            //         "status": "success",
-            //         "signature": "0x...",
-            //         "data": {
-            //             "cancelled_orders": [
-            //                 {
-            //                     "product_id": 2,
-            //                     "sender": "0x...",
-            //                     "price_x18": "20000000000000000000000",
-            //                     "amount": "-100000000000000000",
-            //                     "expiration": "1686332748",
-            //                     "order_type": "post_only",
-            //                     "nonce": "1768248100142339392",
-            //                     "unfilled_amount": "-100000000000000000",
-            //                     "digest": "0x...",
-            //                     "appendix": "1537",
-            //                     "placed_at": 1686332708
-            //                 }
-            //             ]
-            //         },
-            //         "request_type": "execute_cancel_product_orders",
-            //         "id": 100
-            //     }
-            //
-        }
+        const response: Dict = await this.executeOrderRequest (request, trigger === true);
+        // Same response as cancelOrders, with request_type "execute_cancel_product_orders".
         const data = this.safeDict (response, 'data', {});
         const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
         const result: Order[] = [];
@@ -912,44 +878,38 @@ export default class nado extends Exchange {
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const paramsOmitted: Dict = this.omit (params, [ 'stop', 'trigger' ]);
         const request = await this.cancelOrdersRequest (ids, symbol, paramsOmitted);
-        let response: NullableDict = undefined;
-        if (trigger === true) {
-            response = await this.triggerPrivatePostExecute (request);
-            //
-            // {
-            //     "status": "success",
-            //     "signature": {signature},
-            //     "request_type": "execute_cancel_orders"
-            // }
-            //
-        } else {
-            response = await this.gatewayPrivatePostExecute (request);
-            //
-            //     {
-            //         "status": "success",
-            //         "signature": "0x...",
-            //         "data": {
-            //             "cancelled_orders": [
-            //                 {
-            //                     "product_id": 2,
-            //                     "sender": "0x...",
-            //                     "price_x18": "20000000000000000000000",
-            //                     "amount": "-100000000000000000",
-            //                     "expiration": "1686332748",
-            //                     "order_type": "post_only",
-            //                     "nonce": "1768248100142339392",
-            //                     "unfilled_amount": "-100000000000000000",
-            //                     "digest": "0x...",
-            //                     "appendix": "1537",
-            //                     "placed_at": 1686332708
-            //                 }
-            //             ]
-            //         },
-            //         "request_type": "execute_cancel_orders",
-            //         "id": 100
-            //     }
-            //
-        }
+        const response: Dict = await this.executeOrderRequest (request, trigger === true);
+        // trigger
+        // {
+        //     "status": "success",
+        //     "signature": {signature},
+        //     "request_type": "execute_cancel_orders"
+        // }
+        //
+        //     {
+        //         "status": "success",
+        //         "signature": "0x...",
+        //         "data": {
+        //             "cancelled_orders": [
+        //                 {
+        //                     "product_id": 2,
+        //                     "sender": "0x...",
+        //                     "price_x18": "20000000000000000000000",
+        //                     "amount": "-100000000000000000",
+        //                     "expiration": "1686332748",
+        //                     "order_type": "post_only",
+        //                     "nonce": "1768248100142339392",
+        //                     "unfilled_amount": "-100000000000000000",
+        //                     "digest": "0x...",
+        //                     "appendix": "1537",
+        //                     "placed_at": 1686332708
+        //                 }
+        //             ]
+        //         },
+        //         "request_type": "execute_cancel_orders",
+        //         "id": 100
+        //     }
+        //
         const data = this.safeDict (response, 'data', {});
         const cancelledOrders = this.safeList (data, 'cancelled_orders', []);
         const result: Order[] = [];
@@ -1882,7 +1842,7 @@ export default class nado extends Exchange {
         const result: Dict = {};
         const assets: Dict[] = this.toArray (response);
         for (let i = 0; i < assets.length; i++) {
-            const currency = this.safeValue (assets, i);
+            const currency = this.safeDict (assets, i, {});
             const parsed = this.parseCurrency (currency);
             const code = this.safeString (parsed, 'code');
             if (code === undefined) {
@@ -2335,7 +2295,7 @@ export default class nado extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "product_id": 1,
@@ -2673,7 +2633,7 @@ export default class nado extends Exchange {
             }
             const balance = this.safeDict (rawBalance, 'balance', {});
             const amount = Precise.stringDiv (this.safeString (balance, 'amount'), '1000000000000000000');
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = amount;
             // the subaccount balance carries no locked/reserved breakdown, the whole amount is spendable
             account['free'] = amount;
@@ -3225,7 +3185,7 @@ export default class nado extends Exchange {
         if (privateKey === undefined) {
             throw new ArgumentsRequired (this.id + ' signHash() requires privateKey');
         }
-        const signature = ecdsa (hash, privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash, privateKey.slice (-64), secp256k1, undefined);
         const r: string = this.safeString (signature, 'r', '');
         const s: string = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v'])).toLowerCase ();
@@ -3242,7 +3202,7 @@ export default class nado extends Exchange {
         return marketId;
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): number {
         // the gateway weighs a query by its 'type' param, the archive by the query key of the
         // body, and every archive weight grows with the number of rows requested
         if ('byType' in config) {
@@ -3288,7 +3248,8 @@ export default class nado extends Exchange {
             const rowCount = this.safeInteger (params, 'limit', 100); // the v2 default page
             return this.sum (rowsBaseWeight, this.parseToInt (rowCount / rowsDivisor));
         }
-        return this.safeValue (config, 'cost', 1);
+        const cost = this.safeFloat (config, 'cost');
+        return (cost === undefined) ? 1 : cost;
     }
 
     override sign (path: string, api: string[] = [], method: string = 'GET', params: Dict = {}): Dict {
@@ -3320,7 +3281,7 @@ export default class nado extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }

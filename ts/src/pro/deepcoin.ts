@@ -3,7 +3,7 @@
 
 import deepcoinRest from '../deepcoin.js';
 import { AuthenticationError, BadRequest, ExchangeError } from '../base/errors.js';
-import type { Dict, FeeString, Int, List, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int, MarketInterface } from '../base/types.js';
+import type { Dict, Dictionary, FeeString, Int, List, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int, MarketInterface } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -101,7 +101,7 @@ export default class deepcoin extends deepcoinRest {
         return 'ping';
     }
 
-    handlePong (client: Client, message: string) {
+    handlePong (client: Client, message: string): void {
         client.lastPong = this.milliseconds ();
     }
 
@@ -135,9 +135,10 @@ export default class deepcoin extends deepcoinRest {
         return request;
     }
 
-    async watchPublic (market: Market, messageHash: string, topicID: string, params: Dict = {}, suffix: string = ''): Promise<any> {
+    async watchPublic (market: Market, messageHash: string, topicID: string, params: Dict = {}, suffix: string = ''): Promise<unknown> {
         const marketType = this.safeString (market, 'type', '');
-        const url = this.safeString (this.urls['api']['ws']['public'], marketType, '');
+        const wsUrls = this.safeDict (this.urls['api'], 'ws');
+        const url = this.safeString (this.safeDict (wsUrls, 'public'), marketType, '');
         const requestId = this.requestId ();
         const request = this.createPublicRequest (market, requestId, topicID, suffix);
         const subscription = {
@@ -147,9 +148,10 @@ export default class deepcoin extends deepcoinRest {
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash, subscription);
     }
 
-    async unWatchPublic (market: MarketInterface, messageHash: string, topicID: string, params: Dict = {}, subscription: Dict = {}, suffix: string = ''): Promise<any> {
+    async unWatchPublic (market: MarketInterface, messageHash: string, topicID: string, params: Dict = {}, subscription: Dict = {}, suffix: string = ''): Promise<unknown> {
         const marketType = this.safeString (market, 'type', '');
-        const url = this.safeString (this.urls['api']['ws']['public'], marketType, '');
+        const wsUrls = this.safeDict (this.urls['api'], 'ws');
+        const url = this.safeString (this.safeDict (wsUrls, 'public'), marketType, '');
         const requestId = this.requestId ();
         const client = this.client (url);
         const existingSubscription = this.safeDict (client.subscriptions, messageHash);
@@ -168,10 +170,10 @@ export default class deepcoin extends deepcoinRest {
         return await this.watch (url, unsubHash, this.deepExtend (request, params), unsubHash, subscriptionExtended);
     }
 
-    async watchPrivate (messageHash: string, params: Dict = {}): Promise<any> {
+    async watchPrivate (messageHash: string, params: Dict = {}): Promise<ArrayCacheBySymbolById> {
         await this.authenticate ();
         const listenKey: string = this.safeString (this.options, 'listenKey', '');
-        return await this.watch (this.safeString (this.urls['api']['ws'], 'private', '') + '?listenKey=' + listenKey, messageHash, undefined, 'private', params);
+        return await this.watch (this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '') + '?listenKey=' + listenKey, messageHash, undefined, 'private', params);
     }
 
     async authenticate (params: Dict = {}): Promise<Str> {
@@ -259,7 +261,7 @@ export default class deepcoin extends deepcoinRest {
         }
         const market = this.market (symbol);
         const messageHash = 'ticker' + '::' + this.safeString (market, 'symbol', '');
-        return await this.watchPublic (market, messageHash, '7', params);
+        return await this.watchPublic (market, messageHash, '7', params) as Ticker;
     }
 
     /**
@@ -271,7 +273,7 @@ export default class deepcoin extends deepcoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -283,7 +285,7 @@ export default class deepcoin extends deepcoinRest {
         return await this.unWatchPublic (market, messageHash, '7', params, subscription);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     a: 'PO',
         //     m: 'Success',
@@ -404,7 +406,7 @@ export default class deepcoin extends deepcoinRest {
         }
         const market = this.market (symbol);
         const messageHash = 'trades' + '::' + this.safeString (market, 'symbol', '');
-        const trades = await this.watchPublic (market, messageHash, '2', params);
+        const trades = await this.watchPublic (market, messageHash, '2', params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -421,7 +423,7 @@ export default class deepcoin extends deepcoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}) {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -433,7 +435,7 @@ export default class deepcoin extends deepcoinRest {
         return await this.unWatchPublic (market, messageHash, '2', params, subscription);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "a": "PMT",
@@ -460,17 +462,19 @@ export default class deepcoin extends deepcoinRest {
         const marketId = this.safeString (data, 'I');
         const market = this.safeMarket (marketId, undefined, '/');
         const symbol = this.safeSymbol (marketId, market);
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            this.trades[symbol] = new ArrayCache (limit);
+            tradesBySymbol[symbol] = new ArrayCache (limit);
+            this.trades = tradesBySymbol;
         }
-        const strored = this.trades[symbol];
+        const stored: ArrayCache = tradesBySymbol[symbol];
         if (data !== undefined) {
             const trade = this.parseWsTrade (data, market);
-            strored.append (trade);
+            stored.append (trade);
         }
         const messageHash = 'trades' + '::' + symbol;
-        client.resolve (strored, messageHash);
+        client.resolve (stored, messageHash);
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
@@ -573,7 +577,7 @@ export default class deepcoin extends deepcoinRest {
         const interval = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
         const suffix = '_' + interval;
-        const ohlcv = await this.watchPublic (market, messageHash, '11', params, suffix);
+        const ohlcv = await this.watchPublic (market, messageHash, '11', params, suffix) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbolValue, limit);
@@ -591,7 +595,7 @@ export default class deepcoin extends deepcoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -608,7 +612,7 @@ export default class deepcoin extends deepcoinRest {
         return await this.unWatchPublic (market, messageHash, '11', params, subscription, suffix);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "a": "PK",
@@ -640,14 +644,15 @@ export default class deepcoin extends deepcoinRest {
         const symbol = this.safeSymbol (marketId, market);
         const interval = this.safeString (data, 'P');
         const timeframe = this.findTimeframe (interval);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (!((timeframe as string) in this.ohlcvs[symbol])) {
+        const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+        if (!((timeframe as string) in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            this.ohlcvs[symbol][(timeframe as string)] = new ArrayCacheByTimestamp (limit);
+            symbolOhlcvs[(timeframe as string)] = new ArrayCacheByTimestamp (limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
-        const stored = this.ohlcvs[symbol][(timeframe as string)];
+        const stored: ArrayCacheByTimestamp = symbolOhlcvs[(timeframe as string)];
         if (data !== undefined) {
             const ohlcv = this.parseWsOHLCV (data, market);
             stored.append (ohlcv);
@@ -658,7 +663,7 @@ export default class deepcoin extends deepcoinRest {
         }
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         //
         //     {
         //         "I": "BTC/USDT",
@@ -700,7 +705,7 @@ export default class deepcoin extends deepcoinRest {
         const market = this.market (symbol);
         const messageHash = 'orderbook' + '::' + this.safeString (market, 'symbol', '');
         const [ suffix, paramsValue ] = this.orderBookSuffix (market, 'watchOrderBook', params);
-        const orderbook: WsOrderBook = await this.watchPublic (market, messageHash, '25', paramsValue, suffix);
+        const orderbook = await this.watchPublic (market, messageHash, '25', paramsValue, suffix) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -714,7 +719,7 @@ export default class deepcoin extends deepcoinRest {
      * @param {string} [params.aggregation] price aggregation level the book was subscribed with, defaults to the market's price tick size
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -740,9 +745,8 @@ export default class deepcoin extends deepcoinRest {
         // itself was accepted on 116 and 117 of them, and the handful whose
         // tick was rejected accepted the next coarser level
         const symbol = this.safeString (market, 'symbol', '');
-        let aggregation: Str = undefined;
-        let paramsAggregation = undefined;
-        [ aggregation, paramsAggregation ] = this.handleOptionStringAndParams (params, methodName, 'aggregation');
+        const [ aggregationOption, paramsAggregation ] = this.handleOptionStringAndParams (params, methodName, 'aggregation');
+        let aggregation: Str = aggregationOption;
         if (aggregation === undefined) {
             const precision = this.safeDict (market, 'precision', {});
             const tickSize = this.safeNumber (precision, 'price');
@@ -754,7 +758,7 @@ export default class deepcoin extends deepcoinRest {
         return [ '_' + aggregation, paramsAggregation ];
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "a": "PMO",
@@ -777,10 +781,12 @@ export default class deepcoin extends deepcoinRest {
         const marketId = this.safeString (data, 'I');
         const market = this.safeMarket (marketId, undefined, '/');
         const symbol = this.safeSymbol (marketId, market);
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ();
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook ();
+            this.orderbooks = orderbooks;
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: WsOrderBook = orderbooks[symbol];
         const type = this.safeString (message, 't');
         if (this.safeInteger (orderbook, 'timestamp') === undefined) {
             if (type === 'f') {
@@ -797,14 +803,15 @@ export default class deepcoin extends deepcoinRest {
         }
     }
 
-    handleOrderBookSnapshot (client: Client, message: Dict) {
+    handleOrderBookSnapshot (client: Client, message: Dict): void {
         const entries: Dict[] = this.safeList (message, 'r', []);
         const first = this.safeDict (entries, 0, {});
         const data = this.safeDict (first, 'd', {});
         const marketId = this.safeString (data, 'I');
         const market = this.safeMarket (marketId, undefined, '/');
         const symbol = this.safeSymbol (marketId, market);
-        const orderbook = this.orderbooks[symbol];
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        const orderbook: WsOrderBook = orderbooks[symbol];
         const bids: List = [];
         const asks: List = [];
         for (let i = 0; i < entries.length; i++) {
@@ -838,7 +845,7 @@ export default class deepcoin extends deepcoinRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook) {
+    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook): void {
         //     {
         //         "a": "PMO",
         //         "t": "i", // i - update, f - snapshot
@@ -864,10 +871,11 @@ export default class deepcoin extends deepcoinRest {
         }
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, entry: any) {
+    override handleBookDelta (orderbook: WsOrderBook, entry: Dict | List): void {
         const data = this.safeDict (entry, 'd', {});
-        const bids = orderbook['bids'];
-        const asks = orderbook['asks'];
+        const book: Dict = orderbook;
+        const bids = book['bids'];
+        const asks = book['asks'];
         const side = this.safeString (data, 'D');
         const price = this.safeNumber (data, 'P');
         const volume = this.safeNumber (data, 'V');
@@ -909,7 +917,7 @@ export default class deepcoin extends deepcoinRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "action": "PushTrade",
@@ -990,7 +998,7 @@ export default class deepcoin extends deepcoinRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "action": "PushOrder",
@@ -1134,7 +1142,7 @@ export default class deepcoin extends deepcoinRest {
         } else {
             messageHashes.push (messageHash);
         }
-        const url = this.safeString (this.urls['api']['ws'], 'private', '') + '?listenKey=' + listenKey;
+        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '') + '?listenKey=' + listenKey;
         const positions = await this.watchMultiple (url, messageHashes, params, [ 'private' ]);
         if (this.newUpdates) {
             return positions;
@@ -1142,7 +1150,7 @@ export default class deepcoin extends deepcoinRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    handlePosition (client: Client, message: Dict) {
+    handlePosition (client: Client, message: Dict): void {
         //
         //     {
         //         "action": "PushPosition",
@@ -1258,13 +1266,13 @@ export default class deepcoin extends deepcoinRest {
         return this.safeString (modes, marginMode, marginMode);
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         if (message === 'pong') {
             this.handlePong (client, message);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const m = this.safeString (message, 'm');
         if ((m !== undefined) && (m !== 'Success')) {
             this.handleErrorMessage (client, message);
@@ -1289,7 +1297,7 @@ export default class deepcoin extends deepcoinRest {
         }
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         //     {
         //         "a": "RecvTopicAction",
@@ -1322,7 +1330,7 @@ export default class deepcoin extends deepcoinRest {
         }
     }
 
-    handleUnSubscription (client: Client, subscription: Dict) {
+    handleUnSubscription (client: Client, subscription: Dict): void {
         const subHash = this.safeString (subscription, 'subHash');
         const unsubHash = this.safeString (subscription, 'unsubHash');
         this.cleanUnsubscription (client, subHash, unsubHash);

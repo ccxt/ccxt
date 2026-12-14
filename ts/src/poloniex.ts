@@ -6,7 +6,7 @@ import Exchange from './abstract/poloniex.js';
 import { ArgumentsRequired, ExchangeError, ExchangeNotAvailable, NotSupported, RequestTimeout, AuthenticationError, PermissionDenied, InsufficientFunds, OrderNotFound, InvalidOrder, AccountSuspended, OnMaintenance, BadSymbol, BadRequest, RateLimitExceeded, MarketClosed, OperationRejected, DuplicateOrderId } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, FeeString, List, DepositWithdrawFees, PositionModeInfo, Endpoint, Bool, FundingRate, OpenInterest } from './base/types.js';
+import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, FeeString, List, DepositWithdrawFees, PositionModeInfo, Endpoint, Bool, FundingRate, OpenInterest, Dictionary, BalanceAccount } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -618,7 +618,7 @@ export default class poloniex extends Exchange {
         });
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         // spot:
         //
@@ -772,7 +772,8 @@ export default class poloniex extends Exchange {
         return this.parseOHLCVs (response, market, timeframe, since, limit);
     }
 
-    override async loadMarkets (reload = false, params: Dict = {}) {
+    // Keep the flag boolean in TypeScript without narrowing the untyped PHP parent parameter.
+    override async loadMarkets (reload: true | false = false, params: Dict = {}): Promise<Dictionary<Market>> {
         const markets = await super.loadMarkets (reload, params);
         const currenciesByNumericId = this.safeDict (this.options, 'currenciesByNumericId');
         if ((currenciesByNumericId === undefined) || reload) {
@@ -792,7 +793,7 @@ export default class poloniex extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const promises = [ this.fetchSpotMarkets (params), this.fetchSwapMarkets (params) ];
-        const results = await Promise.all (promises);
+        const results: Market[][] = await Promise.all (promises);
         return this.arrayConcat (results[0], results[1]);
     }
 
@@ -2136,11 +2137,11 @@ export default class poloniex extends Exchange {
      * @param {string} [params.posSide] *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async createOrders (orders: OrderRequest[], params: Dict = {}) {
+    override async createOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         const ordersRequests = [];
-        const ordersMarkets = [];
-        let market = undefined;
+        const ordersMarkets: Market[] = [];
+        let market: Market = undefined;
         let isContract = false;
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = orders[i];
@@ -2185,7 +2186,7 @@ export default class poloniex extends Exchange {
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const entry: Dict = this.safeDict (data, i, {});
-            const entryMarket = ordersMarkets[i];
+            const entryMarket = this.safeDict (ordersMarkets, i) as Market;
             results.push (this.parseOrder (entry, entryMarket));
         }
         return results;
@@ -2427,9 +2428,9 @@ export default class poloniex extends Exchange {
      * @param {string[]} [params.clientOrderIds] alternative to ids, cancel by client order ids
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}) {
+    override async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
-        let market = undefined;
+        let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
@@ -2604,7 +2605,7 @@ export default class poloniex extends Exchange {
         return order;
     }
 
-    override async fetchOrderStatus (id: string, symbol: Str = undefined, params: Dict = {}) {
+    override async fetchOrderStatus (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Str> {
         await this.loadMarkets ();
         const orders = await this.fetchOpenOrders (symbol, undefined, undefined, params);
         const indexed = this.indexBy (orders, 'id');
@@ -2655,7 +2656,7 @@ export default class poloniex extends Exchange {
         return this.parseTrades (trades);
     }
 
-    parseBalanceList (response: any): Balances {
+    parseBalanceList (response: Dict | List): Balances {
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
@@ -2670,7 +2671,7 @@ export default class poloniex extends Exchange {
                     const balance = this.safeDict (balances, j);
                     const currencyId = this.safeString (balance, 'currency');
                     const code = this.safeCurrencyCode (currencyId);
-                    const newAccount = this.account ();
+                    const newAccount: BalanceAccount = this.account ();
                     newAccount['free'] = this.safeString (balance, 'available');
                     newAccount['used'] = this.safeString (balance, 'hold');
                     if (code !== undefined) {
@@ -2689,7 +2690,7 @@ export default class poloniex extends Exchange {
             const balance = this.safeDict (details, i);
             const currencyId = this.safeString (balance, 'ccy');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'avail');
             account['used'] = this.safeString (balance, 'im');
             if (code !== undefined) {
@@ -3519,12 +3520,12 @@ export default class poloniex extends Exchange {
             const entry: Dict = this.safeDict (response, i, {});
             const currencies = Object.keys (entry);
             const currencyId = this.safeString (currencies, 0);
-            data[currencyId as string] = this.safeValue (entry, currencyId);
+            data[currencyId as string] = this.safeDict (entry, currencyId);
         }
         return this.parseDepositWithdrawFees (data, codes);
     }
 
-    override parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): any {
+    override parseDepositWithdrawFees (response: Dict, codes: Strings = undefined, currencyIdKey: Str = undefined): Dict {
         //
         //         {
         //             "1CR": {
@@ -3590,7 +3591,7 @@ export default class poloniex extends Exchange {
         return depositWithdrawFees;
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         const currencyCode = this.safeString (currency, 'code');
         const info: Dict = {};
         info[currencyCode as string] = fee;
@@ -3754,7 +3755,7 @@ export default class poloniex extends Exchange {
      * @param {string} [params.marginMode] 'cross' or 'isolated'
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -4063,7 +4064,7 @@ export default class poloniex extends Exchange {
     async modifyMarginHelper (symbol: string, amount: Num, type: string, params: Dict = {}): Promise<MarginModification> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        let amountResolved: any = this.amountToPrecision (symbol, amount);
+        let amountResolved: Str = this.amountToPrecision (symbol, amount);
         const request: Dict = {
             'symbol': market['id'],
             'amt': Precise.stringAbs (amountResolved),
@@ -4197,7 +4198,7 @@ export default class poloniex extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
