@@ -3,6 +3,261 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "fetchMarkets": [
+            {
+                "description": "trading rules from the v4 symbols endpoint, matched by symbol id: USDC has a 0.0001 lot, TESTTKN01 has an empty round-lot (falls back to 1e-8), LINK has no symbols row",
+                "method": "fetchMarkets",
+                "input": [],
+                "httpResponseByUrl": {
+                    "/api/v4/symbols": {
+                        "symbol": [
+                            "USDC-BRL",
+                            "TESTTKN01-BRL",
+                            "BTC-BRL"
+                        ],
+                        "base-currency": [
+                            "USDC",
+                            "TESTTKN01",
+                            "BTC"
+                        ],
+                        "currency": [
+                            "BRL",
+                            "BRL",
+                            "BRL"
+                        ],
+                        "min-volume": [
+                            "0.00001000",
+                            "1.00000000",
+                            "0.00000150"
+                        ],
+                        "max-volume": [
+                            "2000000.00000000",
+                            "1000.00000000",
+                            "30.00000000"
+                        ],
+                        "min-cost": [
+                            "0.90000000",
+                            "1.00000000",
+                            "0.90000000"
+                        ],
+                        "max-cost": [
+                            "12000000.00000000",
+                            "1000.00000000",
+                            "1000000.00000000"
+                        ],
+                        "round-lot": [
+                            "0.0001",
+                            "",
+                            "0.00000001"
+                        ]
+                    },
+                    "/api/coins": [
+                        "BTC",
+                        "USDC",
+                        "TESTTKN01",
+                        "LINK"
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "id": "BRLBTC",
+                        "symbol": "BTC/BRL",
+                        "base": "BTC",
+                        "quote": "BRL",
+                        "settle": null,
+                        "baseId": "BTC",
+                        "quoteId": "BRL",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "active": null,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1e-08,
+                            "price": 1e-05
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": 1.5e-06,
+                                "max": 30
+                            },
+                            "price": {
+                                "min": 1e-05,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": 0.9,
+                                "max": 1000000
+                            }
+                        },
+                        "created": null,
+                        "info": "BTC"
+                    },
+                    {
+                        "id": "BRLUSDC",
+                        "symbol": "USDC/BRL",
+                        "base": "USDC",
+                        "quote": "BRL",
+                        "settle": null,
+                        "baseId": "USDC",
+                        "quoteId": "BRL",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "active": null,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 0.0001,
+                            "price": 1e-05
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": 1e-05,
+                                "max": 2000000
+                            },
+                            "price": {
+                                "min": 1e-05,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": 0.9,
+                                "max": 12000000
+                            }
+                        },
+                        "created": null,
+                        "info": "USDC"
+                    },
+                    {
+                        "id": "BRLTESTTKN01",
+                        "symbol": "TESTTKN01/BRL",
+                        "base": "TESTTKN01",
+                        "quote": "BRL",
+                        "settle": null,
+                        "baseId": "TESTTKN01",
+                        "quoteId": "BRL",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "active": null,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1e-08,
+                            "price": 1e-05
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": 1,
+                                "max": 1000
+                            },
+                            "price": {
+                                "min": 1e-05,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": 1,
+                                "max": 1000
+                            }
+                        },
+                        "created": null,
+                        "info": "TESTTKN01"
+                    },
+                    {
+                        "id": "BRLLINK",
+                        "symbol": "LINK/BRL",
+                        "base": "LINK",
+                        "quote": "BRL",
+                        "settle": null,
+                        "baseId": "LINK",
+                        "quoteId": "BRL",
+                        "settleId": null,
+                        "type": "spot",
+                        "spot": true,
+                        "margin": false,
+                        "swap": false,
+                        "future": false,
+                        "option": false,
+                        "active": null,
+                        "contract": false,
+                        "linear": null,
+                        "inverse": null,
+                        "contractSize": null,
+                        "expiry": null,
+                        "expiryDatetime": null,
+                        "strike": null,
+                        "optionType": null,
+                        "precision": {
+                            "amount": 1e-08,
+                            "price": 1e-05
+                        },
+                        "limits": {
+                            "leverage": {
+                                "min": null,
+                                "max": null
+                            },
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "price": {
+                                "min": 1e-05,
+                                "max": null
+                            },
+                            "cost": {
+                                "min": null,
+                                "max": null
+                            }
+                        },
+                        "created": null,
+                        "info": "LINK"
+                    }
+                ]
+            }
+        ],
         "fetchMyTrades": [
             {
                 "description": "limit sell and limit buy, one operation each (Trade API v3 list_orders example); fee_rate is a percentage",
