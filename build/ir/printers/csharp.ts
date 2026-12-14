@@ -510,6 +510,7 @@ const BASE_FROM_HELPERS: Record<string, string> = {
     'ccxt.MarginModification': 'ccxt.BaseExchange.FromMarginModification',
     'List<MarketInterface>': 'ccxt.BaseExchange.FromMarketInterfaceList',
     'List<ccxt.MarketInterface>': 'ccxt.BaseExchange.FromMarketInterfaceList',
+    'ccxt.OHLCV': 'ccxt.BaseExchange.FromOHLCV',
     'ccxt.Order': 'ccxt.BaseExchange.FromOrder',
     'List<ccxt.Order>': 'ccxt.BaseExchange.FromOrderList',
     'ccxt.OrderBook': 'ccxt.BaseExchange.FromOrderBook',
@@ -2453,6 +2454,11 @@ export class CSharpPrinter implements IRPrinter {
                 // A TS assertion does not parse a wire row. Retain the raw list until parseTrades.
                 if (declType === 'List<ccxt.Trade>' && this.localFlow(stmt.name)?.reads.some(({ parent }) => parent.kind === 'methodCall' && parent.method === 'parseTrades')) declType = 'List<object>';
                 const seed = this.localFlow(stmt.name);
+                // A parser's concrete row type is stronger evidence than a TS dictionary annotation.
+                if (isDictCsType(declType) && seed?.writes.length && !seed.slots.length && seed.writes.every(w =>
+                    w.kind === 'methodCall' && this.inferExprCsType(w) === 'List<object>')) declType = 'List<object>';
+                if (declType === 'string' && seed?.writes.some(w => w.kind === 'methodCall' && w.method === 'safeValue')
+                    && this.valueReads(seed).every(({ ref, parent }) => parent.kind === 'dictLit' && parent.entries.some(e => e.value === ref))) declType = 'object';
                 if (seed?.reads.some(({ parent }) => parent.kind === 'typeCheck' && parent.check === 'isArray')) {
                     // JSON objects and arrays both implement ICollection. A
                     // mixed endpoint must reach the array guard intact, without
@@ -2588,6 +2594,10 @@ export class CSharpPrinter implements IRPrinter {
             if (this.currentMethod?.name === 'sign' && initCsType === 'object' && stmt.init.kind === 'methodCall' && stmt.init.method === 'omit') declType = 'object';
             if (initCsType === 'object' && (isDictCsType(declType) || isListCsType(declType) || declType === 'string')) {
                 const method = this.currentMethod?.name;
+                // A string key on an object-safe reader is not evidence that the payload is a dictionary.
+                const flow = this.localFlow(stmt.name);
+                if (isDictCsType(declType) && flow && this.valueReads(flow).every(({ ref, parent }) => parent.kind === 'methodCall'
+                    && parent.receiver.kind === 'thisRef' && parent.args[0] === ref && /^safe(?:String|Integer|Number|Bool|Dict|List|Value|Timestamp|Float)/.test(parent.method))) declType = 'object';
                 // A guarded safe* read in just one branch cannot prove the shape
                 // of a payload shared between spot, swap or acknowledgement paths.
                 if ((stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) => this.selfFallback(parent, ref)))
@@ -3283,7 +3293,7 @@ export class CSharpPrinter implements IRPrinter {
                     const number = item.args[0].value;
                     return number.includes('.') ? number : `${number}.0`;
                 }
-                return this.printExpr(item, undefined, feeTiers);
+                return feeTiers ? this.printExpr(item, undefined, true) : this.printPayload(item);
             });
             return `new List<object>() { ${elems.join(', ')} }`;
         }
@@ -3347,9 +3357,9 @@ export class CSharpPrinter implements IRPrinter {
             return `${tgtCode}.${csharpIdent(expr.prop)}`;
         }
         case 'propSet': {
-            const lhs = this.printExpr({ kind: 'propGet', target: expr.target, prop: expr.prop, type: expr.type });
-            const rhs = this.printExpr(expr.value);
-            return `(${lhs} = ${rhs})`;
+            const lhs = { kind: 'propGet', target: expr.target, prop: expr.prop, type: expr.type } as const;
+            const rhs = this.coerceExpr(expr.value, this.inferExprCsType(lhs));
+            return `(${this.printExpr(lhs)} = ${rhs})`;
         }
         case 'strConcat': {
             const l = this.coerceExpr(expr.left, 'string');
@@ -3460,7 +3470,8 @@ export class CSharpPrinter implements IRPrinter {
         case 'arrSet': {
             const a = this.printListTarget(expr.target);
             const idx = this.coerceExpr(expr.index, 'int');
-            const v = this.printExpr(expr.value);
+            const slot = this.inferExprCsType({ kind: 'arrGet', target: expr.target, index: expr.index, type: expr.type });
+            const v = this.coerceExpr(expr.value, slot);
             return `(${a}[${idx}] = ${v})`;
         }
         case 'strIncludes': {
@@ -3652,7 +3663,7 @@ export class CSharpPrinter implements IRPrinter {
             return `JsonHelper.Deserialize(${a})`;
         }
         case 'jsonStringify': {
-            const a = this.printExpr(expr.arg);
+            const a = this.printPayload(expr.arg);
             return `this.json(${a})`;
         }
         case 'promiseAll': {
@@ -4629,7 +4640,7 @@ export class CSharpPrinter implements IRPrinter {
                 if (expr.args.length === 1) {
                     return `this.spawn(${fnCode})`;
                 }
-                const rest = expr.args.slice(1).map((a) => this.printExpr(a));
+                const rest = expr.args.slice(1).map((a) => this.printPayload(a));
                 return `this.spawn(${fnCode}, new object[] { ${rest.join(', ')} })`;
             }
             // Special case: this.delay(timeout, fn, ...args) -> this.delay(timeout, fn, new object[] { ...args })
@@ -4639,7 +4650,7 @@ export class CSharpPrinter implements IRPrinter {
                 if (expr.args.length === 2) {
                     return `this.delay(${timeoutCode}, ${fnCode})`;
                 }
-                const rest = expr.args.slice(2).map((a) => this.printExpr(a));
+                const rest = expr.args.slice(2).map((a) => this.printPayload(a));
                 return `this.delay(${timeoutCode}, ${fnCode}, new object[] { ${rest.join(', ')} })`;
             }
             // Special case: fetchPaginatedCall* in TS omits the C# delegate arg (`this.<Endpoint>`)
@@ -4924,7 +4935,7 @@ export class CSharpPrinter implements IRPrinter {
             const csName = clsSig?.csName ?? baseContract?.csName ?? csharpIdent(arg.prop);
             return `this.${csName}`;
         }
-        return this.printExpr(arg);
+        return this.printPayload(arg);
     }
 
     private printSuperCall(expr: Extract<IRExpr, { kind: 'superCall' }>): string {
@@ -4933,7 +4944,7 @@ export class CSharpPrinter implements IRPrinter {
         const csName = parent?.csName ?? baseContract?.csName ?? this.coreName(expr.method);
         const args = expr.args.map((a, i) => {
             const pt = parent?.paramTypes[i] ?? baseContract?.params[i]?.type;
-            return pt && pt !== 'object' ? this.coerceExpr(a, pt) : this.printExpr(a);
+            return pt && pt !== 'object' ? this.coerceExpr(a, pt) : this.printPayload(a);
         });
         return `base.${csName}(${args.join(', ')})`;
     }
@@ -4956,7 +4967,7 @@ export class CSharpPrinter implements IRPrinter {
         const callee = this.printExpr(expr.callee);
         const calleeT = this.inferExprCsType(expr.callee);
         const delExpr = calleeT === 'Delegate' ? callee : `((Delegate)${callee})`;
-        const args = expr.args.map((a) => this.printExpr(a));
+        const args = expr.args.map((a) => this.printPayload(a));
         return `DynamicInvoker.InvokeMethod(${delExpr}, new object[] { ${args.join(', ')} })`;
     }
 
@@ -6193,7 +6204,7 @@ export class CSharpPrinter implements IRPrinter {
         }
         // Both arms are already coerced to the contextual type by printExpr.
         // Coercing the result again would apply ?? to non-nullable numerics.
-        if (expr.kind === 'ternary' && targetCsType !== 'object') return this.printExpr(expr, targetCsType);
+        if (expr.kind === 'ternary') return this.printExpr(expr, targetCsType);
         if (expr.kind === 'paren') return `(${this.coerceExpr(expr.expr, targetCsType)})`;
         // The per-symbol snapshot future is settled with the populated
         // ArrayCache, unlike the live position hash which receives one row.
@@ -6258,7 +6269,8 @@ export class CSharpPrinter implements IRPrinter {
 
         // A base contract can spell the same list row with or without
         // namespace qualification. Both aliases bind to one typed converter.
-        if (srcType === tgt || srcType === targetCsType || tgt === 'object'
+        if (tgt === 'object') return BASE_FROM_HELPERS[srcType] ? this.wireValue(srcType, raw) : raw;
+        if (srcType === tgt || srcType === targetCsType
             || (BASE_TO_HELPERS[tgt] && BASE_TO_HELPERS[tgt] === BASE_TO_HELPERS[srcType])) {
             return raw;
         }
