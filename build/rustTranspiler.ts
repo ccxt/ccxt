@@ -9146,6 +9146,44 @@ export class RustTranspilerBuilder {
         }
         return best === true;
     }
+    // Does a `break` / `continue` in `body` leave it? One inside a `loop` / `while` / `for` opened in `body` keeps its target when the body moves into a closure or `async {}` block (binance / woo `fetchOrderBookSnapshot`: a `continue` in a `for` inside the `try`); a labeled one escapes unless its label is declared in `body`.
+    loopControlEscapes(body: string): boolean {
+        const loopBraces: boolean[] = [];   // per open `{`: does it open a loop body?
+        let pending = '';                   // loop keyword whose body `{` is still ahead
+        let pendingDepth = 0, pendingEnd = 0;
+        let j = 0, inStr = false, escape = false;
+        while (j < body.length) {
+            const c = body[j];
+            const c2 = body[j + 1];
+            if (escape) { escape = false; j++; continue; }
+            if (inStr) { if (c === '\\') escape = true; else if (c === '"') inStr = false; j++; continue; }
+            if (c === '/' && c2 === '/') { const nl = body.indexOf('\n', j + 2); j = nl < 0 ? body.length : nl + 1; continue; }
+            if (c === '/' && c2 === '*') { const end = body.indexOf('*/', j + 2); j = end < 0 ? body.length : end + 2; continue; }
+            if (c === '"') { inStr = true; j++; continue; }
+            if (c === '\'') { const ch = body.slice(j).match(/^'(?:\\.|[^\\'])'/); j += ch ? ch[0].length : 1; continue; }
+            if (/[A-Za-z_]/.test(c)) {
+                let k = j + 1;
+                while (k < body.length && /[A-Za-z0-9_]/.test(body[k])) k++;
+                const word = body.slice(j, k);
+                if (word === 'loop' || word === 'while' || word === 'for') { pending = word; pendingDepth = loopBraces.length; pendingEnd = k; }
+                else if (word === 'break' || word === 'continue') {
+                    const label = body.slice(k).match(/^\s*('[A-Za-z_][A-Za-z0-9_]*)\b/);
+                    if (label ? !body.includes(`${label[1]}:`) : !loopBraces.includes(true)) return true;
+                }
+                j = k;
+                continue;
+            }
+            if (c === '{') {
+                const atLoop = pending !== '' && loopBraces.length === pendingDepth;
+                // The printer lowers `for` to `while { <step>; <cond> } { <body> }`: a `{` right after `while` opens its condition, the body is the next one.
+                const isCond = atLoop && pending === 'while' && body.slice(pendingEnd, j).trim() === '';
+                loopBraces.push(atLoop && !isCond);
+                if (atLoop && !isCond) pending = '';
+            } else if (c === '}') loopBraces.pop();
+            j++;
+        }
+        return false;
+    }
     rewriteTryCatchAsync(content: string, enclosingVoid: boolean | null = null): string {
         const marker = 'let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {';
         let out = '';
@@ -9204,9 +9242,8 @@ export class RustTranspilerBuilder {
             const errUsed = ifMatch !== null && new RegExp(`(?<![A-Za-z0-9_])${errName}(?![A-Za-z0-9_])`).test(catchPart);
             // Inside an `async {}` catch_unwind block, `return ident;` tries to move out of an outer-scope variable that the catch arm and code after the match also need to read. Cloning avoi...
             if (!isVoid) { tryBody = tryBody.replace(/\breturn\s+([A-Za-z_][A-Za-z_0-9]*)\s*;/g, 'return $1.clone();'); }
-            // `break` / `continue` in the try body would refer to an outer loop — wrapping it in `async {}` or a closure changes their target. Fall back to a plain block in that case (the cat...
-            const hasBreakContinue = /\b(break|continue)\b/.test(inner);
-            if (hasBreakContinue) {
+            // A `break` / `continue` that leaves the try body targets an outer loop — wrapping the body in `async {}` or a closure would cut it off. Fall back to a plain block in that case (the catch body is dropped).
+            if (this.loopControlEscapes(inner)) {
                 out += `{${tryBody}}`;
             } else {
                 const errArm = errUsed ? `Err(_try_err) => { let ${errName}: ${errType} = ${errInit}; ${catchPart} }` : `Err(_) => { ${catchPart} }`;
@@ -13619,6 +13656,15 @@ function rustPassesSelfTest(): string[] {
     ok(fieldPush('append_to_array(&mut get_value(&d, &Value::Str("bids".into())), f(x, y));') === 'append_to_array(get_value_mut(&mut d, &Value::Str("bids".into())), f(x, y));', 'rewriteInlineFieldAppends: field push hops through the container');
     ok(fieldPush('append_to_array(&mut get_value(&d, k), v);') === 'append_to_array(get_value_mut(&mut d, &Value::from(k)), v);', 'rewriteInlineFieldAppends: unboxed key');
     ok(fieldPush('append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);') === 'append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);', 'rewriteInlineFieldAppends: cache handle keeps the read form');
+    // try/catch keeps its catch unless a `break` / `continue` leaves the try body
+    const tryCatch = (body: string) => RustTranspilerBuilder.prototype.rewriteTryCatchAsync.call(RustTranspilerBuilder.prototype, `fn f(&mut self) {\n    let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {${body}}));\n    if let Err(_e) = _try_result { self.cleanup(); }\n}\n`, true);
+    const forLoop = (body: string) => `{ let mut i: i64 = 0; let mut __for_first_1: bool = true; while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < 3 } { ${body} } }`;
+    ok(tryCatch(forLoop('if i == 1 { continue; } g(i);')).includes('if _try_result.is_err() { self.cleanup(); }'), 'rewriteTryCatchAsync: continue in a lowered for inside the try keeps the catch');
+    ok(tryCatch('loop { if h() { break; } } while x { y(); continue; } for k in v { g(k); break; }').includes('self.cleanup()'), 'rewriteTryCatchAsync: loop / while / for opened inside the try keep the catch');
+    ok(tryCatch('g("break"); // continue\n').includes('self.cleanup()'), 'rewriteTryCatchAsync: keywords in strings and comments keep the catch');
+    ok(tryCatch('let r = \'__try: { break \'__try 1; };').includes('self.cleanup()'), 'rewriteTryCatchAsync: break to a label declared inside the try keeps the catch');
+    ok(tryCatch(`${forLoop('g(i);')} if h() { continue; }`) === 'fn f(&mut self) {\n    {' + `${forLoop('g(i);')} if h() { continue; }` + '}\n}\n', 'rewriteTryCatchAsync: continue leaving the try body falls back to a plain block');
+    ok(!tryCatch('loop { break \'outer; }').includes('self.cleanup()'), 'rewriteTryCatchAsync: break to an outer label falls back to a plain block');
     for (const p of h143r05SelfTest()) problems.push(`h143r05: ${p}`);
     for (const p of h144r03SelfTest()) problems.push(`h144r03: ${p}`);
     for (const p of h144r04SelfTest()) problems.push(`h144r04: ${p}`);
