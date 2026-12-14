@@ -1000,7 +1000,15 @@ export default class deribit extends Exchange {
                     symbol = base + '/' + quote;
                 } else if (!isComboMarket) {
                     let symbolSuffix = '';
-                    if (option || future) {
+                    if (future) {
+                        const deliveryPrefixes: Dict = {
+                            'day': 'D',
+                            'week': 'W',
+                            'month': 'M',
+                        };
+                        const deliveryPrefix = this.safeString (deliveryPrefixes, settlementPeriod, '');
+                        symbolSuffix = '-' + deliveryPrefix + this.yymmdd (expiry, '');
+                    } else if (option) {
                         symbolSuffix = '-' + this.yymmdd (expiry, '');
                         if (option) {
                             strike = this.safeNumber (market, 'strike');

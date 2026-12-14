@@ -623,7 +623,16 @@ export default class coinbaseinternational extends Exchange {
         const optionType = this.safeString (market, 'option_type');
         if (!isComboMarket && (isOption || isFuture)) {
             const expiryString = this.yymmdd (expiry, '');
-            symbol = symbol + '-' + expiryString;
+            let deliveryPrefix = '';
+            if (isFuture) {
+                const deliveryPrefixes: Dict = {
+                    'day': 'D',
+                    'week': 'W',
+                    'month': 'M',
+                };
+                deliveryPrefix = this.safeString (deliveryPrefixes, settlementPeriod, '');
+            }
+            symbol = symbol + '-' + deliveryPrefix + expiryString;
         }
         if (!isComboMarket && isOption) {
             let optionTypeLetter = 'P';

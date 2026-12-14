@@ -1880,7 +1880,7 @@
                 "method": "fetchOpenInterestHistory",
                 "url": "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=BTC-USD-261225&period=1D",
                 "input": [
-                    "BTC/USD:BTC-261225",
+                    "BTC/USD:BTC-Q261225",
                     "1d"
                 ]
             },
@@ -1983,6 +1983,22 @@
                 "url": "https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT",
                 "input": [
                     "BTC/USDT"
+                ]
+            },
+            {
+                "description": "future ticker",
+                "method": "fetchTicker",
+                "url": "https://www.okx.com/api/v5/market/ticker?instId=BTC-USD-261225",
+                "input": [
+                    "BTC/USD:BTC-Q261225"
+                ]
+            },
+            {
+                "description": "future ticker (old symbol format)",
+                "method": "fetchTicker",
+                "url": "https://www.okx.com/api/v5/market/ticker?instId=BTC-USD-261225",
+                "input": [
+                    "BTC/USD:BTC-261225"
                 ]
             }
         ],

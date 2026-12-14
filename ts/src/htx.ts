@@ -1797,7 +1797,9 @@ export default class htx extends Exchange {
                 }
                 if (future) {
                     expiry = this.safeInteger (market, 'delivery_time');
-                    symbol += '-' + this.yymmdd (expiry);
+                    // htx only lists weekly delivery cycles (contract_type: this_week, next_week, quarter), the quarterly one
+                    // turns into a weekly as it approaches expiry, so all future markets carry the weekly prefix
+                    symbol += '-W' + this.yymmdd (expiry);
                 }
             }
             const contractSize = this.safeNumber (market, 'contract_size');

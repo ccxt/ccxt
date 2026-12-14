@@ -3692,10 +3692,10 @@
                     ]
                 },
                 "parsedResponse": {
-                    "BTC/USDT:USDT-260626": [
+                    "BTC/USDT:USDT-Q260626": [
                         {
                             "tier": 1,
-                            "symbol": "BTC/USDT:USDT-260626",
+                            "symbol": "BTC/USDT:USDT-Q260626",
                             "currency": "USDT",
                             "minNotional": 0,
                             "maxNotional": 100000.0,
@@ -3712,7 +3712,7 @@
                         },
                         {
                             "tier": 2,
-                            "symbol": "BTC/USDT:USDT-260626",
+                            "symbol": "BTC/USDT:USDT-Q260626",
                             "currency": "USDT",
                             "minNotional": 100000.0,
                             "maxNotional": 300000.0,

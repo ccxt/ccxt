@@ -5766,7 +5766,7 @@ const GO_STRING_POINTER_TUPLE_CALLS: string[] = [ 'handleMarketTypeAndParams' ];
 const GO_GUARDED_STRING_TUPLE_CALLS: string[] = [ 'handleSubTypeAndParams', 'handleMarginModeAndParams', 'handleOptionStringAndParams', 'handleOptionStringAndParams2', 'getInstType' ];
 const GO_SIBLING_STRING_PASSTHROUGH_PATTERN = '^(create|edit)\\w*OrderRequest$';
 const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable ([
-    [ [0], 'sign createExpiredOptionMarket featureValue watchTrades watchOHLCV unWatchOrderBook unWatchTrades unWatchOHLCV unWatchTicker unWatchMarkPrice unWatchFundingRate fetchOpenInterest'
+    [ [0], 'sign createExpiredOptionMarket legacyFutureSymbol featureValue watchTrades watchOHLCV unWatchOrderBook unWatchTrades unWatchOHLCV unWatchTicker unWatchMarkPrice unWatchFundingRate fetchOpenInterest'
         + ' fetchOpenInterestHistory createMarketBuyOrderWithCost createMarketSellOrderWithCost addMargin reduceMargin closePosition'
         + ' watchFundingRate fetchFundingInterval fetchMarketLeverageTiers fetchGreeks fetchMarkPrice fetchOption fetchPositionsForSymbol'
         + ' fetchPositionsForSymbolWs watchMarkPrice fetchPositionHistory fetchLiquidations watchLiquidations watchMyLiquidations fetchOHLCVWs'
@@ -11101,6 +11101,7 @@ class NewTranspiler {
         // typed locals for the hand-written CCXT Go helpers (see build/go-local-types.js);
         // build/go-worker.ts installs the same hooks for the Piscina path
         installCcxtGoLocalTypes (this.transpiler.goTranspiler, GO_UNIFIED_INT64_PARAMS, GO_UNIFIED_FLOAT64_PARAMS);
+        CCXT_GO_HELPER_RETURN_TYPES['this.LegacyFutureSymbol'] = 'string';  // retyped to string by baseStringReturns
         installCcxtGoIndexableTypes (this.transpiler.goTranspiler);
         installCcxtGoParamTypes (this.transpiler.goTranspiler);
         installCcxtGoDictParams (this.transpiler.goTranspiler);
@@ -11844,7 +11845,8 @@ ${constStatements.join('\n')}
                 // never nil: a nil key panics first, and the SafeString default is that key
                 'GetSupportedMapping': [ 'return *this.SafeString(mapping, key, key)' ],
                 // never nil: both SafeString defaults are the string account parameter
-                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ] };
+                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ],
+                'LegacyFutureSymbol': [ 'return symbolToCheck', 'return ""' ] };
             this.writeGeneratedOnce (BASE_METHODS_FILE, goRetypeStringReturns (this.declareBaseFileStdlibImports (goBaseNativePasses (file), baseFile.stdlibImports), 'BaseExchange', baseStringReturns));
         }
     }

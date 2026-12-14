@@ -1277,9 +1277,9 @@
         "percentage": true,
         "feeSide": "get"
     },
-    "BTC/USD:BTC-231124": {
+    "BTC/USD:BTC-W231124": {
         "id": "BTC231124",
-        "symbol": "BTC/USD:BTC-231124",
+        "symbol": "BTC/USD:BTC-W231124",
         "base": "BTC",
         "quote": "USD",
         "baseId": "btc",
@@ -1418,10 +1418,10 @@
         "percentage": true,
         "feeSide": "get"
     },
-    "BTC/USDT:USDT-240329": {
+    "BTC/USDT:USDT-W240329": {
         "id": "BTC-USDT-240329",
         "lowercaseId": "btc-usdt-240329",
-        "symbol": "BTC/USDT:USDT-240329",
+        "symbol": "BTC/USDT:USDT-W240329",
         "base": "BTC",
         "quote": "USDT",
         "settle": "USDT",
@@ -1477,10 +1477,10 @@
             "trade_partition": "USDT"
         }
     },
-    "BTC/USD:BTC-240628": {
+    "BTC/USD:BTC-W240628": {
         "id": "BTC240628",
         "lowercaseId": "btc240628",
-        "symbol": "BTC/USD:BTC-240628",
+        "symbol": "BTC/USD:BTC-W240628",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",
@@ -1535,7 +1535,7 @@
     "ETH-USDT-240607": {
         "id": "ETH-USDT-240607",
         "lowercaseId": "eth-usdt-240607",
-        "symbol": "ETH/USDT:USDT-240607",
+        "symbol": "ETH/USDT:USDT-W240607",
         "base": "ETH",
         "quote": "USDT",
         "settle": "USDT",

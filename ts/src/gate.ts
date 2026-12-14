@@ -1559,6 +1559,37 @@ export default class gate extends Exchange {
         return result;
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name gate#getFutureDeliveryPrefix
+     * @description returns the delivery-period prefix (W or Q) of a dated future market
+     * @param {object} market the raw delivery contract
+     * @param {int} expiry the expiry timestamp in milliseconds
+     * @param {string} expiryString the expiry date in yymmdd format
+     * @returns {string} the delivery prefix or an empty string when the period is unknown
+     */
+    getFutureDeliveryPrefix (market: Dict, expiry: Int, expiryString: string): string {
+        // the cycle is relative to the current date (WEEKLY, BI-WEEKLY, QUARTERLY, BI-QUARTERLY), a quarterly contract is
+        // reported as weekly in its last week, so the expiry month is used to keep the prefix stable during the contract lifetime
+        const cycle = this.safeString (market, 'cycle', '');
+        const expiryMonth = expiryString.slice (2, 4);
+        const isQuarterMonth = this.inArray (expiryMonth, [ '03', '06', '09', '12' ]);
+        if (cycle.indexOf ('QUARTERLY') >= 0) {
+            return 'Q';
+        }
+        if (cycle.indexOf ('WEEKLY') >= 0) {
+            // quarterly contracts expire on the last friday of the quarter month
+            const nextWeekString: string = this.yymmdd (this.sum (expiry, 604800000), '');
+            const isLastWeekOfMonth = (nextWeekString.slice (2, 4) !== expiryMonth);
+            if (isLastWeekOfMonth && isQuarterMonth) {
+                return 'Q';
+            }
+            return 'W';
+        }
+        return '';
+    }
+
     async fetchFutureMarkets (params: Dict = {}): Promise<Market[]> {
         if (this.safeBool (this.options, 'sandboxMode', false)) {
             return []; // right now sandbox does not have inverse swaps
@@ -1701,7 +1732,8 @@ export default class gate extends Exchange {
         let symbol: string = '';
         let marketType: MarketType = 'swap';
         if (date !== undefined) {
-            symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry, '');
+            const expiryString: string = this.yymmdd (expiry, '');
+            symbol = base + '/' + quote + ':' + settle + '-' + this.getFutureDeliveryPrefix (market, expiry, expiryString) + expiryString;
             marketType = 'future';
         } else {
             symbol = base + '/' + quote + ':' + settle;

@@ -148,10 +148,10 @@
             "block_trade_min_trade_amount": 200000
         }
     },
-    "BTC/USD:BTC-270625": {
+    "BTC/USD:BTC-M270625": {
         "id": "BTC-25JUN27",
         "lowercaseId": "btc-25jun27",
-        "symbol": "BTC/USD:BTC-270625",
+        "symbol": "BTC/USD:BTC-M270625",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",

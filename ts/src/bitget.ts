@@ -2404,7 +2404,7 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
+                symbol = base + '/' + quote + ':' + settle + '-' + this.getFutureDeliveryPrefix (market) + expiryString;
             }
             contract = true;
             inverse = (base === settle);
@@ -2626,6 +2626,26 @@ export default class bitget extends Exchange {
     /**
      * @ignore
      * @method
+     * @name bitget#getFutureDeliveryPrefix
+     * @description returns the delivery-period prefix (W, M or Q) of a dated future market
+     * @param {object} market the raw instrument
+     * @returns {string} the delivery prefix or an empty string when the period is unknown
+     */
+    getFutureDeliveryPrefix (market: Dict): string {
+        const deliveryPeriod = this.safeStringLower (market, 'deliveryPeriod', ''); // this_quarter, next_quarter
+        if (deliveryPeriod.indexOf ('quarter') >= 0) {
+            return 'Q';
+        } else if (deliveryPeriod.indexOf ('month') >= 0) {
+            return 'M';
+        } else if (deliveryPeriod.indexOf ('week') >= 0) {
+            return 'W';
+        }
+        return '';
+    }
+
+    /**
+     * @ignore
+     * @method
      * @description parses a uta instrument
      * @param {object} market the exchange instrument
      * @param {boolean} stock whether the instrument has a stock underlying
@@ -2697,7 +2717,7 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
+                symbol = base + '/' + quote + ':' + settle + '-' + this.getFutureDeliveryPrefix (market) + expiryString;
             }
             contract = true;
             inverse = (base === settle);

@@ -607,7 +607,7 @@
                 "options": { "route": "coinbase", "routeBackend": false },
                 "method": "fetchOHLCV",
                 "input": [
-                    "BTC/USD:BTC-270625",
+                    "BTC/USD:BTC-M270625",
                     "1m",
                     null,
                     3
@@ -1116,7 +1116,7 @@
                 "options": { "route": "coinbase", "routeBackend": false },
                 "method": "fetchTicker",
                 "input": [
-                    "BTC/USD:BTC-270625"
+                    "BTC/USD:BTC-M270625"
                 ],
                 "httpResponse": {
                     "jsonrpc": "2.0",
@@ -1177,7 +1177,7 @@
                         "best_ask_amount": 20000,
                         "best_bid_amount": 2000
                     },
-                    "symbol": "BTC/USD:BTC-270625",
+                    "symbol": "BTC/USD:BTC-M270625",
                     "timestamp": 1788868062305,
                     "datetime": "2026-09-08T11:47:42.305Z",
                     "bid": 81372.5,

@@ -31,7 +31,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://drb.coinbase.com/api/v2/public/get_tradingview_chart_data?instrument_name=BTC-25JUN27&resolution=1&start_timestamp=1788856811139&end_timestamp=1788856931139",
                 "input": [
-                    "BTC/USD:BTC-270625",
+                    "BTC/USD:BTC-M270625",
                     "1m",
                     null,
                     3
@@ -112,6 +112,16 @@
             },
             {
                 "description": "future fetchTicker",
+                "options": { "route": "coinbase", "routeBackend": false },
+                "method": "fetchTicker",
+                "url": "https://drb.coinbase.com/api/v2/public/ticker?instrument_name=BTC-25JUN27",
+                "input": [
+                    "BTC/USD:BTC-M270625"
+                ],
+                "output": null
+            },
+            {
+                "description": "future fetchTicker (old symbol format)",
                 "options": { "route": "coinbase", "routeBackend": false },
                 "method": "fetchTicker",
                 "url": "https://drb.coinbase.com/api/v2/public/ticker?instrument_name=BTC-25JUN27",

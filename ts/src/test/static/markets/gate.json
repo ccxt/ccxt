@@ -3958,10 +3958,10 @@
             ]
         }
     },
-    "BTC/USDT:USDT-260626": {
+    "BTC/USDT:USDT-Q260626": {
         "id": "BTC_USDT_20260626",
         "lowercaseId": null,
-        "symbol": "BTC/USDT:USDT-260626",
+        "symbol": "BTC/USDT:USDT-Q260626",
         "base": "BTC",
         "quote": "USDT",
         "settle": "USDT",

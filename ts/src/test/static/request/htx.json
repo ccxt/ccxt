@@ -390,14 +390,14 @@
                 "input": [
                   [
                     {
-                      "symbol": "BTC/USD:BTC-231124",
+                      "symbol": "BTC/USD:BTC-W231124",
                       "type": "limit",
                       "side": "buy",
                       "amount": 1,
                       "price": 25000
                     },
                     {
-                      "symbol": "BTC/USD:BTC-231124",
+                      "symbol": "BTC/USD:BTC-W231124",
                       "type": "limit",
                       "side": "buy",
                       "amount": 1,
@@ -488,7 +488,7 @@
                 "url": "https://api.huobi.pro/api/v1/contract_order_info",
                 "input": [
                     "357632718898331",
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ],
                 "output": { "symbol": "btc", "order_id": "357632718898331" }
             },
@@ -542,7 +542,7 @@
                 "method": "fetchMyTrades",
                 "url": "https://api.huobi.pro/api/v3/contract_matchresults_exact",
                 "input": [
-                    "BTC/USD:BTC-231124",
+                    "BTC/USD:BTC-W231124",
                     1699457638000,
                     5
                 ],
@@ -650,7 +650,7 @@
                 "url": "https://api.hbdm.com/api/v1/contract_position_info?AccessKeyId=bgbfh5tv3f-83da6485-1bbb64ae-3231b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2023-11-08T15%3A44%3A58&Signature=fHh3rEyD%2FZFqX2z5IXhQNfsTODGyWF%2FYYJrOFniSPvo%3D",
                 "input": [
                     [
-                        "BTC/USD:BTC-231124"
+                        "BTC/USD:BTC-W231124"
                     ]
                 ],
                 "output": {}
@@ -679,7 +679,7 @@
                 "method": "fetchPosition",
                 "url": "https://api.hbdm.com/api/v1/contract_account_position_info?AccessKeyId=bgbfh5tv3f-83da6485-1bbb64ae-3231b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2023-11-08T15%3A44%3A58&Signature=fHh3rEyD%2FZFqX2z5IXhQNfsTODGyWF%2FYYJrOFniSPvo%3D",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ],
                 "output": { "symbol": "btc" }
             }
@@ -706,7 +706,7 @@
                 "method": "fetchOpenInterestHistory",
                 "url": "https://api.hbdm.com/api/v1/contract_his_open_interest?period=60min&amount_type=2&contract_type=next_week&symbol=btc",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             }
         ],
@@ -732,7 +732,7 @@
                 "method": "fetchOpenInterest",
                 "url": "https://api.hbdm.com/api/v1/contract_open_interest?contract_code=BTC231124&contract_type=next_week&symbol=btc",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             }
         ],
@@ -783,7 +783,7 @@
                 "method": "fetchSettlementHistory",
                 "url": "https://api.hbdm.com/api/v1/contract_settlement_records?symbol=btc",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             }
         ],
@@ -814,7 +814,7 @@
                 "url": "https://api.hbdm.com/api/v1/contract_switch_lever_rate?AccessKeyId=bgbfh5tv3f-83da6485-1bbb64ae-3231b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2023-11-08T15%3A44%3A58&Signature=SnWzCM6V5BNqBA95kG8NK9aZPmqkLPiW0USifdlTN9U%3D",
                 "input": [
                     5,
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ],
                 "output": { "lever_rate": 5, "symbol": "btc" }
             }
@@ -977,7 +977,7 @@
                 "method": "fetchTicker",
                 "url": "https://api.huobi.pro/market/detail/merged?symbol=BTC231124",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             }
         ],
@@ -1075,7 +1075,7 @@
                 "method": "fetchTickers",
                 "url": "https://api.huobi.pro/linear-swap-ex/market/detail/batch_merged?business_type=futures",
                 "input": [
-                    ["BTC/USDT:USDT-240329"]
+                    ["BTC/USDT:USDT-W240329"]
                 ]
             },
             {
@@ -1126,7 +1126,7 @@
                 "method": "fetchTickers",
                 "url": "https://api.huobi.pro/market/detail/batch_merged",
                 "input": [
-                    ["BTC/USD:BTC-231124"]
+                    ["BTC/USD:BTC-W231124"]
                 ]
             }
         ],
@@ -1160,7 +1160,7 @@
                 "method": "fetchOrderBook",
                 "url": "https://api.huobi.pro/market/depth?type=step0&symbol=BTC231124",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             }
         ],
@@ -1194,7 +1194,7 @@
                 "method": "fetchTrades",
                 "url": "https://api.huobi.pro/market/history/trade?symbol=BTC231124&size=1000",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             }
         ],
@@ -1220,6 +1220,14 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&from=1710800086&to=1710920026&contract_code=BTC-USDT-240329",     
                 "input": [
+                  "BTC/USDT:USDT-W240329"
+                ]
+            },
+            {
+                "description": "without arguments (old symbol format)",
+                "method": "fetchOHLCV",
+                "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&from=1710800086&to=1710920026&contract_code=BTC-USDT-240329",
+                "input": [
                   "BTC/USDT:USDT-240329"
                 ]
             },
@@ -1236,7 +1244,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.hbdm.com/market/history/kline?period=1min&from=1710800037&to=1710919977&symbol=BTC240628",
                 "input": [
-                  "BTC/USD:BTC-240628"
+                  "BTC/USD:BTC-W240628"
                 ]
             },
             {
@@ -1264,7 +1272,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&from=1620000000&to=1620119940&contract_code=BTC-USDT-240329",     
                 "input": [
-                  "BTC/USDT:USDT-240329",
+                  "BTC/USDT:USDT-W240329",
                   "1m",
                   1620000000000
                 ]
@@ -1274,7 +1282,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.hbdm.com/market/history/kline?period=1min&from=1620000000&to=1620119940&symbol=BTC240628",
                 "input": [
-                  "BTC/USD:BTC-240628",
+                  "BTC/USD:BTC-W240628",
                   "1m",
                   1620000000000
                 ]
@@ -1317,7 +1325,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.hbdm.com/linear-swap-ex/market/history/kline?period=1min&size=2&from=1620000000&to=1620000060&contract_code=BTC-USDT-240329",
                 "input": [
-                  "BTC/USDT:USDT-240329",
+                  "BTC/USDT:USDT-W240329",
                   "1m",
                   1620000000000,
                   2
@@ -1328,7 +1336,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.hbdm.com/market/history/kline?period=1min&size=2&from=1620000000&to=1620000060&symbol=BTC240628",
                 "input": [
-                  "BTC/USD:BTC-240628",
+                  "BTC/USD:BTC-W240628",
                   "1m",
                   1620000000000,
                   2
@@ -1434,7 +1442,7 @@
                 "method": "fetchOHLCV",
                 "url": "https://api.huobi.pro/market/history/kline?period=1min&from=1702411463&to=1702531403&symbol=BTC231124",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ]
             },
             {
@@ -1555,7 +1563,7 @@
                 "method": "fetchFundingHistory",
                 "url": "https://api.hbdm.com/api/v3/contract_financial_record_exact",
                 "input": [
-                    "BTC/USD:BTC-231124"
+                    "BTC/USD:BTC-W231124"
                 ],
                 "output": { "type": "30,31", "symbol": "BTC231124" }
             }
@@ -1578,7 +1586,7 @@
                 "method": "closePosition",
                 "url": "https://api.hbdm.com/api/v1/lightning_close_position?AccessKeyId=bgbfh5tv3f-83da6485-1bbb64ae-3231b&SignatureMethod=HmacSHA256&SignatureVersion=2&Timestamp=2024-05-27T23%3A12%3A28&Signature=Ku0JINwbbWJOQSKRLn%2BzzMXYyFKMO8m%2FCPgbJtJXjS0%3D",
                 "input": [
-                    "BTC/USD:BTC-240628",
+                    "BTC/USD:BTC-W240628",
                     "sell",
                     {
                         "amount": 1

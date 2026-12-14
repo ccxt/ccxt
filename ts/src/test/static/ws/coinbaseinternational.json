@@ -2381,7 +2381,7 @@
             {
                 "description": "future watch OHLCV",
                 "input": [
-                    "BTC/USD:BTC-270625"
+                    "BTC/USD:BTC-M270625"
                 ],
                 "url": "wss://streams.drb.coinbase.com/ws/api/v2",
                 "messages": [
@@ -2588,7 +2588,7 @@
                 "description": "future watch bids asks",
                 "input": [
                     [
-                        "BTC/USD:BTC-270625"
+                        "BTC/USD:BTC-M270625"
                     ]
                 ],
                 "url": "wss://streams.drb.coinbase.com/ws/api/v2",
@@ -2649,7 +2649,7 @@
                 ],
                 "parsedResponses": [
                     {
-                        "BTC/USD:BTC-270625": {
+                        "BTC/USD:BTC-M270625": {
                             "info": {
                                 "timestamp": 1789537021388,
                                 "instrument_name": "BTC-25JUN27",
@@ -2658,7 +2658,7 @@
                                 "best_ask_amount": 20000,
                                 "best_bid_amount": 24000
                             },
-                            "symbol": "BTC/USD:BTC-270625",
+                            "symbol": "BTC/USD:BTC-M270625",
                             "timestamp": 1789537021388,
                             "datetime": "2026-09-16T05:37:01.388Z",
                             "bid": 78777.5,
@@ -2682,7 +2682,7 @@
                         }
                     },
                     {
-                        "BTC/USD:BTC-270625": {
+                        "BTC/USD:BTC-M270625": {
                             "info": {
                                 "timestamp": 1789537021840,
                                 "instrument_name": "BTC-25JUN27",
@@ -2691,7 +2691,7 @@
                                 "best_ask_amount": 20000,
                                 "best_bid_amount": 100
                             },
-                            "symbol": "BTC/USD:BTC-270625",
+                            "symbol": "BTC/USD:BTC-M270625",
                             "timestamp": 1789537021840,
                             "datetime": "2026-09-16T05:37:01.840Z",
                             "bid": 78780,
@@ -3697,7 +3697,7 @@
             {
                 "description": "future watch ticker",
                 "input": [
-                    "BTC/USD:BTC-270625"
+                    "BTC/USD:BTC-M270625"
                 ],
                 "url": "wss://streams.drb.coinbase.com/ws/api/v2",
                 "messages": [
@@ -3784,7 +3784,7 @@
                             "best_ask_amount": 20000,
                             "best_bid_amount": 24030
                         },
-                        "symbol": "BTC/USD:BTC-270625",
+                        "symbol": "BTC/USD:BTC-M270625",
                         "timestamp": 1789536741111,
                         "datetime": "2026-09-16T05:32:21.111Z",
                         "bid": 78732.5,

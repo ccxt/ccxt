@@ -1805,10 +1805,10 @@
         "percentage": null,
         "instIdCode": 10536
     },
-    "BTC/USD:BTC-261225": {
+    "BTC/USD:BTC-Q261225": {
         "id": "BTC-USD-261225",
         "lowercaseId": null,
-        "symbol": "BTC/USD:BTC-261225",
+        "symbol": "BTC/USD:BTC-Q261225",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",

@@ -1792,6 +1792,43 @@ export default class okx extends Exchange {
         return result;
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name okx#getFutureDeliveryPrefix
+     * @description returns the delivery-period prefix (W, M or Q) of a dated future market
+     * @param {object} market the raw instrument
+     * @param {string} expiryString the expiry date in yymmdd format
+     * @returns {string} the delivery prefix or an empty string when the period is unknown
+     */
+    getFutureDeliveryPrefix (market: Dict, expiryString: string): string {
+        // the alias is relative to the current date, a quarterly contract becomes "this_month" and then "this_week" as it approaches
+        // the expiry, so the expiry month is used to keep the prefix of a market stable during the whole lifetime of the contract
+        const alias = this.safeString (market, 'alias');
+        const expiryMonth = expiryString.slice (2, 4);
+        const isQuarterMonth = this.inArray (expiryMonth, [ '03', '06', '09', '12' ]);
+        const quarterlyAliases = [ 'quarter', 'next_quarter', 'third_quarter', 'fourth_quarter' ];
+        const monthlyAliases = [ 'this_month', 'next_month' ];
+        const weeklyAliases = [ 'this_week', 'next_week' ];
+        if (this.inArray (alias, quarterlyAliases)) {
+            return 'Q';
+        }
+        if (this.inArray (alias, monthlyAliases)) {
+            return isQuarterMonth ? 'Q' : 'M';
+        }
+        if (this.inArray (alias, weeklyAliases)) {
+            // monthly and quarterly contracts expire on the last friday of the month
+            const expiry = this.safeInteger (market, 'expTime');
+            const nextWeekString: string = this.yymmdd (this.sum (expiry, 604800000));
+            const isLastWeekOfMonth = (nextWeekString.slice (2, 4) !== expiryMonth);
+            if (isLastWeekOfMonth) {
+                return isQuarterMonth ? 'Q' : 'M';
+            }
+            return 'W';
+        }
+        return '';
+    }
+
     override parseMarket (market: Dict): Market {
         //
         //     {
@@ -1898,7 +1935,8 @@ export default class okx extends Exchange {
             if (future) {
                 expiry = this.safeInteger (market, 'expTime');
                 if (expiry !== undefined) {
-                    symbol = settledSymbol + '-' + this.yymmdd (expiry);
+                    const expiryString: string = this.yymmdd (expiry);
+                    symbol = settledSymbol + '-' + this.getFutureDeliveryPrefix (market, expiryString) + expiryString;
                 }
             } else if (option) {
                 expiry = this.safeInteger (market, 'expTime');

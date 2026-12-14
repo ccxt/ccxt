@@ -1393,7 +1393,16 @@ export default class xt extends Exchange {
             expiry = this.safeInteger (market, 'deliveryDate');
             const productType = this.safeString (market, 'productType');
             if (productType !== 'perpetual') {
-                symbol = symbol + '-' + this.yymmdd (expiry);
+                const contractType = this.safeString (market, 'contractType', '');
+                let deliveryPrefix = '';
+                if (contractType.indexOf ('QUARTER') >= 0) {
+                    deliveryPrefix = 'Q';
+                } else if (contractType.indexOf ('MONTH') >= 0) {
+                    deliveryPrefix = 'M';
+                } else if (contractType.indexOf ('WEEK') >= 0) {
+                    deliveryPrefix = 'W';
+                }
+                symbol = symbol + '-' + deliveryPrefix + this.yymmdd (expiry);
                 type = 'future';
                 future = true;
             } else {

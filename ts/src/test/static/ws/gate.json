@@ -6873,7 +6873,7 @@
             {
                 "description": "delivery future trade unsubscribe acknowledgement",
                 "input": [
-                    "BTC/USDT:USDT-260626"
+                    "BTC/USDT:USDT-Q260626"
                 ],
                 "url": "wss://fx-ws.gateio.ws/v4/ws/delivery/usdt",
                 "messages": [
