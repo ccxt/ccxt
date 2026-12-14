@@ -202,7 +202,20 @@ func ConvertAscii(input any) any {
 
 // dump function to print passed arguments
 func Dump(args ...any) {
-	fmt.Println(args...)
+	// Keep optional command-line fields readable without mutating a caller's options.
+	values := make([]any, len(args))
+	for i, arg := range args {
+		if fields, ok := arg.(map[string]any); ok {
+			record := make(map[string]any, len(fields))
+			for k, value := range fields {
+				record[k] = DerefScalar(value)
+			}
+			values[i] = record
+		} else {
+			values[i] = DerefScalar(arg)
+		}
+	}
+	fmt.Println(values...)
 }
 
 // ioFileExists function to check if a file exists
@@ -781,8 +794,7 @@ func InitExchange(exchangeId string, exchangeOptions map[string]any, wsFlags ...
 	if !success {
 		return nil
 	}
-	globalSettings, _ := exchangeOptions.(map[string]any)
-	globalOptions, _ := globalSettings["options"].(map[string]any)
+	globalOptions, _ := exchangeOptions["options"].(map[string]any)
 	if globalOptions == nil {
 		globalOptions = map[string]any{}
 	}

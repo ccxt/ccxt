@@ -845,7 +845,8 @@ function selfTest(driver: NewTranspiler) {
         }
         async fetchCount(limit: number = 1): Promise<number> { return limit; }
     }
-    function testDemo() { const n = 7; }`;
+    function testDemo() { const n = 7; }
+    function testSetup(exchangeId: string) { const exchange = initExchange(exchangeId, {}, false); }`;
     const { sourceFile, checker } = createInMemoryIRProgram(src, 'ts/src/demo.ts');
     const mod = lowerSourceFile(sourceFile, checker, { strict: true });
     const code = new GoPrinter().printModule(mod, {
@@ -855,7 +856,9 @@ function selfTest(driver: NewTranspiler) {
     assert.ok(code.includes('"Invalid InstrumentId": 1,\n\t\t"This endpoint requires 2FACode along with the payload": 2,'));
     assert.ok(code.includes('FetchCount(options ...FetchCountOptions) (float64, error) {\n\n\topts := FetchCountOptionsStruct{}\n\n'));
     assert.ok(code.includes('r := <-this.FetchCountAsync(opts.Limit)'));
-    assert.match(new GoTestPrinter([mod], driver.createGeneratedHeader()).print(mod, 'base'), /func TestDemo\(\)/);
+    const tests = new GoTestPrinter([mod], driver.createGeneratedHeader()).print(mod, 'base');
+    assert.match(tests, /func TestDemo\(\)/);
+    assert.ok(tests.includes('InitExchange(*exchangeId, map[string]any{}, false)'));
     const gofmt = resolveGofmt();
     if (gofmt) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccxt-check-gofmt-'));
