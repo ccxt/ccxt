@@ -613,13 +613,11 @@ export class GoTestPrinter {
                 const deref = this.mode !== 'cache' ? `DerefScalar(${value.code})` : value.code;
                 this.line(`${raw} := ${deref}`);
                 this.line(`var ${ptr} ${type}`);
-                this.line(`if ${raw} != nil {`);
-                this.indent++;
+                this.open(`if ${raw} != nil`);
                 const val = this.temp('val');
                 this.line(`var ${val} ${type.slice(1)} = ${this.as(expr(raw, 'any'), type.slice(1))}`);
                 this.line(`${ptr} = &${val}`);
-                this.indent--;
-                this.line(`}`);
+                this.close();
                 return ptr;
             }
             const name = this.temp('arg');
