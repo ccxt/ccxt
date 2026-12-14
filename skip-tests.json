@@ -341,6 +341,7 @@
         }
     },
     "bitfinex": {
+        "until": "2027-01-11",
         "skipMethods": {
             "loadMarkets": {
                 "currencyIdAndCode": "broken currencies"
@@ -358,6 +359,10 @@
             },
             "orderBook": {
                 "compareToNextItem": "multiple bids might have same value"
+            },
+            "fetchOrderBook": {
+                "timestamp": "Bitfinex REST books return price levels without a snapshot timestamp",
+                "datetime": "Bitfinex REST books return price levels without a snapshot timestamp"
             },
             "watchOrderBook": "complete skip (todo fix) because of frequent checksum mismatches: https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3553 and also for this https://app.travis-ci.com/github/ccxt/ccxt/builds/269129438#L3999",
             "fetchTickers": {
