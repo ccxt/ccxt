@@ -1836,8 +1836,7 @@ export default class hyperliquid extends hyperliquidRest {
             const error = new ExchangeError (this.id + ' ' + ret_msg);
             // An uncorrelated error is not proof that an in-flight order failed.
             // Settle these futures with an unknown outcome rather than leave them hanging.
-            const futures: Dict = client.futures;
-            const messageHashes = Object.keys (futures);
+            const messageHashes: string[] = this.findMessageHashes (client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const pendingHash = messageHashes[i];
                 if (pendingHash.indexOf ('post:') === 0) {
