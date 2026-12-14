@@ -1314,7 +1314,7 @@ export default class bithumb extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.generation] if you want to use the API generation 1 or 2, default is 2
-     * @param {int} [params.until] generation 2 only, timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] generation 2 only, timestamp in ms of the latest candle to fetch (inclusive)
      * @param {boolean} [params.paginate] generation 2 only, default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -1328,10 +1328,40 @@ export default class bithumb extends Exchange {
         let data: List = [];
         if (generation === 2) {
             const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
-            if (paginate) {
-                return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 200) as OHLCV[];
-            }
             const until = this.safeInteger (paramsGeneration, 'until');
+            const duration = this.parseTimeframe (timeframe) * 1000;
+            if (paginate) {
+                let paginationSince: Int = undefined;
+                let paginationParams = paramsPaginate;
+                if ((since !== undefined) && (until !== undefined)) {
+                    // Align fixed intervals to KST candle opens. Weeks start on Monday, three days before the Unix epoch.
+                    let last = this.parseToInt (until / 1000) * 1000;
+                    if (timeframe !== '1M') {
+                        let offset = 32400000;
+                        if (timeframe === '1w') {
+                            offset = 291600000;
+                        }
+                        const localSince = this.parseToInt (this.sum (since, offset));
+                        const localUntil = this.parseToInt (this.sum (until, offset));
+                        const firstOpen = this.parseToInt (Math.ceil (localSince / duration)) * duration;
+                        const lastOpen = this.parseToInt (localUntil / duration) * duration;
+                        paginationSince = firstOpen - offset;
+                        last = lastOpen - offset;
+                        if (limit !== undefined) {
+                            const limitEnd: int = this.sum (paginationSince, duration * (limit - 1));
+                            if (limitEnd < last) {
+                                last = limitEnd;
+                            }
+                        }
+                    }
+                    // The paginator expects an exclusive end, but each request includes the last candle.
+                    paginationParams = this.extend (paramsPaginate, { 'until': this.sum (last, 1) });
+                }
+                if (paginationSince === undefined) {
+                    paginationSince = since;
+                }
+                return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, paginationSince, limit, timeframe, paginationParams, 200) as OHLCV[];
+            }
             const requestParams = this.omit (paramsGeneration, [ 'until', 'paginate' ]);
             request['market'] = this.getGen2MarketId (market);
             // the v1 candles endpoints return at most 200 candles, and a single candle when count is omitted
@@ -1346,17 +1376,19 @@ export default class bithumb extends Exchange {
             // and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
             let to: Int = undefined;
             if (until !== undefined) {
-                to = this.sum (until, 1000); // `to` is exclusive with second precision, keep the candle that opens at `until`
+                const untilSecond = this.parseToInt (until / 1000) * 1000;
+                to = this.sum (untilSecond, 1000);
             }
             if (since !== undefined) {
-                const duration = this.parseTimeframe (timeframe) * 1000;
-                const sinceEnd = this.sum (since, duration * count);
+                // Round up so a fractional second after an open does not cost us the last candle.
+                const sinceStart = this.parseToInt (Math.ceil (since / 1000)) * 1000;
+                const sinceEnd: int = this.sum (sinceStart, duration * count);
                 if ((to === undefined) || (sinceEnd < to)) {
                     to = sinceEnd;
                 }
             }
             if (to !== undefined) {
-                const toKst = to + 32400000;
+                const toKst: int = this.sum (to, 32400000);
                 request['to'] = this.ymdhms (toKst, ' ');
             }
             if (timeframe === '1d') {
@@ -1583,7 +1615,10 @@ export default class bithumb extends Exchange {
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'fetchTrades', 'generation', 2);
         const market = this.market (symbol);
         const request: Dict = {};
-        if (limit !== undefined) {
+        if ((since !== undefined) && (limit !== undefined)) {
+            // Both endpoints return the latest trades. Apply the limit locally after filtering by since.
+            request['count'] = (generation === 2) ? 500 : 100;
+        } else if (limit !== undefined) {
             request['count'] = limit;
         }
         let data: List = [];
