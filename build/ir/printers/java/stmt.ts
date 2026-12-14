@@ -8,6 +8,7 @@ import {
     type IRStmt,
     type IRType,
 } from '../../types.js';
+import { someIRNode } from '../../walk.js';
 import type { JavaPrintContext } from './context.js';
 import { returnKind } from './usage.js';
 import {
@@ -46,37 +47,11 @@ function isThisZeroArgCall(s: IRStmt, methodName: string): boolean {
 }
 
 function exprReferencesVar(e: IRExpr | undefined, name: string): boolean {
-    if (!e) return false;
-    if (e.kind === 'varRef') return e.name === name;
-    for (const v of Object.values(e)) {
-        if (Array.isArray(v)) {
-            for (const item of v) {
-                if (item && typeof item === 'object' && exprReferencesVar(item as IRExpr, name)) return true;
-            }
-        } else if (v && typeof v === 'object' && 'kind' in v) {
-            if (exprReferencesVar(v as IRExpr, name)) return true;
-        }
-    }
-    return false;
+    return e ? someIRNode(e, (n) => n.kind === 'varRef' && n.name === name) : false;
 }
 
 function stmtListReferencesVar(stmts: readonly IRStmt[], name: string): boolean {
-    for (const s of stmts) {
-        for (const [k, v] of Object.entries(s)) {
-            if (k === 'body' || k === 'thenBody' || k === 'elseBody' || k === 'tryBody' || k === 'catchBody' || k === 'finallyBody') {
-                if (Array.isArray(v) && stmtListReferencesVar(v as IRStmt[], name)) return true;
-            } else if (k === 'cases' && Array.isArray(v)) {
-                for (const c of v as Array<{ test?: IRExpr; body: IRStmt[] }>) {
-                    if (exprReferencesVar(c.test, name) || stmtListReferencesVar(c.body, name)) return true;
-                }
-            } else if (k === 'init' && s.kind === 'forLoop' && v) {
-                if (stmtListReferencesVar([v as IRStmt], name)) return true;
-            } else if (v && typeof v === 'object' && 'kind' in v) {
-                if (exprReferencesVar(v as IRExpr, name)) return true;
-            }
-        }
-    }
-    return false;
+    return someIRNode(stmts, (n) => n.kind === 'varRef' && n.name === name);
 }
 
 function unwrapParen(e: IRExpr): IRExpr {

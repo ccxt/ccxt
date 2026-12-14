@@ -7,6 +7,7 @@ import {
     type IRExpr,
     type IRMethod,
 } from '../../types.js';
+import { someIRNode } from '../../walk.js';
 import {
     BASE_CALL_SPECS,
     BASE_MUT_SELF_METHODS,
@@ -1962,14 +1963,14 @@ function convertTypedArgToBaseArg(arg: TypedExpr | undefined, kind: BaseArgKind,
     }
 }
 
-function needsMutableReceiver(ctx: RustMethodContext, node: unknown): boolean {
-    if (!node || typeof node !== 'object') return false;
-    const e = node as IRExpr;
-    if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
-        if (e.isImplicitApi || ctx.mutatingMethods.has(e.method) || BASE_MUT_SELF_METHODS.has(e.method)) return true;
-        if (ctx.parentExchangeId && e.calleeSig?.declaringClass === ctx.parentExchangeId) return true;
-    }
-    return Object.entries(node).some(([key, value]) => key !== 'type' && key !== 'calleeSig' && needsMutableReceiver(ctx, value));
+function needsMutableReceiver(ctx: RustMethodContext, node: IRExpr): boolean {
+    return someIRNode(node, (e) => {
+        if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
+            if (e.isImplicitApi || ctx.mutatingMethods.has(e.method) || BASE_MUT_SELF_METHODS.has(e.method)) return true;
+            if (ctx.parentExchangeId && e.calleeSig?.declaringClass === ctx.parentExchangeId) return true;
+        }
+        return false;
+    });
 }
 
 function ownCall(ctx: RustMethodContext, method: IRMethod, args: string[]): string {

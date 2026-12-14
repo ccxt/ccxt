@@ -1,6 +1,7 @@
 // Consumer-side evidence for locals whose producer has erased its result to Object.
 import { CCXT_TYPE_IMPORTS } from '../../../javaUtilImports.js';
 import { type IRExpr, type IRStmt, isNumericType, unwrapNullable } from '../../types.js';
+import { forEachIRChild, type IRNode } from '../../walk.js';
 import type { JavaPrintContext } from './context.js';
 import {
     BASE_ASYNC_PARAM_OVERRIDES,
@@ -200,13 +201,7 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
             use(e.right, type);
         }
     }
-    function visit(node: unknown): void {
-        if (!node || typeof node !== 'object') return;
-        if (Array.isArray(node)) {
-            for (const child of node) visit(child);
-            return;
-        }
-        const n = node as IRExpr | IRStmt;
+    function visit(n: IRNode): void {
         switch (n.kind) {
         case 'lambda': return; // different bindings and return type
         case 'varDecl':
@@ -313,13 +308,13 @@ export function collectLocalUsage(ctx: JavaPrintContext, body: unknown): Map<str
             }
             break;
         }
-        // Also descend through untagged dict entries, array elements and switch cases.
-        for (const [k, child] of Object.entries(node)) {
-            if (k === 'span' || k === 'comments' || k === 'calleeSig' || k === 'type' || k.endsWith('Type')) continue;
-            visit(child);
-        }
+        forEachIRChild(n, visit);
     }
-    visit(body);
+    if (Array.isArray(body)) {
+        for (let i = 0; i < body.length; i++) visit(body[i] as IRNode);
+    } else if (body && typeof body === 'object') {
+        visit(body as IRNode);
+    }
     // Safe-reader probes can disprove a candidate (e.g. data assigned to a
     // dictionary in one branch, read at index 0 in another), not establish it.
     for (const [name, type] of guardedReads) out.get(name)?.add(type);

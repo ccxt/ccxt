@@ -1,4 +1,5 @@
 import { isNullableType, unwrapNullable, type IRExpr, type IRMethod, type IRParam, type IRStmt, type IRType } from '../../types.js';
+import { forEachIRChild, type IRNode } from '../../walk.js';
 
 type Call = Extract<IRExpr, { kind: 'methodCall' }>;
 interface Binding {
@@ -110,14 +111,22 @@ export class GoSignatureFacts {
                 if (/@returns?\s+\{float\}/i.test(comment.text)) floatResults.add(method.name);
             }
             let lambdaDepth = 0;
-            const visit = (value: unknown, scope: Map<string, Binding>): void => {
-                if (!value || typeof value !== 'object') return;
-                if (Array.isArray(value)) {
-                    const block = new Map(scope);
-                    for (const item of value) visit(item, block);
-                    return;
+            let curScope: Map<string, Binding> = bindings;
+            const visitCur = (child: IRNode): void => visit(child, curScope);
+            const visitBlock = (stmts: readonly IRStmt[] | undefined, scope: Map<string, Binding>): void => {
+                if (!stmts || !stmts.length) return;
+                let block = scope;
+                for (let i = 0; i < stmts.length; i++) {
+                    const k = stmts[i].kind;
+                    if (k === 'varDecl' || k === 'arrayDestructure' || k === 'objectDestructure') {
+                        block = new Map(scope);
+                        break;
+                    }
                 }
-                const node = value as IRExpr | IRStmt;
+                for (let i = 0; i < stmts.length; i++) visit(stmts[i], block);
+            };
+            const visit = (node: IRNode | undefined, scope: Map<string, Binding>): void => {
+                if (!node) return;
                 if (node.kind === 'varRef') {
                     const binding = scope.get(node.name);
                     if (binding) refs.set(node, binding);
@@ -142,7 +151,8 @@ export class GoSignatureFacts {
                     scope = new Map(scope);
                     for (const p of node.params) scope.delete(p.name);
                     lambdaDepth++;
-                    visit(node.body, scope);
+                    if (Array.isArray(node.body)) visitBlock(node.body, scope);
+                    else visit(node.body, scope);
                     lambdaDepth--;
                     return;
                 } else if (node.kind === 'forOf' || node.kind === 'forIn' || node.kind === 'forRange') {
@@ -152,11 +162,11 @@ export class GoSignatureFacts {
                 } else if (node.kind === 'forLoop') {
                     scope = new Map(scope);
                 } else if (node.kind === 'tryStmt' && node.catchVar) {
-                    visit(node.tryBody, scope);
+                    visitBlock(node.tryBody, scope);
                     const caught = new Map(scope);
                     caught.delete(node.catchVar);
-                    visit(node.catchBody, caught);
-                    visit(node.finallyBody, scope);
+                    visitBlock(node.catchBody, caught);
+                    visitBlock(node.finallyBody, scope);
                     return;
                 } else if (node.kind === 'returnStmt' && node.value && !lambdaDepth && method.returnType.kind === 'float') {
                     const values = returns.get(method) ?? [];
@@ -200,10 +210,58 @@ export class GoSignatureFacts {
                     && node.target.kind === 'varRef' && scope.get(node.target.name)?.tag === 'payload') {
                     this.arrayPayload = true;
                 }
-                // Visit statement blocks, expression children and literal entries,
-                // not checker signatures, comments, spans or recursive IR types.
-                for (const [key, child] of Object.entries(value)) {
-                    if (key !== 'type' && key !== 'span' && key !== 'calleeSig' && key !== 'comments' && !key.endsWith('Type')) visit(child, scope);
+                switch (node.kind) {
+                case 'ifStmt':
+                    visit(node.cond, scope);
+                    visitBlock(node.thenBody, scope);
+                    visitBlock(node.elseBody, scope);
+                    break;
+                case 'forRange':
+                    visit(node.start, scope);
+                    visit(node.end, scope);
+                    visit(node.step, scope);
+                    visitBlock(node.body, scope);
+                    break;
+                case 'forLoop':
+                    visit(node.init, scope);
+                    visit(node.cond, scope);
+                    visit(node.update, scope);
+                    visitBlock(node.body, scope);
+                    break;
+                case 'forOf':
+                    visit(node.iterable, scope);
+                    visitBlock(node.body, scope);
+                    break;
+                case 'forIn':
+                    visit(node.object, scope);
+                    visitBlock(node.body, scope);
+                    break;
+                case 'whileStmt':
+                    visit(node.cond, scope);
+                    visitBlock(node.body, scope);
+                    break;
+                case 'switchStmt':
+                    visit(node.discr, scope);
+                    for (let i = 0; i < node.cases.length; i++) {
+                        const c = node.cases[i];
+                        if (c.test) visit(c.test, scope);
+                        visitBlock(c.body, scope);
+                    }
+                    break;
+                case 'tryStmt':
+                    visitBlock(node.tryBody, scope);
+                    visitBlock(node.catchBody, scope);
+                    visitBlock(node.finallyBody, scope);
+                    break;
+                case 'blockStmt':
+                    visitBlock(node.body, scope);
+                    break;
+                default: {
+                    const prevScope = curScope;
+                    curScope = scope;
+                    forEachIRChild(node, visitCur);
+                    curScope = prevScope;
+                }
                 }
                 if (node.kind === 'typeCheck' && node.check !== 'isNull') testShape(node.target, node.check);
                 const checked = node.kind === 'compare' ? (node.left.kind === 'nullLit' ? node.right : node.right.kind === 'nullLit' ? node.left : undefined)
@@ -219,7 +277,7 @@ export class GoSignatureFacts {
                     }
                 }
             };
-            visit(method.body, bindings);
+            visitBlock(method.body, bindings);
         }
 
         // Carry unanimous concrete inputs through unmodified parameter forwards.

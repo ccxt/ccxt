@@ -57,18 +57,41 @@ export const IR_VOID: IRType = { kind: 'void' };
 export const IR_NEVER: IRType = { kind: 'never' };
 export const IR_NULL: IRType = { kind: 'null' };
 
+const IR_ANY_PLAIN: IRType = { kind: 'any' };
+const IR_NULLABLE_STRING: IRType = { kind: 'nullable', inner: IR_STRING };
+const IR_NULLABLE_INT: IRType = { kind: 'nullable', inner: IR_INT };
+const IR_NULLABLE_FLOAT: IRType = { kind: 'nullable', inner: IR_FLOAT };
+const IR_NULLABLE_BOOL: IRType = { kind: 'nullable', inner: IR_BOOL };
+const IR_ARRAY_ANY: IRType = { kind: 'array', elem: IR_ANY_PLAIN };
+const IR_ARRAY_STRING: IRType = { kind: 'array', elem: IR_STRING };
+const IR_DICT_ANY: IRType = { kind: 'dict', value: IR_ANY_PLAIN };
+const IR_NULLABLE_ARRAY_ANY: IRType = { kind: 'nullable', inner: IR_ARRAY_ANY };
+const IR_NULLABLE_ARRAY_STRING: IRType = { kind: 'nullable', inner: IR_ARRAY_STRING };
+const IR_NULLABLE_DICT_ANY: IRType = { kind: 'nullable', inner: IR_DICT_ANY };
+const STRUCT_CACHE = new Map<string, IRType>();
+const CLASS_CACHE = new Map<string, IRType>();
+
 export function irAny(reason?: string): IRType {
-    return reason !== undefined ? { kind: 'any', reason } : { kind: 'any' };
+    return reason !== undefined ? { kind: 'any', reason } : IR_ANY_PLAIN;
 }
 
 export function irNullable(inner: IRType): IRType {
     if (inner.kind === 'nullable' || inner.kind === 'null' || inner.kind === 'any') {
         return inner;
     }
+    if (inner === IR_STRING) return IR_NULLABLE_STRING;
+    if (inner === IR_INT) return IR_NULLABLE_INT;
+    if (inner === IR_FLOAT) return IR_NULLABLE_FLOAT;
+    if (inner === IR_BOOL) return IR_NULLABLE_BOOL;
+    if (inner === IR_DICT_ANY) return IR_NULLABLE_DICT_ANY;
+    if (inner === IR_ARRAY_ANY) return IR_NULLABLE_ARRAY_ANY;
+    if (inner === IR_ARRAY_STRING) return IR_NULLABLE_ARRAY_STRING;
     return { kind: 'nullable', inner };
 }
 
 export function irArray(elem: IRType): IRType {
+    if (elem === IR_ANY_PLAIN) return IR_ARRAY_ANY;
+    if (elem === IR_STRING) return IR_ARRAY_STRING;
     return { kind: 'array', elem };
 }
 
@@ -77,15 +100,26 @@ export function irTuple(elems: readonly IRType[]): IRType {
 }
 
 export function irDict(value: IRType): IRType {
+    if (value === IR_ANY_PLAIN) return IR_DICT_ANY;
     return { kind: 'dict', value };
 }
 
 export function irStruct(name: string): IRType {
-    return { kind: 'struct', name };
+    let t = STRUCT_CACHE.get(name);
+    if (t === undefined) {
+        t = { kind: 'struct', name };
+        STRUCT_CACHE.set(name, t);
+    }
+    return t;
 }
 
 export function irClass(name: string): IRType {
-    return { kind: 'class', name };
+    let t = CLASS_CACHE.get(name);
+    if (t === undefined) {
+        t = { kind: 'class', name };
+        CLASS_CACHE.set(name, t);
+    }
+    return t;
 }
 
 export function irPromise(inner: IRType): IRType {
@@ -143,6 +177,43 @@ export function isDictIRType(t: IRType): boolean {
 
 export function isBytesIRType(t: IRType): boolean {
     return unwrapNullable(t).kind === 'bytes';
+}
+
+export function irTypeEquals(a: IRType, b: IRType): boolean {
+    if (a === b) return true;
+    if (a.kind !== b.kind) return false;
+    switch (a.kind) {
+    case 'string': case 'int': case 'float': case 'bool': case 'bytes':
+    case 'void': case 'never': case 'null': case 'any':
+        return true;
+    case 'nullable':
+        return irTypeEquals(a.inner, (b as typeof a).inner);
+    case 'array':
+        return irTypeEquals(a.elem, (b as typeof a).elem);
+    case 'dict':
+        return irTypeEquals(a.value, (b as typeof a).value);
+    case 'promise':
+        return irTypeEquals(a.inner, (b as typeof a).inner);
+    case 'struct':
+    case 'class':
+        return a.name === (b as typeof a).name;
+    case 'tuple': {
+        const be = (b as typeof a).elems;
+        if (a.elems.length !== be.length) return false;
+        for (let i = 0; i < a.elems.length; i++) {
+            if (!irTypeEquals(a.elems[i], be[i])) return false;
+        }
+        return true;
+    }
+    case 'union': {
+        const bm = (b as typeof a).members;
+        if (a.members.length !== bm.length) return false;
+        for (let i = 0; i < a.members.length; i++) {
+            if (!irTypeEquals(a.members[i], bm[i])) return false;
+        }
+        return true;
+    }
+    }
 }
 
 export function formatIRType(t: IRType): string {

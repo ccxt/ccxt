@@ -10,6 +10,7 @@ import {
     type IRType,
 } from '../../types.js';
 import { indentOf, splitCommentLines } from '../../printer.js';
+import { everyIRChild, type IRNode } from '../../walk.js';
 import { BASE_CALL_SPECS, EXCHANGE_FIELDS } from './contracts.js';
 import { exchangeField, freshTmp, lookupVarTy, type RustMethodContext } from './context.js';
 import { isNullLit, printBoolExpr, printExpr, printThrowExpr } from './expr.js';
@@ -87,19 +88,24 @@ type LocalNode = IRStmt | IRExpr;
 
 // Visit executable IR, including expressions inside entries, cases and loop updates.
 // Never print ahead: the RHS may reference locals not yet in ctx.vars.
-function everyNode(value: unknown, test: (node: LocalNode, parent?: LocalNode) => boolean, parent?: LocalNode): boolean {
-    if (!value || typeof value !== 'object') return true;
-    if (Array.isArray(value)) return value.every((item) => everyNode(item, test, parent));
-    if ('kind' in value) {
-        const node = value as LocalNode;
-        if (!test(node, parent)) return false;
-        parent = node;
+function everyNode(value: IRNode | readonly IRStmt[] | undefined, test: (node: LocalNode, parent?: LocalNode) => boolean, parent?: LocalNode): boolean {
+    if (!value) return true;
+    let curParent: IRNode | undefined = parent;
+    const check = (node: IRNode): boolean => {
+        if (!test(node, curParent)) return false;
+        const prev = curParent;
+        curParent = node;
+        const ok = everyIRChild(node, check);
+        curParent = prev;
+        return ok;
+    };
+    if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) {
+            if (!check(value[i])) return false;
+        }
+        return true;
     }
-    for (const [k, child] of Object.entries(value)) {
-        if (k === 'type' || k === 'span' || k === 'comments' || k === 'calleeSig' || k.endsWith('Type')) continue;
-        if (!everyNode(child, test, parent)) return false;
-    }
-    return true;
+    return check(value as IRNode);
 }
 
 export function readsIndexedRow(body: IRStmt[], name: string): boolean {

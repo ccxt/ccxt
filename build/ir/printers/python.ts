@@ -9,6 +9,7 @@ import {
     type IRPrintOptions,
     type IRPrinter,
 } from '../printer.js';
+import { walkIR } from '../walk.js';
 import {
     assertNever,
     unwrapNullable,
@@ -205,26 +206,6 @@ class PythonPrintContext {
     private collectUnclosedExchanges(stmts: IRStmt[]): string[] {
         const instantiated: string[] = [];
         const closed = new Set<string>();
-        const scanCloses = (node: unknown): void => {
-            if (!node || typeof node !== 'object') return;
-            const n = node as Record<string, unknown>;
-            if (
-                n.kind === 'methodCall'
-                && n.method === 'close'
-                && (n.receiver as Record<string, unknown> | undefined)?.kind === 'varRef'
-            ) {
-                closed.add(String((n.receiver as Record<string, unknown>).name));
-            }
-            for (const key of Object.keys(n)) {
-                if (key === 'span' || key === 'type' || key === 'comments' || key === 'calleeSig') continue;
-                const val = n[key];
-                if (Array.isArray(val)) {
-                    for (const item of val) scanCloses(item);
-                } else {
-                    scanCloses(val);
-                }
-            }
-        };
         for (const s of stmts) {
             if (s.kind === 'varDecl' && s.init?.kind === 'newExpr' && s.init.targetExpr !== undefined) {
                 const te = s.init.targetExpr;
@@ -239,7 +220,11 @@ class PythonPrintContext {
         if (instantiated.length === 0) {
             return [];
         }
-        scanCloses(stmts);
+        walkIR(stmts, (n) => {
+            if (n.kind === 'methodCall' && n.method === 'close' && n.receiver.kind === 'varRef') {
+                closed.add(n.receiver.name);
+            }
+        });
         return instantiated.filter((name) => !closed.has(name)).map((name) => this.formatIdent(name));
     }
 

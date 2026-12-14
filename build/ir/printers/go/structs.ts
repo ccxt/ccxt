@@ -1,4 +1,5 @@
 import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
+import { forEachIRChild } from '../../walk.js';
 
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
 type Call = Extract<IRExpr, { kind: 'methodCall' }>;
@@ -87,17 +88,18 @@ export function structUse(methods: ReadonlyMap<string, IRMethod>, node: Node): S
             if (bindings.has(name)) shadows.add(name);
             bindings.add(name);
         }
-        function visit(value: unknown, parent?: Node, outer?: Node): void {
-            if (!value || typeof value !== 'object') return;
-            if (Array.isArray(value)) {
-                for (let i = 0; i < value.length; i++) {
-                    const child = value[i];
-                    if (child?.kind === 'varDecl' && guardedReturn(child, value[i + 1], value[i + 2])) guarded.add(child);
-                    visit(child, parent, outer);
-                }
-                return;
+        let curParent: Node | undefined;
+        let curOuter: Node | undefined;
+        const visitChild = (child: Node): void => visit(child, curParent, curOuter);
+        function visitBlock(stmts: readonly IRStmt[] | undefined, parent?: Node, outer?: Node): void {
+            if (!stmts) return;
+            for (let i = 0; i < stmts.length; i++) {
+                const child = stmts[i];
+                if (child.kind === 'varDecl' && guardedReturn(child, stmts[i + 1], stmts[i + 2])) guarded.add(child);
+                visit(child, parent, outer);
             }
-            const n = value as Node;
+        }
+        function visit(n: Node, parent?: Node, outer?: Node): void {
             if (n.kind === 'varRef' && parent) {
                 const uses = reads.get(n.name) ?? [];
                 uses.push({ ref: n, parent, outer });
@@ -116,13 +118,72 @@ export function structUse(methods: ReadonlyMap<string, IRMethod>, node: Node): S
                 && n.left.kind === 'methodCall' && n.left.method === 'safeDict' && n.left.args.length === 2) index.set(n.left, { guarded: true });
             if (n.kind === 'assign' && n.target.kind === 'varRef') index.set(uncast(n.value), { assignedTo: n.target.name });
             if (n.kind === 'arrayDestructure') index.set(uncast(n.init), { destructured: true });
-            for (const [k, child] of Object.entries(value)) {
-                if (k === 'type' || k === 'targetType' || k === 'varType' || k === 'span' || k === 'comments' || k === 'calleeSig') continue;
-                if (n.kind) visit(child, n, parent);
-                else visit(child, parent, outer);
+            switch (n.kind) {
+            case 'ifStmt':
+                visit(n.cond, n, parent);
+                visitBlock(n.thenBody, n, parent);
+                visitBlock(n.elseBody, n, parent);
+                return;
+            case 'forRange':
+                visit(n.start, n, parent);
+                visit(n.end, n, parent);
+                visit(n.step, n, parent);
+                visitBlock(n.body, n, parent);
+                return;
+            case 'forLoop':
+                if (n.init) visit(n.init, n, parent);
+                if (n.cond) visit(n.cond, n, parent);
+                if (n.update) visit(n.update, n, parent);
+                visitBlock(n.body, n, parent);
+                return;
+            case 'forOf':
+                visit(n.iterable, n, parent);
+                visitBlock(n.body, n, parent);
+                return;
+            case 'forIn':
+                visit(n.object, n, parent);
+                visitBlock(n.body, n, parent);
+                return;
+            case 'whileStmt':
+                visit(n.cond, n, parent);
+                visitBlock(n.body, n, parent);
+                return;
+            case 'switchStmt':
+                visit(n.discr, n, parent);
+                for (let i = 0; i < n.cases.length; i++) {
+                    const c = n.cases[i];
+                    if (c.test) visit(c.test, n, parent);
+                    visitBlock(c.body, n, parent);
+                }
+                return;
+            case 'tryStmt':
+                visitBlock(n.tryBody, n, parent);
+                visitBlock(n.catchBody, n, parent);
+                visitBlock(n.finallyBody, n, parent);
+                return;
+            case 'blockStmt':
+                visitBlock(n.body, n, parent);
+                return;
+            case 'lambda':
+                for (let i = 0; i < n.params.length; i++) {
+                    const def = n.params[i].defaultValue;
+                    if (def) visit(def, n, parent);
+                }
+                if (Array.isArray(n.body)) visitBlock(n.body, n, parent);
+                else visit(n.body, n, parent);
+                return;
+            default: {
+                const prevP = curParent;
+                const prevO = curOuter;
+                curParent = n;
+                curOuter = parent;
+                forEachIRChild(n, visitChild);
+                curParent = prevP;
+                curOuter = prevO;
+            }
             }
         }
-        visit(method.body);
+        visitBlock(method.body);
         for (const decl of decls) {
             const uses = reads.get(decl.name);
             if (!uses?.length || shadows.has(decl.name)) continue;

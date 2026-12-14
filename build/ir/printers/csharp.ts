@@ -27,6 +27,12 @@ import {
     type IRPrintOptions,
     type IRPrinter,
 } from '../printer.js';
+import {
+    forEachIRChild,
+    someIRNode,
+    walkIR,
+    type IRNode,
+} from '../walk.js';
 
 // ---------------------------------------------------------------------------
 // C# reserved words, identifier & string escaping
@@ -832,6 +838,7 @@ export interface CSharpCoreConfig {
     collections?: Record<string, string>;
     venueParents: Record<string, string>;
     parentClass?: (name: string, isWs: boolean, isPrediction: boolean) => IRClass | undefined;
+    signatureCache?: Map<string, Map<string, MethodSignature>>;
 }
 
 export interface MethodSignature {
@@ -849,7 +856,9 @@ export interface MethodSignature {
 export class CSharpPrinter implements IRPrinter {
     readonly lang = 'csharp' as const;
 
-    constructor(private readonly cores?: CSharpCoreConfig) {}
+    constructor(private readonly cores?: CSharpCoreConfig) {
+        if (cores?.signatureCache) this.signatureCache = cores.signatureCache;
+    }
 
     private typedCoreType(name: string): string | undefined {
         const config = this.cores;
@@ -903,6 +912,7 @@ export class CSharpPrinter implements IRPrinter {
     private promisePushNames = new WeakMap<IRExpr, string>();
     private promiseProducers = new WeakMap<IRExpr, IRExpr>();
     private localUses?: Map<string, LocalFlow>;
+    private readonly methodLocalUses = new WeakMap<IRMethod, Map<string, LocalFlow>>();
     private readonly guardedLists = new WeakSet<IRStmt>();
     private readonly listEndpoints = new WeakSet<IRExpr>();
     private readonly mixedEndpoints = new WeakSet<IRExpr>();
@@ -961,41 +971,19 @@ export class CSharpPrinter implements IRPrinter {
     }
 
     private methodUsesParamAsArray(stmts: readonly IRStmt[], paramName?: string): boolean {
-        let found = false;
-        const walk = (n: unknown): void => {
-            if (found || !n || typeof n !== 'object') return;
-            if (Array.isArray(n)) {
-                for (const item of n) walk(item);
-                return;
+        return someIRNode(stmts, (node) => {
+            if (paramName === undefined && node.kind === 'methodCall' && node.isImplicitApi) {
+                const arg = node.args[0];
+                if (arg && (arg.kind === 'arrayLit' || isArrayIRType(arg.type))) return true;
             }
-            const rec = n as Record<string, unknown>;
-            if (paramName === undefined && rec.kind === 'methodCall' && rec.isImplicitApi) {
-                const arg = (rec.args as IRExpr[])[0];
-                if (arg && (arg.kind === 'arrayLit' || isArrayIRType(arg.type))) {
-                    found = true;
-                    return;
-                }
+            if (node.kind === 'typeCheck' && node.check === 'isArray') {
+                if (node.target.kind === 'varRef' && node.target.name === paramName) return true;
             }
-            if (rec.kind === 'typeCheck' && rec.check === 'isArray') {
-                const tgt = rec.target as Record<string, unknown> | undefined;
-                if (tgt?.kind === 'varRef' && tgt.name === paramName) {
-                    found = true;
-                    return;
-                }
+            if (node.kind === 'arrGet' || node.kind === 'arrLen') {
+                if (node.target.kind === 'varRef' && node.target.name === paramName) return true;
             }
-            if (rec.kind === 'arrGet' || rec.kind === 'arrLen') {
-                const tgt = rec.target as Record<string, unknown> | undefined;
-                if (tgt?.kind === 'varRef' && tgt.name === paramName) {
-                    found = true;
-                    return;
-                }
-            }
-            for (const [k, v] of Object.entries(rec)) {
-                if (k !== 'span' && k !== 'comments' && k !== 'type') walk(v);
-            }
-        };
-        walk(stmts);
-        return found;
+            return false;
+        });
     }
 
     private selectBaseContract(methodName: string, method?: IRMethod): CSharpMethodContract | undefined {
@@ -1030,21 +1018,20 @@ export class CSharpPrinter implements IRPrinter {
         // Bind by declaration, not spelling: sibling blocks can have different
         // endpoint carriers even when both arrays are named `promises`.
         const vars = new Map<IRStmt, PromiseList>();
-        const walk = (n: unknown, scope: Map<string, IRStmt>, depth: number): void => {
-            if (!n || typeof n !== 'object') return;
-            if (Array.isArray(n)) {
-                const block = n.some(item => item?.kind === 'varDecl') ? new Map(scope) : scope;
-                for (const item of n) walk(item, block, depth);
-                return;
+        const visitBlock = (list: readonly IRStmt[], scope: Map<string, IRStmt>, depth: number): void => {
+            let block = scope;
+            for (let i = 0; i < list.length; i++) {
+                if (list[i].kind === 'varDecl') { block = new Map(scope); break; }
             }
-            const node = n as IRExpr | IRStmt;
+            for (let i = 0; i < list.length; i++) visitNode(list[i], block, depth);
+        };
+        const visitNode = (node: IRNode, scope: Map<string, IRStmt>, depth: number): void => {
             if (node.kind === 'varDecl') {
                 scope.set(node.name, node);
                 if (!node.init || node.init.kind === 'arrayLit' || node.init.kind === 'nullLit') {
                     vars.set(node, { pushes: [], replacements: [], uses: [], loopDepth: depth, repeated: false });
                 }
-            }
-            if (node.kind === 'promiseAll' || node.kind === 'arrPush' || node.kind === 'assign') {
+            } else if (node.kind === 'promiseAll' || node.kind === 'arrPush' || node.kind === 'assign') {
                 const ref = node.kind === 'promiseAll' ? node.arg : node.target;
                 const decl = ref.kind === 'varRef' ? scope.get(ref.name) : undefined;
                 const list = decl && vars.get(decl);
@@ -1067,12 +1054,75 @@ export class CSharpPrinter implements IRPrinter {
                     }
                 }
             }
-            if (node.kind === 'forRange' || node.kind === 'forLoop' || node.kind === 'forOf' || node.kind === 'forIn' || node.kind === 'whileStmt') depth++;
-            for (const [k, v] of Object.entries(n)) {
-                if (k !== 'span' && k !== 'comments' && k !== 'type' && k !== 'calleeSig' && !k.endsWith('Type')) walk(v, scope, depth);
+            switch (node.kind) {
+            case 'ifStmt':
+                visitNode(node.cond, scope, depth);
+                visitBlock(node.thenBody, scope, depth);
+                if (node.elseBody) visitBlock(node.elseBody, scope, depth);
+                return;
+            case 'forRange':
+                visitNode(node.start, scope, depth + 1);
+                visitNode(node.end, scope, depth + 1);
+                visitNode(node.step, scope, depth + 1);
+                visitBlock(node.body, scope, depth + 1);
+                return;
+            case 'forLoop':
+                if (node.init) visitNode(node.init, scope, depth + 1);
+                if (node.cond) visitNode(node.cond, scope, depth + 1);
+                if (node.update) visitNode(node.update, scope, depth + 1);
+                visitBlock(node.body, scope, depth + 1);
+                return;
+            case 'forOf':
+                visitNode(node.iterable, scope, depth + 1);
+                visitBlock(node.body, scope, depth + 1);
+                return;
+            case 'forIn':
+                visitNode(node.object, scope, depth + 1);
+                visitBlock(node.body, scope, depth + 1);
+                return;
+            case 'whileStmt':
+                visitNode(node.cond, scope, depth + 1);
+                visitBlock(node.body, scope, depth + 1);
+                return;
+            case 'switchStmt':
+                visitNode(node.discr, scope, depth);
+                for (let i = 0; i < node.cases.length; i++) {
+                    const c = node.cases[i];
+                    if (c.test) visitNode(c.test, scope, depth);
+                    visitBlock(c.body, scope, depth);
+                }
+                return;
+            case 'tryStmt':
+                visitBlock(node.tryBody, scope, depth);
+                if (node.catchBody) visitBlock(node.catchBody, scope, depth);
+                if (node.finallyBody) visitBlock(node.finallyBody, scope, depth);
+                return;
+            case 'blockStmt':
+                visitBlock(node.body, scope, depth);
+                return;
+            case 'lambda':
+                for (let i = 0; i < node.params.length; i++) {
+                    const def = node.params[i].defaultValue;
+                    if (def) visitNode(def, scope, depth);
+                }
+                if (Array.isArray(node.body)) visitBlock(node.body, scope, depth);
+                else visitNode(node.body, scope, depth);
+                return;
+            default: {
+                const prevScope = curScope;
+                const prevDepth = curDepth;
+                curScope = scope;
+                curDepth = depth;
+                forEachIRChild(node, visitCur);
+                curScope = prevScope;
+                curDepth = prevDepth;
+            }
             }
         };
-        walk(stmts, new Map(), 0);
+        let curScope: Map<string, PromiseListVar> = new Map();
+        let curDepth = 0;
+        const visitCur = (child: IRNode): void => visitNode(child, curScope, curDepth);
+        visitBlock(stmts, curScope, 0);
         for (const [decl, list] of vars) if (!list.uses.length) vars.delete(decl);
         return vars;
     }
@@ -1196,25 +1246,15 @@ export class CSharpPrinter implements IRPrinter {
 
     private collectPaginatedCursorMethods(cls: IRClass): Set<string> {
         const targets = new Set<string>();
-        const walk = (n: unknown): void => {
-            if (!n || typeof n !== 'object') return;
-            if (Array.isArray(n)) {
-                for (const item of n) walk(item);
-                return;
-            }
-            const rec = n as Record<string, unknown>;
-            if (rec.kind === 'methodCall' && (rec.receiver as Record<string, unknown> | undefined)?.kind === 'thisRef'
-                && rec.method === 'fetchPaginatedCallCursor' && Array.isArray(rec.args) && rec.args.length >= 1) {
-                const a0 = rec.args[0] as Record<string, unknown>;
-                if (a0?.kind === 'strLit' && typeof a0.value === 'string') {
-                    targets.add(a0.value);
+        for (const m of cls.methods) {
+            walkIR(m.body, (node) => {
+                if (node.kind === 'methodCall' && node.receiver.kind === 'thisRef'
+                    && node.method === 'fetchPaginatedCallCursor' && node.args.length >= 1) {
+                    const a0 = node.args[0];
+                    if (a0.kind === 'strLit') targets.add(a0.value);
                 }
-            }
-            for (const [k, v] of Object.entries(rec)) {
-                if (k !== 'span' && k !== 'comments' && k !== 'type') walk(v);
-            }
-        };
-        for (const m of cls.methods) walk(m.body);
+            });
+        }
         return targets;
     }
 
@@ -1475,21 +1515,19 @@ export class CSharpPrinter implements IRPrinter {
             // Resolve producer contracts before tracing arguments, even if a
             // producer is declared below the consumer (e.g. a nonce counter).
             this.classMethodSignatures.set(caller.name, this.resolveMethodSignature(caller));
-            const body = [...this.bodyStatements(caller.body)];
-            const visit = (node: unknown): void => {
-                if (!node || typeof node !== 'object') return;
-                const e = node as IRExpr;
-                if (e.kind === 'propGet' && e.target.kind === 'thisRef') escaped.add(e.prop);
-                if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
-                    const sites = calls.get(e.method) ?? [];
-                    sites.push({ args: e.args, body });
-                    calls.set(e.method, sites);
+            let body: IRStmt[] | undefined;
+            walkIR(caller.body, (node) => {
+                if (node.kind === 'propGet' && node.target.kind === 'thisRef') escaped.add(node.prop);
+                else if (node.kind === 'methodCall' && node.receiver.kind === 'thisRef') {
+                    if (!body) body = [...this.bodyStatements(caller.body)];
+                    let sites = calls.get(node.method);
+                    if (!sites) {
+                        sites = [];
+                        calls.set(node.method, sites);
+                    }
+                    sites.push({ args: node.args, body });
                 }
-                for (const [k, child] of Object.entries(node)) {
-                    if (k !== 'span' && k !== 'comments' && k !== 'calleeSig' && k !== 'type' && !k.endsWith('Type')) visit(child);
-                }
-            };
-            visit(caller.body);
+            });
         }
         for (const m of cls.methods) {
             if (escaped.has(m.name) || this.inheritedMethods.has(m.name)) continue;
@@ -5560,26 +5598,28 @@ export class CSharpPrinter implements IRPrinter {
     // Do not mix sibling block declarations that happen to have the same name.
     protected localFlow(name: string): LocalFlow | undefined {
         if (!this.localUses) {
-            const locals = new Map<string, LocalFlow>();
-            const get = (n: string): LocalFlow => {
-                let flow = locals.get(n);
-                if (!flow) {
-                    flow = { reads: [], writes: [], slots: [], declarations: 0 };
-                    locals.set(n, flow);
-                }
-                return flow;
-            };
-            const visit = (value: unknown, parent?: IRExpr | IRStmt): void => {
-                if (!value || typeof value !== 'object') return;
-                if (Array.isArray(value)) {
-                    for (let i = 0; i < value.length; i++) {
-                        const item = value[i];
-                        if (item?.kind === 'varDecl') get(item.name).next = value[i + 1];
-                        const next = value[i + 1] as IRStmt | undefined;
+            const cached = this.currentMethod ? this.methodLocalUses.get(this.currentMethod) : undefined;
+            if (cached) {
+                this.localUses = cached;
+            } else {
+                const locals = new Map<string, LocalFlow>();
+                const get = (n: string): LocalFlow => {
+                    let flow = locals.get(n);
+                    if (!flow) {
+                        flow = { reads: [], writes: [], slots: [], declarations: 0 };
+                        locals.set(n, flow);
+                    }
+                    return flow;
+                };
+                const visitBlock = (stmts: readonly IRStmt[], parent?: IRNode): void => {
+                    for (let i = 0; i < stmts.length; i++) {
+                        const item = stmts[i];
+                        const next = stmts[i + 1];
+                        if (item.kind === 'varDecl') get(item.name).next = next;
                         // A shared transport slot may hold a dictionary in one
                         // arm and be immediately consumed as rows in another.
                         // Choose the wire contract at that invocation only.
-                        if (item?.kind === 'assign' && item.target.kind === 'varRef' && item.value.kind === 'awaitExpr'
+                        if (item.kind === 'assign' && item.target.kind === 'varRef' && item.value.kind === 'awaitExpr'
                             && item.value.expr.kind === 'methodCall' && item.value.expr.isImplicitApi
                             && this.implicitApiReturns.get(item.value.expr.method) === 'Task<Dictionary<string, object>>'
                             && next?.kind === 'assign' && next.target.kind === 'varRef' && next.value.kind === 'cast'
@@ -5587,57 +5627,127 @@ export class CSharpPrinter implements IRPrinter {
                             && next.value.expr.kind === 'varRef' && next.value.expr.name === item.target.name) {
                             this.listEndpoints.add(item.value.expr);
                         }
-                        if (item?.kind === 'varDecl' && next?.kind === 'ifStmt' && next.cond.kind === 'typeCheck' && next.cond.check === 'isArray'
+                        if (item.kind === 'varDecl' && next?.kind === 'ifStmt' && next.cond.kind === 'typeCheck' && next.cond.check === 'isArray'
                             && next.thenBody[0]?.kind === 'assign' && next.thenBody[0].target.kind === 'varRef' && next.thenBody[0].target.name === item.name) {
                             this.guardedLists.add(item);
                         }
-                        visit(item, parent);
+                        visitNode(item, parent);
                     }
-                    return;
-                }
-                const node = value as IRExpr | IRStmt;
-                if (node.kind === 'tryStmt' && node.catchVar && node.catchBody) {
-                    for (const stmt of node.catchBody) {
-                        if (stmt.kind === 'assign' && stmt.value.kind === 'varRef' && stmt.value.name === node.catchVar) this.caughtExceptions.add(stmt.value);
-                    }
-                }
-                // Array elements and dictionary entries are wrappers, not IR
-                // nodes. Keep the actual consumer for singleton projections.
-                if (node.kind === 'arrayLit' || node.kind === 'dictLit') {
-                    if (parent) this.literalConsumers.set(node, parent);
-                    if (node.kind === 'arrayLit') {
-                        for (const item of node.elements) visit(item.expr, node);
-                    } else {
-                        for (const entry of node.entries) {
-                            visit(entry.key, node);
-                            visit(entry.value, node);
+                };
+                const visitNode = (node: IRNode, parent?: IRNode): void => {
+                    if (node.kind === 'varRef') {
+                        if (parent) {
+                            const flow = get(node.name);
+                            if (parent.kind === 'assign' && parent.target === node) flow.writes.push(parent.value);
+                            else flow.reads.push({ ref: node, parent });
                         }
+                        return;
                     }
-                    return;
-                }
-                if (node.kind === 'varDecl') {
-                    const flow = get(node.name);
-                    flow.declarations++;
-                    flow.init = node.init;
-                }
-                if (node.kind === 'arrayDestructure') {
-                    node.targets.forEach((slot, index) => {
-                        if (slot) get(slot.name).slots.push({ expr: node.init, index });
-                    });
-                }
-                if (node.kind === 'varRef' && parent) {
-                    const flow = get(node.name);
-                    if (parent.kind === 'assign' && parent.target === node) flow.writes.push(parent.value);
-                    else flow.reads.push({ ref: node, parent });
-                    return;
-                }
-                for (const [k, child] of Object.entries(value)) {
-                    if (k === 'span' || k === 'comments' || k === 'calleeSig' || k.endsWith('Type') || k === 'type') continue;
-                    visit(child, node);
-                }
-            };
-            visit(this.currentMethod?.body);
-            this.localUses = locals;
+                    // Array elements and dictionary entries are wrappers, not IR
+                    // nodes. Keep the actual consumer for singleton projections.
+                    if (node.kind === 'arrayLit') {
+                        if (parent) this.literalConsumers.set(node, parent);
+                        for (let i = 0; i < node.elements.length; i++) visitNode(node.elements[i].expr, node);
+                        return;
+                    }
+                    if (node.kind === 'dictLit') {
+                        if (parent) this.literalConsumers.set(node, parent);
+                        for (let i = 0; i < node.entries.length; i++) {
+                            const entry = node.entries[i];
+                            visitNode(entry.key, node);
+                            visitNode(entry.value, node);
+                        }
+                        return;
+                    }
+                    if (node.kind === 'varDecl') {
+                        const flow = get(node.name);
+                        flow.declarations++;
+                        flow.init = node.init;
+                        if (node.init) visitNode(node.init, node);
+                        return;
+                    }
+                    if (node.kind === 'arrayDestructure') {
+                        for (let index = 0; index < node.targets.length; index++) {
+                            const slot = node.targets[index];
+                            if (slot) get(slot.name).slots.push({ expr: node.init, index });
+                        }
+                        visitNode(node.init, node);
+                        return;
+                    }
+                    switch (node.kind) {
+                    case 'ifStmt':
+                        visitNode(node.cond, node);
+                        visitBlock(node.thenBody, node);
+                        if (node.elseBody) visitBlock(node.elseBody, node);
+                        return;
+                    case 'forRange':
+                        visitNode(node.start, node);
+                        visitNode(node.end, node);
+                        visitNode(node.step, node);
+                        visitBlock(node.body, node);
+                        return;
+                    case 'forLoop':
+                        if (node.init) visitNode(node.init, node);
+                        if (node.cond) visitNode(node.cond, node);
+                        if (node.update) visitNode(node.update, node);
+                        visitBlock(node.body, node);
+                        return;
+                    case 'forOf':
+                        visitNode(node.iterable, node);
+                        visitBlock(node.body, node);
+                        return;
+                    case 'forIn':
+                        visitNode(node.object, node);
+                        visitBlock(node.body, node);
+                        return;
+                    case 'whileStmt':
+                        visitNode(node.cond, node);
+                        visitBlock(node.body, node);
+                        return;
+                    case 'switchStmt':
+                        visitNode(node.discr, node);
+                        for (let i = 0; i < node.cases.length; i++) {
+                            const c = node.cases[i];
+                            if (c.test) visitNode(c.test, node);
+                            visitBlock(c.body, node);
+                        }
+                        return;
+                    case 'tryStmt':
+                        if (node.catchVar && node.catchBody) {
+                            for (let i = 0; i < node.catchBody.length; i++) {
+                                const stmt = node.catchBody[i];
+                                if (stmt.kind === 'assign' && stmt.value.kind === 'varRef' && stmt.value.name === node.catchVar) this.caughtExceptions.add(stmt.value);
+                            }
+                        }
+                        visitBlock(node.tryBody, node);
+                        if (node.catchBody) visitBlock(node.catchBody, node);
+                        if (node.finallyBody) visitBlock(node.finallyBody, node);
+                        return;
+                    case 'blockStmt':
+                        visitBlock(node.body, node);
+                        return;
+                    case 'lambda':
+                        for (let i = 0; i < node.params.length; i++) {
+                            const def = node.params[i].defaultValue;
+                            if (def) visitNode(def, node);
+                        }
+                        if (Array.isArray(node.body)) visitBlock(node.body, node);
+                        else visitNode(node.body, node);
+                        return;
+                    default: {
+                        const prevP = curParent;
+                        curParent = node;
+                        forEachIRChild(node, visitCur);
+                        curParent = prevP;
+                    }
+                    }
+                };
+                let curParent: IRNode | undefined;
+                const visitCur = (child: IRNode): void => visitNode(child, curParent);
+                if (this.currentMethod?.body) visitBlock(this.currentMethod.body, undefined);
+                this.localUses = locals;
+                if (this.currentMethod) this.methodLocalUses.set(this.currentMethod, locals);
+            }
         }
         const flow = this.localUses.get(name);
         return flow && flow.declarations <= 1 ? flow : undefined;

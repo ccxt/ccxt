@@ -601,15 +601,44 @@ const CSHARP_COLLECTION_RETURN_METHODS: Record<string, string> = {
     'parseBorrowRateHistories': 'Dictionary<string, IList<object>>',
 };
 
+interface SharedCSharpSigState {
+    sigs: Map<string, Map<string, any>>;
+    sfs: Map<string, object>;
+}
+const sharedCSharpSigStates = new WeakMap<object, SharedCSharpSigState>();
+
 export function createCSharpIRPrinter(venueParents: Record<string, string>, program: ReturnType<typeof createIRProgram>) {
+    const baseSf = program.program.getSourceFile(resolve('ts/src/base/Exchange.ts'));
+    let signatureCache: Map<string, Map<string, any>> | undefined;
+    if (baseSf) {
+        let state = sharedCSharpSigStates.get(baseSf);
+        if (!state) {
+            state = { sigs: new Map(), sfs: new Map() };
+            sharedCSharpSigStates.set(baseSf, state);
+        }
+        // Invalidate any cached venue whose SourceFile changed on disk.
+        for (const [key, prevSf] of state.sfs) {
+            const [wsFlag, predFlag, name] = key.split(':');
+            const file = resolve('ts/src', wsFlag === 'true' ? 'pro' : predFlag === 'true' ? 'prediction' : '', name + '.ts');
+            const curSf = program.program.getSourceFile(file);
+            if (curSf && curSf !== prevSf) {
+                state.sigs.delete(key);
+                state.sfs.delete(key);
+            }
+        }
+        signatureCache = state.sigs;
+    }
+    const stateRef = baseSf ? sharedCSharpSigStates.get(baseSf) : undefined;
     return new CSharpPrinter({
         base: TYPED_CORES, prediction: PREDICTION_TYPED_CORES, snapshot: SNAPSHOT_CORES,
         venue: VENUE_TYPED_CORES, sync: SYNC_TYPED_CORES, venueParents,
         collections: CSHARP_COLLECTION_RETURN_METHODS,
+        signatureCache,
         parentClass(name, isWs, isPrediction) {
             const file = resolve('ts/src', isWs ? 'pro' : isPrediction ? 'prediction' : '', name + '.ts');
             const source = program.program.getSourceFile(file);
             if (!source) return undefined;
+            if (stateRef) stateRef.sfs.set(`${isWs}:${isPrediction}:${name}`, source);
             return lowerSourceFile(source, program.checker, { strict: true, isWs, isPrediction }).classes.find((c) => c.name === name);
         },
     });

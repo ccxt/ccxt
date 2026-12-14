@@ -23,6 +23,7 @@ import {
     type IRPrintOptions,
     splitCommentLines,
 } from '../printer.js';
+import { everyIRNode } from '../walk.js';
 import { GoLocals } from './go/locals.js';
 import { collectionReadUse } from './go/reads.js';
 import { GoSignatureFacts } from './go/signatures.js';
@@ -1006,6 +1007,7 @@ class GoEmitCtx {
     private varScopes: Array<Map<string, string>> = [];
     private localMethod?: IRMethod;
     private localAnalysis?: GoLocals;
+    private readonly localsCache = new Map<IRMethod, GoLocals>();
     dispatch?: GoDispatch;
     readonly watchPayloads = new WeakMap<IRExpr, 'map[string]any' | '[]any'>();
     readonly tickerResults = new WeakSet<IRStmt>();
@@ -1061,15 +1063,28 @@ class GoEmitCtx {
             this.ownSigs.set(m.name, this.planMethodSig(m));
         }
         if (this.isWs) {
+            let mutated = false;
             for (const caller of this.ownMethods.values()) {
-                for (const [name, index] of new GoLocals(this, caller).rawSymbolCalls()) {
+                const callerLocals = new GoLocals(this, caller);
+                this.localsCache.set(caller, callerLocals);
+                for (const [name, index] of callerLocals.rawSymbolCalls()) {
                     const callee = this.ownMethods.get(name);
                     const param = this.ownSigs.get(name)?.params[index];
                     if (!callee || callee.isOverride || callee.baseDeclaringClass || param?.goType !== '[]string' || param.isOptional
                         || param.tsName !== 'symbols' || param.wrapperType) continue;
-                    param.goType = new GoLocals(this, callee).symbolListInput(param.tsName) ?? param.goType;
+                    let calleeLocals = this.localsCache.get(callee);
+                    if (!calleeLocals) {
+                        calleeLocals = new GoLocals(this, callee);
+                        this.localsCache.set(callee, calleeLocals);
+                    }
+                    const nextType = calleeLocals.symbolListInput(param.tsName);
+                    if (nextType && nextType !== param.goType) {
+                        param.goType = nextType;
+                        mutated = true;
+                    }
                 }
             }
+            if (mutated) this.localsCache.clear();
         }
     }
 
@@ -1158,7 +1173,14 @@ class GoEmitCtx {
 
     get locals(): GoLocals | undefined {
         if (!this.localMethod) return undefined;
-        return this.localAnalysis ??= new GoLocals(this, this.localMethod);
+        if (this.localAnalysis) return this.localAnalysis;
+        let cached = this.localsCache.get(this.localMethod);
+        if (!cached) {
+            cached = new GoLocals(this, this.localMethod);
+            this.localsCache.set(this.localMethod, cached);
+        }
+        this.localAnalysis = cached;
+        return cached;
     }
 
     planLoop(loop: Extract<IRStmt, { kind: 'forRange' }>): void {
@@ -1187,10 +1209,7 @@ class GoEmitCtx {
             return value.kind === 'methodCall' && value.receiver.kind === 'thisRef' && !this.ownSigs.has(value.method)
                 && ['safeValue', 'safeValue2', 'safeValueN', 'handleOption', 'parseJson'].includes(value.method);
         };
-        function check(node: unknown): boolean {
-            if (!node || typeof node !== 'object') return true;
-            if (Array.isArray(node)) return node.every(check);
-            const n = node as IRStmt | IRExpr;
+        const ok = everyIRNode(this.localMethod.body, (n) => {
             if (n.kind === 'varDecl' && n.name === name) {
                 if (declared || !plain(n.init)) return false;
                 declared = true;
@@ -1201,10 +1220,9 @@ class GoEmitCtx {
             }
             if (('varName' in n && n.varName === name) || ('targets' in n && n.targets.some(t => t?.name === name))
                 || (n.kind === 'tryStmt' && n.catchVar === name) || (n.kind === 'lambda' && n.params.some(p => p.name === name))) return false;
-            return Object.entries(node).every(([key, child]) => key === 'type' || key === 'varType' || key === 'comments'
-                || key === 'span' || key === 'calleeSig' || check(child));
-        }
-        return check(this.localMethod.body) && declared;
+            return true;
+        });
+        return ok && declared;
     }
 
     // Narrow only the immediate receive. A subscription kept as a promise,

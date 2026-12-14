@@ -1,4 +1,5 @@
 import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
+import { forEachIRChild } from '../../walk.js';
 
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
 type Assign = Extract<IRStmt, { kind: 'assign' }>;
@@ -74,7 +75,9 @@ export class GoDispatch {
         const parents = new Map<Node, Node>();
         const callees = new Set<string>();
         let lambdaDepth = 0;
-        const visit = (node: Node, parent?: Node): void => {
+        let curParent: Node | undefined;
+        const visit = (node: Node): void => {
+            const parent = curParent;
             if (parent) parents.set(node, parent);
             if (node.kind === 'varDecl') {
                 if (decls.has(node.name) || (parent?.kind === 'forLoop' && parent.init === node)) blocked.add(node.name);
@@ -96,32 +99,13 @@ export class GoDispatch {
                 blocked.add(node.catchVar);
             }
 
-            // Descend through expression/statement children, not spans, types
-            // or resolved signatures. Entries, elements and cases wrap nodes.
-            for (const child of Object.values(node) as unknown[]) {
-                if (child && typeof child === 'object' && 'kind' in child && 'type' in child) visit(child as IRExpr, node);
-            }
-            if ('args' in node) node.args.forEach(arg => visit(arg, node));
-            if (node.kind === 'dictLit') node.entries.forEach(e => { visit(e.key, node); visit(e.value, node); });
-            if (node.kind === 'arrayLit') node.elements.forEach(e => visit(e.expr, node));
-            if (node.kind === 'forLoop' && node.init) visit(node.init, node);
-            if ('body' in node && Array.isArray(node.body)) node.body.forEach(s => visit(s, node));
+            const prevParent = curParent;
+            curParent = node;
+            forEachIRChild(node, visit);
+            curParent = prevParent;
             if (node.kind === 'lambda') lambdaDepth--;
-            if (node.kind === 'ifStmt') {
-                node.thenBody.forEach(s => visit(s, node));
-                node.elseBody?.forEach(s => visit(s, node));
-            }
-            if (node.kind === 'tryStmt') {
-                node.tryBody.forEach(s => visit(s, node));
-                node.catchBody?.forEach(s => visit(s, node));
-                node.finallyBody?.forEach(s => visit(s, node));
-            }
-            if (node.kind === 'switchStmt') for (const c of node.cases) {
-                if (c.test) visit(c.test, node);
-                c.body.forEach(s => visit(s, node));
-            }
         };
-        this.method.body.forEach(s => visit(s));
+        for (let i = 0; i < this.method.body.length; i++) visit(this.method.body[i]);
         return { decls, blocked, refs, parents, callees };
     }
 
