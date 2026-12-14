@@ -5778,6 +5778,7 @@ export class CSharpPrinter implements IRPrinter {
         if (!flow.slots.length && types.every(t => t === 'Dictionary<string, object>')
             && flow.reads.some(({ parent }) => parent.kind === 'dictSet' && parent.key.kind === 'strLit' && parent.key.value === 'info')) return types[0];
         if (types.every(t => t === 'List<object>' || (t === 'object' && use === 'IList<object>'))) return 'List<object>';
+        if (types.some(isListCsType) && types.some(t => !isListCsType(t))) return 'object';
         if (!flow.writes.some(w => this.isContainerUnion(w))) return;
         if (types.some(isListCsType) || flow.reads.some(({ ref, parent }) => this.selfFallback(parent, ref))) return 'object';
         if (!use && flow.reads.some(({ ref, parent }) => parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef'
@@ -5856,6 +5857,7 @@ export class CSharpPrinter implements IRPrinter {
             if (p.kind === 'methodCall') {
                 if (p.receiver === ref && (p.method === 'store' || p.method === 'storeArray')) hints.add('ccxt.pro.IOrderBookSide');
                 if (p.receiver === ref && p.method === 'getLimit') hints.add('ccxt.pro.BaseCache');
+                if (p.receiver.kind === 'thisRef' && p.method === 'extend' && p.args.includes(ref)) hints.add(dict);
                 if (p.args[0] !== ref || p.receiver.kind !== 'thisRef') continue;
                 if (/^safe(?:String|Integer|Number|Bool|Dict|List|Value|Timestamp|Float)/.test(p.method)) {
                     if (p.args[1]?.kind === 'strLit') hints.add(dict);
