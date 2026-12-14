@@ -274,12 +274,14 @@ export class GoLocals {
                     this.block(s.thenBody);
                     for (const { ref, parent } of source?.reads.slice(start) ?? []) {
                         const isCopy = parent.kind === 'assign' && parent.value === ref && parent.target.kind === 'varRef';
+                        const isStrCast = parent.kind === 'cast' && parent.expr === ref
+                            && (parent.targetType.kind === 'string' || (parent.targetType.kind === 'nullable' && parent.targetType.inner.kind === 'string'));
                         const isStrOp = (parent.kind === 'strSplit' || parent.kind === 'strLen' || parent.kind === 'strSlice'
                             || parent.kind === 'strIndexOf' || parent.kind === 'strIncludes' || parent.kind === 'strStartsWith'
                             || parent.kind === 'strEndsWith' || parent.kind === 'strToLower' || parent.kind === 'strToUpper'
                             || parent.kind === 'strTrim' || parent.kind === 'strReplace' || parent.kind === 'strReplaceAll')
                             && parent.target === ref;
-                        if (!isCopy && !isStrOp) continue;
+                        if (!isCopy && !isStrCast && !isStrOp) continue;
                         this.guardedStrings.set(ref, check);
                         this.copiedChecks.add(check);
                     }
@@ -894,7 +896,8 @@ export class GoLocals {
         if (!b || b.unsupported || !b.writes.length) return type;
         // A decimal size may be explicitly switched from a number to a
         // string for serialization. Coercing it back loses wire precision.
-        if ((decl.rawTypeName === 'any' || decl.varType.kind === 'union') && (type === '*float64' || type === 'float64') && b.writes.some(({ expr, slot }) => {
+        const baseVarType = decl.varType.kind === 'nullable' ? decl.varType.inner : decl.varType;
+        if ((decl.rawTypeName === 'any' || baseVarType.kind === 'union') && (type === '*float64' || type === 'float64') && b.writes.some(({ expr, slot }) => {
             if (slot !== undefined || expr.kind !== 'varRef') return false;
             const written = this.ctx.lookupVarType(expr.name);
             return written === 'string' || written === '*string';

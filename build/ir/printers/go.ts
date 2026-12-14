@@ -2410,8 +2410,10 @@ function emitStringConcat(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'strConc
 
 function emitStringVal(ctx: GoEmitCtx, expr: IRExpr, diagnostic = false): string {
     if (diagnostic && expr.kind === 'strConcat') return emitStringConcat(ctx, expr, true).code;
-    if (expr.kind === 'varRef') {
-        const view = ctx.locals?.stringView(expr);
+    let unwrapped: IRExpr = expr;
+    while (unwrapped.kind === 'paren' || unwrapped.kind === 'cast') unwrapped = unwrapped.expr;
+    if (unwrapped.kind === 'varRef') {
+        const view = ctx.locals?.stringView(unwrapped);
         if (view) return `*${view}`;
     }
     // go/printer starts a fresh expression inside a pointer dereference.
