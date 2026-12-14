@@ -139,6 +139,7 @@ export class GoViews {
     readonly urlStrings = new WeakSet<IRExpr>();
     readonly entryReads = new WeakMap<IRExpr, IRExpr>();
     readonly entries = new WeakMap<IRExpr, string>();
+    readonly subscriptionGroups = new WeakMap<Decl, { client: string; key: string }>();
 
     // The two symbol indexes embed ArrayCache, but only the side index
     // overrides Append. Resolve the writer without changing the stored cache.
@@ -233,10 +234,39 @@ export class GoViews {
         return true;
     }
 
+    // Fuse a guarded createSafeDictionary(true) with the following safeDict read.
+    // A client owns the outer table, but multiple watchers share the inner channel table.
+    private subscriptionGroup(body: IRStmt[], i: number, decl: Decl, read: Call): void {
+        const [table, key, fallback] = read.args;
+        const guard = body[i - 1];
+        if (table?.kind !== 'propGet' || table.prop !== 'subscriptions' || table.target.kind !== 'varRef'
+            || key?.kind !== 'varRef' || fallback?.kind !== 'dictLit' || fallback.entries.length
+            || guard?.kind !== 'ifStmt' || guard.elseBody?.length || guard.thenBody.length !== 1
+            || guard.cond.kind !== 'logical' || guard.cond.op !== 'not') return;
+        const client = table.target.name;
+        const same = (e: IRExpr, k: IRExpr) => e.kind === 'propGet' && e.prop === 'subscriptions'
+            && e.target.kind === 'varRef' && e.target.name === client && k.kind === 'varRef' && k.name === key.name;
+        let has = guard.cond.left;
+        while (has.kind === 'paren') has = has.expr;
+        const write = guard.thenBody[0];
+        if (has.kind !== 'dictHasKey' || !same(has.target, has.key) || write.kind !== 'exprStmt' || write.expr.kind !== 'dictSet'
+            || !same(write.expr.target, write.expr.key) || !thisCall(write.expr.value, 'createSafeDictionary')) return;
+        const flag = write.expr.value.args[0];
+        if (flag?.kind !== 'boolLit' || !flag.value || !aliasUses(body, i, decl, (ref, owner) =>
+            ((owner.kind === 'dictGet' || owner.kind === 'dictSet' || owner.kind === 'dictHasKey') && owner.target === ref)
+            || (owner.kind === 'methodCall' && thisCall(owner, 'extend') && owner.args[0]?.kind === 'dictLit'
+                && !owner.args[0].entries.length && owner.args[1] === ref && owner.args.length === 2))) return;
+        this.subscriptionGroups.set(decl, { client, key: key.name });
+        this.folded.add(guard);
+    }
+
     plan(body: IRStmt[], caches: Record<string, string>, methods: ReadonlyMap<string, IRMethod>): void {
         for (const [i, decl] of body.entries()) {
             if (decl.kind !== 'varDecl' || !decl.isConst || !decl.init) continue;
             const init = decl.init;
+            if (thisCall(init, 'safeDict') && !methods.has('safeDict') && !methods.has('createSafeDictionary') && !methods.has('extend')) {
+                this.subscriptionGroup(body, i, decl, init);
+            }
             if (init.kind === 'propGet' && init.target.kind === 'thisRef'
                 && (caches[init.prop] === 'OrderBookInterface' || caches[init.prop] === 'WsArrayCache' || caches[init.prop] === 'Ticker')) {
                 this.cacheAlias(body, i, decl, init);
