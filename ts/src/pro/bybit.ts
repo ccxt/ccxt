@@ -1323,7 +1323,7 @@ export default class bybit extends bybitRest {
         const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const timestamp = this.safeInteger2 (trade, 't', 'T');
         let side = this.safeStringLower (trade, 'S');
-        let takerOrMaker: Bool = undefined;
+        let takerOrMaker: Str = undefined;
         if (side === undefined) {
             side = 'sell';
             if (this.safeBool (trade, 'm', false)) {
@@ -1331,7 +1331,10 @@ export default class bybit extends bybitRest {
             }
         } else {
             // spot private
-            takerOrMaker = this.safeBool (trade, 'm');
+            const isMaker = this.safeBool (trade, 'm');
+            if (isMaker !== undefined) {
+                takerOrMaker = isMaker ? 'maker' : 'taker';
+            }
         }
         const price = this.safeString (trade, 'p');
         const amount = this.safeString2 (trade, 'q', 'v');

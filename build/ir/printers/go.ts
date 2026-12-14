@@ -5092,10 +5092,14 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
         // dictionaries; retain the client pointers through a shallow copy and
         // Object.values, then use the public snapshot accessor on each client.
         if (mName === 'extend' && !ctx.ownSigs.has(mName) && expr.args.length === 2
-            && expr.args[0].kind === 'dictLit' && !expr.args[0].entries.length && expr.args[1].kind === 'varRef'
-            && ctx.lookupVarType(expr.args[1].name) === ctx.q('map[string]*WSClient')) {
-            ctx.imports.useStd('maps');
-            return { code: `maps.Clone(${safeGoName(expr.args[1].name)})`, goType: ctx.q('map[string]*WSClient') };
+            && expr.args[0].kind === 'dictLit' && !expr.args[0].entries.length && expr.args[1].kind === 'varRef') {
+            const type = ctx.lookupVarType(expr.args[1].name);
+            const name = safeGoName(expr.args[1].name);
+            if (type === '*sync.Map') return { code: `${p}SafeMapToMap(${name})`, goType: 'map[string]any' };
+            if (type === ctx.q('map[string]*WSClient')) {
+                ctx.imports.useStd('maps');
+                return { code: `maps.Clone(${name})`, goType: type };
+            }
         }
         if (mName === 'safeDict' && !ctx.ownSigs.has(mName) && expr.args[0]?.kind === 'varRef') {
             const [source, key, fallback] = expr.args;
@@ -6582,6 +6586,12 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
         return out;
     case 'varDecl': {
         const goName = safeGoName(stmt.name);
+        const group = ctx.views.subscriptionGroups.get(stmt);
+        if (group) {
+            ctx.declareVar(stmt.name, '*sync.Map');
+            out.push(`${indent}${goName} := ${ctx.pkgPrefix}SubscriptionGroup(${safeGoName(group.client)}, ${safeGoName(group.key)})${trailSuffix}`);
+            return out;
+        }
         let declType = ctx.irTypeToGo(stmt.varType, { structAsMap: true });
         if (declType === '[]string' && stmt.init && !ctx.ownSigs.has('safeValue')) {
             if (stmt.init.kind === 'methodCall' && stmt.init.method === 'safeList2' && !ctx.ownSigs.has('safeList2') && ctx.locals?.joinedOption(stmt)) {
@@ -7227,6 +7237,17 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             out.push(`${indent}return`);
             return out;
         }
+        // An out-of-range element returned through any represents undefined, not the element's zero value.
+        if (!tryFrame && ctx.currentRetGoType === 'any' && ref?.kind === 'arrGet' && ref.target.kind === 'varRef'
+            && ctx.lookupVarType(ref.target.name)?.startsWith('[]')) {
+            const list = safeGoName(ref.target.name);
+            const index = ctx.nextTmp('index');
+            const key = ctx.withExprDepth(1, () => emitIntVal(ctx, ref.index));
+            out.push(...ctx.drainPending(indent), `${indent}var ${index} int64 = ${key}`,
+                `${indent}if ${index} >= 0 && ${index} < int64(len(${list})) {`, `${indent}\treturn ${list}[${index}]${trailSuffix}`,
+                `${indent}}`, `${indent}return nil`);
+            return out;
+        }
         const val = guarded ?? emitExpr(ctx, stmt.value, ctx.currentRetGoType);
         // Adapt a dynamically selected exceptions dictionary once at the
         // typed sync return boundary, not at every Throw*MatchedException call.
@@ -7315,9 +7336,12 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
             const text = ctx.nextTmp('text');
             const ok = ctx.nextTmp('ok');
             ctx.locals!.stringCells.set(scan.read, text);
+            const fallback = scan.read.args[2];
+            const onMiss = fallback?.kind === 'strLit'
+                ? `${text} = *this.SafeString(${scan.source}, ${goVar}, ${escapeGoString(fallback.value)})` : 'continue';
             out.push(`${indent}${end} := new(byte)`, `${indent}for ${goVar} := 0; ; ${goVar}++ {${trailSuffix}`,
                 `${indent}\t${item} := this.SafeValue(${scan.source}, ${goVar}, ${end})`, `${indent}\tif ${item} == ${end} {`, `${indent}\t\tbreak`, `${indent}\t}`,
-                `${indent}\t${text}, ${ok} := ${item}.(string)`, `${indent}\tif !${ok} {`, `${indent}\t\tcontinue`, `${indent}\t}`);
+                `${indent}\t${text}, ${ok} := ${item}.(string)`, `${indent}\tif !${ok} {`, `${indent}\t\t${onMiss}`, `${indent}\t}`);
             ctx.pushScope();
             ctx.declareVar(stmt.varName, 'int');
             out.push(...emitStmtBlock(ctx, stmt.body, `${indent}\t`), `${indent}}`);

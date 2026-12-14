@@ -6,6 +6,7 @@ type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
 interface Expr { code: string; type: string; compact?: string; binary?: boolean; op?: string; fields?: Map<string, string> }
 interface Signature { name: string; params: string[]; result: string; fn: IRMethod }
 const MAP = 'map[string]any';
+const CHECKED_TESTS = '*ccxt.SyncMap[bool]';
 const LIST = '[]any';
 const GENERIC_LIST = '[]T';
 const ROWS = '[]map[string]any';
@@ -57,6 +58,11 @@ const ARGUMENTS: Record<string, string[]> = {
     fetchMyTrades: [STR, TIME, TIME, MAP], fetchTrades: ['string', TIME, TIME, MAP], fetchOHLCV: ['string', STR, TIME, TIME, MAP],
     fetchLedgerEntry: ['string'], fetchTicker: ['string'], loadMarkets: ['bool', MAP], createOrders: [ROWS],
     createOrder: ['string', 'string', 'string', FLOAT], watchLiquidationsForSymbols: [STRINGS], watchOHLCVForSymbols: ['[][]any'],
+};
+// Hand-written harness functions consume scalar ids and keys even when their inputs come from nullable readers.
+const HARNESS_ARGUMENTS: Record<string, string[]> = {
+    initExchange: ['string', MAP, 'bool'], getExchangeProp: [CORE, 'string'], setExchangeProp: [CORE, 'string', 'any'],
+    callMethod: [MAP, 'string'], callMethodSync: [MAP, 'string'], callExchangeMethodDynamically: [CORE, 'string'],
 };
 const RETURNS: Record<string, string> = {
     callExchangeMethodDynamically: TASK, callMethod: TASK,
@@ -147,7 +153,8 @@ function parameter(fn: IRMethod, p: IRParam, mode: GoTestMode): string {
     if (name === 'e' && fn.name === 'isTemporaryFailure') return ERROR;
     if (['target', 'tests', 'currencyValues', 'featureObj', 'argParams', 'extended', 'skippedProperties'].includes(name)) return MAP;
     if (['events', 'ohlcvs', 'ohlcv', 'trades', 'marketValues', 'messages', 'expectedResults', 'items'].includes(name)) return LIST;
-    if (name === 'symbols' && raw === 'string[]') return LIST;
+    // Reflected watch*ForSymbols tests expect []any, not []string hidden inside an interface.
+    if (name === 'symbols' && (raw === 'string[]' || fn.name === 'runPublicTests')) return LIST;
     if (raw === 'Strings' || name === 'defaultSymbols' || (fn.name === 'getTestSymbol' && name === 'symbols')) return STRINGS;
     if (name === 'since' || name === 'limit') return TIME;
     if (name === 'size') return 'int';
@@ -316,7 +323,9 @@ export class GoTestPrinter {
         const fields = cls.properties.map(p => {
             const value = p.initializer;
             if (!value) throw new Error(`No initializer for ${p.name}`);
-            const type = value.kind === 'arrayLit' ? STRINGS : value.kind === 'dictLit' ? MAP : value.kind === 'boolLit' ? 'bool' : 'string';
+            // Public test goroutines record their completions concurrently.
+            const type = p.name === 'checkedPublicTests' ? CHECKED_TESTS
+                : value.kind === 'arrayLit' ? STRINGS : value.kind === 'dictLit' ? MAP : value.kind === 'boolLit' ? 'bool' : 'string';
             this.fields.set(p.name, type);
             return { name: cap(p.name), type, init: this.expression(value, type).code };
         });
@@ -858,6 +867,23 @@ export class GoTestPrinter {
         }
         return expr(`${receiver}${sig.name}(${this.args(all, sig.params)})`, sig.result);
     }
+    private harnessArgs(name: string, args: IRExpr[]): string {
+        const types = HARNESS_ARGUMENTS[name];
+        if (!types) return this.args(args);
+        return args.map((a, i) => {
+            let value = this.expression(a, types[i]);
+            if (pointer(value.type) && types[i] === 'any') return `DerefScalar(${value.code})`;
+            if (pointer(value.type) && types[i] === 'string') {
+                if (bare(a).kind !== 'varRef') {
+                    const local = this.temp('arg');
+                    this.line(`${local} := ${value.code}`);
+                    value = expr(local, value.type);
+                }
+                this.line(`Assert(${value.code} != nil, "${name} requires a string argument")`);
+            }
+            return this.as(value, types[i], args.length > 1);
+        }).join(', ');
+    }
     private func(name: string, args: IRExpr[]): Expr {
         const sig = this.functions.get(name);
         if (sig) return this.invoke(sig, args);
@@ -888,7 +914,7 @@ export class GoTestPrinter {
             this.line(`${bytes}, _ := ${this.use('encoding/json')}.Marshal(${this.args(args)})`);
             return expr(`string(${bytes})`, 'string');
         }
-        default: return expr(`${CRYPTO.has(name) ? 'ccxt.' : ''}${cap(name)}(${this.args(args)})`, returnType(name));
+        default: return expr(`${CRYPTO.has(name) ? 'ccxt.' : ''}${cap(name)}(${this.harnessArgs(name, args)})`, returnType(name));
         }
     }
     private method(e: Method): Expr {
@@ -958,6 +984,13 @@ export class GoTestPrinter {
             return expr(`${this.as(target, LIST)}[${i}]`);
         }
         const key = this.as(this.expression(e.key), 'string');
+        if (target.type === CHECKED_TESTS) {
+            if (e.kind === 'dictSet') return expr(`${target.code}.Store(${key}, ${this.as(this.expression(e.value), 'bool')})`, '');
+            if (e.kind === 'dictGet') return expr(`${target.code}.Get(${key})`, 'bool');
+            const found = this.temp('found');
+            this.line(`_, ${found} := ${target.code}.Load(${key})`);
+            return expr(found, 'bool');
+        }
         if (this.mode === 'cache' && target.type.endsWith('OrderBook') && e.key.kind === 'strLit') return expr(`${target.code}.${cap(e.key.value)}`, 'OrderBookSide');
         const map = target.type.startsWith('map[') ? target.code : this.as(target, MAP);
         const value = `${map}[${key}]`;
@@ -987,7 +1020,9 @@ export class GoTestPrinter {
             return this.vars.get(e.name) ?? expr(fn?.name ?? id(e.name));
         }
         case 'thisRef': return expr('this', '*testMainClass');
-        case 'dictLit': return this.dictionary(e);
+        case 'dictLit':
+            if (desired === CHECKED_TESTS && !e.entries.length) return expr('new(ccxt.SyncMap[bool])', desired);
+            return this.dictionary(e);
         case 'arrayLit': {
             if (e.type.kind === 'array' && e.type.elem.kind === 'class' && e.type.elem.name === 'OrderBookSide') {
                 const sides = e.elements.map(x => `${this.expression(x.expr).code}.GetData()`);
@@ -1014,7 +1049,8 @@ export class GoTestPrinter {
         case 'dynamicCall': {
             const callee = bare(e.callee);
             if (callee.kind !== 'dictGet') return this.unsupported(e);
-            return expr(`CallExchangeMethodDynamically(${this.args([callee.target, callee.key])}, []any{${this.args(e.args)}})`, TASK);
+            const target = this.harnessArgs('callExchangeMethodDynamically', [callee.target, callee.key]);
+            return expr(`CallExchangeMethodDynamically(${target}, []any{${this.args(e.args)}})`, TASK);
         }
         case 'awaitExpr': return this.awaited(e.expr);
         case 'promiseAll': return this.promiseAll(e);
@@ -1054,7 +1090,11 @@ export class GoTestPrinter {
         case 'strSplit': return expr(`${this.use('strings')}.Split(${this.args([e.target, e.sep], ['string', 'string'])})`, STRINGS);
         case 'strReplace': case 'strReplaceAll': return expr(`${this.use('strings')}.Replace(${this.args([e.target, e.search, e.replacement], ['string', 'string', 'string'])}, ${e.kind === 'strReplace' ? 1 : -1})`, 'string');
         case 'toString': return this.explicitString(e.target);
-        case 'strConcat': return binary(this.string(this.expression(e.left)), '+', this.string(this.expression(e.right)), 'string');
+        case 'strConcat': {
+            // Diagnostic strings are evaluated even when an assertion succeeds.
+            const part = (v: Expr) => v.type === STR && this.mode !== 'cache' ? expr(`StringValue(${v.code})`, 'string') : this.string(v);
+            return binary(part(this.expression(e.left)), '+', part(this.expression(e.right)), 'string');
+        }
         case 'numAdd': return this.numericBinary(this.expression(e.left), '+', this.expression(e.right));
         case 'arith': {
             const a = this.expression(e.left);

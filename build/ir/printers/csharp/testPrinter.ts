@@ -153,6 +153,7 @@ export class CSharpTestPrinter {
     private methods = new Map<string, Signature>();
     private fields = new Map<string, string>();
     private vars = new Map<string, string>();
+    private caught?: string;
     private parsed = parsedLocals([]);
     private mode: CSharpTestMode = 'main';
     private lines: string[] = [];
@@ -297,7 +298,10 @@ export class CSharpTestPrinter {
             break;
         }
         case 'returnStmt': this.line(s.value ? `return ${as(this.expr(s.value), this.result)};` : this.result === 'void' ? 'return;' : 'return null;'); break;
-        case 'throwStmt': this.line(`throw ${this.expr(s.expr).code};`); break;
+        case 'throwStmt':
+            // Rethrow the current exception without resetting the handler's stack trace.
+            this.line(s.expr.kind === 'varRef' && s.expr.name === this.caught ? 'throw;' : `throw ${this.expr(s.expr).code};`);
+            break;
         case 'ifStmt':
             this.block(`if (${as(this.expr(s.cond), 'bool')})`, s.thenBody);
             if (s.elseBody) this.block('else', s.elseBody);
@@ -313,7 +317,12 @@ export class CSharpTestPrinter {
         case 'whileStmt': this.block(`while (${as(this.expr(s.cond), 'bool')})`, s.body); break;
         case 'tryStmt':
             this.block('try', s.tryBody);
-            if (s.catchBody) this.block(`catch (Exception${s.catchVar ? ' ' + ident(s.catchVar) : ''})`, s.catchBody, s.catchVar, 'Exception');
+            if (s.catchBody) {
+                const outer = this.caught;
+                this.caught = s.catchVar;
+                this.block(`catch (Exception${s.catchVar ? ' ' + ident(s.catchVar) : ''})`, s.catchBody, s.catchVar, 'Exception');
+                this.caught = outer;
+            }
             if (s.finallyBody) this.block('finally', s.finallyBody);
             break;
         case 'breakStmt': this.line('break;'); break;

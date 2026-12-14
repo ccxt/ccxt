@@ -139,6 +139,43 @@ pub fn run() -> Result<(), String> {
 pub async fn run_async() -> Result<(), String> {
     test_ws_initialization().await?;
     test_response_mock_reset().await?;
+    test_integer_request_fields().await?;
+    test_ws_matched_error()?;
+    Ok(())
+}
+
+// Numeric fixture comparisons cannot distinguish an integer token from a JSON float.
+async fn test_integer_request_fields() -> Result<(), String> {
+    let symbol = "BTC/USDT:USDT";
+    let mut ex = ccxt::Grvt::new(Value::from(serde_json::json!({
+        "markets": [{"id": "BTC_USDT_Perp", "symbol": symbol, "base": "BTC", "quote": "USDT", "swap": true}]
+    })));
+    let check = |body: &Value, key: &str, expected: i64| -> Result<(), String> {
+        let json: serde_json::Value = serde_json::from_str(body.as_str().unwrap_or_default()).map_err(|e| e.to_string())?;
+        crate::assert_eq_msg!(json[key].as_i64(), Some(expected), format!("grvt: {key} in {body}"));
+        Ok(())
+    };
+    ex.mock_response = Value::from(serde_json::json!({"result": {"instrument": "BTC_USDT_Perp", "bids": [], "asks": []}}));
+    ex.fetch_order_book(symbol, None, Value::Null).await.map_err(|e| e.to_string())?;
+    check(&ex.last_request_body, "depth", 100)?;
+    ex.mock_response = Value::from(serde_json::json!({"result": []}));
+    ex.fetch_trades(symbol, None, Some(12000), Value::Null).await.map_err(|e| e.to_string())?;
+    check(&ex.last_request_body, "limit", 1000)?;
+    ex.fetch_ohlcv(symbol, Some("1m"), None, Some(50), Value::Null).await.map_err(|e| e.to_string())?;
+    check(&ex.last_request_body, "limit", 50)
+}
+
+fn test_ws_matched_error() -> Result<(), String> {
+    use ccxt_pro::pro::ws_client;
+    let ex = ccxt_pro::Kraken::new(None);
+    let url = "wss://kraken-error.invalid";
+    ws_client::mock_setup(url);
+    let client = ws_client::ClientHandle::from_value(&ws_client::client_value(url));
+    let message = [("req_id".into(), Value::Int(7)), ("error".into(), Value::from("Already subscribed"))];
+    let success = ex.handle_error_message(client.clone(), std::sync::Arc::new(message.into_iter().collect()));
+    let rejected = client.has_rejection("7");
+    ws_client::drop_client(url);
+    crate::assert_true!(!success && rejected, "kraken: matched errors must reject the request without unwinding the handler");
     Ok(())
 }
 

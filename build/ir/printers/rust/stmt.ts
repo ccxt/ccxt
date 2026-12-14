@@ -193,7 +193,8 @@ function inferCallLocal(ctx: RustMethodContext, decl: VarDecl): RustTy {
 function integralWrite(ctx: RustMethodContext, rhs: IRExpr): boolean {
     if (rhs.kind === 'varRef') return unwrapOptionalTy(lookupVarTy(ctx, rhs.name)) === 'i64';
     if (rhs.kind === 'paren' || rhs.kind === 'cast') return integralWrite(ctx, rhs.expr);
-    if (rhs.kind === 'numAdd' || (rhs.kind === 'arith' && ['sub', 'mul', 'mod'].includes(rhs.op))) {
+    if (rhs.kind === 'numAdd' || (rhs.kind === 'mathBinary' && rhs.op !== 'pow')
+        || (rhs.kind === 'arith' && ['sub', 'mul', 'mod'].includes(rhs.op))) {
         return integralWrite(ctx, rhs.left) && !!rhs.right && integralWrite(ctx, rhs.right);
     }
     return unwrapNullable(rhs.type).kind === 'int';
@@ -258,6 +259,9 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
     const explicitNonNull = EXPLICIT_NON_NULL_RAW.has((stmt.rawTypeName ?? '').trim());
 
     let declTy = irTypeToRustTy(stmt.varType, stmt.rawTypeName);
+    // Selecting a number from a boxed array must preserve the element's JSON number kind.
+    if (ctx.retTy === 'Value' && declTy === 'f64' && initExpr?.ty === 'Value' && stmt.isConst && stmt.init?.kind === 'arrGet'
+        && !everyNode(ctx.method.body, n => !(n.kind === 'returnStmt' && n.value?.kind === 'varRef' && n.value.name === stmt.name))) return 'Value';
     // Cursor tokens can be opaque strings even when the TS seed is annotated
     // Int. A dynamic safeValue write is not evidence for an integer coercion.
     if (ctx.base && declTy === 'OptI64' && stmt.isMutated && stmt.init && isNullLit(stmt.init)
@@ -323,6 +327,14 @@ function resolveVarDeclTy(ctx: RustMethodContext, stmt: VarDecl, initExpr: Typed
             if (declTy === 'OptF64' && ownedInitTy === 'f64') return 'f64';
             if (declTy === 'OptI64' && ownedInitTy === 'i64') return 'i64';
         } else {
+            // An inferred number can stay integral only if every reassignment is proven integral.
+            if (!stmt.rawTypeName && declTy === 'f64' && ownedInitTy === 'i64' && everyNode(ctx.method.body, node => {
+                if (node !== stmt && bindsName(node, stmt.name)) return false;
+                if (node.kind === 'arrayDestructure') return node.targets.every(t => t?.name !== stmt.name);
+                if (node.kind !== 'assign' && node.kind !== 'compoundAssign') return true;
+                if (node.target.kind !== 'varRef' || node.target.name !== stmt.name) return true;
+                return (node.kind === 'assign' || (node.op !== 'div' && node.op !== 'strConcat')) && integralWrite(ctx, node.value);
+            })) return 'i64';
             // Mutable local: keep declared type if concrete, otherwise adopt initializer type
             if (declTy === 'Value' && (ownedInitTy === 'Dict' || ownedInitTy === 'List' || ownedInitTy === 'String' || ownedInitTy === 'i64' || ownedInitTy === 'f64' || ownedInitTy === 'bool')) {
                 return ownedInitTy;

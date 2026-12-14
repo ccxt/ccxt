@@ -974,8 +974,11 @@ export default class bit2c extends Exchange {
             price = this.safeString (trade, 'price');
             amount = this.safeString (trade, 'amount');
             tradeMarket = this.safeMarket (undefined, market);
-            // A present isBid flag, even false, denotes a buy here.
-            side = (this.safeBool (trade, 'isBid') !== undefined) ? 'buy' : undefined;
+            const isBid = this.safeBool (trade, 'isBid');
+            if (isBid !== undefined) {
+                // A present isBid flag, even false, denotes a buy here.
+                side = 'buy';
+            }
         }
         const marketResolved = this.safeMarket (undefined, tradeMarket);
         return this.safeTrade ({

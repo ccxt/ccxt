@@ -16,6 +16,7 @@ import {
 } from '../../types.js';
 import type { JavaPrintContext } from './context.js';
 import { implicitApiReturnType } from './implicit.js';
+import { SAFE_READER } from './usage.js';
 import {
     BASE_CALL_PADS,
     BASE_FIELD_TYPES,
@@ -591,6 +592,10 @@ export function coerceExpr(ctx: JavaPrintContext, e: IRExpr, targetType: string,
         if (src === 'byte[]') return s;
         return castExpr(s, src, 'byte[]');
     }
+    if (targetType.startsWith('Map<String, ') && e.kind === 'methodCall' && e.receiver.kind === 'thisRef'
+        && e.method === 'createSafeDictionary' && (e.args.length === 1 || targetType === 'Map<String, Object>')) {
+        return printExpr(ctx, e, printStmtList);
+    }
     if ((targetType === 'Map<String, Object>' || targetType === 'List<Object>')
         && (e.kind === 'dictGet' || e.kind === 'arrGet' || (e.kind === 'methodCall' && e.receiver.kind === 'thisRef'
             && /^(?:omit|safeValue[2N]?|parseJson|handleOption|filter(?:Out)?ByArray)$/.test(e.method)))
@@ -988,11 +993,8 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
             return `((${ref}) == null ? null : (${ref}).get(${k}))`;
         }
         ctx.addImport('java.util.Map');
-        if (!isSimpleRepeatable(e.target) && !ctx.inConditionalExpr) {
-            const ref = ensureRepeatable(ctx, e.target, 'Map<?, ?>', `(Map<?, ?>) (${t})`, '_d');
-            return `((${ref}) == null ? null : (${ref}).get(${k}))`;
-        }
-        return `((${t}) == null ? null : ((Map<?, ?>) (${t})).get(${k}))`;
+        const map = ctx.freshTemp('_map');
+        return `((Object) (${t}) instanceof Map<?, ?> ${map} ? ${map}.get(${k}) : null)`;
     }
     case 'arrGet': {
         const t = printExpr(ctx, e.target, printStmtList);
@@ -1032,6 +1034,11 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
             ? coerceExpr(ctx, e.value, mapValType, printStmtList)
             : printExpr(ctx, e.value, printStmtList);
         if (MAP_SUBTYPE_CLASSES.has(tt) || tt.startsWith('Map<')) {
+            if (e.target.kind === 'propGet' && e.target.prop === 'subscriptions' && exprJavaType(ctx, e.target.target) === 'Client'
+                && e.value.kind === 'methodCall' && e.value.receiver.kind === 'thisRef' && e.value.method === 'createSafeDictionary'
+                && e.value.args[0]?.kind === 'boolLit' && e.value.args[0].value) {
+                return `(${t}).putIfAbsent(${k}, ${v})`;
+            }
             return `(${t}).put(${k}, ${v})`;
         }
         ctx.addImport('java.util.Map');
@@ -1071,7 +1078,8 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
             return `((${ref}) != null && (${ref}).containsKey(${k}))`;
         }
         ctx.addImport('java.util.Map');
-        return `((${ref}) != null && ((Map<?, ?>) (${ref})).containsKey(${k}))`;
+        const map = ctx.freshTemp('_map');
+        return `((Object) (${ref}) instanceof Map<?, ?> ${map} && ${map}.containsKey(${k}))`;
     }
     case 'strIndexOf': {
         const t = coerceExpr(ctx, e.target, 'String', printStmtList);
@@ -2111,6 +2119,16 @@ function printMethodCall(
                 const s1 = a1 === 'int' ? printExpr(ctx, e.args[1], printStmtList) : coerceExpr(ctx, e.args[1], 'Long', printStmtList);
                 return `${self}.sum(${s0}, ${s1})`;
             }
+        }
+        // Keyed readers accept heterogeneous JSON. TS dictionary assertions must not cast their receiver.
+        if (SAFE_READER.test(e.method) && e.args[0]?.kind === 'cast' && javaTypeOf(e.args[0].targetType) === 'Map<String, Object>') {
+            e = { ...e, args: [e.args[0].expr, ...e.args.slice(1)] };
+        }
+        // Java keeps the currencies being loaded in loadState, not in options.
+        if (e.method === 'safeDict' && e.args[0]?.kind === 'propGet' && e.args[0].target.kind === 'thisRef'
+            && e.args[0].prop === 'options' && e.args[1]?.kind === 'strLit' && e.args[1].value === 'cachedCurrencies') {
+            if (e.args.length === 2) return `${self}.cachedCurrenciesForLoad()`;
+            if (e.args.length === 3 && e.args[2].kind === 'dictLit' && !e.args[2].entries.length) return `${self}.cachedCurrenciesForLoadOrEmpty()`;
         }
         // this.safeDict/safeDict2/safeList/safeList2: avoid casting non-Map/non-List fallback arg before the call
         if (e.method === 'safeDict' || e.method === 'safeDict2' || e.method === 'safeList' || e.method === 'safeList2') {

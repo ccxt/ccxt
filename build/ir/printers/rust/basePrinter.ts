@@ -16,7 +16,6 @@ import { coerce, rustIdent, rustMethodIdent, rustTyToSyntax, typed, type RustTy 
 const EXCHANGE = 'crate::exchange_generated::ExchangeBase';
 const PREDICTION = 'crate::prediction_exchange_generated::PredictionBase';
 const SUPER_SHIMS = new Set(['market', 'set_sandbox_mode']);
-const TRY_HELPERS = new Set(['check_address', 'orderbook_checksum_message', 'throw_exactly_matched_exception', 'throw_broadly_matched_exception']);
 const ASYNC_VIRTUAL = new Set([
     'cancel_order', 'cancel_orders', 'cancel_all_orders', 'create_order', 'create_orders', 'edit_order',
     'fetch_order', 'fetch_orders', 'fetch_open_orders', 'fetch_closed_orders', 'fetch_my_trades',
@@ -283,7 +282,7 @@ export class RustBasePrinter implements IRPrinter {
                 mutatingMethods, recursiveCalls: new Set(), retTy, ownMethods, ownMethodSigs,
                 indentUnit: '    ', vars: new Map(), cacheRows: new Map(), tmpCounter: 0,
                 params: new Map(method.params.map((p, i) => [p.name, paramTys[i]])),
-                inTrySync: false, inTryAsync: false, breakFlags: new Map(), base: { calls, qualify, fallible: TRY_HELPERS.has(name) },
+                inTrySync: false, inTryAsync: false, breakFlags: new Map(), base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
             };
             if (plan.unified) this.emitUnified(lines, ctx, plan, plan.unified);
             else this.emitBase(lines, ctx, plan);

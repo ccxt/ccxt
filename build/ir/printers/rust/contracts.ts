@@ -1130,6 +1130,8 @@ export interface BaseCallSpec {
     wrapResult?: (call: string) => string;
     /** If true, the Rust method returns `crate::Result<T>` and needs unwrap/panic on Err. */
     unwrapResult?: boolean;
+    /** Emit a fallible `try_` entry point for synchronous catch blocks. */
+    tryHelper?: boolean;
 }
 
 // Nonvirtual base methods exposed by ExchangeRuntime and PredictionRuntime.
@@ -1311,7 +1313,8 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     networkIdToCode: { fixedArgs: ['opt_str', 'opt_str'], retTy: 'OptString' },
     checkRequiredCredentials: { fixedArgs: [], restKind: 'slice_val', retTy: 'Value' },
     checkRequiredArgument: { fixedArgs: ['val', 'ref_val', 'val'], restKind: 'slice_val', retTy: 'Void' },
-    checkAddress: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'Value' },
+    checkAddress: { fixedArgs: [], restKind: 'slice_ref_val', retTy: 'Value', tryHelper: true },
+    orderbookChecksumMessage: { fixedArgs: ['val'], retTy: 'Value', tryHelper: true },
     isPostOnly: { fixedArgs: ['bool', 'bool'], restKind: 'slice_ref_val', retTy: 'bool' },
     isSandboxModeEnabled: { fixedArgs: [], retTy: 'bool' },
     setSandboxMode: { fixedArgs: ['bool'], retTy: 'Void', unwrapResult: true },
@@ -1323,8 +1326,8 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     sign: { fixedArgs: ['str'], restKind: 'slice_val', retTy: 'Dict' },
     handleErrors: { fixedArgs: ['i64', 'str', 'str', 'str', 'ref_map', 'str', 'val', 'opt_ref_map', 'opt_str'], retTy: 'OptBool' },
     log: { fixedArgs: ['val'], retTy: 'Void' },
-    throwExactlyMatchedException: { fixedArgs: ['val', 'scalar', 'err_msg'], retTy: 'Void' },
-    throwBroadlyMatchedException: { fixedArgs: ['val', 'scalar', 'err_msg'], retTy: 'Void' },
+    throwExactlyMatchedException: { fixedArgs: ['val', 'scalar', 'err_msg'], retTy: 'Void', tryHelper: true },
+    throwBroadlyMatchedException: { fixedArgs: ['val', 'scalar', 'err_msg'], retTy: 'Void', tryHelper: true },
 
     // ---- handle*AndParams (native tuples!) ----
     handleParamString: { fixedArgs: ['into_val', 'val'], restKind: 'slice_val', retTy: 'TupleValDict' },
