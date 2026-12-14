@@ -40,6 +40,15 @@ const PRESERVED_CAMEL_PROPS = new Set([
     'networkAliases',
 ]);
 
+// These BaseExchange properties hold callables, not methods with snake_case aliases.
+const PHP_CALLABLE_PROPS = new Set([
+    'proxy',
+    'proxyUrlCallback', 'proxy_url_callback',
+    'httpProxyCallback', 'http_proxy_callback',
+    'httpsProxyCallback', 'https_proxy_callback',
+    'socksProxyCallback', 'socks_proxy_callback',
+]);
+
 const PHP_THIS_CALL_ALIASES: Record<string, string> = {
     'stringToBase64': 'base64_encode',
     'binaryToBase16': 'bin2hex',
@@ -1248,6 +1257,20 @@ class PhpPrintContext {
             if (idxCheck !== undefined) {
                 return idxCheck;
             }
+            if (expr.op === 'eq' || expr.op === 'neq') {
+                const bang = expr.op === 'neq' ? '!' : '';
+                const { left, right } = expr;
+                // A string-valued typeCheck is the raw typeof expression, not a boolean predicate.
+                if (left.kind === 'typeCheck' && left.type.kind === 'string' && right.kind === 'strLit' && right.value === 'function') {
+                    return `${bang}is_callable(${this.printExpr(left.target, level)})`;
+                }
+                // Match both PHP number representations without coercing null, booleans or strings.
+                const value = left.type.kind === 'float' ? left : right;
+                const literal = this.evalIntConstant(value === left ? right : left);
+                if (value.type.kind === 'float' && literal !== undefined && Number.isSafeInteger(literal)) {
+                    return `${bang}in_array(${this.printExpr(value, level)}, array(${literal}, ${literal}.0), true)`;
+                }
+            }
             const l = this.printExpr(expr.left, level);
             const r = this.printExpr(expr.right, level);
             const opMap: Record<typeof expr.op, string> = {
@@ -1310,6 +1333,9 @@ class PhpPrintContext {
             const parts = expr.args.map((a) => this.printExpr(a, level));
             const args = parts.join(', ');
             if (expr.receiver.kind === 'thisRef') {
+                if (PHP_CALLABLE_PROPS.has(expr.method)) {
+                    return `($this->${expr.method})(${args})`;
+                }
                 switch (expr.method) {
                 case 'binaryConcat':
                     if (!parts.length) return "''";
