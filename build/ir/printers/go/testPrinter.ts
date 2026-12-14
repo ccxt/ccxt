@@ -607,6 +607,21 @@ export class GoTestPrinter {
         }
         if (type === 'bool') return this.bool(value);
         if (pointer(type)) {
+            if (value.type === 'any') {
+                const raw = this.temp('raw');
+                const ptr = this.temp('arg');
+                const deref = this.mode !== 'cache' ? `DerefScalar(${value.code})` : value.code;
+                this.line(`${raw} := ${deref}`);
+                this.line(`var ${ptr} ${type}`);
+                this.line(`if ${raw} != nil {`);
+                this.indent++;
+                const val = this.temp('val');
+                this.line(`var ${val} ${type.slice(1)} = ${this.as(expr(raw, 'any'), type.slice(1))}`);
+                this.line(`${ptr} = &${val}`);
+                this.indent--;
+                this.line(`}`);
+                return ptr;
+            }
             const name = this.temp('arg');
             this.line(`var ${name} ${type.slice(1)} = ${this.as(value, type.slice(1))}`);
             return `&${name}`;
