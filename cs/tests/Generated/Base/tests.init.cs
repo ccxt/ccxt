@@ -10,6 +10,7 @@ public partial class BaseTest
         async public Task<object> baseTestsInit()
         {
             await testLanguageSpecific();
+            testConstants();
             testAfterConstructor();
             testAggregate();
             testExtend();

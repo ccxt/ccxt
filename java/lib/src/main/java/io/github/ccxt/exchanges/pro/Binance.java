@@ -877,6 +877,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
@@ -916,6 +917,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<OrderBook> watchOrderBookForSymbols(List<String> symbols, Long limit, Map<String, Object> parameters)
@@ -951,17 +953,15 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             }
             streamHash = (streamHash + ("::" + String.join(",", (List<String>)symbolsNormalized)));
         }
-        Pair<String, Map<String, Object>> watchOrderBookRateOptionparamsRateVariable = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "watchOrderBookRate", "100");
-        String watchOrderBookRateOption = watchOrderBookRateOptionparamsRateVariable.first();
-        Map<String, Object> paramsRate = watchOrderBookRateOptionparamsRateVariable.second();
-        String watchOrderBookRate = watchOrderBookRateOption;
+        String rateSuffix = this.getOrderBookRateSuffix(parameters, type);
+        Map<String, Object> paramsRate = this.omit(parameters, "watchOrderBookRate");
         Pair<Boolean, Map<String, Object>> rpiparamsRpiVariable = this.handleOptionBoolAndParams(paramsRate, "watchOrderBookForSymbols", "rpi", false);
         Boolean rpi = rpiparamsRpiVariable.first();
         Map<String, Object> paramsRpi = rpiparamsRpiVariable.second();
         if (Boolean.TRUE.equals(rpi) && java.util.Objects.equals(type, "linear"))
         {
             name = "rpiDepth";
-            watchOrderBookRate = this.numberToString(500);
+            rateSuffix = "@500ms";
         }
         List<String> subParams = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -973,11 +973,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             messageHashes.add(("orderbook::" + symbol));
             subscribeHashes.add(("orderbook::" + symbol));
             String subscriptionHash = ((this.safeString(market, "lowercaseId", "") + "@") + name);
-            if (java.util.Objects.equals(watchOrderBookRate, null))
-            {
-                throw new ArgumentsRequired((this.id + " watchOrderBookForSymbols() watchOrderBookRate is required")) ;
-            }
-            String symbolHash = (((subscriptionHash + "@") + watchOrderBookRate) + "ms");
+            String symbolHash = (subscriptionHash + rateSuffix);
             subParams.add(symbolHash);
         }
         Integer messageHashesLength = messageHashes.size();
@@ -1002,6 +998,30 @@ public class Binance extends io.github.ccxt.exchanges.Binance
     }
 
     /**
+     * @ignore
+     * @method
+     * @name binance#getOrderBookRateSuffix
+     * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} marketType spot, linear, inverse or option
+     * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+     */
+    public String getOrderBookRateSuffix(Map<String, Object> parameters, String marketType)
+    {
+        String rate = this.safeString(this.options, "watchOrderBookRate");
+        if (parameters.containsKey("watchOrderBookRate"))
+        {
+            rate = this.safeString(parameters, "watchOrderBookRate");
+        }
+        Boolean isFutures = (java.util.Objects.equals(marketType, "linear")) || (java.util.Objects.equals(marketType, "inverse"));
+        if ((java.util.Objects.equals(rate, null)) || (Boolean.TRUE.equals(isFutures) && (java.util.Objects.equals(rate, "250"))))
+        {
+            return "";
+        }
+        return (("@" + rate) + "ms");
+    }
+
+    /**
      * @method
      * @name binance#unWatchOrderBookForSymbols
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -1017,6 +1037,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string[]} symbols unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> parameters)
@@ -1047,7 +1068,8 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         {
             streamHash = (streamHash + ("::" + String.join(",", (List<String>)symbolsNormalized)));
         }
-        String watchOrderBookRate = this.safeString(this.options, "watchOrderBookRate", "100");
+        String rateSuffix = this.getOrderBookRateSuffix(parameters, type);
+        Map<String, Object> paramsRate = this.omit(parameters, "watchOrderBookRate");
         List<String> subParams = new ArrayList<String>(Arrays.asList());
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -1058,7 +1080,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             subMessageHashes.add(("orderbook::" + symbol));
             messageHashes.add(("unsubscribe:orderbook:" + symbol));
             String subscriptionHash = ((this.safeString(market, "lowercaseId", "") + "@") + name);
-            String symbolHash = (((subscriptionHash + "@") + watchOrderBookRate) + "ms");
+            String symbolHash = (subscriptionHash + rateSuffix);
             subParams.add(symbolHash);
         }
         Integer messageHashesLength = subMessageHashes.size();
@@ -1076,7 +1098,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         subscription.put("subMessageHashes", subMessageHashes);
         subscription.put("messageHashes", messageHashes);
         subscription.put("topic", "orderbook");
-        return (this.watchMultiple(url, messageHashes, this.extend(request, parameters), messageHashes, subscription)).join();
+        return (this.watchMultiple(url, messageHashes, this.extend(request, paramsRate), messageHashes, subscription)).join();
 
     }
 
@@ -1096,6 +1118,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string} symbol unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> parameters)
@@ -1213,10 +1236,11 @@ public class Binance extends io.github.ccxt.exchanges.Binance
 
     public CompletableFuture<Void> fetchOrderBookSnapshot(Client client, Object message, Object subscription)
     {
-        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(client, message, subscription));
+        var sync = new OrderBookSync(client, this.safeString(subscription, "symbol", ""));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(sync, client, message, subscription));
     }
 
-    private Void fetchOrderBookSnapshotCore(Client client, Object message, Object subscription)
+    private Void fetchOrderBookSnapshotCore(OrderBookSync sync, Client client, Object message, Object subscription)
     {
 
         String symbol = this.safeString(subscription, "symbol", "");
@@ -1231,71 +1255,75 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             // todo: this is a synch blocking call - make it async
             // default 100, max 1000, valid limits 5, 10, 20, 50, 100, 500, 1000
             Object snapshot = (this.fetchRestOrderBookSafe(symbol, limit, parameters)).join();
-            if (java.util.Objects.equals(this.safeValue(this.orderbooks, symbol), null))
-            {
-                // if the orderbook is dropped before the snapshot is received
-                return null;
-            }
-            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
-            orderbook.reset(snapshot);
-            // unroll the accumulated deltas
-            List<Object> messages = ((List<Object>)(orderbook == null ? null : orderbook.get("cache")));
-            orderbook.put("cache", new ArrayList<Object>(Arrays.asList()));
-            for (var i = 0; i < (messages == null ? 0 : messages.size()); i++)
-            {
-                Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>() {{}});
-                Long U = this.safeInteger(messageItem, "U");
-                Long u = this.safeInteger(messageItem, "u");
-                if ((java.util.Objects.equals(U, null)) || (java.util.Objects.equals(u, null)))
+            sync.commit(() -> {
+                if (java.util.Objects.equals(this.safeValue(this.orderbooks, symbol), null))
                 {
-                    continue;
+                    // if the orderbook is dropped before the snapshot is received
+                    return;
                 }
-                Long pu = this.safeInteger(messageItem, "pu");
-                Long snapshotNonce = this.safeInteger(orderbook, "nonce");
-                if (java.util.Objects.equals(snapshotNonce, null))
+                io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
+                orderbook.reset(snapshot);
+                // unroll the accumulated deltas
+                List<Object> messages = ((List<Object>)(orderbook == null ? null : orderbook.get("cache")));
+                orderbook.put("cache", new ArrayList<Object>(Arrays.asList()));
+                for (var i = 0; i < (messages == null ? 0 : messages.size()); i++)
                 {
-                    // every comparison against an undefined nonce is false, only pu === undefined matches
-                    if ((java.util.Objects.equals(type, "linear")) && (java.util.Objects.equals(pu, null)))
-                    {
-                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
-                    }
-                    continue;
-                }
-                if (java.util.Objects.equals(type, "linear"))
-                {
-                    // 4. Drop any event where u is < lastUpdateId in the snapshot
-                    if ((snapshotNonce != null && (u == null || u < snapshotNonce)))
+                    Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>() {{}});
+                    Long U = this.safeInteger(messageItem, "U");
+                    Long u = this.safeInteger(messageItem, "u");
+                    if ((java.util.Objects.equals(U, null)) || (java.util.Objects.equals(u, null)))
                     {
                         continue;
                     }
-                    // 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
-                    if (((U == null || (snapshotNonce != null && U <= snapshotNonce))) && ((snapshotNonce == null || (u != null && u >= snapshotNonce))) || (java.util.Objects.equals(pu, snapshotNonce)))
+                    Long pu = this.safeInteger(messageItem, "pu");
+                    Long snapshotNonce = this.safeInteger(orderbook, "nonce");
+                    if (java.util.Objects.equals(snapshotNonce, null))
                     {
-                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
-                    }
-                } else
-                {
-                    // 4. Drop any event where u is <= lastUpdateId in the snapshot
-                    if ((u == null || (snapshotNonce != null && u <= snapshotNonce)))
-                    {
+                        // every comparison against an undefined nonce is false, only pu === undefined matches
+                        if ((java.util.Objects.equals(type, "linear")) && (java.util.Objects.equals(pu, null)))
+                        {
+                            this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        }
                         continue;
                     }
-                    // 5. The first processed event should have U <= lastUpdateId+1 AND u >= lastUpdateId+1
-                    if ((((snapshotNonce != null && ((U - 1L)) <= snapshotNonce))) && ((snapshotNonce == null || ((u - 1L)) >= snapshotNonce)))
+                    if (java.util.Objects.equals(type, "linear"))
                     {
-                        this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        // 4. Drop any event where u is < lastUpdateId in the snapshot
+                        if ((snapshotNonce != null && (u == null || u < snapshotNonce)))
+                        {
+                            continue;
+                        }
+                        // 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
+                        if (((U == null || (snapshotNonce != null && U <= snapshotNonce))) && ((snapshotNonce == null || (u != null && u >= snapshotNonce))) || (java.util.Objects.equals(pu, snapshotNonce)))
+                        {
+                            this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        }
+                    } else
+                    {
+                        // 4. Drop any event where u is <= lastUpdateId in the snapshot
+                        if ((u == null || (snapshotNonce != null && u <= snapshotNonce)))
+                        {
+                            continue;
+                        }
+                        // 5. The first processed event should have U <= lastUpdateId+1 AND u >= lastUpdateId+1
+                        if ((((snapshotNonce != null && ((U - 1L)) <= snapshotNonce))) && ((snapshotNonce == null || ((u - 1L)) >= snapshotNonce)))
+                        {
+                            this.handleOrderBookMessage(client, messageItem, (io.github.ccxt.ws.WsOrderBook) (orderbook));
+                        }
                     }
                 }
-            }
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                this.orderbooks.put(symbol, orderbook);
-            }
-            client.resolve(orderbook, messageHash);
+                if (!java.util.Objects.equals(symbol, null))
+                {
+                    this.orderbooks.put(symbol, orderbook);
+                }
+                client.resolve(orderbook, messageHash);
+            });
         } catch(Exception e)
         {
-            client.subscriptions.remove(messageHash);
-            client.reject(e, messageHash);
+            sync.commit(() -> {
+                client.subscriptions.remove(messageHash);
+                client.reject(e, messageHash);
+            });
         }
         return null;
 

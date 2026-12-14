@@ -205,6 +205,9 @@ func (this *Bitstamp) Describe() map[string]any {
 					"derivatives/market_hours/{market_symbol}/": map[string]any{
 						"cost": 1,
 					},
+					"margin_tiers/": map[string]any{
+						"cost": 1,
+					},
 				},
 			},
 			"private": map[string]any{
@@ -224,6 +227,15 @@ func (this *Bitstamp) Describe() map[string]any {
 					"travel_rule/address_verification/": map[string]any{
 						"cost": 1,
 					},
+					"travel_rule/contacts/{contact_uuid}/": map[string]any{
+						"cost": 1,
+					},
+					"travel_rule/satoshi_test/": map[string]any{
+						"cost": 1,
+					},
+					"travel_rule/satoshi_test/{satoshi_test_uid}/": map[string]any{
+						"cost": 1,
+					},
 					"crypto-transactions/deposits/": map[string]any{
 						"cost": 1,
 					},
@@ -236,7 +248,40 @@ func (this *Bitstamp) Describe() map[string]any {
 					"trade_history/": map[string]any{
 						"cost": 1,
 					},
-					"trade_history/{pair}": map[string]any{
+					"trade_history/{pair}/": map[string]any{
+						"cost": 1,
+					},
+					"my_markets/": map[string]any{
+						"cost": 1,
+					},
+					"open_positions/": map[string]any{
+						"cost": 1,
+					},
+					"open_positions/{market_symbol}/": map[string]any{
+						"cost": 1,
+					},
+					"position_status/{position_id}/": map[string]any{
+						"cost": 1,
+					},
+					"position_history/": map[string]any{
+						"cost": 1,
+					},
+					"position_history/{market_symbol}/": map[string]any{
+						"cost": 1,
+					},
+					"position_settlement_transactions/": map[string]any{
+						"cost": 1,
+					},
+					"position_settlement_transactions/{transaction_id}/": map[string]any{
+						"cost": 1,
+					},
+					"margin_info/": map[string]any{
+						"cost": 1,
+					},
+					"leverage_settings/": map[string]any{
+						"cost": 1,
+					},
+					"collateral_currencies/": map[string]any{
 						"cost": 1,
 					},
 				},
@@ -268,10 +313,16 @@ func (this *Bitstamp) Describe() map[string]any {
 					"crypto-transactions/": map[string]any{
 						"cost": 1,
 					},
+					"crypto-transactions/deposits/{deposit_id}/": map[string]any{
+						"cost": 1,
+					},
 					"crypto-transactions/deposits/{deposit_id}/reject/": map[string]any{
 						"cost": 1,
 					},
 					"open_order": map[string]any{
+						"cost": 1,
+					},
+					"open_orders/": map[string]any{
 						"cost": 1,
 					},
 					"open_orders/all/": map[string]any{
@@ -325,7 +376,7 @@ func (this *Bitstamp) Describe() map[string]any {
 					"fees/trading/": map[string]any{
 						"cost": 1,
 					},
-					"fees/trading/{market_symbol}": map[string]any{
+					"fees/trading/{market_symbol}/": map[string]any{
 						"cost": 1,
 					},
 					"fees/withdrawal/": map[string]any{
@@ -352,6 +403,30 @@ func (this *Bitstamp) Describe() map[string]any {
 					"liquidation_address/info/": map[string]any{
 						"cost": 1,
 					},
+					"instant_convert_address/new/": map[string]any{
+						"cost": 1,
+					},
+					"instant_convert_address/info/": map[string]any{
+						"cost": 1,
+					},
+					"close_position/": map[string]any{
+						"cost": 1,
+					},
+					"close_positions/": map[string]any{
+						"cost": 1,
+					},
+					"adjust_position_collateral/": map[string]any{
+						"cost": 1,
+					},
+					"collateral_change_impact/": map[string]any{
+						"cost": 1,
+					},
+					"estimated_order_impact/": map[string]any{
+						"cost": 1,
+					},
+					"leverage_settings/": map[string]any{
+						"cost": 1,
+					},
 					"btc_unconfirmed/": map[string]any{
 						"cost": 1,
 					},
@@ -368,6 +443,12 @@ func (this *Bitstamp) Describe() map[string]any {
 						"cost": 1,
 					},
 					"account_order_data/": map[string]any{
+						"cost": 1,
+					},
+					"{currency}_withdrawal/": map[string]any{
+						"cost": 1,
+					},
+					"{currency}_address/": map[string]any{
 						"cost": 1,
 					},
 					"btc_withdrawal/": map[string]any{
@@ -859,6 +940,12 @@ func (this *Bitstamp) Describe() map[string]any {
 					"travel_rule/contacts/": map[string]any{
 						"cost": 1,
 					},
+					"travel_rule/addresses/": map[string]any{
+						"cost": 1,
+					},
+					"travel_rule/satoshi_test/": map[string]any{
+						"cost": 1,
+					},
 					"travel_rule/utxo/xpub_registrations/": map[string]any{
 						"cost": 1,
 					},
@@ -871,7 +958,7 @@ func (this *Bitstamp) Describe() map[string]any {
 					"earn/subscriptions/setting/": map[string]any{
 						"cost": 1,
 					},
-					"earn/unsubscribe": map[string]any{
+					"earn/unsubscribe/": map[string]any{
 						"cost": 1,
 					},
 					"wecan_withdrawal/": map[string]any{
@@ -1246,7 +1333,7 @@ func (this *Bitstamp) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		} else {
 			settle = nil
 		}
-		var literal70325 map[string]any = map[string]any{
+		var literal73325 map[string]any = map[string]any{
 			"id":             this.SafeString(market, "market_symbol"),
 			"symbol":         symbol,
 			"base":           base,
@@ -1295,16 +1382,16 @@ func (this *Bitstamp) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			"info":    market,
 		}
 		if isSpot {
-			literal70325["linear"] = nil
+			literal73325["linear"] = nil
 		} else {
-			literal70325["linear"] = true
+			literal73325["linear"] = true
 		}
 		if isSpot {
-			literal70325["inverse"] = nil
+			literal73325["inverse"] = nil
 		} else {
-			literal70325["inverse"] = false
+			literal73325["inverse"] = false
 		}
-		result = append(result, literal70325)
+		result = append(result, literal73325)
 	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
@@ -1944,7 +2031,7 @@ func (this *Bitstamp) ParseTrade(trade any, optionalArgs ...any) Trade {
 			"currency": feeCurrency,
 		}
 	}
-	var literal126631 map[string]any = map[string]any{
+	var literal129631 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -1960,9 +2047,9 @@ func (this *Bitstamp) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"fee":          fee,
 	}
 	if symbol != nil {
-		literal126631["symbol"] = *symbol
+		literal129631["symbol"] = *symbol
 	}
-	return this.SafeTrade(literal126631, marketResolved)
+	return this.SafeTrade(literal129631, marketResolved)
 }
 
 /**
@@ -3092,11 +3179,11 @@ func (this *Bitstamp) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes199019 []any = r.Value
-		if retRes199019 == nil {
+		var retRes202019 []any = r.Value
+		if retRes202019 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes199019)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes202019)}
 		}
 		return nil
 	}
@@ -4207,16 +4294,16 @@ func (this *Bitstamp) Sign(path string, optionalArgs ...any) map[string]any {
 	} else {
 		requestHeaders = privateHeaders
 	}
-	var literal284915 map[string]any = map[string]any{
+	var literal287915 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal284915["body"] = *requestBody
+		literal287915["body"] = *requestBody
 	}
-	return literal284915
+	return literal287915
 }
 func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {

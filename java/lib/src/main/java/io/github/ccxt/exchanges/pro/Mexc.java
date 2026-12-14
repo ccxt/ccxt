@@ -1072,7 +1072,7 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc
             Long snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 25));
             if (java.util.Objects.equals(cacheLength, snapshotDelay))
             {
-                this.spawn(this::loadOrderBook, client, messageHash, symbol, limit, new HashMap<String, Object>() {{}});
+                this.spawnOrderBook(client, messageHash, symbol, limit, new HashMap<String, Object>() {{}});
             }
             ((List<Object>)((List<Object>)(storedOrderBook == null ? null : storedOrderBook.get("cache")))).add(data);
             return;

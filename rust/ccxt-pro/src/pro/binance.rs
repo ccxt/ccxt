@@ -1181,6 +1181,7 @@ impl Binance {
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
@@ -1220,6 +1221,7 @@ impl Binance {
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
     pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBook> {
@@ -1251,16 +1253,14 @@ impl Binance {
             }
             streamHash.push_str(&format!("{}{}", Value::Str("::".into()), Value::Str(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into())));
         }
-        let watchOrderBookRateOptionparamsRateVariable = self.handle_option_string_and_params(params, Value::Str("watchOrderBookForSymbols".into()), Value::Str("watchOrderBookRate".into()), &[Value::Str("100".into())]);
-        let watchOrderBookRateOption: Option<String> = watchOrderBookRateOptionparamsRateVariable.0.as_str().map(str::to_owned);
-        let paramsRate: crate::value::Dict = watchOrderBookRateOptionparamsRateVariable.1;
-        let mut watchOrderBookRate: Option<String> = watchOrderBookRateOption;
+        let mut rateSuffix: Option<String> = self.get_order_book_rate_suffix(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&params)).as_ref(), type_var.as_str());
+        let paramsRate: crate::value::Dict = self.omit_t(params, Value::Str("watchOrderBookRate".into()), &[]);
         let rpiparamsRpiVariable = self.handle_option_bool_and_params(&paramsRate, Value::Str("watchOrderBookForSymbols".into()), Value::Str("rpi".into()), &[Value::Bool(false)]);
         let rpi: bool = rpiparamsRpiVariable.0 == Some(true);
         let paramsRpi: crate::value::Dict = rpiparamsRpiVariable.1;
         if rpi && (type_var == "linear") {
             name = "rpiDepth".to_string();
-            watchOrderBookRate = self.number_to_string(Value::Int(500));
+            rateSuffix = Some("@500ms".to_string());
         }
         let mut subParams: Vec<Value> = Vec::new();
         let mut messageHashes: Vec<Value> = Vec::new();
@@ -1274,10 +1274,7 @@ impl Binance {
             messageHashes.push(Value::Str(format!("{}{}", "orderbook::", symbol.as_deref().unwrap_or("null")).into()));
             subscribeHashes.push(Value::Str(format!("{}{}", "orderbook::", symbol.as_deref().unwrap_or("null")).into()));
             let subscriptionHash: String = format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&market, "lowercaseId", &[Value::Str("".into())]), Value::Str("@".into())).into()), name);
-            if (watchOrderBookRate.is_none()) {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " watchOrderBookForSymbols() watchOrderBookRate is required")));
-            }
-            let symbolHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", subscriptionHash, "@").into()), watchOrderBookRate.as_deref().unwrap_or("null")).into()), "ms");
+            let symbolHash: String = format!("{}{}", subscriptionHash, rateSuffix.as_deref().unwrap_or("null"));
             subParams.push(Value::from(symbolHash));
         }
         }
@@ -1310,6 +1307,29 @@ impl Binance {
     }
 
 /*
+ * @ignore
+ * @method
+ * @name binance#getOrderBookRateSuffix
+ * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+ * @param {object} params extra parameters specific to the exchange API endpoint
+ * @param {string} marketType spot, linear, inverse or option
+ * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+ */
+    pub fn get_order_book_rate_suffix(&self, params: Option<&crate::value::Dict>, marketType: &str) -> Option<String> {
+        let __params_empty = indexmap::IndexMap::new();
+        let params = params.map(|__d| __d.as_ref()).unwrap_or(&__params_empty);
+        let mut rate: Option<String> = self.safe_string_k_opt(&self.options, "watchOrderBookRate", &[]);
+        if (params.contains_key("watchOrderBookRate")) {
+            rate = (match params.get("watchOrderBookRate") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        }
+        let isFutures: bool = (marketType == "linear") || (marketType == "inverse");
+        if (rate.is_none()) || (isFutures && (rate.as_deref() == Some("250"))) {
+            return Some("".to_string());
+        }
+        return Some(format!("{}{}", Value::Str(format!("{}{}", "@", rate.as_deref().unwrap_or("null")).into()), "ms"));
+}
+
+/*
  * @method
  * @name binance#unWatchOrderBookForSymbols
  * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -1325,6 +1345,7 @@ impl Binance {
  * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
  * @param {string[]} symbols unified array of symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
     pub async fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {
@@ -1351,7 +1372,8 @@ impl Binance {
         if (symbolsNormalized.is_some()) {
             streamHash.push_str(&format!("{}{}", Value::Str("::".into()), Value::Str(symbolsNormalized.as_deref().map(Vec::as_slice).unwrap_or_default().iter().map(Value::to_string).collect::<Vec<String>>().join(",").into())));
         }
-        let watchOrderBookRate: String = self.safe_string_k(&self.options, "watchOrderBookRate", &[Value::Str("100".into())]).as_str().unwrap_or("100").to_string();
+        let rateSuffix: Option<String> = self.get_order_book_rate_suffix(<crate::value::Dict as crate::value::EndpointBody>::from_body(Value::from(&params)).as_ref(), type_var.as_str());
+        let paramsRate: crate::value::Dict = self.omit_t(params, Value::Str("watchOrderBookRate".into()), &[]);
         let mut subParams: Vec<Value> = Vec::new();
         let mut subMessageHashes: Vec<Value> = Vec::new();
         let mut messageHashes: crate::value::List = std::sync::Arc::new(Vec::new());
@@ -1364,7 +1386,7 @@ impl Binance {
             subMessageHashes.push(Value::Str(format!("{}{}", "orderbook::", symbol.as_deref().unwrap_or("null")).into()));
             std::sync::Arc::make_mut(&mut messageHashes).push(Value::Str(format!("{}{}", "unsubscribe:orderbook:", symbol.as_deref().unwrap_or("null")).into()));
             let subscriptionHash: String = format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&market, "lowercaseId", &[Value::Str("".into())]), Value::Str("@".into())).into()), name);
-            let symbolHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", subscriptionHash, "@").into()), watchOrderBookRate).into()), "ms");
+            let symbolHash: String = format!("{}{}", subscriptionHash, rateSuffix.as_deref().unwrap_or("null"));
             subParams.push(Value::from(symbolHash));
         }
         }
@@ -1388,7 +1410,7 @@ impl Binance {
                 m.insert("topic".to_string(), Value::Str("orderbook".into()));
             m
         });
-        let __ws_arg_4 = self.extend(Value::Map(request), &[&params]);
+        let __ws_arg_4 = self.extend(Value::Map(request), &[&paramsRate]);
         return self.watch_multiple(url.as_str(), &messageHashes, __ws_arg_4, &messageHashes, Value::Map(subscription)).await;
         Value::Null
         }).await?))
@@ -1410,6 +1432,7 @@ impl Binance {
  * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
  * @param {string} symbol unified array of symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
  * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::Value> {

@@ -2104,7 +2104,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
                 Long snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 5));
                 if (java.util.Objects.equals(cacheLength, snapshotDelay))
                 {
-                    this.spawn(this::loadOrderBook, client, messageHash, symbol, limit, new HashMap<String, Object>() {{}});
+                    this.spawnOrderBook(client, messageHash, symbol, limit, new HashMap<String, Object>() {{}});
                 }
                 ((List<Object>)(List<Object>)(((List<Object>)(orderbook == null ? null : orderbook.get("cache"))))).add(data);
                 return;
@@ -2171,7 +2171,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
                 }};
                 if (java.util.Objects.equals(cacheLength, snapshotDelay))
                 {
-                    this.spawn(this::loadOrderBook, client, messageHash, symbol, limit, utaParams);
+                    this.spawnOrderBook(client, messageHash, symbol, limit, utaParams);
                 }
                 ((List<Object>)(List<Object>)(((List<Object>)(orderbook == null ? null : orderbook.get("cache"))))).add(data);
                 return;

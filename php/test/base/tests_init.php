@@ -72,6 +72,7 @@ include_once __DIR__ . '/test_capitalize.php';
 include_once __DIR__ . '/test_array_slice.php';
 include_once __DIR__ . '/test_incrementing_nonce.php';
 include_once __DIR__ . '/test_binary_concat.php';
+include_once __DIR__ . '/test_constants.php';
 include_once __DIR__ . '/test_base58_to_binary.php';
 include_once __DIR__ . '/test_is_json_encoded_object.php';
 include_once __DIR__ . '/test_is_dictionary.php';
@@ -81,6 +82,7 @@ include_once __DIR__ . '/test_mod_pow.php';
 function base_tests_init() {
     return Async\async(function () {
         \React\Async\await(test_language_specific());
+        test_constants();
         test_after_constructor();
         test_aggregate();
         test_extend();
