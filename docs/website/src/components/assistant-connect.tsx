@@ -10,6 +10,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { BotIcon } from 'lucide-react';
 import { CommandLine } from '@/components/install-commands';
+import { CcxtMark } from '@/components/ccxt-mark';
 import homeStrings from '@/lib/i18n-home.json';
 
 export const MCP_URL = 'https://mcp.ccxt.com/mcp';
@@ -17,10 +18,25 @@ const MARKETPLACE = 'ccxt/ccxt-plugins';
 // claude.ai's documented prefill link: opens "Add custom connector" with the name and URL
 // filled in; nothing is added until the user confirms
 const CLAUDE_ADD = 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=CCXT&connectorUrl=' + encodeURIComponent(MCP_URL);
+// Cursor's and VS Code's install links: open the editor's "add MCP server" prompt with CCXT
+// filled in. The same links as the buttons in the ccxt/ccxt-plugins README.
+const CURSOR_ADD = 'https://cursor.com/install-mcp?name=CCXT&config=' + encodeURIComponent(btoa(JSON.stringify({ url: MCP_URL })));
+const VSCODE_ADD = 'https://vscode.dev/redirect?url=' + encodeURIComponent('vscode:mcp/install?' + encodeURIComponent(JSON.stringify({ name: 'CCXT', type: 'http', url: MCP_URL })));
+
+// one-click buttons above the tabs; cta is the analytics id (data-docs-cta)
+const ONE_CLICK: { cta: string; label: Key; href: string }[] = [
+  { cta: 'oneclick_claude', label: 'mcpAddClaude', href: CLAUDE_ADD },
+  { cta: 'oneclick_cursor', label: 'mcpAddCursor', href: CURSOR_ADD },
+  { cta: 'oneclick_vscode', label: 'mcpAddVscode', href: VSCODE_ADD },
+];
 
 const FALLBACK = {
   mcpTitle: 'Use CCXT in Claude and ChatGPT',
   mcpSubtitle: 'Live prices, order books and interactive charts in your AI assistant. Nothing runs on your computer, no API key.',
+  mcpAddClaude: 'Add to Claude',
+  mcpAddCursor: 'Add to Cursor',
+  mcpAddVscode: 'Add to VS Code',
+  mcpOneClickHint: 'Opens the app with CCXT filled in; you confirm there. For the plugin with skills, or another app, pick it below.',
   mcpTabClaude: 'Claude',
   mcpTabClaudeCode: 'Claude Code',
   mcpTabChatgpt: 'ChatGPT',
@@ -60,8 +76,24 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
     <section className="mt-20 w-full max-w-2xl">
       <h2 className="text-center text-2xl font-semibold tracking-tight">{t('mcpTitle')}</h2>
       <p className="mt-2 text-center text-sm text-fd-muted-foreground">{t('mcpSubtitle')}</p>
+      <div data-docs-section="assistant_one_click" className="mt-6 flex flex-wrap justify-center gap-2">
+        {ONE_CLICK.map((b) => (
+          <a
+            key={b.cta}
+            href={b.href}
+            target="_blank"
+            rel="noreferrer"
+            data-docs-cta={b.cta}
+            className="inline-flex items-center gap-2 rounded-lg border bg-fd-card px-3.5 py-2 text-sm font-medium transition-colors hover:border-fd-primary/50 hover:bg-fd-accent"
+          >
+            <CcxtMark aria-hidden className="size-4 shrink-0" />
+            {t(b.label)}
+          </a>
+        ))}
+      </div>
+      <p className="mt-2 text-center text-xs text-fd-muted-foreground">{t('mcpOneClickHint')}</p>
       {/* data-docs-*: fixed ids for the analytics events, see src/instrumentation-client.ts */}
-      <div data-docs-section="assistant" className="mt-6 rounded-lg border bg-fd-card p-1.5">
+      <div data-docs-section="assistant" className="mt-4 rounded-lg border bg-fd-card p-1.5">
         <div
           aria-label="Assistant"
           className="flex items-center gap-1 overflow-x-auto px-1 pt-0.5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
