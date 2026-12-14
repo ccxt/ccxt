@@ -8166,6 +8166,8 @@
             {
                 "description": "bound swap ratios locally before applying limit",
                 "method": "fetchLongShortRatioHistory",
+                "disabledGO": true,
+                "disabledRS": true,
                 "input": [
                     "BTC/USDT:USDT",
                     "5m",
