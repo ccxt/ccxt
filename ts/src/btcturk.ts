@@ -740,7 +740,15 @@ export default class btcturk extends Exchange {
         const now = this.milliseconds ();
         const until = this.safeInteger (params, 'until');
         const paramsWithoutUntil = this.omit (params, 'until');
-        const limitResolved: Int = (limit !== undefined) ? Math.min (limit, maxLimit) : defaultLimit;
+        // fix go-transpilation by manually checking the max limit
+        let limitResolved: Int = defaultLimit;
+        if (limit !== undefined) {
+            if (limit > maxLimit) {
+                limitResolved = maxLimit;
+            } else {
+                limitResolved = limit;
+            }
+        }
         const duration = this.parseTimeframe (timeframe) * 1000;
         let sinceValue: Int = since;
         let untilValue: Int = until;
