@@ -1,4 +1,5 @@
 import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
+import { everyIRChild, type IRNode } from '../../walk.js';
 
 type Call = Extract<IRExpr, { kind: 'methodCall' }>;
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
@@ -30,18 +31,23 @@ export function marketRead(call: Call) {
 // a same-named local. Only scan methods with a candidate read.
 function checkBinding(method: IRMethod, name: string, declaration: (decl: Decl) => boolean,
     use: (ref: Extract<IRExpr, { kind: 'varRef' }>, parent: IRExpr | IRStmt) => boolean): boolean {
-    function check(node: unknown, parent?: IRExpr | IRStmt): boolean {
-        if (!node || typeof node !== 'object') return true;
-        if (Array.isArray(node)) return node.every(child => check(child, parent));
-        const n = node as IRExpr | IRStmt;
+    let curParent: IRNode | undefined;
+    const check = (n: IRNode): boolean => {
+        const parent = curParent;
         if (n.kind === 'varRef' && n.name === name) return !!parent && use(n, parent);
         if ((n.kind === 'varDecl' && n.name === name && !declaration(n)) || ('varName' in n && n.varName === name)
             || ('targets' in n && n.targets.some(t => t?.name === name)) || (n.kind === 'tryStmt' && n.catchVar === name)
             || (n.kind === 'lambda' && n.params.some(p => p.name === name))) return false;
-        return Object.entries(node).every(([key, child]) => key === 'type' || key === 'varType' || key === 'comments'
-            || key === 'span' || key === 'calleeSig' || check(child, n));
+        const prev = curParent;
+        curParent = n;
+        const ok = everyIRChild(n, check);
+        curParent = prev;
+        return ok;
+    };
+    for (let i = 0; i < method.body.length; i++) {
+        if (!check(method.body[i])) return false;
     }
-    return check(method.body);
+    return true;
 }
 
 // A struct snapshot is safe only when every use is one of the reads above.

@@ -13,6 +13,7 @@ import {
     type IRPrinter,
     type IRPrintOptions,
 } from '../printer.js';
+import { forEachIRChild, type IRNode } from '../walk.js';
 import {
     BASE_MUT_SELF_METHODS,
     DERIVED_EXCHANGE_SLOTS,
@@ -65,21 +66,7 @@ function collectCalledThisMethods(stmts: IRStmt[], out: { own: Set<string>; hasM
         if (e.kind === 'superCall' && BASE_MUT_SELF_METHODS.has(e.method)) {
             out.hasMutBase = true;
         }
-        for (const v of Object.values(e)) {
-            if (!v || typeof v !== 'object') continue;
-            if (Array.isArray(v)) {
-                for (const item of v) {
-                    if (item && typeof item === 'object') {
-                        if ('kind' in item) walkExpr(item as IRExpr);
-                        if ('expr' in item) walkExpr((item as { expr?: IRExpr }).expr);
-                        if ('key' in item) walkExpr((item as { key?: IRExpr }).key);
-                        if ('value' in item) walkExpr((item as { value?: IRExpr }).value);
-                    }
-                }
-            } else if ('kind' in v) {
-                walkExpr(v as IRExpr);
-            }
-        }
+        forEachIRChild(e, walkExpr as (c: IRNode) => void);
     };
     const walkStmt = (s: IRStmt | undefined): void => {
         if (!s) return;

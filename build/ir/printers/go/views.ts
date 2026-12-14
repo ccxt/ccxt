@@ -1,4 +1,5 @@
 import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
+import { everyIRChild, everyIRNode, type IRNode } from '../../walk.js';
 
 // Only these BaseExchange tables invalidate a shared view on every write.
 export const tableWriters = new Map([
@@ -105,10 +106,9 @@ export function inlineUrlString(call: Call): string[] | undefined {
 // binding, closure or unsupported write within its scope vetoes a cache alias.
 function aliasUses(body: IRStmt[], start: number, decl: Decl, accept: (ref: IRExpr, owner: IRExpr | IRStmt) => boolean): boolean {
     const name = decl.name;
-    function check(node: unknown, parent?: IRExpr | IRStmt): boolean {
-        if (!node || typeof node !== 'object') return true;
-        if (Array.isArray(node)) return node.every(child => check(child, parent));
-        const n = node as IRExpr | IRStmt;
+    let curParent: IRNode | undefined;
+    const check = (n: IRNode): boolean => {
+        const parent = curParent;
         if (n.kind === 'varRef') return n.name !== name || (!!parent && accept(n, parent));
         if (n.kind === 'lambda' || (n.kind === 'varDecl' && n.name === name)
             || ('varName' in n && n.varName === name) || ('catchVar' in n && n.catchVar === name)
@@ -116,18 +116,20 @@ function aliasUses(body: IRStmt[], start: number, decl: Decl, accept: (ref: IREx
         let lhs = n.kind === 'update' ? n.operand : n.kind === 'assign' || n.kind === 'compoundAssign' ? n.target : undefined;
         while (lhs?.kind === 'paren' || lhs?.kind === 'cast') lhs = lhs.expr;
         if (lhs?.kind === 'dictGet' && lhs.target.kind === 'varRef' && lhs.target.name === name) return false;
-        return Object.entries(node).every(([k, child]) => k === 'comments' || k === 'type' || k === 'span'
-            || k === 'calleeSig' || k === 'varType' || check(child, n.kind ? n : parent));
+        const prev = curParent;
+        curParent = n;
+        const ok = everyIRChild(n, check);
+        curParent = prev;
+        return ok;
+    };
+    for (let i = start + 1; i < body.length; i++) {
+        if (!check(body[i])) return false;
     }
-    return body.slice(start + 1).every(stmt => check(stmt));
+    return true;
 }
 
-function everyNode(value: unknown, accept: (node: IRExpr | IRStmt) => boolean): boolean {
-    if (!value || typeof value !== 'object') return true;
-    if (Array.isArray(value)) return value.every(child => everyNode(child, accept));
-    if ('kind' in value && !accept(value as IRExpr | IRStmt)) return false;
-    return Object.entries(value).every(([key, child]) => key === 'type' || key === 'varType' || key === 'comments'
-        || key === 'span' || key === 'calleeSig' || everyNode(child, accept));
+function everyNode(value: IRNode | readonly IRStmt[] | undefined, accept: (node: IRExpr | IRStmt) => boolean): boolean {
+    return value ? everyIRNode(value, accept) : true;
 }
 
 export class GoViews {
@@ -344,10 +346,9 @@ export class GoViews {
 // those in nested blocks); an alias, escape, write or unknown consumer needs a
 // private snapshot. Checking same-spelled shadows too can only veto a view.
 export function readOnlyTable(method: IRMethod, name: string): boolean {
-    function check(node: unknown, parent?: IRExpr | IRStmt): boolean {
-        if (!node || typeof node !== 'object') return true;
-        if (Array.isArray(node)) return node.every(child => check(child, parent));
-        const n = node as IRExpr | IRStmt;
+    let curParent: IRNode | undefined;
+    const check = (n: IRNode): boolean => {
+        const parent = curParent;
         let lhs = n.kind === 'update' ? n.operand : n.kind === 'assign' || n.kind === 'compoundAssign' ? n.target : undefined;
         while (lhs?.kind === 'paren' || lhs?.kind === 'cast') lhs = lhs.expr;
         if (lhs?.kind === 'dictGet' && lhs.target.kind === 'varRef' && lhs.target.name === name) return false;
@@ -359,10 +360,16 @@ export function readOnlyTable(method: IRMethod, name: string): boolean {
             return parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === n
                 && (parent.method === 'safeDict' || parent.method === 'safeValue');
         }
-        return Object.entries(node).every(([key, child]) => key === 'type' || key === 'varType' || key === 'comments'
-            || key === 'span' || key === 'calleeSig' || check(child, n));
+        const prev = curParent;
+        curParent = n;
+        const ok = everyIRChild(n, check);
+        curParent = prev;
+        return ok;
+    };
+    for (let i = 0; i < method.body.length; i++) {
+        if (!check(method.body[i])) return false;
     }
-    return check(method.body);
+    return true;
 }
 
 // A single new ticker is often returned by symbol. The table has exactly

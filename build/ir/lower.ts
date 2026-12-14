@@ -22,6 +22,7 @@ import {
     irPromise,
     irStruct,
     irTuple,
+    irTypeEquals,
     irUnion,
     isBytesIRType,
     isDictIRType,
@@ -216,6 +217,78 @@ interface BranchEnvs {
     elseEnv: FlowEnv;
 }
 
+interface CachedSigEntry {
+    resolved: IRResolvedSig;
+    rawReturnType: IRType;
+}
+
+type CachedThisMethod =
+    | { kind: 'single'; entry: CachedSigEntry; isImplicitApi: boolean }
+    | { kind: 'pair'; e0: CachedSigEntry; min0: number; e1: CachedSigEntry; min1: number; isImplicitApi: boolean }
+    | 'dynamic';
+
+interface CachedBaseOverrideSig {
+    declaringClass?: string;
+    params: IRCalleeParamInfo[];
+    paramTypes: Array<IRType | undefined>;
+    returnType: IRType;
+    rawReturnTypeName?: string;
+}
+
+interface CheckerCaches {
+    typeCache: WeakMap<Type, IRType>;
+    sigCache: WeakMap<ts.Signature, CachedSigEntry>;
+    extTypeNodeCache: WeakMap<ts.TypeNode, { rawText: string; baseIr: IRType }>;
+    implicitApiSymCache: WeakMap<ts.Symbol, boolean>;
+    methodDeclSymCache: WeakMap<ts.Symbol, boolean>;
+    localSymCache: WeakMap<ts.Symbol, boolean>;
+    symMethodCache: WeakMap<ts.Symbol, CachedThisMethod>;
+    symPropCache: WeakMap<ts.Symbol, { type: IRType; isMethodRef: boolean }>;
+    baseOverrideSigCache: WeakMap<ts.Symbol, CachedBaseOverrideSig | null>;
+}
+
+const CHECKER_CACHES = new WeakMap<Checker, CheckerCaches>();
+
+function getCheckerCaches(checker: Checker): CheckerCaches {
+    let c = CHECKER_CACHES.get(checker);
+    if (!c) {
+        c = {
+            typeCache: new WeakMap(),
+            sigCache: new WeakMap(),
+            extTypeNodeCache: new WeakMap(),
+            implicitApiSymCache: new WeakMap(),
+            methodDeclSymCache: new WeakMap(),
+            localSymCache: new WeakMap(),
+            symMethodCache: new WeakMap(),
+            symPropCache: new WeakMap(),
+            baseOverrideSigCache: new WeakMap(),
+        };
+        CHECKER_CACHES.set(checker, c);
+    }
+    return c;
+}
+
+class LazySourceSpan implements IRSourceSpan {
+    #sf: SourceFile;
+    #lc: ts.LineAndCharacter | undefined;
+    constructor(
+        sf: SourceFile,
+        public readonly start: number,
+        public readonly end: number,
+    ) {
+        this.#sf = sf;
+    }
+    get file(): string { return this.#sf.fileName; }
+    get line(): number {
+        if (this.#lc === undefined) this.#lc = this.#sf.getLineAndCharacterOfPosition(this.start);
+        return this.#lc.line + 1;
+    }
+    get col(): number {
+        if (this.#lc === undefined) this.#lc = this.#sf.getLineAndCharacterOfPosition(this.start);
+        return this.#lc.character + 1;
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Main Lowerer Class
 // ---------------------------------------------------------------------------
@@ -223,6 +296,7 @@ interface BranchEnvs {
 class SourceLowerer {
     private readonly sf: SourceFile;
     private readonly checker: Checker;
+    private readonly caches: CheckerCaches;
     private readonly strict: boolean;
     private readonly isWs: boolean;
     private readonly isPrediction: boolean;
@@ -262,6 +336,13 @@ class SourceLowerer {
     private declaredTypes = new Map<string, IRType>();
     private booleanGuards = new Map<string, { varName: string; thenType: IRType }>();
     private currentBaseTypes: ts.BaseType[] = [];
+    private currentClassType: ts.InterfaceType | undefined;
+    private currentClassNode: Node | undefined;
+    private thisMethodCache = new Map<string, CachedThisMethod>();
+    private thisPropCache = new Map<string, { type: IRType; isMethodRef: boolean } | null>();
+    private lastRawExpr: IRExpr | undefined;
+    private lastRawType: IRType | undefined;
+    private methodThisCallees = new Map<string, Set<string>>();
     private classDepth = 0;
 
     private readonly stats: IRLowerStats = {
@@ -280,6 +361,7 @@ class SourceLowerer {
     constructor(sf: SourceFile, checker: Checker, options: IRLowerOptions = {}) {
         this.sf = sf;
         this.checker = checker;
+        this.caches = getCheckerCaches(checker);
         this.strict = options.strict ?? false;
         this.text = sf.text;
         const normalized = sf.fileName.replace(/\\/g, '/');
@@ -386,21 +468,24 @@ class SourceLowerer {
     // -----------------------------------------------------------------------
 
     private spanOf(node: Node): IRSourceSpan {
-        const start = this.tokenStart(node);
-        const lc = this.sf.getLineAndCharacterOfPosition(start);
-        return {
-            file: this.sf.fileName,
-            line: lc.line + 1,
-            col: lc.character + 1,
-            start,
-            end: node.end,
-        };
+        return new LazySourceSpan(this.sf, this.tokenStart(node), node.end);
     }
 
     private tokenStart(node: Node): number {
-        const raw = this.text.slice(node.pos, node.end);
-        const leadingWs = raw.length - raw.trimStart().length;
-        return node.pos + leadingWs;
+        const text = this.text;
+        let i = node.pos;
+        const end = node.end;
+        while (i < end) {
+            const ch = text.charCodeAt(i);
+            if (ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 11 || ch === 12) {
+                i++;
+            } else if (ch > 127 && /\s/.test(text[i])) {
+                i++;
+            } else {
+                break;
+            }
+        }
+        return i;
     }
 
     private snippetOf(node: Node): string {
@@ -413,37 +498,57 @@ class SourceLowerer {
     }
 
     private collectComments(node: Node): IRComments | undefined {
-        const leadingRanges = getLeadingCommentRanges(this.text, node.pos) ?? [];
-        const trailingRanges = getTrailingCommentRanges(this.text, node.end) ?? [];
+        const text = this.text;
+        const leadPos = this.tokenStart(node);
+        const leadingRanges = (leadPos < node.end && text.charCodeAt(leadPos) === 47)
+            ? getLeadingCommentRanges(text, node.pos)
+            : undefined;
+        let trailPos = node.end;
+        const textLen = text.length;
+        while (trailPos < textLen) {
+            const ch = text.charCodeAt(trailPos);
+            if (ch === 32 || ch === 9) trailPos++;
+            else break;
+        }
+        const trailingRanges = (trailPos < textLen && text.charCodeAt(trailPos) === 47)
+            ? getTrailingCommentRanges(text, node.end)
+            : undefined;
+        if ((!leadingRanges || leadingRanges.length === 0) && (!trailingRanges || trailingRanges.length === 0)) {
+            return undefined;
+        }
         const leading: IRComment[] = [];
         const trailing: IRComment[] = [];
 
-        for (const r of leadingRanges) {
-            if (this.consumedCommentPos.has(r.pos)) {
-                continue;
+        if (leadingRanges) {
+            for (const r of leadingRanges) {
+                if (this.consumedCommentPos.has(r.pos)) {
+                    continue;
+                }
+                if (this.minStartPos >= 0 && r.pos <= this.minStartPos) {
+                    continue;
+                }
+                this.consumedCommentPos.add(r.pos);
+                const raw = text.slice(r.pos, r.end);
+                if (this.minStartPos >= 0 && raw.includes('METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT')) {
+                    continue;
+                }
+                const kind: IRComment['kind'] = raw.startsWith('/**')
+                    ? 'jsdoc'
+                    : (r.kind === SyntaxKind.MultiLineCommentTrivia ? 'block' : 'line');
+                leading.push({ kind, text: raw });
             }
-            if (this.minStartPos >= 0 && r.pos <= this.minStartPos) {
-                continue;
-            }
-            this.consumedCommentPos.add(r.pos);
-            const raw = this.text.slice(r.pos, r.end);
-            if (this.minStartPos >= 0 && raw.includes('METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT')) {
-                continue;
-            }
-            const kind: IRComment['kind'] = raw.startsWith('/**')
-                ? 'jsdoc'
-                : (r.kind === SyntaxKind.MultiLineCommentTrivia ? 'block' : 'line');
-            leading.push({ kind, text: raw });
         }
 
-        for (const r of trailingRanges) {
-            if (this.consumedCommentPos.has(r.pos)) {
-                continue;
+        if (trailingRanges) {
+            for (const r of trailingRanges) {
+                if (this.consumedCommentPos.has(r.pos)) {
+                    continue;
+                }
+                this.consumedCommentPos.add(r.pos);
+                const raw = text.slice(r.pos, r.end);
+                const kind: IRComment['kind'] = r.kind === SyntaxKind.MultiLineCommentTrivia ? 'block' : 'line';
+                trailing.push({ kind, text: raw });
             }
-            this.consumedCommentPos.add(r.pos);
-            const raw = this.text.slice(r.pos, r.end);
-            const kind: IRComment['kind'] = r.kind === SyntaxKind.MultiLineCommentTrivia ? 'block' : 'line';
-            trailing.push({ kind, text: raw });
         }
 
         if (leading.length === 0 && trailing.length === 0) {
@@ -462,7 +567,7 @@ class SourceLowerer {
     private typeFromNode(node: Node): IRType {
         try {
             const tsType = this.checker.getTypeAtLocation(node);
-            return this.convertTsType(tsType, new Set());
+            return this.convertTsTypeRoot(tsType);
         } catch {
             return irAny('checker-error');
         }
@@ -518,7 +623,7 @@ class SourceLowerer {
         this.recordTypeAnnotationReferences(typeNode, inSignature);
         try {
             const tsType = this.checker.getTypeFromTypeNode(typeNode as ts.TypeNode);
-            const ir = this.applyCcxtAliasOverride(rawText, this.convertTsType(tsType, new Set()));
+            const ir = this.applyCcxtAliasOverride(rawText, this.convertTsTypeRoot(tsType));
             return { type: ir, rawName: rawText };
         } catch {
             return { type: irAny('type-node-error'), rawName: rawText };
@@ -526,20 +631,27 @@ class SourceLowerer {
     }
 
     private typeFromExternalTypeNode(typeNode: ts.TypeNode): { type: IRType; rawName?: string } {
-        let rawText = '';
-        try {
-            const sf = typeNode.getSourceFile();
-            rawText = sf ? typeNode.getText(sf).trim() : '';
-        } catch {
-            rawText = '';
+        let cached = this.caches.extTypeNodeCache.get(typeNode);
+        if (cached === undefined) {
+            let rawText = '';
+            try {
+                const sf = typeNode.getSourceFile();
+                rawText = sf ? typeNode.getText(sf).trim() : '';
+            } catch {
+                rawText = '';
+            }
+            let baseIr: IRType;
+            try {
+                const tsType = this.checker.getTypeFromTypeNode(typeNode);
+                baseIr = this.convertTsTypeRoot(tsType);
+            } catch {
+                baseIr = irAny('ext-type-node-error');
+            }
+            cached = { rawText, baseIr };
+            this.caches.extTypeNodeCache.set(typeNode, cached);
         }
-        try {
-            const tsType = this.checker.getTypeFromTypeNode(typeNode);
-            const ir = this.applyCcxtAliasOverride(rawText, this.convertTsType(tsType, new Set()));
-            return { type: ir, ...(rawText ? { rawName: rawText } : {}) };
-        } catch {
-            return { type: irAny('ext-type-node-error'), ...(rawText ? { rawName: rawText } : {}) };
-        }
+        const ir = this.applyCcxtAliasOverride(cached.rawText, cached.baseIr);
+        return { type: ir, ...(cached.rawText ? { rawName: cached.rawText } : {}) };
     }
 
     private recordTypeAnnotationReferences(typeNode: Node, inSignature = false): void {
@@ -563,11 +675,36 @@ class SourceLowerer {
         visit(typeNode);
     }
 
+    private readonly _typeSeen = new Set<object>();
+    private _typeHitCycle = false;
+
+    private convertTsTypeRoot(tsType: Type | undefined): IRType {
+        if (tsType === undefined) {
+            return irAny('missing');
+        }
+        const cached = this.caches.typeCache.get(tsType);
+        if (cached !== undefined) {
+            return cached;
+        }
+        this._typeSeen.clear();
+        this._typeHitCycle = false;
+        const ir = this.convertTsType(tsType, this._typeSeen);
+        if (!this._typeHitCycle) {
+            this.caches.typeCache.set(tsType, ir);
+        }
+        return ir;
+    }
+
     private convertTsType(tsType: Type | undefined, seen: Set<object>): IRType {
         if (tsType === undefined) {
             return irAny('missing');
         }
+        const cached = this.caches.typeCache.get(tsType);
+        if (cached !== undefined) {
+            return cached;
+        }
         if (seen.has(tsType)) {
+            this._typeHitCycle = true;
             return irAny('recursive');
         }
         const flags = tsType.flags;
@@ -668,66 +805,71 @@ class SourceLowerer {
                 const numT = allInt ? IR_INT : IR_FLOAT;
                 return hasNull ? irNullable(numT) : numT;
             }
-            const nextSeen = new Set(seen);
-            nextSeen.add(tsType);
+            seen.add(tsType);
             const converted: IRType[] = [];
-            const keys = new Set<string>();
             for (const p of nonNullParts) {
-                const c = this.convertTsType(p, nextSeen);
-                const k = formatIRType(c);
-                if (!keys.has(k)) {
-                    keys.add(k);
+                const c = this.convertTsType(p, seen);
+                let dup = false;
+                for (let j = 0; j < converted.length; j++) {
+                    if (irTypeEquals(converted[j], c)) { dup = true; break; }
+                }
+                if (!dup) {
                     converted.push(c);
                 }
             }
+            seen.delete(tsType);
             const base = converted.length === 1 ? converted[0] : irUnion(converted);
             return hasNull ? irNullable(base) : base;
         }
 
         // Object / Reference types
-        const nextSeen = new Set(seen);
-        nextSeen.add(tsType);
+        seen.add(tsType);
+        try {
+            if ((this.checker as any).isTupleType?.(tsType)) {
+                const args = this.getTypeArgsSafe(tsType);
+                return irTuple(args.map((a) => this.convertTsType(a, seen)));
+            }
+            if ((this.checker as any).isArrayType?.(tsType)) {
+                const args = this.getTypeArgsSafe(tsType);
+                const elem = args.length > 0 ? this.convertTsType(args[0], seen) : irAny();
+                return irArray(elem);
+            }
 
-        if ((this.checker as any).isTupleType?.(tsType)) {
-            const args = this.getTypeArgsSafe(tsType);
-            return irTuple(args.map((a) => this.convertTsType(a, nextSeen)));
-        }
-        if ((this.checker as any).isArrayType?.(tsType)) {
-            const args = this.getTypeArgsSafe(tsType);
-            const elem = args.length > 0 ? this.convertTsType(args[0], nextSeen) : irAny();
-            return irArray(elem);
-        }
+            const sym = tsType.symbol ?? (tsType as any).getSymbol?.();
+            const symName: string | undefined = sym?.name;
 
+            if (symName === 'Uint8Array' || symName === 'Buffer') {
+                return IR_BYTES;
+            }
+            if (symName === 'Promise') {
+                const args = this.getTypeArgsSafe(tsType);
+                const inner = args.length > 0 ? this.convertTsType(args[0], seen) : irAny();
+                return irPromise(inner);
+            }
+            if (symName === 'Dictionary' || symName === 'NestedDictionary' || symName === 'ExchangeOptions') {
+                const args = this.getTypeArgsSafe(tsType);
+                const val = args.length > 0 ? this.convertTsType(args[0], seen) : irAny();
+                return irDict(val);
+            }
+            if (symName && (WS_INFRA_CLASSES.has(symName) || ARRAY_LIKE_WS_CLASSES.has(symName) || symName === 'Client' || symName === 'Precise' || symName === 'WsOrderBook' || symName.endsWith('Error') || symName === 'Exchange' || symName === 'PredictionExchange')) {
+                return irClass(symName);
+            }
+
+            // String index signature -> dict
+            try {
+                const strIdx = this.checker.getIndexInfoOfType(tsType, IndexKind.String);
+                if (strIdx !== undefined) {
+                    const valTsType = strIdx.type ?? (strIdx as any).valueType;
+                    return irDict(this.convertTsType(valTsType, seen));
+                }
+            } catch {
+                // ignore index lookup errors on non-object types
+            }
+        } finally {
+            seen.delete(tsType);
+        }
         const sym = tsType.symbol ?? (tsType as any).getSymbol?.();
         const symName: string | undefined = sym?.name;
-
-        if (symName === 'Uint8Array' || symName === 'Buffer') {
-            return IR_BYTES;
-        }
-        if (symName === 'Promise') {
-            const args = this.getTypeArgsSafe(tsType);
-            const inner = args.length > 0 ? this.convertTsType(args[0], nextSeen) : irAny();
-            return irPromise(inner);
-        }
-        if (symName === 'Dictionary' || symName === 'NestedDictionary' || symName === 'ExchangeOptions') {
-            const args = this.getTypeArgsSafe(tsType);
-            const val = args.length > 0 ? this.convertTsType(args[0], nextSeen) : irAny();
-            return irDict(val);
-        }
-        if (symName && (WS_INFRA_CLASSES.has(symName) || ARRAY_LIKE_WS_CLASSES.has(symName) || symName === 'Client' || symName === 'Precise' || symName === 'WsOrderBook' || symName.endsWith('Error') || symName === 'Exchange' || symName === 'PredictionExchange')) {
-            return irClass(symName);
-        }
-
-        // String index signature -> dict
-        try {
-            const strIdx = this.checker.getIndexInfoOfType(tsType, IndexKind.String);
-            if (strIdx !== undefined) {
-                const valTsType = strIdx.type ?? (strIdx as any).valueType;
-                return irDict(this.convertTsType(valTsType, nextSeen));
-            }
-        } catch {
-            // ignore index lookup errors on non-object types
-        }
 
         if (symName && symName !== '__type' && symName !== '__object' && symName !== 'Object') {
             return irStruct(symName);
@@ -756,79 +898,171 @@ class SourceLowerer {
         return [];
     }
 
-    private readonly sigCache = new WeakMap<ts.Signature, IRResolvedSig>();
+    private buildSigEntry(sig: ts.Signature, locNode: Node): CachedSigEntry {
+        const cached = this.caches.sigCache.get(sig);
+        if (cached !== undefined) {
+            return cached;
+        }
+        const params: IRCalleeParamInfo[] = sig.getParameters().map((pSym) => {
+            const pDecl = pSym.valueDeclaration as ts.ParameterDeclaration | undefined;
+            let pType: IRType;
+            let rawTypeName: string | undefined;
+            if (pDecl?.type) {
+                const parsed = this.typeFromExternalTypeNode(pDecl.type);
+                pType = parsed.type;
+                rawTypeName = parsed.rawName;
+            } else {
+                pType = this.convertTsTypeRoot(this.checker.getTypeOfSymbolAtLocation(pSym, locNode));
+            }
+            return {
+                name: pSym.name,
+                type: pType,
+                ...(rawTypeName ? { rawTypeName } : {}),
+                isOptional: Boolean(pDecl?.questionToken || pDecl?.initializer || (pSym.flags & ts.SymbolFlags.Optional)),
+                isRest: Boolean(pDecl?.dotDotDotToken),
+                hasDefault: Boolean(pDecl?.initializer),
+            };
+        });
+        const decl = sig.getDeclaration() as any;
+        const retTs = this.checker.getReturnTypeOfSignature(sig);
+        const rawReturnType = this.convertTsTypeRoot(retTs);
+        let returnType: IRType;
+        let rawReturnTypeName: string | undefined;
+        if (decl?.type) {
+            const parsedRet = this.typeFromExternalTypeNode(decl.type);
+            returnType = parsedRet.type;
+            rawReturnTypeName = parsedRet.rawName;
+        } else {
+            returnType = rawReturnType;
+        }
+        const isAsync = returnType.kind === 'promise' || Boolean((decl ? getModifiers(decl) : undefined)?.some((m) => m.kind === SyntaxKind.AsyncKeyword));
+        const parentClass = decl?.parent?.kind === SyntaxKind.ClassDeclaration ? decl.parent.name?.text : undefined;
+        const resolved: IRResolvedSig = {
+            params,
+            returnType,
+            ...(rawReturnTypeName ? { rawReturnTypeName } : {}),
+            isAsync,
+            ...(parentClass ? { declaringClass: parentClass } : {}),
+        };
+        const entry: CachedSigEntry = { resolved, rawReturnType };
+        this.caches.sigCache.set(sig, entry);
+        return entry;
+    }
 
-    private resolveCalleeSignature(callNode: any): IRResolvedSig | undefined {
+    private resolveCalleeEntry(callNode: any): CachedSigEntry | undefined {
         try {
             const sig = this.checker.getResolvedSignature(callNode);
             if (sig === undefined) {
                 return undefined;
             }
-            const cached = this.sigCache.get(sig);
-            if (cached !== undefined) {
-                return cached;
-            }
-            const params: IRCalleeParamInfo[] = sig.getParameters().map((pSym) => {
-                const pDecl = pSym.valueDeclaration as ts.ParameterDeclaration | undefined;
-                let pType: IRType;
-                let rawTypeName: string | undefined;
-                if (pDecl?.type) {
-                    const parsed = this.typeFromExternalTypeNode(pDecl.type);
-                    pType = parsed.type;
-                    rawTypeName = parsed.rawName;
-                } else {
-                    pType = this.convertTsType(this.checker.getTypeOfSymbolAtLocation(pSym, callNode), new Set());
-                }
-                return {
-                    name: pSym.name,
-                    type: pType,
-                    ...(rawTypeName ? { rawTypeName } : {}),
-                    isOptional: Boolean(pDecl?.questionToken || pDecl?.initializer || (pSym.flags & ts.SymbolFlags.Optional)),
-                    isRest: Boolean(pDecl?.dotDotDotToken),
-                    hasDefault: Boolean(pDecl?.initializer),
-                };
-            });
-            const decl = sig.getDeclaration() as any;
-            let returnType: IRType;
-            let rawReturnTypeName: string | undefined;
-            if (decl?.type) {
-                const parsedRet = this.typeFromExternalTypeNode(decl.type);
-                returnType = parsedRet.type;
-                rawReturnTypeName = parsedRet.rawName;
-            } else {
-                const retTs = this.checker.getReturnTypeOfSignature(sig);
-                returnType = this.convertTsType(retTs, new Set());
-            }
-            const isAsync = returnType.kind === 'promise' || Boolean((decl ? getModifiers(decl) : undefined)?.some((m) => m.kind === SyntaxKind.AsyncKeyword));
-            const parentClass = decl?.parent?.kind === SyntaxKind.ClassDeclaration ? decl.parent.name?.text : undefined;
-            const resolved: IRResolvedSig = {
-                params,
-                returnType,
-                ...(rawReturnTypeName ? { rawReturnTypeName } : {}),
-                isAsync,
-                ...(parentClass ? { declaringClass: parentClass } : {}),
-            };
-            this.sigCache.set(sig, resolved);
-            return resolved;
+            return this.buildSigEntry(sig, callNode);
         } catch {
             return undefined;
         }
     }
 
-    private refineCallReturnType(callNode: any, fallbackType: IRType): IRType {
-        try {
-            const sig = this.checker.getResolvedSignature(callNode);
-            if (sig !== undefined) {
-                const ret = this.checker.getReturnTypeOfSignature(sig);
-                const converted = this.convertTsType(ret, new Set());
-                if (converted.kind !== 'any') {
-                    return converted;
+    private resolveThisMethod(methodName: string, args: readonly IRExpr[]): { entry: CachedSigEntry; isImplicitApi: boolean } | undefined {
+        if (!this.currentClassType || !this.currentClassNode) return undefined;
+        let cached = this.thisMethodCache.get(methodName);
+        if (cached === undefined) {
+            cached = 'dynamic';
+            try {
+                const propSym = this.currentClassType.getProperty(methodName);
+                if (propSym) {
+                    const isOwn = this.ownMethods.has(methodName);
+                    const symCached = !isOwn ? this.caches.symMethodCache.get(propSym) : undefined;
+                    if (symCached !== undefined) {
+                        cached = symCached;
+                    } else {
+                        const propType = this.checker.getTypeOfSymbolAtLocation(propSym, this.currentClassNode);
+                        const sigs = this.checker.getSignaturesOfType(propType, ts.SignatureKind.Call);
+                        const computeImplicit = (): boolean => {
+                            if (isOwn) return false;
+                            let symImpl = this.caches.implicitApiSymCache.get(propSym);
+                            if (symImpl === undefined) {
+                                const decls = symbolDeclarations(propSym);
+                                symImpl = false;
+                                for (const d of decls) {
+                                    const fn = d.getSourceFile?.()?.fileName;
+                                    if (fn && (fn.includes('/abstract/') || fn.includes('\\abstract\\'))) {
+                                        symImpl = true;
+                                        break;
+                                    }
+                                }
+                                this.caches.implicitApiSymCache.set(propSym, symImpl);
+                            }
+                            return symImpl;
+                        };
+                        if (sigs.length === 1 && !(sigs[0].typeParameters && sigs[0].typeParameters.length > 0)) {
+                            const entry = this.buildSigEntry(sigs[0], this.currentClassNode);
+                            cached = { kind: 'single', entry, isImplicitApi: computeImplicit() };
+                        } else if (
+                            sigs.length === 2
+                            && !(sigs[0].typeParameters && sigs[0].typeParameters.length > 0)
+                            && !(sigs[1].typeParameters && sigs[1].typeParameters.length > 0)
+                        ) {
+                            const e0 = this.buildSigEntry(sigs[0], this.currentClassNode);
+                            const e1 = this.buildSigEntry(sigs[1], this.currentClassNode);
+                            const p0 = e0.resolved.params;
+                            const p1 = e1.resolved.params;
+                            const hasRest = p0.some((p) => p.isRest) || p1.some((p) => p.isRest);
+                            if (!hasRest) {
+                                let min0 = 0;
+                                while (min0 < p0.length && !p0[min0].isOptional) min0++;
+                                let min1 = 0;
+                                while (min1 < p1.length && !p1[min1].isOptional) min1++;
+                                let prefixMatch = min0 === min1 + 1 && min0 === p0.length;
+                                for (let i = 0; prefixMatch && i < min1; i++) {
+                                    if (!irTypeEquals(p0[i].type, p1[i].type)) prefixMatch = false;
+                                }
+                                if (prefixMatch) {
+                                    cached = { kind: 'pair', e0, min0, e1, min1, isImplicitApi: computeImplicit() };
+                                }
+                            }
+                        }
+                        if (!isOwn) this.caches.symMethodCache.set(propSym, cached);
+                    }
                 }
+            } catch {
+                cached = 'dynamic';
             }
-        } catch {
-            // fall back
+            this.thisMethodCache.set(methodName, cached);
         }
-        return fallbackType;
+        if (cached === 'dynamic') return undefined;
+        if (cached.kind === 'single') return { entry: cached.entry, isImplicitApi: cached.isImplicitApi };
+        // 2-overload fast path (e.g. safeString/safeBool/safeInteger/safeDict/safeList)
+        if (args.length === cached.min1) {
+            return { entry: cached.e1, isImplicitApi: cached.isImplicitApi };
+        }
+        if (args.length === cached.min0) {
+            const lastArg = args[cached.min1];
+            const expected = cached.e0.resolved.params[cached.min1].type;
+            if (lastArg.kind === 'nullLit' && expected.kind !== 'any' && expected.kind !== 'nullable') {
+                return { entry: cached.e1, isImplicitApi: cached.isImplicitApi };
+            }
+            const at = lastArg.type;
+            if (
+                (expected.kind === 'string' && at.kind === 'string')
+                || (expected.kind === 'bool' && at.kind === 'bool')
+                || ((expected.kind === 'float' || expected.kind === 'int') && (at.kind === 'int' || at.kind === 'float'))
+                || (expected.kind === 'dict' && at.kind === 'dict')
+                || (expected.kind === 'array' && at.kind === 'array')
+            ) {
+                return { entry: cached.e0, isImplicitApi: cached.isImplicitApi };
+            }
+        }
+        return undefined;
+    }
+
+    private resolveCalleeSignature(callNode: any): IRResolvedSig | undefined {
+        return this.resolveCalleeEntry(callNode)?.resolved;
+    }
+
+    private callReturnTypeFromEntry(callNode: any, entry: CachedSigEntry | undefined): IRType {
+        if (entry !== undefined && entry.rawReturnType.kind !== 'any') {
+            return entry.rawReturnType;
+        }
+        return this.typeFromNode(callNode);
     }
 
     // -----------------------------------------------------------------------
@@ -935,9 +1169,20 @@ class SourceLowerer {
 
         // Collect full base type chain from TS6 TypeChecker for override signature lookup
         const prevBaseTypes = this.currentBaseTypes;
+        const prevClassType = this.currentClassType;
+        const prevClassNode = this.currentClassNode;
+        const prevMethodCache = this.thisMethodCache;
+        const prevPropCache = this.thisPropCache;
+        const prevMethodCallees = this.methodThisCallees;
         this.currentBaseTypes = [];
+        this.currentClassType = undefined;
+        this.currentClassNode = node;
+        this.thisMethodCache = new Map();
+        this.thisPropCache = new Map();
+        this.methodThisCallees = new Map();
         try {
             const clsType = this.checker.getTypeAtLocation(node) as ts.InterfaceType;
+            this.currentClassType = clsType;
             const seenBases = new Set<ts.BaseType>();
             const walkBases = (bt: ts.BaseType) => {
                 if (seenBases.has(bt)) return;
@@ -980,8 +1225,13 @@ class SourceLowerer {
         }
         this.classDepth--;
 
-        this.currentBaseTypes = prevBaseTypes;
         this.propagateTransitiveMutatesThis(methods);
+        this.currentBaseTypes = prevBaseTypes;
+        this.currentClassType = prevClassType;
+        this.currentClassNode = prevClassNode;
+        this.thisMethodCache = prevMethodCache;
+        this.thisPropCache = prevPropCache;
+        this.methodThisCallees = prevMethodCallees;
 
         return {
             name,
@@ -1094,6 +1344,9 @@ class SourceLowerer {
         this.booleanGuards = savedGuards;
 
         const mut = this.analyzeMethodMutability(params, bodyResult.stmts);
+        if (classNode !== undefined && mut.thisCallees.size > 0) {
+            this.methodThisCallees.set(name, mut.thisCallees);
+        }
 
         return {
             name,
@@ -1147,14 +1400,22 @@ class SourceLowerer {
     private resolveBaseMethodSignature(
         methodName: string,
         locationNode: Node,
-    ): { declaringClass?: string; params: IRCalleeParamInfo[]; paramTypes: Array<IRType | undefined>; returnType: IRType; rawReturnTypeName?: string } | undefined {
+    ): CachedBaseOverrideSig | undefined {
         for (const bt of this.currentBaseTypes) {
             try {
                 const prop = bt.getProperty(methodName);
                 if (!prop) continue;
+                const cached = this.caches.baseOverrideSigCache.get(prop);
+                if (cached !== undefined) {
+                    if (cached !== null) return cached;
+                    continue;
+                }
                 const propType = this.checker.getTypeOfSymbolAtLocation(prop, locationNode);
                 const sigs = propType.getCallSignatures();
-                if (sigs.length === 0) continue;
+                if (sigs.length === 0) {
+                    this.caches.baseOverrideSigCache.set(prop, null);
+                    continue;
+                }
                 const sig = sigs[0];
                 const propDecl = (prop.valueDeclaration ?? prop.declarations?.[0]) as any;
                 const sigDecl = sig.getDeclaration() as any;
@@ -1190,9 +1451,11 @@ class SourceLowerer {
                     returnType = parsedRet.type;
                     rawReturnTypeName = parsedRet.rawName;
                 } else {
-                    returnType = this.convertTsType(this.checker.getReturnTypeOfSignature(sig), new Set());
+                    returnType = this.convertTsTypeRoot(this.checker.getReturnTypeOfSignature(sig));
                 }
-                return { declaringClass, params, paramTypes, returnType, ...(rawReturnTypeName ? { rawReturnTypeName } : {}) };
+                const res: CachedBaseOverrideSig = { declaringClass, params, paramTypes, returnType, ...(rawReturnTypeName ? { rawReturnTypeName } : {}) };
+                this.caches.baseOverrideSigCache.set(prop, res);
+                return res;
             } catch {
                 // try next base class
             }
@@ -1203,9 +1466,10 @@ class SourceLowerer {
     private analyzeMethodMutability(
         params: readonly IRParam[],
         stmts: IRStmt[],
-    ): { mutatesThis: boolean; mutatedParams: string[] } {
+    ): { mutatesThis: boolean; mutatedParams: string[]; thisCallees: Set<string> } {
         const paramNames = new Set(params.map((p) => p.name));
         const mutatedVars = new Set<string>();
+        const thisCallees = new Set<string>();
         let mutatesThis = false;
 
         const markTargetMutated = (expr: IRExpr): void => {
@@ -1312,6 +1576,7 @@ class SourceLowerer {
             case 'paren': visitExpr(e.expr); break;
             case 'methodCall':
                 if (e.receiver.kind === 'thisRef') {
+                    thisCallees.add(e.method);
                     if (e.isImplicitApi || e.calleeSig?.isAsync || MUTATING_BASE_METHODS.has(e.method)) {
                         mutatesThis = true;
                     }
@@ -1434,36 +1699,15 @@ class SourceLowerer {
             }
         }
         const mutatedParams = [...mutatedVars].filter((v) => paramNames.has(v));
-        return { mutatesThis, mutatedParams };
+        return { mutatesThis, mutatedParams, thisCallees };
     }
 
     /** Fixed-point propagation of mutatesThis across intra-class `this.m(...)` calls. */
     private propagateTransitiveMutatesThis(methods: IRMethod[]): void {
         const byName = new Map<string, IRMethod>();
-        const edges = new Map<string, Set<string>>();
+        const edges = this.methodThisCallees;
         for (const m of methods) {
             byName.set(m.name, m);
-            const callees = new Set<string>();
-            const scan = (node: unknown): void => {
-                if (!node || typeof node !== 'object') return;
-                if (Array.isArray(node)) {
-                    for (const item of node) scan(item);
-                    return;
-                }
-                const obj = node as Record<string, unknown>;
-                if (obj.kind === 'methodCall') {
-                    const recv = obj.receiver as { kind?: string } | undefined;
-                    if (recv?.kind === 'thisRef' && typeof obj.method === 'string') {
-                        callees.add(obj.method);
-                    }
-                }
-                for (const [k, v] of Object.entries(obj)) {
-                    if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-                    scan(v);
-                }
-            };
-            scan(m.body);
-            edges.set(m.name, callees);
         }
         let changed = true;
         while (changed) {
@@ -1691,7 +1935,7 @@ class SourceLowerer {
     ): BlockLowerResult {
         const declList = node.declarationList;
         const isConst = (declList.flags & NodeFlags.Const) !== 0;
-        const nextEnv = new Map(env);
+        const nextEnv = node.parent?.kind === SyntaxKind.Block ? env : new Map(env);
         const stmts: IRStmt[] = [];
 
         for (let i = 0; i < declList.declarations.length; i++) {
@@ -1702,7 +1946,45 @@ class SourceLowerer {
             if (decl.name.kind === SyntaxKind.Identifier) {
                 const name: string = decl.name.text;
                 const ann = decl.type ? this.typeFromTypeAnnotation(decl.type) : undefined;
-                let varType = ann ? ann.type : this.typeFromNode(decl.name);
+                let varType: IRType;
+                if (ann) {
+                    varType = ann.type;
+                } else if (isConst && init !== undefined && init === this.lastRawExpr && this.lastRawType !== undefined) {
+                    varType = this.lastRawType;
+                } else if (
+                    isConst
+                    && init !== undefined
+                    && (
+                        init.kind === 'stringLit'
+                        || init.kind === 'intLit'
+                        || init.kind === 'floatLit'
+                        || init.kind === 'boolLit'
+                        || init.kind === 'parseInt'
+                        || init.kind === 'parseFloat'
+                        || init.kind === 'jsonStringify'
+                        || init.kind === 'dictKeys'
+                        || init.kind === 'typeCheck'
+                        || init.kind === 'compare'
+                        || init.kind === 'not'
+                        || init.kind === 'strConcat'
+                        || init.kind === 'strLen'
+                        || init.kind === 'arrLen'
+                        || init.kind === 'strIndexOf'
+                        || init.kind === 'strIncludes'
+                        || init.kind === 'strStartsWith'
+                        || init.kind === 'strEndsWith'
+                        || init.kind === 'strUpper'
+                        || init.kind === 'strLower'
+                        || init.kind === 'strTrim'
+                        || init.kind === 'strReplace'
+                        || init.kind === 'strSplit'
+                        || init.kind === 'strSlice'
+                    )
+                ) {
+                    varType = init.type;
+                } else {
+                    varType = this.typeFromNode(decl.name);
+                }
                 // Preserve integer precision when initialized from an int expression
                 if (init && init.type.kind === 'int' && varType.kind === 'float') {
                     varType = IR_INT;
@@ -2081,14 +2363,17 @@ class SourceLowerer {
     // Flow-Sensitive Narrowing Helpers
     // -----------------------------------------------------------------------
 
+    private withEnvSet(env: FlowEnv, key: string, val: IRType): FlowEnv {
+        const next = new Map(env);
+        next.set(key, val);
+        return next;
+    }
+
     private computeBranchEnvs(condNode: any, env: FlowEnv): BranchEnvs {
         let node = condNode;
         while (node.kind === SyntaxKind.ParenthesizedExpression) {
             node = node.expression;
         }
-
-        const thenEnv = new Map(env);
-        const elseEnv = new Map(env);
 
         if (node.kind === SyntaxKind.PrefixUnaryExpression && node.operator === SyntaxKind.ExclamationToken) {
             const inner = this.computeBranchEnvs(node.operand, env);
@@ -2100,12 +2385,12 @@ class SourceLowerer {
             if (op === SyntaxKind.AmpersandAmpersandToken) {
                 const left = this.computeBranchEnvs(node.left, env);
                 const right = this.computeBranchEnvs(node.right, left.thenEnv);
-                return { thenEnv: right.thenEnv, elseEnv };
+                return { thenEnv: right.thenEnv, elseEnv: env };
             }
             if (op === SyntaxKind.BarBarToken) {
                 const left = this.computeBranchEnvs(node.left, env);
                 const right = this.computeBranchEnvs(node.right, left.elseEnv);
-                return { thenEnv, elseEnv: right.elseEnv };
+                return { thenEnv: env, elseEnv: right.elseEnv };
             }
 
             const isEq = op === SyntaxKind.EqualsEqualsEqualsToken || op === SyntaxKind.EqualsEqualsToken;
@@ -2117,13 +2402,9 @@ class SourceLowerer {
                     const cur = env.get(ident) ?? this.declaredTypes.get(ident) ?? irAny();
                     const narrowed = unwrapNullable(cur);
                     if (isNeq) {
-                        thenEnv.set(ident, narrowed);
-                        elseEnv.set(ident, IR_NULL);
-                    } else {
-                        thenEnv.set(ident, IR_NULL);
-                        elseEnv.set(ident, narrowed);
+                        return { thenEnv: this.withEnvSet(env, ident, narrowed), elseEnv: this.withEnvSet(env, ident, IR_NULL) };
                     }
-                    return { thenEnv, elseEnv };
+                    return { thenEnv: this.withEnvSet(env, ident, IR_NULL), elseEnv: this.withEnvSet(env, ident, narrowed) };
                 }
                 // typeof x === 'string' | 'number' | 'boolean' | 'object' | 'undefined'
                 if (node.left.kind === SyntaxKind.TypeOfExpression && node.right.kind === SyntaxKind.StringLiteral) {
@@ -2134,23 +2415,22 @@ class SourceLowerer {
                         const narrowed = this.typeFromTypeofTag(tag, env.get(vName));
                         if (narrowed !== undefined) {
                             if (tag === 'undefined') {
-                                if (isNeq) {
-                                    thenEnv.set(vName, unwrapNullable(env.get(vName) ?? irAny()));
-                                } else {
-                                    elseEnv.set(vName, unwrapNullable(env.get(vName) ?? irAny()));
-                                }
-                            } else if (isEq) {
-                                thenEnv.set(vName, narrowed);
+                                const unwrapped = unwrapNullable(env.get(vName) ?? irAny());
+                                return isNeq
+                                    ? { thenEnv: this.withEnvSet(env, vName, unwrapped), elseEnv: env }
+                                    : { thenEnv: env, elseEnv: this.withEnvSet(env, vName, unwrapped) };
+                            }
+                            if (isEq) {
+                                return { thenEnv: this.withEnvSet(env, vName, narrowed), elseEnv: env };
                             }
                         }
-                        return { thenEnv, elseEnv };
+                        return { thenEnv: env, elseEnv: env };
                     }
                 }
             }
 
             if (op === SyntaxKind.InstanceOfKeyword && node.left.kind === SyntaxKind.Identifier && node.right.kind === SyntaxKind.Identifier) {
-                thenEnv.set(node.left.text, irClass(node.right.text));
-                return { thenEnv, elseEnv };
+                return { thenEnv: this.withEnvSet(env, node.left.text, irClass(node.right.text)), elseEnv: env };
             }
         }
 
@@ -2158,8 +2438,7 @@ class SourceLowerer {
         if (node.kind === SyntaxKind.Identifier) {
             const guard = this.booleanGuards.get(node.text);
             if (guard !== undefined) {
-                thenEnv.set(guard.varName, guard.thenType);
-                return { thenEnv, elseEnv };
+                return { thenEnv: this.withEnvSet(env, guard.varName, guard.thenType), elseEnv: env };
             }
         }
 
@@ -2171,13 +2450,13 @@ class SourceLowerer {
                 if (arg && arg.kind === SyntaxKind.Identifier) {
                     const cur = env.get(arg.text);
                     if (!cur || !isArrayLikeIRType(cur)) {
-                        thenEnv.set(arg.text, irArray(irAny()));
+                        return { thenEnv: this.withEnvSet(env, arg.text, irArray(irAny())), elseEnv: env };
                     }
                 }
             }
         }
 
-        return { thenEnv, elseEnv };
+        return { thenEnv: env, elseEnv: env };
     }
 
     private extractNullCheckVar(left: any, right: any): string | undefined {
@@ -2208,23 +2487,29 @@ class SourceLowerer {
     }
 
     private joinEnvs(a: FlowEnv, b: FlowEnv): FlowEnv {
+        if (a === b) {
+            return a;
+        }
         const out: FlowEnv = new Map();
-        const keys = new Set([...a.keys(), ...b.keys()]);
-        for (const k of keys) {
-            const ta = a.get(k);
+        for (const [k, ta] of a) {
             const tb = b.get(k);
-            if (ta && tb && formatIRType(ta) === formatIRType(tb)) {
+            if (tb !== undefined && irTypeEquals(ta, tb)) {
                 out.set(k, ta);
             } else {
                 const decl = this.declaredTypes.get(k);
                 if (decl) {
                     out.set(k, decl);
-                } else if (ta && tb) {
+                } else if (tb !== undefined) {
                     out.set(k, ta.kind === 'null' ? irNullable(tb) : (tb.kind === 'null' ? irNullable(ta) : irUnion([ta, tb])));
-                } else if (ta ?? tb) {
-                    out.set(k, (ta ?? tb)!);
+                } else {
+                    out.set(k, ta);
                 }
             }
+        }
+        for (const [k, tb] of b) {
+            if (a.has(k)) continue;
+            const decl = this.declaredTypes.get(k);
+            out.set(k, decl ?? tb);
         }
         return out;
     }
@@ -2397,8 +2682,14 @@ class SourceLowerer {
         case SyntaxKind.AwaitExpression: {
             this.currentMethodHasAwait = true;
             const inner = this.lowerExpr(node.expression, env);
+            const rawInner = inner === this.lastRawExpr ? this.lastRawType : undefined;
             const awaitedType = inner.type.kind === 'promise' ? inner.type.inner : this.typeFromNode(node);
-            return { kind: 'awaitExpr', expr: inner, type: awaitedType, span };
+            const res: IRExpr = { kind: 'awaitExpr', expr: inner, type: awaitedType, span };
+            if (rawInner !== undefined && rawInner.kind === 'promise') {
+                this.lastRawExpr = res;
+                this.lastRawType = rawInner.inner;
+            }
+            return res;
         }
 
         case SyntaxKind.DeleteExpression: {
@@ -2492,20 +2783,18 @@ class SourceLowerer {
             return { kind: 'varRef', name, isClassOrConst: true, cryptoAlgo, type: IR_STRING, span };
         }
 
-        const checkerType = this.typeFromNode(node);
         const flowType = env.get(name);
-        let resolvedType = checkerType;
-        if (flowType !== undefined) {
-            // Prefer flow-narrowed non-null type over nullable/any checker type
-            if (flowType.kind !== 'any' && (checkerType.kind === 'any' || checkerType.kind === 'nullable' || formatIRType(flowType) !== formatIRType(checkerType))) {
-                if (flowType.kind !== 'nullable' && (checkerType.kind === 'nullable' || this.declaredTypes.get(name)?.kind === 'nullable')) {
-                    this.stats.narrowedVarReads++;
-                }
-                resolvedType = flowType;
+        let resolvedType: IRType;
+        if (flowType !== undefined && flowType.kind !== 'any') {
+            if (flowType.kind !== 'nullable' && this.declaredTypes.get(name)?.kind === 'nullable') {
+                this.stats.narrowedVarReads++;
             }
+            resolvedType = flowType;
+        } else {
+            resolvedType = this.typeFromNode(node);
         }
 
-        const isLocal = env.has(name) || this.declaredTypes.has(name) || this.isLocalSymbol(node);
+        const isLocal = flowType !== undefined || this.declaredTypes.has(name) || this.isLocalSymbol(node);
         if (!isLocal && PRECISION_CONSTANTS.has(name)) {
             this.referencedPrecisionConstants.add(name);
             return { kind: 'varRef', name, isClassOrConst: true, type: IR_INT, span };
@@ -2523,30 +2812,37 @@ class SourceLowerer {
     private isLocalSymbol(node: any): boolean {
         try {
             const sym = this.checker.getSymbolAtLocation(node);
-            const decls = sym?.getDeclarations?.() ?? sym?.declarations;
-            if (!decls || decls.length === 0) {
-                return false;
-            }
-            for (const d of decls) {
-                if (d.kind === SyntaxKind.Parameter) {
-                    return true;
-                }
-                if (d.kind === SyntaxKind.VariableDeclaration || d.kind === SyntaxKind.BindingElement) {
-                    let p = d.parent;
-                    while (p) {
-                        if (
-                            p.kind === SyntaxKind.MethodDeclaration
-                            || p.kind === SyntaxKind.FunctionDeclaration
-                            || p.kind === SyntaxKind.Constructor
-                            || p.kind === SyntaxKind.ArrowFunction
-                            || p.kind === SyntaxKind.FunctionExpression
-                        ) {
-                            return true;
+            if (!sym) return false;
+            const cached = this.caches.localSymCache.get(sym);
+            if (cached !== undefined) return cached;
+            const decls = sym.getDeclarations?.() ?? sym.declarations;
+            let result = false;
+            if (decls && decls.length > 0) {
+                outer: for (const d of decls) {
+                    if (d.kind === SyntaxKind.Parameter) {
+                        result = true;
+                        break;
+                    }
+                    if (d.kind === SyntaxKind.VariableDeclaration || d.kind === SyntaxKind.BindingElement) {
+                        let p = d.parent;
+                        while (p) {
+                            if (
+                                p.kind === SyntaxKind.MethodDeclaration
+                                || p.kind === SyntaxKind.FunctionDeclaration
+                                || p.kind === SyntaxKind.Constructor
+                                || p.kind === SyntaxKind.ArrowFunction
+                                || p.kind === SyntaxKind.FunctionExpression
+                            ) {
+                                result = true;
+                                break outer;
+                            }
+                            p = p.parent;
                         }
-                        p = p.parent;
                     }
                 }
             }
+            this.caches.localSymCache.set(sym, result);
+            return result;
         } catch {
             // ignore
         }
@@ -2591,15 +2887,50 @@ class SourceLowerer {
 
         // Check if accessing a method reference on `this` (e.g. 'v4_trades': this.handleTrades)
         let isMethodRef = false;
+        let type: IRType | undefined;
         if (target.kind === 'thisRef') {
             if (this.ownMethods.has(prop)) {
                 isMethodRef = true;
+            } else if (this.currentClassType && this.currentClassNode) {
+                let cached = this.thisPropCache.get(prop);
+                if (cached === undefined) {
+                    cached = null;
+                    try {
+                        const propSym = this.currentClassType.getProperty(prop);
+                        if (propSym) {
+                            let symCached = this.caches.symPropCache.get(propSym);
+                            if (symCached === undefined) {
+                                const decls = symbolDeclarations(propSym);
+                                const mref = decls.some((d) => d.kind === SyntaxKind.MethodDeclaration || d.kind === SyntaxKind.MethodSignature);
+                                const pType = this.convertTsTypeRoot(this.checker.getTypeOfSymbolAtLocation(propSym, this.currentClassNode));
+                                symCached = { type: pType, isMethodRef: mref };
+                                this.caches.symPropCache.set(propSym, symCached);
+                            }
+                            cached = symCached;
+                        }
+                    } catch {
+                        cached = null;
+                    }
+                    this.thisPropCache.set(prop, cached);
+                }
+                if (cached !== null) {
+                    isMethodRef = cached.isMethodRef;
+                    const k = cached.type.kind;
+                    if (k !== 'nullable' && k !== 'union' && k !== 'any') {
+                        type = cached.type;
+                    }
+                }
             } else {
                 try {
                     const sym = this.checker.getSymbolAtLocation(node.name);
-                    const decls = symbolDeclarations(sym);
-                    if (decls.some((d) => d.kind === SyntaxKind.MethodDeclaration || d.kind === SyntaxKind.MethodSignature)) {
-                        isMethodRef = true;
+                    if (sym) {
+                        let cached = this.caches.methodDeclSymCache.get(sym);
+                        if (cached === undefined) {
+                            const decls = symbolDeclarations(sym);
+                            cached = decls.some((d) => d.kind === SyntaxKind.MethodDeclaration || d.kind === SyntaxKind.MethodSignature);
+                            this.caches.methodDeclSymCache.set(sym, cached);
+                        }
+                        isMethodRef = cached;
                     }
                 } catch {
                     // ignore
@@ -2607,7 +2938,9 @@ class SourceLowerer {
             }
         }
 
-        let type = this.typeFromNode(node);
+        if (type === undefined) {
+            type = this.typeFromNode(node);
+        }
         if (prop === 'cache' && type.kind === 'any') {
             type = irArray(irAny());
         }
@@ -2716,17 +3049,20 @@ class SourceLowerer {
         const target = this.lowerExpr(node.expression, env);
         const indexExpr = this.lowerExpr(node.argumentExpression, env);
         this.stats.resolvedIndexOps++;
-        const elemType = this.typeFromNode(node);
         const t = unwrapNullable(target.type);
 
         if (t.kind === 'string') {
             return { kind: 'strGet', target, index: indexExpr, type: IR_STRING, span };
         }
+        if (t.kind === 'array' && t.elem.kind !== 'any') {
+            return { kind: 'arrGet', target, index: indexExpr, type: t.elem, span };
+        }
+        if (t.kind === 'dict' && (t.value.kind !== 'any' || indexExpr.kind !== 'strLit')) {
+            return { kind: 'dictGet', target, key: indexExpr, type: t.value, span };
+        }
+        const elemType = this.typeFromNode(node);
         if (isArrayLikeIRType(t)) {
-            const inferred = elemType.kind !== 'any'
-                ? elemType
-                : (t.kind === 'array' ? t.elem : irAny());
-            return { kind: 'arrGet', target, index: indexExpr, type: inferred, span };
+            return { kind: 'arrGet', target, index: indexExpr, type: elemType.kind !== 'any' ? elemType : (t.kind === 'array' ? t.elem : irAny()), span };
         }
         if (t.kind === 'dict' || t.kind === 'struct' || t.kind === 'class') {
             return { kind: 'dictGet', target, key: indexExpr, type: elemType, span };
@@ -2746,8 +3082,8 @@ class SourceLowerer {
 
     private lowerCallExpression(node: any, env: FlowEnv, span: IRSourceSpan): IRExpr {
         const callee = node.expression;
-        const args: IRExpr[] = (node.arguments ?? []).map((a: any) => this.lowerExpr(a, env));
-        const retType = this.refineCallReturnType(node, this.typeFromNode(node));
+        const rawArgs = node.arguments;
+        const args: IRExpr[] = rawArgs && rawArgs.length > 0 ? rawArgs.map((a: any) => this.lowerExpr(a, env)) : [];
 
         // Global function calls: parseInt, parseFloat, ecdsa/eddsa/rsa/jwt/totp/inflate, free function call, dynamic call
         if (callee.kind === SyntaxKind.Identifier) {
@@ -2758,7 +3094,9 @@ class SourceLowerer {
             if (fnName === 'parseFloat') {
                 return { kind: 'parseFloat', arg: args[0], type: IR_FLOAT, span };
             }
-            const calleeSig = this.resolveCalleeSignature(node);
+            const entry = this.resolveCalleeEntry(node);
+            const calleeSig = entry?.resolved;
+            const retType = this.callReturnTypeFromEntry(node, entry);
             if (this.classDepth > 0 && (this.cryptoFnImports.has(fnName) || CRYPTO_HELPER_FUNCTIONS.has(fnName))) {
                 return {
                     kind: 'methodCall',
@@ -2791,7 +3129,9 @@ class SourceLowerer {
         // super.method(...)
         if (callee.kind === SyntaxKind.PropertyAccessExpression && callee.expression.kind === SyntaxKind.SuperKeyword) {
             const method: string = callee.name.text;
-            const calleeSig = this.resolveCalleeSignature(node);
+            const entry = this.resolveCalleeEntry(node);
+            const calleeSig = entry?.resolved;
+            const retType = this.callReturnTypeFromEntry(node, entry);
             return {
                 kind: 'superCall',
                 method,
@@ -2823,13 +3163,15 @@ class SourceLowerer {
             // Static builtins: Object.*, Array.*, JSON.*, Promise.*, Math.*, Date.*, Number.*, Precise.*
             if (objNode.kind === SyntaxKind.Identifier) {
                 const objName: string = objNode.text;
-                const builtin = this.lowerStaticBuiltinCall(objName, method, args, retType, span);
+                const builtin = this.lowerStaticBuiltinCall(node, objName, method, args, span);
                 if (builtin !== undefined) {
                     return builtin;
                 }
                 if (objName === 'Precise') {
                     this.usesPrecise = true;
-                    const calleeSig = this.resolveCalleeSignature(node);
+                    const entry = this.resolveCalleeEntry(node);
+                    const calleeSig = entry?.resolved;
+                    const retType = this.callReturnTypeFromEntry(node, entry);
                     return {
                         kind: 'staticCall',
                         className: 'Precise',
@@ -2842,7 +3184,9 @@ class SourceLowerer {
                     };
                 }
                 if (/^[A-Z]/.test(objName) && !env.has(objName)) {
-                    const calleeSig = this.resolveCalleeSignature(node);
+                    const entry = this.resolveCalleeEntry(node);
+                    const calleeSig = entry?.resolved;
+                    const retType = this.callReturnTypeFromEntry(node, entry);
                     return {
                         kind: 'staticCall',
                         className: objName,
@@ -2859,6 +3203,7 @@ class SourceLowerer {
             // method.call(this, ...args) -> dynamicCall(method, args)
             if (method === 'call' && args.length >= 1 && args[0].kind === 'thisRef') {
                 const fnTarget = this.lowerExpr(objNode, env);
+                const retType = this.callReturnTypeFromEntry(node, this.resolveCalleeEntry(node));
                 return { kind: 'dynamicCall', callee: fnTarget, args: args.slice(1), type: retType, span };
             }
 
@@ -2866,19 +3211,32 @@ class SourceLowerer {
 
             // Builtin prototype methods (disambiguated by receiver IRType)
             if (receiver.kind !== 'thisRef') {
-                const proto = this.lowerPrototypeBuiltinCall(node, receiver, method, args, retType, span);
+                const proto = this.lowerPrototypeBuiltinCall(node, receiver, method, args, span);
                 if (proto !== undefined) {
                     return proto;
                 }
             }
 
             // Regular method call (on `this` or an object instance like `client`, `stored`, `precise`)
-            const isImplicitApi = receiver.kind === 'thisRef' && this.isImplicitApiMethod(callee.name, method);
+            let isImplicitApi = false;
+            let entry: CachedSigEntry | undefined;
+            if (receiver.kind === 'thisRef') {
+                const fast = this.resolveThisMethod(method, args);
+                if (fast !== undefined) {
+                    isImplicitApi = fast.isImplicitApi;
+                    entry = fast.entry;
+                } else {
+                    isImplicitApi = this.isImplicitApiMethod(callee.name, method);
+                    entry = this.resolveCalleeEntry(node);
+                }
+            } else {
+                entry = this.resolveCalleeEntry(node);
+            }
             if (isImplicitApi) {
                 this.implicitApiMethods.add(method);
             }
-            const calleeSig = this.resolveCalleeSignature(node);
-            let finalRetType = retType;
+            const calleeSig = entry?.resolved;
+            let finalRetType = this.callReturnTypeFromEntry(node, entry);
             if (calleeSig?.rawReturnTypeName) {
                 finalRetType = this.applyCcxtAliasOverride(calleeSig.rawReturnTypeName, finalRetType);
             }
@@ -2892,7 +3250,7 @@ class SourceLowerer {
                     finalRetType = irDict(irAny());
                 }
             }
-            return {
+            const res: IRExpr = {
                 kind: 'methodCall',
                 receiver,
                 method,
@@ -2903,18 +3261,24 @@ class SourceLowerer {
                 type: finalRetType,
                 span,
             };
+            if (entry !== undefined && entry.rawReturnType.kind !== 'any') {
+                this.lastRawExpr = res;
+                this.lastRawType = entry.rawReturnType;
+            }
+            return res;
         }
 
         // Arbitrary dynamic callee expression
         const loweredCallee = this.lowerExpr(callee, env);
+        const retType = this.callReturnTypeFromEntry(node, this.resolveCalleeEntry(node));
         return { kind: 'dynamicCall', callee: loweredCallee, args, type: retType, span };
     }
 
     private lowerStaticBuiltinCall(
+        callNode: any,
         objName: string,
         method: string,
         args: IRExpr[],
-        retType: IRType,
         span: IRSourceSpan,
     ): IRExpr | undefined {
         if (objName === 'Object') {
@@ -2931,7 +3295,7 @@ class SourceLowerer {
         if (objName === 'JSON') {
             if (method === 'parse') {
                 this.usesJson = true;
-                return { kind: 'jsonParse', arg: args[0], type: retType, span };
+                return { kind: 'jsonParse', arg: args[0], type: this.callReturnTypeFromEntry(callNode, this.resolveCalleeEntry(callNode)), span };
             }
             if (method === 'stringify') {
                 this.usesJson = true;
@@ -2940,7 +3304,7 @@ class SourceLowerer {
         }
         if (objName === 'Promise' && method === 'all') {
             this.usesPromiseAll = true;
-            return { kind: 'promiseAll', arg: args[0], type: retType, span };
+            return { kind: 'promiseAll', arg: args[0], type: this.callReturnTypeFromEntry(callNode, this.resolveCalleeEntry(callNode)), span };
         }
         if (objName === 'Math') {
             const unaryOp = MATH_UNARY_OPS[method];
@@ -2976,7 +3340,6 @@ class SourceLowerer {
         receiver: IRExpr,
         method: string,
         args: IRExpr[],
-        retType: IRType,
         span: IRSourceSpan,
     ): IRExpr | undefined {
         const t = unwrapNullable(receiver.type);
@@ -2999,7 +3362,7 @@ class SourceLowerer {
                 this.fail(callNode, 'Cannot resolve .slice() on untyped/ambiguous receiver', formatIRType(receiver.type));
             }
             this.stats.fallbackResolutions++;
-            return { kind: 'arrSlice', target: receiver, start, ...(end ? { end } : {}), type: retType, span };
+            return { kind: 'arrSlice', target: receiver, start, ...(end ? { end } : {}), type: this.callReturnTypeFromEntry(callNode, this.resolveCalleeEntry(callNode)), span };
         }
         case 'includes': {
             if (t.kind === 'string') {
@@ -3068,9 +3431,9 @@ class SourceLowerer {
         case 'push':
             return { kind: 'arrPush', target: receiver, item: args[0], type: IR_VOID, span };
         case 'pop':
-            return { kind: 'arrPop', target: receiver, type: retType, span };
+            return { kind: 'arrPop', target: receiver, type: this.callReturnTypeFromEntry(callNode, this.resolveCalleeEntry(callNode)), span };
         case 'shift':
-            return { kind: 'arrShift', target: receiver, type: retType, span };
+            return { kind: 'arrShift', target: receiver, type: this.callReturnTypeFromEntry(callNode, this.resolveCalleeEntry(callNode)), span };
         case 'reverse':
             return { kind: 'arrReverse', target: receiver, type: receiver.type, span };
         case 'concat':
@@ -3086,14 +3449,21 @@ class SourceLowerer {
         }
         try {
             const sym = this.checker.getSymbolAtLocation(nameNode);
+            if (!sym) return false;
+            const cached = this.caches.implicitApiSymCache.get(sym);
+            if (cached !== undefined) return cached;
             const decls = symbolDeclarations(sym);
+            let result = false;
             for (const d of decls) {
                 const sf = d.getSourceFile?.();
-                const fn = sf?.fileName?.replace(/\\/g, '/') ?? '';
-                if (fn.includes('/abstract/')) {
-                    return true;
+                const fn = sf?.fileName;
+                if (fn && (fn.includes('/abstract/') || fn.includes('\\abstract\\'))) {
+                    result = true;
+                    break;
                 }
             }
+            this.caches.implicitApiSymCache.set(sym, result);
+            return result;
         } catch {
             // ignore
         }
@@ -3346,7 +3716,7 @@ class SourceLowerer {
         if (b.kind === 'null') {
             return irNullable(a);
         }
-        if (formatIRType(a) === formatIRType(b)) {
+        if (irTypeEquals(a, b)) {
             return a;
         }
         if (a.kind === 'any' || b.kind === 'any') {

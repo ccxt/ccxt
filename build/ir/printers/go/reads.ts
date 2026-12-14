@@ -1,4 +1,5 @@
 import type { IRExpr, IRMethod, IRStmt } from '../../types.js';
+import { forEachIRChild, type IRNode } from '../../walk.js';
 
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
 type ReadUse = {
@@ -109,13 +110,9 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
             default: return false;
             }
         }
-        function visit(node: unknown, parent?: IRExpr | IRStmt): void {
-            if (!node || typeof node !== 'object') return;
-            if (Array.isArray(node)) {
-                for (const item of node) visit(item, parent);
-                return;
-            }
-            const n = node as IRExpr | IRStmt;
+        let curParent: IRNode | undefined;
+        const visit = (n: IRNode): void => {
+            const parent = curParent;
             if (n.kind === 'varRef') {
                 if (!insensitive(methods, n, parent)) observed.add(n.name);
                 if (parent) {
@@ -158,11 +155,12 @@ export function collectionReadUse(methods: ReadonlyMap<string, IRMethod>, call: 
                     index.set(n, { boxed: true });
                 }
             }
-            for (const [k, child] of Object.entries(node)) {
-                if (k !== 'type' && k !== 'varType' && k !== 'calleeSig' && k !== 'span' && k !== 'comments') visit(child, n.kind ? n : parent);
-            }
-        }
-        visit(method.body);
+            const prevParent = curParent;
+            curParent = n;
+            forEachIRChild(n, visit);
+            curParent = prevParent;
+        };
+        for (let i = 0; i < method.body.length; i++) visit(method.body[i]);
         // A write through an alias also invalidates its source's wire shape.
         for (const name of mutated) for (let value of sources.get(name) ?? []) {
             while (value.kind === 'cast' || value.kind === 'paren') value = value.expr;

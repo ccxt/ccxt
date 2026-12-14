@@ -1,4 +1,5 @@
 import type { IRExpr, IRMethod, IRStmt, IRType } from '../../types.js';
+import { forEachIRChild } from '../../walk.js';
 
 type Decl = Extract<IRStmt, { kind: 'varDecl' }>;
 type Slot = NonNullable<Extract<IRStmt, { kind: 'arrayDestructure' }>['targets'][number]>;
@@ -373,16 +374,16 @@ export class GoLocals {
         } else this.children(e);
     }
 
+    private curChildParent?: IRExpr | IRStmt;
+    private readonly visitChildExpr = (child: IRExpr | IRStmt): void => {
+        if ('type' in child) this.expr(child, this.curChildParent!);
+    };
+
     private children(node: IRExpr | IRStmt): void {
-        // Operators have direct expression children; arrays of expressions are
-        // call arguments. Do not descend into signatures, spans or type trees.
-        const children: unknown[] = Object.values(node);
-        for (const child of children) {
-            if (child && typeof child === 'object' && 'kind' in child && 'type' in child) {
-                this.expr(child as IRExpr, node);
-            }
-        }
-        if ('args' in node) for (const arg of node.args) this.expr(arg, node);
+        const prev = this.curChildParent;
+        this.curChildParent = node;
+        forEachIRChild(node, this.visitChildExpr);
+        this.curChildParent = prev;
     }
 
     // A task list is a closed binding, not a particular variable spelling.

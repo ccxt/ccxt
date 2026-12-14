@@ -2,6 +2,7 @@
 // Tracks lexical scopes, variable Java types, required imports, and emitted private helpers.
 
 import { indentOf, splitCommentLines } from '../../printer.js';
+import { forEachIRChild, someIRNode, walkIR, type IRNode } from '../../walk.js';
 import {
     type IRClass,
     type IRComment,
@@ -491,65 +492,46 @@ export class JavaPrintContext {
     }
 }
 
-function collectClassUsage(node: unknown, ctx: JavaPrintContext): void {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) {
-        for (const item of node) collectClassUsage(item, ctx);
-        return;
-    }
-    const rec = node as Record<string, unknown>;
+function collectClassUsage(root: IRNode | readonly IRStmt[], ctx: JavaPrintContext): void {
     const { ownMethods, wsDynamicHandlers: out } = ctx;
-    if (rec.kind === 'methodCall') {
-        const recv = rec.receiver as Record<string, unknown> | undefined;
-        const method = rec.method as string | undefined;
-        if (rec.isImplicitApi) {
-            // A batch endpoint can pass an entire list through request() to sign(),
-            // even when TypeScript casts the request to Dict at the call site.
-            let body = (rec.args as IRExpr[])[0];
-            while (body && (body.kind === 'cast' || body.kind === 'paren')) body = body.expr;
-            if (body && unwrapNullable(body.type).kind !== 'dict') ctx.hasListRequestBody = true;
-        }
-        if (recv?.kind === 'thisRef' && (method === 'spawn' || method === 'delay')) {
-            const cbIdx = method === 'spawn' ? 0 : 1;
-            const args = rec.args as unknown[] | undefined;
-            if (args) {
-                for (let i = 0; i < args.length; i++) {
-                    if (i !== cbIdx) collectClassUsage(args[i], ctx);
-                }
+    const visit = (node: IRNode): void => {
+        if (node.kind === 'methodCall') {
+            if (node.isImplicitApi) {
+                // A batch endpoint can pass an entire list through request() to sign(),
+                // even when TypeScript casts the request to Dict at the call site.
+                let body = node.args[0];
+                while (body && (body.kind === 'cast' || body.kind === 'paren')) body = body.expr;
+                if (body && unwrapNullable(body.type).kind !== 'dict') ctx.hasListRequestBody = true;
             }
-            return;
+            if (node.receiver.kind === 'thisRef' && (node.method === 'spawn' || node.method === 'delay')) {
+                const cbIdx = node.method === 'spawn' ? 0 : 1;
+                for (let i = 0; i < node.args.length; i++) {
+                    if (i !== cbIdx) visit(node.args[i]);
+                }
+                return;
+            }
+        } else if (node.kind === 'propGet') {
+            if (node.target.kind === 'thisRef' && node.isMethodRef && ownMethods.has(node.prop)) {
+                out.add(node.prop);
+            }
+        } else if (node.kind === 'strLit' && ownMethods.has(node.value) && /^handle[A-Z]/.test(node.value)) {
+            out.add(node.value);
         }
-    }
-    if (rec.kind === 'propGet') {
-        const target = rec.target as Record<string, unknown> | undefined;
-        if (target?.kind === 'thisRef' && rec.isMethodRef && typeof rec.prop === 'string' && ownMethods.has(rec.prop)) {
-            out.add(rec.prop);
-        }
-    }
-    if (rec.kind === 'strLit' && typeof rec.value === 'string' && ownMethods.has(rec.value) && /^handle[A-Z]/.test(rec.value)) {
-        out.add(rec.value);
-    }
-    for (const [k, v] of Object.entries(rec)) {
-        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        collectClassUsage(v, ctx);
+        forEachIRChild(node, visit);
+    };
+    if (Array.isArray(root)) {
+        for (let i = 0; i < root.length; i++) visit(root[i]);
+    } else {
+        visit(root as IRNode);
     }
 }
 
-function bodyReturnsBigIntCall(node: unknown): boolean {
-    if (!node || typeof node !== 'object') return false;
-    if (Array.isArray(node)) return node.some((item) => bodyReturnsBigIntCall(item));
-    const rec = node as Record<string, unknown>;
-    if (rec.kind === 'returnStmt' && rec.value && typeof rec.value === 'object') {
-        const val = rec.value as Record<string, unknown>;
-        if (val.kind === 'methodCall' && (val.receiver as Record<string, unknown> | undefined)?.kind === 'thisRef') {
-            if (val.method === 'convertToBigInt' || val.method === 'modPow') return true;
-        }
-    }
-    for (const [k, v] of Object.entries(rec)) {
-        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        if (bodyReturnsBigIntCall(v)) return true;
-    }
-    return false;
+function bodyReturnsBigIntCall(root: IRNode | readonly IRStmt[]): boolean {
+    return someIRNode(root, (node) =>
+        node.kind === 'returnStmt'
+        && node.value?.kind === 'methodCall'
+        && node.value.receiver.kind === 'thisRef'
+        && (node.value.method === 'convertToBigInt' || node.value.method === 'modPow'));
 }
 
 function record(types: Map<string, Set<string>>, name: string, value: string): void {
@@ -558,24 +540,16 @@ function record(types: Map<string, Set<string>>, name: string, value: string): v
     set.add(value);
 }
 
-function collectTypeCheckedVars(node: unknown, out: Map<string, Set<string>>): void {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) {
-        for (const item of node) collectTypeCheckedVars(item, out);
-        return;
-    }
-    const rec = node as Record<string, unknown>;
-    if (rec.kind === 'typeCheck' && rec.check !== 'isNull') {
-        let tgt = rec.target as Record<string, unknown> | undefined;
-        while (tgt && tgt.kind === 'paren') tgt = tgt.expr as Record<string, unknown> | undefined;
-        if (tgt && tgt.kind === 'varRef' && typeof tgt.name === 'string') {
-            record(out, tgt.name, String(rec.check));
+function collectTypeCheckedVars(root: IRNode | readonly IRStmt[], out: Map<string, Set<string>>): void {
+    walkIR(root, (node) => {
+        if (node.kind === 'typeCheck' && node.check !== 'isNull') {
+            let tgt = node.target;
+            while (tgt.kind === 'paren') tgt = tgt.expr;
+            if (tgt.kind === 'varRef') {
+                record(out, tgt.name, node.check);
+            }
         }
-    }
-    for (const [k, v] of Object.entries(rec)) {
-        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        collectTypeCheckedVars(v, out);
-    }
+    });
 }
 
 function recordTypeKinds(t: unknown, kinds: Set<string>): void {
@@ -669,25 +643,18 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
     recordTypeKinds(cur.type, kinds);
 }
 
-function collectVarAssignments(ctx: JavaPrintContext, node: unknown): void {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) {
-        for (const item of node) collectVarAssignments(ctx, item);
-        return;
-    }
-    const stmt = node as IRStmt;
-    if (stmt.kind === 'assign' || stmt.kind === 'compoundAssign') {
-        let target = stmt.target;
-        while (target.kind === 'paren') target = target.expr;
-        if (target.kind === 'varRef') ctx.recordAssignment(target.name, stmt);
-    } else if (stmt.kind === 'arrayDestructure' && !stmt.isConst) {
-        const pair = parsePairTypeArgs(exprJavaType(ctx, stmt.init));
-        stmt.targets.forEach((target, i) => {
-            if (target) ctx.recordAssignment(target.name, pair?.[i] ?? javaTypeOf(target.type));
-        });
-    }
-    for (const [k, v] of Object.entries(node)) {
-        if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        collectVarAssignments(ctx, v);
-    }
+function collectVarAssignments(ctx: JavaPrintContext, root: IRNode | readonly IRStmt[]): void {
+    walkIR(root, (stmt) => {
+        if (stmt.kind === 'assign' || stmt.kind === 'compoundAssign') {
+            let target = stmt.target;
+            while (target.kind === 'paren') target = target.expr;
+            if (target.kind === 'varRef') ctx.recordAssignment(target.name, stmt);
+        } else if (stmt.kind === 'arrayDestructure' && !stmt.isConst) {
+            const pair = parsePairTypeArgs(exprJavaType(ctx, stmt.init));
+            for (let i = 0; i < stmt.targets.length; i++) {
+                const target = stmt.targets[i];
+                if (target) ctx.recordAssignment(target.name, pair?.[i] ?? javaTypeOf(target.type));
+            }
+        }
+    });
 }

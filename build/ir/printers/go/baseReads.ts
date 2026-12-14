@@ -2,6 +2,7 @@
 // reader rules cannot fire here. Keep the public any result for boxed reads;
 // only project a dictionary at a consumer that actually wants one.
 import type { IRExpr, IRStmt } from '../../types.js';
+import { someIRNode, type IRNode } from '../../walk.js';
 import { emitExpr, safeGoName, type GoEmitCtx, type GoExprResult } from '../go.js';
 import { collectionReadUse } from './reads.js';
 import { structUse } from './structs.js';
@@ -22,12 +23,8 @@ function ref(expr: IRExpr | undefined, name: string): boolean {
     return expr?.kind === 'varRef' && expr.name === name;
 }
 
-function mentions(node: unknown, name: string): boolean {
-    if (!node || typeof node !== 'object') return false;
-    if (Array.isArray(node)) return node.some(child => mentions(child, name));
-    if (ref(node as IRExpr, name)) return true;
-    return Object.entries(node).some(([key, child]) => key !== 'type' && key !== 'varType' && key !== 'calleeSig'
-        && key !== 'comments' && key !== 'span' && mentions(child, name));
+function mentions(node: IRNode | readonly IRStmt[] | undefined, name: string): boolean {
+    return node ? someIRNode(node, (n) => n.kind === 'varRef' && n.name === name) : false;
 }
 
 function stringKey(ctx: GoEmitCtx, key: IRExpr): GoExprResult | undefined {

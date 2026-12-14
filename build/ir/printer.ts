@@ -44,9 +44,13 @@ export interface IRPrinter {
 // Shared pure helpers for all thin printers (zero regex post-passes)
 // ---------------------------------------------------------------------------
 
-const UNCAMEL_EXCEPTIONS: Record<string, string> = {
-    'fetchOHLCVWs': 'fetch_ohlcv_ws',
-};
+const UNCAMEL_CACHE = new Map<string, string>([
+    ['fetchOHLCVWs', 'fetch_ohlcv_ws'],
+]);
+const HAS_UPPER_RX = /[A-Z]/;
+const UNCAMEL_RX_1 = /[a-z0-9][A-Z]/g;
+const UNCAMEL_RX_2 = /[A-Z0-9][A-Z0-9][a-z][^$]/g;
+const UNCAMEL_RX_3 = /[a-z][0-9]$/g;
 
 /**
  * Canonical CCXT unCamelCase matching ts/src/base/functions/string.ts.
@@ -54,25 +58,45 @@ const UNCAMEL_EXCEPTIONS: Record<string, string> = {
  * safeString2 -> safe_string_2, fetchL2OrderBook -> fetch_l2_order_book.
  */
 export function irUnCamelCase(s: string): string {
-    if (UNCAMEL_EXCEPTIONS[s] !== undefined) {
-        return UNCAMEL_EXCEPTIONS[s];
+    const cached = UNCAMEL_CACHE.get(s);
+    if (cached !== undefined) {
+        return cached;
     }
-    if (!/[A-Z]/.test(s)) {
-        return s;
+    const out = HAS_UPPER_RX.test(s)
+        ? s
+            .replace(UNCAMEL_RX_1, (x) => x[0] + '_' + x[1])
+            .replace(UNCAMEL_RX_2, (x) => x[0] + '_' + x[1] + x[2] + x[3])
+            .replace(UNCAMEL_RX_3, (x) => x[0] + '_' + x[1])
+            .toLowerCase()
+        : s;
+    if (UNCAMEL_CACHE.size < 32768) {
+        UNCAMEL_CACHE.set(s, out);
     }
-    return s
-        .replace(/[a-z0-9][A-Z]/g, (x) => x[0] + '_' + x[1])
-        .replace(/[A-Z0-9][A-Z0-9][a-z][^$]/g, (x) => x[0] + '_' + x[1] + x[2] + x[3])
-        .replace(/[a-z][0-9]$/g, (x) => x[0] + '_' + x[1])
-        .toLowerCase();
+    return out;
 }
 
+const INDENT_4 = Array.from({ length: 32 }, (_, i) => '    '.repeat(i));
+const INDENT_TAB = Array.from({ length: 32 }, (_, i) => '\t'.repeat(i));
+const INDENT_2 = Array.from({ length: 32 }, (_, i) => '  '.repeat(i));
+
 export function indentOf(level: number, unit = '    '): string {
+    if (level < 32) {
+        if (unit === '    ') return INDENT_4[level];
+        if (unit === '\t') return INDENT_TAB[level];
+        if (unit === '  ') return INDENT_2[level];
+    }
     return unit.repeat(level);
 }
 
+const PY_SPECIAL_RX = /[\\'\x00-\x1f\x7f]/;
+const PHP_CONTROL_RX = /[\x00-\x1f\x7f]/;
+const PHP_SINGLE_SPECIAL_RX = /[\\']/;
+
 /** Escape a string value for single-quoted literals in Python. */
 export function escapeSingleQuoted(value: string): string {
+    if (!PY_SPECIAL_RX.test(value)) {
+        return `'${value}'`;
+    }
     let out = '';
     for (let i = 0; i < value.length; i++) {
         const ch = value[i];
@@ -102,15 +126,10 @@ export function escapeSingleQuoted(value: string): string {
  * containing ASCII control characters must be double-quoted with proper escapes.
  */
 export function escapePhpString(value: string): string {
-    let hasControl = false;
-    for (let i = 0; i < value.length; i++) {
-        const code = value.charCodeAt(i);
-        if (code < 0x20 || code === 0x7f) {
-            hasControl = true;
-            break;
+    if (!PHP_CONTROL_RX.test(value)) {
+        if (!PHP_SINGLE_SPECIAL_RX.test(value)) {
+            return `'${value}'`;
         }
-    }
-    if (!hasControl) {
         let out = '';
         for (let i = 0; i < value.length; i++) {
             const ch = value[i];
@@ -160,5 +179,9 @@ export function hasComments(comments?: IRComments): boolean {
 }
 
 export function splitCommentLines(comment: IRComment): string[] {
-    return comment.text.split('\n').map((l) => l.trim());
+    const text = comment.text;
+    if (text.indexOf('\n') === -1) {
+        return [text.trim()];
+    }
+    return text.split('\n').map((l) => l.trim());
 }
