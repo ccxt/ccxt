@@ -112,17 +112,12 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
             );
           })}
         </div>
-        <p aria-live="polite" className="mt-2 min-h-4 text-center text-xs text-fd-muted-foreground">
-          {note ? (
-            <span className="text-fd-foreground">{t(note)}</span>
-          ) : (
-            <>
-              {t('mcpAlso')}{' '}
-              <a href={CURSOR_ADD} target="_blank" rel="noreferrer" data-docs-cta="oneclick_cursor" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">{t('mcpAddCursor')}</a>
-              {' · '}
-              <a href={VSCODE_ADD} target="_blank" rel="noreferrer" data-docs-cta="oneclick_vscode" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">{t('mcpAddVscode')}</a>
-            </>
-          )}
+        <p aria-live="polite" className="mt-2 text-center text-xs text-fd-foreground empty:hidden">{note ? t(note) : null}</p>
+        <p className="mt-2 text-center text-xs text-fd-muted-foreground">
+          {t('mcpAlso')}{' '}
+          <a href={CURSOR_ADD} target="_blank" rel="noreferrer" data-docs-cta="oneclick_cursor" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">{t('mcpAddCursor')}</a>
+          {' · '}
+          <a href={VSCODE_ADD} target="_blank" rel="noreferrer" data-docs-cta="oneclick_vscode" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">{t('mcpAddVscode')}</a>
         </p>
       </div>
       {/* data-docs-*: fixed ids for the analytics events, see src/instrumentation-client.ts */}
