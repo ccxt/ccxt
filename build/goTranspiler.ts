@@ -837,6 +837,12 @@ function selfTest(driver: NewTranspiler) {
     assert.deepEqual(goPredictionEndpointBodySelfTest(), []);
     const src = `export default class demo extends Exchange {
         getCount(): number { return 7; }
+        getBroad(): Dict {
+            return {
+                'Invalid InstrumentId': 1,
+                'This endpoint requires 2FACode along with the payload': 2,
+            };
+        }
         async fetchCount(limit: number = 1): Promise<number> { return limit; }
     }
     function testDemo() { const n = 7; }`;
@@ -846,6 +852,7 @@ function selfTest(driver: NewTranspiler) {
         typedWrappers: cores => driver.createGoWrappers('demo', mod.classes[0].methods, cores, new Map(), false),
     });
     assert.match(code, /func \(this \*Demo\) GetCount\(\) int64 \{\n\treturn 7\n\}/);
+    assert.ok(code.includes('"Invalid InstrumentId": 1,\n\t\t"This endpoint requires 2FACode along with the payload": 2,'));
     assert.ok(code.includes('FetchCount(options ...FetchCountOptions) (float64, error) {\n\n\topts := FetchCountOptionsStruct{}\n\n'));
     assert.ok(code.includes('r := <-this.FetchCountAsync(opts.Limit)'));
     assert.match(new GoTestPrinter([mod], driver.createGeneratedHeader()).print(mod, 'base'), /func TestDemo\(\)/);

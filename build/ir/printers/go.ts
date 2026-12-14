@@ -908,6 +908,27 @@ function goColumnWidth(text: string): number {
     return Array.from(text).length;
 }
 
+// Match Go 1.27 go/printer's log2ish/exp2ish alignment heuristic.
+function goLog2ish(x: number): number {
+    if (x <= 0) return -Infinity;
+    let e = 0;
+    let f = x;
+    while (f >= 1) {
+        f *= 0.5;
+        e++;
+    }
+    while (f < 0.5) {
+        f *= 2;
+        e--;
+    }
+    return e + 2 * (f - 1);
+}
+
+function goExp2ish(x: number): number {
+    const n = Math.floor(x);
+    return (1 + (x - n)) * Math.pow(2, n);
+}
+
 // Align keyed composite literal lines run-by-run to match gofmt exact spacing.
 function alignGoKeyedLines(entries: Array<{ keyText: string; valText: string; leadingComments?: string[]; trailingComment?: string }>, indent: string): string[] {
     const out: string[] = [];
@@ -939,13 +960,13 @@ function alignGoKeyedLines(entries: Array<{ keyText: string; valText: string; le
             // break when the size is far from the run's geometric mean.
             const size = Buffer.byteLength(e.keyText);
             if (i > start && (prevSize > 40 || size > 40)) {
-                const ratio = size / Math.exp(logSum / (i - start));
+                const ratio = size / goExp2ish(logSum / (i - start));
                 if (ratio * 2.5 <= 1 || ratio >= 2.5) {
                     break;
                 }
             }
             prevSize = size;
-            logSum += Math.log(size);
+            logSum += goLog2ish(size);
             maxKeyLen = Math.max(maxKeyLen, goColumnWidth(e.keyText));
             i++;
         }
