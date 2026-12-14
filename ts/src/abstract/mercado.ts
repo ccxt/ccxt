@@ -93,6 +93,10 @@ abstract class Exchange extends _Exchange {
         return this.request ('candles', [ 'v4PublicNet' ], 'GET', params, { 'cost': 1 });
     }
 
+    v4PublicNetGetSymbols (params = {}): Promise<Dict> {
+        return this.request ('symbols', [ 'v4PublicNet' ], 'GET', params, { 'cost': 1 });
+    }
+
     v4PrivatePostAccounts (params = {}): Promise<Dict> {
         return this.request ('accounts', [ 'v4Private' ], 'POST', params, { 'cost': 1 });
     }
