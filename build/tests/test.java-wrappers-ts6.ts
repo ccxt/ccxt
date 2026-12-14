@@ -28,7 +28,7 @@ test('Exchange and PredictionExchange implementations retain their Java wrapper 
         name: 'timeframe', javaType: 'String', isOptional: true, defaultValue: '"1h"',
     });
     assert.deepEqual(optional('loadAccounts', 'reload'), {
-        name: 'reload', javaType: 'Object', isOptional: true, defaultValue: 'false',
+        name: 'reload', javaType: 'Boolean', isOptional: true, defaultValue: 'false',
     });
 
     const prediction = new Map(parseMethodsFromTS(PREDICTION_BASE_TS).map(m => [ m.name, m.javaReturnType ]));
