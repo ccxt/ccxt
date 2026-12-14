@@ -730,6 +730,32 @@
                 "input": [
                     "BTC/USDT:USDT"
                 ]
+            },
+            {
+                "description": "first trades from since",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    1796726467331,
+                    2,
+                    {
+                        "offset": 0
+                    }
+                ],
+                "url": "https://api.hitbtc.com/api/3/public/trades/BTCUSDT?limit=2&from=1796726467331&offset=0&sort=ASC"
+            },
+            {
+                "description": "last trades through unified until",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796726818462
+                    }
+                ],
+                "url": "https://api.hitbtc.com/api/3/public/trades/BTCUSDT?limit=2&till=1796726818462"
             }
         ],
         "fetchOrderBook": [
@@ -812,12 +838,40 @@
             {
                 "description": "fetch OHLCV with since",
                 "method": "fetchOHLCV",
-                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=H1&from=2024-01-10T14%3A11%3A22.000Z",
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=H1&from=2024-01-10T14%3A11%3A22.000Z&sort=ASC",
                 "input": [
                   "BTC/USDT",
                   "1h",
                   1704895882000
                 ]
+            },
+            {
+                "description": "first candles from since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796726340000,
+                    2,
+                    {
+                        "offset": 0
+                    }
+                ],
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=M1&from=2026-12-08T10%3A39%3A00.000Z&limit=2&offset=0&sort=ASC"
+            },
+            {
+                "description": "last candles through native till",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    null,
+                    2,
+                    {
+                        "till": "2026-12-08T10:44:00.000Z"
+                    }
+                ],
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=M1&limit=2&till=2026-12-08T10%3A44%3A00.000Z"
             }
         ],
         "fetchFundingRateHistory": [

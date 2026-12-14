@@ -876,6 +876,166 @@
                         "fees": []
                     }
                 ]
+            },
+            {
+                "description": "first trades from since",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    1796726467331,
+                    2,
+                    {
+                        "offset": 0
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "id": 2567792288,
+                        "price": "47487.80",
+                        "qty": "0.72385",
+                        "side": "sell",
+                        "timestamp": "2026-12-08T10:41:07.331Z"
+                    },
+                    {
+                        "id": 2567792302,
+                        "price": "47490.80",
+                        "qty": "1.03136",
+                        "side": "buy",
+                        "timestamp": "2026-12-08T10:41:28.283Z"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": 2567792288,
+                            "price": "47487.80",
+                            "qty": "0.72385",
+                            "side": "sell",
+                            "timestamp": "2026-12-08T10:41:07.331Z"
+                        },
+                        "id": "2567792288",
+                        "order": null,
+                        "timestamp": 1796726467331,
+                        "datetime": "2026-12-08T10:41:07.331Z",
+                        "symbol": "BTC/USDT",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": "taker",
+                        "price": 47487.8,
+                        "amount": 0.72385,
+                        "cost": 34374.04403,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "id": 2567792302,
+                            "price": "47490.80",
+                            "qty": "1.03136",
+                            "side": "buy",
+                            "timestamp": "2026-12-08T10:41:28.283Z"
+                        },
+                        "id": "2567792302",
+                        "order": null,
+                        "timestamp": 1796726488283,
+                        "datetime": "2026-12-08T10:41:28.283Z",
+                        "symbol": "BTC/USDT",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": "taker",
+                        "price": 47490.8,
+                        "amount": 1.03136,
+                        "cost": 48980.111488,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "last trades through unified until",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796726818462
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "id": 2567792493,
+                        "price": "47376.03",
+                        "qty": "0.16962",
+                        "side": "buy",
+                        "timestamp": "2026-12-08T10:46:58.462Z"
+                    },
+                    {
+                        "id": 2567792429,
+                        "price": "47352.60",
+                        "qty": "0.20191",
+                        "side": "buy",
+                        "timestamp": "2026-12-08T10:44:57.822Z"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "id": 2567792429,
+                            "price": "47352.60",
+                            "qty": "0.20191",
+                            "side": "buy",
+                            "timestamp": "2026-12-08T10:44:57.822Z"
+                        },
+                        "id": "2567792429",
+                        "order": null,
+                        "timestamp": 1796726697822,
+                        "datetime": "2026-12-08T10:44:57.822Z",
+                        "symbol": "BTC/USDT",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": "taker",
+                        "price": 47352.6,
+                        "amount": 0.20191,
+                        "cost": 9560.963466,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "id": 2567792493,
+                            "price": "47376.03",
+                            "qty": "0.16962",
+                            "side": "buy",
+                            "timestamp": "2026-12-08T10:46:58.462Z"
+                        },
+                        "id": "2567792493",
+                        "order": null,
+                        "timestamp": 1796726818462,
+                        "datetime": "2026-12-08T10:46:58.462Z",
+                        "symbol": "BTC/USDT",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": "taker",
+                        "price": 47376.03,
+                        "amount": 0.16962,
+                        "cost": 8035.9222086,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
             }
         ],
         "fetchTicker": [
@@ -961,6 +1121,108 @@
                         73245.05,
                         73435.86,
                         2.9851
+                    ]
+                ]
+            },
+            {
+                "description": "first candles from since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1796726340000,
+                    2,
+                    {
+                        "offset": 0
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "timestamp": "2026-12-08T10:39:00.000Z",
+                        "open": "47542.40",
+                        "close": "47553.48",
+                        "min": "47517.91",
+                        "max": "47553.48",
+                        "volume": "2.17540",
+                        "volume_quote": "103379.5541998"
+                    },
+                    {
+                        "timestamp": "2026-12-08T10:40:00.000Z",
+                        "open": "47549.87",
+                        "close": "47533.88",
+                        "min": "47533.88",
+                        "max": "47549.87",
+                        "volume": "0.24802",
+                        "volume_quote": "11791.0160375"
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1796726340000,
+                        47542.4,
+                        47553.48,
+                        47517.91,
+                        47553.48,
+                        2.1754
+                    ],
+                    [
+                        1796726400000,
+                        47549.87,
+                        47549.87,
+                        47533.88,
+                        47533.88,
+                        0.24802
+                    ]
+                ]
+            },
+            {
+                "description": "last candles through native till",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    null,
+                    2,
+                    {
+                        "till": "2026-12-08T10:44:00.000Z"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "timestamp": "2026-12-08T10:44:00.000Z",
+                        "open": "47352.60",
+                        "close": "47352.60",
+                        "min": "47352.60",
+                        "max": "47352.60",
+                        "volume": "0.20191",
+                        "volume_quote": "9560.9634660"
+                    },
+                    {
+                        "timestamp": "2026-12-08T10:43:00.000Z",
+                        "open": "47333.21",
+                        "close": "47333.21",
+                        "min": "47333.21",
+                        "max": "47333.21",
+                        "volume": "0.14103",
+                        "volume_quote": "6675.4026063"
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1796726580000,
+                        47333.21,
+                        47333.21,
+                        47333.21,
+                        47333.21,
+                        0.14103
+                    ],
+                    [
+                        1796726640000,
+                        47352.6,
+                        47352.6,
+                        47352.6,
+                        47352.6,
+                        0.20191
                     ]
                 ]
             }
