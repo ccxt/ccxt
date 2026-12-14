@@ -2423,14 +2423,13 @@ export default class paradex extends Exchange {
         }
         const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
-        let response: Dict;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateDeleteOrdersByClientIdClientId (this.extend (request, params));
-        } else {
-            request['order_id'] = id;
-            response = await this.privateDeleteOrdersOrderId (this.extend (request, params));
+            const canceled: Dict = await this.privateDeleteOrdersByClientIdClientId (this.extend (request, params));
+            return this.parseOrder (canceled);
         }
+        request['order_id'] = id;
+        const response: Dict = await this.privateDeleteOrdersOrderId (this.extend (request, params));
         //
         // if success, no response...
         //
@@ -2566,14 +2565,13 @@ export default class paradex extends Exchange {
         const request: Dict = {};
         const clientOrderId = this.safeStringN (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clOrdID', 'clientOrderId', 'client_order_id' ]);
-        let response: Dict;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateGetOrdersByClientIdClientId (this.extend (request, paramsOmitted));
-        } else {
-            request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
+            const order: Dict = await this.privateGetOrdersByClientIdClientId (this.extend (request, paramsOmitted));
+            return this.parseOrder (order);
         }
+        request['order_id'] = id;
+        const response: Dict = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
         //
         //     {
         //         "id": "1718941725080201704028870000",

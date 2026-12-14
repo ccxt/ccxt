@@ -1527,24 +1527,14 @@ export default class onetrading extends Exchange {
         }
         const clientOrderId = this.safeString2 (params, 'clientOrderId', 'client_id');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_id' ]);
-        let method = 'privateDeleteAccountOrdersOrderId';
         const request: Dict = {};
-        if (clientOrderId !== undefined) {
-            method = 'privateDeleteAccountOrdersClientClientId';
-            request['client_id'] = clientOrderId;
-        } else {
-            request['order_id'] = id;
-        }
-        let response: NullableDict = undefined;
-        if (method === 'privateDeleteAccountOrdersOrderId') {
-            response = await this.privateDeleteAccountOrdersOrderId (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privateDeleteAccountOrdersClientClientId (this.extend (request, paramsOmitted));
-        }
-        //
         // responds with an empty body
-        //
-        return this.parseOrder (this.extend ({}, response));
+        if (clientOrderId !== undefined) {
+            request['client_id'] = clientOrderId;
+            return this.parseOrder (this.extend ({}, await this.privateDeleteAccountOrdersClientClientId (this.extend (request, paramsOmitted))));
+        }
+        request['order_id'] = id;
+        return this.parseOrder (this.extend ({}, await this.privateDeleteAccountOrdersOrderId (this.extend (request, paramsOmitted))));
     }
 
     /**

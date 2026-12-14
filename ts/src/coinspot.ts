@@ -293,10 +293,9 @@ export default class coinspot extends Exchange {
 
     override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
-        const balances = this.safeValue2 (response, 'balance', 'balances');
-        if (Array.isArray (balances)) {
-            const rows: Dict[] = this.safeList2 (response, 'balance', 'balances', []);
-            const numRows = rows.length;
+        const rows: Dict[] = this.safeListN (response, [ 'balance', 'balances' ], []);
+        const numRows = rows.length;
+        if (numRows > 0) {
             for (let i = 0; i < numRows; i++) {
                 const currencies: Dict = this.safeDict (rows, i, {});
                 const currencyIdsList = Object.keys (currencies);
@@ -312,13 +311,13 @@ export default class coinspot extends Exchange {
                 }
             }
         } else {
-            const balancesDict = this.safeDict2 (response, 'balance', 'balances', {});
+            const balancesDict = this.safeDictN (response, [ 'balance', 'balances' ], {});
             const currencyIdsMap = Object.keys (balancesDict);
             for (let i = 0; i < currencyIdsMap.length; i++) {
                 const currencyId = currencyIdsMap[i];
                 const code = this.safeCurrencyCode (currencyId);
                 const account = this.account ();
-                account['total'] = this.safeString (balances, currencyId);
+                account['total'] = this.safeString (balancesDict, currencyId);
                 if (code !== undefined) {
                     result[code] = account;
                 }
@@ -340,12 +339,6 @@ export default class coinspot extends Exchange {
             await this.loadMarkets ();
         }
         const method = this.safeString (this.options, 'fetchBalance', 'privatePostMyBalances');
-        let response = undefined;
-        if ((method === 'private_post_ro_my_balances') || (method === 'privatePostRoMyBalances')) {
-            response = await this.privatePostRoMyBalances (params);
-        } else {
-            response = await this.privatePostMyBalances (params);
-        }
         //
         // read-write api keys
         //
@@ -362,6 +355,11 @@ export default class coinspot extends Exchange {
         //         ]
         //     }
         //
+        if ((method === 'private_post_ro_my_balances') || (method === 'privatePostRoMyBalances')) {
+            const readOnly: Dict = await this.privatePostRoMyBalances (params);
+            return this.parseBalance (readOnly);
+        }
+        const response: Dict = await this.privatePostMyBalances (params);
         return this.parseBalance (response);
     }
 
@@ -694,20 +692,17 @@ export default class coinspot extends Exchange {
             'amount': amount,
             'rate': price,
         };
-        let response: Dict;
-        if (sideUpper === 'BUY') {
-            response = await this.privatePostMyBuy (this.extend (request, params));
-        } else if (sideUpper === 'SELL') {
-            response = await this.privatePostMySell (this.extend (request, params));
-        } else {
-            throw new NotSupported (this.id + ' createOrder only support buy/sell side');
-        }
         //
         // status - ok, error
         //
-        return this.safeOrder ({
-            'info': response,
-        });
+        if (sideUpper === 'BUY') {
+            const buyResponse: Dict = await this.privatePostMyBuy (this.extend (request, params));
+            return this.safeOrder ({ 'info': buyResponse });
+        } else if (sideUpper === 'SELL') {
+            const sellResponse: Dict = await this.privatePostMySell (this.extend (request, params));
+            return this.safeOrder ({ 'info': sellResponse });
+        }
+        throw new NotSupported (this.id + ' createOrder only support buy/sell side');
     }
 
     /**
@@ -730,18 +725,15 @@ export default class coinspot extends Exchange {
         const request: Dict = {
             'id': id,
         };
-        let response: Dict;
-        if (side === 'buy') {
-            response = await this.privatePostMyBuyCancel (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.privatePostMySellCancel (this.extend (request, paramsOmitted));
-        }
         //
         // status - ok, error
         //
-        return this.safeOrder ({
-            'info': response,
-        });
+        if (side === 'buy') {
+            const buyResponse: Dict = await this.privatePostMyBuyCancel (this.extend (request, paramsOmitted));
+            return this.safeOrder ({ 'info': buyResponse });
+        }
+        const sellResponse: Dict = await this.privatePostMySellCancel (this.extend (request, paramsOmitted));
+        return this.safeOrder ({ 'info': sellResponse });
     }
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {

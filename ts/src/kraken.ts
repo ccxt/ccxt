@@ -2703,7 +2703,6 @@ export default class kraken extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let response: NullableDict = undefined;
         const requestId = this.safeValue (params, 'userref', id); // string or integer
         const paramsUserref: Dict = this.omit (params, 'userref');
         let request: Dict = {
@@ -2715,8 +2714,14 @@ export default class kraken extends Exchange {
             request['cl_ord_id'] = clientOrderId;
             request = this.omit (request, 'txid');
         }
+        const response = await this.requestOrderCancellation (this.extend (request, paramsOmitted));
+        return this.safeOrder ({
+            'info': response,
+        });
+    }
+
+    async requestOrderCancellation (request: Dict): Promise<Dict> {
         try {
-            response = await this.privatePostCancelOrder (this.extend (request, paramsOmitted));
             //
             //    {
             //        error: [],
@@ -2725,6 +2730,7 @@ export default class kraken extends Exchange {
             //        }
             //    }
             //
+            return await this.privatePostCancelOrder (request);
         } catch (e) {
             if ((this.last_http_response !== undefined) && (this.last_http_response !== '')) {
                 if (this.last_http_response.indexOf ('EOrder:Unknown order') >= 0) {
@@ -2733,9 +2739,6 @@ export default class kraken extends Exchange {
             }
             throw e;
         }
-        return this.safeOrder ({
-            'info': response,
-        });
     }
 
     /**

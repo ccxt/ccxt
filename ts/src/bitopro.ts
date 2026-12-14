@@ -1327,14 +1327,14 @@ export default class bitopro extends Exchange {
         const request: Dict = {
             // 'pair': market['id'], // optional
         };
-        let response: NullableDict = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
             request['pair'] = market['id'];
-            response = await this.privateDeleteOrdersPair (this.extend (request, params));
-        } else {
-            response = await this.privateDeleteOrdersAll (this.extend (request, params));
+            const pairResponse: Dict = await this.privateDeleteOrdersPair (this.extend (request, params));
+            const pairOrders = this.safeDict (pairResponse, 'data', {});
+            return this.parseCancelOrders (pairOrders);
         }
+        const response: Dict = await this.privateDeleteOrdersAll (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
         //
         //     {

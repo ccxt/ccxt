@@ -1059,12 +1059,11 @@ export default class bigone extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let response: Dict;
         if (this.safeBool (market, 'contract', false)) {
             const request: Dict = {
                 'symbol': market['id'],
             };
-            response = await this.contractPublicGetDepthSymbolSnapshot (this.extend (request, params));
+            const response: Dict = await this.contractPublicGetDepthSymbolSnapshot (this.extend (request, params));
             //
             //    {
             //        bids: {
@@ -1100,7 +1099,7 @@ export default class bigone extends Exchange {
             if (limit !== undefined) {
                 request['limit'] = limit; // default 50, max 200
             }
-            response = await this.publicGetAssetPairsAssetPairNameDepth (this.extend (request, params));
+            const response: Dict = await this.publicGetAssetPairsAssetPairNameDepth (this.extend (request, params));
             //
             //     {
             //         "code":0,
@@ -1463,12 +1462,11 @@ export default class bigone extends Exchange {
         }
         const type = this.safeString (params, 'type', '');
         const paramsOmitted: Dict = this.omit (params, 'type');
-        let response: Dict;
         if (type === 'funding' || type === 'fund') {
-            response = await this.privateGetFundAccounts (paramsOmitted);
-        } else {
-            response = await this.privateGetAccounts (paramsOmitted);
+            const fundAccounts: Dict = await this.privateGetFundAccounts (paramsOmitted);
+            return this.parseBalance (fundAccounts);
         }
+        const response: Dict = await this.privateGetAccounts (paramsOmitted);
         //
         //     {
         //         "code":0,

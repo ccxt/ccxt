@@ -567,9 +567,16 @@ export default class cryptocom extends Exchange {
             // sub-accounts can't access this endpoint
             return {};
         }
-        let response = {};
+        const response: Dict = await this.requestCurrencyNetworks (paramsSkipFetchCurrencies);
+        const resultData = this.safeDict (response, 'result', {});
+        const currencyMap = this.safeDict (resultData, 'currency_map', {});
+        const enhancedArray = this.addKeyInArrayItems (currencyMap, '_coin_id');
+        return this.parseCurrencies (enhancedArray);
+    }
+
+    async requestCurrencyNetworks (params: Dict = {}): Promise<Dict> {
         try {
-            response = await this.v1PrivatePostPrivateGetCurrencyNetworks (paramsSkipFetchCurrencies);
+            return await this.v1PrivatePostPrivateGetCurrencyNetworks (params);
         } catch (e) {
             const erString = this.exceptionMessage (e);
             if (erString.indexOf ('SYS_ERROR') >= 0) {
@@ -623,10 +630,6 @@ export default class cryptocom extends Exchange {
         //        }
         //    }
         //
-        const resultData = this.safeDict (response, 'result', {});
-        const currencyMap = this.safeDict (resultData, 'currency_map', {});
-        const enhancedArray = this.addKeyInArrayItems (currencyMap, '_coin_id');
-        return this.parseCurrencies (enhancedArray);
     }
 
     override parseCurrency (currency: Dict): CurrencyInterface {

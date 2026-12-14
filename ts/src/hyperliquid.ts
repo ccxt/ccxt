@@ -1324,7 +1324,6 @@ export default class hyperliquid extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         // at this stage, to get tickers data, we use fetchMarkets endpoints
-        let response: List = [];
         const type = this.safeString (params, 'type');
         const paramsOmitted: Dict = this.omit (params, 'type');
         const [ hip3Option, paramsHip3 ] = this.handleOptionBoolAndParams (paramsOmitted, 'fetchTickers', 'hip3', false);
@@ -1339,24 +1338,30 @@ export default class hyperliquid extends Exchange {
                 }
             }
         }
-        if (hip3) {
-            response = await this.fetchHip3Markets (this.omit (paramsHip3, 'hip3'));
-        } else if (type === 'spot') {
-            response = await this.fetchSpotMarkets (paramsHip3);
-        } else if (type === 'swap') {
-            response = await this.fetchSwapMarkets (paramsHip3);
-        } else {
-            response = await this.fetchMarkets (paramsHip3);
-        }
+        const response: List = this.toArray (await this.requestTickerMarkets (hip3, type, paramsHip3));
         // same response as under "fetchMarkets"
         const result: Dict = {};
         for (let i = 0; i < response.length; i++) {
-            const info = this.safeDict (response[i], 'info', {});
-            const ticker = this.parseTicker (info, this.extend ({}, response[i]));
+            const tickerMarket = this.safeDict (response, i, {});
+            const info = this.safeDict (tickerMarket, 'info', {});
+            const ticker = this.parseTicker (info, tickerMarket as Market);
             const symbol = this.safeString (ticker, 'symbol');
             result[(symbol as string)] = ticker;
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
+    }
+
+    async requestTickerMarkets (hip3: boolean, type: Str, params: Dict = {}): Promise<Market[]> {
+        if (hip3 === true) {
+            return await this.fetchHip3Markets (this.omit (params, 'hip3'));
+        }
+        if (type === 'spot') {
+            return await this.fetchSpotMarkets (params);
+        }
+        if (type === 'swap') {
+            return await this.fetchSwapMarkets (params);
+        }
+        return await this.fetchMarkets (params);
     }
 
     /**
@@ -2097,35 +2102,31 @@ export default class hyperliquid extends Exchange {
         const paramsAddress: Dict = (address !== undefined) ? params : paramsPublicAddress;
         const [ enableUnifiedMarginOption, paramsEnableUnifiedMargin ] = this.handleOptionBoolAndParams (paramsAddress, method, 'enableUnifiedMargin');
         let enableUnifiedMargin: Bool = enableUnifiedMarginOption;
-        if (enableUnifiedMargin === undefined || shouldRefresh) {
+        if (enableUnifiedMarginOption === undefined || shouldRefresh) {
             const request: Dict = {
                 'type': 'userAbstraction',
                 'user': userAddress,
             };
-            let response: Str = undefined;
             try {
                 // the request keys win: a caller's own 'type' or 'user' params (e.g. transfer's
                 // type 'swap') must not overwrite the info query, which would silently fail here
-                const rawResponse = await this.publicPostInfo (this.extend (paramsEnableUnifiedMargin, request));
-                if (typeof rawResponse === 'string') {
-                    response = rawResponse;
-                }
+                enableUnifiedMargin = this.parseUserAbstraction (await this.publicPostInfo (this.extend (paramsEnableUnifiedMargin, request)), enableUnifiedMarginOption);
             } catch (e) {
                 if (e instanceof InvalidProxySettings) {
                     throw e; // rethrow this error since it means the user has a problem with their proxy settings that needs to be fixed
                 }
-                response = undefined; // ignore this error and assume unified margin is not enabled
-            }
-            //
-            // "unifiedAccount" | "portfolioMargin" | "disabled" | "default" | "dexAbstraction"
-            //
-            if (response !== undefined) {
-                enableUnifiedMargin = (response.replaceAll ('"', '') === 'unifiedAccount');
             }
             // don't cache this result if this is a different addresss
             this.options['enableUnifiedMargin'] = enableUnifiedMargin; // cache this for future calls
         }
         return [ enableUnifiedMargin, paramsEnableUnifiedMargin ];
+    }
+
+    parseUserAbstraction (response: Dict | List | Str, fallback: Bool): Bool {
+        if (typeof response === 'string') {
+            return response.replaceAll ('"', '') === 'unifiedAccount';
+        }
+        return fallback;
     }
 
     /**

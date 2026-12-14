@@ -1647,19 +1647,14 @@ export default class cex extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     override async transfer (code: string, amount: number, fromAccount: string, toAccount:string, params: Dict = {}): Promise<TransferEntry> {
-        let transfer: NullableDict = undefined;
-        if (toAccount !== '' && fromAccount !== '') {
-            transfer = await this.transferBetweenSubAccounts (code, amount, fromAccount, toAccount, params);
-        } else {
-            transfer = await this.transferBetweenMainAndSubAccount (code, amount, fromAccount, toAccount, params);
-        }
+        const betweenSubAccounts = (toAccount !== '') && (fromAccount !== '');
+        const transfer: Dict = betweenSubAccounts ? await this.transferBetweenSubAccounts (code, amount, fromAccount, toAccount, params) : await this.transferBetweenMainAndSubAccount (code, amount, fromAccount, toAccount, params);
         const fillResponseFromRequest: Bool = this.handleOption ('transfer', 'fillResponseFromRequest', true);
-        const filled: Dict = {};
         if (fillResponseFromRequest === true) {
-            filled['fromAccount'] = fromAccount;
-            filled['toAccount'] = toAccount;
+            transfer['fromAccount'] = fromAccount;
+            transfer['toAccount'] = toAccount;
         }
-        return this.extend (transfer, filled) as TransferEntry;
+        return transfer;
     }
 
     async transferBetweenMainAndSubAccount (code: string, amount: number, fromAccount: string, toAccount:string, params: Dict = {}): Promise<TransferEntry> {
@@ -1676,12 +1671,8 @@ export default class cex extends Exchange {
             'accountId': targetAccount,
             'clientTxId': guid,
         };
-        let response: NullableDict = undefined;
-        if (fromMain) {
-            response = await this.privatePostDoDepositFundsFromWallet (this.extend (request, params));
-        } else {
-            response = await this.privatePostDoWithdrawalFundsToWallet (this.extend (request, params));
-        }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = fromMain ? await this.privatePostDoDepositFundsFromWallet (query) : await this.privatePostDoWithdrawalFundsToWallet (query);
         // both endpoints return the same structure, the only difference is that
         // the "accountId" is filled with the "subAccount"
         //
