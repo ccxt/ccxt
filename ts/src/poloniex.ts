@@ -3519,7 +3519,7 @@ export default class poloniex extends Exchange {
             const entry: Dict = this.safeDict (response, i, {});
             const currencies = Object.keys (entry);
             const currencyId = this.safeString (currencies, 0);
-            data[currencyId as string] = this.safeValue (entry, currencyId);
+            data[currencyId as string] = this.safeDict (entry, currencyId);
         }
         return this.parseDepositWithdrawFees (data, codes);
     }

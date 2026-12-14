@@ -3179,7 +3179,7 @@ export default class whitebit extends Exchange {
             'amount': this.currencyToPrecision (code, amount),
             'address': address,
         };
-        const uniqueIdParam = this.safeValue (paramsWithdrawTag, 'uniqueId');
+        const uniqueIdParam = this.safeString (paramsWithdrawTag, 'uniqueId');
         const uniqueId = (uniqueIdParam === undefined) ? this.uuid22 () : uniqueIdParam;
         request['uniqueId'] = uniqueId;
         if (tag !== undefined) {

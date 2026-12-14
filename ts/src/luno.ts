@@ -1184,9 +1184,12 @@ export default class luno extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
-            'duration': this.safeValue (this.timeframes, timeframe, timeframe),
+            'duration': timeframe,
             'pair': market['id'],
         };
+        if (this.safeString (this.timeframes, timeframe) !== undefined) {
+            request['duration'] = this.timeframes[timeframe];
+        }
         if (since !== undefined) {
             request['since'] = this.parseToInt (since);
         } else {

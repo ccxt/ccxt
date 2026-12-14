@@ -1519,7 +1519,7 @@ export default class htx extends Exchange {
 
     override costToPrecision (symbol: Str, cost: any): string {
         const market = this.market (symbol);
-        return this.decimalToPrecision (cost, TRUNCATE, this.safeValue (market['precision'], 'cost'), this.precisionMode);
+        return this.decimalToPrecision (cost, TRUNCATE, this.safeNumber (market['precision'], 'cost'), this.precisionMode);
     }
 
     /**
@@ -3661,7 +3661,7 @@ export default class htx extends Exchange {
         //
         let result: Dict = { 'info': response };
         const dataRows: Dict[] = this.safeList (response, 'data', []);
-        const data = this.safeValue (response, 'data');
+        const data = this.safeDict (response, 'data');
         if (linearBalance) {
             const details: Dict[] = this.safeList (data, 'details', []);
             for (let i = 0; i < details.length; i++) {
@@ -6066,15 +6066,17 @@ export default class htx extends Exchange {
             if (market === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelOrders() requires a symbol argument');
             }
-            let clientOrderIds = this.safeValue2 (query, 'client_order_id', 'clientOrderId');
-            clientOrderIds = this.safeValue2 (query, 'client_order_ids', 'clientOrderIds', clientOrderIds);
-            const clientOrderIdsString = this.safeStringN (query, [ 'client_order_ids', 'clientOrderIds', 'client_order_id', 'clientOrderId' ]);
-            query = this.omit (query, [ 'client_order_id', 'client_order_ids', 'clientOrderId', 'clientOrderIds' ]);
+            const clientOrderIdKeys = [ 'client_order_ids', 'clientOrderIds', 'client_order_id', 'clientOrderId' ];
+            const clientOrderIds = this.safeListN (query, clientOrderIdKeys);
+            const clientOrderIdsString = this.safeStringN (query, clientOrderIdKeys);
+            query = this.omit (query, clientOrderIdKeys);
             if (!this.safeBool (market, 'linear', false)) {
-                if (clientOrderIds === undefined) {
-                    request['order_id'] = ids.join (',');
-                } else {
+                if (clientOrderIds !== undefined) {
                     request['client_order_id'] = clientOrderIds;
+                } else if (clientOrderIdsString !== undefined) {
+                    request['client_order_id'] = clientOrderIdsString;
+                } else {
+                    request['order_id'] = ids.join (',');
                 }
             }
             if (this.safeBool (market, 'future', false)) {
@@ -6083,14 +6085,12 @@ export default class htx extends Exchange {
                 request['contract_code'] = this.safeString (market, 'id');
             }
             if (this.safeBool (market, 'linear', false)) {
-                if (clientOrderIds === undefined) {
-                    request['order_id'] = ids;
+                if (clientOrderIds !== undefined) {
+                    request['client_order_id'] = clientOrderIds;
+                } else if (clientOrderIdsString !== undefined) {
+                    request['client_order_id'] = clientOrderIdsString.split (',');
                 } else {
-                    if (clientOrderIdsString !== undefined) {
-                        request['client_order_id'] = clientOrderIdsString.split (',');
-                    } else {
-                        request['client_order_id'] = clientOrderIds;
-                    }
+                    request['order_id'] = ids;
                 }
                 return await this.contractPrivatePostV5TradeCancelBatchOrders (this.extend (request, query));
             } else if (this.safeBool (market, 'inverse', false)) {

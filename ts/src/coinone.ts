@@ -1261,14 +1261,14 @@ export default class coinone extends Exchange {
             const currencyId = this.safeString (parts, 0);
             const secondPart = this.safeString (parts, 1);
             const code = this.safeCurrencyCode (currencyId);
-            const address = this.safeString (this.safeValue (result, code), 'address', value);
+            const address = this.safeString (this.safeDict (result, code), 'address', value);
             this.checkAddress (address);
             const depositAddress: Dict = {
                 'info': address,
                 'currency': code,
                 'network': undefined,
                 'address': address,
-                'tag': this.safeString (this.safeValue (result, code), 'tag'),
+                'tag': this.safeString (this.safeDict (result, code), 'tag'),
             };
             if ((secondPart === 'tag' || secondPart === 'memo')) {
                 depositAddress['tag'] = value;
@@ -1278,7 +1278,12 @@ export default class coinone extends Exchange {
                 result[code] = depositAddress;
             }
         }
-        return this.toArray (result);
+        const addresses: DepositAddress[] = [];
+        const currencyCodes = Object.keys (result);
+        for (let i = 0; i < currencyCodes.length; i++) {
+            addresses.push (this.safeDict (result, currencyCodes[i], {}) as DepositAddress);
+        }
+        return addresses;
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {

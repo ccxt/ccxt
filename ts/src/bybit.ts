@@ -4341,16 +4341,18 @@ export default class bybit extends Exchange {
         let triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         const stopLossTriggerPrice = this.safeString (params, 'stopLossPrice');
         const takeProfitTriggerPrice = this.safeString (params, 'takeProfitPrice');
-        const stopLoss = this.safeValue (params, 'stopLoss');
-        const takeProfit = this.safeValue (params, 'takeProfit');
+        const stopLoss = this.safeDict (params, 'stopLoss');
+        const takeProfit = this.safeDict (params, 'takeProfit');
+        const stopLossValue = this.safeString (params, 'stopLoss');
+        const takeProfitValue = this.safeString (params, 'takeProfit');
         const trailingTriggerPrice = this.safeString2 (params, 'trailingTriggerPrice', 'activePrice', this.numberToString (price));
         const trailingAmount = this.safeString2 (params, 'trailingAmount', 'trailingStop');
         const isTrailingOrder = trailingAmount !== undefined;
         const isTriggerOrder = triggerPrice !== undefined;
         const isStopLossOrder = stopLossTriggerPrice !== undefined;
         const isTakeProfitOrder = takeProfitTriggerPrice !== undefined;
-        const hasStopLoss = stopLoss !== undefined;
-        const hasTakeProfit = takeProfit !== undefined;
+        const hasStopLoss = (stopLoss !== undefined) || (stopLossValue !== undefined);
+        const hasTakeProfit = (takeProfit !== undefined) || (takeProfitValue !== undefined);
         const isMarket = lowerCaseType === 'market';
         const isLimit = lowerCaseType === 'limit';
         const isBuy = side === 'buy';
@@ -4551,7 +4553,7 @@ export default class bybit extends Exchange {
         }
         if ((hasStopLoss || hasTakeProfit) && !endpointIsTradingStop) {
             if (hasStopLoss) {
-                const slTriggerPrice = this.safeString2 (stopLoss, 'triggerPrice', 'stopPrice', stopLoss);
+                const slTriggerPrice = this.safeString2 (stopLoss, 'triggerPrice', 'stopPrice', stopLossValue);
                 request['stopLoss'] = this.getPrice (symbolValue, slTriggerPrice);
                 const slLimitPrice = this.safeString (stopLoss, 'price');
                 if (slLimitPrice !== undefined) {
@@ -4570,7 +4572,7 @@ export default class bybit extends Exchange {
                 }
             }
             if (hasTakeProfit) {
-                const tpTriggerPrice = this.safeString2 (takeProfit, 'triggerPrice', 'stopPrice', takeProfit);
+                const tpTriggerPrice = this.safeString2 (takeProfit, 'triggerPrice', 'stopPrice', takeProfitValue);
                 request['takeProfit'] = this.getPrice (symbolValue, tpTriggerPrice);
                 const tpLimitPrice = this.safeString (takeProfit, 'price');
                 if (tpLimitPrice !== undefined) {
@@ -4740,12 +4742,14 @@ export default class bybit extends Exchange {
         let triggerPrice = this.safeString2 (paramsValue, 'triggerPrice', 'stopPrice');
         const stopLossTriggerPrice = this.safeString (paramsValue, 'stopLossPrice');
         const takeProfitTriggerPrice = this.safeString (paramsValue, 'takeProfitPrice');
-        const stopLoss = this.safeValue (paramsValue, 'stopLoss');
-        const takeProfit = this.safeValue (paramsValue, 'takeProfit');
+        const stopLoss = this.safeDict (paramsValue, 'stopLoss');
+        const takeProfit = this.safeDict (paramsValue, 'takeProfit');
+        const stopLossValue = this.safeString (paramsValue, 'stopLoss');
+        const takeProfitValue = this.safeString (paramsValue, 'takeProfit');
         const isStopLossOrder = stopLossTriggerPrice !== undefined;
         const isTakeProfitOrder = takeProfitTriggerPrice !== undefined;
-        const hasStopLoss = stopLoss !== undefined;
-        const hasTakeProfit = takeProfit !== undefined;
+        const hasStopLoss = (stopLoss !== undefined) || (stopLossValue !== undefined);
+        const hasTakeProfit = (takeProfit !== undefined) || (takeProfitValue !== undefined);
         if (isStopLossOrder || isTakeProfitOrder) {
             if (isStopLossOrder) {
                 triggerPrice = stopLossTriggerPrice;
@@ -4761,14 +4765,14 @@ export default class bybit extends Exchange {
         }
         if (hasStopLoss || hasTakeProfit) {
             if (hasStopLoss) {
-                const slTriggerPrice = this.safeString2 (stopLoss, 'triggerPrice', 'stopPrice', stopLoss);
+                const slTriggerPrice = this.safeString2 (stopLoss, 'triggerPrice', 'stopPrice', stopLossValue);
                 const stopLossRequest = (slTriggerPrice === '0') ? slTriggerPrice : this.getPrice (symbol, slTriggerPrice);
                 request['stopLoss'] = stopLossRequest;
                 const slTriggerBy = this.safeString (paramsValue, 'slTriggerBy', 'LastPrice');
                 request['slTriggerBy'] = slTriggerBy;
             }
             if (hasTakeProfit) {
-                const tpTriggerPrice = this.safeString2 (takeProfit, 'triggerPrice', 'stopPrice', takeProfit);
+                const tpTriggerPrice = this.safeString2 (takeProfit, 'triggerPrice', 'stopPrice', takeProfitValue);
                 const takeProfitRequest = (tpTriggerPrice === '0') ? tpTriggerPrice : this.getPrice (symbol, tpTriggerPrice);
                 request['takeProfit'] = takeProfitRequest;
                 const tpTriggerBy = this.safeString (paramsValue, 'tpTriggerBy', 'LastPrice');

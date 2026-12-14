@@ -2884,9 +2884,28 @@ export default class bitstamp extends Exchange {
         //     reuse of a nonce gives: { status: 'error', reason: 'Invalid nonce', code: 'API0004' }
         //
         const status = this.safeString (response, 'status');
-        const error = this.safeValue (response, 'error');
-        if ((status === 'error') || (error !== undefined)) {
-            const errors = this.parseErrorMessages (error, this.safeValue (response, 'reason', {}));
+        const errorDict = this.safeDict (response, 'error');
+        const errorMessage = this.safeString (response, 'error');
+        if ((status === 'error') || (errorDict !== undefined) || (errorMessage !== undefined)) {
+            const reasonDict = this.safeDict (response, 'reason');
+            const reasonMessage = this.safeString (response, 'reason');
+            const errors: string[] = [];
+            if (errorDict !== undefined) {
+                const messages = this.parseErrorMessages (errorDict, {});
+                for (let i = 0; i < messages.length; i++) {
+                    errors.push (messages[i]);
+                }
+            } else if (errorMessage !== undefined) {
+                errors.push (errorMessage);
+            }
+            if (reasonDict !== undefined) {
+                const reasons = this.safeList (reasonDict, '__all__', []);
+                for (let i = 0; i < reasons.length; i++) {
+                    errors.push (reasons[i]);
+                }
+            } else if (reasonMessage !== undefined) {
+                errors.push (reasonMessage);
+            }
             const codeError = this.safeString (response, 'code');
             if (codeError === 'API0005') {
                 throw new AuthenticationError (this.id + ' invalid signature, use the uid for the main account if you have subaccounts');
@@ -2915,7 +2934,7 @@ export default class bitstamp extends Exchange {
                 if (values !== undefined) {
                     errors = this.arrayConcat (errors, values);
                 } else {
-                    errors.push (this.safeValue (errorDict, key));
+                    errors.push (errorDict[key]);
                 }
             }
         }

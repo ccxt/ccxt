@@ -684,8 +684,7 @@ export default class paymium extends Exchange {
         if (response === undefined) {
             return undefined;
         }
-        const errors = this.safeValue (response, 'errors');
-        if (errors !== undefined) {
+        if ((this.safeList (response, 'errors') !== undefined) || (this.safeDict (response, 'errors') !== undefined) || (this.safeString (response, 'errors') !== undefined)) {
             throw new ExchangeError (this.id + ' ' + this.json (response));
         }
         return undefined;

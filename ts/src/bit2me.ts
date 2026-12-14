@@ -433,7 +433,7 @@ export default class bit2me extends Exchange {
             return undefined;
         }
         const status = this.safeString (market, 'marketEnabled');
-        const tradingFees = this.safeValue (this.fees, 'trading');
+        const tradingFees = this.safeDict (this.fees, 'trading');
         return this.safeMarketStructure ({
             'id': id,
             'symbol': base + '/' + quote,

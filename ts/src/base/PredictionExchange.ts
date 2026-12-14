@@ -149,7 +149,7 @@ export default class PredictionExchange extends BaseExchange {
                 const idMatch = (eventId !== undefined) && (this.safeString (event, 'id') === eventId);
                 const slugMatch = (slug !== undefined) && (this.safeString (event, 'slug') === slug);
                 if (idMatch || slugMatch) {
-                    filtered.push (this.safeValue (result, i));
+                    filtered.push (result[i]);
                 }
             }
             result = filtered;
@@ -215,7 +215,7 @@ export default class PredictionExchange extends BaseExchange {
             const isActive = this.safeBool (event, 'active');
             // keep events whose status is unknown (already filtered server-side, no `active` field)
             if ((isActive === undefined) || (isActive === wantActive)) {
-                result.push (this.safeValue (events, i));
+                result.push (events[i]);
             }
         }
         return result;
@@ -251,7 +251,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             if (matched) {
-                result.push (this.safeValue (events, i));
+                result.push (events[i]);
             }
         }
         return result;
@@ -329,7 +329,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             if (matched) {
-                result.push (this.safeValue (events, i));
+                result.push (events[i]);
             }
         }
         return result;
@@ -430,10 +430,10 @@ export default class PredictionExchange extends BaseExchange {
             throw new ExchangeError (this.id + ' outcomes not loaded - call loadOutcomes () or an outcome-addressed method first');
         }
         if (outcomeSymbol in this.outcomes) {
-            return this.safeValue (this.outcomes, outcomeSymbol);
+            return this.safeDict (this.outcomes, outcomeSymbol) as PredictionOutcomeMarket;
         }
         if ((this.outcomes_by_id !== undefined) && (outcomeSymbol in this.outcomes_by_id)) {
-            return this.safeValue (this.outcomes_by_id, outcomeSymbol);
+            return this.safeDict (this.outcomes_by_id, outcomeSymbol) as PredictionOutcomeMarket;
         }
         throw new BadSymbol (this.id + ' does not have outcome ' + outcomeSymbol + ' - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first');
     }
@@ -457,10 +457,10 @@ export default class PredictionExchange extends BaseExchange {
     safeOutcome (outcomeIdOrSymbol: Str, market: Market = undefined): PredictionOutcomeHandle {
         if (outcomeIdOrSymbol !== undefined) {
             if ((this.outcomes !== undefined) && (outcomeIdOrSymbol in this.outcomes)) {
-                return this.safeValue (this.outcomes, outcomeIdOrSymbol);
+                return this.safeDict (this.outcomes, outcomeIdOrSymbol) as PredictionOutcomeHandle;
             }
             if ((this.outcomes_by_id !== undefined) && (outcomeIdOrSymbol in this.outcomes_by_id)) {
-                return this.safeValue (this.outcomes_by_id, outcomeIdOrSymbol);
+                return this.safeDict (this.outcomes_by_id, outcomeIdOrSymbol) as PredictionOutcomeHandle;
             }
         }
         if (market !== undefined) {
@@ -1399,7 +1399,7 @@ export default class PredictionExchange extends BaseExchange {
             'label': this.safeString (outcomeOrder, 'label'),
             'market': this.safeString (outcomeOrder, 'market'),
             'event': this.safeString (outcomeOrder, 'event'),
-            'info': this.safeValue (outcomeOrder, 'info', outcomeOrder),
+            'info': this.safeDict (outcomeOrder, 'info', outcomeOrder),
         };
         return result as PredictionOrder;
     }
@@ -1434,7 +1434,7 @@ export default class PredictionExchange extends BaseExchange {
             'outcomeId': this.safeString (trade, 'outcomeId'),
             'label': this.safeString (trade, 'label'),
             'market': this.safeString (trade, 'market'),
-            'info': this.safeValue (trade, 'info', trade),
+            'info': this.safeDict (trade, 'info', trade),
         };
         return result as PredictionTrade;
     }
@@ -1486,7 +1486,7 @@ export default class PredictionExchange extends BaseExchange {
             'label': this.safeString (ticker, 'label'),
             'market': this.safeString (ticker, 'market'),
             'event': this.safeString (ticker, 'event'),
-            'info': this.safeValue (ticker, 'info', ticker),
+            'info': this.safeDict (ticker, 'info', ticker),
         };
         return result as PredictionTicker;
     }
@@ -1523,7 +1523,7 @@ export default class PredictionExchange extends BaseExchange {
             'label': this.safeString (position, 'label'),
             'market': this.safeString (position, 'market'),
             'event': this.safeString (position, 'event'),
-            'info': this.safeValue (position, 'info', position),
+            'info': this.safeDict (position, 'info', position),
         };
         return result as PredictionPosition;
     }
@@ -1788,14 +1788,16 @@ export default class PredictionExchange extends BaseExchange {
     async ethRpc (rpcUrl: Str, method: string, rpcParams: any[]) {
         const payload: Dict = { 'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': rpcParams };
         const headers: Dict = { 'Content-Type': 'application/json' };
-        const response = await this.fetch (rpcUrl, 'POST', headers, this.json (payload));
-        const rpcError = this.safeValue (response, 'error');
+        const response: Dict = await this.fetch (rpcUrl, 'POST', headers, this.json (payload));
+        const rpcError = this.safeDict (response, 'error');
         if (rpcError !== undefined) {
             throw new ExchangeError (this.id + ' rpc ' + method + ' error: ' + this.json (rpcError));
         }
-        // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-        // safeString would coerce a receipt object to "[object Object]"
-        return this.safeValue (response, 'result');
+        // A receipt is an object; the remaining RPC methods return hex strings.
+        if (this.safeDict (response, 'result') !== undefined) {
+            return response['result'];
+        }
+        return this.safeString (response, 'result');
     }
 
     async sendEvmTransaction (rpcUrl: Str, chainId: number, fromAddress: Str, to: Str, value: Str, data: Str, gasLimit: Str): Promise<string> {

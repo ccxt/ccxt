@@ -1272,8 +1272,8 @@ export default class polymarket extends Exchange {
      */
     createOrderRequest (market: Market, type: OrderType, side: OrderSide, amount: Str, price: any = undefined, params: Dict = {}): Dict {
         const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount' ]);
-        const attached = this.safeValueN (params, [ 'stopLoss', 'takeProfit' ]);
-        if ((triggerPrice !== undefined) || (attached !== undefined)) {
+        const attached = this.safeDict2 (params, 'stopLoss', 'takeProfit');
+        if ((triggerPrice !== undefined) || (attached !== undefined) || (this.safeString2 (params, 'stopLoss', 'takeProfit') !== undefined)) {
             throw new NotSupported (this.id + ' createOrder() does not support trigger or attached stop orders yet');
         }
         const symbol = this.safeSymbol (undefined, market);
@@ -2834,7 +2834,7 @@ export default class polymarket extends Exchange {
             }
             return 20;
         }
-        return this.safeValue (config, 'cost', 1);
+        return this.safeNumber (config, 'cost', 1);
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {

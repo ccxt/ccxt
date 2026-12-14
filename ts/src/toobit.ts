@@ -1967,7 +1967,10 @@ export default class toobit extends Exchange {
             'last': 'CONTRACT_PRICE',
         };
         if (hasStopLoss) {
-            request['stopLoss'] = this.safeValue (stopLoss, 'triggerPrice');
+            request['stopLoss'] = undefined;
+            if (this.safeString (stopLoss, 'triggerPrice') !== undefined) {
+                request['stopLoss'] = stopLoss['triggerPrice'];
+            }
             const limitPrice = this.safeString (stopLoss, 'price');
             if (limitPrice !== undefined) {
                 request['slOrderType'] = 'LIMIT';
@@ -1979,7 +1982,10 @@ export default class toobit extends Exchange {
             }
         }
         if (hasTakeProfit) {
-            request['takeProfit'] = this.safeValue (takeProfit, 'triggerPrice');
+            request['takeProfit'] = undefined;
+            if (this.safeString (takeProfit, 'triggerPrice') !== undefined) {
+                request['takeProfit'] = takeProfit['triggerPrice'];
+            }
             const limitPrice = this.safeString (takeProfit, 'price');
             if (limitPrice !== undefined) {
                 request['tpOrderType'] = 'LIMIT';

@@ -4004,8 +4004,14 @@ export default class okx extends Exchange {
         const options = this.safeDict (this.options, 'cancelOrders', {});
         const defaultMethod = this.safeString (options, 'method', 'privatePostTradeCancelBatchOrders');
         let method = this.safeString (params, 'method', defaultMethod);
-        const clientOrderIds: Strings = this.parseIds (this.safeValue2 (params, 'clOrdId', 'clientOrderId'));
-        const algoIds: Strings = this.parseIds (this.safeValue (params, 'algoId'));
+        let clientOrderIds: Strings = this.safeListN (params, [ 'clOrdId', 'clientOrderId' ]);
+        if (clientOrderIds === undefined) {
+            clientOrderIds = this.parseIds (this.safeString2 (params, 'clOrdId', 'clientOrderId'));
+        }
+        let algoIds: Strings = this.safeList (params, 'algoId');
+        if (algoIds === undefined) {
+            algoIds = this.parseIds (this.safeString (params, 'algoId'));
+        }
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const trailing = this.safeBool (params, 'trailing', false);
         const isTrigger = (trigger === true);

@@ -4416,7 +4416,7 @@ export default class kucoin extends Exchange {
         if (postOnly) {
             request['postOnly'] = true;
         }
-        const hidden = this.safeValue (paramsOmitted, 'hidden');
+        const hidden = this.safeBool (paramsOmitted, 'hidden');
         if ((postOnly) && (hidden !== undefined)) {
             throw new BadRequest (this.id + ' createOrder() does not support the postOnly parameter together with a hidden parameter');
         }

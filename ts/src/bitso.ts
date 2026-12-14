@@ -1661,7 +1661,7 @@ export default class bitso extends Exchange {
                     'deposit': this.safeNumber (this.safeDict (result, code), 'deposit'),
                     'withdraw': this.safeNumber (withdrawalFees, currencyId),
                     'info': {
-                        'deposit': this.safeValue (this.safeDict (this.safeDict (result, code), 'info'), 'deposit'),
+                        'deposit': this.safeDict (this.safeDict (this.safeDict (result, code), 'info'), 'deposit'),
                         'withdraw': this.safeNumber (withdrawalFees, currencyId),
                     },
                 };

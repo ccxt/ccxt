@@ -1203,7 +1203,7 @@ export default class xt extends Exchange {
     override parseMarkets (markets: List) {
         const result: List = [];
         for (let i = 0; i < markets.length; i++) {
-            const parsed = this.parseMarket (this.safeValue (markets, i));
+            const parsed = this.parseMarket (markets[i]);
             if (parsed !== undefined) {
                 result.push (parsed);
             }

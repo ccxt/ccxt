@@ -2602,7 +2602,7 @@ export default class delta extends Exchange {
         type = this.parseLedgerEntryType (type);
         const currencyId = this.safeString (item, 'asset_id');
         const currenciesByNumericId = this.safeDict (this.options, 'currenciesByNumericId');
-        const currencyValue: Currency = this.safeValue (currenciesByNumericId, currencyId, currency);
+        const currencyValue = this.safeDict (currenciesByNumericId, currencyId, currency) as Currency;
         const code = this.safeString (currencyValue, 'code');
         const amount = this.safeString (item, 'amount');
         const timestamp = this.parse8601 (this.safeString (item, 'created_at'));

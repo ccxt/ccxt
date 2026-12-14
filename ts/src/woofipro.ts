@@ -1898,7 +1898,7 @@ export default class woofipro extends Exchange {
             const childOrders: Dict[] = [];
             const closeSide = (orderSide === 'BUY') ? 'SELL' : 'BUY';
             if (hasStopLoss) {
-                const stopLossPrice = this.safeValue2 (stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossPrice = this.safeString2 (stopLoss, 'triggerPrice', 'price');
                 const stopLossOrder: Dict = {
                     'side': closeSide,
                     'algo_type': 'TP_SL',
@@ -1909,7 +1909,7 @@ export default class woofipro extends Exchange {
                 childOrders.push (stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeValue2 (takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitPrice = this.safeString2 (takeProfit, 'triggerPrice', 'price');
                 const takeProfitOrder: Dict = {
                     'side': closeSide,
                     'algo_type': 'TP_SL',

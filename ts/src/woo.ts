@@ -1403,10 +1403,12 @@ export default class woo extends Exchange {
             request['marginMode'] = this.encodeMarginMode (marginMode);
         }
         const triggerPrice = this.safeString2 (paramsMarginMode, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue (paramsMarginMode, 'stopLoss');
-        const takeProfit = this.safeValue (paramsMarginMode, 'takeProfit');
-        const hasStopLoss = (stopLoss !== undefined);
-        const hasTakeProfit = (takeProfit !== undefined);
+        const stopLoss = this.safeDict (paramsMarginMode, 'stopLoss');
+        const takeProfit = this.safeDict (paramsMarginMode, 'takeProfit');
+        const stopLossValue = this.safeString (paramsMarginMode, 'stopLoss');
+        const takeProfitValue = this.safeString (paramsMarginMode, 'takeProfit');
+        const hasStopLoss = (stopLoss !== undefined) || (stopLossValue !== undefined);
+        const hasTakeProfit = (takeProfit !== undefined) || (takeProfitValue !== undefined);
         const algoType = this.safeString (paramsMarginMode, 'algoType');
         const trailingTriggerPrice = this.safeString2 (paramsMarginMode, 'trailingTriggerPrice', 'activatedPrice', this.numberToString (price));
         const trailingAmount = this.safeString2 (paramsMarginMode, 'trailingAmount', 'callbackValue');
@@ -1493,7 +1495,7 @@ export default class woo extends Exchange {
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeString (stopLoss, 'triggerPrice', stopLoss);
+                const stopLossPrice = this.safeString (stopLoss, 'triggerPrice', stopLossValue);
                 const stopLossOrder: Dict = {
                     'side': closeSide,
                     'algoType': 'STOP_LOSS',
@@ -1504,7 +1506,7 @@ export default class woo extends Exchange {
                 childOrders.push (stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeString (takeProfit, 'triggerPrice', takeProfit);
+                const takeProfitPrice = this.safeString (takeProfit, 'triggerPrice', takeProfitValue);
                 const takeProfitOrder: Dict = {
                     'side': closeSide,
                     'algoType': 'TAKE_PROFIT',

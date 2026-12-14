@@ -1153,7 +1153,7 @@ export default class btcmarkets extends Exchange {
             currency = this.safeString (market, 'base');
             cost = this.amountToPrecision (symbol, amount);
         }
-        const rate = this.safeValue (market, takerOrMaker);
+        const rate = this.safeNumber (market, takerOrMaker) as number;
         const rateCost = Precise.stringMul (this.numberToString (rate), cost);
         let feeCost = this.feeToPrecision (symbol, rateCost);
         if (feeCost === undefined) {
