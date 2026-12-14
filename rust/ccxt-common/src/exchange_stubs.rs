@@ -3096,53 +3096,28 @@ impl Exchange {
             std::env::temp_dir().to_string_lossy().trim_end_matches('/')
         ).into())
     }
-    pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => String::new().into(),
-        };
-        let n = match ts {
+    fn format_utc_millis(ts: Value, format: &str) -> Value {
+        let millis = match ts {
             Value::Int(n) => n,
-            _ => 0,
+            Value::Float(f) if f.is_finite() => f as i64,
+            _ => return Value::Null,
         };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%y{i}%m{i}%d", i = infix)).to_string().into()),
-            None => Value::Null,
-        }
+        chrono::DateTime::<Utc>::from_timestamp_millis(millis)
+            .map(|t| Value::Str(t.format(format).to_string().into()))
+            .unwrap_or(Value::Null)
+    }
+    pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or("");
+        Self::format_utc_millis(ts, &format!("%y{infix}%m{infix}%d"))
     }
     pub fn yyyymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
-        // TS default infix for yyyymmdd is '-'.
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => "-".to_string().into(),
-        };
-        let n = match ts {
-            Value::Int(n) => n,
-            _ => 0,
-        };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%Y{i}%m{i}%d", i = infix)).to_string().into()),
-            None => Value::Null,
-        }
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or("-");
+        Self::format_utc_millis(ts, &format!("%Y{infix}%m{infix}%d"))
     }
     /// `ymdhms(timestamp, infix=' ')` — UTC `YYYY-MM-DD<infix>HH:MM:SS`.
     pub fn ymdhms(&self, ts: Value, optional_args: &[Value]) -> Value {
-        let infix = match optional_args.get(0) {
-            Some(Value::Str(s)) => s.clone(),
-            _ => " ".to_string().into(),
-        };
-        let n = match ts {
-            Value::Int(n) => n,
-            Value::Float(f) => f as i64,
-            _ => 0,
-        };
-        let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(n);
-        match dt {
-            Some(t) => Value::Str(t.format(&format!("%Y-%m-%d{infix}%H:%M:%S")).to_string().into()),
-            None => Value::Null,
-        }
+        let infix = optional_args.first().and_then(Value::as_str).unwrap_or(" ");
+        Self::format_utc_millis(ts, &format!("%Y-%m-%d{infix}%H:%M:%S"))
     }
 
     /// `rawencode(params, [doSeq])` — URL-encode without sorting.

@@ -1149,12 +1149,13 @@ function printArithExpr(ctx: RustMethodContext, op: string, leftExpr: IRExpr, ri
         if (l.ty === 'i64') return typed(`-(${l.code})`, 'i64');
         if (l.ty === 'f64') return typed(`-(${l.code})`, 'f64');
         // Negative slice offsets must stay integers; array_slice ignores floats.
-        if (ctx.base && l.ty === 'OptI64') return typed(`(${l.code}).map(|n| -n)`, 'OptI64');
+        if (l.ty === 'OptI64') return typed(`(${l.code}).map(|n| -n)`, 'OptI64');
         if (ctx.base && l.ty === 'Value') return typed(`match ${l.code} { Value::Int(n) => Value::Int(-n), Value::Float(n) => Value::Float(-n), _ => Value::Null }`, 'Value');
         return typed(`-(${coerce(l, 'f64')})`, 'f64');
     }
     if (op === 'pos') {
         if (l.ty === 'i64' || l.ty === 'f64') return l;
+        if (l.ty === 'OptI64') return typed(coerce(l, 'i64'), 'i64');
         return typed(coerce(l, 'f64'), 'f64');
     }
     if (op === 'bitNot') {
@@ -1198,7 +1199,7 @@ function printMathUnary(ctx: RustMethodContext, op: string, argExpr: IRExpr): Ty
     case 'round': return typed(`((${coerce(a, 'f64')}).round() as i64)`, 'i64');
     case 'trunc': return typed(`((${coerce(a, 'f64')}).trunc() as i64)`, 'i64');
     case 'abs':
-        if (a.ty === 'i64') return typed(`(${a.code}).abs()`, 'i64');
+        if (unwrapOptionalTy(a.ty) === 'i64') return typed(`(${coerce(a, 'i64')}).abs()`, 'i64');
         return typed(`(${coerce(a, 'f64')}).abs()`, 'f64');
     case 'log': return typed(`(${coerce(a, 'f64')}).ln()`, 'f64');
     case 'sqrt': return typed(`(${coerce(a, 'f64')}).sqrt()`, 'f64');
@@ -1210,8 +1211,8 @@ function printMathBinary(ctx: RustMethodContext, op: string, leftExpr: IRExpr, r
     const l = printExpr(ctx, leftExpr);
     const r = printExpr(ctx, rightExpr);
     if (op === 'min' || op === 'max') {
-        if (l.ty === 'i64' && r.ty === 'i64') return typed(`(${l.code}).${op}(${r.code})`, 'i64');
-        return typed(`(${coerce(l, 'f64')}).${op}(${coerce(r, 'f64')})`, 'f64');
+        const ty = unwrapOptionalTy(l.ty) === 'i64' && unwrapOptionalTy(r.ty) === 'i64' ? 'i64' : 'f64';
+        return typed(`(${coerce(l, ty)}).${op}(${coerce(r, ty)})`, ty);
     }
     if (op === 'pow') {
         return typed(`(${coerce(l, 'f64')}).powf(${coerce(r, 'f64')})`, 'f64');
@@ -2140,7 +2141,8 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
     const spec: BaseCallSpec | undefined = m === 'hash' && expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary'
         ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : ctx.base?.calls.get(m) ?? BASE_CALL_SPECS[m];
     if (spec) {
-        const rustFn = spec.rustName ?? snake;
+        const tryHelper = ctx.inTrySync && spec.tryHelper;
+        const rustFn = (tryHelper ? 'try_' : '') + (spec.rustName ?? snake);
         const bindings: string[] = [];
         const callParts: string[] = [];
         for (let i = 0; i < spec.fixedArgs.length; i++) {
@@ -2168,7 +2170,12 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
         // delay only queues a timer and never suspends.
         if (m === 'delay' && !ctx.isAsync) call = `futures::FutureExt::now_or_never(${call}).expect("queue timer")`;
         else if (isAsync) call += '.await';
-        if (spec.unwrapResult) {
+        if (tryHelper) {
+            const fail = `break '${ctx.tryLabel!} Err(__e)`;
+            call = spec.retTy === 'Void'
+                ? `if let Err(__e) = ${call} { ${fail}; }`
+                : `match ${call} { Ok(__v) => __v, Err(__e) => ${fail} }`;
+        } else if (spec.unwrapResult) {
             call = `match ${call} { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }`;
         }
         if (spec.wrapResult) call = spec.wrapResult(call);
