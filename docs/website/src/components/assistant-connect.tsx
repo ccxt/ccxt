@@ -10,7 +10,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { BotIcon } from 'lucide-react';
 import { CommandLine } from '@/components/install-commands';
-import { CcxtMark } from '@/components/ccxt-mark';
+import type { SVGProps } from 'react';
+import { ClaudeLogo, GrokLogo, HermesLogo, OpenAILogo } from '@/components/brand-icons';
 import homeStrings from '@/lib/i18n-home.json';
 
 export const MCP_URL = 'https://mcp.ccxt.com/mcp';
@@ -23,20 +24,33 @@ const CLAUDE_ADD = 'https://claude.ai/customize/connectors?modal=add-custom-conn
 const CURSOR_ADD = 'https://cursor.com/install-mcp?name=CCXT&config=' + encodeURIComponent(btoa(JSON.stringify({ url: MCP_URL })));
 const VSCODE_ADD = 'https://vscode.dev/redirect?url=' + encodeURIComponent('vscode:mcp/install?' + encodeURIComponent(JSON.stringify({ name: 'CCXT', type: 'http', url: MCP_URL })));
 
-// one-click buttons above the tabs; cta is the analytics id (data-docs-cta)
-const ONE_CLICK: { cta: string; label: Key; href: string }[] = [
-  { cta: 'oneclick_claude', label: 'mcpAddClaude', href: CLAUDE_ADD },
-  { cta: 'oneclick_cursor', label: 'mcpAddCursor', href: CURSOR_ADD },
-  { cta: 'oneclick_vscode', label: 'mcpAddVscode', href: VSCODE_ADD },
+const HERMES_INSTALL = 'hermes plugins install ccxt/ccxt-plugins/hermes/ccxt --enable';
+
+// "Add to ..." buttons above the tabs; cta is the analytics id (data-docs-cta). Claude has a
+// prefill link, so its button adds CCXT directly. ChatGPT and Grok have no such link: their
+// buttons copy the server URL and open the page where it is pasted, and say what to do there.
+// Hermes is installed from a terminal: its button copies the command.
+type AddButton = { cta: string; label: Key; Logo: (p: SVGProps<SVGSVGElement>) => React.ReactElement; href?: string; copy?: string; note?: Key };
+const ADD_BUTTONS: AddButton[] = [
+  { cta: 'oneclick_claude', label: 'mcpAddClaude', Logo: ClaudeLogo, href: CLAUDE_ADD },
+  { cta: 'oneclick_chatgpt', label: 'mcpAddChatgpt', Logo: OpenAILogo, href: 'https://chatgpt.com/plugins', copy: MCP_URL, note: 'mcpAddChatgptNote' },
+  { cta: 'oneclick_grok', label: 'mcpAddGrok', Logo: GrokLogo, href: 'https://grok.com/connectors', copy: MCP_URL, note: 'mcpAddGrokNote' },
+  { cta: 'oneclick_hermes', label: 'mcpAddHermes', Logo: HermesLogo, copy: HERMES_INSTALL, note: 'mcpAddHermesNote' },
 ];
 
 const FALLBACK = {
   mcpTitle: 'Use CCXT in Claude and ChatGPT',
   mcpSubtitle: 'Live prices, order books and interactive charts in your AI assistant. Nothing runs on your computer, no API key.',
   mcpAddClaude: 'Add to Claude',
-  mcpAddCursor: 'Add to Cursor',
-  mcpAddVscode: 'Add to VS Code',
-  mcpOneClickHint: 'Opens the app with CCXT filled in; you confirm there. For the plugin with skills, or another app, pick it below.',
+  mcpAddChatgpt: 'Add to ChatGPT',
+  mcpAddGrok: 'Add to Grok',
+  mcpAddHermes: 'Add to Hermes',
+  mcpAddChatgptNote: 'Server URL copied. In ChatGPT: + > Add custom MCP server, paste it, choose No authentication.',
+  mcpAddGrokNote: 'Server URL copied. In Grok: New Connector > Custom, paste it, no authentication.',
+  mcpAddHermesNote: 'Install command copied. Paste it in a terminal, then start a new Hermes chat.',
+  mcpAlso: 'Also:',
+  mcpAddCursor: 'Cursor',
+  mcpAddVscode: 'VS Code',
   mcpTabClaude: 'Claude',
   mcpTabClaudeCode: 'Claude Code',
   mcpTabChatgpt: 'ChatGPT',
@@ -69,6 +83,7 @@ function Hint({ children }: { children: React.ReactNode }) {
 
 export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; prefix?: string }) {
   const [active, setActive] = useState(0);
+  const [note, setNote] = useState<Key | null>(null);
   const s = (homeStrings as Record<string, Partial<typeof FALLBACK>>)[lang] ?? {};
   const t = (k: Key) => s[k] ?? FALLBACK[k];
   const tab = TABS[active];
@@ -76,22 +91,40 @@ export function AssistantConnect({ lang = 'en', prefix = '' }: { lang?: string; 
     <section className="mt-20 w-full max-w-2xl">
       <h2 className="text-center text-2xl font-semibold tracking-tight">{t('mcpTitle')}</h2>
       <p className="mt-2 text-center text-sm text-fd-muted-foreground">{t('mcpSubtitle')}</p>
-      <div data-docs-section="assistant_one_click" className="mt-6 flex flex-wrap justify-center gap-2">
-        {ONE_CLICK.map((b) => (
-          <a
-            key={b.cta}
-            href={b.href}
-            target="_blank"
-            rel="noreferrer"
-            data-docs-cta={b.cta}
-            className="inline-flex items-center gap-2 rounded-lg border bg-fd-card px-3.5 py-2 text-sm font-medium transition-colors hover:border-fd-primary/50 hover:bg-fd-accent"
-          >
-            <CcxtMark aria-hidden className="size-4 shrink-0" />
-            {t(b.label)}
-          </a>
-        ))}
+      <div data-docs-section="assistant_one_click" className="mt-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {ADD_BUTTONS.map((b) => {
+            const onClick = () => {
+              if (b.copy && navigator.clipboard?.writeText) navigator.clipboard.writeText(b.copy).catch(() => {});
+              setNote(b.note ?? null);
+            };
+            const body = (
+              <>
+                <b.Logo className="size-5 shrink-0" />
+                <span>{t(b.label)}</span>
+              </>
+            );
+            const cls = 'inline-flex items-center justify-center gap-2 rounded-lg border bg-fd-card px-3 py-2.5 text-sm font-medium transition-colors hover:border-fd-primary/50 hover:bg-fd-accent';
+            return b.href ? (
+              <a key={b.cta} href={b.href} target="_blank" rel="noreferrer" data-docs-cta={b.cta} onClick={onClick} className={cls}>{body}</a>
+            ) : (
+              <button key={b.cta} type="button" data-docs-cta={b.cta} onClick={onClick} className={cls}>{body}</button>
+            );
+          })}
+        </div>
+        <p aria-live="polite" className="mt-2 min-h-4 text-center text-xs text-fd-muted-foreground">
+          {note ? (
+            <span className="text-fd-foreground">{t(note)}</span>
+          ) : (
+            <>
+              {t('mcpAlso')}{' '}
+              <a href={CURSOR_ADD} target="_blank" rel="noreferrer" data-docs-cta="oneclick_cursor" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">{t('mcpAddCursor')}</a>
+              {' · '}
+              <a href={VSCODE_ADD} target="_blank" rel="noreferrer" data-docs-cta="oneclick_vscode" className="underline decoration-dotted underline-offset-2 hover:text-fd-foreground">{t('mcpAddVscode')}</a>
+            </>
+          )}
+        </p>
       </div>
-      <p className="mt-2 text-center text-xs text-fd-muted-foreground">{t('mcpOneClickHint')}</p>
       {/* data-docs-*: fixed ids for the analytics events, see src/instrumentation-client.ts */}
       <div data-docs-section="assistant" className="mt-4 rounded-lg border bg-fd-card p-1.5">
         <div

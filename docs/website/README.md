@@ -127,7 +127,7 @@ Homepage values. Every one is a fixed id from the page source (`data-docs-cta`, 
 | hero | | | `get_started`, `read_manual` |
 | `install_skills` (AI agent one-liner) | `skills_script` | | `skills_view_script` |
 | `install_library` | `library_js`, `library_py`, `library_php`, `library_cs`, `library_go`, `library_java`, `library_rust` | `js`, `py`, `php`, `cs`, `go`, `java`, `rust` | |
-| `assistant_one_click` (buttons above the tabs) | | | `oneclick_claude`, `oneclick_cursor`, `oneclick_vscode` |
+| `assistant_one_click` (Add to buttons above the tabs) | | | `oneclick_claude`, `oneclick_chatgpt`, `oneclick_grok`, `oneclick_hermes`, `oneclick_cursor`, `oneclick_vscode` |
 | `assistant` (CCXT in Claude and ChatGPT) | `claude_marketplace`, `claude_code_plugin`, `chatgpt_mcp_url`, `codex_marketplace`, `codex_plugin`, `other_mcp_url` | `claude`, `claude-code`, `chatgpt`, `codex`, `other` | `claude_add_connector`, `assistant_steps` (item: the tab), `assistant_local_setup` |
 | doc cards | | | `card` (item: `cardInstall`, `cardManual`, `cardMcp`, ...) |
 
