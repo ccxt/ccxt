@@ -50,7 +50,7 @@ function unwrap(e: IRExpr): IRExpr {
 }
 
 // Keyed accessors, not safeMarket/safeOrder/etc. A default is not another key.
-const SAFE_READER = /^safe(?:(?:String(?:Upper|Lower)?|Value|Bool|Float|Number|Integer(?:Product)?|Timestamp|List|Dict)(?:2|N)?|StringList|(?:Number|Integer)OmitZero)$/;
+export const SAFE_READER = /^safe(?:(?:String(?:Upper|Lower)?|Value|Bool|Float|Number|Integer(?:Product)?|Timestamp|List|Dict)(?:2|N)?|StringList|(?:Number|Integer)OmitZero)$/;
 
 function keyedReceiverKind(keys: IRExpr[]): string | undefined {
     let kind: string | undefined;

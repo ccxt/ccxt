@@ -145,6 +145,10 @@ class BaseContext extends JavaPrintContext {
     };
 
     override baseExpr = (expr: IRExpr): string | undefined => {
+        if (expr.kind === 'propSet' && expr.target.kind === 'thisRef' && expr.prop === 'positionsByType'
+            && expr.value.kind === 'dictLit' && !expr.value.entries.length) {
+            return `${this.thisRefExpr()}.positionsByType = ${this.thisRefExpr()}.createSafeDictionary(true)`;
+        }
         if (expr.kind === 'compare' && (expr.op === 'eq' || expr.op === 'neq') && expr.right.kind === 'nullLit'
             && expr.left.kind === 'propGet' && expr.left.target.kind === 'thisRef'
             && ['int', 'long', 'double', 'boolean'].includes(exprJavaType(this, expr.left))) {

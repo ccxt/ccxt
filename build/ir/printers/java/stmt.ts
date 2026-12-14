@@ -309,6 +309,7 @@ export function definitelyExits(stmts: IRStmt[]): boolean {
 function commonLocalType(types: Set<string>): string {
     if (types.size === 1) return [...types][0];
     const all = [...types];
+    if (all.every(isIntegralJavaType)) return 'Long';
     if (all.every(isNumericJavaType)) return 'Number';
     if (all.every(t => MAP_SUBTYPE_CLASSES.has(t))) return 'Map<String, Object>';
     if (all.every(t => t.startsWith('List<'))) return 'List<Object>';
@@ -402,7 +403,12 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
     }
     let base = ctx.localVarJavaType(varType, rawTypeName, init);
     const empty = !init || init.kind === 'nullLit';
-    const writes = varName && !isConst ? ctx.varAssignedTypes.get(varName) : undefined;
+    const assignments = varName && !isConst ? ctx.assignedTypes(varName) : undefined;
+    const writes = assignments?.types;
+    const assigned = assignments?.kinds;
+    // A TS dictionary annotation does not constrain a polymorphic JSON response or fallback.
+    if (base === 'Map<String, Object>' && (!empty && exprJavaType(ctx, init) === 'Object' || writes?.has('Object'))
+        && (!varName || !ctx.localUsage.get(varName)?.has(base))) return 'Object';
     // A TS Dict annotation can also describe an API payload whose Java signature
     // is a list. Follow the actual write set rather than casting a list to Map.
     if (empty && writes?.size && (base === 'Map<String, Object>' || base === 'List<Object>') && !writes.has('Object')) {
@@ -433,7 +439,6 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         base = commonLocalType(inferred);
     }
     if (!isConst && varName) {
-        const assigned = ctx.varAssignedKinds.get(varName);
         if (assigned && assigned.size > 0) {
             if (base === 'Map<String, Object>' && (assigned.has('array') || assigned.has('string') || assigned.has('bool') || assigned.has('int') || assigned.has('float'))) {
                 return 'Object';
@@ -462,14 +467,12 @@ function resolveVarDeclJavaType(ctx: JavaPrintContext, varType: IRType, rawTypeN
         && (!init || (init.kind !== 'dictLit' && init.kind !== 'arrayLit' && init.kind !== 'strLit'))) return 'Object';
     if (base === 'Double') {
         if (empty) {
-            const kinds = varName ? ctx.varAssignedKinds.get(varName) : undefined;
             if (writes?.has('Number')) return 'Number';
-            if (kinds?.has('int')) return kinds.has('float') ? 'Number' : 'Long';
+            if (assigned?.has('int')) return assigned.has('float') ? 'Number' : 'Long';
             return 'Double';
         }
         const initT = exprJavaType(ctx, init);
-        if (initT === 'Long' || initT === 'long' || initT === 'int') {
-            const assigned = !isConst && varName ? ctx.varAssignedKinds.get(varName) : undefined;
+        if (isIntegralJavaType(initT)) {
             if (assigned?.has('float')) return 'Number';
             return 'Long';
         }

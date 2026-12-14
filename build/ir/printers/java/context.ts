@@ -67,8 +67,7 @@ export class JavaPrintContext {
     readonly wsDynamicHandlers = new Set<string>();
     hasListRequestBody = false;
     readonly typeCheckedVars = new Map<string, Set<string>>();
-    readonly varAssignedKinds = new Map<string, Set<string>>();
-    readonly varAssignedTypes = new Map<string, Set<string>>();
+    readonly varAssignments = new Map<string, (Extract<IRStmt, { kind: 'assign' | 'compoundAssign' }> | string)[]>();
     localUsage = new Map<string, Set<string>>();
     readonly neededImports = new Set<string>();
 
@@ -336,8 +335,7 @@ export class JavaPrintContext {
         this.scopes = [new Map()];
         this.methodUsedNames = new Set();
         this.typeCheckedVars.clear();
-        this.varAssignedKinds.clear();
-        this.varAssignedTypes.clear();
+        this.varAssignments.clear();
         this.tempCounter = 0;
         const tsByJavaName = new Map<string, IRParam>();
         for (const p of params) {
@@ -357,9 +355,41 @@ export class JavaPrintContext {
         }
         if (body) {
             collectTypeCheckedVars(body, this.typeCheckedVars);
-            collectVarAssignedKinds(this, body);
+            collectVarAssignments(this, body);
             this.localUsage = collectLocalUsage(this, body);
         }
+    }
+
+    recordAssignment(name: string, write: Extract<IRStmt, { kind: 'assign' | 'compoundAssign' }> | string): void {
+        let writes = this.varAssignments.get(name);
+        if (!writes) this.varAssignments.set(name, writes = []);
+        writes.push(write);
+    }
+
+    // Resolve RHS expressions at the declaration, when earlier locals have their Java types.
+    assignedTypes(name: string): { types: Set<string>; kinds: Set<string> } | undefined {
+        const writes = this.varAssignments.get(name);
+        if (!writes) return;
+        const types = new Set<string>();
+        const kinds = new Set<string>();
+        for (const stmt of writes) {
+            if (typeof stmt === 'string') {
+                types.add(stmt);
+                continue;
+            }
+            const rhs = stmt.value;
+            let type = boxedJavaType(exprJavaType(this, rhs));
+            if (stmt.kind === 'compoundAssign') {
+                if (stmt.op === 'div') type = 'Double';
+                else if (stmt.op === 'strConcat') type = 'String';
+            }
+            if (type === 'Object' && rhs.kind === 'varRef' && !this.lookupVar(rhs.name)) type = javaTypeOf(rhs.type);
+            if (type !== 'null') types.add(type);
+            if (type === 'Long' || type === 'Integer') kinds.add('int');
+            else if (type === 'Double' || type === 'Number') kinds.add('float');
+            else addAssignedExprKinds(rhs, kinds);
+        }
+        return { types, kinds };
     }
 
     endMethod(): void {
@@ -367,8 +397,7 @@ export class JavaPrintContext {
         this.scopes = [];
         this.methodUsedNames.clear();
         this.typeCheckedVars.clear();
-        this.varAssignedKinds.clear();
-        this.varAssignedTypes.clear();
+        this.varAssignments.clear();
         this.localUsage.clear();
     }
 
@@ -640,45 +669,25 @@ function addAssignedExprKinds(val: unknown, kinds: Set<string>): void {
     recordTypeKinds(cur.type, kinds);
 }
 
-function collectVarAssignedKinds(ctx: JavaPrintContext, node: unknown): void {
+function collectVarAssignments(ctx: JavaPrintContext, node: unknown): void {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
-        for (const item of node) collectVarAssignedKinds(ctx, item);
+        for (const item of node) collectVarAssignments(ctx, item);
         return;
     }
     const stmt = node as IRStmt;
     if (stmt.kind === 'assign' || stmt.kind === 'compoundAssign') {
         let target = stmt.target;
         while (target.kind === 'paren') target = target.expr;
-        if (target.kind === 'varRef') {
-            const name = target.name;
-            const rhs = stmt.value;
-            let type = boxedJavaType(exprJavaType(ctx, rhs));
-            if (stmt.kind === 'compoundAssign') {
-                if (stmt.op === 'div') type = 'Double';
-                else if (stmt.op === 'strConcat') type = 'String';
-            }
-            // Locals declared later in the traversal aren't in the Java scope yet.
-            if (type === 'Object' && rhs.kind === 'varRef') type = javaTypeOf(rhs.type);
-            if (type !== 'null') record(ctx.varAssignedTypes, name, type);
-            let kinds = ctx.varAssignedKinds.get(name);
-            if (!kinds) ctx.varAssignedKinds.set(name, kinds = new Set());
-            if (type === 'Long' || type === 'Integer') kinds.add('int');
-            else if (type === 'Double' || type === 'Number') kinds.add('float');
-            else addAssignedExprKinds(rhs, kinds);
-        }
+        if (target.kind === 'varRef') ctx.recordAssignment(target.name, stmt);
     } else if (stmt.kind === 'arrayDestructure' && !stmt.isConst) {
-        // [x, params] = ... is a write to both bindings. Recover Pair slots even
-        // when TS inferred any from the original uninitialized declarations.
         const pair = parsePairTypeArgs(exprJavaType(ctx, stmt.init));
         stmt.targets.forEach((target, i) => {
-            if (!target) return;
-            const type = pair?.[i] ?? javaTypeOf(target.type);
-            record(ctx.varAssignedTypes, target.name, type);
+            if (target) ctx.recordAssignment(target.name, pair?.[i] ?? javaTypeOf(target.type));
         });
     }
     for (const [k, v] of Object.entries(node)) {
         if (k === 'span' || k === 'comments' || k === 'type' || k === 'calleeSig') continue;
-        collectVarAssignedKinds(ctx, v);
+        collectVarAssignments(ctx, v);
     }
 }
