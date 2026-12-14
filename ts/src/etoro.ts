@@ -4,7 +4,7 @@ import Exchange from './abstract/etoro.js';
 import { Precise } from './base/Precise.js';
 import { ExchangeError, AuthenticationError, BadRequest, BadSymbol, InvalidOrder, OrderNotFound, PermissionDenied, ArgumentsRequired, NotSupported, InsufficientFunds, RateLimitExceeded, ExchangeNotAvailable, MarketClosed, DuplicateOrderId } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Account, Balances, Dict, Endpoint, Int, List, Market, MarketInterface, NullableDict, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from './base/types.js';
+import type { Account, Balances, Bool, Dict, Endpoint, Int, List, Market, MarketInterface, NullableDict, Num, OHLCV, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -415,7 +415,7 @@ export default class etoro extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const fetchFutures = this.safeBool (fetchMarketsOptions, 'futures', true);
-        const promises: Promise<any>[] = [
+        const promises: List = [
             this.publicGetV1MarketDataInstruments (params),
             //
             // {
@@ -536,11 +536,11 @@ export default class etoro extends Exchange {
      * @see https://api-portal.etoro.com/api-reference/market-data/search-for-instruments.md
      * @returns {object[]} a list of search entries
      */
-    async fetchInstrumentsSearchData (): Promise<any[]> {
+    async fetchInstrumentsSearchData (): Promise<Dict[]> {
         const pageSize = 5000;
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForSearch', 10);
-        let result: any[] = [];
+        let result: Dict[] = [];
         for (let page = 1; page <= maxPages; page++) {
             const request: Dict = {
                 'fields': 'instrumentId,cvtBid,currentRate,isDelisted,isCurrentlyTradable',
@@ -585,8 +585,8 @@ export default class etoro extends Exchange {
      * @see https://api-portal.etoro.com/api-reference/market-data/search-for-securities-instruments-by-id-or-symbol.md
      * @returns {object[]} a list of futures instruments
      */
-    async fetchFuturesInstruments (): Promise<any[]> {
-        let result: any[] = [];
+    async fetchFuturesInstruments (): Promise<Dict[]> {
+        let result: Dict[] = [];
         let pageToken: Str = undefined;
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForFutures', 10);
@@ -638,7 +638,7 @@ export default class etoro extends Exchange {
      * @param {object} searchById the search entries indexed by instrument id
      * @returns {object} a dictionary of conversion rates indexed by currency code
      */
-    getConversionReferenceRates (instruments: any[], searchById: Dict): Dict {
+    getConversionReferenceRates (instruments: Dict[], searchById: Dict): Dict {
         const rates: Dict = {
             'USD': '1',
         };
@@ -697,7 +697,7 @@ export default class etoro extends Exchange {
             const upperSymbol = symbolFull.toUpperCase ();
             const cryptoQuotes = this.safeList (fetchMarketOptions, 'cryptoQuotes', []);
             for (let i = 0; i < cryptoQuotes.length; i++) {
-                const cryptoQuote = cryptoQuotes[i];
+                const cryptoQuote = this.safeString (cryptoQuotes, i, '');
                 if ((upperSymbol.length > cryptoQuote.length) && upperSymbol.endsWith (cryptoQuote)) {
                     const baseLength = (upperSymbol.length - cryptoQuote.length);
                     const baseId = upperSymbol.slice (0, baseLength);
@@ -783,6 +783,14 @@ export default class etoro extends Exchange {
         }
         // crypto is charged a 1% fee per side
         const fee = (typeId === '10') ? this.parseNumber ('0.01') : this.parseNumber ('0');
+        let linear: Bool = undefined;
+        let inverse: Bool = undefined;
+        let contractSize: Num = undefined;
+        if (!isSpot) {
+            linear = true;
+            inverse = false;
+            contractSize = this.parseNumber ('1');
+        }
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -802,9 +810,9 @@ export default class etoro extends Exchange {
             'product': product,
             'active': active,
             'contract': !isSpot,
-            'linear': (isSpot) ? undefined : true,
-            'inverse': (isSpot) ? undefined : false,
-            'contractSize': (isSpot) ? undefined : this.parseNumber ('1'),
+            'linear': linear,
+            'inverse': inverse,
+            'contractSize': contractSize,
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
@@ -870,13 +878,13 @@ export default class etoro extends Exchange {
             return undefined;
         }
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
-        const lastPart = parts[partsLength - 1];
+        const lastPart = this.safeString (parts, partsLength - 1, '');
         const suffix = lastPart.toUpperCase ();
-        const baseParts = [];
+        const baseParts: string[] = [];
         for (let i = 0; i < partsLength - 1; i++) {
-            baseParts.push (parts[i]);
+            baseParts.push (this.safeString (parts, i, ''));
         }
-        let baseId = baseParts.join ('.');
+        let baseId: string = baseParts.join ('.');
         let quoteId = 'USD';
         if ((typeId === 1) && (baseId.length === 6)) {
             quoteId = baseId.slice (3, 6);
@@ -903,7 +911,7 @@ export default class etoro extends Exchange {
                 'DEC': '12',
             };
             const month = this.safeString (months, suffix.slice (0, 3));
-            const year = suffix.slice (3);
+            const year: string = suffix.slice (3);
             const digits = '0123456789';
             const firstYearDigit = year.slice (0, 1);
             const secondYearDigit = year.slice (1, 2);
@@ -1026,9 +1034,9 @@ export default class etoro extends Exchange {
         } else {
             const allMarkets = this.toArray (this.markets);
             for (let i = 0; i < allMarkets.length; i++) {
-                const market = allMarkets[i];
-                if (market['active']) {
-                    requestedSymbols.push (market['symbol']);
+                const market = this.safeDict (allMarkets, i, {});
+                if (this.safeBool (market, 'active', false)) {
+                    requestedSymbols.push (this.safeString (market, 'symbol', ''));
                 }
             }
         }
@@ -1046,10 +1054,10 @@ export default class etoro extends Exchange {
             symbolsById[marketId] = marketSymbols;
         }
         // longer instrument id lists are rejected with 414 URI Too Long
-        let chunkSize = undefined;
-        let query = undefined;
+        let chunkSize: Int = undefined;
+        let query: NullableDict = undefined;
         [ chunkSize, query ] = this.handleOptionAndParams (params, 'fetchTickers', 'chunkSize', 600);
-        const promises: Promise<any>[] = [];
+        const promises: List = [];
         const idsLength = ids.length;
         let start = 0;
         while (start < idsLength) {
@@ -1061,10 +1069,11 @@ export default class etoro extends Exchange {
             promises.push (this.publicGetV1MarketDataInstrumentsRates (this.extend (request, query)));
             start = this.sum (start, chunkSize);
         }
-        const responses = await Promise.all (promises);
+        const responses: List = await Promise.all (promises);
         const result: Dict = {};
         for (let i = 0; i < responses.length; i++) {
-            const rates = this.safeList (responses[i], 'rates', []);
+            const chunkResponse = this.safeDict (responses, i, {});
+            const rates = this.safeList (chunkResponse, 'rates', []);
             for (let j = 0; j < rates.length; j++) {
                 const rate = rates[j];
                 const marketId = this.safeString (rate, 'instrumentID');
@@ -1117,7 +1126,7 @@ export default class etoro extends Exchange {
         const timestamp = this.parse8601 (this.safeString (ticker, 'date'));
         const last = this.safeString (ticker, 'lastExecution');
         return this.safeTicker ({
-            'symbol': marketResolved['symbol'],
+            'symbol': this.safeString (marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'high': undefined,
@@ -1271,7 +1280,7 @@ export default class etoro extends Exchange {
         return this.parseOHLCVs (results, market, timeframe, since, dataLimit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: unknown, market: Market = undefined): OHLCV {
         //
         // market-data candles
         //
@@ -1320,12 +1329,7 @@ export default class etoro extends Exchange {
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
         // the two calls stay sequential, the static request test records the first request only
-        let portfolio = undefined;
-        if (this.isSandboxModeEnabled) {
-            portfolio = await this.privateGetV1TradingInfoDemoAggregatePortfolio (params);
-        } else {
-            portfolio = await this.privateGetV1TradingInfoAggregatePortfolio (params);
-        }
+        const portfolio = await this.fetchAggregatePortfolio (params);
         // the aggregate portfolio does not tell real holdings from cfd positions, the breakdown has the settlement type of each position
         const breakdownRequest: Dict = {
             'positionLevel': 'Normal',
@@ -1337,6 +1341,13 @@ export default class etoro extends Exchange {
             'instrumentBreakdown': breakdown,
         };
         return this.parseBalance (response);
+    }
+
+    async fetchAggregatePortfolio (params: Dict = {}): Promise<Dict> {
+        if (this.isSandboxModeEnabled) {
+            return await this.privateGetV1TradingInfoDemoAggregatePortfolio (params);
+        }
+        return await this.privateGetV1TradingInfoAggregatePortfolio (params);
     }
 
     override parseBalance (response: Dict): Balances {
@@ -1416,7 +1427,7 @@ export default class etoro extends Exchange {
         const frozenCash = this.safeString (totals, 'accountFrozenCash', '0');
         const used = Precise.stringMax (Precise.stringSub (usedMargin, holdingsMargin), frozenCash);
         const free = this.safeString (totals, 'accountAvailableCash');
-        const account = this.account ();
+        const account: Dict = this.account ();
         account['free'] = free;
         account['used'] = used;
         account['total'] = Precise.stringAdd (free, used);
@@ -1427,7 +1438,7 @@ export default class etoro extends Exchange {
             if (holdingCode in result) {
                 continue;
             }
-            const holding = this.account ();
+            const holding: Dict = this.account ();
             holding['free'] = holdings[holdingCode];
             holding['used'] = '0';
             holding['total'] = holdings[holdingCode];
@@ -1544,19 +1555,14 @@ export default class etoro extends Exchange {
             if (this.safeString (params, 'cost') !== undefined) {
                 throw new NotSupported (this.id + ' createOrder() does not support params.cost when reducing a position or selling a spot market, set the amount in base currency instead');
             }
-            const closeParams = this.omit (params, 'reduceOnly');
-            if ((amount !== undefined) && !('amount' in closeParams)) {
+            const closeParams: Dict = this.omit (params, 'reduceOnly');
+            if ((amount !== undefined) && (this.safeString (closeParams, 'amount') === undefined)) {
                 closeParams['amount'] = amount;
             }
             return await this.closePosition (symbol, side, closeParams);
         }
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
-        let response = undefined;
-        if (this.isSandboxModeEnabled) {
-            response = await this.privatePostV2TradingExecutionDemoOrders (request);
-        } else {
-            response = await this.privatePostV2TradingExecutionOrders (request);
-        }
+        const response = await this.postOrder (request);
         //
         //     {
         //         "token": "676aaa4e-a97e-4b2c-8b06-12cf04211fdb",
@@ -1569,18 +1575,28 @@ export default class etoro extends Exchange {
         const lookup = await this.pollOrder (orderId, false, [ '1', '2' ]);
         if (lookup !== undefined) {
             const polled = this.parseOrder (lookup, market);
-            if (polled['clientOrderId'] === undefined) {
-                polled['clientOrderId'] = this.safeString (response, 'referenceId');
+            if (polled['clientOrderId'] !== undefined) {
+                return polled;
             }
-            return polled;
+            return this.extend (polled, {
+                'clientOrderId': this.safeString (response, 'referenceId'),
+            }) as Order;
         }
         const order = this.parseOrder (response, market);
-        order['type'] = type;
-        order['side'] = side;
-        order['amount'] = amount;
-        order['price'] = price;
-        order['status'] = 'open';
-        return order;
+        return this.extend (order, {
+            'type': type,
+            'side': side,
+            'amount': amount,
+            'price': price,
+            'status': 'open',
+        }) as Order;
+    }
+
+    async postOrder (request: Dict): Promise<Dict> {
+        if (this.isSandboxModeEnabled) {
+            return await this.privatePostV2TradingExecutionDemoOrders (request);
+        }
+        return await this.privatePostV2TradingExecutionOrders (request);
     }
 
     /**
@@ -1593,8 +1609,8 @@ export default class etoro extends Exchange {
      * @param {string[]} inFlightStatuses the status ids to keep polling on
      * @returns {object|undefined} the last order lookup response, undefined when the order did not show up, options.pollOrder.attempts set to 0 disables polling
      */
-    async pollOrder (id: Str, isCloseOrder: boolean, inFlightStatuses: string[]): Promise<any> {
-        let lookup = undefined;
+    async pollOrder (id: Str, isCloseOrder: boolean, inFlightStatuses: string[]): Promise<NullableDict> {
+        let lookup: NullableDict = undefined;
         if (id === undefined) {
             return lookup;
         }
@@ -1612,17 +1628,9 @@ export default class etoro extends Exchange {
             };
             try {
                 if (isCloseOrder) {
-                    if (this.isSandboxModeEnabled) {
-                        response = await this.privateGetV1TradingInfoDemoCloseOrdersOrderId (request);
-                    } else {
-                        response = await this.privateGetV1TradingInfoRealCloseOrdersOrderId (request);
-                    }
+                    response = this.extend ({}, await this.fetchCloseOrderLookup (request));
                 } else {
-                    if (this.isSandboxModeEnabled) {
-                        response = await this.privateGetV2TradingInfoDemoOrdersLookup (request);
-                    } else {
-                        response = await this.privateGetV2TradingInfoOrdersLookup (request);
-                    }
+                    response = this.extend ({}, await this.fetchOrderLookup (request));
                 }
             } catch (e) {
                 if (!(e instanceof OrderNotFound)) {
@@ -1644,6 +1652,20 @@ export default class etoro extends Exchange {
             }
         }
         return lookup;
+    }
+
+    async fetchOrderLookup (request: Dict): Promise<Dict> {
+        if (this.isSandboxModeEnabled) {
+            return await this.privateGetV2TradingInfoDemoOrdersLookup (request);
+        }
+        return await this.privateGetV2TradingInfoOrdersLookup (request);
+    }
+
+    async fetchCloseOrderLookup (request: Dict): Promise<Dict> {
+        if (this.isSandboxModeEnabled) {
+            return await this.privateGetV1TradingInfoDemoCloseOrdersOrderId (request);
+        }
+        return await this.privateGetV1TradingInfoRealCloseOrdersOrderId (request);
     }
 
     /**
@@ -1807,48 +1829,54 @@ export default class etoro extends Exchange {
         const request: Dict = {
             'orderId': id,
         };
-        let response = undefined;
-        if (isCloseOrder) {
-            if (this.isSandboxModeEnabled) {
-                response = await this.privateDeleteV1TradingExecutionDemoMarketCloseOrdersOrderId (this.extend (request, query));
-            } else {
-                response = await this.privateDeleteV1TradingExecutionMarketCloseOrdersOrderId (this.extend (request, query));
-            }
-            //
-            //     {
-            //         "token": "bd906f61-7f26-4d26-b90e-f7b109805eb8"
-            //     }
-            //
-        } else {
-            if (this.isSandboxModeEnabled) {
-                response = await this.privateDeleteV2TradingExecutionDemoOrdersOrderId (this.extend (request, query));
-            } else {
-                response = await this.privateDeleteV2TradingExecutionOrdersOrderId (this.extend (request, query));
-            }
-            //
-            //     {
-            //         "orderId": 396858310,
-            //         "referenceId": ""
-            //     }
-            //
-        }
+        const response = await this.deleteOrder (isCloseOrder, this.extend (request, query));
+        //
+        // close order
+        //
+        //     {
+        //         "token": "bd906f61-7f26-4d26-b90e-f7b109805eb8"
+        //     }
+        //
+        // order
+        //
+        //     {
+        //         "orderId": 396858310,
+        //         "referenceId": ""
+        //     }
+        //
         // the response only means that the cancelation was accepted, the resulting status is polled from the order lookup
         const lookup = await this.pollOrder (id, isCloseOrder, [ '1', '2', '6' ]);
         if (lookup !== undefined) {
             return this.parseOrder (lookup, market);
         }
-        let orderResponse = response;
+        let orderResponse: Dict = response;
         if (isCloseOrder) {
             // parseOrder marks the order as reduceOnly
             orderResponse = this.extend (response, { 'action': 'close' });
         }
         const order = this.parseOrder (orderResponse, market);
-        order['info'] = response;
-        if (order['id'] === undefined) {
-            order['id'] = id;
+        let orderId = order['id'];
+        if (orderId === undefined) {
+            orderId = id;
         }
-        order['status'] = 'canceled';
-        return order;
+        return this.extend (order, {
+            'info': response,
+            'id': orderId,
+            'status': 'canceled',
+        }) as Order;
+    }
+
+    async deleteOrder (isCloseOrder: boolean, request: Dict): Promise<Dict> {
+        if (isCloseOrder) {
+            if (this.isSandboxModeEnabled) {
+                return await this.privateDeleteV1TradingExecutionDemoMarketCloseOrdersOrderId (request);
+            }
+            return await this.privateDeleteV1TradingExecutionMarketCloseOrdersOrderId (request);
+        }
+        if (this.isSandboxModeEnabled) {
+            return await this.privateDeleteV2TradingExecutionDemoOrdersOrderId (request);
+        }
+        return await this.privateDeleteV2TradingExecutionOrdersOrderId (request);
     }
 
     /**
@@ -1879,12 +1907,7 @@ export default class etoro extends Exchange {
             const closeRequest: Dict = {
                 'orderId': id,
             };
-            let closeResponse = undefined;
-            if (this.isSandboxModeEnabled) {
-                closeResponse = await this.privateGetV1TradingInfoDemoCloseOrdersOrderId (this.extend (closeRequest, query));
-            } else {
-                closeResponse = await this.privateGetV1TradingInfoRealCloseOrdersOrderId (this.extend (closeRequest, query));
-            }
+            const closeResponse = await this.fetchCloseOrderLookup (this.extend (closeRequest, query));
             return this.parseOrder (closeResponse, market);
         }
         const request: Dict = {};
@@ -1895,12 +1918,7 @@ export default class etoro extends Exchange {
         } else {
             request['orderId'] = id;
         }
-        let response = undefined;
-        if (this.isSandboxModeEnabled) {
-            response = await this.privateGetV2TradingInfoDemoOrdersLookup (this.extend (request, query));
-        } else {
-            response = await this.privateGetV2TradingInfoOrdersLookup (this.extend (request, query));
-        }
+        const response = await this.fetchOrderLookup (this.extend (request, query));
         return this.parseOrder (response, market);
     }
 
@@ -1937,22 +1955,21 @@ export default class etoro extends Exchange {
             }
         }
         const parsed = this.parseOrders (orders, undefined, since, limit);
-        const result = [];
+        const result: Order[] = [];
         for (let i = 0; i < parsed.length; i++) {
-            const order = parsed[i];
-            if ((order['status'] === 'open') && ((symbol === undefined) || (order['symbol'] === symbol))) {
-                result.push (order);
+            const order = this.safeDict (parsed, i, {});
+            const orderStatus = this.safeString (order, 'status');
+            const orderSymbol = this.safeString (order, 'symbol');
+            if ((orderStatus === 'open') && ((symbol === undefined) || (orderSymbol === symbol))) {
+                result.push (order as Order);
             }
         }
         return result;
     }
 
     async fetchInstrumentBreakdown (params: Dict = {}): Promise<Dict> {
-        let response = undefined;
         if (this.isSandboxModeEnabled) {
-            response = await this.privateGetV2TradingInfoDemoInstrumentBreakdown (params);
-        } else {
-            response = await this.privateGetV2TradingInfoInstrumentBreakdown (params);
+            return await this.privateGetV2TradingInfoDemoInstrumentBreakdown (params);
         }
         //
         //     {
@@ -1969,10 +1986,10 @@ export default class etoro extends Exchange {
         //         "mirrors": []
         //     }
         //
-        return response;
+        return await this.privateGetV2TradingInfoInstrumentBreakdown (params);
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             '0': 'open', // the instrument breakdown reports resting orders with status 0
             '1': 'open', // Received
@@ -2007,7 +2024,7 @@ export default class etoro extends Exchange {
         return this.safeString (statuses, status.toLowerCase (), status);
     }
 
-    parseOrderType (type: Str) {
+    parseOrderType (type: Str): Str {
         const types: Dict = {
             'mkt': 'market',
             'mit': 'market',
@@ -2019,7 +2036,7 @@ export default class etoro extends Exchange {
         return this.safeString (types, type.toLowerCase (), type);
     }
 
-    parseOrderSide (transaction: Str) {
+    parseOrderSide (transaction: Str): Str {
         const sides: Dict = {
             'buy': 'buy',
             'buyToCover': 'buy',
@@ -2200,7 +2217,7 @@ export default class etoro extends Exchange {
         let feeCost: Str = undefined;
         let lastTradeTimestamp: Int = undefined;
         const executions = this.safeList (order, 'positionExecutions', []);
-        const isFuture = (marketResolved !== undefined) && marketResolved['future'];
+        const isFuture = this.safeBool (marketResolved, 'future', false);
         for (let i = 0; i < executions.length; i++) {
             // the executions of a close order (websocket) have closingData instead of openingData
             const openingData = this.safeDict2 (executions[i], 'openingData', 'closingData', {});
@@ -2262,7 +2279,7 @@ export default class etoro extends Exchange {
                 transaction = 'buy';
             }
         }
-        let fee = undefined;
+        let fee: NullableDict = undefined;
         if (feeCost !== undefined) {
             fee = {
                 'cost': feeCost,
@@ -2360,14 +2377,15 @@ export default class etoro extends Exchange {
         const market = this.market (symbol);
         const positionId = this.safeString (params, 'positionId');
         const query = this.omit (params, 'positionId');
-        const positions = await this.fetchPositions ([ market['symbol'] ], query);
+        const positions: Position[] = await this.fetchPositions ([ market['symbol'] ], query);
         const numPositions = positions.length;
         // etoro positions are hedged, the earliest one is returned when there are several, use positionId or fetchPositions to get a specific one
         let index = 0;
         if (positionId !== undefined) {
             index = -1;
             for (let i = 0; i < numPositions; i++) {
-                if ((index < 0) && (positions[i]['id'] === positionId)) {
+                const candidate = this.safeDict (positions, i, {});
+                if ((index < 0) && (this.safeString (candidate, 'id') === positionId)) {
                     index = i;
                 }
             }
@@ -2428,7 +2446,7 @@ export default class etoro extends Exchange {
         const marketResolved = this.safeEtoroMarket (instrumentId, settlementType, market);
         const timestamp = this.parse8601 (this.safeString (position, 'openTime'));
         let contracts = this.safeString (position, 'units');
-        if (marketResolved['future']) {
+        if (this.safeBool (marketResolved, 'future', false)) {
             contracts = this.safeString (position, 'contracts', contracts);
         }
         const margin = this.safeString (position, 'margin');
@@ -2445,7 +2463,7 @@ export default class etoro extends Exchange {
         return this.safePosition ({
             'info': position,
             'id': this.safeString (position, 'positionId'),
-            'symbol': marketResolved['symbol'],
+            'symbol': this.safeString (marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'lastUpdateTimestamp': this.parse8601 (this.safeString (position, 'rateTimestamp')),
@@ -2495,17 +2513,18 @@ export default class etoro extends Exchange {
         const query = this.omit (params, [ 'positionId', 'amount' ]);
         let closeSide = side;
         if (positionId === undefined) {
-            const positions = await this.fetchPositions ([ symbol ]);
+            const positions: Position[] = await this.fetchPositions ([ symbol ]);
             let positionSide: Str = undefined;
             if (side === 'buy') {
                 positionSide = 'short';
             } else if (side === 'sell') {
                 positionSide = 'long';
             }
-            const matching = [];
-            for (let i = 0; i < positions.length; i++) {
-                const position = positions[i];
-                if ((positionSide === undefined) || (position['side'] === positionSide)) {
+            const matching: Dict[] = [];
+            const numAll = positions.length;
+            for (let i = 0; i < numAll; i++) {
+                const position = this.safeDict (positions, i, {});
+                if ((positionSide === undefined) || (this.safeString (position, 'side') === positionSide)) {
                     matching.push (position);
                 }
             }
@@ -2528,12 +2547,7 @@ export default class etoro extends Exchange {
         if (amount !== undefined) {
             request['UnitsToDeduct'] = this.parseToNumeric (this.amountToPrecision (symbol, amount));
         }
-        let response = undefined;
-        if (this.isSandboxModeEnabled) {
-            response = await this.privatePostV1TradingExecutionDemoMarketCloseOrdersPositionsPositionId (this.extend (request, query));
-        } else {
-            response = await this.privatePostV1TradingExecutionMarketCloseOrdersPositionsPositionId (this.extend (request, query));
-        }
+        const response = await this.postCloseOrder (this.extend (request, query));
         //
         //     {
         //         "orderForClose": {
@@ -2553,13 +2567,24 @@ export default class etoro extends Exchange {
         // the close order is executed asynchronously, its outcome is polled from the close order details
         const closeOrderId = this.safeString (orderForClose, 'orderID');
         const lookup = await this.pollOrder (closeOrderId, true, [ '1', '2', '5', '6', '11' ]);
-        const closeOrder = (lookup !== undefined) ? lookup : orderForClose;
+        let closeOrder: Dict = orderForClose;
+        if (lookup !== undefined) {
+            closeOrder = lookup;
+        }
         // parseOrder marks the order as reduceOnly
         const order = this.parseOrder (this.extend (closeOrder, { 'action': 'close' }), market);
-        order['info'] = closeOrder;
-        order['side'] = closeSide;
-        order['type'] = 'market';
-        return order;
+        return this.extend (order, {
+            'info': closeOrder,
+            'side': closeSide,
+            'type': 'market',
+        }) as Order;
+    }
+
+    async postCloseOrder (request: Dict): Promise<Dict> {
+        if (this.isSandboxModeEnabled) {
+            return await this.privatePostV1TradingExecutionDemoMarketCloseOrdersPositionsPositionId (request);
+        }
+        return await this.privatePostV1TradingExecutionMarketCloseOrdersPositionsPositionId (request);
     }
 
     /**
@@ -2603,12 +2628,6 @@ export default class etoro extends Exchange {
             request['clearTakeProfit'] = true;
         }
         const query = this.omit (params, [ 'stopLossPrice', 'takeProfitPrice', 'trailing', 'clearStopLoss', 'clearTakeProfit' ]);
-        let response = undefined;
-        if (this.isSandboxModeEnabled) {
-            response = await this.privatePatchV2TradingDemoPositionsPositionId (this.extend (request, query));
-        } else {
-            response = await this.privatePatchV2TradingPositionsPositionId (this.extend (request, query));
-        }
         //
         //     {
         //         "operationId": "...",
@@ -2616,7 +2635,10 @@ export default class etoro extends Exchange {
         //         "referenceId": "..."
         //     }
         //
-        return response;
+        if (this.isSandboxModeEnabled) {
+            return await this.privatePatchV2TradingDemoPositionsPositionId (this.extend (request, query));
+        }
+        return await this.privatePatchV2TradingPositionsPositionId (this.extend (request, query));
     }
 
     /**
@@ -2716,12 +2738,6 @@ export default class etoro extends Exchange {
         if (limit !== undefined) {
             request['pageSize'] = limit;
         }
-        let response = undefined;
-        if (this.isSandboxModeEnabled) {
-            response = await this.privateGetV1TradingInfoTradeDemoHistory (this.extend (request, params));
-        } else {
-            response = await this.privateGetV1TradingInfoTradeHistory (this.extend (request, params));
-        }
         //
         //     [
         //         {
@@ -2747,7 +2763,10 @@ export default class etoro extends Exchange {
         //         }
         //     ]
         //
-        return response;
+        if (this.isSandboxModeEnabled) {
+            return await this.privateGetV1TradingInfoTradeDemoHistory (this.extend (request, params));
+        }
+        return await this.privateGetV1TradingInfoTradeHistory (this.extend (request, params));
     }
 
     /**
@@ -2769,10 +2788,10 @@ export default class etoro extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const response = await this.fetchTradeHistory (since, limit, params);
-        const trades = [];
+        const response: List = await this.fetchTradeHistory (since, limit, params);
+        const trades: Dict[] = [];
         for (let i = 0; i < response.length; i++) {
-            const entry = response[i];
+            const entry = this.safeDict (response, i, {});
             const openTrade = this.extend (entry, { 'tradeSide': 'open' });
             const closeTrade = this.extend (entry, { 'tradeSide': 'close' });
             trades.push (openTrade);
@@ -2780,7 +2799,11 @@ export default class etoro extends Exchange {
         }
         const result = this.parseTrades (trades, undefined, since, undefined);
         const sorted = this.sortBy (result, 'timestamp');
-        return this.filterBySymbolSinceLimit (sorted, (market === undefined) ? undefined : market['symbol'], since, limit);
+        let marketSymbol: Str = undefined;
+        if (market !== undefined) {
+            marketSymbol = market['symbol'];
+        }
+        return this.filterBySymbolSinceLimit (sorted, marketSymbol, since, limit);
     }
 
     marketFromHistoryEntry (entry: Dict, market: Market = undefined): MarketInterface {
@@ -2820,9 +2843,12 @@ export default class etoro extends Exchange {
             price = this.safeString (trade, 'closeRate');
             timestamp = this.parse8601 (this.safeString (trade, 'closeTimestamp'));
         }
-        const positionId = this.safeString (trade, 'positionId');
-        let fee = undefined;
-        if (!isOpen) {
+        const positionId = this.safeString (trade, 'positionId', '');
+        let fee: NullableDict = undefined;
+        let orderId: Str = undefined;
+        if (isOpen) {
+            orderId = this.safeString (trade, 'orderId');
+        } else {
             fee = {
                 'cost': this.safeString (trade, 'fees'),
                 'currency': 'USD',
@@ -2830,11 +2856,11 @@ export default class etoro extends Exchange {
         }
         return this.safeTrade ({
             'info': trade,
-            'id': positionId + '-' + this.safeString (trade, 'tradeSide'),
-            'order': (isOpen) ? this.safeString (trade, 'orderId') : undefined,
+            'id': positionId + '-' + this.safeString (trade, 'tradeSide', ''),
+            'order': orderId,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': marketResolved['symbol'],
+            'symbol': this.safeString (marketResolved, 'symbol'),
             'type': 'market',
             'side': side,
             'takerOrMaker': 'taker',
@@ -2861,10 +2887,10 @@ export default class etoro extends Exchange {
     override async fetchPositionsHistory (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
         const marketSymbolsList = this.marketSymbols (symbols);
-        const response = await this.fetchTradeHistory (since, limit, params);
-        const result = [];
+        const response: List = await this.fetchTradeHistory (since, limit, params);
+        const result: Position[] = [];
         for (let i = 0; i < response.length; i++) {
-            result.push (this.parseHistoryPosition (response[i]));
+            result.push (this.parseHistoryPosition (this.safeDict (response, i, {})));
         }
         const sorted = this.sortBy (result, 'timestamp');
         return this.filterBySinceLimit (this.filterByArrayPositions (sorted, 'symbol', marketSymbolsList), since, limit) as Position[];
@@ -2877,10 +2903,14 @@ export default class etoro extends Exchange {
         const marketResolved = this.marketFromHistoryEntry (position, market);
         const timestamp = this.parse8601 (this.safeString (position, 'openTimestamp'));
         const isBuy = this.safeBool (position, 'isBuy');
+        let side = 'short';
+        if (isBuy) {
+            side = 'long';
+        }
         return this.safePosition ({
             'info': position,
             'id': this.safeString (position, 'positionId'),
-            'symbol': marketResolved['symbol'],
+            'symbol': this.safeString (marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'lastUpdateTimestamp': this.parse8601 (this.safeString (position, 'closeTimestamp')),
@@ -2901,7 +2931,7 @@ export default class etoro extends Exchange {
             'lastPrice': this.safeNumber (position, 'closeRate'),
             'collateral': this.safeNumber (position, 'investment'),
             'marginMode': 'isolated',
-            'side': (isBuy) ? 'long' : 'short',
+            'side': side,
             'percentage': undefined,
             'hedged': true,
             'stopLossPrice': this.parseNumber (this.parseProtectionRate (this.safeString (position, 'stopLossRate'))),
@@ -2910,8 +2940,9 @@ export default class etoro extends Exchange {
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
-        let url = this.urls['api']['rest'] + '/api/' + this.implodeParams (path, params);
-        let query = this.omit (params, this.extractParams (path));
+        const apiUrls = this.safeDict (this.urls, 'api', {});
+        let url = this.safeString (apiUrls, 'rest', '') + '/api/' + this.implodeParams (path, params);
+        let query: Dict = this.omit (params, this.extractParams (path));
         // the request id doubles as the client order id of the created orders
         let requestId = this.safeString (query, 'x-request-id');
         query = this.omit (query, 'x-request-id');
@@ -2937,7 +2968,7 @@ export default class etoro extends Exchange {
         return { 'url': url, 'method': method, 'body': body, 'headers': headers };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: unknown, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             // some endpoints answer with plain text, e.g. 404 "Order was not found for OrderID=1 with RefereceID="
             if ((code >= 400) && (code < 500) && (body !== undefined) && (body.length > 0)) {
