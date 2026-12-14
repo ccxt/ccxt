@@ -976,11 +976,13 @@ export class GoTestPrinter {
         const target = this.expression(e.target);
         // Some TS holders are annotated as dictionaries even though the
         // async payload converter produces a slice. Use its actual Go index.
-        if (e.kind === 'arrGet' || (e.kind === 'dictGet' && target.type.startsWith('[]'))) {
+        const numericKey = e.kind === 'dictGet' && (e.key.type.kind === 'int' || e.key.type.kind === 'float');
+        if (e.kind === 'arrGet' || (e.kind === 'dictGet' && (target.type.startsWith('[]') || (target.type === 'any' && numericKey)))) {
             const i = this.as(this.expression(e.kind === 'arrGet' ? e.index : e.key), 'int', true);
             if (target.type === 'OrderBookSide') return expr(`${target.code}.GetData()[${i}]`, LIST);
             if (cache(target.type)) return expr(`${target.code}.ToArray()[${i}]`);
             if (target.type.startsWith('[]')) return expr(`${target.code}[${i}]`, target.type.slice(2));
+            if (target.type === 'any') return expr(`${this.use('reflect')}.ValueOf(${target.code}).Index(${i}).Interface()`);
             return expr(`${this.as(target, LIST)}[${i}]`);
         }
         const key = this.as(this.expression(e.key), 'string');
