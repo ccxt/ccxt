@@ -2410,6 +2410,10 @@ function emitStringConcat(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'strConc
 
 function emitStringVal(ctx: GoEmitCtx, expr: IRExpr, diagnostic = false): string {
     if (diagnostic && expr.kind === 'strConcat') return emitStringConcat(ctx, expr, true).code;
+    if (expr.kind === 'varRef') {
+        const view = ctx.locals?.stringView(expr);
+        if (view) return `*${view}`;
+    }
     // go/printer starts a fresh expression inside a pointer dereference.
     const r = hasScalarPointerBinding(ctx, expr) ? ctx.withExprDepth(1, () => emitExpr(ctx, expr)) : emitExpr(ctx, expr);
     if (r.goType === 'string') return r.code;
@@ -7660,6 +7664,9 @@ function emitOptionalArgExtract(ctx: GoEmitCtx, param: GoParamPlan, indent: stri
     } else if (goType === '[]string') {
         const def = param.defaultExpr?.kind === 'arrayLit' && !param.defaultExpr.elements.length ? '[]string{}' : defExprCode || 'nil';
         out.push(`${indent}var ${goName} []string = ${p}GetArgStringSlice(optionalArgs, ${idx}, ${def})`);
+    } else if (goType === '[]any') {
+        const def = param.defaultExpr?.kind === 'arrayLit' && !param.defaultExpr.elements.length ? '[]any{}' : defExprCode || 'nil';
+        out.push(`${indent}var ${goName} []any = ${p}GetArgList(optionalArgs, ${idx}, ${def})`);
     } else if (goType === 'string') {
         const def = defExprCode && defExprCode !== 'nil' ? defExprCode : '""';
         out.push(`${indent}var ${goName} string = ${p}GetArgString(optionalArgs, ${idx}, ${def})`);
