@@ -1509,12 +1509,16 @@ export class CSharpPrinter implements IRPrinter {
             this.currentMethod = m;
             this.localUses = undefined;
             for (const [i, p] of m.params.entries()) {
-                if (p.isOptional || p.isRest || p.defaultValue || this.parameterTypes.has(p)
-                    || (p.type.kind !== 'any' && p.type.kind !== 'float') || sites.some(s => !s.args[i])) continue;
+                if (p.isOptional || p.isRest || p.defaultValue || this.parameterTypes.has(p) || sites.some(s => !s.args[i])) continue;
+                const acceptsRows = unwrapNullable(p.type).kind === 'dict' && sites.some(s => isArrayIRType(s.args[i].type));
+                if (!acceptsRows && p.type.kind !== 'any' && p.type.kind !== 'float') continue;
                 const flow = this.localFlow(p.name);
                 if (!flow?.reads.length || flow.writes.length || flow.declarations || flow.slots.length) continue;
                 const args = sites.map(s => s.args[i]);
-                if (p.type.kind === 'any') {
+                if (acceptsRows) {
+                    // A payload forwarded unchanged may be a batch despite a Dict annotation.
+                    if (this.onlyPayloadReads(flow)) this.parameterTypes.set(p, 'object');
+                } else if (p.type.kind === 'any') {
                     const type = this.erasedParameter(flow, args);
                     if (type) this.parameterTypes.set(p, type);
                 } else if (!sites.length) {
@@ -2458,7 +2462,7 @@ export class CSharpPrinter implements IRPrinter {
                 if (isDictCsType(declType) && seed?.writes.length && !seed.slots.length && seed.writes.every(w =>
                     w.kind === 'methodCall' && this.inferExprCsType(w) === 'List<object>')) declType = 'List<object>';
                 if (declType === 'string' && seed?.writes.some(w => w.kind === 'methodCall' && w.method === 'safeValue')
-                    && this.valueReads(seed).every(({ ref, parent }) => parent.kind === 'dictLit' && parent.entries.some(e => e.value === ref))) declType = 'object';
+                    && this.onlyPayloadReads(seed)) declType = 'object';
                 if (seed?.reads.some(({ parent }) => parent.kind === 'typeCheck' && parent.check === 'isArray')) {
                     // JSON objects and arrays both implement ICollection. A
                     // mixed endpoint must reach the array guard intact, without
@@ -2594,10 +2598,10 @@ export class CSharpPrinter implements IRPrinter {
             if (this.currentMethod?.name === 'sign' && initCsType === 'object' && stmt.init.kind === 'methodCall' && stmt.init.method === 'omit') declType = 'object';
             if (initCsType === 'object' && (isDictCsType(declType) || isListCsType(declType) || declType === 'string')) {
                 const method = this.currentMethod?.name;
-                // A string key on an object-safe reader is not evidence that the payload is a dictionary.
+                // A safe read through an alias or conditional does not prove the wire shape.
                 const flow = this.localFlow(stmt.name);
-                if (isDictCsType(declType) && flow && this.valueReads(flow).every(({ ref, parent }) => parent.kind === 'methodCall'
-                    && parent.receiver.kind === 'thisRef' && parent.args[0] === ref && /^safe(?:String|Integer|Number|Bool|Dict|List|Value|Timestamp|Float)/.test(parent.method))) declType = 'object';
+                if (isDictCsType(declType) && flow && this.onlyPayloadReads(flow)
+                    && (stmt.init.kind === 'varRef' || stmt.init.kind === 'ternary' || stmt.init.kind === 'paren' || stmt.init.kind === 'nullishCoalesce')) declType = 'object';
                 // A guarded safe* read in just one branch cannot prove the shape
                 // of a payload shared between spot, swap or acknowledgement paths.
                 if ((stmt.init.kind === 'methodCall' && stmt.init.method === 'safeValue' && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) => this.selfFallback(parent, ref)))
@@ -4727,6 +4731,8 @@ export class CSharpPrinter implements IRPrinter {
                     printedArgs.push(this.printExpr(arg));
                 } else if (collection && i === 0) {
                     printedArgs.push(this.printCollectionInput(arg, collection.input));
+                } else if (expectedParamT === 'object' && ownSig) {
+                    printedArgs.push(this.printPayload(arg));
                 } else if (expectedParamT !== undefined && expectedParamT !== 'object') {
                     printedArgs.push(this.coerceExpr(arg, expectedParamT));
                 } else {
@@ -4935,7 +4941,8 @@ export class CSharpPrinter implements IRPrinter {
             const csName = clsSig?.csName ?? baseContract?.csName ?? csharpIdent(arg.prop);
             return `this.${csName}`;
         }
-        return this.printPayload(arg);
+        // A generic collection overload can consume List<T> directly; only erase individual rows here.
+        return isStructCsType(argType) ? this.printPayload(arg) : this.printExpr(arg);
     }
 
     private printSuperCall(expr: Extract<IRExpr, { kind: 'superCall' }>): string {
@@ -5633,6 +5640,13 @@ export class CSharpPrinter implements IRPrinter {
     private valueReads(flow: LocalFlow) {
         return flow.reads.filter(({ parent }) => !(parent.kind === 'compare' && (parent.left.kind === 'nullLit' || parent.right.kind === 'nullLit'))
             && !(parent.kind === 'typeCheck' && parent.check === 'isNull'));
+    }
+
+    private onlyPayloadReads(flow: LocalFlow): boolean {
+        return this.valueReads(flow).every(({ ref, parent }) =>
+            (parent.kind === 'dictLit' && parent.entries.some(e => e.value === ref)) || parent.kind === 'jsonStringify'
+            || (parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[0] === ref
+                && (parent.method === 'json' || /^safe(?:String|Integer|Number|Bool|Dict|List|Value|Timestamp|Float)/.test(parent.method))));
     }
 
     // Keep an option nullable through its presence check. Select the typed

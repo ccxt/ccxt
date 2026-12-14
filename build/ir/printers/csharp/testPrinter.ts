@@ -153,7 +153,7 @@ export class CSharpTestPrinter {
     private methods = new Map<string, Signature>();
     private fields = new Map<string, string>();
     private vars = new Map<string, string>();
-    private caught?: { name: string; used: boolean };
+    private caught?: string;
     private parsed = parsedLocals([]);
     private mode: CSharpTestMode = 'main';
     private lines: string[] = [];
@@ -300,7 +300,7 @@ export class CSharpTestPrinter {
         case 'returnStmt': this.line(s.value ? `return ${as(this.expr(s.value), this.result)};` : this.result === 'void' ? 'return;' : 'return null;'); break;
         case 'throwStmt':
             // Rethrow the current exception without resetting the handler's stack trace.
-            this.line(s.expr.kind === 'varRef' && s.expr.name === this.caught?.name ? 'throw;' : `throw ${this.expr(s.expr).code};`);
+            this.line(s.expr.kind === 'varRef' && s.expr.name === this.caught ? 'throw;' : `throw ${this.expr(s.expr).code};`);
             break;
         case 'ifStmt':
             this.block(`if (${as(this.expr(s.cond), 'bool')})`, s.thenBody);
@@ -319,10 +319,8 @@ export class CSharpTestPrinter {
             this.block('try', s.tryBody);
             if (s.catchBody) {
                 const outer = this.caught;
-                const header = this.lines.length;
-                this.caught = s.catchVar ? { name: s.catchVar, used: false } : undefined;
-                this.block('catch (Exception)', s.catchBody, s.catchVar, 'Exception');
-                if (this.caught?.used) this.lines[header] = '    '.repeat(this.depth) + `catch (Exception ${ident(this.caught.name)})`;
+                this.caught = s.catchVar;
+                this.block(`catch (Exception${s.catchVar ? ' ' + ident(s.catchVar) : ''})`, s.catchBody, s.catchVar, 'Exception');
                 this.caught = outer;
             }
             if (s.finallyBody) this.block('finally', s.finallyBody);
@@ -524,9 +522,7 @@ export class CSharpTestPrinter {
         case 'boolLit': return value(String(e.value), 'bool');
         case 'nullLit': return value('null', 'null');
         case 'thisRef': return value('this', 'testMainClass');
-        case 'varRef':
-            if (this.caught?.name === e.name) this.caught.used = true;
-            return value(e.cryptoAlgo ? `Exchange.${e.cryptoAlgo}` : ident(e.name), this.vars.get(e.name) ?? (e.isClassOrConst ? 'int' : 'object'));
+        case 'varRef': return value(e.cryptoAlgo ? `Exchange.${e.cryptoAlgo}` : ident(e.name), this.vars.get(e.name) ?? (e.isClassOrConst ? 'int' : 'object'));
         case 'arrayLit': return this.array(e, name);
         case 'dictLit': {
             if (!e.entries.length) return value(`new ${DICT}()`, DICT);
