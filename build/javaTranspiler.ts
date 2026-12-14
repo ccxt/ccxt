@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path, { basename } from 'node:path';
-import { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG } from 'ast-transpiler';
+import { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG } from './ir/forbiddenHelpers.js';
 import log from 'ololog';
 import ts from 'typescript6';
 import errorHierarchy from '../js/src/base/errorHierarchy.js';

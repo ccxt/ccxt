@@ -1948,6 +1948,9 @@ export function printSpawnCall(
             for (let i = 0; i < pts.length; i++) {
                 boundArgs.push(i < passed.length ? coerceExpr(ctx, passed[i], pts[i], printStmtList) : 'null');
             }
+            if (!isDelay && asStmt) {
+                return `${self}.spawnOrderBook(${boundArgs.join(', ')})`;
+            }
         } else {
             boundArgs = passed.map((a) => printExpr(ctx, a, printStmtList));
         }

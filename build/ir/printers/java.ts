@@ -152,6 +152,9 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
     const stat = m.isStatic ? 'static ' : '';
 
     if (spec.isAsync) {
+        if (ctx.isWs && spec.name === 'fetchOrderBookSnapshot') {
+            return renderSerializedOrderBookSnapshot(ctx, m, spec, vis, stat, paramsSig, out);
+        }
         const callArgs = spec.paramNames.join(', ');
         const conv = spec.asyncConverter ?? '';
         out.push(`${i1}${vis} ${stat}${spec.publicReturnType} ${spec.name}(${paramsSig}) {`);
@@ -181,6 +184,82 @@ function renderMethod(ctx: JavaPrintContext, m: IRMethod, spec: JavaMethodSpec):
         out.push(`${i2}return null;`);
     }
     out.push(`${i1}}`);
+    ctx.endMethod();
+    return out;
+}
+
+// Bind OrderBookSync before scheduling REST and serialize post-fetch replay/rejection with WS frames.
+function renderSerializedOrderBookSnapshot(
+    ctx: JavaPrintContext,
+    m: IRMethod,
+    spec: JavaMethodSpec,
+    vis: string,
+    stat: string,
+    paramsSig: string,
+    out: string[],
+): string[] {
+    const i1 = ctx.ind(1);
+    const i2 = ctx.ind(2);
+    const i3 = ctx.ind(3);
+    const callArgs = spec.paramNames.join(', ');
+    const subArg = spec.paramNames[2] ?? 'subscription';
+    const clientArg = spec.paramNames[0] ?? 'client';
+    out.push(`${i1}${vis} ${stat}${spec.publicReturnType} ${spec.name}(${paramsSig}) {`);
+    out.push(`${i2}var sync = new OrderBookSync(${clientArg}, this.safeString(${subArg}, "symbol", ""));`);
+    out.push(`${i2}return BaseExchange.supplyAsync(() -> this.${spec.name}Core(sync, ${callArgs}));`);
+    out.push(`${i1}}`);
+    out.push('');
+
+    const tryIdx = m.body.findIndex((s) => s.kind === 'tryStmt');
+    const tryStmt = tryIdx >= 0 ? m.body[tryIdx] : undefined;
+    if (!tryStmt || tryStmt.kind !== 'tryStmt' || !tryStmt.catchBody) {
+        throw new Error(`Unrecognized Java order book snapshot continuation in ${ctx.className}.${spec.name}`);
+    }
+    const fetchIdx = tryStmt.tryBody.findIndex((s) =>
+        s.kind === 'varDecl'
+        && s.init?.kind === 'awaitExpr'
+        && s.init.expr.kind === 'methodCall'
+        && s.init.expr.receiver.kind === 'thisRef'
+        && s.init.expr.method === 'fetchRestOrderBookSafe'
+    );
+    if (fetchIdx < 0) {
+        throw new Error(`Unrecognized Java order book snapshot continuation in ${ctx.className}.${spec.name}`);
+    }
+
+    const coreParamsSig = paramsSig ? `OrderBookSync sync, ${paramsSig}` : 'OrderBookSync sync';
+    ctx.beginMethod(spec, m.params, m.body);
+    ctx.inAsyncCore = true;
+    out.push(`${i1}private ${stat}${spec.coreReturnType} ${spec.name}Core(${coreParamsSig}) {`);
+    emitParamDefaults(ctx, m, spec, 2, out);
+    out.push(...printStmtList(ctx, m.body.slice(0, tryIdx), 2));
+    out.push(`${i2}try {`);
+    ctx.pushScope();
+    out.push(...printStmtList(ctx, tryStmt.tryBody.slice(0, fetchIdx + 1), 3));
+    const savedRet = spec.coreReturnType;
+    spec.coreReturnType = 'void';
+    out.push(`${i3}sync.commit(() -> {`);
+    out.push(...printStmtList(ctx, tryStmt.tryBody.slice(fetchIdx + 1), 4));
+    out.push(`${i3}});`);
+    spec.coreReturnType = savedRet;
+    ctx.popScope();
+    const rawEx = ctx.freshTemp('_ex');
+    out.push(`${i2}} catch (Throwable ${rawEx}) {`);
+    ctx.pushScope();
+    if (tryStmt.catchVar) {
+        const binding = ctx.declareVar(tryStmt.catchVar, 'Throwable', { kind: 'any' });
+        out.push(`${i3}Throwable ${binding.javaName} = (${rawEx} instanceof java.util.concurrent.CompletionException && ${rawEx}.getCause() != null) ? ${rawEx}.getCause() : ${rawEx};`);
+    }
+    spec.coreReturnType = 'void';
+    out.push(`${i3}sync.commit(() -> {`);
+    out.push(...printStmtList(ctx, tryStmt.catchBody, 4));
+    out.push(`${i3}});`);
+    spec.coreReturnType = savedRet;
+    ctx.popScope();
+    out.push(`${i2}}`);
+    out.push(...printStmtList(ctx, m.body.slice(tryIdx + 1), 2));
+    out.push(`${i2}return null;`);
+    out.push(`${i1}}`);
+    ctx.inAsyncCore = false;
     ctx.endMethod();
     return out;
 }

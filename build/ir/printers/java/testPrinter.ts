@@ -180,6 +180,10 @@ export class JavaTestPrinter {
         });
         if (fn.isAsync) this.open('return BaseExchange.supplyAsync(() ->');
         const start = this.lines.length;
+        if (this.className === 'TestOrderBook' && fn.name === 'testOrderBook') {
+            // extend reads entrySet once, snapshotting both sides and metadata under the WS frame lock.
+            this.line('if (orderbook instanceof java.util.Map<?, ?>) orderbook = exchange.extend(null, orderbook);');
+        }
         // Java doesn't expose the WS ArrayCache variants used by this one base check.
         if (!(this.className === 'TestSafeMethods' && fn.name === 'testCacheSafeCalls')) this.block(fn.body);
         if (ret !== 'void' && !definitelyExits(fn.body)) this.line('return null;');

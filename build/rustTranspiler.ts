@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path, { basename } from 'node:path';
-import { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG } from 'ast-transpiler';
+import { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG } from './ir/forbiddenHelpers.js';
 import log from 'ololog';
 import { isMainEntry } from './transpile.js';
 import errorHierarchy from '../js/src/base/errorHierarchy.js';

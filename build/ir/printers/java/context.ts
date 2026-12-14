@@ -236,6 +236,9 @@ export class JavaPrintContext {
                 } else {
                     asyncConverter = `.thenApply(${typedInfo.javaReturnType}::new)`;
                 }
+            } else if (this.isWs && m.name === 'fetchOrderBookSnapshot') {
+                publicReturnType = 'CompletableFuture<Void>';
+                coreReturnType = 'Void';
             } else if (m.isOverride && (m.baseDeclaringClass === 'BaseExchange' || m.baseDeclaringClass === 'Exchange' || m.baseDeclaringClass === 'PredictionExchange')) {
                 // Unwrapped base async override (e.g. unWatchTrades, unWatchOrderBook, unWatchOHLCV, fetchOutcome)
                 publicReturnType = 'CompletableFuture<Object>';
@@ -308,6 +311,9 @@ export class JavaPrintContext {
     private resolveSyncReturnType(m: IRMethod): string {
         const raw = m.rawReturnTypeName;
         if (raw === 'void') return 'void';
+        if (this.isWs && m.name === 'handleOrderBookMessage' && !m.isOverride && m.returnType.kind !== 'void') {
+            return 'Object';
+        }
         if (raw && UNIFIED_TYPED_MAP_RETURNS[raw]) {
             return UNIFIED_TYPED_MAP_RETURNS[raw];
         }

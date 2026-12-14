@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import Transpiler, {
+import {
     FORBIDDEN_HELPERS_BY_LANG,
     assertNoForbiddenHelpers,
     findForbiddenHelperCalls,
-} from 'ast-transpiler';
+} from '../ir/forbiddenHelpers.js';
 
 const REPO_ROOT = process.cwd();
 
@@ -82,28 +82,23 @@ for (const target of SCAN_TARGETS) {
     });
 }
 
-test('untyped fallback triggers explicit fail-loud transpile-time error across Go, Java, C#, and Rust', () => {
-    const strict = new Transpiler({ verbose: false, failOnForbiddenHelpers: true });
-
+test('assertNoForbiddenHelpers fails loud on deleted helper calls across Go, Java, C#, and Rust', () => {
     assert.throws(
-        () => strict.transpileGo('class T { f(a: any, b: any) { return a + b; } }'),
-        /Refusing to emit deleted runtime helper.*Add/s,
+        () => assertNoForbiddenHelpers('func f(a, b any) any { return Add(a, b) }', 'go', new Set(FORBIDDEN_HELPERS_BY_LANG.go), 'go/v4/demo.go'),
+        /Refusing to emit deleted runtime helper.*demo\.go:1.*Add/s,
     );
     assert.throws(
-        () => strict.transpileJava('class T { f(d: any) { return Object.values(d); } }'),
-        /Refusing to emit deleted runtime helper.*Helpers\.objectValues/s,
+        () => assertNoForbiddenHelpers('Object f(Object d) { return Helpers.objectValues(d); }', 'java', new Set(FORBIDDEN_HELPERS_BY_LANG.java), 'Demo.java'),
+        /Refusing to emit deleted runtime helper.*Demo\.java:1.*Helpers\.objectValues/s,
     );
     assert.throws(
-        () => strict.transpileCSharp('class T { f(n: any) { return n.toFixed(2); } }'),
-        /Refusing to emit deleted runtime helper.*toFixed/s,
+        () => assertNoForbiddenHelpers('object f(object n) { return toFixed(n, 2); }', 'csharp', new Set(FORBIDDEN_HELPERS_BY_LANG.csharp), 'cs/ccxt/exchanges/demo.cs'),
+        /Refusing to emit deleted runtime helper.*demo\.cs:1.*toFixed/s,
     );
-    assert.throws(
-        () => strict.transpileRust('class T { f(x: any) { return x.toFixed(2); } }'),
-        /Refusing to emit deleted runtime helper.*to_fixed/s,
-    );
-
     assert.throws(
         () => assertNoForbiddenHelpers('fn f(x: Value) -> Value { object_keys(&x) }', 'rust', new Set(FORBIDDEN_HELPERS_BY_LANG.rust), 'rust/ccxt-pro/src/pro/demo.rs'),
-        /demo\.rs:1.*object_keys/s,
+        /Refusing to emit deleted runtime helper.*demo\.rs:1.*object_keys/s,
     );
+    // Comments and string literals must not trigger false positives.
+    assert.doesNotThrow(() => assertNoForbiddenHelpers('// Add(a, b)\nvar s = "Helpers.objectValues(d)";', 'java', new Set(FORBIDDEN_HELPERS_BY_LANG.java), 'Clean.java'));
 });
