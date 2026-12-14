@@ -745,18 +745,8 @@ func SetExchangeProp(exchange2 any, prop2 any, value any) {
 	exchange.SetProperty(exchange, capitalized, value)
 }
 
-// initExchange function to initialize an exchange (stub)
-func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
-	var exchangeOptions any = nil
-	var ws bool = false
-	if len(options) > 0 {
-		exchangeOptions = options[0]
-		if len(options) > 1 {
-			if b, ok := options[1].(bool); ok {
-				ws = b
-			}
-		}
-	}
+func InitExchange(exchangeId string, exchangeOptions map[string]any, wsFlags ...bool) ccxt.ICoreExchange {
+	ws := len(wsFlags) > 0 && wsFlags[0]
 	if exchangeOptions == nil {
 		exchangeOptions = make(map[string]any)
 	}
@@ -766,29 +756,28 @@ func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 		// prediction exchanges carry their watch* methods on the prediction package (go/v4/prediction),
 		// there is no prediction-pro variant, so under --prediction route WS there too
 		if GetCliArgValue("--prediction") {
-			instance, success = ccxtPrediction.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
+			instance, success = ccxtPrediction.DynamicallyCreateInstance(exchangeId, exchangeOptions)
 		} else {
-			instance, success = ccxtPro.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
+			instance, success = ccxtPro.DynamicallyCreateInstance(exchangeId, exchangeOptions)
 		}
 	} else {
 		// the --prediction flag forces the prediction-markets package (go/v4/prediction) for
 		// ids present in both (e.g. hyperliquid); otherwise regular ccxt wins, prediction is fallback
 		forcePrediction := GetCliArgValue("--prediction")
 		if forcePrediction {
-			instance, success = ccxtPrediction.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
+			instance, success = ccxtPrediction.DynamicallyCreateInstance(exchangeId, exchangeOptions)
 			if !success {
 				// ids not in the prediction package (e.g. the base "Exchange" used for utility calls)
 				// fall back to regular ccxt so the harness can still construct them under --prediction
-				instance, success = ccxt.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
+				instance, success = ccxt.DynamicallyCreateInstance(exchangeId, exchangeOptions)
 			}
 		} else {
-			instance, success = ccxt.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
+			instance, success = ccxt.DynamicallyCreateInstance(exchangeId, exchangeOptions)
 			if !success {
-				instance, success = ccxtPrediction.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
+				instance, success = ccxtPrediction.DynamicallyCreateInstance(exchangeId, exchangeOptions)
 			}
 		}
 	}
-	// instance, success := ccxt.DynamicallyCreateInstance(exchangeId.(string), exchangeOptions.(map[string]any))
 	if !success {
 		return nil
 	}
