@@ -1,16 +1,3 @@
 {
-    "ts/src/base/Exchange.ts": 43,
-    "ts/src/binance.ts": 17,
-    "ts/src/bithumb.ts": 1,
-    "ts/src/bitopro.ts": 1,
-    "ts/src/bitrue.ts": 1,
-    "ts/src/bittrade.ts": 1,
-    "ts/src/blofin.ts": 2,
-    "ts/src/cryptocom.ts": 1,
-    "ts/src/gate.ts": 2,
-    "ts/src/kraken.ts": 2,
-    "ts/src/lighter.ts": 3,
-    "ts/src/mexc.ts": 2,
-    "ts/src/modetrade.ts": 4,
-    "ts/src/nado.ts": 2
+    "ts/src/base/Exchange.ts": 9
 }
