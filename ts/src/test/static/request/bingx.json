@@ -2298,6 +2298,78 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "mark OHLCV limits the window from since without including the next candle",
+                "method": "fetchOHLCV",
+                "url": "https://open-api.bingx.com/openApi/swap/v1/market/markPriceKlines?endTime=1796975279999&interval=1m&limit=1&startTime=1796975219999&symbol=BTC-USDT&timestamp=1796986054611",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796975220000,
+                    1,
+                    {
+                        "price": "mark",
+                        "until": 1796975460000
+                    }
+                ]
+            },
+            {
+                "description": "mark OHLCV uses open time at an inclusive single-candle boundary",
+                "method": "fetchOHLCV",
+                "url": "https://open-api.bingx.com/openApi/swap/v1/market/markPriceKlines?endTime=1796975220000&interval=1m&limit=1&startTime=1796975219999&symbol=BTC-USDT&timestamp=1796986054611",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796975220000,
+                    1,
+                    {
+                        "price": "mark",
+                        "until": 1796975220000
+                    }
+                ]
+            },
+            {
+                "description": "inverse swap OHLCV preserves an off-grid until",
+                "method": "fetchOHLCV",
+                "url": "https://open-api.bingx.com/openApi/cswap/v1/market/klines?endTime=1796975460000&interval=5m&limit=2&symbol=BTC-USD&timestamp=1796986075255",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ]
+            },
+            {
+                "description": "spot OHLCV preserves an off-grid until",
+                "method": "fetchOHLCV",
+                "url": "https://open-api.bingx.com/openApi/spot/v1/market/kline?endTime=1796975460000&interval=5m&limit=2&symbol=BTC-USDT&timeZone=0&timestamp=1796986074855",
+                "input": [
+                    "BTC/USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ]
+            },
+            {
+                "description": "linear swap OHLCV aligns an off-grid until to the previous candle open",
+                "method": "fetchOHLCV",
+                "url": "https://open-api.bingx.com/openApi/swap/v3/quote/klines?endTime=1796975400000&interval=5m&limit=2&symbol=BTC-USDT&timestamp=1796986075155",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ]
+            },
+            {
                 "description": "spot ohlcv",
                 "method": "fetchOHLCV",
                 "url": "https://open-api.bingx.com/openApi/spot/v1/market/kline?interval=1m&symbol=BTC-USDT&timeZone=0&timestamp=1709992986762",
@@ -2415,6 +2487,32 @@
             }
         ],
         "fetchFundingRateHistory": [
+            {
+                "description": "funding rate history without since keeps the latest rates",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796716800000
+                    }
+                ],
+                "url": "https://open-api.bingx.com/openApi/swap/v2/quote/fundingRate?endTime=1796716800000&limit=2&symbol=BTC-USDT&timestamp=1796986036965"
+            },
+            {
+                "description": "bounded single request returns the earliest funding rates",
+                "method": "fetchFundingRateHistory",
+                "url": "https://open-api.bingx.com/openApi/swap/v2/quote/fundingRate?endTime=1796716800000&limit=1000&startTime=1796630400000&symbol=BTC-USDT&timestamp=1796986036765",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796630400000,
+                    2,
+                    {
+                        "until": 1796716800000
+                    }
+                ]
+            },
             {
                 "description": "fundingRateHistory",
                 "method": "fetchFundingRateHistory",

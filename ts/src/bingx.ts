@@ -1255,18 +1255,17 @@ export default class bingx extends Exchange {
         if (limit !== undefined) {
             request['limit'] = requestLimit;
         }
-        const until = this.safeInteger2 (paramsPaginate, 'until', 'endTime');
-        const paramsUntil = (until !== undefined) ? this.omit (paramsPaginate, [ 'until' ]) : paramsPaginate;
+        const until = this.safeInteger2 (paramsPaginate, 'endTime', 'until');
+        const paramsUntil = this.omit (paramsPaginate, [ 'until', 'endTime' ]);
+        const duration = this.parseTimeframe (timeframe) * 1000;
         if (until !== undefined) {
             if (since !== undefined) {
                 // the exchange aligns the window to endTime, so keep it within limit candles of since
-                const duration = this.parseTimeframe (timeframe) * 1000;
                 request['endTime'] = Math.min (until, this.sum (since, duration * requestLimit));
             } else {
                 request['endTime'] = until;
             }
         } else if ((this.safeBool (market, 'inverse', false)) && (since !== undefined)) {
-            const duration = this.parseTimeframe (timeframe) * 1000;
             request['endTime'] = this.sum (since, duration * requestLimit);
         }
         let response: Dict;
@@ -1283,8 +1282,21 @@ export default class bingx extends Exchange {
                 const price = this.safeString (paramsUntil, 'price');
                 const paramsPrice = this.omit (paramsUntil, 'price');
                 if (price === 'mark') {
+                    if ((since !== undefined) && (until !== undefined)) {
+                        // Mark klines include endTime, so exclude the next candle from the limit-sized window.
+                        const windowEnd: Int = this.parseToInt (this.sum (since, duration * requestLimit));
+                        const inclusiveEnd: Int = this.parseToInt (this.sum (windowEnd, -1));
+                        if (inclusiveEnd < until) {
+                            request['endTime'] = inclusiveEnd;
+                        }
+                    }
                     response = await this.swapV1PublicGetMarketMarkPriceKlines (this.extend (request, paramsPrice));
                 } else {
+                    if ((until !== undefined) && (since === undefined) && (duration <= 86400000)) {
+                        // For end-only requests, linear klines can round up to the next candle open.
+                        const intervals: Int = this.parseToInt (Math.floor (until / duration));
+                        request['endTime'] = intervals * duration;
+                    }
                     response = await this.swapV3PublicGetQuoteKlines (this.extend (request, paramsPrice));
                 }
             }
@@ -1328,7 +1340,19 @@ export default class bingx extends Exchange {
         if (this.safeList (response, 'data') === undefined && this.safeDict (response, 'data') !== undefined) {
             ohlcvs = [ this.safeDict (response, 'data') ];
         }
-        return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
+        if (until === undefined) {
+            return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
+        }
+        const parsed = this.parseOHLCVs (ohlcvs, market, timeframe, since);
+        const bounded: OHLCV[] = [];
+        for (let i = 0; i < parsed.length; i++) {
+            const candle = parsed[i];
+            const timestamp = this.safeInteger (candle, 0);
+            if ((timestamp !== undefined) && (timestamp <= until)) {
+                bounded.push (candle);
+            }
+        }
+        return this.filterBySinceLimit (bounded, since, limit, 0) as OHLCV[];
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -1376,7 +1400,7 @@ export default class bingx extends Exchange {
             ];
         }
         return [
-            this.safeInteger2 (ohlcv, 'time', 'closeTime'),
+            this.safeIntegerN (ohlcv, [ 'time', 'openTime', 'closeTime' ]),
             this.safeNumber (ohlcv, 'open'),
             this.safeNumber (ohlcv, 'high'),
             this.safeNumber (ohlcv, 'low'),
@@ -1917,7 +1941,12 @@ export default class bingx extends Exchange {
             request['limit'] = Math.min (limit, 1000); // api maximum 1000
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsPaginate);
-        const response = await this.swapV2PublicGetQuoteFundingRate (this.extend (requestUntil, paramsUntil));
+        const fundingRequest: Dict = this.extend (requestUntil, paramsUntil);
+        if ((since !== undefined) && (limit !== undefined) && (limit > 0) && (this.safeInteger (fundingRequest, 'endTime') !== undefined)) {
+            // BingX applies its limit newest-first. Fetch the widest single page and apply the unified limit after sorting.
+            fundingRequest['limit'] = 1000;
+        }
+        const response = await this.swapV2PublicGetQuoteFundingRate (fundingRequest);
         //
         //    {
         //        "code":0,
