@@ -1523,8 +1523,14 @@ export class CSharpPrinter implements IRPrinter {
                     if (type) this.parameterTypes.set(p, type);
                 } else if (!sites.length) {
                     if (this.documentedInteger(m, p, flow)) this.parameterTypes.set(p, 'Int64');
-                } else if (args.every(a => a.kind === 'varRef' || a.kind === 'intLit')) {
-                    const types = sites.map(s => this.integerSource(s.args[i], s.body));
+                } else {
+                    // A TS number assertion on an integer payload does not change its JSON representation.
+                    const types = sites.map(({ args, body }) => {
+                        let arg = args[i];
+                        while (arg.kind === 'paren' || (arg.kind === 'cast' && arg.targetType.kind === 'float')) arg = arg.expr;
+                        if (arg !== args[i] && !this.onlyPayloadReads(flow)) return undefined;
+                        return arg.kind === 'varRef' || arg.kind === 'intLit' ? this.integerSource(arg, body) : undefined;
+                    });
                     if (types.every(t => t !== undefined)) {
                         this.parameterTypes.set(p, types.includes('Int64?') ? 'Int64?' : 'Int64');
                     }
@@ -4731,7 +4737,7 @@ export class CSharpPrinter implements IRPrinter {
                     printedArgs.push(this.printExpr(arg));
                 } else if (collection && i === 0) {
                     printedArgs.push(this.printCollectionInput(arg, collection.input));
-                } else if (expectedParamT === 'object' && ownSig) {
+                } else if (expectedParamT === 'object' && ownSig && BASE_FROM_HELPERS[this.inferExprCsType(arg)]) {
                     printedArgs.push(this.printPayload(arg));
                 } else if (expectedParamT !== undefined && expectedParamT !== 'object') {
                     printedArgs.push(this.coerceExpr(arg, expectedParamT));
@@ -6220,6 +6226,10 @@ export class CSharpPrinter implements IRPrinter {
         // Coercing the result again would apply ?? to non-nullable numerics.
         if (expr.kind === 'ternary') return this.printExpr(expr, targetCsType);
         if (expr.kind === 'paren') return `(${this.coerceExpr(expr.expr, targetCsType)})`;
+        if (expr.kind === 'cast' && expr.targetType.kind === 'float' && (targetCsType === 'Int64' || targetCsType === 'Int64?')) {
+            const inner = this.inferExprCsType(expr.expr);
+            if (inner === 'Int64' || inner === 'Int64?') return this.coerceExpr(expr.expr, targetCsType, inner);
+        }
         // The per-symbol snapshot future is settled with the populated
         // ArrayCache, unlike the live position hash which receives one row.
         if (targetCsType === 'ccxt.Position' && expr.kind === 'awaitExpr' && expr.expr.kind === 'methodCall'
@@ -6281,9 +6291,8 @@ export class CSharpPrinter implements IRPrinter {
             ? targetCsType.slice(0, -1)
             : targetCsType;
 
-        // A base contract can spell the same list row with or without
-        // namespace qualification. Both aliases bind to one typed converter.
         if (tgt === 'object') return BASE_FROM_HELPERS[srcType] ? this.wireValue(srcType, raw) : raw;
+        // Both namespace spellings of a list row bind to the same typed converter.
         if (srcType === tgt || srcType === targetCsType
             || (BASE_TO_HELPERS[tgt] && BASE_TO_HELPERS[tgt] === BASE_TO_HELPERS[srcType])) {
             return raw;
