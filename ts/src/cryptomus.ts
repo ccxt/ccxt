@@ -6,7 +6,7 @@ import Exchange from './abstract/cryptomus.js';
 import { ArgumentsRequired, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Balances, Currencies, Dict, Dictionary, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Dict, Dictionary, int, Int, Market, Num, Order, OrderBook, OrderType, OrderSide, Str, Ticker, Trade, TradingFees, Fee, List, Endpoint, NullableDict, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -700,7 +700,7 @@ export default class cryptomus extends Exchange {
             const balanceEntry = this.safeDict (balance, i);
             const currencyId = this.safeString (balanceEntry, 'ticker');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balanceEntry, 'available');
             account['used'] = this.safeString (balanceEntry, 'held');
             if (code !== undefined) {
@@ -1151,7 +1151,7 @@ export default class cryptomus extends Exchange {
         return result;
     }
 
-    parseFeeTiers (feeTiers: any[], market: Market = undefined): Dict {
+    parseFeeTiers (feeTiers: List, market: Market = undefined): Dict {
         const takerFees: List = [];
         const makerFees: List = [];
         for (let i = 0; i < feeTiers.length; i++) {
@@ -1209,7 +1209,7 @@ export default class cryptomus extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

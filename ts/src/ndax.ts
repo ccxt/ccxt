@@ -7,7 +7,7 @@ import { ExchangeError, AuthenticationError, InsufficientFunds, BadSymbol, Order
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { totp } from './base/functions/totp.js';
-import type { IndexType, Balances, Currency, CurrencyInterface, Int, List, Market, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Num, Account, Currencies, Dict, int, LedgerEntry, DepositAddress, NullableDict, Status, Endpoint, Bool } from './base/types.js';
+import type { IndexType, BalanceAccount, Balances, Currency, CurrencyInterface, Int, List, Market, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Num, Account, Currencies, Dict, int, LedgerEntry, DepositAddress, NullableDict, Status, Endpoint, Bool } from './base/types.js';
 // ---------------------------------------------------------------------------
 
 /**
@@ -687,7 +687,7 @@ export default class ndax extends Exchange {
         });
     }
 
-    override parseOrderBook (orderbook: object[], symbol: any, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey:IndexType = 6, amountKey:IndexType = 8, countOrIdKey: IndexType = 2) {
+    override parseOrderBook (orderbook: object[], symbol: Str, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2): OrderBook {
         let nonce = this.safeInteger (this.safeList (orderbook, 0), 0);
         let latestTimestamp = this.safeInteger ([ timestamp ], 0);
         const result: Dict = {
@@ -944,7 +944,7 @@ export default class ndax extends Exchange {
         return this.parseTicker (response, market);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1501603632000, // 0 DateTime
@@ -1272,7 +1272,7 @@ export default class ndax extends Exchange {
             const currencyId = this.safeString (balance, 'ProductId');
             if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id)) {
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['total'] = this.safeString (balance, 'Amount');
                 account['used'] = this.safeString (balance, 'Hold');
                 if (code !== undefined) {
@@ -2793,7 +2793,7 @@ export default class ndax extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (code === 404) {
             throw new AuthenticationError (this.id + ' ' + body);
         }

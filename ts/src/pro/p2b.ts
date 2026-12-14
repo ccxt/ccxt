@@ -72,7 +72,7 @@ export default class p2b extends p2bRest {
      * @param {object} [params] extra parameters specific to the p2b api
      * @returns {object} data from the websocket stream
      */
-    async subscribe (name: string, messageHash: string, request: any[], params: Dict = {}) {
+    async subscribe (name: string, messageHash: string, request: List, params: Dict = {}): Promise<unknown> {
         const url = this.safeString (this.urls['api'], 'ws', '');
         const subscribe: Dict = {
             'method': name,
@@ -110,7 +110,7 @@ export default class p2b extends p2bRest {
             channel,
         ];
         const messageHash = 'kline::' + market['symbol'];
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribe ('kline.subscribe', messageHash, request, params);
+        const ohlcv = await this.subscribe ('kline.subscribe', messageHash, request, params) as ArrayCacheByTimestamp;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbol, limit);
@@ -142,7 +142,7 @@ export default class p2b extends p2bRest {
         tickerSubs[tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         const request = Object.keys (tickerSubs);
         this.options['tickerSubs'] = tickerSubs;
-        return await this.subscribe (nameOption + '.subscribe', nameOption + '::' + this.safeString (market, 'symbol', ''), request, paramsName);
+        return await this.subscribe (nameOption + '.subscribe', nameOption + '::' + this.safeString (market, 'symbol', ''), request, paramsName) as Ticker;
     }
 
     /**
@@ -261,7 +261,7 @@ export default class p2b extends p2bRest {
             limitResolved,
             interval,
         ];
-        const orderbook: WsOrderBook = await this.subscribe (name, messageHash, request, params);
+        const orderbook = await this.subscribe (name, messageHash, request, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -411,7 +411,7 @@ export default class p2b extends p2bRest {
         return message;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //    {
         //        "method": "depth.update",
@@ -473,7 +473,7 @@ export default class p2b extends p2bRest {
         client.resolve (orderbook, messageHash);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -530,12 +530,12 @@ export default class p2b extends p2bRest {
         this.options['tickerSubs'] = this.createSafeDictionary ();
     }
 
-    override onError (client: Client, error: any) {
+    override onError (client: Client, error: unknown): void {
         this.resetTickerSubscriptions ();
         super.onError (client, error);
     }
 
-    override onClose (client: Client, error: any) {
+    override onClose (client: Client, error: unknown): void {
         this.resetTickerSubscriptions ();
         super.onClose (client, error);
     }

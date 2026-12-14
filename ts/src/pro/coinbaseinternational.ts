@@ -2,7 +2,8 @@
 
 import coinbaseinternationalRest from '../coinbaseinternational.js';
 import { ExchangeError, NotSupported, ArgumentsRequired } from '../base/errors.js';
-import { Ticker, Int, Str, Trade, OrderBook, Market, Dict, Strings, FundingRate, FundingRates, Tickers, OHLCV, Bool, Balances, Order, Position, OrderType, OrderSide, Num, type int, Dictionary } from '../base/types.js';
+import { Ticker, Int, Str, Trade, OrderBook, Market, Dict, Strings, FundingRate, FundingRates, Tickers, OHLCV, Bool, Balances, Order, Position, OrderType, OrderSide, Num, type int, Dictionary, List, NullableList } from '../base/types.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
@@ -166,7 +167,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the subscription result
      */
-    async subscribe (channels: string[], messageHashes: string[], isPrivate: boolean = false, params: Dict = {}) {
+    async subscribe (channels: string[], messageHashes: string[], isPrivate: boolean = false, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('subscribe', params);
         let url = this.getWsUrl (false);
         let method = 'public/subscribe';
@@ -207,7 +208,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {boolean} true when unsubscription has been requested
      */
-    async unSubscribe (channels: string[], isPrivate: boolean = false, params: Dict = {}) {
+    async unSubscribe (channels: string[], isPrivate: boolean = false, params: Dict = {}): Promise<boolean> {
         const paramsResolved = this.handleRouteAndParams ('unSubscribe', params);
         let url = this.getWsUrl (false);
         let method = 'public/unsubscribe';
@@ -254,10 +255,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const paramsResolved = this.handleRouteAndParams ('watchBalance', params);
         const [ currency, paramsCurrency ] = this.handleOptionStringAndParams (paramsResolved, 'watchBalance', 'currency', 'any');
         const channel = 'user.portfolio.' + currency;
-        return await this.subscribe ([ channel ], [ 'balance' ], true, paramsCurrency);
+        return await this.subscribe ([ channel ], [ 'balance' ], true, paramsCurrency) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeDict (params, 'data', {});
         const parsed = this.parseBalanceList (data, [ data ]);
@@ -292,7 +293,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             symbolResolved = this.safeString (market, 'symbol');
             channel = 'user.trades.' + this.safeString (market, 'id', '') + '.' + interval;
         }
-        const trades: ArrayCacheBySymbolById = await this.subscribe ([ channel ], [ channel ], true, paramsInterval);
+        const trades = await this.subscribe ([ channel ], [ channel ], true, paramsInterval) as ArrayCacheBySymbolById;
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limit, true);
     }
 
@@ -307,7 +308,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchMyTrades', params);
         const [ interval, paramsInterval ] = this.handleOptionStringAndParams (paramsResolved, 'watchMyTrades', 'interval', 'raw');
         let channel = 'user.trades.any.any.' + interval;
@@ -320,7 +321,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe ([ channel ], true, paramsInterval);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel');
         const data = this.safeList (params, 'data', []);
@@ -363,7 +364,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             symbolResolved = this.safeString (market, 'symbol');
             channel = 'user.orders.' + this.safeString (market, 'id', '') + '.' + interval;
         }
-        const orders: ArrayCacheBySymbolById = await this.subscribe ([ channel ], [ channel ], true, paramsInterval);
+        const orders = await this.subscribe ([ channel ], [ channel ], true, paramsInterval) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -396,7 +397,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         for (let i = 0; i < symbolsLength; i++) {
             channels.push ('user.orders.' + this.safeString (this.market (this.safeString (symbolsResolved, i, '')), 'id', '') + '.' + interval);
         }
-        const orders: ArrayCacheBySymbolById = await this.subscribe (channels, channels, true, paramsInterval);
+        const orders = await this.subscribe (channels, channels, true, paramsInterval) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (undefined, limit);
@@ -416,7 +417,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchOrders', params);
         const [ interval, paramsInterval ] = this.handleOptionStringAndParams (paramsResolved, 'watchOrders', 'interval', 'raw');
         let channel = 'user.orders.any.any.' + interval;
@@ -429,7 +430,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe ([ channel ], true, paramsInterval);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);
@@ -486,7 +487,8 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
         const positions = await this.subscribe (channels, channels, true, paramsInterval);
         if (this.newUpdates) {
-            return positions;
+            // The subscription resolves the live position cache, not a JSON list.
+            return positions as Position[];
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsResolved, since, limit, true);
     }
@@ -502,7 +504,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchPositions', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -524,7 +526,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe (channels, true, paramsInterval);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
@@ -608,7 +610,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchFundingRate', params);
         return await this.unWatchTicker (symbol, paramsResolved);
     }
@@ -624,7 +626,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchFundingRates', params);
         return await this.unWatchTickers (symbols, paramsResolved);
     }
@@ -650,7 +652,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const [ interval, paramsInterval ] = this.handleOptionStringAndParams (paramsResolved, 'watchTicker', 'interval', '100ms');
         const isPrivate = interval === 'raw';
         const channel = 'ticker.' + this.safeString (market, 'id', '') + '.' + interval;
-        return await this.subscribe ([ channel ], [ channel ], isPrivate, paramsInterval);
+        return await this.subscribe ([ channel ], [ channel ], isPrivate, paramsInterval) as Ticker;
     }
 
     /**
@@ -664,7 +666,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchTicker', params);
         return await this.unWatchTickers ([ symbol ], paramsResolved);
     }
@@ -718,7 +720,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchTickers', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -778,7 +780,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchMarkPrice', params);
         return await this.unWatchTicker (symbol, paramsResolved);
     }
@@ -794,7 +796,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchMarkPrices', params);
         return await this.unWatchTickers (symbols, paramsResolved);
     }
@@ -845,7 +847,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchBidsAsks', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -859,7 +861,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe (channels, false, paramsResolved);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeDict (params, 'data', {});
         const ticker = this.parseTicker (data);
@@ -869,7 +871,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         client.resolve (ticker, channel);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeDict (params, 'data', {});
         const ticker = this.parseWsBidAsk (data);
@@ -879,7 +881,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         client.resolve (ticker, channel);
     }
 
-    parseWsBidAsk (ticker: any, market: Market = undefined): Ticker {
+    parseWsBidAsk (ticker: Dict, market: Market = undefined): Ticker {
         const marketId = this.safeString (ticker, 'instrument_name');
         const marketResolved = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (ticker, 'timestamp');
@@ -915,7 +917,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             await this.loadMarkets ();
         }
         const symbolResolved = this.symbol (symbol);
-        const ohlcvs = await this.watchOHLCVForSymbols ([ [ symbolResolved, timeframe ] ], since, limit, paramsResolved);
+        const ohlcvs: Dictionary<Dictionary<OHLCV[]>> = await this.watchOHLCVForSymbols ([ [ symbolResolved, timeframe ] ], since, limit, paramsResolved);
         const bySymbol: Dict = ohlcvs[symbolResolved];
         return bySymbol[timeframe];
     }
@@ -933,7 +935,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a dictionary of OHLCV arrays indexed by symbol and timeframe
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         const paramsResolved = this.handleRouteAndParams ('watchOHLCVForSymbols', params);
         const symbolsAndTimeframesLength = symbolsAndTimeframes.length;
         if (symbolsAndTimeframesLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
@@ -950,7 +952,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             const market = this.market (this.safeString (current, 0));
             channels.push ('chart.trades.' + this.safeString (market, 'id', '') + '.' + resolution);
         }
-        const [ symbol, timeframe, ohlcv ]: [ string, string, ArrayCacheByTimestamp ] = await this.subscribe (channels, channels, false, paramsResolved);
+        const [ symbol, timeframe, ohlcv ] = await this.subscribe (channels, channels, false, paramsResolved) as [ string, string, ArrayCacheByTimestamp ];
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbol, limit);
@@ -971,7 +973,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchOHLCV', params);
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], paramsResolved);
     }
@@ -987,7 +989,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchOHLCVForSymbols', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1004,7 +1006,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe (channels, false, paramsResolved);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const messageHash = this.safeString (params, 'channel', '');
         const parts = messageHash.split ('.');
@@ -1028,7 +1030,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         client.resolve (resolved, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 'tick'),
             this.safeNumber (ohlcv, 'open'),
@@ -1084,7 +1086,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             const market = this.market (this.safeString (symbolsResolved, i, ''));
             channels.push ('trades.' + this.safeString (market, 'id', '') + '.' + interval);
         }
-        const trades: ArrayCache = await this.subscribe (channels, channels, isPrivate, paramsInterval);
+        const trades = await this.subscribe (channels, channels, isPrivate, paramsInterval) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             const first = this.safeDict (trades, 0);
@@ -1105,7 +1107,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchTrades', params);
         return await this.unWatchTradesForSymbols ([ symbol ], paramsResolved);
     }
@@ -1121,7 +1123,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchTradesForSymbols', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1136,7 +1138,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe (channels, interval === 'raw', paramsInterval);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const channel = this.safeString (params, 'channel', '');
         const data = this.safeList (params, 'data', []);
@@ -1212,7 +1214,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             const market = this.market (this.safeString (symbols, i, ''));
             channels.push ('book.' + this.safeString (market, 'id', '') + descriptor);
         }
-        const orderbook: WsOrderBook = await this.subscribe (channels, channels, isPrivate, paramsChannel);
+        const orderbook: WsOrderBook = await this.subscribe (channels, channels, isPrivate, paramsChannel) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -1227,7 +1229,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchOrderBook', params);
         return await this.unWatchOrderBookForSymbols ([ symbol ], paramsResolved);
     }
@@ -1243,7 +1245,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unWatchOrderBookForSymbols', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1266,7 +1268,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return await this.unSubscribe (channels, interval === 'raw', paramsChannel);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeDict (params, 'data', {});
         const type = this.safeString (data, 'type', 'snapshot');
@@ -1345,7 +1347,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         await this.subscribe ([ channel ], [ channel ], isPrivate, {});
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: NullableList): void {
         const action = this.safeString (delta, 0);
         const price = this.safeNumber (delta, 1);
         const amount = this.safeNumber (delta, 2);
@@ -1356,7 +1358,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List[]): void {
         const deltasLength = deltas.length;
         for (let i = 0; i < deltasLength; i++) {
             this.handleDelta (bookside, this.safeList (deltas, i));
@@ -1388,7 +1390,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         return true;
     }
 
-    async handleHeartbeat (client: Client, message: Dict) {
+    async handleHeartbeat (client: Client, message: Dict): Promise<void> {
         const params = this.safeDict (message, 'params', {});
         const data = this.safeString (params, 'data');
         if (data === 'test_request') {
@@ -1401,7 +1403,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -1460,7 +1462,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         }
     }
 
-    handleAuthenticationMessage (client: Client, message: Dict) {
+    handleAuthenticationMessage (client: Client, message: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -1494,7 +1496,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the authentication response
      */
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<Dict> {
         const paramsResolved = this.handleRouteAndParams ('authenticate', params);
         const url = this.getWsUrl (true);
         const client = this.client (url);
@@ -1550,7 +1552,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {boolean} [isPrivate] whether to authenticate before sending the request
      * @returns {object} the exchange response
      */
-    async requestWs (method: string, params: Dict = {}, isPrivate: boolean = false) {
+    async requestWs (method: string, params: Dict = {}, isPrivate: boolean = false): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('requestWs', params);
         const url = this.getWsUrl (true);
         if (isPrivate) {
@@ -1787,7 +1789,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         if (limit !== undefined) {
             request['count'] = limit;
         }
-        const result = await this.requestWs ('private/get_open_orders_by_instrument', this.extend (request, paramsResolved), true);
+        const result = await this.requestWs ('private/get_open_orders_by_instrument', this.extend (request, paramsResolved), true) as List;
         return this.parseOrders (result, market, since, limit);
     }
 
@@ -1818,8 +1820,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             request['count'] = limit;
         }
         const result = await this.requestWs ('private/get_order_history_by_instrument', this.extend (request, paramsResolved), true);
-        const orders = this.safeList (result, 'orders', result);
-        return this.parseOrders (orders, market, since, limit);
+        // Both a bare order list and an envelope with an orders list are supported.
+        const orders = this.safeList (result, 'orders');
+        const rows = (orders === undefined) ? (result as List) : orders;
+        return this.parseOrders (rows, market, since, limit);
     }
 
     /**
@@ -1895,8 +1899,8 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             await this.loadMarkets ();
         }
         const symbolsResolved = this.marketSymbols (symbols);
-        const result = await this.requestWs ('private/get_positions', paramsResolved, true);
-        const positions = this.parsePositions (this.toArray (result));
+        const result = await this.requestWs ('private/get_positions', paramsResolved, true) as List;
+        const positions = this.parsePositions (result);
         return this.filterByArrayPositions (positions, 'symbol', symbolsResolved);
     }
 
@@ -1912,7 +1916,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    async setHeartbeat (interval: Int = 30, params: Dict = {}) {
+    async setHeartbeat (interval: Int = 30, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('setHeartbeat', params);
         const request = this.extend ({ 'interval': interval }, paramsResolved);
         return await this.requestWs ('public/set_heartbeat', request);
@@ -1929,7 +1933,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    async disableHeartbeat (params: Dict = {}) {
+    async disableHeartbeat (params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('disableHeartbeat', params);
         return await this.requestWs ('public/disable_heartbeat', paramsResolved);
     }
@@ -1949,7 +1953,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.scope] connection or account, default connection
      * @returns {object} the exchange response
      */
-    async setCancelOnDisconnect (enabled: Bool, params: Dict = {}) {
+    async setCancelOnDisconnect (enabled: Bool, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('setCancelOnDisconnect', params);
         const method = (enabled === true) ? 'private/enable_cancel_on_disconnect' : 'private/disable_cancel_on_disconnect';
         return await this.requestWs (method, paramsResolved, true);
@@ -1967,7 +1971,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.scope] connection or account, default connection
      * @returns {object} the exchange response
      */
-    async getCancelOnDisconnect (params: Dict = {}) {
+    async getCancelOnDisconnect (params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('getCancelOnDisconnect', params);
         return await this.requestWs ('private/get_cancel_on_disconnect', paramsResolved, true);
     }
@@ -1986,7 +1990,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    async unsubscribeAllWs (isPrivate: boolean = false, params: Dict = {}) {
+    async unsubscribeAllWs (isPrivate: boolean = false, params: Dict = {}): Promise<unknown> {
         const paramsResolved = this.handleRouteAndParams ('unsubscribeAllWs', params);
         const method = isPrivate ? 'private/unsubscribe_all' : 'public/unsubscribe_all';
         return await this.requestWs (method, paramsResolved, isPrivate);

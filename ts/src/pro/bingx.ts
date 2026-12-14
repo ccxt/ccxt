@@ -8,6 +8,7 @@ import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBy
 import type{ Int, Market, OHLCV, Str, Strings, OrderBook, Order, Trade, Balances, Ticker, Position, Dict, Bool, List, NullableList, NullableDict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -102,11 +103,11 @@ export default class bingx extends bingxRest {
         });
     }
 
-    async unWatch (messageHash: string, subMessageHash: string, subscribeHash: string, dataType: string, topic: string, market: Market, methodName: string, params: Dict = {}): Promise<any> {
+    async unWatch (messageHash: string, subMessageHash: string, subscribeHash: string, dataType: string, topic: string, market: Market, methodName: string, params: Dict = {}): Promise<unknown> {
         let marketType: Str = undefined;
         let subType: Str = undefined;
         let url: Str = undefined;
-        let query = undefined;
+        let query: Dict;
         [ marketType, query ] = this.handleMarketTypeAndParams (methodName, market, params);
         [ subType, query ] = this.handleSubTypeAndParams (methodName, market, query, 'linear');
         if (marketType === 'swap') {
@@ -189,7 +190,7 @@ export default class bingx extends bingxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -202,7 +203,7 @@ export default class bingx extends bingxRest {
         return await this.unWatch (messageHash, subMessageHash, messageHash, dataType, topic, market, methodName, params);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // swap
         //
@@ -425,7 +426,7 @@ export default class bingx extends bingxRest {
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -437,7 +438,7 @@ export default class bingx extends bingxRest {
         return await this.unWatch (messageHash, subMessageHash, messageHash, this.safeString (market, 'id', '') + '@trade', topic, market, methodName, params);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         // spot: first snapshot
         //
@@ -604,7 +605,7 @@ export default class bingx extends bingxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -618,13 +619,13 @@ export default class bingx extends bingxRest {
         return await this.unWatch (messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, params);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List | Dict): void {
         const price = this.safeFloat2 (delta, 0, 'p');
         const amount = this.safeFloat2 (delta, 1, 'a');
         bookside.store (price, amount);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -735,7 +736,7 @@ export default class bingx extends bingxRest {
         }
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //    {
         //        "c": "28909.0",
@@ -768,7 +769,7 @@ export default class bingx extends bingxRest {
         ];
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         // spot:
         //
@@ -961,7 +962,7 @@ export default class bingx extends bingxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1200,7 +1201,7 @@ export default class bingx extends bingxRest {
         return await this.watch (url, messageHash, request, subscriptionHash, subscription);
     }
 
-    setBalanceCache (client: Client, type: string, subType: Str, subscriptionHash: string, params: Dict) {
+    setBalanceCache (client: Client, type: string, subType: Str, subscriptionHash: string, params: Dict): void {
         if (subscriptionHash in client.subscriptions) {
             return;
         }
@@ -1216,7 +1217,7 @@ export default class bingx extends bingxRest {
         }
     }
 
-    async loadBalanceSnapshot (client: Client, messageHash: string, type: string, subType: Str) {
+    async loadBalanceSnapshot (client: Client, messageHash: string, type: string, subType: Str): Promise<void> {
         const response = await this.fetchBalance ({ 'type': type, 'subType': subType });
         this.balance[type] = this.extend (response, this.safeDict (this.balance, type, {}));
         // don't remove the future from the .futures cache
@@ -1289,7 +1290,7 @@ export default class bingx extends bingxRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, type: string, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, type: string, symbols: Strings = undefined): void {
         if (this.positions !== undefined) {
             return;
         }
@@ -1305,7 +1306,7 @@ export default class bingx extends bingxRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string, type: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string, type: string): Promise<void> {
         const positions: Position[] = await this.fetchPositions (undefined, { 'type': type, 'subType': 'linear' });
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
@@ -1380,7 +1381,7 @@ export default class bingx extends bingxRest {
         });
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "ACCOUNT_UPDATE",
@@ -1461,7 +1462,7 @@ export default class bingx extends bingxRest {
         return true;
     }
 
-    async keepAliveListenKey (params: Dict = {}) {
+    async keepAliveListenKey (params: Dict = {}): Promise<void> {
         const listenKey = this.safeString (this.options, 'listenKey');
         if (listenKey === undefined) {
             // A network error happened: we can't renew a listen key that does not exist.
@@ -1494,7 +1495,7 @@ export default class bingx extends bingxRest {
         this.delay (listenKeyRefreshRate, this.keepAliveListenKey, params);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<void> {
         const time = this.milliseconds ();
         const lastAuthenticatedTime = this.safeInteger (this.options, 'lastAuthenticatedTime', 0);
         const listenKeyRefreshRate = this.safeInteger (this.options, 'listenKeyRefreshRate', 3600000); // 1 hour
@@ -1542,7 +1543,7 @@ export default class bingx extends bingxRest {
         }
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         //
         // spot
         // {
@@ -1570,7 +1571,7 @@ export default class bingx extends bingxRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "code": 0,
@@ -1672,7 +1673,7 @@ export default class bingx extends bingxRest {
                     // Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     // Match both id and symbol: several cached orders can share a symbol.
                     for (let i = 0; i < orderRows.length; i++) {
-                        const previousOrder = stored[i];
+                        const previousOrder = orderRows[i];
                         if ((this.safeString (previousOrder, 'id') === orderId) && (this.safeString (previousOrder, 'symbol') === this.safeString (parsedOrder, 'symbol'))) {
                             const previousTimestamp = this.safeInteger (previousOrder, 'lastUpdateTimestamp');
                             if ((previousTimestamp !== undefined) && (updateTimestamp < previousTimestamp)) {
@@ -1697,7 +1698,7 @@ export default class bingx extends bingxRest {
         client.resolve (stored, messageHash + ':' + symbol);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         //
         //      {
@@ -1781,7 +1782,7 @@ export default class bingx extends bingxRest {
         client.resolve (cachedTrades, messageHash + ':' + symbol);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         // spot
         //     {
         //         "e":"ACCOUNT_UPDATE",
@@ -1851,13 +1852,13 @@ export default class bingx extends bingxRest {
     }
 
     // plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         if (message === 'Ping') {
             this.spawn (this.pong, client, {});
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (!this.handleErrorMessage (client, message)) {
             return;
         }
@@ -1944,7 +1945,7 @@ export default class bingx extends bingxRest {
         return message;
     }
 
-    handleUnSubscription (client: Client, subscription: Dict) {
+    handleUnSubscription (client: Client, subscription: Dict): void {
         const messageHashes: string[] = this.safeList (subscription, 'messageHashes', []);
         const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []) as List;
         for (let i = 0; i < messageHashes.length; i++) {

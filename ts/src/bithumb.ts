@@ -7,7 +7,7 @@ import { jwt } from './base/functions/rsa.js';
 import { ExchangeError, ExchangeNotAvailable, AuthenticationError, BadRequest, PermissionDenied, InvalidAddress, ArgumentsRequired, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { DECIMAL_PLACES, SIGNIFICANT_DIGITS, TRUNCATE } from './base/functions/number.js';
-import type { Balances, Bool, Currency, Dict, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, NullableDict, FeeString, Endpoint, OrderRequest, List, Fee, DepositAddress } from './base/types.js';
+import type { Balances, Bool, Currency, Dict, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, NullableDict, FeeString, Endpoint, OrderRequest, List, Fee, DepositAddress, BalanceAccount } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -407,7 +407,7 @@ export default class bithumb extends Exchange {
         return super.safeMarket (marketId, market, delimiter, 'spot');
     }
 
-    override amountToPrecision (symbol: Str, amount: any): Str {
+    override amountToPrecision (symbol: Str, amount: string | number | undefined): Str {
         const market = this.market (symbol);
         return this.decimalToPrecision (amount, TRUNCATE, this.safeInteger (market['precision'], 'amount'), DECIMAL_PLACES);
     }
@@ -526,7 +526,7 @@ export default class bithumb extends Exchange {
         } else {
             const quoteCurrencies = this.safeDict (this.options, 'quoteCurrencies', {});
             const quotes = Object.keys (quoteCurrencies);
-            const promises: Promise<any>[] = [];
+            const promises: Promise<Dict>[] = [];
             for (let i = 0; i < quotes.length; i++) {
                 request['quoteId'] = quotes[i];
                 promises.push (this.publicGetPublicTickerALLQuoteId (this.extend (request, paramsGeneration)));
@@ -640,7 +640,7 @@ export default class bithumb extends Exchange {
         return result;
     }
 
-    parseBalanceList (response: any): Balances {
+    parseBalanceList (response: Dict): Balances {
         //
         // generation 1
         //
@@ -672,7 +672,7 @@ export default class bithumb extends Exchange {
             const codes = Object.keys (this.currencies);
             for (let i = 0; i < codes.length; i++) {
                 const code = codes[i];
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 const currency = this.currency (code);
                 const lowerCurrencyId = this.safeStringLower (currency, 'id', '');
                 account['total'] = this.safeString (balances, 'total_' + lowerCurrencyId);
@@ -716,7 +716,7 @@ export default class bithumb extends Exchange {
             const result: Dict = { 'info': accounts };
             for (let i = 0; i < accounts.length; i++) {
                 const entry = this.safeDict (accounts, i);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 const code = this.safeCurrencyCode (this.safeString (entry, 'currency'));
                 if (code === undefined) {
                     continue;
@@ -1002,7 +1002,7 @@ export default class bithumb extends Exchange {
                 return result;
             }
             const singleMarketIds: string[] = [];
-            const promises: Promise<any>[] = [];
+            const promises: Promise<Dict | List>[] = [];
             // the exchange rejects more than 200 market ids per request
             const maxMarketIdsOption = this.safeInteger (this.options, 'fetchTickersGeneration2MaxMarketIdsPerRequest', 200);
             let maxMarketIdsPerRequest: number = 200;
@@ -1066,7 +1066,7 @@ export default class bithumb extends Exchange {
                 let tickers: Dict[] = [];
                 if (envelope !== undefined) {
                     let responseDict: Dict = this.extend ({}, envelope);
-                    if (this.safeValue (responseDict, 'data') !== undefined) {
+                    if (('data' in responseDict) && !this.isEmptyString (responseDict['data'])) {
                         tickers = this.safeList (responseDict, 'data', []);
                         responseDict = this.extend ({}, this.safeDict (responseDict, 'data', {}));
                     }
@@ -1119,7 +1119,7 @@ export default class bithumb extends Exchange {
                     quotes = requiredQuoteIds;
                 }
             }
-            const promises: Promise<any>[] = [];
+            const promises: Promise<Dict>[] = [];
             for (let i = 0; i < quotes.length; i++) {
                 request['quoteId'] = quotes[i];
                 promises.push (this.publicGetPublicTickerALLQuoteId (this.extend (request, paramsGeneration)));
@@ -1252,7 +1252,7 @@ export default class bithumb extends Exchange {
         return this.parseTicker (this.extend ({}, data), market);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         //
         // generation 1
         //
@@ -2407,10 +2407,8 @@ export default class bithumb extends Exchange {
         const request: Dict = {};
         const twap = this.safeBool (paramsGeneration, 'twap', false);
         const paramsOmitted = this.omit (paramsGeneration, 'twap');
-        let clientOrderIds = undefined;
-        if (twap) {
-            clientOrderIds = undefined;
-        } else {
+        let clientOrderIds: Strings = undefined;
+        if (!twap) {
             clientOrderIds = this.safeList2 (paramsOmitted, 'client_order_ids', 'clientOrderIds');
         }
         const paramsRequest = (clientOrderIds !== undefined) ? this.omit (paramsOmitted, [ 'clientOrderIds' ]) : paramsOmitted;
@@ -2425,7 +2423,7 @@ export default class bithumb extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let data = undefined;
+        let data: List;
         if (twap) {
             const response = await this.privateGetV1Twap (this.extend (request, paramsRequest));
             //
@@ -2898,7 +2896,7 @@ export default class bithumb extends Exchange {
      * @param {int} [params.generation] *only generation 2 is supported* if you want to use the API generation 1 or 2, default is 2
      * @returns {object[]} a list response from the exchange
      */
-    async fetchWithdrawalWhitelist (params: Dict = {}): Promise<any[]> {
+    async fetchWithdrawalWhitelist (params: Dict = {}): Promise<List> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -3405,7 +3403,7 @@ export default class bithumb extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

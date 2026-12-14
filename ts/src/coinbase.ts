@@ -814,9 +814,9 @@ export default class coinbase extends Exchange {
         let accountId: Str = this.safeString (params, 'account_id');
         const paramsOmitted: Dict = this.omit (params, 'account_id');
         if (accountId === undefined) {
-            await this.loadAccounts ();
-            for (let i = 0; i < this.accounts.length; i++) {
-                const account = this.accounts[i];
+            const accounts: Account[] = await this.loadAccounts ();
+            for (let i = 0; i < accounts.length; i++) {
+                const account = accounts[i];
                 if ((this.safeString (account, 'code') === code) && (this.safeString (account, 'type') === 'wallet')) {
                     accountId = this.safeString (account, 'id');
                     break;
@@ -3056,9 +3056,9 @@ export default class coinbase extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        await this.loadAccounts (false, params);
-        for (let i = 0; i < this.accounts.length; i++) {
-            const account = this.accounts[i];
+        const accounts: Account[] = await this.loadAccounts (false, params);
+        for (let i = 0; i < accounts.length; i++) {
+            const account = accounts[i];
             if (this.safeString (account, 'code') === code) {
                 return this.safeString (account, 'id');
             }
@@ -3168,7 +3168,7 @@ export default class coinbase extends Exchange {
         if (reduceOnly) {
             return await this.closePosition (symbol, side, this.extend (this.omit (params, 'reduceOnly'), { 'amount': amount }));
         }
-        let paramsMarketBuy = undefined;
+        let paramsMarketBuy: NullableDict = undefined;
         const triggerPrice = this.safeNumberN (params, [ 'stopPrice', 'stop_price', 'triggerPrice' ]);
         const stopLossPrice = this.safeNumber (params, 'stopLossPrice');
         const takeProfitPrice = this.safeNumber (params, 'takeProfitPrice');
@@ -4042,7 +4042,7 @@ export default class coinbase extends Exchange {
         return this.parseOHLCVs (candles, market, timeframe, since, limitValue);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     [
         //         {
@@ -5057,7 +5057,7 @@ export default class coinbase extends Exchange {
      * @param {string} methodName the name of the calling method
      * @param {object} params the parameters passed to the calling method
      */
-    checkIntxPortfolioParam (methodName: string, params: Dict) {
+    checkIntxPortfolioParam (methodName: string, params: Dict): void {
         const portfolio = this.safeString (params, 'portfolio');
         if (portfolio !== undefined) {
             throw new NotSupported (this.id + ' ' + methodName + '() INTX perpetuals were removed from Coinbase Advanced Trade on 2026-10-01, use the coinbaseinternational exchange class for international perpetuals');
@@ -5193,7 +5193,7 @@ export default class coinbase extends Exchange {
      * @param {Dict} [params] Extra parameters specific to the exchange API endpoint
      * @returns {any[]} An account structure <https://docs.ccxt.com/?id=account-structure>
      */
-    async fetchPortfolioDetails (portfolioUuid: string, params: Dict = {}): Promise<any[]> {
+    async fetchPortfolioDetails (portfolioUuid: string, params: Dict = {}): Promise<Dict[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -5268,7 +5268,7 @@ export default class coinbase extends Exchange {
         return this.secret.length === 88 || this.safeBool (this.options, 'v2CloudAPiKey', false) || this.secret.endsWith ('=');
     }
 
-    createAuthToken (seconds: int, url: string, method: Str = undefined, useEddsa = false): string {
+    createAuthToken (seconds: int, url: string, method: Str = undefined, useEddsa: boolean = false): string {
         // v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         // v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
         let uri: Str = undefined;
@@ -5435,7 +5435,7 @@ export default class coinbase extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -5501,7 +5501,8 @@ export default class coinbase extends Exchange {
             }
         }
         const advancedTrade = this.safeBool (this.options, 'advanced', false);
-        if (!('data' in response) && !advancedTrade) {
+        const envelope: Dict = ((response === null) || Array.isArray (response)) ? {} : response;
+        if (!('data' in envelope) && !advancedTrade) {
             throw new ExchangeError (this.id + ' failed due to a malformed response ' + this.json (response));
         }
         return undefined;

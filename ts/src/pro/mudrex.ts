@@ -33,7 +33,7 @@ export default class mudrex extends mudrexRest {
         });
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         return {
             'id': this.requestId (),
             'method': 'PING',
@@ -51,7 +51,7 @@ export default class mudrex extends mudrexRest {
      * @method
      * @description injects the broker Partner-Id into the websocket connection headers
      */
-    setBrokerHeaders () {
+    setBrokerHeaders (): void {
         const brokerId = this.safeString (this.options, 'broker');
         if (brokerId === undefined) {
             return;
@@ -163,7 +163,7 @@ export default class mudrex extends mudrexRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.safeString (message, 'method') === 'PONG') {
             return;
         }
@@ -182,7 +182,7 @@ export default class mudrex extends mudrexRest {
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): void {
         const error = this.safeDict (message, 'error', {});
         const code = this.safeString (error, 'code');
         const msg = this.safeString (error, 'msg', '');
@@ -193,7 +193,7 @@ export default class mudrex extends mudrexRest {
         throw new ExchangeError (feedback);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         const stream = this.safeString (message, 'stream');
         if (stream === undefined) {
             return;
@@ -228,7 +228,7 @@ export default class mudrex extends mudrexRest {
         client.resolve (stored, messageHash);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         const data: Dict[] = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const t = data[i];

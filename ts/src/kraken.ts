@@ -8,7 +8,7 @@ import { Precise } from './base/Precise.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 
 ;
-import type { IndexType, Dictionary, Int, OrderSide, OrderType, OHLCV, Trade, Order, Balances, Str, Dict, Transaction, Ticker, OrderBook, Tickers, Strings, Currency, CurrencyInterface, Market, MarketInterface, TransferEntry, Num, Bool, TradingFeeInterface, Currencies, int, LedgerEntry, List, DepositAddress, Position, OrderRequest, NullableDict, FeeString, Status, Endpoint } from './base/types.js';
+import type { IndexType, Dictionary, Int, OrderSide, OrderType, OHLCV, Trade, Order, BalanceAccount, Balances, Str, Dict, Transaction, Ticker, OrderBook, Tickers, Strings, Currency, CurrencyInterface, Market, MarketInterface, TransferEntry, Num, Bool, TradingFeeInterface, Currencies, int, LedgerEntry, List, DepositAddress, Position, OrderRequest, NullableDict, FeeString, Status, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -578,7 +578,7 @@ export default class kraken extends Exchange {
         });
     }
 
-    override feeToPrecision (symbol: Str, fee: any): string {
+    override feeToPrecision (symbol: Str, fee: string | number): string {
         const market = this.market (symbol);
         const marketPrecision: Dict = this.safeDict (market, 'precision', {});
         return this.decimalToPrecision (fee, TRUNCATE, marketPrecision['amount'], this.precisionMode);
@@ -1013,7 +1013,7 @@ export default class kraken extends Exchange {
         };
     }
 
-    override parseOrderBookBidAsk (bidask: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) {
+    override parseOrderBookBidAsk (bidask: List, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): Num[] {
         const price = this.safeNumber (bidask, priceKey);
         const amount = this.safeNumber (bidask, amountKey);
         const timestamp = this.safeInteger (bidask, 2);
@@ -1187,7 +1187,7 @@ export default class kraken extends Exchange {
         return this.parseTicker (this.safeDict (tickerResult, marketId, {}), market);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1591475640,
@@ -1612,14 +1612,15 @@ export default class kraken extends Exchange {
         //     }
         //
         const result = this.safeDict (response, 'result', {});
-        const trades = this.safeList (result, id, []);
+        const trades: List = this.safeList (result, id, []);
         // trades is a sorted array: last (most recent trade) goes last
         const length = trades.length;
         if (length <= 0) {
             return [];
         }
         const lastTradeId = this.safeString (result, 'last');
-        trades[length - 1] = this.arrayConcat (trades[length - 1], [ lastTradeId ]);
+        const lastTrade = this.safeList (trades, length - 1, []);
+        trades[length - 1] = this.arrayConcat (lastTrade, [ lastTradeId ]);
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -1635,7 +1636,7 @@ export default class kraken extends Exchange {
             const currencyId = currencyIds[i];
             const code = this.safeCurrencyCode (currencyId);
             const balance = this.safeDict (balances, currencyId, {});
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['used'] = this.safeString (balance, 'hold_trade');
             account['total'] = this.safeString (balance, 'balance');
             if (code !== undefined) {
@@ -2429,15 +2430,18 @@ export default class kraken extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const clientOrderId = this.safeValue2 (params, 'userref', 'clientOrderId');
+        const userref = this.safeString (params, 'userref');
+        const clientOrderId = this.safeString (params, 'clientOrderId');
         const request: Dict = {
             'trades': true, // whether or not to include trades in output (optional, default false)
             'txid': id, // do not comma separate a list of ids - use fetchOrdersByIds instead
             // 'userref': 'optional', // restrict results to given user reference id (optional)
         };
         let query = params;
-        if (clientOrderId !== undefined) {
-            request['userref'] = clientOrderId;
+        if ((userref !== undefined) || (clientOrderId !== undefined)) {
+            // Preserve the supplied reference as a string or integer.
+            const reference: string | int = (userref !== undefined) ? params['userref'] : params['clientOrderId'];
+            request['userref'] = reference;
             query = this.omit (query, [ 'userref', 'clientOrderId' ]);
         }
         const response = await this.privatePostQueryOrders (this.extend (request, query));
@@ -2703,7 +2707,7 @@ export default class kraken extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const requestId = this.safeValue (params, 'userref', id); // string or integer
+        const requestId: string | int = (this.safeString (params, 'userref') !== undefined) ? params['userref'] : id;
         const paramsUserref: Dict = this.omit (params, 'userref');
         let request: Dict = {
             'txid': requestId, // order id or userref
@@ -2809,7 +2813,7 @@ export default class kraken extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}) {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         if (timeout === undefined) {
             throw new ExchangeError (this.id + ' cancelAllOrdersAfter() missing timeout');
         }
@@ -3317,7 +3321,7 @@ export default class kraken extends Exchange {
         const data: Dict[] = this.safeList (result, 'withdrawals', []);
         const dataLength = data.length;
         if (cursor !== undefined && dataLength > 0) {
-            const last: Dict = this.extend ({}, data[dataLength - 1]);
+            const last: Dict = this.extend ({}, this.safeDict (data, dataLength - 1, {}));
             last['next_cursor'] = cursor;
             data[dataLength - 1] = last;
         }
@@ -3757,7 +3761,7 @@ export default class kraken extends Exchange {
             const nonce = this.incrementingNonce ().toString ();
             const isJsonBody = isCancelOrderBatch || isTriggerPercent || isBatchOrder;
             // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
-            let bodySigned = undefined;
+            let bodySigned: Str = undefined;
             if (isJsonBody) {
                 bodySigned = this.json (this.extend ({ 'nonce': nonce }, params));
             } else {
@@ -3798,7 +3802,7 @@ export default class kraken extends Exchange {
         return this.milliseconds () - this.safeInteger (this.options, 'timeDifference', 0);
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (code === 520) {
             throw new ExchangeNotAvailable (this.id + ' ' + code.toString () + ' ' + reason);
         }

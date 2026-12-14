@@ -6,7 +6,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import Exchange from './abstract/binance.js';
 import { ExchangeError, ArgumentsRequired, OperationFailed, OperationRejected, InsufficientFunds, OrderNotFound, InvalidOrder, DDoSProtection, InvalidNonce, AuthenticationError, RateLimitExceeded, PermissionDenied, NotSupported, BadRequest, BadSymbol, AccountSuspended, OrderImmediatelyFillable, OnMaintenance, BadResponse, NullResponse, RequestTimeout, OrderNotFillable, MarginModeAlreadySet, MarketClosed } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import type { TransferEntry, Int, OrderSide, Balances, OrderType, Trade, OHLCV, Order, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, Str, Transaction, Ticker, OrderBook, Tickers, Market, Greeks, Strings, Currency, MarketInterface, MarginMode, MarginModes, MarketMarginModes, Leverage, Leverages, Num, Option, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRates, IsolatedBorrowRate, Dict, Dictionary, LeverageTier, LeverageTiers, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, Position, ADL, Bool, Fee, FeeString, MarketType, List, NullableDict, NullableList, SubType, CurrencyInterface, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, AllGreeks, LastPrice, FundingHistory, LastPrices } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, Balances, BalanceAccount, OrderType, Trade, OHLCV, Order, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, Str, Transaction, Ticker, OrderBook, Tickers, Market, Greeks, Strings, Currency, MarketInterface, MarginMode, MarginModes, MarketMarginModes, Leverage, Leverages, Num, Option, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRates, IsolatedBorrowRate, Dict, Dictionary, LeverageTier, LeverageTiers, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, Position, ADL, Bool, Fee, FeeString, MarketType, List, NullableDict, NullableList, SubType, CurrencyInterface, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, AllGreeks, LastPrice, FundingHistory, LastPrices } from './base/types.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 import { rsa } from './base/functions/rsa.js';
 import { eddsa } from './base/functions/crypto.js';
@@ -2832,7 +2832,7 @@ export default class binance extends Exchange {
         }
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
     }
@@ -2901,7 +2901,8 @@ export default class binance extends Exchange {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' market() requires a symbol argument');
         }
-        if (this.markets === undefined) {
+        const marketsBySymbol: Dictionary<MarketInterface> | undefined = this.markets;
+        if (marketsBySymbol === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
         // defaultType 'swap' resolves spot-style symbols to the perpetual of defaultSubType
@@ -2912,8 +2913,8 @@ export default class binance extends Exchange {
         const isLegacyInverse = isLegacy && (defaultSubType === 'inverse');
         const isLegacyLinear = isLegacy && !isLegacyInverse;
         if (typeof symbol === 'string') {
-            if ((this.markets !== undefined) && (symbol in this.markets)) {
-                const market = this.markets[symbol];
+            if (symbol in marketsBySymbol) {
+                const market = marketsBySymbol[symbol];
                 // begin diff
                 if (isLegacy && (this.safeBool (market, 'spot', false))) {
                     let settle = this.safeString (market, 'base', '');
@@ -2921,8 +2922,8 @@ export default class binance extends Exchange {
                         settle = this.safeString (market, 'quote', '');
                     }
                     const legacySymbol = this.safeString (market, 'symbol', '') + ':' + settle;
-                    if ((this.markets !== undefined) && (legacySymbol in this.markets)) {
-                        return this.markets[legacySymbol];
+                    if (legacySymbol in marketsBySymbol) {
+                        return marketsBySymbol[legacySymbol];
                     }
                 } else {
                     return market;
@@ -2955,8 +2956,8 @@ export default class binance extends Exchange {
                         settle = base;
                     }
                     const futuresSymbol = symbol + ':' + settle;
-                    if ((this.markets !== undefined) && (futuresSymbol in this.markets)) {
-                        return this.markets[futuresSymbol];
+                    if (futuresSymbol in marketsBySymbol) {
+                        return marketsBySymbol[futuresSymbol];
                     }
                 }
             } else if ((symbol.indexOf ('-C') > -1) || (symbol.indexOf ('-P') > -1)) { // both exchange-id and unified symbols are supported this way regardless of the defaultType
@@ -2996,13 +2997,13 @@ export default class binance extends Exchange {
      * @param {int} [params.recvWindow] cannot be greater than 60000
      * @returns {object} the response from the exchange
      */
-    mintTokenizedAsset (underlyingAsset: string, underlyingAssetAmount: string, params: Dict = {}): any {
+    async mintTokenizedAsset (underlyingAsset: string, underlyingAssetAmount: string, params: Dict = {}): Promise<Dict> {
         const request: Dict = {
             'underlyingAsset': underlyingAsset,
             'underlyingAssetAmount': underlyingAssetAmount,
             'timestamp': this.milliseconds (),
         };
-        const response = this.sapiPostEquityTokenizedRedeem (this.extend (request, params));
+        const response = await this.sapiPostEquityTokenizedRedeem (this.extend (request, params));
         //
         //     {
         //         "issuerRequestId": "mint-20260505-8f3b9e1a2d3c4b5a",
@@ -3025,13 +3026,13 @@ export default class binance extends Exchange {
      * @param {int} [params.recvWindow] cannot be greater than 60000
      * @returns {object} the response from the exchange
      */
-    redeemTokenizedAsset (tokenizedAsset: string, tokenizedAssetAmount: string, params: Dict = {}): any {
+    async redeemTokenizedAsset (tokenizedAsset: string, tokenizedAssetAmount: string, params: Dict = {}): Promise<Dict> {
         const request: Dict = {
             'tokenizedAsset': tokenizedAsset,
             'tokenizedAssetAmount': tokenizedAssetAmount,
             'timestamp': this.milliseconds (),
         };
-        const response = this.sapiPostEquityTokenizedRedeem (this.extend (request, params));
+        const response = await this.sapiPostEquityTokenizedRedeem (this.extend (request, params));
         //
         //     {
         //         "issuerRequestId": "d9a01aa5-c8b0-46bb-bc58-43b7e122ec20",
@@ -3053,13 +3054,13 @@ export default class binance extends Exchange {
      * @param {int} [params.recvWindow] cannot be greater than 60000
      * @returns {object} the response from the exchange
      */
-    tokenizedConvertStatus (issuerRequestId: string, convertType: string, params: Dict = {}): any {
+    async tokenizedConvertStatus (issuerRequestId: string, convertType: string, params: Dict = {}): Promise<Dict> {
         const request: Dict = {
             'issuerRequestId': issuerRequestId,
             'convertType': convertType,
             'timestamp': this.milliseconds (),
         };
-        const response = this.sapiGetEquityTokenizedConvertStatus (this.extend (request, params));
+        const response = await this.sapiGetEquityTokenizedConvertStatus (this.extend (request, params));
         //
         //     {
         //         "underlyingAsset": "AAPL",
@@ -3090,7 +3091,7 @@ export default class binance extends Exchange {
      * @param {int} [params.lastTradeTokenId] last record id from the previous page
      * @returns {object} the response from the exchange
      */
-    tokenizedConvertHistory (since: Int = undefined, limit: Int = undefined, params: Dict = {}): any {
+    async tokenizedConvertHistory (since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dict> {
         const request: Dict = {
             'timestamp': this.milliseconds (),
         };
@@ -3101,7 +3102,7 @@ export default class binance extends Exchange {
             request['size'] = limit;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
-        const response = this.sapiGetEquityTokenizedHistory (this.extend (requestUntil, paramsUntil));
+        const response = await this.sapiGetEquityTokenizedHistory (this.extend (requestUntil, paramsUntil));
         //
         //     {
         //         "rows": [
@@ -3132,7 +3133,7 @@ export default class binance extends Exchange {
      * @see https://demo.binance.com/en/my/settings/api-management
      * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
      */
-    override enableDemoTrading (enable: boolean) {
+    override enableDemoTrading (enable: boolean): void {
         if (this.isSandboxModeEnabled) {
             throw new NotSupported (this.id + ' demo trading is not supported in the sandbox environment. Please check https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd to see the differences');
         }
@@ -3193,7 +3194,7 @@ export default class binance extends Exchange {
             return {};
         }
         // sandbox/testnet does not support sapi endpoints
-        const apiBackup = this.safeValue (this.urls, 'apiBackup');
+        const apiBackup = this.safeDict (this.urls, 'apiBackup');
         if (apiBackup !== undefined) {
             return {};
         }
@@ -4001,7 +4002,7 @@ export default class binance extends Exchange {
     }
 
     parseBalanceHelper (entry: Dict): Dict {
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['used'] = this.safeString (entry, 'locked');
         account['free'] = this.safeString (entry, 'free');
         const interest = this.safeString (entry, 'interest');
@@ -4024,7 +4025,7 @@ export default class binance extends Exchange {
                 const balance = this.safeDict (balances, i);
                 const currencyId = this.safeString (balance, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
-                const accountSpot = this.account ();
+                const accountSpot: BalanceAccount = this.account ();
                 accountSpot['free'] = this.safeString (balance, 'free');
                 accountSpot['used'] = this.safeString (balance, 'locked');
                 if (cross) {
@@ -4057,7 +4058,7 @@ export default class binance extends Exchange {
                 const entry = this.safeDict (positionAmountVos, i);
                 const currencyId = this.safeString (entry, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
-                const accountSavings = this.account ();
+                const accountSavings: BalanceAccount = this.account ();
                 const usedAndTotal = this.safeString (entry, 'amount');
                 accountSavings['total'] = usedAndTotal;
                 accountSavings['used'] = usedAndTotal;
@@ -4074,7 +4075,7 @@ export default class binance extends Exchange {
         return this.safeBalance (result);
     }
 
-    parseBalanceList (response: Dict[], type: Str = undefined, marginMode: Str = undefined, isPortfolioMargin: boolean = false, info: any = undefined): Balances {
+    parseBalanceList (response: Dict[], type: Str = undefined, marginMode: Str = undefined, isPortfolioMargin: boolean = false, info: NullableDict = undefined): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -4085,7 +4086,7 @@ export default class binance extends Exchange {
         if (isPortfolioMargin) {
             for (let i = 0; i < response.length; i++) {
                 const entry = this.safeDict (response, i);
-                const accountPapi = this.account ();
+                const accountPapi: BalanceAccount = this.account ();
                 const currencyId = this.safeString (entry, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
                 if (type === 'linear') {
@@ -4115,7 +4116,7 @@ export default class binance extends Exchange {
         } else if (type === 'funding') {
             for (let i = 0; i < response.length; i++) {
                 const entry = this.safeDict (response, i);
-                const accountFunding = this.account ();
+                const accountFunding: BalanceAccount = this.account ();
                 const currencyId = this.safeString (entry, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
                 accountFunding['free'] = this.safeString (entry, 'free');
@@ -4138,7 +4139,7 @@ export default class binance extends Exchange {
                 }
                 const currencyId = this.safeString (balance, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
-                const accountFutures = this.account ();
+                const accountFutures: BalanceAccount = this.account ();
                 accountFutures['free'] = this.safeString (balance, 'availableBalance');
                 accountFutures['used'] = this.safeString (balance, 'initialMargin');
                 accountFutures['total'] = this.safeString2 (balance, 'marginBalance', 'balance');
@@ -4179,7 +4180,7 @@ export default class binance extends Exchange {
         const defaultType = this.safeString2 (this.options, 'fetchBalance', 'defaultType', 'spot');
         let type = this.safeString (params, 'type', defaultType);
         let subType: SubType = undefined;
-        let paramsSubType = undefined;
+        let paramsSubType: NullableDict = undefined;
         [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchBalance', undefined, params);
         let isPortfolioMargin: Bool = undefined;
         [ isPortfolioMargin, paramsSubType ] = this.handleOptionBoolAndParams2 (paramsSubType, 'fetchBalance', 'papi', 'portfolioMargin', false);
@@ -4784,7 +4785,7 @@ export default class binance extends Exchange {
         return this.parseTicker (this.extend ({}, response), market);
     }
 
-    checkNoStockSymbols (symbols: string[], methodName: string) {
+    checkNoStockSymbols (symbols: string[], methodName: string): void {
         // a nil slice runs zero iterations, so the absent case needs no early return
         for (let i = 0; i < symbols.length; i++) {
             const symbolMarket = this.market (symbols[i]);
@@ -4986,7 +4987,7 @@ export default class binance extends Exchange {
         }
         const market = this.getMarketFromSymbols (symbolsNormalized);
         let type: Str = undefined;
-        let paramsMarketType = undefined;
+        let paramsMarketType: NullableDict = undefined;
         [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         let subType: SubType = undefined;
         [ subType, paramsMarketType ] = this.handleSubTypeAndParams ('fetchTickers', market, paramsMarketType);
@@ -5102,7 +5103,7 @@ export default class binance extends Exchange {
         }
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         // when api method = publicGetKlines || fapiPublicGetKlines || dapiPublicGetKlines
         //     [
         //         1591478520000, // open time
@@ -5907,7 +5908,7 @@ export default class binance extends Exchange {
             const quoteOrderQty: Bool = this.handleOption ('createOrder', 'quoteOrderQty', true);
             if (quoteOrderQty === true) {
                 const quoteOrderQtyNew = this.safeString2 (params, 'quoteOrderQty', 'cost');
-                const precision = this.safeValue (market['precision'], 'price');
+                const precision = this.safeNumber (market['precision'], 'price');
                 if (quoteOrderQtyNew !== undefined) {
                     request['quoteOrderQty'] = this.decimalToPrecision (quoteOrderQtyNew, TRUNCATE, precision, this.precisionMode);
                 } else if (price !== undefined) {
@@ -7789,7 +7790,7 @@ export default class binance extends Exchange {
         const request: Dict = {};
         let market: Market = undefined;
         let stock = false;
-        let paramsStock = undefined;
+        let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'fetchOrder', 'stock', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -7894,7 +7895,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsPaginate = undefined;
+        let paramsPaginate: NullableDict = undefined;
         [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOrders', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchOrders', symbol, since, limit, paramsPaginate) as Order[];
@@ -8239,7 +8240,7 @@ export default class binance extends Exchange {
         let type: Str = undefined;
         const request: Dict = {};
         let marginMode: Str = undefined;
-        let paramsMarginMode = undefined;
+        let paramsMarginMode: NullableDict = undefined;
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOpenOrders', params);
         let isPortfolioMargin: Bool = undefined;
         [ isPortfolioMargin, paramsMarginMode ] = this.handleOptionBoolAndParams2 (paramsMarginMode, 'fetchOpenOrders', 'papi', 'portfolioMargin', false);
@@ -8567,7 +8568,7 @@ export default class binance extends Exchange {
     override async fetchClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         let market: Market = undefined;
         let stock = false;
-        let paramsStock = undefined;
+        let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'fetchClosedOrders', 'stock', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -8614,7 +8615,7 @@ export default class binance extends Exchange {
     override async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         let market: Market = undefined;
         let stock = false;
-        let paramsStock = undefined;
+        let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'fetchCanceledOrders', 'stock', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -8661,7 +8662,7 @@ export default class binance extends Exchange {
     override async fetchCanceledAndClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         let market: Market = undefined;
         let stock = false;
-        let paramsStock = undefined;
+        let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'fetchCanceledAndClosedOrders', 'stock', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -8715,7 +8716,7 @@ export default class binance extends Exchange {
         const request: Dict = {};
         let market: Market = undefined;
         let stock = false;
-        let paramsStock = undefined;
+        let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'cancelOrder', 'stock', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -8847,7 +8848,7 @@ export default class binance extends Exchange {
         const request: Dict = {};
         let market: Market = undefined;
         let stock = false;
-        let paramsStock = undefined;
+        let paramsStock: NullableDict = undefined;
         [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'cancelAllOrders', 'stock', false);
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -9154,7 +9155,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsPaginate = undefined;
+        let paramsPaginate: NullableDict = undefined;
         [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, paramsPaginate) as Trade[];
@@ -9690,7 +9691,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsPaginate = undefined;
+        let paramsPaginate: NullableDict = undefined;
         [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchWithdrawals', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchWithdrawals', code, since, limit, paramsPaginate);
@@ -9813,7 +9814,9 @@ export default class binance extends Exchange {
         }
         const responseList: Dict[] = this.toArray (response);
         for (let i = 0; i < responseList.length; i++) {
-            responseList[i]['type'] = type;
+            const row: Dict = responseList[i];
+            row['type'] = type;
+            responseList[i] = row;
         }
         return responseList;
     }
@@ -10634,7 +10637,7 @@ export default class binance extends Exchange {
         return this.parseDepositWithdrawFees (response, codes, 'coin');
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         //
         //    {
         //        "coin": "BAT",
@@ -10977,9 +10980,9 @@ export default class binance extends Exchange {
             const symbols = Object.keys (markets);
             const linearFees: Dict = {};
             const feeTier = this.safeInteger (response, 'feeTier');
-            const feeTiers = this.safeValue (this.safeValue (this.safeValue (this.fees, 'linear'), 'trading'), 'tiers');
-            const maker = this.safeNumber (this.safeValue (this.safeValue (feeTiers, 'maker'), feeTier), 1);
-            const taker = this.safeNumber (this.safeValue (this.safeValue (feeTiers, 'taker'), feeTier), 1);
+            const feeTiers = this.safeDict (this.safeDict (this.safeDict (this.fees, 'linear'), 'trading'), 'tiers');
+            const maker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'maker'), feeTier), 1);
+            const taker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'taker'), feeTier), 1);
             for (let i = 0; i < symbols.length; i++) {
                 const symbol = symbols[i];
                 const market = markets[symbol];
@@ -11013,9 +11016,9 @@ export default class binance extends Exchange {
             const symbols = Object.keys (markets);
             const inverseFees: Dict = {};
             const feeTier = this.safeInteger (response, 'feeTier');
-            const feeTiers = this.safeValue (this.safeValue (this.safeValue (this.fees, 'inverse'), 'trading'), 'tiers');
-            const maker = this.safeNumber (this.safeValue (this.safeValue (feeTiers, 'maker'), feeTier), 1);
-            const taker = this.safeNumber (this.safeValue (this.safeValue (feeTiers, 'taker'), feeTier), 1);
+            const feeTiers = this.safeDict (this.safeDict (this.safeDict (this.fees, 'inverse'), 'trading'), 'tiers');
+            const maker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'maker'), feeTier), 1);
+            const taker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'taker'), feeTier), 1);
             for (let i = 0; i < symbols.length; i++) {
                 const symbol = symbols[i];
                 const market = markets[symbol];
@@ -11947,7 +11950,7 @@ export default class binance extends Exchange {
         return this.parseLeverageTiers (response, symbols, 'symbol');
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         /**
          * @ignore
          * @method
@@ -12170,7 +12173,7 @@ export default class binance extends Exchange {
      */
     override async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
         let defaultMethod: Str = undefined;
-        let paramsMethod = undefined;
+        let paramsMethod: NullableDict = undefined;
         [ defaultMethod, paramsMethod ] = this.handleOptionStringAndParams (params, 'fetchPositions', 'method'); // check if there is a key in options|params
         if (defaultMethod === undefined) {
             // check if .options['fetchPositions'] dict exist at all
@@ -12369,7 +12372,7 @@ export default class binance extends Exchange {
         const defaultType = this.safeString (this.options, 'defaultType', 'swap');
         const type = this.safeString (params, 'type', defaultType);
         let subType: SubType = undefined;
-        let paramsSubType = undefined;
+        let paramsSubType: NullableDict = undefined;
         [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchPositionsRisk', undefined, params, 'linear');
         let isPortfolioMargin: Bool = undefined;
         [ isPortfolioMargin, paramsSubType ] = this.handleOptionBoolAndParams2 (paramsSubType, 'fetchPositionsRisk', 'papi', 'portfolioMargin', false);
@@ -13100,7 +13103,7 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsPaginate = undefined;
+        let paramsPaginate: NullableDict = undefined;
         [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchLedger', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchLedger', code, since, limit, paramsPaginate, undefined, false) as LedgerEntry[];
@@ -13452,7 +13455,7 @@ export default class binance extends Exchange {
         return {};
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 418) || (code === 429)) {
             throw new DDoSProtection (this.id + ' ' + code.toString () + ' ' + reason + ' ' + body);
         }
@@ -13567,7 +13570,7 @@ export default class binance extends Exchange {
         return undefined;
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         if (('noCoin' in config) && !('coin' in params)) {
             return config['noCoin'];
         } else if (('noSymbol' in config) && !('symbol' in params)) {
@@ -13589,7 +13592,8 @@ export default class binance extends Exchange {
         return this.safeNumber (config, 'cost', 1);
     }
 
-    override async request (path: string, api: string[] = [ 'public' ], method: any = 'GET', params: Dict = {}, config: Dict = {}) {
+    // The implicit API supplies the response shape for each path; fetch2 itself handles both objects and lists.
+    override async request<T extends Dict | List> (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<Awaited<T>> {
         // generate the client order ids once, so a retry inside fetch2 signs the same ids
         const route: Dict = { 'path': path, 'method': method };
         const requestPath: string = this.safeString (route, 'path', '');
@@ -13871,7 +13875,7 @@ export default class binance extends Exchange {
         return this.parseBorrowRateHistory (response, code, since, limitResolved);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined) {
+    override parseBorrowRate (info: Dict | List, currency: Currency = undefined): CrossBorrowRate {
         //
         //    {
         //        "asset": "USDT",
@@ -14154,7 +14158,7 @@ export default class binance extends Exchange {
             'amount': this.currencyToPrecision (code, amount),
         };
         let isPortfolioMargin: Bool = undefined;
-        let paramsPapi = undefined;
+        let paramsPapi: NullableDict = undefined;
         [ isPortfolioMargin, paramsPapi ] = this.handleOptionBoolAndParams2 (params, 'repayCrossMargin', 'papi', 'portfolioMargin', false);
         if (isPortfolioMargin) {
             let method: Str = undefined;
@@ -14341,7 +14345,7 @@ export default class binance extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} an array of [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    override async fetchOpenInterestHistory (symbol: string, timeframe: string = '5m', since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async fetchOpenInterestHistory (symbol: string, timeframe: string = '5m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         if (timeframe === '1m') {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory cannot use the 1m timeframe');
         }
@@ -14675,7 +14679,7 @@ export default class binance extends Exchange {
         return this.parseLiquidations (rows, market, since, limit);
     }
 
-    override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
+    override parseLiquidation (liquidation: Dict | List, market: Market = undefined): Liquidation {
         //
         // margin
         //
@@ -14888,7 +14892,7 @@ export default class binance extends Exchange {
         const markets: Market[] = await this.fetchMarkets ();
         const tradingLimits: Dict = {};
         for (let i = 0; i < markets.length; i++) {
-            const market = this.safeValue (markets, i);
+            const market = this.safeDict (markets, i);
             const symbol = this.safeString (market, 'symbol');
             if (market === undefined) {
                 throw new ExchangeError (this.id + ' fetchTradingLimits() could not resolve market');

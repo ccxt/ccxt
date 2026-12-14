@@ -514,7 +514,7 @@ export default class bittrade extends Exchange {
         };
     }
 
-    override costToPrecision (symbol: Str, cost: any): Str {
+    override costToPrecision (symbol: Str, cost: string | Num): Str {
         const precision = this.safeDict (this.market (symbol), 'precision', {});
         return this.decimalToPrecision (cost, TRUNCATE, precision['cost'], this.precisionMode);
     }
@@ -753,7 +753,7 @@ export default class bittrade extends Exchange {
             'symbol': market['id'],
             'type': 'step0',
         };
-        const response = await this.marketGetDepth (this.extend (request, params));
+        const response: Dict = await this.marketGetDepth (this.extend (request, params));
         //
         //     {
         //         "status": "ok",
@@ -1060,7 +1060,7 @@ export default class bittrade extends Exchange {
         return this.filterBySymbolSinceLimit (result, this.safeString (market, 'symbol'), since, limit) as Trade[];
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "amount":1.2082,
@@ -1397,7 +1397,7 @@ export default class bittrade extends Exchange {
         return await this.fetchOrdersByStates ('filled,partial-canceled,canceled', symbol, since, limit, params);
     }
 
-    async fetchOpenOrdersV2 (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
+    async fetchOpenOrdersV2 (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1412,7 +1412,7 @@ export default class bittrade extends Exchange {
             // pick the first account
             await this.loadAccounts ();
             for (let i = 0; i < this.accounts.length; i++) {
-                const account = this.accounts[i];
+                const account = this.safeDict (this.accounts, i);
                 if (this.safeString (account, 'type') === 'spot') {
                     accountId = this.safeString (account, 'id');
                     if (accountId !== undefined) {
@@ -1702,7 +1702,7 @@ export default class bittrade extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const clientOrderIds = this.safeValue2 (params, 'clientOrderIds', 'client-order-ids');
+        const clientOrderIds = this.safeList2 (params, 'clientOrderIds', 'client-order-ids');
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderIds', 'client-order-ids' ]);
         const request: Dict = {};
         if (clientOrderIds === undefined) {
@@ -2162,7 +2162,7 @@ export default class bittrade extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

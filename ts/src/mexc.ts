@@ -6,7 +6,7 @@ import Exchange from './abstract/mexc.js';
 import { BadRequest, InvalidNonce, BadSymbol, InvalidOrder, InvalidAddress, ExchangeError, ExchangeNotAvailable, RequestTimeout, ArgumentsRequired, NotSupported, InsufficientFunds, PermissionDenied, AuthenticationError, AccountSuspended, OnMaintenance, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, MarketInterface, DepositAddress, Dict, NullableDict, List, Fee, FeeString, FundingHistory, FundingRate, FundingRates, FundingRateHistory, IndexType, int, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, DepositWithdrawFees, Status, PositionModeInfo, Endpoint, DepositAddresses, Dictionary } from './base/types.js';
+import type { Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, MarketInterface, DepositAddress, Dict, NullableDict, List, Fee, FeeString, FundingHistory, FundingRate, FundingRates, FundingRateHistory, IndexType, int, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, DepositWithdrawFees, Status, PositionModeInfo, Endpoint, DepositAddresses, Dictionary } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1585,7 +1585,7 @@ export default class mexc extends Exchange {
         throw new NotSupported (this.id + ' fetchOrderBook() does not support ' + this.safeString (market, 'type', '') + ' markets');
     }
 
-    override parseOrderBookBidAsk (bidask: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) {
+    override parseOrderBookBidAsk (bidask: Dict | List, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): Num[] {
         const countKey = 2;
         const price = this.safeNumber (bidask, priceKey);
         const amount = this.safeNumber (bidask, amountKey);
@@ -1982,7 +1982,7 @@ export default class mexc extends Exchange {
         throw new NotSupported (this.id + ' fetchOHLCV() not support this price type, [default, index, mark]');
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 0),
             this.safeNumber (ohlcv, 1),
@@ -3077,7 +3077,7 @@ export default class mexc extends Exchange {
                 //          ]
                 //     }
                 //
-                ordersOfRegular = this.safeValue (response, 'data');
+                ordersOfRegular = this.safeList (response, 'data', []);
             } else {
                 // the Planorder endpoints work not only for stop-market orders, but also for stop-limit orders that were supposed to have a separate endpoint
                 const response = await this.contractPrivateGetPlanorderListOrders (this.extend (request, query));
@@ -3107,7 +3107,7 @@ export default class mexc extends Exchange {
                 //         ]
                 //     }
                 //
-                ordersOfTrigger = this.safeValue (response, 'data');
+                ordersOfTrigger = this.safeList (response, 'data', []);
             }
             const merged = this.arrayConcat (ordersOfTrigger, ordersOfRegular);
             return this.parseOrders (merged, market, since, limit, paramsOmitted);
@@ -4086,7 +4086,7 @@ export default class mexc extends Exchange {
                 const entry = this.safeDict (wallet, i);
                 const currencyId = this.safeString (entry, 'currency');
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (entry, 'availableBalance');
                 account['used'] = this.safeString (entry, 'frozenBalance');
                 if (code !== undefined) {
@@ -4099,7 +4099,7 @@ export default class mexc extends Exchange {
                 const entry = this.safeDict (wallet, i);
                 const currencyId = this.safeString (entry, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (entry, 'free');
                 account['used'] = this.safeString (entry, 'locked');
                 if (code !== undefined) {
@@ -4110,8 +4110,8 @@ export default class mexc extends Exchange {
         }
     }
 
-    parseBalanceHelper (entry: Dict) {
-        const account = this.account ();
+    parseBalanceHelper (entry: Dict): BalanceAccount {
+        const account: BalanceAccount = this.account ();
         account['used'] = this.safeString (entry, 'locked');
         account['free'] = this.safeString (entry, 'free');
         account['total'] = this.safeString (entry, 'totalAsset');
@@ -4497,7 +4497,7 @@ export default class mexc extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -4883,7 +4883,7 @@ export default class mexc extends Exchange {
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         //
         //    {
         //        "symbol": "BTC_USDT",
@@ -6174,7 +6174,7 @@ export default class mexc extends Exchange {
         return this.parseDepositWithdrawFees (response, codes, 'coin');
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         //
         //    {
         //        "coin": "AGLD",
@@ -6421,7 +6421,7 @@ export default class mexc extends Exchange {
      * @param {string} [params.direction] "long" or "short" required when there is no position
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -6555,7 +6555,7 @@ export default class mexc extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

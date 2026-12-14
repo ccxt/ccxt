@@ -96,7 +96,7 @@ export default class gemini extends geminiRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const trades: ArrayCache = await this.helperForWatchMultipleConstruct ('trades', symbols, params);
+        const trades = await this.helperForWatchMultipleConstruct ('trades', symbols, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -163,7 +163,7 @@ export default class gemini extends geminiRest {
         }, market);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "trade",
@@ -192,7 +192,7 @@ export default class gemini extends geminiRest {
         client.resolve (stored, messageHash);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "l2_updates",
@@ -249,7 +249,7 @@ export default class gemini extends geminiRest {
         }
     }
 
-    handleTradesForMultidata (client: Client, trades: any[], timestamp: Int) {
+    handleTradesForMultidata (client: Client, trades: Dict[], timestamp: Int): void {
         const tradesLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
         const storesForSymbols: Dict = {};
         for (let i = 0; i < trades.length; i++) {
@@ -352,7 +352,7 @@ export default class gemini extends geminiRest {
         const marketId = this.safeString (message, 'symbol', '').toLowerCase ();
         const market = this.safeMarket (marketId);
         const symbol = this.safeSymbol (marketId, market);
-        const changes: any[][] = this.safeList (message, 'changes', []);
+        const changes: List[] = this.safeList (message, 'changes', []);
         const timeframe = this.findTimeframe (timeframeId);
         if ((symbol === undefined) || (timeframe === undefined)) {
             return message;
@@ -415,9 +415,9 @@ export default class gemini extends geminiRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         const isInitial = ('auction_events' in message) && ('trades' in message) && ('changes' in message);
-        const changes: any[][] = this.safeList (message, 'changes', []);
+        const changes: List[] = this.safeList (message, 'changes', []);
         const marketId = this.safeStringLower (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
@@ -428,8 +428,8 @@ export default class gemini extends geminiRest {
         const orderbook: Dict = this.orderbooks[symbol];
         if (isInitial) {
             // the initial message carries the full book (https://github.com/ccxt/ccxt/issues/29210)
-            const bidsSnapshot: any[] = [];
-            const asksSnapshot: any[] = [];
+            const bidsSnapshot: List[] = [];
+            const asksSnapshot: List[] = [];
             for (let i = 0; i < changes.length; i++) {
                 const delta = changes[i];
                 const bidAsk = [ this.safeNumber (delta, 1), this.safeNumber (delta, 2) ];
@@ -472,7 +472,7 @@ export default class gemini extends geminiRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        const orderbook: WsOrderBook = await this.helperForWatchMultipleConstruct ('orderbook', symbols, params);
+        const orderbook = await this.helperForWatchMultipleConstruct ('orderbook', symbols, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -486,10 +486,10 @@ export default class gemini extends geminiRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     override async watchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
-        return await this.helperForWatchMultipleConstruct ('bidsasks', symbols, params);
+        return await this.helperForWatchMultipleConstruct ('bidsasks', symbols, params) as Tickers;
     }
 
-    handleBidsAsksForMultidata (client: Client, rawBidAskChanges: any[], timestamp: Int, nonce: Int) {
+    handleBidsAsksForMultidata (client: Client, rawBidAskChanges: Dict[], timestamp: Int, nonce: Int): void {
         //
         // {
         //     eventId: '1683002916916153',
@@ -558,7 +558,7 @@ export default class gemini extends geminiRest {
         client.resolve (bidsAsksDict, messageHash);
     }
 
-    async helperForWatchMultipleConstruct (itemHashName: string, symbols: Strings = undefined, params: Dict = {}) {
+    async helperForWatchMultipleConstruct (itemHashName: string, symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -596,7 +596,7 @@ export default class gemini extends geminiRest {
         return await this.watchMultiple (url, messageHashes, undefined);
     }
 
-    handleOrderBookForMultidata (client: Client, rawOrderBookChanges: any[], timestamp: Int, nonce: Int) {
+    handleOrderBookForMultidata (client: Client, rawOrderBookChanges: Dict[], timestamp: Int, nonce: Int): void {
         //
         // rawOrderBookChanges
         //
@@ -643,7 +643,7 @@ export default class gemini extends geminiRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleL2Updates (client: Client, message: Dict) {
+    handleL2Updates (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "l2_updates",
@@ -708,7 +708,7 @@ export default class gemini extends geminiRest {
         const authParams: Dict = {
             'url': url,
         };
-        await this.authenticate (authParams);
+        this.authenticate (authParams);
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -751,7 +751,7 @@ export default class gemini extends geminiRest {
         return message;
     }
 
-    handleOrder (client: Client, message: any[]) {
+    handleOrder (client: Client, message: Dict[]): void {
         //
         //     [
         //         {
@@ -871,7 +871,7 @@ export default class gemini extends geminiRest {
         return this.safeString (types, type, type);
     }
 
-    handleError (client: Client, message: Dict) {
+    handleError (client: Client, message: Dict): void {
         //
         //     {
         //         "reason": "NoValidTradingPairs",
@@ -881,11 +881,11 @@ export default class gemini extends geminiRest {
         throw new ExchangeError (this.json (message));
     }
 
-    override handleListMessage (client: Client, message: List) {
+    override handleListMessage (client: Client, message: List): void {
         this.handleOrder (client, message);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         //  public
         //     {
@@ -982,7 +982,7 @@ export default class gemini extends geminiRest {
         }
     }
 
-    async authenticate (params: Dict = {}) {
+    authenticate (params: Dict = {}): void {
         const url = this.safeString (params, 'url');
         if (url === undefined) {
             return;

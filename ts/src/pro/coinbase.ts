@@ -68,7 +68,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    async subscribe (name: string, isPrivate: boolean = false, symbol: Str = undefined, params: Dict = {}) {
+    async subscribe (name: string, isPrivate: boolean = false, symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -109,7 +109,7 @@ export default class coinbase extends coinbaseRest {
      * @param {string} [symbol] unified market symbol
      * @returns {object} subscription to a websocket channel
      */
-    async unSubscribe (topic: string, name: string, isPrivate: boolean = false, symbol: Str = undefined) {
+    async unSubscribe (topic: string, name: string, isPrivate: boolean = false, symbol: Str = undefined): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -167,7 +167,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    async subscribeMultiple (name: string, isPrivate: boolean = false, symbols: Strings = undefined, params: Dict = {}) {
+    async subscribeMultiple (name: string, isPrivate: boolean = false, symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -207,7 +207,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    async unSubscribeMultiple (topic: string, name: string, isPrivate: boolean = false, symbols: Strings = undefined, params: Dict = {}) {
+    async unSubscribeMultiple (topic: string, name: string, isPrivate: boolean = false, symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.safeBool (this.options, 'unSubscriptionPending', false)) {
             throw new ExchangeError (this.id + ' another unSubscription is pending, coinbase does not support concurrent unSubscriptions');
         }
@@ -296,7 +296,7 @@ export default class coinbase extends coinbaseRest {
             await this.loadMarkets ();
         }
         const name = 'ticker';
-        return await this.subscribe (name, false, symbol, params);
+        return await this.subscribe (name, false, symbol, params) as Ticker;
     }
 
     /**
@@ -308,7 +308,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}) {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -353,7 +353,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -363,7 +363,7 @@ export default class coinbase extends coinbaseRest {
         return await this.unSubscribeMultiple ('ticker', 'ticker_batch', false, symbols);
     }
 
-    handleTickers (client: Client, message: Dict) {
+    handleTickers (client: Client, message: Dict): void {
         //
         //    {
         //        "channel": "ticker",
@@ -551,7 +551,7 @@ export default class coinbase extends coinbaseRest {
         }
         const symbolValue: string = this.symbol (symbol);
         const name = 'candles';
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribe (name, false, symbolValue, params);
+        const ohlcv = await this.subscribe (name, false, symbolValue, params) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbolValue, limit);
@@ -559,7 +559,7 @@ export default class coinbase extends coinbaseRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: any) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "candles",
@@ -633,7 +633,7 @@ export default class coinbase extends coinbaseRest {
         }
         const symbolValue: string = this.symbol (symbol);
         const name = 'market_trades';
-        const trades: ArrayCacheBySymbolById = await this.subscribe (name, false, symbolValue, params);
+        const trades = await this.subscribe (name, false, symbolValue, params) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolValue, limit);
@@ -650,7 +650,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -674,7 +674,7 @@ export default class coinbase extends coinbaseRest {
             await this.loadMarkets ();
         }
         const name = 'market_trades';
-        const trades: ArrayCacheBySymbolById = await this.subscribeMultiple (name, false, symbols, params);
+        const trades = await this.subscribeMultiple (name, false, symbols, params) as ArrayCacheBySymbolById;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -693,7 +693,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -717,7 +717,7 @@ export default class coinbase extends coinbaseRest {
             await this.loadMarkets ();
         }
         const name = 'user';
-        const orders: ArrayCacheBySymbolById = await this.subscribe (name, true, symbol, params);
+        const orders = await this.subscribe (name, true, symbol, params) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbol, limit);
@@ -734,7 +734,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -759,7 +759,7 @@ export default class coinbase extends coinbaseRest {
         const name = 'level2';
         const market = this.market (symbol);
         const symbolValue: string = this.safeString (market, 'symbol', '');
-        const orderbook: WsOrderBook = await this.subscribe (name, false, symbolValue, params);
+        const orderbook: WsOrderBook = await this.subscribe (name, false, symbolValue, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -772,7 +772,7 @@ export default class coinbase extends coinbaseRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -796,11 +796,11 @@ export default class coinbase extends coinbaseRest {
             await this.loadMarkets ();
         }
         const name = 'level2';
-        const orderbook: WsOrderBook = await this.subscribeMultiple (name, false, symbols, params);
+        const orderbook: WsOrderBook = await this.subscribeMultiple (name, false, symbols, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //    {
         //        "channel": "market_trades",
@@ -855,7 +855,7 @@ export default class coinbase extends coinbaseRest {
         this.tryResolveUsdc (client, messageHash, tradesArray);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //    {
         //        "channel": "user",
@@ -975,7 +975,7 @@ export default class coinbase extends coinbaseRest {
         });
     }
 
-    handleOrderBookHelper (orderbook: WsOrderBook, updates: Dict[]) {
+    handleOrderBookHelper (orderbook: WsOrderBook, updates: Dict[]): void {
         for (let i = 0; i < updates.length; i++) {
             const trade = this.safeDict (updates, i);
             const sideId = this.safeString (trade, 'side');
@@ -994,7 +994,7 @@ export default class coinbase extends coinbaseRest {
         }
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //    {
         //        "channel": "l2_data",
@@ -1061,7 +1061,7 @@ export default class coinbase extends coinbaseRest {
         }
     }
 
-    tryResolveUsdc (client: Client, messageHash: string, result: any) {
+    tryResolveUsdc (client: Client, messageHash: string, result: unknown): void {
         if (messageHash.endsWith ('/USD') || messageHash.endsWith ('-USD')) {
             client.resolve (result, messageHash + 'C'); // when subscribing to BTC/USDC and coinbase returns BTC/USD, so resolve USDC too
         }
@@ -1100,7 +1100,7 @@ export default class coinbase extends coinbaseRest {
             if (messageHashes !== undefined) {
                 for (let i = 0; i < messageHashes.length; i++) {
                     const messageHash = messageHashes[i];
-                    const subHash = subMessageHashes[i];
+                    const subHash = this.safeString (subMessageHashes, i);
                     this.cleanUnsubscription (client, subHash, messageHash);
                 }
             }
@@ -1129,7 +1129,7 @@ export default class coinbase extends coinbaseRest {
         return message;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const channel = this.safeString (message, 'channel');
         const methods: Dict = {
             'subscriptions': this.handleSubscriptionStatus,

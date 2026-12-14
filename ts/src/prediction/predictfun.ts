@@ -6,7 +6,7 @@ import { Precise } from '../base/Precise.js';
 import { ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
 import { TRUNCATE, DECIMAL_PLACES } from '../base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder, MarketClosed, NetworkError, NotSupported, OrderNotFound } from '../base/errors.js';
-import type { Bool, Dict, Dictionary, Endpoint, fetchEventsParams, Fee, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings, List } from '../base/types.js';
+import type { Bool, Dict, Dictionary, Endpoint, fetchEventsParams, Fee, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionOutcome, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings, List } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -352,7 +352,7 @@ export default class predictfun extends Exchange {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            const matches: Dict[] = await this.fetchRawTopicsByQueries (queries, paramsValue);
+            const matches: NullableDict[] = await this.fetchRawTopicsByQueries (queries, paramsValue);
             for (let i = 0; i < matches.length; i++) {
                 rawTopics.push (matches[i]);
             }
@@ -598,7 +598,7 @@ export default class predictfun extends Exchange {
      * @param {string} [params.status] anything other than 'active' asks the venue to include resolved rows
      * @returns {object[]} an array of raw market topics, each with a nested markets list
      */
-    async fetchRawTopicsByQueries (queries: string[], params: Dict = {}): Promise<any[]> {
+    async fetchRawTopicsByQueries (queries: string[], params: Dict = {}): Promise<NullableDict[]> {
         // always ask for the venue's maximum page size - this is the per-type page size of the
         // search endpoint (it caps at 25 and defaults to 10), not the caller's event limit, which
         // applyEventFetchParams () applies to the parsed events afterwards
@@ -612,7 +612,7 @@ export default class predictfun extends Exchange {
         // marketVariant/tags/sort are categories-listing filters the search endpoint does not accept
         const rest: Dict = this.omit (params, [ 'query', 'queries', 'limit', 'sort', 'searchIn', 'status', 'eventId', 'slug', 'tags', 'marketVariant' ]);
         const queriesLength = queries.length;
-        const result: any[] = [];
+        const result: NullableDict[] = [];
         // the venue answers every term separately and the same category comes back for each term
         // that matches it - emit it once, otherwise applyEventFetchParams (), which slices to the
         // caller's limit after filtering, spends a slot on a repeat instead of a distinct event
@@ -926,7 +926,7 @@ export default class predictfun extends Exchange {
         //     }
         //
         const rawMarkets: List = this.safeList (rawTopic, 'markets', []);
-        const marketsList: any[] = [];
+        const marketsList: Market[] = [];
         let anyActive = false;
         const rawMarketsLength = rawMarkets.length;
         for (let i = 0; i < rawMarketsLength; i++) {
@@ -1166,7 +1166,7 @@ export default class predictfun extends Exchange {
             'price': pricePrecision,
         };
         const rawOutcomes: Dict[] = this.safeList (rawMarket, 'outcomes', []);
-        const outcomes: any[] = [];
+        const outcomes: PredictionOutcome[] = [];
         let resolvedOutcomeRaw: Str = undefined;
         const rawOutcomesLength = rawOutcomes.length;
         for (let oi = 0; oi < rawOutcomesLength; oi++) {
@@ -1501,7 +1501,7 @@ export default class predictfun extends Exchange {
         const request: Dict = {
             'signerAddress': signerAddress,
         };
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1517,7 +1517,7 @@ export default class predictfun extends Exchange {
         const wallet = signerAddress.toLowerCase ();
         // a settlement names one taker and several makers, and the wallet may sit on either side,
         // so the legs it signed are the ones to report - a self trade legitimately yields two rows
-        const flattenTrades: any[] = [];
+        const flattenTrades: Dict[] = [];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const entry = data[i];
@@ -1609,7 +1609,7 @@ export default class predictfun extends Exchange {
         //     }
         //
         const data: Dict[] = this.safeList (response, 'data', []);
-        const flattenTrades: any[] = [];
+        const flattenTrades: Dict[] = [];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const entry = this.safeDict (data, i);
@@ -1730,7 +1730,7 @@ export default class predictfun extends Exchange {
      * @param {bool} enable whether to use the testnet
      * @returns {undefined}
      */
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         // read before the flag is overwritten: only an actual switch touches the token, so calling
         // this twice with the same value is a no-op rather than a forced re-authentication
         const wasSandbox = this.safeBool (this.options, 'sandboxMode', false);
@@ -2115,7 +2115,7 @@ export default class predictfun extends Exchange {
      * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
     override async fetchPositions (outcomes: Strings = undefined, params: Dict = {}): Promise<PredictionPosition[]> {
-        let wantedOutcomes: any[] = [];
+        let wantedOutcomes: string[] = [];
         if (outcomes !== undefined) {
             await this.loadOutcomes (outcomes);
             wantedOutcomes = this.toArray (outcomes);
@@ -2318,7 +2318,7 @@ export default class predictfun extends Exchange {
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
     override async cancelOrders (ids: string[], outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -2382,7 +2382,7 @@ export default class predictfun extends Exchange {
      */
     async fetchOrder (id: string, outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder> {
         await this.authenticate ();
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -2483,7 +2483,7 @@ export default class predictfun extends Exchange {
      * @returns {object[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
     async fetchOrdersHelper (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -2676,7 +2676,7 @@ export default class predictfun extends Exchange {
      * @param {object} requestBody the request body
      * @returns {undefined} nothing, it throws when the venue reported a failure
      */
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -2824,7 +2824,7 @@ export default class predictfun extends Exchange {
      * @param {string} [params.gasLimit] gas limit as hex, defaults to 0x186a0
      * @returns {object} the transaction receipt when buying, and the list of receipts when selling - a neg risk market needs two
      */
-    async approve (outcome: Str = undefined, params: Dict = {}): Promise<any> {
+    async approve (outcome: Str = undefined, params: Dict = {}): Promise<Dict | Dict[]> {
         if (this.privateKey === undefined) {
             throw new ArgumentsRequired (this.id + ' approve() requires a privateKey to sign the on-chain transaction');
         }
@@ -2853,7 +2853,7 @@ export default class predictfun extends Exchange {
         }
         if (side === 'sell') {
             const ctfToken = this.safeString (params, 'token', this.conditionalTokensAddress (isNegRisk, isYieldBearing));
-            const operators: any[] = [];
+            const operators: Str[] = [];
             const explicitOperator = this.safeString (params, 'spender');
             if (explicitOperator !== undefined) {
                 operators.push (explicitOperator);
@@ -2875,7 +2875,7 @@ export default class predictfun extends Exchange {
             if (approved) {
                 approvedHex = '0000000000000000000000000000000000000000000000000000000000000001';
             }
-            const receipts: any[] = [];
+            const receipts: Dict[] = [];
             const operatorsLength = operators.length;
             for (let i = 0; i < operatorsLength; i++) {
                 const operatorAddress = this.safeString (operators, i);
@@ -2973,7 +2973,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    override async unWatchOrderBook (outcome: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (outcome: string, params: Dict = {}): Promise<unknown> {
         await this.loadOutcome (outcome);
         const outcomeObj = this.outcome (outcome);
         const info: Dict = this.safeDict (outcomeObj, 'info', {});
@@ -3048,7 +3048,7 @@ export default class predictfun extends Exchange {
      * @param {object} message the raw rejection
      * @param {object} subscription the subscription that request registered, empty when it cannot be attributed
      */
-    handleSubscriptionError (client: Client, message: Dict, subscription: Dict) {
+    handleSubscriptionError (client: Client, message: Dict, subscription: Dict): void {
         const rawError: Dict = this.safeDict (message, 'error', {});
         const error = new ExchangeError (this.id + ' subscribe request rejected ' + this.json (rawError));
         // watch () registers a subscription before it sends and only sends while the hash is still
@@ -3087,7 +3087,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} subscription the subscription the acknowledged request id belongs to
      */
-    handleUnSubscription (client: Client, subscription: Dict) {
+    handleUnSubscription (client: Client, subscription: Dict): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
         const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []);
         // one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
@@ -3154,7 +3154,7 @@ export default class predictfun extends Exchange {
             // without a request once the cache is warm
             await this.loadOutcomes ();
         }
-        const orders: ArrayCacheByOutcomeById = await this.watchWalletEvents (messageHash, params);
+        const orders = await this.watchWalletEvents (messageHash, params) as ArrayCacheByOutcomeById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (outcomeResolved, limitResolved);
@@ -3188,7 +3188,7 @@ export default class predictfun extends Exchange {
             // a synchronous handler, so the cache is warmed here rather than on the first event
             await this.loadOutcomes ();
         }
-        const trades: ArrayCacheByOutcomeById = await this.watchWalletEvents (messageHash, params);
+        const trades = await this.watchWalletEvents (messageHash, params) as ArrayCacheByOutcomeById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (outcomeResolved, limitResolved);
@@ -3205,7 +3205,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    override async unWatchOrders (outcome: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (outcome: Str = undefined, params: Dict = {}): Promise<unknown> {
         return await this.unWatchWalletEvents ('orders', params);
     }
 
@@ -3218,7 +3218,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    override async unWatchMyTrades (outcome: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (outcome: Str = undefined, params: Dict = {}): Promise<unknown> {
         return await this.unWatchWalletEvents ('myTrades', params);
     }
 
@@ -3252,7 +3252,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} whatever the channel resolves with
      */
-    async watchWalletEvents (messageHash: string, params: Dict = {}): Promise<any> {
+    async watchWalletEvents (messageHash: string, params: Dict = {}): Promise<unknown> {
         const topic = await this.walletEventsTopic ();
         const requestId = this.requestId ();
         const request: Dict = {
@@ -3311,7 +3311,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} the venue's acknowledgement
      */
-    async unWatchWalletEvents (channel: string, params: Dict = {}): Promise<any> {
+    async unWatchWalletEvents (channel: string, params: Dict = {}): Promise<boolean> {
         const topic = await this.walletEventsTopic ();
         const requestId = this.requestId ();
         const request: Dict = {
@@ -3381,7 +3381,7 @@ export default class predictfun extends Exchange {
      * @param {object} [market] the outcome the caller asked about
      * @returns {object} the outcome object, or a stub keyed by the token id when it is not cached
      */
-    outcomeForToken (tokenId: Str, market: Market = undefined): any {
+    outcomeForToken (tokenId: Str, market: Market = undefined): Market {
         // the list endpoints (orders, matches, positions) answer for the whole wallet rather than
         // for the outcome asked about, so the caller's outcome is only a hint. safeOutcome falls
         // back to it on any cache miss, which stamped the requested outcome onto rows from other
@@ -3427,7 +3427,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} message the raw message
      */
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "M",
@@ -3469,10 +3469,10 @@ export default class predictfun extends Exchange {
         const rawBids: List = this.safeList (data, 'bids', []);
         // every message carries the whole book - the venue publishes no deltas - and the levels
         // arrive already sorted, best first
-        const yesBids: any[] = [];
-        const yesAsks: any[] = [];
-        const noBids: any[] = [];
-        const noAsks: any[] = [];
+        const yesBids: Num[][] = [];
+        const yesAsks: Num[][] = [];
+        const noBids: Num[][] = [];
+        const noAsks: Num[][] = [];
         const bidsLength = rawBids.length;
         for (let i = 0; i < bidsLength; i++) {
             const bid = this.safeList (rawBids, i);
@@ -3533,7 +3533,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} message the raw message
      */
-    handleWalletEvent (client: Client, message: Dict) {
+    handleWalletEvent (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "M",
@@ -3594,7 +3594,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} order the parsed order
      */
-    handleWalletEventOrder (client: Client, order: PredictionOrder) {
+    handleWalletEventOrder (client: Client, order: PredictionOrder): void {
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheByOutcomeById (limit);
@@ -3617,7 +3617,7 @@ export default class predictfun extends Exchange {
      * @param {object} event the raw event
      * @param {object} order the order the same event was parsed into
      */
-    handleWalletEventTrade (client: Client, event: Dict, order: PredictionOrder) {
+    handleWalletEventTrade (client: Client, event: Dict, order: PredictionOrder): void {
         const trade = this.parseWalletEventTrade (event, order);
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -3849,7 +3849,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} message the raw message
      */
-    handleHeartbeat (client: Client, message: Dict) {
+    handleHeartbeat (client: Client, message: Dict): void {
         // client.send () is a coroutine in the python port, so firing it from this synchronous
         // handler would drop it unsent and the venue would close the socket on its next probe
         this.spawn (this.pong, client, message);
@@ -3863,7 +3863,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} message the raw probe
      */
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         // the server probes every fifteen seconds and drops the connection on the next probe unless
         // the exact timestamp it sent comes back, so the reply echoes it verbatim
         const reply: Dict = {
@@ -3886,7 +3886,7 @@ export default class predictfun extends Exchange {
      * @param {Client} client the websocket client
      * @param {object} message the raw message
      */
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const messageType = this.safeString (message, 'type');
         if (messageType === 'R') {
             // a subscription reply - the venue reports a rejected topic here instead of closing.
@@ -3939,7 +3939,7 @@ export default class predictfun extends Exchange {
      * @param {object} [params] request parameters
      * @returns {object} a dictionary with url, method, body and headers
      */
-    override sign (path: string, api: string[] = [ 'predictfun' ], method: string = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'predictfun' ], method: string = 'GET', params: Dict = {}): Dict {
         // the venue authenticates every endpoint, so the key is required up front rather than
         // per access level - a key-less request is answered with a 401 by the API gateway.
         // the testnet is the exception, it is served without an API key at all
@@ -4000,7 +4000,7 @@ export default class predictfun extends Exchange {
             authHeaders['Content-Type'] = 'application/json';
             bodyValue = this.json (params);
         }
-        const headersExtended: any = this.extend ({}, authHeaders);
+        const headersExtended: Dict = this.extend ({}, authHeaders);
         return { 'url': url, 'method': method, 'body': bodyValue, 'headers': headersExtended };
     }
 }

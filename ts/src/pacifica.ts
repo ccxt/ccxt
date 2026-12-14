@@ -6,7 +6,7 @@ import { ExchangeError, ArgumentsRequired, InvalidOrder, OrderNotFound, BadReque
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { eddsa } from './base/functions/crypto.js';
-import type { Market, TransferEntry, Balances, Int, OrderBook, OHLCV, Str, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, Num, Bool, int, Transaction, Currency, TradingFeeInterface, TradingFees, LedgerEntry, FundingRates, FundingRate, OpenInterests, Leverage, MarginMode, Tickers, Ticker, FundingHistory, Endpoint, List, OpenInterest } from './base/types.js';
+import type { Market, TransferEntry, BalanceAccount, Balances, Int, OrderBook, OHLCV, Str, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, Num, Bool, int, Transaction, Currency, TradingFeeInterface, TradingFees, LedgerEntry, FundingRates, FundingRate, OpenInterests, Leverage, MarginMode, Tickers, Ticker, FundingHistory, Endpoint, List, OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -855,7 +855,7 @@ export default class pacifica extends Exchange {
         const result: Dict = {
             'info': data,
         };
-        const usdcAccount = this.account ();
+        const usdcAccount: BalanceAccount = this.account ();
         usdcAccount['total'] = this.safeString (data, 'balance');
         usdcAccount['used'] = this.safeString (data, 'total_margin_used');
         result['USDC'] = usdcAccount;
@@ -864,7 +864,7 @@ export default class pacifica extends Exchange {
             const balance = this.safeDict (spotBalances, i);
             const currencyId = this.safeString (balance, 'symbol');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'amount');
             account['free'] = this.safeString (balance, 'available_to_withdraw');
             // skip a spot USDC entry so it can't clobber the perp-collateral account above
@@ -977,7 +977,7 @@ export default class pacifica extends Exchange {
         return this.parseAccountSettings (settings);
     }
 
-    async loadAccountSettings (refresh: boolean = false, params: Dict = {}) {
+    async loadAccountSettings (refresh: boolean = false, params: Dict = {}): Promise<void> {
         let settings = this.handleOption ('loadAccountSettings', 'settings');
         if ((settings === undefined) || (refresh)) {
             this.options['settings'] = this.createSafeDictionary ();
@@ -1283,7 +1283,7 @@ export default class pacifica extends Exchange {
         return this.parseOHLCVs (candles, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //       "t": 1748954160000,
@@ -1676,7 +1676,7 @@ export default class pacifica extends Exchange {
         return [ request, operationType ];
     }
 
-    batchOrdersRequest (actions: any[]): Dict {
+    batchOrdersRequest (actions: Dict[]): Dict {
         //
         // [
         //     {
@@ -1985,7 +1985,7 @@ export default class pacifica extends Exchange {
         return this.safeOrder ({ 'id': id, 'status': status, 'info': response, 'symbol': symbol });
     }
 
-    cancelOrderRequest (id: any, symbol: Str = undefined, params: Dict = {}): Dict {
+    cancelOrderRequest (id: Str, symbol: Str = undefined, params: Dict = {}): Dict {
         const market = this.market (symbol);
         const isStopOrder = this.safeBool2 (params, 'trigger', 'stop', false);
         let operationType = 'cancel_order';
@@ -2807,7 +2807,7 @@ export default class pacifica extends Exchange {
      * @param {int} [params.expiryWindow] time to live in milliseconds
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         const operationType = 'update_margin_mode';
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
@@ -2840,7 +2840,7 @@ export default class pacifica extends Exchange {
      * @param {int} [params.expiryWindow] time to live in milliseconds
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         const operationType = 'update_leverage';
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
@@ -3458,7 +3458,7 @@ export default class pacifica extends Exchange {
      * @param {string} [params.subAccountPrivateKey] - The private key of the sub-account to use for creation
      * @returns {object} a response object
      */
-    override async createSubAccount (name: string, params: Dict = {}) {
+    override async createSubAccount (name: string, params: Dict = {}): Promise<Dict> {
         const finalHeaders: Dict = { };
         const [ agentAddress, paramsAgentAddress ] = this.handleOptionStringAndParams (params, 'createSubAccount', 'agentAddress');
         const [ originAddress, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('createSubAccount', paramsAgentAddress);
@@ -3644,7 +3644,7 @@ export default class pacifica extends Exchange {
         throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires address either as "exchange.walletAddress = ..." or as parameter or "address" in params');
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3713,7 +3713,7 @@ export default class pacifica extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': headersValue };
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): number {
         const cost = this.safeString (config, 'cost', '1');
         const costNumber = this.parseNumber (cost);
         // 1 is normal POST/GET, 0.5 is cancels, 3-12 is heavy GET
@@ -3730,7 +3730,7 @@ export default class pacifica extends Exchange {
         return costNumber;
     }
 
-    sortJsonKeys (value: any): any {
+    sortJsonKeys (value: unknown): unknown {
         if (this.isDictionary (value)) {
             const result: Dict = {};
             const valueCopy: Dict = this.extend ({}, value);
@@ -3743,7 +3743,7 @@ export default class pacifica extends Exchange {
             return result;
         } else if (Array.isArray (value)) {
             const items: List = value;
-            const sortedList: Dict[] = [];
+            const sortedList: List = [];
             for (let i = 0; i < items.length; i++) {
                 sortedList.push (this.sortJsonKeys (items[i]));
             }

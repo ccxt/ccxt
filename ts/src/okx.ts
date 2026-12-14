@@ -6,7 +6,7 @@ import Exchange from './abstract/okx.js';
 import { ExchangeError, ExchangeNotAvailable, OnMaintenance, ArgumentsRequired, BadRequest, AccountSuspended, InvalidAddress, DDoSProtection, PermissionDenied, InsufficientFunds, InvalidNonce, InvalidOrder, OrderNotFound, AuthenticationError, RequestTimeout, BadSymbol, RateLimitExceeded, NetworkError, CancelPending, NotSupported, AccountNotEnabled, ContractUnavailable, ManualInteractionNeeded, OperationRejected, RestrictedLocation, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, Fee, FeeString, FundingRateHistory, OrderRequest, FundingHistory, Str, Transaction, Ticker, OrderBook, Balances, Tickers, Market, Greeks, Strings, MarketInterface, Currency, Dictionary, Leverage, Num, Account, OptionChain, Option, MarginModification, TradingFeeInterface, Currencies, Conversion, CancellationRequest, Dict, NullableDict, List, Position, CrossBorrowRate, CrossBorrowRates, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, OpenInterests, OpenInterest, Bool, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, AllGreeks, DepositAddresses } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, Fee, FeeString, FundingRateHistory, OrderRequest, FundingHistory, Str, Transaction, Ticker, OrderBook, BalanceAccount, Balances, Tickers, Market, Greeks, Strings, MarketInterface, Currency, Dictionary, Leverage, Num, Account, OptionChain, Option, MarginModification, TradingFeeInterface, Currencies, Conversion, CancellationRequest, Dict, NullableDict, List, Position, CrossBorrowRate, CrossBorrowRates, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, OpenInterests, OpenInterest, Bool, DepositWithdrawFees, Status, PositionModeInfo, MarginLoan, Endpoint, AllGreeks, DepositAddresses } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -2687,7 +2687,7 @@ export default class okx extends Exchange {
         return this.parseTrades (data, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "1678928760000", // timestamp
@@ -2934,7 +2934,7 @@ export default class okx extends Exchange {
         for (let i = 0; i < details.length; i++) {
             const balance = this.safeDict (details, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'ccy'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             // it may be incorrect to use total, free and used for swap accounts
             const eq = this.safeString (balance, 'eq');
             const availEq = this.safeString (balance, 'availEq');
@@ -2960,7 +2960,7 @@ export default class okx extends Exchange {
         for (let i = 0; i < data.length; i++) {
             const balance = this.safeDict (data, i);
             const code = this.safeCurrencyCode (this.safeString (balance, 'ccy'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             // it may be incorrect to use total, free and used for swap accounts
             account['total'] = this.safeString (balance, 'bal');
             account['free'] = this.safeString (balance, 'availBal');
@@ -3964,7 +3964,7 @@ export default class okx extends Exchange {
         return this.parseOrder (this.safeDict (data, 0, {}), market);
     }
 
-    parseIds (ids: any): Strings {
+    parseIds (ids: Str | string[]): Strings {
         /**
          * @ignore
          * @method
@@ -7528,7 +7528,7 @@ export default class okx extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
-    override async fetchCrossBorrowRates (params: Dict = {}) {
+    override async fetchCrossBorrowRates (params: Dict = {}): Promise<CrossBorrowRates> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -7594,7 +7594,7 @@ export default class okx extends Exchange {
         return this.parseBorrowRate (rate);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined) {
+    override parseBorrowRate (info: Dict | List | undefined, currency: Currency = undefined): CrossBorrowRate {
         //
         //    {
         //        "amt": "992.10341195",
@@ -7743,7 +7743,7 @@ export default class okx extends Exchange {
         return this.parseBorrowRateHistory (data, code, since, limit);
     }
 
-    async modifyMarginHelper (symbol: string, amount: number, type: any, params: Dict = {}): Promise<MarginModification> {
+    async modifyMarginHelper (symbol: string, amount: number, type: 'add' | 'reduce', params: Dict = {}): Promise<MarginModification> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -7846,7 +7846,7 @@ export default class okx extends Exchange {
             'info': data,
             'symbol': responseMarket['symbol'],
             // unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type': type as any,
+            'type': type,
             'marginMode': 'isolated',
             'amount': this.parseNumber (amount),
             'code': code,
@@ -7854,7 +7854,7 @@ export default class okx extends Exchange {
             'status': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-        };
+        } as MarginModification;
     }
 
     /**
@@ -8526,7 +8526,7 @@ export default class okx extends Exchange {
         }, marketResolved);
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
         if (enable) {
@@ -8602,7 +8602,7 @@ export default class okx extends Exchange {
         return this.parseDepositWithdrawFees (data, codes);
     }
 
-    override parseDepositWithdrawFees (response: List | undefined, codes: Strings = undefined, currencyIdKey: Str = undefined): any {
+    override parseDepositWithdrawFees (response: List | undefined, codes: Strings = undefined, currencyIdKey: Str = undefined): DepositWithdrawFees {
         //
         // [
         //   {
@@ -9658,7 +9658,7 @@ export default class okx extends Exchange {
         return result;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

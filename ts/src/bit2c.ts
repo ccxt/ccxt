@@ -6,7 +6,7 @@ import Exchange from './abstract/bit2c.js';
 import { ExchangeError, InvalidNonce, AuthenticationError, PermissionDenied, NotSupported, OrderNotFound, ArgumentsRequired } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, int, DepositAddress, NullableDict, FeeString, Endpoint, List, Bool } from './base/types.js';
+import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, int, DepositAddress, NullableDict, FeeString, Endpoint, List, Bool, BalanceAccount } from './base/types.js';
 
 ;
 
@@ -300,7 +300,7 @@ export default class bit2c extends Exchange {
         const codes = Object.keys (this.currencies);
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const currency = this.currency (code);
             const currencyId = this.safeString (currency, 'id', '');
             const uppercase = currencyId.toUpperCase ();
@@ -397,8 +397,8 @@ export default class bit2c extends Exchange {
         // feed filters these rows out, so a non-positive amount is a dead order
         // their full snapshot failed to purge - it is removed here, which also
         // uncrosses the book. rows are positional price and amount pairs
-        const rawBids: any[][] = this.safeList (orderbook, 'bids', []);
-        const rawAsks: any[][] = this.safeList (orderbook, 'asks', []);
+        const rawBids: List[] = this.safeList (orderbook, 'bids', []);
+        const rawAsks: List[] = this.safeList (orderbook, 'asks', []);
         const bids = [];
         const asks = [];
         for (let i = 0; i < rawBids.length; i++) {
@@ -1092,7 +1092,7 @@ export default class bit2c extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

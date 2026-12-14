@@ -6,7 +6,7 @@ import Exchange from './abstract/hashkey.js';
 import { AccountNotEnabled, AccountSuspended, ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ContractUnavailable, DDoSProtection, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidAddress, InvalidNonce, InvalidOrder, NotSupported, OperationFailed, OperationRejected, OrderImmediatelyFillable, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fee, NullableDict, FundingRateHistory, LastPrice, LastPrices, Leverage, LeverageTier, LeverageTiers, MarginModification, Int, List, Market, MarketType, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, LedgerEntry, FundingRate, FundingRates, DepositAddress, int, Status, Endpoint } from './base/types.js';
+import type { Account, BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fee, NullableDict, FundingRateHistory, LastPrice, LastPrices, Leverage, LeverageTier, LeverageTiers, MarginModification, Int, List, Market, MarketType, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, LedgerEntry, FundingRate, FundingRates, DepositAddress, int, Status, Endpoint } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1618,7 +1618,7 @@ export default class hashkey extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframeValue, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         1721684280000,
@@ -1874,7 +1874,7 @@ export default class hashkey extends Exchange {
         for (let i = 0; i < balances.length; i++) {
             const balanceEntry = this.safeDict (balances, i);
             const code = this.safeCurrencyCode (this.safeString (balanceEntry, 'asset'));
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balanceEntry, 'total');
             account['free'] = this.safeString (balanceEntry, 'free');
             account['used'] = this.safeString (balanceEntry, 'locked');
@@ -1898,7 +1898,7 @@ export default class hashkey extends Exchange {
         //
         const currencyId = this.safeString (balance, 'asset');
         const code = this.safeCurrencyCode (currencyId);
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['total'] = this.safeString (balance, 'balance');
         const positionMargin = this.safeString (balance, 'positionMargin');
         const orderMargin = this.safeString (balance, 'orderMargin');
@@ -2361,24 +2361,32 @@ export default class hashkey extends Exchange {
         return this.safeString (types, (type as string), type);
     }
 
-    encodeAccountType (type: any) {
-        const types = {
+    encodeAccountType (type: string): int | string {
+        const types: Dict = {
             'spot': '1',
             'swap': '3',
             'custody': '5',
         };
-        return this.safeInteger (types, (type as string), type);
+        const accountType = this.safeInteger (types, type);
+        if (accountType === undefined) {
+            return type;
+        }
+        return accountType;
     }
 
-    encodeFlowType (type: any) {
-        const types = {
+    encodeFlowType (type: string): int | string {
+        const types: Dict = {
             'trade': '1',
             'fee': '3',
             'transfer': '51',
             'deposit': '900',
             'withdraw': '904',
         };
-        return this.safeInteger (types, (type as string), type);
+        const flowType = this.safeInteger (types, type);
+        if (flowType === undefined) {
+            return type;
+        }
+        return flowType;
     }
 
     /**
@@ -3617,7 +3625,7 @@ export default class hashkey extends Exchange {
         }
     }
 
-    checkTypeParam (methodName: string, params: Dict) {
+    checkTypeParam (methodName: string, params: Dict): void {
         // some hashkey endpoints have a type param for swap markets that defines the type of an order
         // type param is reserved in ccxt for defining the type of the market
         // current method warns user if he provides the exchange specific value in type parameter
@@ -4346,7 +4354,7 @@ export default class hashkey extends Exchange {
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         //
         //     {
         //         "filters": [
@@ -4622,7 +4630,7 @@ export default class hashkey extends Exchange {
         return result;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

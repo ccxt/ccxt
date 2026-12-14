@@ -6,7 +6,7 @@ import Exchange from './abstract/bitget.js';
 import { ExchangeError, ExchangeNotAvailable, NotSupported, OnMaintenance, ArgumentsRequired, BadRequest, AccountSuspended, InvalidAddress, PermissionDenied, DDoSProtection, InsufficientFunds, InvalidNonce, CancelPending, InvalidOrder, OrderNotFound, AuthenticationError, RequestTimeout, BadSymbol, RateLimitExceeded, RestrictedLocation, MarketClosed } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderRequest, FundingHistory, Balances, Bool, Str, Transaction, Ticker, OrderBook, Tickers, Market, Strings, SubType, Currency, CurrencyInterface, Position, Liquidation, TransferEntry, Leverage, MarginMode, Num, NullableDict, NullableList, List, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRate, Dict, Fee, LeverageTier, int, LedgerEntry, FundingRate, DepositAddress, LongShortRatio, BorrowInterest, FundingRates, DepositWithdrawFees, MarginLoan, Endpoint, OpenInterest } from './base/types.js';
+import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderRequest, FundingHistory, BalanceAccount, Balances, Bool, Str, Transaction, Ticker, OrderBook, Tickers, Market, Strings, SubType, Currency, CurrencyInterface, Position, Liquidation, TransferEntry, Leverage, MarginMode, Num, NullableDict, NullableList, List, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CrossBorrowRate, IsolatedBorrowRate, Dict, Fee, LeverageTier, int, LedgerEntry, FundingRate, DepositAddress, LongShortRatio, BorrowInterest, FundingRates, DepositWithdrawFee, DepositWithdrawFees, MarginLoan, Endpoint, OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -2028,7 +2028,7 @@ export default class bitget extends Exchange {
      * @description enables or disables demo trading mode, if enabled will send PAPTRADING=1 in headers
      * @param enabled
      */
-    override setSandboxMode (enabled: boolean) {
+    override setSandboxMode (enabled: boolean): void {
         this.options['sandboxMode'] = enabled;
     }
 
@@ -2038,13 +2038,13 @@ export default class bitget extends Exchange {
      * @description enables or disables demo trading mode, if enabled will send PAPTRADING=1 in headers
      * @param enabled
      */
-    override enableDemoTrading (enabled: boolean) {
+    override enableDemoTrading (enabled: boolean): void {
         this.setSandboxMode (enabled);
     }
 
     handleProductTypeAndParams (market: Market = undefined, params: Dict = {}): [Str, Dict] {
         let subType: SubType = undefined;
-        let paramsSubType = undefined;
+        let paramsSubType: NullableDict = undefined;
         [ subType, paramsSubType ] = this.handleSubTypeAndParams ('handleProductTypeAndParams', undefined, params);
         let defaultProductType: Str = undefined;
         if ((subType !== undefined) && (market === undefined)) {
@@ -2159,7 +2159,7 @@ export default class bitget extends Exchange {
         return await this.fetchDefaultMarkets (paramsUTA);
     }
 
-    async fetchDefaultMarkets (params: any): Promise<Market[]> {
+    async fetchDefaultMarkets (params: Dict = {}): Promise<Market[]> {
         let types: NullableList = undefined;
         const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
         const defaultMarkets = [ 'spot', 'swap' ];
@@ -2502,7 +2502,7 @@ export default class bitget extends Exchange {
         });
     }
 
-    async fetchUtaMarkets (params: any): Promise<Market[]> {
+    async fetchUtaMarkets (params: Dict): Promise<Market[]> {
         const subTypes = [ 'SPOT', 'USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES' ];
         const promises: List = [];
         for (let i = 0; i < subTypes.length; i++) {
@@ -2937,7 +2937,7 @@ export default class bitget extends Exchange {
         let marginMode: Str = undefined;
         let productType: Str = undefined;
         let uta: boolean = false;
-        let paramsMarginMode = undefined;
+        let paramsMarginMode: NullableDict = undefined;
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchMarketLeverageTiers', params, 'isolated');
         [ productType, paramsMarginMode ] = this.handleProductTypeAndParams (market, paramsMarginMode);
         [ uta, paramsMarginMode ] = await this.handleUTAAndParams (paramsMarginMode, 'fetchMarketLeverageTiers', false);
@@ -4430,7 +4430,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsPaginate = undefined;
+        let paramsPaginate: NullableDict = undefined;
         [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchTrades', 'paginate', false);
         const market = this.market (symbol);
         const isStock = market['stock'];
@@ -4594,7 +4594,7 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let uta: boolean = false;
-        let paramsUTA = undefined;
+        let paramsUTA: NullableDict = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'fetchTradingFee', false);
         if (uta === true) {
             let productType: Str = undefined;
@@ -4662,7 +4662,7 @@ export default class bitget extends Exchange {
         }
         let marginMode: Str = undefined;
         let marketType: Str = undefined;
-        let paramsMarginMode = undefined;
+        let paramsMarginMode: NullableDict = undefined;
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchTradingFees', params);
         [ marketType, paramsMarginMode ] = this.handleMarketTypeAndParams ('fetchTradingFees', undefined, paramsMarginMode);
         let uta: boolean = false;
@@ -4826,7 +4826,7 @@ export default class bitget extends Exchange {
         };
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "1645911960000",
@@ -5092,7 +5092,7 @@ export default class bitget extends Exchange {
         let marginMode: Str = undefined;
         const [ stock, paramsStock ] = this.handleOptionBoolAndParams (params, 'fetchBalance', 'stock', false);
         let uta: boolean = false;
-        let paramsUTA = undefined;
+        let paramsUTA: NullableDict = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'fetchBalance', false);
         const isStock = (stock === true);
         const isStockOrUta = (isStock || (uta === true));
@@ -5292,7 +5292,7 @@ export default class bitget extends Exchange {
         //
         for (let i = 0; i < balance.length; i++) {
             const entry = this.safeDict (balance, i);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const currencyId = this.safeString (entry, 'coin');
             const code = this.safeCurrencyCode (currencyId);
             account['debt'] = this.safeString (entry, 'debt');
@@ -5357,7 +5357,7 @@ export default class bitget extends Exchange {
         //
         for (let i = 0; i < balance.length; i++) {
             const entry = this.safeDict (balance, i);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const currencyId = this.safeString2 (entry, 'marginCoin', 'coin');
             const code = this.safeCurrencyCode (currencyId);
             const borrow = this.safeString (entry, 'borrow');
@@ -5914,7 +5914,7 @@ export default class bitget extends Exchange {
         }
         const market = this.market (symbol);
         let productType: Str = undefined;
-        let paramsProductType = undefined;
+        let paramsProductType: NullableDict = undefined;
         [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         if (productType === 'SPOT') {
             let marginMode: Str = undefined;
@@ -6048,10 +6048,10 @@ export default class bitget extends Exchange {
         const market = this.market (symbol);
         let marketType: Str = undefined;
         let marginMode: Str = undefined;
-        let paramsMarketType = undefined;
+        let paramsMarketType: NullableDict = undefined;
         [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('createOrder', market, params);
         [ marginMode, paramsMarketType ] = this.handleMarginModeAndParams ('createOrder', paramsMarketType);
-        const request: Dict = {
+        let request: Dict = {
             'symbol': market['id'],
             'orderType': type,
         };
@@ -6161,7 +6161,7 @@ export default class bitget extends Exchange {
                 if (price !== undefined) {
                     request['executePrice'] = this.priceToPrecision (symbol, price);
                     if ('price' in request) {
-                        delete request['price'];
+                        request = this.omit (request, 'price');
                     }
                 }
                 if (hedged === true) {
@@ -6358,7 +6358,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         let uta: boolean = false;
-        let paramsUTA = undefined;
+        let paramsUTA: NullableDict = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'createOrders', false);
         if (uta === true) {
             return await this.createUtaOrders (orders, paramsUTA);
@@ -6718,7 +6718,7 @@ export default class bitget extends Exchange {
         }
         const market = this.market (symbol);
         let marginMode: Str = undefined;
-        let paramsMarginMode = undefined;
+        let paramsMarginMode: NullableDict = undefined;
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelOrder', params);
         const isStock = market['stock'];
         const isStockSpot = isStock && (market['spot'] === true);
@@ -6922,7 +6922,7 @@ export default class bitget extends Exchange {
         }
         const market = this.market (symbol);
         let uta: boolean = false;
-        let paramsUTA = undefined;
+        let paramsUTA: NullableDict = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'cancelOrders', false);
         if (uta === true) {
             return await this.cancelUtaOrders (ids, symbol, paramsUTA);
@@ -7010,7 +7010,7 @@ export default class bitget extends Exchange {
         }
         const market = this.market (symbol);
         let marginMode: Str = undefined;
-        let paramsMarginMode = undefined;
+        let paramsMarginMode: NullableDict = undefined;
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('cancelAllOrders', params);
         let productType: Str = undefined;
         [ productType, paramsMarginMode ] = this.handleProductTypeAndParams (market, paramsMarginMode);
@@ -7321,7 +7321,7 @@ export default class bitget extends Exchange {
         let type: Str = undefined;
         let request: Dict = {};
         let marginMode: Str = undefined;
-        let paramsMarginMode = undefined;
+        let paramsMarginMode: NullableDict = undefined;
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchOpenOrders', params);
         let uta: boolean = false;
         [ uta, paramsMarginMode ] = await this.handleUTAAndParams (paramsMarginMode, 'fetchOpenOrders', false);
@@ -7781,7 +7781,7 @@ export default class bitget extends Exchange {
      */
     override async fetchCanceledAndClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         let uta: boolean = false;
-        let paramsUTA = undefined;
+        let paramsUTA: NullableDict = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'fetchCanceledAndClosedOrders', false);
         if (uta === true) {
             return await this.fetchUtaCanceledAndClosedOrders (symbol, since, limit, paramsUTA);
@@ -8070,7 +8070,7 @@ export default class bitget extends Exchange {
             market = this.market (symbol);
         }
         let productType: Str = undefined;
-        let paramsProductType = undefined;
+        let paramsProductType: NullableDict = undefined;
         [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         if (productType === 'SPOT') {
             let marginMode: Str = undefined;
@@ -8704,7 +8704,7 @@ export default class bitget extends Exchange {
      */
     override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         let uta: boolean = false;
-        let paramsUTA = undefined;
+        let paramsUTA: NullableDict = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'fetchMyTrades', false);
         if ((uta !== true) && (symbol === undefined)) {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol argument');
@@ -9039,7 +9039,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         let paginate = false;
-        let paramsPaginate = undefined;
+        let paramsPaginate: NullableDict = undefined;
         [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchPositions', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallCursor ('fetchPositions', undefined, undefined, undefined, paramsPaginate, 'endId', 'idLessThan') as Position[];
@@ -9475,7 +9475,7 @@ export default class bitget extends Exchange {
         let productType: Str = undefined;
         let uta: boolean = false;
         let result: Dict[] = [];
-        let paramsProductType = undefined;
+        let paramsProductType: NullableDict = undefined;
         [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         [ uta, paramsProductType ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRateHistory', false);
         if (uta === true) {
@@ -9531,7 +9531,7 @@ export default class bitget extends Exchange {
         }
         const rates: List = [];
         for (let i = 0; i < result.length; i++) {
-            const entry: any = result[i];
+            const entry: Dict = result[i];
             const marketId = this.safeString (entry, 'symbol');
             const symbolInner = this.safeSymbol (marketId, market);
             const timestamp = this.safeInteger2 (entry, 'fundingTime', 'fundingRateTimestamp');
@@ -9570,7 +9570,7 @@ export default class bitget extends Exchange {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         let productType: Str = undefined;
-        let paramsProductType = undefined;
+        let paramsProductType: NullableDict = undefined;
         [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
@@ -10212,7 +10212,7 @@ export default class bitget extends Exchange {
      * @param {boolean} [params.posSide] required for uta isolated margin, long or short
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -10221,7 +10221,7 @@ export default class bitget extends Exchange {
         }
         const market = this.market (symbol);
         let productType: Str = undefined;
-        let paramsProductType = undefined;
+        let paramsProductType: NullableDict = undefined;
         [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
@@ -10280,7 +10280,7 @@ export default class bitget extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -10502,7 +10502,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         let type: Str = undefined;
-        let paramsMarketType = undefined;
+        let paramsMarketType: NullableDict = undefined;
         [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTransfers', undefined, params);
         const fromAccount = this.safeString (paramsMarketType, 'fromAccount', type);
         paramsMarketType = this.omit (paramsMarketType, 'fromAccount');
@@ -10655,7 +10655,7 @@ export default class bitget extends Exchange {
         return this.safeString (statuses, status as string, status);
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): DepositWithdrawFee {
         //
         //     {
         //         "chains": [
@@ -10685,7 +10685,7 @@ export default class bitget extends Exchange {
             'fee': undefined,
             'percentage': undefined,
         };
-        const result: Dict = {
+        const result: DepositWithdrawFee = {
             'info': fee,
             'withdraw': withdraw,
             'deposit': {
@@ -11081,7 +11081,7 @@ export default class bitget extends Exchange {
         return this.parseLiquidations (liquidations, market, since, limit);
     }
 
-    override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
+    override parseLiquidation (liquidation: Dict | List, market: Market = undefined): Liquidation {
         //
         // isolated
         //
@@ -11321,7 +11321,7 @@ export default class bitget extends Exchange {
         return this.parseBorrowRate (result, currency);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined) {
+    override parseBorrowRate (info: Dict | List, currency: Currency = undefined): CrossBorrowRate {
         //
         // default
         //
@@ -12259,7 +12259,7 @@ export default class bitget extends Exchange {
         } as LongShortRatio;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }

@@ -73,7 +73,7 @@ export default class coincheck extends coincheckRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: any[]) {
+    handleOrderBook (client: Client, message: List): void {
         //
         //     [
         //         "btc_jpy",
@@ -135,7 +135,7 @@ export default class coincheck extends coincheckRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: any[]) {
+    handleTrades (client: Client, message: List): void {
         //
         //     [
         //         [
@@ -202,7 +202,7 @@ export default class coincheck extends coincheckRest {
         }, market);
     }
 
-    override handleListMessage (client: Client, message: List) {
+    override handleListMessage (client: Client, message: List): void {
         const data = this.safeList (message, 0);
         if (data === undefined) {
             this.handleOrderBook (client, message);

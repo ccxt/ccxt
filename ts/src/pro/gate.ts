@@ -226,7 +226,7 @@ export default class gate extends gateRest {
         const url = this.getUrlByMarket (market);
         await this.authenticate (url, messageType);
         const rawOrders = await this.requestPrivate (url, request, channel);
-        return this.parseOrders (rawOrders, market);
+        return this.parseOrders (rawOrders as List, market);
     }
 
     /**
@@ -258,7 +258,7 @@ export default class gate extends gateRest {
         const [ request, requestParams ] = (type === 'spot') ? this.multiOrderSpotPrepareRequest (market, trigger, query) : this.prepareRequest (market, type, query);
         await this.authenticate (url, messageType);
         const rawOrders = await this.requestPrivate (url, this.extend (request, requestParams), channelOption);
-        return this.parseOrders (rawOrders, market);
+        return this.parseOrders (rawOrders as List, market);
     }
 
     /**
@@ -423,7 +423,7 @@ export default class gate extends gateRest {
         const url = this.getUrlByMarket (market);
         await this.authenticate (url, messageType);
         const rawOrders = await this.requestPrivate (url, this.extend (newRequest, requestParams), channel);
-        const orders = this.parseOrders (rawOrders, market);
+        const orders = this.parseOrders (rawOrders as List, market);
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limit);
     }
 
@@ -494,7 +494,7 @@ export default class gate extends gateRest {
             'symbol': symbolValue,
             'limit': limitResolved,
         };
-        const orderbook: WsOrderBook = await this.subscribePublic (url, messageHash, payload, channel, query, subscription);
+        const orderbook = await this.subscribePublic (url, messageHash, payload, channel, query, subscription) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -506,7 +506,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -555,7 +555,7 @@ export default class gate extends gateRest {
         return await this.unSubscribePublicMultiple (url, 'orderbook', [ symbolValue ], [ messageHash ], [ subMessageHash ], payload, channel, paramsInterval);
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         const symbol = this.safeString (subscription, 'symbol');
         const limit = this.safeInteger (subscription, 'limit');
         if (symbol !== undefined) {
@@ -568,7 +568,7 @@ export default class gate extends gateRest {
         }
     }
 
-    handleNewSpotOrderBook (client: Client, message: Dict) {
+    handleNewSpotOrderBook (client: Client, message: Dict): void {
         //
         //   {
         //      "channel":"spot.obu",
@@ -623,7 +623,7 @@ export default class gate extends gateRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -734,7 +734,7 @@ export default class gate extends gateRest {
         client.resolve (storedOrderBook, messageHash);
     }
 
-    override getCacheIndex (orderBook: NullableDict, cache: any[]): number {
+    override getCacheIndex (orderBook: NullableDict, cache: List): number {
         const nonce = this.safeInteger (orderBook, 'nonce');
         const firstDelta = this.safeDict (cache, 0);
         const firstDeltaStart = this.safeInteger (firstDelta, 'U');
@@ -752,7 +752,7 @@ export default class gate extends gateRest {
         return cache.length;
     }
 
-    handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {
+    handleBidAsks (bookSide: OrderBookSide, bidAsks: List): void {
         for (let i = 0; i < bidAsks.length; i++) {
             const bidAsk = bidAsks[i];
             if (Array.isArray (bidAsk)) {
@@ -765,7 +765,7 @@ export default class gate extends gateRest {
         }
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List | undefined): void {
         const timestamp = this.safeInteger (delta, 't');
         orderbook['timestamp'] = timestamp;
         orderbook['datetime'] = this.iso8601 (timestamp);
@@ -827,7 +827,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTickers ([ symbol ], params);
     }
 
@@ -842,7 +842,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         return await this.unSubscribeTickersAndBidsAsks (symbols, 'watchTickers', 'ticker', 'ticker', this.extend ({ 'method': 'tickers' }, params));
     }
 
@@ -893,7 +893,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         return await this.unSubscribeTickersAndBidsAsks (symbols, 'watchBidsAsks', 'bidask', 'bidsasks', this.extend ({ 'method': 'book_ticker' }, params));
     }
 
@@ -971,7 +971,7 @@ export default class gate extends gateRest {
      * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
      * @returns {any} status of the unwatch request
      */
-    async unSubscribeTickersAndBidsAsks (symbols: Strings, callerMethodName: string, prefix: string, topic: string, params: Dict = {}): Promise<any> {
+    async unSubscribeTickersAndBidsAsks (symbols: Strings, callerMethodName: string, prefix: string, topic: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1073,7 +1073,7 @@ export default class gate extends gateRest {
             messageHashes.push ('trades:' + symbol);
         }
         const url = this.getUrlByMarket (market);
-        const trades: ArrayCache = await this.subscribePublicMultiple (url, messageHashes, marketIds, channel, params);
+        const trades = await this.subscribePublicMultiple (url, messageHashes, marketIds, channel, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -1091,7 +1091,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1119,11 +1119,11 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         // {
         //     "time": 1648725035,
@@ -1200,7 +1200,7 @@ export default class gate extends gateRest {
         const messageHash = 'candles:' + interval + ':' + market['symbol'];
         const url = this.getUrlByMarket (market);
         const payload = [ interval, marketId ];
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribePublic (url, messageHash, payload, channel, params);
+        const ohlcv = await this.subscribePublic (url, messageHash, payload, channel, params) as ArrayCacheByTimestamp;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbolValue, limit);
@@ -1220,7 +1220,7 @@ export default class gate extends gateRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unsubscription request
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1264,7 +1264,7 @@ export default class gate extends gateRest {
         return await this.watchMultiple (url, [ messageHash ], message, [ messageHash ], subscription);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         // {
         //     "time": 1606292600,
@@ -1400,7 +1400,7 @@ export default class gate extends gateRest {
         const payload = [ marketId ];
         // uid required for non spot markets
         const requiresUid = (type !== 'spot');
-        const trades: ArrayCacheBySymbolById = await this.subscribePrivate (url, messageHash, payload, channel, paramsSubType, requiresUid);
+        const trades = await this.subscribePrivate (url, messageHash, payload, channel, paramsSubType, requiresUid) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -1408,7 +1408,7 @@ export default class gate extends gateRest {
         return this.filterBySymbolSinceLimit (trades, symbol, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         // {
         //     "time": 1543205083,
@@ -1489,10 +1489,10 @@ export default class gate extends gateRest {
         // todo: add correct margin support
         const channel = channelType + '.balances';
         const messageHash = type + '.balance';
-        return await this.subscribePrivate (url, messageHash, undefined, channel, paramsSubType, requiresUid);
+        return await this.subscribePrivate (url, messageHash, undefined, channel, paramsSubType, requiresUid) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // spot order fill
         //     {
@@ -1647,13 +1647,13 @@ export default class gate extends gateRest {
         }
         const positions = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
         if (this.newUpdates) {
-            return positions;
+            return positions as Position[];
         }
         const cache = (type in this.positionsByType) ? this.positionsByType[type] : undefined;
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, type: string, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, type: string, symbols: Strings = undefined): void {
         if (type in this.positionsByType) {
             return;
         }
@@ -1669,7 +1669,7 @@ export default class gate extends gateRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string, type: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string, type: string): Promise<void> {
         const positions: Position[] = await this.fetchPositions (undefined, { 'type': type });
         const cache = new ArrayCacheBySymbolBySide ();
         this.positionsByType[type] = cache;
@@ -1688,7 +1688,7 @@ export default class gate extends gateRest {
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        time: 1693158497,
@@ -1839,7 +1839,7 @@ export default class gate extends gateRest {
         const url = this.getUrlByMarketType (type, isInverse);
         // uid required for non spot markets
         const requiresUid = (type !== 'spot');
-        const orders: ArrayCacheBySymbolById = await this.subscribePrivate (url, messageHash, payload, channel, query, requiresUid);
+        const orders = await this.subscribePrivate (url, messageHash, payload, channel, query, requiresUid) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1847,7 +1847,7 @@ export default class gate extends gateRest {
         return this.filterBySinceLimit (orders, since, limitResolved, 'timestamp', true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "time": 1774613210,
@@ -2003,12 +2003,12 @@ export default class gate extends gateRest {
         const channel = typeId + '.liquidates';
         const newLiquidations = await this.subscribePrivate (url, messageHash, payload, channel, query, true);
         if (this.newUpdates) {
-            return newLiquidations;
+            return newLiquidations as Liquidation[];
         }
         return this.filterBySymbolsSinceLimit (this.liquidations, symbolsNormalized, since, limit, true);
     }
 
-    handleLiquidation (client: Client, message: Dict) {
+    handleLiquidation (client: Client, message: Dict): void {
         //
         // future / delivery
         //     {
@@ -2231,11 +2231,11 @@ export default class gate extends gateRest {
         return false;
     }
 
-    handleBalanceSubscription (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleBalanceSubscription (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         this.balance = {};
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         const channel = this.safeString (message, 'channel') as string;
         const methods: Dict = {
             'balance': this.handleBalanceSubscription,
@@ -2258,7 +2258,7 @@ export default class gate extends gateRest {
         }
     }
 
-    handleUnSubscribe (client: Client, message: Dict) {
+    handleUnSubscribe (client: Client, message: Dict): void {
         //
         // {
         //     "time":1725534679,
@@ -2306,7 +2306,7 @@ export default class gate extends gateRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // subscribe
         //    {
@@ -2453,7 +2453,7 @@ export default class gate extends gateRest {
         }
     }
 
-    getUrlByMarket (market: any): string {
+    getUrlByMarket (market: Market): string {
         const marketType = this.safeString (market, 'type');
         if (this.safeBool (market, 'contract', false)) {
             const settleKey = (this.safeBool (market, 'linear', false)) ? 'usdt' : 'btc';
@@ -2512,7 +2512,7 @@ export default class gate extends gateRest {
         return reqid;
     }
 
-    async subscribePublic (url: Str, messageHash: string, payload: any[], channel: Str, params: Dict = {}, subscription: Dict | undefined = undefined) {
+    async subscribePublic (url: Str, messageHash: string, payload: List, channel: Str, params: Dict = {}, subscription: Dict | undefined = undefined): Promise<WsOrderBook | ArrayCacheByTimestamp | undefined> {
         const requestId = this.requestId ();
         const time = this.seconds ();
         const request: Dict = {
@@ -2533,7 +2533,7 @@ export default class gate extends gateRest {
         return await this.watch (url, messageHash, message, messageHash, subscription);
     }
 
-    async subscribePublicMultiple (url: Str, messageHashes: string[], payload: any[], channel: Str, params: Dict = {}) {
+    async subscribePublicMultiple (url: Str, messageHashes: string[], payload: List, channel: Str, params: Dict = {}): Promise<Ticker | ArrayCache> {
         const requestId = this.requestId ();
         const time = this.seconds ();
         const request: Dict = {
@@ -2547,7 +2547,7 @@ export default class gate extends gateRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes);
     }
 
-    async unSubscribePublicMultiple (url: Str, topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], payload: any, channel: Str, params: Dict = {}) {
+    async unSubscribePublicMultiple (url: Str, topic: string, symbols: string[], messageHashes: string[], subMessageHashes: string[], payload: List, channel: Str, params: Dict = {}): Promise<unknown> {
         const requestId = this.requestId ();
         const time = this.seconds ();
         const request: Dict = {
@@ -2569,7 +2569,7 @@ export default class gate extends gateRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes, sub);
     }
 
-    async authenticate (url: Str, messageType: string) {
+    async authenticate (url: Str, messageType: string): Promise<unknown> {
         const channel = messageType + '.login';
         const client = this.client (url);
         const messageHash = 'authenticated';
@@ -2581,7 +2581,7 @@ export default class gate extends gateRest {
         return future;
     }
 
-    handleAuthenticationMessage (client: Client, message: Dict) {
+    handleAuthenticationMessage (client: Client, message: Dict): void {
         const messageHash = 'authenticated';
         if (messageHash in client.futures) {
             const future = client.futures[messageHash];
@@ -2589,7 +2589,7 @@ export default class gate extends gateRest {
         }
     }
 
-    async requestPrivate (url: Str, reqParams: Dict, channel: Str, requestId: Str = undefined) {
+    async requestPrivate (url: Str, reqParams: Dict, channel: Str, requestId: Str = undefined): Promise<Dict | List | boolean | undefined> {
         this.checkRequiredCredentials ();
         // uid is required for some subscriptions only so it's not a part of required credentials
         const event = 'api';
@@ -2623,7 +2623,7 @@ export default class gate extends gateRest {
         return await this.watch (url, messageHash, request, messageHash, requestIdResolved);
     }
 
-    async subscribePrivate (url: Str, messageHash: string, payload: any, channel: string, params: Dict, requiresUid: Bool = false) {
+    async subscribePrivate (url: Str, messageHash: string, payload: List | undefined, channel: string, params: Dict, requiresUid: Bool = false): Promise<ArrayCacheBySymbolById | Balances | Position[] | Liquidation[]> {
         this.checkRequiredCredentials ();
         // uid is required for some subscriptions only so it's not a part of required credentials
         if (requiresUid) {

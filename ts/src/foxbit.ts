@@ -1055,7 +1055,7 @@ export default class foxbit extends Exchange {
             const symbol = this.safeString (order, 'symbol');
             const market = this.market (symbol);
             const type = this.safeStringUpper (order, 'type', '');
-            const orderParams = this.safeDict (order, 'params', {});
+            let orderParams: Dict = this.safeDict (order, 'params', {});
             if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'STOP_LIMIT' && type !== 'INSTANT') {
                 throw new InvalidOrder ('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
             }
@@ -1078,15 +1078,15 @@ export default class foxbit extends Exchange {
                 } else {
                     request['time_in_force'] = timeInForce;
                 }
-                delete orderParams['timeInForce'];
+                orderParams = this.omit (orderParams, 'timeInForce');
             }
             if (postOnly) {
                 request['post_only'] = true;
-                delete orderParams['postOnly'];
+                orderParams = this.omit (orderParams, 'postOnly');
             }
             if (triggerPrice !== undefined) {
                 request['stop_price'] = this.priceToPrecision (symbol, triggerPrice);
-                delete orderParams['triggerPrice'];
+                orderParams = this.omit (orderParams, 'triggerPrice');
             }
             if (type === 'INSTANT') {
                 request['amount'] = this.priceToPrecision (symbol, this.safeString (order, 'amount'));
@@ -1822,7 +1822,7 @@ export default class foxbit extends Exchange {
         }, market);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 0),
             this.safeNumber (ohlcv, 1),
@@ -2125,7 +2125,7 @@ export default class foxbit extends Exchange {
                 }
             }
         }
-        let requestBody = undefined;
+        let requestBody: Str = undefined;
         let bodyToSignature = '';
         if (method === 'POST' || method === 'PUT') {
             const jsonBody = this.json (paramsOmitted);
@@ -2148,7 +2148,7 @@ export default class foxbit extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

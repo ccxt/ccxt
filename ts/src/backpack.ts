@@ -5,7 +5,7 @@ import Exchange from './abstract/backpack.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, ExchangeNotAvailable, InvalidOrder, InsufficientFunds, NetworkError, NotSupported, OrderNotFound, OperationFailed, OperationRejected, RateLimitExceeded, RequestTimeout } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, int, Int, List, Market, MarketInterface, MarketType, Num, OHLCV, Order, OrderBook, OrderRequest, OrderType, OrderSide, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, NullableDict, Status, Endpoint, FundingHistory, OpenInterest, Conversion } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Dict, Fee, FeeString, FundingRate, FundingRateHistory, int, Int, List, Market, MarketInterface, MarketType, Num, OHLCV, Order, OrderBook, OrderRequest, OrderType, OrderSide, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, NullableDict, Status, Endpoint, FundingHistory, OpenInterest, Conversion } from './base/types.js';
 import { eddsa } from './base/functions/crypto.js';
 
 // ---------------------------------------------------------------------------
@@ -1691,7 +1691,7 @@ export default class backpack extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     [
         //         {
@@ -2182,7 +2182,7 @@ export default class backpack extends Exchange {
             const id = balanceKeys[i];
             const code = this.safeCurrencyCode (id);
             const balance = this.safeDict (response, id);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const locked = this.safeString (balance, 'locked');
             const staked = this.safeString (balance, 'staked');
             const used = Precise.stringAdd (locked, staked);
@@ -3421,7 +3421,7 @@ export default class backpack extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
-        const sortedParams: any = Array.isArray (params) ? params : this.keysort (this.omit (params, [ 'stock', 'defaultStock', 'rfq', 'callerMethodName' ]));
+        const sortedParams: Dict | List = Array.isArray (params) ? params : this.keysort (this.omit (params, [ 'stock', 'defaultStock', 'rfq', 'callerMethodName' ]));
         let headersSigned: Dict = {};
         let bodySigned: Str = undefined;
         if (apiName === 'private') {
@@ -3464,14 +3464,14 @@ export default class backpack extends Exchange {
         }
         const url = apiUrl + endpoint;
         const headersResolved = (apiName === 'private') ? headersSigned : undefined;
-        let bodyResolved = undefined;
+        let bodyResolved: Str = undefined;
         if ((apiName === 'private') && (method !== 'GET')) {
             bodyResolved = bodySigned;
         }
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    generateBatchPayload (params: any[], ts: string, recvWindow: string, instruction: string): string {
+    generateBatchPayload (params: List, ts: string, recvWindow: string, instruction: string): string {
         let payload = '';
         const paramsLength = params.length;
         for (let i = 0; i < paramsLength; i++) {
@@ -3486,7 +3486,7 @@ export default class backpack extends Exchange {
         return payload;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

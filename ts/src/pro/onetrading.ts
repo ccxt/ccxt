@@ -106,7 +106,7 @@ export default class onetrading extends onetradingRest {
         return await this.watch (url, messageHash, request, subscribeHash, request);
     }
 
-    handleBalanceSnapshot (client: Client, message: Dict) {
+    handleBalanceSnapshot (client: Client, message: Dict): void {
         //
         // snapshot
         //     {
@@ -186,7 +186,7 @@ export default class onetrading extends onetradingRest {
                 },
             ],
         };
-        return await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params);
+        return await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params) as Ticker;
     }
 
     /**
@@ -215,11 +215,11 @@ export default class onetrading extends onetradingRest {
                 },
             ],
         };
-        const tickers = await this.watchMany (messageHash, request, subscriptionHash, symbolsList, params);
+        const tickers = await this.watchMany (messageHash, request, subscriptionHash, symbolsList, params) as Tickers;
         return this.filterByArray (tickers, 'symbol', symbolsList);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "ticker_updates": [{
@@ -369,11 +369,11 @@ export default class onetrading extends onetradingRest {
                 },
             ],
         };
-        const orderbook: WsOrderBook = await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params);
+        const orderbook = await this.watchMany (messageHash, request, subscriptionHash, [ symbolValue ], params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -428,7 +428,7 @@ export default class onetrading extends onetradingRest {
         client.resolve (orderbook, channel);
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List): void {
         //
         //   [ 'BUY', "0.053595", "0" ]
         //
@@ -446,7 +446,7 @@ export default class onetrading extends onetradingRest {
         }
     }
 
-    override handleBookDeltas (orderbook: WsOrderBook, deltas: any[]) {
+    override handleBookDeltas (orderbook: WsOrderBook, deltas: List[]): void {
         //
         //    [
         //       [ 'BUY', "0.053593", "0" ],
@@ -509,7 +509,7 @@ export default class onetrading extends onetradingRest {
         return filtered;
     }
 
-    handleTrading (client: Client, message: Dict) {
+    handleTrading (client: Client, message: Dict): void {
         //
         //     {
         //         "order_book_sequence": 892925263,
@@ -692,7 +692,7 @@ export default class onetrading extends onetradingRest {
         return this.safeString (statuses, status, status);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -779,7 +779,7 @@ export default class onetrading extends onetradingRest {
         client.resolve (this.myTrades, 'myTrades');
     }
 
-    handleAccountUpdate (client: Client, message: Dict) {
+    handleAccountUpdate (client: Client, message: Dict): void {
         //
         // order created
         //     {
@@ -1070,7 +1070,7 @@ export default class onetrading extends onetradingRest {
         return this.safeString (statuses, status, status);
     }
 
-    updateBalance (balance: Dict) {
+    updateBalance (balance: Dict): void {
         //
         //     {
         //         "currency_code": "EUR",
@@ -1174,7 +1174,7 @@ export default class onetrading extends onetradingRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -1296,7 +1296,7 @@ export default class onetrading extends onetradingRest {
         throw new ExchangeError (this.id + ' ' + this.json (message));
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const error = this.safeString (message, 'error');
         if (error !== undefined) {
             this.handleErrorMessage (client, message);
@@ -1372,7 +1372,7 @@ export default class onetrading extends onetradingRest {
         return message;
     }
 
-    async watchMany (messageHash: string, request: Dict, subscriptionHash: string, symbols: Strings = [], params: Dict = {}) {
+    async watchMany (messageHash: string, request: Dict, subscriptionHash: string, symbols: Strings = [], params: Dict = {}): Promise<unknown> {
         let marketIds: string[] = [];
         const numSymbols = symbols.length;
         if (numSymbols === 0) {
@@ -1416,7 +1416,7 @@ export default class onetrading extends onetradingRest {
         return await this.watch (url, messageHash, this.deepExtend (request, params), subscriptionHash, subscription);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         const messageHash = 'authenticated';

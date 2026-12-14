@@ -4,7 +4,7 @@ import Exchange from './abstract/alpaca.js';
 import { Precise } from './base/Precise.js';
 import { ExchangeError, BadRequest, PermissionDenied, BadSymbol, NotSupported, InsufficientFunds, InvalidOrder, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Dict, Fee, Int, List, Market, NullableDict, NullableList, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Trade, int, Strings, Ticker, Tickers, Currency, DepositAddress, Transaction, Balances, Bool, Endpoint } from './base/types.js';
+import type{ Dict, Fee, Int, List, Market, NullableDict, NullableList, FeeString, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Trade, int, Strings, Ticker, Tickers, Currency, DepositAddress, Transaction, BalanceAccount, Balances, Bool, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 /**
@@ -798,16 +798,13 @@ export default class alpaca extends Exchange {
         const marketId: Str = this.safeString (market, 'id');
         const loc: Str = this.safeString (params, 'loc', 'us');
         const method: Str = this.safeString (params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
-        let paginate = false;
-        let query = undefined;
-        [ paginate, query ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
-        const [ paginationCalls, queryPagination ] = this.handleOptionIntegerAndParams (query, 'fetchOHLCV', 'paginationCalls', 10);
-        query = queryPagination;
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const [ paginationCalls, queryPagination ] = this.handleOptionIntegerAndParams (paramsPaginate, 'fetchOHLCV', 'paginationCalls', 10);
         const request: Dict = {
             'symbols': marketId,
             'loc': loc,
         };
-        query = this.omit (query, [ 'loc', 'method' ]);
+        let query: Dict = this.omit (queryPagination, [ 'loc', 'method' ]);
         let ohlcvs: NullableList = undefined;
         if (method === 'marketPublicGetV1beta3CryptoLocBars') {
             if (limit !== undefined) {
@@ -901,7 +898,7 @@ export default class alpaca extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //        "c":22895,
@@ -1806,12 +1803,12 @@ export default class alpaca extends Exchange {
         return this.parseTransaction (response, currency);
     }
 
-    override setSandboxMode (enable: boolean) {
+    override setSandboxMode (enable: boolean): void {
         super.setSandboxMode (enable);
         this.options['sandboxMode'] = enable;
     }
 
-    async fetchTransactionsHelper (type: string, code: Str, since: Int, limit: Int, params: any): Promise<Transaction[]> {
+    async fetchTransactionsHelper (type: string, code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2170,7 +2167,7 @@ export default class alpaca extends Exchange {
         const currencyId = this.safeString (account, 'currency');
         const code = this.safeCurrencyCode (currencyId);
         if (code !== undefined) {
-            const cashAccount = this.account ();
+            const cashAccount: BalanceAccount = this.account ();
             cashAccount['free'] = this.safeString (account, 'cash'); // cash already excludes the amounts held for open orders, verified live 2026-09-16
             const equity = this.safeString (account, 'equity');
             const positionsValue = this.safeString (account, 'position_market_value');
@@ -2199,7 +2196,7 @@ export default class alpaca extends Exchange {
             }
             const positionCode = this.safeCurrencyCode (baseId);
             if ((positionCode !== undefined) && !(positionCode in result)) {
-                const positionAccount = this.account ();
+                const positionAccount: BalanceAccount = this.account ();
                 positionAccount['free'] = this.safeString (position, 'qty_available');
                 positionAccount['total'] = this.safeString (position, 'qty');
                 result[positionCode] = positionAccount;
@@ -2235,7 +2232,7 @@ export default class alpaca extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // default error handler
         }

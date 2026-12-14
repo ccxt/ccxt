@@ -4,9 +4,10 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import deribitRest from '../deribit.js';
 import { NotSupported, ExchangeError, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Strings, Tickers, Market, List, int } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Strings, Tickers, Market, List, int, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -108,7 +109,7 @@ export default class deribit extends deribitRest {
         return await this.watch (url, messageHash, request, messageHash, request);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // subscription
         //     {
@@ -253,7 +254,7 @@ export default class deribit extends deribitRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -334,7 +335,7 @@ export default class deribit extends deribitRest {
         return this.filterByArray (this.bidsasks, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -421,7 +422,7 @@ export default class deribit extends deribitRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -499,7 +500,7 @@ export default class deribit extends deribitRest {
         return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limit, true);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -595,7 +596,7 @@ export default class deribit extends deribitRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //  snapshot
         //     {
@@ -691,7 +692,7 @@ export default class deribit extends deribitRest {
         return data;
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const price = this.safeNumber (delta, 1);
         const amount = this.safeNumber (delta, 2);
         const action = this.safeString (delta, 0);
@@ -702,7 +703,7 @@ export default class deribit extends deribitRest {
         }
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -748,7 +749,7 @@ export default class deribit extends deribitRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         // Does not return a snapshot of current orders
         //
         //     {
@@ -838,7 +839,7 @@ export default class deribit extends deribitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
@@ -852,7 +853,7 @@ export default class deribit extends deribitRest {
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -896,7 +897,7 @@ export default class deribit extends deribitRest {
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //    {
         //        "c": "28909.0",
@@ -918,23 +919,24 @@ export default class deribit extends deribitRest {
         ];
     }
 
-    async watchMultipleWrapper (channelName: string, channelDescriptor: Str, symbolsArray: any = undefined, params: Dict = {}) {
+    async watchMultipleWrapper (name: 'trades', subscription: Str, symbolsArray: string[], params?: Dict): Promise<ArrayCache>;
+    async watchMultipleWrapper (name: 'book', subscription: Str, symbolsArray: string[], params?: Dict): Promise<WsOrderBook>;
+    async watchMultipleWrapper (name: 'chart.trades', subscription: Str, symbolsArray: string[][], params?: Dict): Promise<[string, string, ArrayCacheByTimestamp]>;
+    async watchMultipleWrapper (name: string, subscription: Str, symbolsArray?: NullableList, params?: Dict): Promise<unknown>;
+    async watchMultipleWrapper (channelName: string, channelDescriptor: Str, symbolsArray: NullableList = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const url = this.urls['api']['ws'];
         const rawSubscriptions: List = [];
         const messageHashes: List = [];
-        const isOHLCV = (channelName === 'chart.trades');
-        const symbols = isOHLCV ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
-        const marketSymbols = this.marketSymbols (symbols, undefined, false);
         if (symbolsArray === undefined) {
             throw new ArgumentsRequired (this.id + ' watchMultipleWrapper() symbolsArray is required');
         }
+        const isOHLCV = (channelName === 'chart.trades');
+        const symbols = isOHLCV ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
+        const marketSymbols = this.marketSymbols (symbols, undefined, false);
         for (let i = 0; i < marketSymbols.length; i++) {
-            if (symbolsArray === undefined) {
-                throw new ArgumentsRequired (this.id + ' watchMultipleWrapper() symbolsArray is required');
-            }
             let market: Market = undefined;
             let currentDescriptor: string = '';
             if (isOHLCV) {
@@ -972,7 +974,7 @@ export default class deribit extends deribitRest {
         return await this.watchMultiple (url, messageHashes, extendedRequest, rawSubscriptions);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // error
         //     {
@@ -1093,7 +1095,7 @@ export default class deribit extends deribitRest {
         return message;
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<unknown> {
         const url = this.urls['api']['ws'];
         const client = this.client (url);
         const time = this.milliseconds ();

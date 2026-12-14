@@ -8,7 +8,7 @@ import { ArrayCache, ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
 import { AccountNotEnabled, ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, DuplicateOrderId, ExchangeError, InsufficientFunds, InvalidOrder, MarketClosed, NotSupported, OrderNotFillable, OrderNotFound, PermissionDenied } from '../base/errors.js';
 import type Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
-import type { OrderSide, OrderType, Balances, Dict, Endpoint, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, Bool, List } from '../base/types.js';
+import type { OrderSide, OrderType, Balances, Dict, Endpoint, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionOutcome, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, Bool, List } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -340,12 +340,12 @@ export default class sxbet extends Exchange {
         const active = (status === 'ACTIVE');
         // guard against a zero sentinel for "no scheduled game time" - safeTimestamp would
         // turn it into the 1970 epoch
-        let gameTime = undefined;
+        let gameTime: Int = undefined;
         if (this.safeInteger (raw, 'gameTime', 0) !== 0) {
             gameTime = this.safeTimestamp (raw, 'gameTime');
         }
         const outcomeLabels = [ outcomeOneName, outcomeTwoName ];
-        const outcomes: any[] = [];
+        const outcomes: PredictionOutcome[] = [];
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
             const label = this.safeString (outcomeLabels, oi);
             const outcomeHandle = this.slugToOutcomeSymbol (eventSlug, marketSlug, label);
@@ -497,7 +497,7 @@ export default class sxbet extends Exchange {
         if (this.markets === undefined) {
             this.markets = this.createSafeDictionary ();
         }
-        const result: any[] = [];
+        const result: PredictionEvent[] = [];
         const orderLength = order.length;
         for (let i = 0; i < orderLength; i++) {
             const fixtureId = order[i];
@@ -540,7 +540,7 @@ export default class sxbet extends Exchange {
         if (rawMarketsLength === 0) {
             throw new BadSymbol (this.id + ' fetchEvent() could not find an active fixture ' + id);
         }
-        const event: any = this.parseEvent (id, rawMarkets);
+        const event = this.parseEvent (id, rawMarkets);
         this.indexEventOutcomes (event);
         this.setEvents ([ event ]);
         return event;
@@ -594,7 +594,7 @@ export default class sxbet extends Exchange {
      * @returns {object} an event structure
      */
     parseEvent (fixtureId: string, rawMarkets: Dict[]): PredictionEvent {
-        const marketsList: any[] = [];
+        const marketsList: List = [];
         let anyActive = false;
         let earliestGameTime = this.safeInteger ({}, 'gameTime');
         let teamOneName: Str = undefined;
@@ -699,7 +699,7 @@ export default class sxbet extends Exchange {
      * @param {Uint8Array} encoded the output of this.ethEncodeStructuredData (domain, types, message)
      * @returns {string} the 32-byte digest to ecdsa-sign, in '0x'-prefixed hex form
      */
-    hashEip712Digest (encoded: any): string {
+    hashEip712Digest (encoded: Uint8Array): string {
         return '0x' + this.hash (encoded, keccak, 'hex');
     }
 
@@ -713,7 +713,7 @@ export default class sxbet extends Exchange {
      * @returns {string} a '0x'-prefixed 65-byte hex signature (r‖s‖v)
      */
     signDigest (digest: string, privateKey: string): string {
-        const signature = ecdsa (digest.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (digest.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         // assign to bare locals before padStart — the php transpiler's str_pad regex only
         // matches a simple identifier, an expression form leaks a raw padStart() call
         const rRaw = this.safeString (signature, 'r', '');
@@ -759,7 +759,7 @@ export default class sxbet extends Exchange {
         const hexLength = lowerHex.length;
         let result = 0;
         for (let i = 0; i < hexLength; i++) {
-            const ch = lowerHex[i];
+            const ch = lowerHex.slice (i, i + 1);
             const digitValue = this.parseToInt (digits.indexOf (ch));
             const shifted = result * 16;
             result = this.parseToInt (this.sum (shifted, digitValue));
@@ -795,7 +795,7 @@ export default class sxbet extends Exchange {
      * @param {string} [params.rpcUrl] overrides the chain's default RPC endpoint (see options.chains)
      * @returns {object} a dict with the raw response and the transfer sessionId
      */
-    async approve (params: Dict = {}): Promise<any> {
+    async approve (params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         const amount = this.safeNumber (params, 'amount');
         if (amount === undefined) {
@@ -1349,7 +1349,7 @@ export default class sxbet extends Exchange {
      */
     override async fetchOpenOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         const request: Dict = {};
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1394,7 +1394,7 @@ export default class sxbet extends Exchange {
         if (id === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchOrder() requires an id argument');
         }
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1455,7 +1455,7 @@ export default class sxbet extends Exchange {
     override async fetchMyTrades (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionTrade[]> {
         this.checkRequiredCredentials ();
         const request: Dict = {};
-        let outcomeObj = undefined;
+        let outcomeObj: Market = undefined;
         if (outcome !== undefined) {
             await this.loadOutcome (outcome);
             outcomeObj = this.outcome (outcome);
@@ -1734,7 +1734,7 @@ export default class sxbet extends Exchange {
         const response = await this.sxbetPrivateGetTradesV3 (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
         const rawTrades = this.safeList (data, 'trades', []);
-        const result: any[] = [];
+        const result: PredictionSettlement[] = [];
         const rawTradesLength = rawTrades.length;
         for (let i = 0; i < rawTradesLength; i++) {
             const settlement = this.parseSettlement (this.safeDict (rawTrades, i, {}));
@@ -1754,7 +1754,7 @@ export default class sxbet extends Exchange {
      * @param {object} [market] a resolved outcome/market hint
      * @returns {object} a prediction settlement structure
      */
-    parseSettlement (trade: Dict, market: Market = undefined): any {
+    parseSettlement (trade: Dict, market: Market = undefined): PredictionSettlement {
         //
         //     TradeV3 row with a settlement sub-object:
         //     {
@@ -1853,7 +1853,7 @@ export default class sxbet extends Exchange {
         // route needs an apiKey, so it only pays off for the multi-market path
         const snapshot = await this.fetchSxbetBookSnapshot (marketHash);
         const raw = this.parseSxbetSnapshotBestOdds (snapshot);
-        return this.parsePredictionTicker (raw, outcomeObj as any);
+        return this.parsePredictionTicker (raw, outcomeObj);
     }
 
     /**
@@ -1973,7 +1973,7 @@ export default class sxbet extends Exchange {
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
     parseSxbetTickersByHash (outcomesList: string[], rowsByHash: Dict): PredictionTickers {
-        const result: Dict = {};
+        const result: PredictionTickers = {};
         const outcomesLength = outcomesList.length;
         for (let i = 0; i < outcomesLength; i++) {
             const outcomeObj = this.outcome (outcomesList[i]);
@@ -1982,13 +1982,13 @@ export default class sxbet extends Exchange {
             if (raw === undefined) {
                 continue;
             }
-            const ticker = this.parsePredictionTicker (raw, outcomeObj as any);
+            const ticker = this.parsePredictionTicker (raw, outcomeObj);
             const sym = this.safeString (ticker, 'outcome');
             if (sym !== undefined) {
                 result[sym] = ticker;
             }
         }
-        return result as any;
+        return result;
     }
 
     /**
@@ -2119,7 +2119,7 @@ export default class sxbet extends Exchange {
         const usdcDecimals = '1000000';
         const ownLevels: List = (isOutcomeOne) ? this.safeList (snapshot, 'outcomeOne', []) : this.safeList (snapshot, 'outcomeTwo', []);
         const oppositeLevels: List = (isOutcomeOne) ? this.safeList (snapshot, 'outcomeTwo', []) : this.safeList (snapshot, 'outcomeOne', []);
-        const bids: any[] = [];
+        const bids: Num[][] = [];
         const ownLevelsLength = ownLevels.length;
         for (let i = 0; i < ownLevelsLength; i++) {
             const level = this.safeDict (ownLevels, i);
@@ -2129,7 +2129,7 @@ export default class sxbet extends Exchange {
             const amount = this.parseNumber (Precise.stringDiv (size, usdcDecimals, 6));
             bids.push ([ price, amount ]);
         }
-        const asks: any[] = [];
+        const asks: Num[][] = [];
         const oppositeLevelsLength = oppositeLevels.length;
         for (let i = 0; i < oppositeLevelsLength; i++) {
             const level = this.safeDict (oppositeLevels, i);
@@ -2149,7 +2149,7 @@ export default class sxbet extends Exchange {
         };
     }
 
-    setWsOption (group: string, key: string, value: Str | Dict) {
+    setWsOption (group: string, key: string, value: Str | Dict): void {
         const entry: Dict = {};
         entry[key] = value;
         this.options[group] = this.extend (this.safeDict (this.options, group, {}), entry);
@@ -2175,7 +2175,7 @@ export default class sxbet extends Exchange {
      * @param {string} messageHash the future hash the caller awaits
      * @param {string} subscription the subscription hash registered by watch() ('connect' or the channel name)
      */
-    registerSxbetWsRequest (requestId: number, messageHash: string, subscription: string) {
+    registerSxbetWsRequest (requestId: int, messageHash: string, subscription: string): void {
         const requestIdString = this.numberToString (requestId);
         this.setWsOption ('wsPendingRequests', requestIdString, { 'messageHash': messageHash, 'subscription': subscription });
     }
@@ -2197,7 +2197,7 @@ export default class sxbet extends Exchange {
         return this.safeString2 (data, 'token', 'realtimeToken', this.safeString (response, 'token'));
     }
 
-    async connectSxbetCentrifugo (url: Str): Promise<any> {
+    async connectSxbetCentrifugo (url: Str): Promise<Bool> {
         // Centrifugo requires a token-carrying connect command before any subscribe. This sends it once
         // per connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
@@ -2218,12 +2218,12 @@ export default class sxbet extends Exchange {
         return await client.future ('centrifugoConnected');
     }
 
-    async pong (client: Client) {
+    async pong (client: Client): Promise<void> {
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         await client.send ('{}');
     }
 
-    async subscribeSxbetChannel (messageHash: string, channel: string): Promise<any> {
+    async subscribeSxbetChannel (messageHash: string, channel: string): Promise<ArrayCache> {
         const url = this.safeString (this.urls['api'] as Dict, 'ws');
         // finish the connect handshake first so the subscribe frame follows the connect reply
         await this.connectSxbetCentrifugo (url);
@@ -2233,7 +2233,7 @@ export default class sxbet extends Exchange {
         return await this.watch (url, messageHash, subscribeMsg, channel);
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         const lines = message.split ('\n');
         const linesLength = lines.length;
         for (let i = 0; i < linesLength; i++) {
@@ -2244,13 +2244,13 @@ export default class sxbet extends Exchange {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         // Centrifugo packs several commands per frame joined by newlines; a multi-command frame fails the
         // base JSON.parse and arrives here in raw-string form, a single command arrives already parsed
         this.handleCentrifugoFrame (client, message);
     }
 
-    handleCentrifugoFrame (client: Client, msg: Dict) {
+    handleCentrifugoFrame (client: Client, msg: Dict): void {
         const keys = Object.keys (msg);
         const keysLength = keys.length;
         if (keysLength === 0) {
@@ -2427,7 +2427,7 @@ export default class sxbet extends Exchange {
         return refreshed;
     }
 
-    handleOrderBook (client: Client, rows: Dict[]) {
+    handleOrderBook (client: Client, rows: Dict[]): void {
         //
         //     {
         //         "marketHash": "0x...",
@@ -2476,8 +2476,8 @@ export default class sxbet extends Exchange {
             // for every newly watched market, not only on a fresh subscription
             const snapshot = await this.fetchSxbetBookSnapshot (marketHash);
             const raw = this.parseSxbetSnapshotBestOdds (snapshot);
-            const ticker = this.parsePredictionTicker (raw, outcomeObj as any);
-            this.setWsOption ('wsTickers', sym, ticker as any);
+            const ticker = this.parsePredictionTicker (raw, outcomeObj);
+            this.setWsOption ('wsTickers', sym, ticker);
             hydrated = true;
         }
         const requestId = this.requestId (url);
@@ -2491,7 +2491,7 @@ export default class sxbet extends Exchange {
         return tickerResult as PredictionTicker;
     }
 
-    handleTicker (client: Client, rows: any[]) {
+    handleTicker (client: Client, rows: Dict[]): void {
         //
         //     {
         //         "marketHash": "0xbf06...16a2eb",
@@ -2525,7 +2525,7 @@ export default class sxbet extends Exchange {
                 }
                 const outcomeObj = this.outcome (sym);
                 const ticker = this.parsePredictionTicker (raw, outcomeObj);
-                this.setWsOption ('wsTickers', sym, ticker as any);
+                this.setWsOption ('wsTickers', sym, ticker);
                 client.resolve (ticker, 'ticker::' + sym);
             }
         }
@@ -2595,7 +2595,7 @@ export default class sxbet extends Exchange {
         });
     }
 
-    handleTrades (client: Client, rows: Dict[]) {
+    handleTrades (client: Client, rows: Dict[]): void {
         //
         //     { "trade": { "tradeId": "0xac6b...", "marketHash": "0x1fec...", "isBettingOutcomeOne": true,
         //                  "totalStake": "1000000", "weightedAverageOdds": "40000000000000000000",
@@ -2603,7 +2603,7 @@ export default class sxbet extends Exchange {
         //
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
-            const rawRow: any = rows[i];
+            const rawRow = rows[i];
             const row = this.safeDict (rawRow, 'trade', rawRow);
             const trade = this.parseSxbetV3PublicTrade (row);
             const sym = this.safeString (trade, 'outcome');
@@ -2651,13 +2651,13 @@ export default class sxbet extends Exchange {
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true) as PredictionTrade[];
     }
 
-    handleMyTrade (client: Client, rows: Dict[]) {
+    handleMyTrade (client: Client, rows: Dict[]): void {
         //
         //     FillV3 rows - identical to GET /fills-v3
         //
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
-            const rawRow: any = rows[i];
+            const rawRow = rows[i];
             const row = this.safeDict (rawRow, 'fill', rawRow);
             const trade = this.parseSxbetV3Fill (row);
             const sym = this.safeString (trade, 'outcome');
@@ -2702,13 +2702,13 @@ export default class sxbet extends Exchange {
         return this.filterBySinceLimit (orders, since, limit, 'timestamp', true) as PredictionOrder[];
     }
 
-    handleOrder (client: Client, rows: Dict[]) {
+    handleOrder (client: Client, rows: Dict[]): void {
         //
         //     OrderV3 rows - identical to GET /orders-v3 (plus INACTIVE states with inactiveReason)
         //
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
-            const rawRow: any = rows[i];
+            const rawRow = rows[i];
             const row = this.safeDict (rawRow, 'order', rawRow);
             const order = this.parsePredictionOrder (this.extend ({}, row));
             if (this.orders === undefined) {
@@ -2725,7 +2725,7 @@ export default class sxbet extends Exchange {
         }
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         // sx.bet returns { "error": "Bad Request", "message": <code or [strings]>, "statusCode": 4xx };
         // map the known codes to ccxt errors so callers can distinguish a rejected order or a
         // validation problem from a transport outage (the base otherwise maps a bare 4xx to the
@@ -2767,7 +2767,7 @@ export default class sxbet extends Exchange {
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    override sign (path: string, api: string[] = [ 'sxbet' ], method: string = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'sxbet' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiGroup: string = api[0];
         const accessLevel: string = api[1];
         if ((accessLevel === 'private') && (this.apiKey === undefined)) {
@@ -2798,7 +2798,7 @@ export default class sxbet extends Exchange {
                 sendAsQuery = true;
             }
         }
-        let bodyValue: any = undefined;
+        let bodyValue: Str = undefined;
         if (sendAsQuery) {
             const querystring = this.urlencode (query);
             if (querystring !== '') {

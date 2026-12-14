@@ -80,7 +80,7 @@ export default class luno extends lunoRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict, subscription: Dict) {
+    handleTrades (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "sequence": "110980825",
@@ -185,7 +185,7 @@ export default class luno extends lunoRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBook (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "sequence": "24352",
@@ -258,26 +258,26 @@ export default class luno extends lunoRest {
         };
     }
 
-    override parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) {
+    override parseOrderBookBidsAsks (bidasks: Dict | List, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List[] {
         const bidasksValue: List = this.toArray (bidasks);
-        const result: any[] = [];
+        const result: List[] = [];
         for (let i = 0; i < bidasksValue.length; i++) {
             result.push (this.customParseBidAsk (bidasksValue[i], priceKey, amountKey, thirdKey));
         }
         return result;
     }
 
-    customParseBidAsk (bidask: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List {
+    customParseBidAsk (bidask: Dict | List, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List {
         const price = this.safeNumber (bidask, priceKey);
         const amount = this.safeNumber (bidask, amountKey);
-        const result = [ price, amount ];
+        const result: List = [ price, amount ];
         if (thirdKey !== undefined) {
-            result.push (this.safeString (bidask, thirdKey) as any);
+            result.push (this.safeString (bidask, thirdKey));
         }
         return result;
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, message: any) {
+    override handleBookDelta (orderbook: WsOrderBook, message: unknown): void {
         //
         //  create
         //     {
@@ -446,7 +446,7 @@ export default class luno extends lunoRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const subscriptionsByHash: Dict = client.subscriptions;
         const subscriptions = Object.values (subscriptionsByHash);
         // After a sequence gap, ignore frames until the stream has a subscription again.

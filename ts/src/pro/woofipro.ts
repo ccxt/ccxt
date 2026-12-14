@@ -80,7 +80,7 @@ export default class woofipro extends woofiproRest {
         return newValue;
     }
 
-    async watchPublic (messageHash: string, message: Dict) {
+    async watchPublic (messageHash: string, message: Dict): Promise<unknown> {
         // the default id
         let id = 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
         if (this.accountId !== undefined && this.accountId !== '') {
@@ -118,11 +118,11 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const orderbook: WsOrderBook = await this.watchPublic (topic, message);
+        const orderbook = await this.watchPublic (topic, message) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDC@orderbook",
@@ -181,7 +181,7 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPublic (topic, message);
+        return await this.watchPublic (topic, message) as Ticker;
     }
 
     parseWsTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -272,11 +272,11 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const tickers = await this.watchPublic (topic, message);
+        const tickers = await this.watchPublic (topic, message) as Ticker[];
         return this.filterByArray (tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTickers (client: Client, message: Dict) {
+    handleTickers (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"tickers",
@@ -331,11 +331,11 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const tickers = await this.watchPublic (topic, message);
+        const tickers = await this.watchPublic (topic, message) as Ticker[];
         return this.filterByArray (tickers, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //       "topic": "bbos",
@@ -412,7 +412,7 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const ohlcv: ArrayCacheByTimestamp = await this.watchPublic (topic, message);
+        const ohlcv = await this.watchPublic (topic, message) as ArrayCacheByTimestamp;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (market['symbol'], limit);
@@ -420,7 +420,7 @@ export default class woofipro extends woofiproRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"PERP_BTC_USDC@kline_1m",
@@ -464,8 +464,9 @@ export default class woofipro extends woofiproRest {
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
-        current[timeframe].append (parsed);
-        client.resolve (current[timeframe], topic);
+        const stored: ArrayCacheByTimestamp = current[timeframe];
+        stored.append (parsed);
+        client.resolve (stored, topic);
     }
 
     /**
@@ -492,7 +493,7 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const trades: ArrayCache = await this.watchPublic (topic, message);
+        const trades = await this.watchPublic (topic, message) as ArrayCache;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
@@ -500,7 +501,7 @@ export default class woofipro extends woofiproRest {
         return this.filterBySymbolSinceLimit (trades, symbolValue, since, limitResolved, true);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         // {
         //     "topic":"PERP_ADA_USDC@trade",
@@ -605,7 +606,7 @@ export default class woofipro extends woofiproRest {
         }, marketResolved);
     }
 
-    handleAuth (client: Client, message: Dict) {
+    handleAuth (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "auth",
@@ -628,7 +629,7 @@ export default class woofipro extends woofiproRest {
         }
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const url = this.safeString (this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + this.accountId;
         const client = this.client (url);
@@ -658,7 +659,7 @@ export default class woofipro extends woofiproRest {
         return await future;
     }
 
-    async watchPrivate (messageHash: string, message: Dict, params: Dict = {}) {
+    async watchPrivate (messageHash: string, message: Dict, params: Dict = {}): Promise<unknown> {
         await this.authenticate (params);
         const url = this.safeString (this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + this.accountId;
         const requestId = this.requestId (url);
@@ -669,7 +670,7 @@ export default class woofipro extends woofiproRest {
         return await this.watch (url, messageHash, request, messageHash, subscribe);
     }
 
-    async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}) {
+    async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}): Promise<Position[]> {
         await this.authenticate (params);
         const url = this.safeString (this.safeDict (this.safeDict (this.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + this.accountId;
         const requestId = this.requestId (url);
@@ -717,7 +718,7 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, paramsOmitted);
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, message);
+        const orders = await this.watchPrivate (messageHash, message) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -762,7 +763,7 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, paramsOmitted);
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, message);
+        const orders = await this.watchPrivate (messageHash, message) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -891,7 +892,7 @@ export default class woofipro extends woofiproRest {
         });
     }
 
-    handleOrderUpdate (client: Client, message: Dict) {
+    handleOrderUpdate (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "executionreport",
@@ -942,7 +943,7 @@ export default class woofipro extends woofiproRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict, topic: string) {
+    handleOrder (client: Client, message: Dict, topic: string): void {
         const parsed = this.parseWsOrder (message);
         const symbol = this.safeString (parsed, 'symbol');
         const orderId = this.safeString (parsed, 'id');
@@ -974,7 +975,7 @@ export default class woofipro extends woofiproRest {
         }
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         // {
         //     symbol: 'PERP_XRP_USDC',
@@ -1070,7 +1071,7 @@ export default class woofipro extends woofiproRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, symbols: Strings = undefined): void {
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
@@ -1083,7 +1084,7 @@ export default class woofipro extends woofiproRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
         const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
@@ -1101,7 +1102,7 @@ export default class woofipro extends woofiproRest {
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        "topic":"position",
@@ -1247,10 +1248,10 @@ export default class woofipro extends woofiproRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPrivate (messageHash, message);
+        return await this.watchPrivate (messageHash, message) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"balance",
@@ -1342,7 +1343,7 @@ export default class woofipro extends woofiproRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -1387,11 +1388,11 @@ export default class woofipro extends woofiproRest {
         return { 'event': 'ping' };
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         await client.send ({ 'event': 'pong' });
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 

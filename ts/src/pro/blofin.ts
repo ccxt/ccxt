@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import blofinRest from '../blofin.js';
 import { NotSupported, ArgumentsRequired, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict, NullableList } from '../base/types.js';
+import type { Dictionary, Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict, NullableList } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -73,7 +73,7 @@ export default class blofin extends blofinRest {
         });
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): string {
         return 'ping';
     }
 
@@ -108,7 +108,7 @@ export default class blofin extends blofinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const trades: ArrayCache = await this.watchMultipleWrapper (true, 'trades', 'watchTradesForSymbols', symbols, params);
+        const trades = await this.watchMultipleWrapper (true, 'trades', 'watchTradesForSymbols', symbols, params) as ArrayCache;
         const firstMarket = this.safeDict (trades, 0);
         const firstSymbol = this.safeString (firstMarket, 'symbol');
         let limitResolved = limit;
@@ -128,7 +128,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchTrades';
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
@@ -142,11 +142,11 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         return await this.unsubscribeMultipleWrapper ('trades', 'unWatchTradesForSymbols', symbols, params);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //       arg: {
@@ -222,11 +222,11 @@ export default class blofin extends blofinRest {
         if (channelName !== 'books') {
             throw new NotSupported (this.id + ' ' + callerMethodName + '() at this moment ' + channelName + ' is not supported, coming soon');
         }
-        const orderbook: WsOrderBook = await this.watchMultipleWrapper (true, channelName, callerMethodName, symbols, paramsChannel);
+        const orderbook = await this.watchMultipleWrapper (true, channelName, callerMethodName, symbols, paramsChannel) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //   {
         //     arg: {
@@ -317,7 +317,7 @@ export default class blofin extends blofinRest {
         return this.filterByArray (this.tickers, 'symbol', tickerSymbols);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // message
         //
@@ -388,7 +388,7 @@ export default class blofin extends blofinRest {
         return this.filterByArray (this.bidsasks, 'symbol', symbolsList);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         const data: List = this.safeList (message, 'data') as List;
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseWsBidAsk (this.safeDict (data, i, {}));
@@ -445,7 +445,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || this.safeList (symbolsAndTimeframes, 0) === undefined) {
             throw new ArgumentsRequired (this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
@@ -453,7 +453,7 @@ export default class blofin extends blofinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ symbol, timeframe, candles ] = await this.watchMultipleWrapper (true, 'candle', 'watchOHLCVForSymbols', symbolsAndTimeframes, params);
+        const [ symbol, timeframe, candles ] = await this.watchMultipleWrapper (true, 'candle', 'watchOHLCVForSymbols', symbolsAndTimeframes, params) as List;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = candles.getLimit (symbol, limit);
@@ -472,7 +472,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         params['callerMethodName'] = 'unWatchOHLCV';
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
@@ -486,7 +486,7 @@ export default class blofin extends blofinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
@@ -494,7 +494,7 @@ export default class blofin extends blofinRest {
         return await this.unsubscribeMultipleWrapper ('candle', 'unWatchOHLCVForSymbols', symbolsAndTimeframes, params);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         // message
         //
@@ -527,7 +527,7 @@ export default class blofin extends blofinRest {
         }
         const stored = this.ohlcvs[symbol][unifiedTimeframe];
         for (let i = 0; i < data.length; i++) {
-            const candle = this.safeList (data, i);
+            const candle = this.safeList (data, i, []);
             const parsed = this.parseOHLCV (candle, market);
             stored.append (parsed);
         }
@@ -563,7 +563,7 @@ export default class blofin extends blofinRest {
         return await this.watch (url, messageHash, this.deepExtend (request, paramsMarketType), messageHash);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         arg: {
@@ -648,7 +648,7 @@ export default class blofin extends blofinRest {
         if (trigger === true) {
             channel = 'orders-algo';
         }
-        const orders = await this.watchMultipleWrapper (false, channel, 'watchOrdersForSymbols', symbols, paramsOmitted);
+        const orders = await this.watchMultipleWrapper (false, channel, 'watchOrdersForSymbols', symbols, paramsOmitted) as ArrayCacheBySymbolById;
         // every symbol shares one orders cache, so filter by the requested symbols and count
         // per symbol only when exactly one is requested
         let requestedSymbols: Strings = undefined;
@@ -663,7 +663,6 @@ export default class blofin extends blofinRest {
                 countSymbol = unifiedSymbols[0];
             }
         }
-        let newest = orders;
         let limitResolved = limit;
         if (this.newUpdates) {
             if (countSymbol !== undefined) {
@@ -674,17 +673,16 @@ export default class blofin extends blofinRest {
                 const newCount: Int = orders.getLimit (undefined, undefined);
                 if (newCount === 0) {
                     // another watcher already took the count, and a limit of 0 would return the whole cache
-                    newest = [];
-                } else {
-                    newest = this.filterBySinceLimit (orders, undefined, newCount, 'timestamp', true);
+                    return [];
                 }
+                const newest = this.filterBySinceLimit (orders, undefined, newCount, 'timestamp', true);
+                return this.filterBySymbolsSinceLimit (newest, requestedSymbols, since, limit, true);
             }
         }
-        const requested = this.filterByArray (newest, 'symbol', requestedSymbols, false);
-        return this.filterBySinceLimit (requested, since, limitResolved, 'timestamp', true);
+        return this.filterBySymbolsSinceLimit (orders, requestedSymbols, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //     {
         //         action: 'update',
@@ -737,14 +735,14 @@ export default class blofin extends blofinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const newPositions = await this.watchMultipleWrapper (false, 'positions', 'watchPositions', symbols, params);
+        const newPositions = await this.watchMultipleWrapper (false, 'positions', 'watchPositions', symbols, params) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbols, since, limit);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //     {
         //         arg: { channel: 'positions' },
@@ -766,7 +764,7 @@ export default class blofin extends blofinRest {
             newPositions.push (position);
             cache.append (position);
             if (channelName !== undefined) {
-                client.resolve (position, channelName + ':' + this.safeString (position, 'symbol', ''));
+                client.resolve ([ position ], channelName + ':' + this.safeString (position, 'symbol', ''));
             }
         }
     }
@@ -797,7 +795,7 @@ export default class blofin extends blofinRest {
         return await this.watch (url, messageHash, this.deepExtend (request, paramsMarketType), messageHash);
     }
 
-    handleFundingRate (client: Client, message: Dict) {
+    handleFundingRate (client: Client, message: Dict): void {
         //
         //     {
         //         "arg": {
@@ -822,7 +820,7 @@ export default class blofin extends blofinRest {
         client.resolve (fundingRate, messageHash);
     }
 
-    async watchMultipleWrapper (isPublic: boolean, channelName: string, callerMethodName: string, symbolsArray: any = undefined, params: Dict = {}) {
+    async watchMultipleWrapper (isPublic: boolean, channelName: string, callerMethodName: string, symbolsArray: NullableList = undefined, params: Dict = {}): Promise<unknown> {
         // underlier method for all watch-multiple symbols
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -830,7 +828,7 @@ export default class blofin extends blofinRest {
         const [ callerMethodNameOption, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', callerMethodName);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         const isOHLCV = (channelName === 'candle');
-        const symbolsRaw = isOHLCV ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
+        const symbolsRaw = (isOHLCV && (symbolsArray !== undefined)) ? this.getListFromArrayIndex (symbolsArray, 0) : symbolsArray;
         const symbols = this.marketSymbols (symbolsRaw, undefined, true, true);
         let firstMarket: Market = undefined;
         const firstSymbol = this.safeString (symbols, 0);
@@ -847,7 +845,7 @@ export default class blofin extends blofinRest {
         let rawSubscriptions: List = [];
         const messageHashes: List = [];
         const symbolsLength = (symbols === undefined) ? 0 : symbols.length;
-        if (symbolsLength > 0) {
+        if ((symbols !== undefined) && (symbolsLength > 0)) {
             for (let i = 0; i < symbols.length; i++) {
                 const current = symbols[i];
                 let market: Market = undefined;
@@ -885,7 +883,7 @@ export default class blofin extends blofinRest {
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, paramsMarketType), messageHashes);
     }
 
-    async unsubscribeMultipleWrapper (channelName: string, callerMethodName: string, symbolsArray: any, params: Dict = {}): Promise<any> {
+    async unsubscribeMultipleWrapper (channelName: string, callerMethodName: string, symbolsArray: List, params: Dict = {}): Promise<unknown> {
         // underlier method for the public unWatch* methods, sends the same topics as watchMultipleWrapper
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -930,7 +928,7 @@ export default class blofin extends blofinRest {
         return await this.watchMultiple (url, messageHashes, this.deepExtend (request, paramsMarketType), messageHashes);
     }
 
-    handleUnsubscription (client: Client, message: Dict) {
+    handleUnsubscription (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "unsubscribe",
@@ -968,13 +966,13 @@ export default class blofin extends blofinRest {
         };
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         if (message === 'pong') {
             client.lastPong = this.milliseconds ();
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // message examples
         //
@@ -1029,7 +1027,7 @@ export default class blofin extends blofinRest {
         }
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const messageHash = 'authenticate_hash';
         const marketType = 'swap'; // for now

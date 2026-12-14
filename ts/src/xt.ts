@@ -3,7 +3,7 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/xt.js';
-import type { Balances, Bool, Currencies, Currency, DepositAddress, Dict, FundingHistory, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, NullableDict, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currencies, Currency, DepositAddress, Dict, FundingHistory, FundingRate, FundingRateHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, List, MarginModification, Market, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry, int, NullableDict, Endpoint } from './base/types.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder, NetworkError, NotSupported, OnMaintenance, PermissionDenied, RateLimitExceeded, RequestTimeout, NullResponse } from './base/errors.js';
@@ -1067,9 +1067,7 @@ export default class xt extends Exchange {
             this.fetchSpotMarkets (params),
             this.fetchSwapAndFutureMarkets (params),
         ];
-        const promises = await Promise.all (promisesUnresolved);
-        const spotMarkets = promises[0];
-        const swapAndFutureMarkets = promises[1];
+        const [ spotMarkets, swapAndFutureMarkets ] = await Promise.all (promisesUnresolved);
         return this.arrayConcat (spotMarkets, swapAndFutureMarkets);
     }
 
@@ -1133,7 +1131,7 @@ export default class xt extends Exchange {
     }
 
     async fetchSwapAndFutureMarkets (params: Dict = {}): Promise<Market[]> {
-        const markets = await Promise.all ([ this.publicLinearGetFutureMarketV1PublicSymbolList (params), this.publicInverseGetFutureMarketV1PublicSymbolList (params) ]);
+        const markets: Dict[] = await Promise.all ([ this.publicLinearGetFutureMarketV1PublicSymbolList (params), this.publicInverseGetFutureMarketV1PublicSymbolList (params) ]);
         //
         //     {
         //         "returnCode": 0,
@@ -1200,8 +1198,8 @@ export default class xt extends Exchange {
         return this.parseMarkets (swapAndFutureMarkets);
     }
 
-    override parseMarkets (markets: List) {
-        const result: List = [];
+    override parseMarkets (markets: List): Market[] {
+        const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
             const parsed = this.parseMarket (markets[i]);
             if (parsed !== undefined) {
@@ -1574,7 +1572,7 @@ export default class xt extends Exchange {
         return await this.publicSpotGetKline (request);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         // spot
         //
@@ -2575,7 +2573,7 @@ export default class xt extends Exchange {
             const balance = this.safeDict (response, i);
             const currencyId = this.safeString2 (balance, 'currency', 'coin');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const free = this.safeString2 (balance, 'availableAmount', 'availableBalance');
             let used = this.safeString (balance, 'frozenAmount');
             const total = this.safeString2 (balance, 'totalAmount', 'walletBalance');
@@ -2661,7 +2659,7 @@ export default class xt extends Exchange {
         }
     }
 
-    async createSpotOrder (symbol: string, type: OrderType, side: OrderSide, amount: any, price: Num = undefined, params: Dict = {}): Promise<Order> {
+    async createSpotOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         if (side === undefined) {
             throw new ArgumentsRequired (this.id + ' createOrder() requires a side argument');
         }
@@ -2738,7 +2736,7 @@ export default class xt extends Exchange {
         return this.parseOrder (order, market);
     }
 
-    async createContractOrder (symbol: string, type: OrderType, side: OrderSide, amount: any, price: Num = undefined, params: Dict = {}): Promise<Order> {
+    async createContractOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -4772,7 +4770,7 @@ export default class xt extends Exchange {
         return this.parseMarketLeverageTiers (data, market);
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: NullableDict, market: Market = undefined): LeverageTier[] {
         //
         //     {
         //         "symbol": "rad_usdt",
@@ -5797,7 +5795,7 @@ export default class xt extends Exchange {
         }
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         //
         // spot: error
         //
@@ -5865,7 +5863,7 @@ export default class xt extends Exchange {
         return undefined;
     }
 
-    override sign (path: string, api: string[] = [], method: string = 'GET', params: Dict = {}) {
+    override sign (path: string, api: string[] = [], method: string = 'GET', params: Dict = {}): Dict {
         const signed = api[0] === 'private';
         const endpoint = api[1];
         const request = '/' + this.implodeParams (path, params);

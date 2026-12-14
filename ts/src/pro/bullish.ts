@@ -3,7 +3,7 @@
 
 import bullishRest from '../bullish.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Dict, Dictionary, Int, List, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int } from '../base/types.js';
+import type { BalanceAccount, Balances, Dict, Dictionary, Int, List, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ExchangeError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -91,7 +91,7 @@ export default class bullish extends bullishRest {
         return message; // current line is for transpilation compatibility
     }
 
-    async watchPublic (url: string, messageHash: string, request = {}, params = {}): Promise<any> {
+    async watchPublic (url: string, messageHash: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
         const id = this.requestId ().toString ();
         const message: Dict = {
             'jsonrpc': '2.0',
@@ -120,7 +120,7 @@ export default class bullish extends bullishRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    async unsubscribePublic (url: string, topic: string, messageHash: string, symbol: string, request: Dict = {}, params: Dict = {}): Promise<any> {
+    async unsubscribePublic (url: string, topic: string, messageHash: string, symbol: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
         const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' unsubscribePublic() has no public websocket url');
@@ -170,7 +170,7 @@ export default class bullish extends bullishRest {
         }
     }
 
-    async watchPrivate (messageHash: string, subscribeHash: string, request = {}, params = {}): Promise<any> {
+    async watchPrivate (messageHash: string, subscribeHash: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
         const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
         const url = wsUrls['private'];
         const token = await this.handleToken ();
@@ -204,7 +204,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    async unsubscribePrivate (topic: string, subscribeHash: string, request: Dict = {}, params: Dict = {}): Promise<any> {
+    async unsubscribePrivate (topic: string, subscribeHash: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
         const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
         const url = wsUrls['private'];
         const token = await this.handleToken ();
@@ -267,7 +267,7 @@ export default class bullish extends bullishRest {
             'topic': 'anonymousTrades',
             'symbol': market['id'],
         };
-        const trades = await this.watchPublic (url, messageHash, request, params);
+        const trades = await this.watchPublic (url, messageHash, request, params) as ArrayCache;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -284,7 +284,7 @@ export default class bullish extends bullishRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -300,7 +300,7 @@ export default class bullish extends bullishRest {
         return await this.unsubscribePublic (url, 'trades', messageHash, marketSymbol, request, params);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "snapshot",
@@ -373,7 +373,7 @@ export default class bullish extends bullishRest {
         return await this.watch (wsUrl + '/trading-api/v1/market-data/tick/' + this.safeString (market, 'id', ''), messageHash, params, messageHash); // no need to send a subscribe message, the server sends a ticker update on connect
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "update",
@@ -454,7 +454,7 @@ export default class bullish extends bullishRest {
             'topic': 'l2Orderbook', // 'l2Orderbook' returns only snapshots while 'l1Orderbook' returns only updates
             'symbol': market['id'],
         };
-        const orderbook: WsOrderBook = await this.watchPublic (url, messageHash, request, params);
+        const orderbook = await this.watchPublic (url, messageHash, request, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -467,7 +467,7 @@ export default class bullish extends bullishRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -483,7 +483,7 @@ export default class bullish extends bullishRest {
         return await this.unsubscribePublic (url, 'orderbook', messageHash, marketSymbol, request, params);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "snapshot",
@@ -535,7 +535,7 @@ export default class bullish extends bullishRest {
         client.resolve (orderbook, messageHash);
     }
 
-    separateBidsOrAsks (entry: any[]): List {
+    separateBidsOrAsks (entry: List): List {
         const result: List = [];
         // 300 = '54885.0000000'
         // 301 = '0.06141566'
@@ -582,7 +582,7 @@ export default class bullish extends bullishRest {
         if (tradingAccountId !== undefined) {
             request['tradingAccountId'] = tradingAccountId;
         }
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, subscribeHash, request, paramsOmitted);
+        const orders = await this.watchPrivate (messageHash, subscribeHash, request, paramsOmitted) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -600,7 +600,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -610,7 +610,7 @@ export default class bullish extends bullishRest {
         return await this.unsubscribePrivate ('orders', 'orders', request, params);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         // snapshot
         //     {
         //         "type": "snapshot",
@@ -721,7 +721,7 @@ export default class bullish extends bullishRest {
         if (tradingAccountId !== undefined) {
             request['tradingAccountId'] = tradingAccountId;
         }
-        const trades: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, subscribeHash, request, paramsOmitted);
+        const trades = await this.watchPrivate (messageHash, subscribeHash, request, paramsOmitted) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -739,7 +739,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -749,7 +749,7 @@ export default class bullish extends bullishRest {
         return await this.unsubscribePrivate ('myTrades', 'myTrades', request, params);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         // snapshot
         //     {
@@ -845,10 +845,10 @@ export default class bullish extends bullishRest {
             request['tradingAccountId'] = tradingAccountId;
             messageHash += '::' + tradingAccountId;
         }
-        return await this.watchPrivate (messageHash, messageHash, request, paramsOmitted);
+        return await this.watchPrivate (messageHash, messageHash, request, paramsOmitted) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // snapshot
         //     {
@@ -911,7 +911,7 @@ export default class bullish extends bullishRest {
         } else {
             const data = this.safeDict (message, 'data', {});
             const assetId = this.safeString (data, 'assetSymbol');
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (data, 'availableQuantity');
             account['used'] = this.safeString (data, 'lockedQuantity');
             const code = this.safeCurrencyCode (assetId);
@@ -954,7 +954,7 @@ export default class bullish extends bullishRest {
         const request: Dict = {
             'topic': 'derivativesPositionsV2',
         };
-        const positions = await this.watchPrivate (messageHash, subscribeHash, request, params);
+        const positions = await this.watchPrivate (messageHash, subscribeHash, request, params) as Position[];
         if (this.newUpdates) {
             return positions;
         }
@@ -971,7 +971,7 @@ export default class bullish extends bullishRest {
      * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
      * @returns {any} status of the unwatch request
      */
-    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -981,7 +981,7 @@ export default class bullish extends bullishRest {
         return await this.unsubscribePrivate ('positions', 'positions', request, params);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         // exchange does not return messages for sandbox mode
         // current method is implemented blindly
         // todo: check if this works with not-sandbox mode
@@ -1079,7 +1079,7 @@ export default class bullish extends bullishRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const dataType = this.safeString (message, 'dataType');
         const result = this.safeDict (message, 'result');
         const errorResponse = this.safeDict (message, 'error');

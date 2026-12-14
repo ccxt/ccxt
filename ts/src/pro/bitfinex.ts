@@ -6,7 +6,7 @@ import bitfinexRest from '../bitfinex.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, AuthenticationError, ChecksumError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Market, FeeString, List, Strings } from '../base/types.js';
+import type { Int, Str, Bool, OrderBook, Order, Trade, Ticker, OHLCV, BalanceAccount, Balances, Dict, Market, FeeString, List, Strings } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -50,7 +50,7 @@ export default class bitfinex extends bitfinexRest {
         });
     }
 
-    async subscribe (channel: string, symbol: string, params: Dict = {}) {
+    async subscribe (channel: string, symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -82,7 +82,7 @@ export default class bitfinex extends bitfinexRest {
         return result;
     }
 
-    async unSubscribe (channel: string, topic: string, symbol: string, params: Dict = {}) {
+    async unSubscribe (channel: string, topic: string, symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -110,7 +110,7 @@ export default class bitfinex extends bitfinexRest {
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash, subscription);
     }
 
-    async subscribePrivate (messageHash: string) {
+    async subscribePrivate (messageHash: string): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -165,7 +165,7 @@ export default class bitfinex extends bitfinexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {bool} true if successfully unsubscribed, false otherwise
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}) {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -196,7 +196,7 @@ export default class bitfinex extends bitfinexRest {
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash, subscription);
     }
 
-    handleOHLCV (client: Client, message: any[], subscription: Dict) {
+    handleOHLCV (client: Client, message: List, subscription: Dict): void {
         //
         // initial snapshot
         //   [
@@ -288,7 +288,7 @@ export default class bitfinex extends bitfinexRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const trades: ArrayCache = await this.subscribe ('trades', symbol, params);
+        const trades = await this.subscribe ('trades', symbol, params) as ArrayCache;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -304,7 +304,7 @@ export default class bitfinex extends bitfinexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unSubscribe ('trades', 'trades', symbol, params);
     }
 
@@ -328,7 +328,7 @@ export default class bitfinex extends bitfinexRest {
             const marketId = this.safeString (market, 'id', '');
             messageHash = 'myTrade:' + marketId;
         }
-        const trades: ArrayCacheBySymbolById = await this.subscribePrivate (messageHash);
+        const trades = await this.subscribePrivate (messageHash) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -344,8 +344,8 @@ export default class bitfinex extends bitfinexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
-        return this.subscribe ('ticker', symbol, params);
+    override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
+        return await this.subscribe ('ticker', symbol, params) as Ticker;
     }
 
     /**
@@ -356,11 +356,11 @@ export default class bitfinex extends bitfinexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unSubscribe ('ticker', 'ticker', symbol, params);
     }
 
-    handleMyTrade (client: Client, message: any[], subscription: Dict = {}) {
+    handleMyTrade (client: Client, message: List, subscription: Dict = {}): void {
         //
         // trade execution
         // [
@@ -402,7 +402,7 @@ export default class bitfinex extends bitfinexRest {
         client.resolve (tradesArray, messageHash);
     }
 
-    handleTrades (client: Client, message: any[], subscription: Dict) {
+    handleTrades (client: Client, message: List, subscription: Dict): void {
         //
         // initial snapshot
         //
@@ -580,7 +580,7 @@ export default class bitfinex extends bitfinexRest {
         }, marketResolved);
     }
 
-    handleTicker (client: Client, message: any[], subscription: Dict) {
+    handleTicker (client: Client, message: List, subscription: Dict): void {
         //
         // [
         //    340432, // channel ID
@@ -677,11 +677,11 @@ export default class bitfinex extends bitfinexRest {
         if (limit !== undefined) {
             request['len'] = limit; // string, number of price points, '25', '100', default = '25'
         }
-        const orderbook: WsOrderBook = await this.subscribe ('book', symbol, this.deepExtend (request, params));
+        const orderbook = await this.subscribe ('book', symbol, this.deepExtend (request, params)) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: any[], subscription: Dict) {
+    handleOrderBook (client: Client, message: List, subscription: Dict): void {
         //
         // first message (snapshot)
         //
@@ -726,7 +726,7 @@ export default class bitfinex extends bitfinexRest {
             }
             const orderbook = this.orderbooks[symbol];
             if (isRaw) {
-                const deltas: any[][] = this.safeList (message, 1, []);
+                const deltas: List[] = this.safeList (message, 1, []);
                 for (let i = 0; i < deltas.length; i++) {
                     const rawDelta = deltas[i];
                     const delta2 = this.safeNumber (rawDelta, 2);
@@ -782,7 +782,7 @@ export default class bitfinex extends bitfinexRest {
         }
     }
 
-    handleChecksum (client: Client, message: any[], subscription: Dict) {
+    handleChecksum (client: Client, message: List, subscription: Dict): void {
         //
         // [ 173904, "cs", -890884919 ]
         //
@@ -857,10 +857,10 @@ export default class bitfinex extends bitfinexRest {
         }
         const balanceType = this.safeString (params, 'wallet', 'exchange'); // exchange, margin
         const messageHash = 'balance:' + balanceType;
-        return await this.subscribePrivate (messageHash);
+        return await this.subscribePrivate (messageHash) as Balances;
     }
 
-    handleBalance (client: Client, message: any[], subscription: Dict) {
+    handleBalance (client: Client, message: List, subscription: Dict): void {
         //
         // snapshot (exchange + margin together)
         //   [
@@ -954,7 +954,7 @@ export default class bitfinex extends bitfinexRest {
         }
     }
 
-    parseWsBalance (balance: List) {
+    parseWsBalance (balance: List): BalanceAccount {
         //
         //     [
         //         "exchange",
@@ -968,7 +968,7 @@ export default class bitfinex extends bitfinexRest {
         //
         const totalBalance = this.safeString (balance, 2);
         const availableBalance = this.safeString (balance, 4);
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         if (availableBalance !== undefined) {
             account['free'] = availableBalance;
         }
@@ -1006,7 +1006,7 @@ export default class bitfinex extends bitfinexRest {
         if (messageHashes !== undefined) {
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
-                const subHash = subMessageHashes[i];
+                const subHash = this.safeString (subMessageHashes, i);
                 this.cleanUnsubscription (client, subHash, messageHash);
             }
         }
@@ -1060,7 +1060,7 @@ export default class bitfinex extends bitfinexRest {
         return message;
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         const url = this.urls['api']['ws']['private'];
         const client = this.client (url);
         const messageHash = 'authenticated';
@@ -1084,7 +1084,7 @@ export default class bitfinex extends bitfinexRest {
         return await future;
     }
 
-    handleAuthenticationMessage (client: Client, message: Dict) {
+    handleAuthenticationMessage (client: Client, message: Dict): void {
         const messageHash = 'authenticated';
         const status = this.safeString (message, 'status');
         if (status === 'OK') {
@@ -1121,7 +1121,7 @@ export default class bitfinex extends bitfinexRest {
             const marketId = this.safeString (market, 'id', '');
             messageHash = 'orders:' + marketId;
         }
-        const orders: ArrayCacheBySymbolById = await this.subscribePrivate (messageHash);
+        const orders = await this.subscribePrivate (messageHash) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbol, limit);
@@ -1129,7 +1129,7 @@ export default class bitfinex extends bitfinexRest {
         return this.filterBySymbolSinceLimit (orders, symbol, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: any[], subscription: Dict) {
+    handleOrders (client: Client, message: List, subscription: Dict): void {
         //
         // limit order
         //    [
@@ -1304,7 +1304,7 @@ export default class bitfinex extends bitfinexRest {
         }, marketResolved);
     }
 
-    override handleListMessage (client: Client, message: List) {
+    override handleListMessage (client: Client, message: List): void {
         const channelId = this.safeString (message, 0);
         const heartbeat = this.safeString (message, 1);
         if (heartbeat === 'hb') {
@@ -1334,7 +1334,7 @@ export default class bitfinex extends bitfinexRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         //     [
         //         1231,

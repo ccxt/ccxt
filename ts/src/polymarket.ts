@@ -8,7 +8,7 @@ import { ExchangeError, AuthenticationError, BadRequest, BadSymbol, RateLimitExc
 import { TICK_SIZE, ROUND, TRUNCATE, SIGNIFICANT_DIGITS } from './base/functions/number.js';
 import { ecdsa } from './base/functions/crypto.js';
 import { Precise } from './base/Precise.js';
-import type { NullableDict, NullableList, Dict, Int, Str, Strings, Num, Market, Currencies, Currency, Ticker, Tickers, OrderBook, Trade, OHLCV, FundingRate, FundingRates, FundingRateHistory, OpenInterest, OpenInterests, TradingFees, Status, List, Endpoint, int, Order, OrderType, OrderSide, OrderRequest, Balances, Position, Transaction, FundingHistory, Leverage, MarginMode, MarginModification, Fee, FeeString, Bool } from './base/types.js';
+import type { NullableDict, NullableList, Dict, Int, Str, Strings, Num, Market, MarketInterface, BalanceAccount, Currencies, Currency, Ticker, Tickers, OrderBook, Trade, OHLCV, FundingRate, FundingRates, FundingRateHistory, OpenInterest, OpenInterests, TradingFees, Status, List, Endpoint, int, Order, OrderType, OrderSide, OrderRequest, Balances, Position, Transaction, FundingHistory, Leverage, MarginMode, MarginModification, Fee, FeeString, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -977,7 +977,7 @@ export default class polymarket extends Exchange {
         return this.parseOHLCVs (data, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         // rows carry the timestamp, open, high, low, close, base volume and the trade count
         //
@@ -1179,7 +1179,7 @@ export default class polymarket extends Exchange {
         return this.indexBy (this.filterByArray (result, 'symbol', symbolsNormalized, false), 'symbol');
     }
 
-    override parseOpenInterest (interest: NullableDict, market: Market = undefined) {
+    override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
         //
         //     {
         //         "instrument_id": 1,
@@ -1270,7 +1270,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dict with the signable row and the body entry
      */
-    createOrderRequest (market: Market, type: OrderType, side: OrderSide, amount: Str, price: any = undefined, params: Dict = {}): Dict {
+    createOrderRequest (market: MarketInterface, type: OrderType, side: OrderSide, amount: Str, price: Str = undefined, params: Dict = {}): Dict {
         const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'trailingPercent', 'trailingAmount' ]);
         const attached = this.safeDict2 (params, 'stopLoss', 'takeProfit');
         if ((triggerPrice !== undefined) || (attached !== undefined) || (this.safeString2 (params, 'stopLoss', 'takeProfit') !== undefined)) {
@@ -1302,7 +1302,7 @@ export default class polymarket extends Exchange {
         const reduceOnly = this.safeBool (paramsOmitted, 'reduceOnly', false);
         const clientOrderId = this.safeString2 (paramsOmitted, 'clientOrderId', 'c');
         paramsOmitted = this.omit (paramsOmitted, [ 'timeInForce', 'reduceOnly', 'clientOrderId' ]);
-        const instrumentId = this.parseToInt ((market as Dict)['id']);
+        const instrumentId = this.parseToInt (market['id']);
         const isBuy = (side === 'buy');
         const quantity = this.amountToPrecision (symbol, amount);
         const priceString = this.priceToPrecision (symbol, price);
@@ -1310,7 +1310,7 @@ export default class polymarket extends Exchange {
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        const signable: any[] = [ instrumentId, isBuy ];
+        const signable: List = [ instrumentId, isBuy ];
         if (priceString !== undefined) {
             signable.push (priceString);
         }
@@ -1405,7 +1405,7 @@ export default class polymarket extends Exchange {
         await this.loadMarkets ();
         const rows = [];
         const entries = [];
-        const ordersMarkets = [];
+        const ordersMarkets: MarketInterface[] = [];
         const ordersEntries = [];
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = orders[i];
@@ -1436,7 +1436,7 @@ export default class polymarket extends Exchange {
         const results = [];
         for (let i = 0; i < response.length; i++) {
             const ack = this.safeDict (response, i, {});
-            const marketInner = ordersMarkets[i];
+            const marketInner = this.safeDict (ordersMarkets, i) as Market;
             const echo = this.safeDict (ordersEntries, i, {});
             const status = this.safeString (ack, 'status');
             const merged = this.extend (echo, {
@@ -1549,7 +1549,7 @@ export default class polymarket extends Exchange {
     override async cancelAllOrders (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         const args: Dict = {};
-        let signableArgs: any[] = [];
+        let signableArgs: List = [];
         if (symbol !== undefined) {
             const market = this.market (symbol);
             const instrumentId = this.parseToInt (market['id']);
@@ -1578,7 +1578,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw acknowledgement of the venue
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<any> {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
         let deadline = 0;
         if ((timeout !== undefined) && (timeout > 0)) {
@@ -1820,7 +1820,7 @@ export default class polymarket extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
-        const account = this.account ();
+        const account: BalanceAccount = this.account ();
         account['total'] = this.safeString (margin, 'total_account_value');
         account['free'] = this.safeString (margin, 'available_order_margin');
         account['used'] = this.safeString (margin, 'total_initial_margin');
@@ -2474,7 +2474,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.marginMode] 'cross' or 'isolated', the venue keeps the current mode when omitted is not supported - the default is cross
      * @returns {object} the raw acknowledgement of the venue
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -2514,7 +2514,7 @@ export default class polymarket extends Exchange {
      * @param {float} params.leverage the rate of leverage to set together with the mode
      * @returns {object} the raw acknowledgement of the venue
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -2607,19 +2607,19 @@ export default class polymarket extends Exchange {
         return await this.modifyMarginHelper (symbol, amount, 'reduce', params);
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         return '0x' + this.hash (message, keccak, 'hex');
     }
 
     signHash (hash: string, privateKey: string): string {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         const r = this.safeString (signature, 'r', '');
         const sVal = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
         return '0x' + r.padStart (64, '0') + sVal.padStart (64, '0') + v;
     }
 
-    signMessage (message: any, privateKey: string): string {
+    signMessage (message: string | Uint8Array, privateKey: string): string {
         return this.signHash (this.hashMessage (message), privateKey);
     }
 
@@ -2769,7 +2769,7 @@ export default class polymarket extends Exchange {
         return envelope;
     }
 
-    override priceToPrecision (symbol: Str, price: any): Str {
+    override priceToPrecision (symbol: Str, price: Num | Str): Str {
         const priceString = this.numberToString (price);
         if (priceString === undefined) {
             return undefined;
@@ -2788,7 +2788,7 @@ export default class polymarket extends Exchange {
         return result;
     }
 
-    override amountToPrecision (symbol: Str, amount: any): Str {
+    override amountToPrecision (symbol: Str, amount: Num | Str): Str {
         const amountString = this.numberToString (amount);
         if (amountString === undefined) {
             return undefined;
@@ -2805,7 +2805,7 @@ export default class polymarket extends Exchange {
         return result;
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         if (path === 'account/orders') {
             if (this.safeString (params, 'order_id') !== undefined) {
                 return 1;
@@ -2870,7 +2870,7 @@ export default class polymarket extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

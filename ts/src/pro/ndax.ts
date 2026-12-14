@@ -77,7 +77,7 @@ export default class ndax extends ndaxRest {
         return await this.watch (url, messageHash, message, messageHash);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         const payload = this.safeDict (message, 'o', {});
         //
         //     {
@@ -172,7 +172,7 @@ export default class ndax extends ndaxRest {
         return updates;
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         const payload: Dict[] = this.safeList (message, 'o', []);
         //
         // initial snapshot
@@ -261,7 +261,7 @@ export default class ndax extends ndaxRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "m": 1,
@@ -320,7 +320,8 @@ export default class ndax extends ndaxRest {
                     this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
                 }
                 const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
-                const candles: List = this.toArray (current[timeframe] as ArrayCacheByTimestamp);
+                const stored: ArrayCacheByTimestamp = current[timeframe];
+                const candles: List = this.toArray (stored);
                 const length: number = candles.length;
                 const previous = this.safeList (candles, length - 1, parsed);
                 const previousTimestamp = this.safeInteger (previous, 0);
@@ -343,7 +344,7 @@ export default class ndax extends ndaxRest {
                             low = previousLow;
                         }
                     }
-                    current[timeframe].append ([
+                    stored.append ([
                         candleTimestamp,
                         this.safeFloat (previous, 1),
                         high,
@@ -357,11 +358,11 @@ export default class ndax extends ndaxRest {
                             continue;
                         }
                     }
-                    current[timeframe].append (parsed);
+                    stored.append (parsed);
                 }
                 if ((marketId !== undefined) && (lastIndex !== undefined) && (i >= lastIndex)) {
                     const messageHash = 'SubscribeTicker:' + timeframe + ':' + marketId;
-                    client.resolve (current[timeframe], messageHash);
+                    client.resolve (stored, messageHash);
                 }
             }
         }
@@ -417,7 +418,7 @@ export default class ndax extends ndaxRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "m": 3,
@@ -506,7 +507,7 @@ export default class ndax extends ndaxRest {
         sides['datetime'] = this.iso8601 (timestamp);
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "m": 1,
@@ -550,7 +551,7 @@ export default class ndax extends ndaxRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         //     {
         //         "m": 1,
@@ -567,7 +568,7 @@ export default class ndax extends ndaxRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         //     {
         //         "m": 0, // message type, 0 request, 1 reply, 2 subscribe, 3 event, unsubscribe, 5 error

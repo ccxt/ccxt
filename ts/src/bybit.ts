@@ -7,7 +7,7 @@ import { TICK_SIZE } from './base/functions/number.js';
 import { AuthenticationError, ExchangeError, ArgumentsRequired, PermissionDenied, AccountSuspended, InvalidOrder, OrderNotFound, InsufficientFunds, BadRequest, RateLimitExceeded, InvalidNonce, NotSupported, RequestTimeout, MarginModeAlreadySet, NoChange, ManualInteractionNeeded, BadSymbol, RestrictedLocation } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { rsa } from './base/functions/rsa.js';
-import type { Dictionary, Int, OrderSide, OrderType, Trade, Order, OHLCV, FundingRateHistory, OpenInterest, OrderRequest, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, CurrencyInterface, MarketInterface, TransferEntry, Liquidation, Leverage, List, Num, FundingHistory, Option, OptionChain, TradingFeeInterface, Currencies, TradingFees, CancellationRequest, Position, CrossBorrowRate, Dict, NullableDict, LeverageTier, LeverageTiers, int, LedgerEntry, Conversion, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, MarginMode, ADL, Bool, Fee, FeeString, DepositWithdrawFees, Status, MarginLoan, Endpoint, AllGreeks, DepositAddresses } from './base/types.js';
+import type { Dictionary, Int, OrderSide, OrderType, Trade, Order, OHLCV, FundingRateHistory, OpenInterest, OrderRequest, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, CurrencyInterface, MarketInterface, TransferEntry, Liquidation, Leverage, List, Num, FundingHistory, Option, OptionChain, TradingFeeInterface, Currencies, TradingFees, CancellationRequest, Position, CrossBorrowRate, Dict, NullableDict, LeverageTier, LeverageTiers, int, LedgerEntry, Conversion, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, MarginMode, ADL, Bool, Fee, FeeString, DepositWithdrawFees, Status, MarginLoan, Endpoint, AllGreeks, DepositAddresses, BalanceAccount, DepositWithdrawFee } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1466,7 +1466,7 @@ export default class bybit extends Exchange {
      * @see https://bybit-exchange.github.io/docs/v5/demo
      * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
      */
-    override enableDemoTrading (enable: boolean) {
+    override enableDemoTrading (enable: boolean): void {
         if (this.isSandboxModeEnabled) {
             throw new NotSupported (this.id + ' demo trading does not support in sandbox environment');
         }
@@ -1486,7 +1486,7 @@ export default class bybit extends Exchange {
         return this.milliseconds () - this.safeInteger (this.options, 'timeDifference', 0);
     }
 
-    addPaginationCursorToResult (response: Dict): any[] {
+    addPaginationCursorToResult (response: Dict): Dict[] {
         const result = this.safeDict (response, 'result', {});
         const data: Dict[] = this.safeListN (result, [ 'list', 'rows', 'data', 'dataList' ], []);
         const paginationCursor = this.safeString2 (result, 'nextPageCursor', 'cursor');
@@ -1599,7 +1599,7 @@ export default class bybit extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} nothing
      */
-    async upgradeUnifiedTradeAccount (params: Dict = {}) {
+    async upgradeUnifiedTradeAccount (params: Dict = {}): Promise<Dict> {
         return await this.privatePostV5AccountUpgradeToUta (params);
     }
 
@@ -2325,7 +2325,7 @@ export default class bybit extends Exchange {
         return result;
     }
 
-    async fetchOptionMarkets (params: any): Promise<Market[]> {
+    async fetchOptionMarkets (params: Dict = {}): Promise<Market[]> {
         const request: Dict = {
             'category': 'option',
         };
@@ -2804,7 +2804,7 @@ export default class bybit extends Exchange {
         return await this.fetchTickers (symbols, params);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "1621162800",
@@ -2857,7 +2857,7 @@ export default class bybit extends Exchange {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000) as OHLCV[];
         }
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'symbol': market['id'],
         };
         // default is 200 when requested with `since`
@@ -2876,10 +2876,9 @@ export default class bybit extends Exchange {
             request['start'] = this.parseToInt (Math.ceil (since / duration)) * duration;
         }
         request['limit'] = limitResolved; // max 1000, default 1000
-        let paramsUntil = undefined;
-        [ request, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        request['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
-        const response: Dict = await this.fetchMarketKlines (market, request, paramsUntil);
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
+        requestUntil['interval'] = this.safeString (this.timeframes, timeframe, timeframe);
+        const response: Dict = await this.fetchMarketKlines (market, requestUntil, paramsUntil);
         //
         //     {
         //         "retCode": 0,
@@ -2980,7 +2979,7 @@ export default class bybit extends Exchange {
         //     }
         //
         const timestamp = this.safeInteger (ticker, 'timestamp'); // added artificially to avoid changing the signature
-        const tickerOmitted: any = this.omit (ticker, 'timestamp');
+        const tickerOmitted: NullableDict = this.omit (ticker, 'timestamp');
         const marketId = this.safeString (tickerOmitted, 'symbol');
         const symbol = this.safeSymbol (marketId, market, undefined, 'swap');
         const fundingRate = this.safeNumber (tickerOmitted, 'fundingRate');
@@ -3689,7 +3688,7 @@ export default class bybit extends Exchange {
         if (currencyList === undefined) {
             // usdc wallet
             const code = 'USDC';
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (responseResult, 'availableBalance');
             account['total'] = this.safeString (responseResult, 'walletBalance');
             result[code] = account;
@@ -3700,7 +3699,7 @@ export default class bybit extends Exchange {
                 if (accountType === 'UNIFIED' || accountType === 'CONTRACT' || accountType === 'SPOT') {
                     const coins: Dict[] = this.safeList (entry, 'coin', []);
                     for (let j = 0; j < coins.length; j++) {
-                        const account = this.account ();
+                        const account: BalanceAccount = this.account ();
                         const coinEntry = this.safeDict (coins, j);
                         const loan = this.safeString (coinEntry, 'borrowAmount');
                         const interest = this.safeString (coinEntry, 'accruedInterest');
@@ -3727,7 +3726,7 @@ export default class bybit extends Exchange {
                         }
                     }
                 } else {
-                    const account = this.account ();
+                    const account: BalanceAccount = this.account ();
                     const loan = this.safeString (entry, 'loan');
                     const interest = this.safeString (entry, 'interest');
                     if ((loan !== undefined) && (interest !== undefined)) {
@@ -4363,9 +4362,8 @@ export default class bybit extends Exchange {
         } else {
             defaultMethod = 'privatePostV5OrderCreate';
         }
-        let method: Str = undefined;
-        let query = undefined;
-        [ method, query ] = this.handleOptionStringAndParams (params, 'createOrder', 'method', defaultMethod);
+        const [ method, paramsMethod ] = this.handleOptionStringAndParams (params, 'createOrder', 'method', defaultMethod);
+        let query: Dict = paramsMethod;
         const endpointIsTradingStop = method === 'privatePostV5PositionTradingStop';
         if ((price === undefined) && (lowerCaseType === 'limit') && !endpointIsTradingStop) {
             throw new ArgumentsRequired (this.id + ' createOrder requires a price argument for limit orders');
@@ -4635,8 +4633,7 @@ export default class bybit extends Exchange {
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const orderRequest = this.createOrderRequest (marketId, type, side, amount, price, orderParams, isUta);
-            delete orderRequest['category'];
-            ordersRequests.push (orderRequest);
+            ordersRequests.push (this.omit (orderRequest, 'category'));
         }
         const symbols = this.marketSymbols (orderSymbols, undefined, false, true, true);
         const market = this.market (symbols[0]);
@@ -4863,8 +4860,7 @@ export default class bybit extends Exchange {
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const orderRequest = this.editOrderRequest (id, symbol, type, side, amount, price, orderParams);
-            delete orderRequest['category'];
-            ordersRequests.push (orderRequest);
+            ordersRequests.push (this.omit (orderRequest, 'category'));
         }
         const symbols = this.marketSymbols (orderSymbols, undefined, false, true, true);
         const market = this.market (symbols[0]);
@@ -6739,10 +6735,9 @@ export default class bybit extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let response = undefined;
         const [ type, paramsValue ] = this.getBybitType ('fetchPosition', market, params);
         request['category'] = type;
-        response = await this.privateGetV5PositionList (this.extend (request, paramsValue));
+        const response = await this.privateGetV5PositionList (this.extend (request, paramsValue));
         //
         //     {
         //         "retCode": 0,
@@ -6891,7 +6886,7 @@ export default class bybit extends Exchange {
         const positions: Dict[] = this.addPaginationCursorToResult (response);
         const results: List = [];
         for (let i = 0; i < positions.length; i++) {
-            const rawPosition = positions[i];
+            const rawPosition: Dict = positions[i];
             if (('data' in rawPosition) && ('is_valid' in rawPosition)) {
                 // futures only
                 const futuresData: Dict = this.safeDict (rawPosition, 'data', {});
@@ -7267,7 +7262,7 @@ export default class bybit extends Exchange {
                 let sellLeverage: Str = undefined;
                 let buyLeverage: Str = undefined;
                 const leverage = this.safeString (paramsType, 'leverage');
-                let paramsOmitted = undefined;
+                let paramsOmitted: NullableDict = undefined;
                 if (leverage === undefined) {
                     const sellLeverageRaw = this.safeString2 (paramsType, 'sell_leverage', 'sellLeverage');
                     const buyLeverageRaw = this.safeString2 (paramsType, 'buy_leverage', 'buyLeverage');
@@ -7552,7 +7547,7 @@ export default class bybit extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns An array of open interest structures
      */
-    override async fetchOpenInterestHistory (symbol: string, timeframe = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async fetchOpenInterestHistory (symbol: string, timeframe = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         if (timeframe === '1m') {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory cannot use the 1m timeframe');
         }
@@ -7658,7 +7653,7 @@ export default class bybit extends Exchange {
         return this.parseBorrowRate (coin, currency);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined) {
+    override parseBorrowRate (info: Dict | List, currency: Currency = undefined): CrossBorrowRate {
         //
         // fetchCrossBorrowRate
         //     {
@@ -8267,7 +8262,7 @@ export default class bybit extends Exchange {
         return result;
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): DepositWithdrawFee {
         //
         //    {
         //        "name": "BTC",
@@ -8290,7 +8285,7 @@ export default class bybit extends Exchange {
         //
         const chains: Dict[] = this.safeList (fee, 'chains', []);
         const chainsLength = chains.length;
-        const result: Dict = {
+        const result: DepositWithdrawFee = {
             'info': fee,
             'withdraw': {
                 'fee': undefined,
@@ -8534,7 +8529,7 @@ export default class bybit extends Exchange {
         };
     }
 
-    parseSettlements (settlements: any[], market: Market): List {
+    parseSettlements (settlements: Dict[], market: Market): List {
         //
         // fetchSettlementHistory
         //
@@ -8607,7 +8602,7 @@ export default class bybit extends Exchange {
         return this.parseVolatilityHistory (volatility);
     }
 
-    parseVolatilityHistory (volatility: any[]): List {
+    parseVolatilityHistory (volatility: Dict[]): List {
         //
         //     {
         //         "period": 7,
@@ -8911,7 +8906,7 @@ export default class bybit extends Exchange {
         return this.parseLiquidations (liquidations, market, since, limit);
     }
 
-    override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
+    override parseLiquidation (liquidation: Dict | List, market: Market = undefined): Liquidation {
         //
         //     {
         //         "symbol": "ETHPERP",
@@ -8960,7 +8955,7 @@ export default class bybit extends Exchange {
         });
     }
 
-    async getLeverageTiersPaginated (symbol: Str = undefined, params: Dict = {}): Promise<any[]> {
+    async getLeverageTiersPaginated (symbol: Str = undefined, params: Dict = {}): Promise<Dict[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -9026,7 +9021,7 @@ export default class bybit extends Exchange {
         return this.parseLeverageTiers (data, symbolsNormalized, 'symbol');
     }
 
-    override parseLeverageTiers (response: any, symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
+    override parseLeverageTiers (response: Dict[], symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
         //
         //  [
         //      {
@@ -9946,7 +9941,7 @@ export default class bybit extends Exchange {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
-        const market = this.getMarketFromSymbols (symbolsNormalized);
+        const market: Market = this.getMarketFromSymbols (symbolsNormalized);
         const request: Dict = {};
         if (market !== undefined) {
             request['symbol'] = market['id'];
@@ -10227,7 +10222,7 @@ export default class bybit extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

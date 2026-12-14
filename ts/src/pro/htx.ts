@@ -5,9 +5,10 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import htxRest from '../htx.js';
 import { ExchangeError, InvalidNonce, ChecksumError, ArgumentsRequired, BadRequest, BadSymbol, AuthenticationError, NetworkError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Currency, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int, List } from '../base/types.js';
+import type { BalanceAccount, Balances, Bool, Currency, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, NullableDict, FeeString, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -168,7 +169,7 @@ export default class htx extends htxRest {
         const messageHash = this.implodeParams (topic, { 'marketId': market['id'] });
         const isLinearMarket: boolean = (market['linear'] === true);
         const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
-        return await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
+        return await this.subscribePublic (url, symbolValue, messageHash, undefined, params) as Ticker;
     }
 
     /**
@@ -181,7 +182,7 @@ export default class htx extends htxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -272,7 +273,7 @@ export default class htx extends htxRest {
         const messageHash = 'market.' + marketId + '.trade.detail';
         const isLinearMarket: boolean = (market['linear'] === true);
         const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
-        const trades: ArrayCache = await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
+        const trades = await this.subscribePublic (url, symbolValue, messageHash, undefined, params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolValue, limit);
@@ -291,7 +292,7 @@ export default class htx extends htxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -372,7 +373,7 @@ export default class htx extends htxRest {
         const messageHash = 'market.' + marketId + '.kline.' + interval;
         const isLinearMarket: boolean = (market['linear'] === true);
         const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket);
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribePublic (url, symbolValue, messageHash, undefined, params);
+        const ohlcv = await this.subscribePublic (url, symbolValue, messageHash, undefined, params) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbolValue, limit);
@@ -393,7 +394,7 @@ export default class htx extends htxRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -406,7 +407,7 @@ export default class htx extends htxRest {
         return await this.unsubscribePublic (market, subMessageHash, topic, params);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "ch": "market.btcusdt.kline.1min",
@@ -491,7 +492,7 @@ export default class htx extends htxRest {
         }
         const isLinearMarket: boolean = (market['linear'] === true);
         const url = this.getUrlByMarketType (this.safeString (market, 'type'), isLinearMarket, false, true);
-        let method: any = this.handleOrderBookSubscription;
+        let method: typeof this.handleOrderBookSubscription | undefined = this.handleOrderBookSubscription;
         let paramsExtended: Dict = params;
         if (!this.safeBool (market, 'spot', false)) {
             paramsExtended = this.extend (params, { 'data_type': 'incremental' });
@@ -499,7 +500,7 @@ export default class htx extends htxRest {
         if (!this.safeBool (market, 'spot', false)) {
             method = undefined;
         }
-        const orderbook: WsOrderBook = await this.subscribePublic (url, symbolValue, messageHash, method, paramsExtended);
+        const orderbook = await this.subscribePublic (url, symbolValue, messageHash, method, paramsExtended) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -515,7 +516,7 @@ export default class htx extends htxRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -536,7 +537,7 @@ export default class htx extends htxRest {
         return await this.unsubscribePublic (market, subMessageHash, topic, params);
     }
 
-    handleOrderBookSnapshot (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSnapshot (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "id": 1583473663565,
@@ -632,7 +633,7 @@ export default class htx extends htxRest {
         }
     }
 
-    async watchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict) {
+    async watchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict): Promise<WsOrderBook | undefined> {
         const messageHash = this.safeString (subscription, 'messageHash');
         const symbol = this.safeString (subscription, 'symbol');
         const limit = this.safeInteger (subscription, 'limit');
@@ -671,19 +672,19 @@ export default class htx extends htxRest {
         return undefined;
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const price = this.safeFloat (delta, 0);
         const amount = this.safeFloat (delta, 1);
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    handleOrderBookMessage (client: Client, message: Dict) {
+    handleOrderBookMessage (client: Client, message: Dict): void {
         // spot markets
         //
         //     {
@@ -792,7 +793,7 @@ export default class htx extends htxRest {
         }
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // deltas
         //
@@ -866,7 +867,7 @@ export default class htx extends htxRest {
         }
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict): void {
         const symbol = this.safeString (subscription, 'symbol');
         const market = this.market (symbol);
         const limit = this.safeInteger (subscription, 'limit');
@@ -944,7 +945,7 @@ export default class htx extends htxRest {
         const subscriptionParams = {
             'isV5': isV5Linear,
         };
-        const trades: ArrayCacheBySymbolById = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const trades = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams) as ArrayCacheBySymbolById;
         if (trades === undefined) {
             throw new ArgumentsRequired (this.id + ' watchMyTrades() trades is required');
         }
@@ -1008,7 +1009,7 @@ export default class htx extends htxRest {
         return [ channel, messageHash ];
     }
 
-    getV5LinearChannelAndMessageHash (topic: string, market: Market = undefined, params: Dict = {}): any[] {
+    getV5LinearChannelAndMessageHash (topic: string, market: Market = undefined, params: Dict = {}): [string, string, Dict] {
         let contractCode: Str = undefined;
         if (market !== undefined) {
             contractCode = this.safeString (market, 'id');
@@ -1079,7 +1080,7 @@ export default class htx extends htxRest {
         const subscriptionParams = {
             'isV5': isV5Linear,
         };
-        const orders: ArrayCacheBySymbolById = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const orders = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1087,7 +1088,7 @@ export default class htx extends htxRest {
         return this.filterBySinceLimit (orders, since, limitResolved, 'timestamp', true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -1699,7 +1700,7 @@ export default class htx extends htxRest {
             'isV5': isV5Linear,
             'margin': marginMode,
         };
-        const newPositions = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const newPositions = await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
@@ -1709,7 +1710,7 @@ export default class htx extends htxRest {
         return this.filterBySymbolsSinceLimit (this.positionsByType[cacheKey], symbolsNormalized, since, limit, false);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        op: 'notify',
@@ -1963,10 +1964,10 @@ export default class htx extends htxRest {
         // because huobi returns a different topic than the topic sent. Example: we send
         // "accounts.*" and "accounts" is returned so we're setting channel = "accounts.*" and
         // messageHash = "accounts" allowing handleBalance to freely resolve the topic in the message
-        return await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        return await this.subscribePrivate (channel, messageHash, type, subType, paramsRequest, subscriptionParams) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         // spot
         //
         //     {
@@ -2179,7 +2180,7 @@ export default class htx extends htxRest {
                     const currencyId = this.safeString2 (first, 'margin_asset', 'margin_account');
                     const code = this.safeCurrencyCode (currencyId);
                     if (code !== undefined) {
-                        const account = this.account ();
+                        const account: BalanceAccount = this.account ();
                         account['free'] = this.safeString2 (first, 'withdraw_available', 'margin_available');
                         account['used'] = this.safeString (first, 'margin_frozen');
                         account['total'] = this.safeString (first, 'margin_balance');
@@ -2190,7 +2191,7 @@ export default class htx extends htxRest {
                     // isolated margin
                     for (let i = 0; i < data.length; i++) {
                         const isolatedBalance = this.safeDict (data, i);
-                        const account = this.account ();
+                        const account: BalanceAccount = this.account ();
                         account['free'] = this.safeString (isolatedBalance, 'margin_balance', 'margin_available');
                         account['used'] = this.safeString (isolatedBalance, 'margin_frozen');
                         const currencyId = this.safeString2 (isolatedBalance, 'margin_asset', 'symbol');
@@ -2207,7 +2208,7 @@ export default class htx extends htxRest {
                     const balance = this.safeDict (data, i);
                     const currencyId = this.safeString (balance, 'symbol');
                     const code = this.safeCurrencyCode (currencyId);
-                    const account = this.account ();
+                    const account: BalanceAccount = this.account ();
                     account['free'] = this.safeString (balance, 'margin_available');
                     account['used'] = this.safeString (balance, 'margin_frozen');
                     if (code !== undefined) {
@@ -2220,7 +2221,7 @@ export default class htx extends htxRest {
         }
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         //     {
         //         "id": 1583414227,
@@ -2259,7 +2260,7 @@ export default class htx extends htxRest {
         }
     }
 
-    handleUnSubscription (client: Client, subscription: Dict | undefined) {
+    handleUnSubscription (client: Client, subscription: Dict | undefined): void {
         const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
         const subMessageHashes: string[] = this.safeList (subscription, 'subMessageHashes', []);
         if (messageHashes !== undefined) {
@@ -2286,7 +2287,7 @@ export default class htx extends htxRest {
         return message;
     }
 
-    handleSubject (client: Client, message: Dict) {
+    handleSubject (client: Client, message: Dict): void {
         // spot
         //     {
         //         "ch": "market.btcusdt.mbp.150",
@@ -2419,7 +2420,7 @@ export default class htx extends htxRest {
         }
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         //
         //     { ping: 1583491673714 }
         //     { action: "ping", data: { ts: 1645108204665 } }
@@ -2449,11 +2450,11 @@ export default class htx extends htxRest {
         }
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -2564,7 +2565,7 @@ export default class htx extends htxRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             //
             //     {"id":1583414227,"status":"ok","subbed":"market.btcusdt.mbp.150","ts":1583414229143}
@@ -2660,7 +2661,7 @@ export default class htx extends htxRest {
         }
     }
 
-    handleMyTrade (client: Client, message: Dict, extendParams: Dict = {}) {
+    handleMyTrade (client: Client, message: Dict, extendParams: Dict = {}): void {
         //
         // spot
         //
@@ -2894,7 +2895,7 @@ export default class htx extends htxRest {
         }, marketResolved);
     }
 
-    getUrlByMarketType (type: Str, isLinear = true, isPrivate = false, isFeed = false, isV5 = false): Str {
+    getUrlByMarketType (type: Str, isLinear: boolean = true, isPrivate: boolean = false, isFeed: boolean = false, isV5: boolean = false): Str {
         const api = this.safeString (this.options, 'api', 'api');
         const hostname: Dict = { 'hostname': this.hostname };
         const apiUrls: Dict = this.safeDict (this.urls, 'api', {});
@@ -2935,7 +2936,7 @@ export default class htx extends htxRest {
         return url;
     }
 
-    async subscribePublic (url: Str, symbol: Str, messageHash: Str, method: any = undefined, params: Dict = {}) {
+    async subscribePublic (url: Str, symbol: Str, messageHash: Str, method: typeof this.handleOrderBookSubscription | undefined = undefined, params: Dict = {}): Promise<unknown> {
         const requestId: int = this.requestId ();
         const request: Dict = {
             'sub': messageHash,
@@ -2953,7 +2954,7 @@ export default class htx extends htxRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash, subscription);
     }
 
-    async unsubscribePublic (market: Market, subMessageHash: string, topic: string, params: Dict = {}) {
+    async unsubscribePublic (market: Market, subMessageHash: string, topic: string, params: Dict = {}): Promise<unknown> {
         const requestId: int = this.requestId ();
         const request: Dict = {
             'unsub': subMessageHash,
@@ -2982,7 +2983,7 @@ export default class htx extends htxRest {
         return await this.watch (url, messageHash, this.extend (request, paramsOmitted), messageHash, subscription);
     }
 
-    async subscribePrivate (channel: Str, messageHash: Str, type: Str, subtype: Str, params: Dict = {}, subscriptionParams: Dict = {}) {
+    async subscribePrivate (channel: Str, messageHash: Str, type: Str, subtype: Str, params: Dict = {}, subscriptionParams: Dict = {}): Promise<unknown> {
         const requestId: int = this.requestId ();
         const subscription: Dict = {
             'id': requestId.toString (),
@@ -3022,7 +3023,7 @@ export default class htx extends htxRest {
         return await this.watch (url, messageHash, this.extend (request, params), channel, extendedSubsription);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<Dict> {
         const url = this.safeString (params, 'url');
         const hostname = this.safeString (params, 'hostname');
         const type = this.safeString (params, 'type');

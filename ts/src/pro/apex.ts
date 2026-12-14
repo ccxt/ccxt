@@ -4,10 +4,11 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import apexRest from '../apex.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Dict, Dictionary, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Dict, Dictionary, Int, List, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, NetworkError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -102,7 +103,7 @@ export default class apex extends apexRest {
             const messageHash = 'trade:' + symbol;
             messageHashes.push (messageHash);
         }
-        const trades = await this.watchTopics (url, messageHashes, topics, params);
+        const trades = await this.watchTopics (url, messageHashes, topics, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -112,7 +113,7 @@ export default class apex extends apexRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "recentlyTrade.H.BTCUSDT",
@@ -238,11 +239,11 @@ export default class apex extends apexRest {
             const messageHash = 'orderbook:' + symbol;
             messageHashes.push (messageHash);
         }
-        const orderbook: WsOrderBook = await this.watchTopics (url, messageHashes, topics, params);
+        const orderbook = await this.watchTopics (url, messageHashes, topics, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    async watchTopics (url: string, messageHashes: string[], topics: string[], params: Dict = {}) {
+    async watchTopics (url: string, messageHashes: string[], topics: string[], params: Dict = {}): Promise<unknown> {
         // apex's server rejects a subscribe whose args include any
         // already-subscribed topic ("topic:already subscribed ..."). Since the
         // connection is now reused across watch* calls, filter to only the
@@ -294,7 +295,7 @@ export default class apex extends apexRest {
         return url;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "orderbook25.H.BTCUSDT",
@@ -354,12 +355,12 @@ export default class apex extends apexRest {
         client.resolve (orderbook, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const bidAsk = this.parseOrderBookBidAsk (delta, 0, 1);
         bookside.storeArray (bidAsk);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -384,7 +385,7 @@ export default class apex extends apexRest {
         const messageHash = 'ticker:' + symbolValue;
         const marketId: Str = this.safeString (market, 'id2', '');
         const topics = [ 'instrumentInfo' + '.H.' + marketId ];
-        return await this.watchTopics (url, [ messageHash ], topics, params);
+        return await this.watchTopics (url, [ messageHash ], topics, params) as Ticker;
     }
 
     /**
@@ -424,7 +425,7 @@ export default class apex extends apexRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         // "topic":"instrumentInfo.H.BTCUSDT",
         //     "type":"snapshot",
         //     "data":{
@@ -507,7 +508,7 @@ export default class apex extends apexRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -524,7 +525,7 @@ export default class apex extends apexRest {
             rawHashes.push ('candle.' + timeframeId + '.' + marketId);
             messageHashes.push ('ohlcv::' + market['symbol'] + '::' + unfiedTimeframe);
         }
-        const [ symbol, timeframe, stored ] = await this.watchTopics (url, messageHashes, rawHashes, params);
+        const [ symbol, timeframe, stored ] = await this.watchTopics (url, messageHashes, rawHashes, params) as [string, string, ArrayCacheByTimestamp];
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (symbol, limit);
@@ -533,7 +534,7 @@ export default class apex extends apexRest {
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "candle.5.BTCUSDT",
@@ -587,7 +588,7 @@ export default class apex extends apexRest {
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "start": 1670363160000,
@@ -637,7 +638,7 @@ export default class apex extends apexRest {
         }
         const url = this.getWsPrivateUrl ();
         await this.authenticate (url);
-        const trades = await this.watchTopics (url, [ messageHash ], [ 'myTrades' ], params);
+        const trades = await this.watchTopics (url, [ messageHash ], [ 'myTrades' ], params) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -676,7 +677,7 @@ export default class apex extends apexRest {
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized2, since, limit, true);
         }
         const topics = [ 'positions' ];
-        const newPositions = await this.watchTopics (url, [ messageHash ], topics, params);
+        const newPositions = await this.watchTopics (url, [ messageHash ], topics, params) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
@@ -707,7 +708,7 @@ export default class apex extends apexRest {
         const url = this.getWsPrivateUrl ();
         await this.authenticate (url);
         const topics = [ 'orders' ];
-        const orders = await this.watchTopics (url, [ messageHash ], topics, params);
+        const orders = await this.watchTopics (url, [ messageHash ], topics, params) as ArrayCacheBySymbolById;
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -715,7 +716,7 @@ export default class apex extends apexRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleMyTrades (client: Client, lists: any[]) {
+    handleMyTrades (client: Client, lists: Dict[]): void {
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -756,7 +757,7 @@ export default class apex extends apexRest {
         client.resolve (trades, messageHash);
     }
 
-    handleOrder (client: Client, lists: any[]) {
+    handleOrder (client: Client, lists: Dict[]): void {
         // [
         //     {
         //         "symbol":"ETH-USDT",
@@ -808,7 +809,7 @@ export default class apex extends apexRest {
         client.resolve (orders, messageHash);
     }
 
-    setPositionsCache (client: Client, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, symbols: Strings = undefined): void {
         if (this.positions !== undefined) {
             return;
         }
@@ -819,7 +820,7 @@ export default class apex extends apexRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
         const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
@@ -835,7 +836,7 @@ export default class apex extends apexRest {
         }
     }
 
-    handlePositions (client: Client, lists: any[]) {
+    handlePositions (client: Client, lists: Dict[]): void {
         //
         // [
         //     {
@@ -896,7 +897,7 @@ export default class apex extends apexRest {
         client.resolve (newPositions, 'positions');
     }
 
-    async authenticate (url: string, params: Dict = {}) {
+    async authenticate (url: string, params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const timestamp = this.milliseconds ().toString ();
         const request_path = '/ws/accounts';
@@ -1015,7 +1016,7 @@ export default class apex extends apexRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -1061,7 +1062,7 @@ export default class apex extends apexRest {
         }
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         const timeStamp = this.milliseconds ();
         client.lastPong = timeStamp;
         return {
@@ -1070,7 +1071,7 @@ export default class apex extends apexRest {
         };
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         //
         //     {"op": "ping", "args": ["1761069137485"]}
         //
@@ -1098,12 +1099,12 @@ export default class apex extends apexRest {
         return message;
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         client.lastPong = this.milliseconds ();
         this.spawn (this.pong, client, message);
     }
 
-    handleAccount (client: Client, message: Dict) {
+    handleAccount (client: Client, message: Dict): void {
         const contents = this.safeDict (message, 'contents', {});
         const fills = this.safeList (contents, 'fills', []);
         if (fills !== undefined) {

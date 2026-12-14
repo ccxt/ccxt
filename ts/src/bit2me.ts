@@ -6,7 +6,7 @@ import Exchange from './abstract/bit2me.js';
 import { ExchangeError, AuthenticationError, ArgumentsRequired, BadRequest, BadSymbol, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound, PermissionDenied, RateLimitExceeded, ExchangeNotAvailable, OnMaintenance } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currencies, Currency, CurrencyInterface, Dict, Endpoint, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Currency, CurrencyInterface, Dict, Endpoint, Fee, FeeString, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, Bool } from './base/types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -805,10 +805,10 @@ export default class bit2me extends Exchange {
         //     ]
         //
         // the exchange returns the newest trades first, reverse them so that trades sharing a timestamp keep their execution order
-        const reversed = [];
+        const reversed: List[] = [];
         const length = response.length;
         for (let i = 0; i < length; i++) {
-            reversed.push (response[length - 1 - i]);
+            reversed.push (this.safeList (response, length - 1 - i, []));
         }
         return this.parseTrades (reversed, market, since, limit);
     }
@@ -873,7 +873,7 @@ export default class bit2me extends Exchange {
         if (isMaker !== undefined) {
             takerOrMaker = (isMaker) ? 'maker' : 'taker';
         }
-        let fee = undefined;
+        let fee: FeeString = undefined;
         const feeCost = this.safeString (trade, 'feeAmount');
         if (feeCost !== undefined) {
             let feeRate: Str = undefined;
@@ -957,7 +957,7 @@ export default class bit2me extends Exchange {
         return this.parseOHLCVs (response, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [ 1793628000000, 69397.5, 69549.9, 69200.1, 69334.1, 20.37762874 ]
         //
@@ -1008,7 +1008,7 @@ export default class bit2me extends Exchange {
             const wallet = response[i];
             const currencyId = this.safeString (wallet, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             // balance is the amount available for trading, blockedBalance is reserved by open orders and bots
             account['free'] = this.safeString2 (wallet, 'rawBalance', 'balance');
             account['used'] = this.safeString2 (wallet, 'rawBlockedBalance', 'blockedBalance');
@@ -1523,7 +1523,7 @@ export default class bit2me extends Exchange {
         const resolvedMarket = this.safeMarket (marketId, market);
         const timestamp = this.parse8601 (this.safeString (order, 'createdAt'));
         const rawType = this.safeString (order, 'orderType');
-        let fee = undefined;
+        let fee: Fee = undefined;
         const feeCost = this.safeNumber (order, 'feeAmount');
         if (feeCost !== undefined) {
             fee = {
@@ -1897,7 +1897,7 @@ export default class bit2me extends Exchange {
         return { 'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

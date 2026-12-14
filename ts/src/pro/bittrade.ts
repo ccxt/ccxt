@@ -7,6 +7,7 @@ import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 // ----------------------------------------------------------------------------
 
@@ -258,7 +259,7 @@ export default class bittrade extends bittradeRest {
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "ch": "market.btcusdt.kline.1min",
@@ -294,11 +295,11 @@ export default class bittrade extends bittradeRest {
             this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
-        const tick = this.safeDict (message, 'tick');
+        const tick = this.safeDict (message, 'tick', {});
         const parsed = this.parseOHLCV (tick, market);
-        const current: Dict = this.safeDict (this.ohlcvs, symbol, {});
-        current[timeframe].append (parsed);
-        client.resolve (current[timeframe], ch);
+        const stored = this.ohlcvs[symbol][timeframe];
+        stored.append (parsed);
+        client.resolve (stored, ch);
     }
 
     /**
@@ -346,7 +347,7 @@ export default class bittrade extends bittradeRest {
         return orderbook.limit ();
     }
 
-    handleOrderBookSnapshot (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSnapshot (client: Client, message: Dict, subscription: Dict): void {
         //
         //     {
         //         "id": 1583473663565,
@@ -395,7 +396,7 @@ export default class bittrade extends bittradeRest {
         client.resolve (orderbook, messageHash);
     }
 
-    async watchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict) {
+    async watchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict): Promise<OrderBook | undefined> {
         const messageHash = this.safeString (subscription, 'messageHash');
         try {
             const symbol = this.safeString (subscription, 'symbol');
@@ -431,13 +432,13 @@ export default class bittrade extends bittradeRest {
         return undefined;
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const price = this.safeFloat (delta, 0);
         const amount = this.safeFloat (delta, 1);
         bookside.store (price, amount);
     }
 
-    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook) {
+    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook {
         //
         //     {
         //         "ch": "market.btcusdt.mbp.150",
@@ -479,7 +480,7 @@ export default class bittrade extends bittradeRest {
         return orderbook;
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // deltas
         //
@@ -523,7 +524,7 @@ export default class bittrade extends bittradeRest {
         }
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict): void {
         const symbol = this.safeString (subscription, 'symbol');
         if (symbol === undefined) {
             return;
@@ -539,7 +540,7 @@ export default class bittrade extends bittradeRest {
         this.spawn (this.watchOrderBookSnapshot, client, message, subscription);
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         //     {
         //         "id": 1583414227,
@@ -584,7 +585,7 @@ export default class bittrade extends bittradeRest {
         return message;
     }
 
-    handleSubject (client: Client, message: Dict) {
+    handleSubject (client: Client, message: Dict): void {
         //
         //     {
         //         "ch": "market.btcusdt.mbp.150",
@@ -625,14 +626,14 @@ export default class bittrade extends bittradeRest {
         }
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         //
         //     { ping: 1583491673714 }
         //
         await client.send ({ 'pong': this.safeInteger (message, 'ping') });
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 
@@ -676,7 +677,7 @@ export default class bittrade extends bittradeRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             //
             //     {"id":1583414227,"status":"ok","subbed":"market.btcusdt.mbp.150","ts":1583414229143}

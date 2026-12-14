@@ -8,6 +8,7 @@ import { Precise } from '../base/Precise.js';
 import type { Dictionary, Int, Str, Bool, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, Fee, List, FundingRate, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 // ----------------------------------------------------------------------------
 
@@ -87,7 +88,7 @@ export default class woo extends wooRest {
         return newValue;
     }
 
-    async watchPublic (messageHash: string, message: Dict) {
+    async watchPublic (messageHash: string, message: Dict): Promise<unknown> {
         let urlUid: string = '';
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
@@ -102,7 +103,7 @@ export default class woo extends wooRest {
         return await this.watch (url, messageHash, request, messageHash, subscribe);
     }
 
-    async unwatchPublic (subHash: string, symbol: Str, topic: string, params: Dict = {}): Promise<any> {
+    async unwatchPublic (subHash: string, symbol: Str, topic: string, params: Dict = {}): Promise<unknown> {
         let urlUid: string = '';
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
@@ -188,7 +189,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -200,7 +201,7 @@ export default class woo extends wooRest {
         return await this.unwatchPublic (subHash, market['symbol'], topic, paramsMethod);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDT@orderbookupdate",
@@ -272,7 +273,7 @@ export default class woo extends wooRest {
         }
     }
 
-    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict) {
+    handleOrderBookSubscription (client: Client, message: Dict, subscription: Dict): void {
         const defaultLimit = this.safeInteger (this.options, 'watchOrderBookLimit', 1000);
         const limit = this.safeInteger (subscription, 'limit', defaultLimit);
         const symbol = this.safeString (subscription, 'symbol'); // watchOrderBook
@@ -290,7 +291,7 @@ export default class woo extends wooRest {
         this.spawn (this.fetchOrderBookSnapshot, client, message, subscription);
     }
 
-    async fetchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict) {
+    async fetchOrderBookSnapshot (client: Client, message: Dict, subscription: Dict): Promise<void> {
         const symbol: string = this.safeString (subscription, 'symbol', '');
         if (symbol === '') {
             return;
@@ -331,7 +332,7 @@ export default class woo extends wooRest {
         }
     }
 
-    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook) {
+    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook {
         const data = this.safeDict (message, 'data');
         this.handleDeltas (orderbook['asks'], this.safeList (data, 'asks', []));
         this.handleDeltas (orderbook['bids'], this.safeList (data, 'bids', []));
@@ -341,13 +342,13 @@ export default class woo extends wooRest {
         return orderbook;
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: Dict | List): void {
         const price = this.safeFloat2 (delta, 'price', 0);
         const amount = this.safeFloat2 (delta, 'quantity', 1);
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -374,7 +375,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPublic (topic, message);
+        return await this.watchPublic (topic, message) as Ticker;
     }
 
     /**
@@ -385,7 +386,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -485,7 +486,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const tickers = await this.watchPublic (topic, message);
+        const tickers = await this.watchPublic (topic, message) as Ticker[];
         return this.filterByArray (tickers, 'symbol', symbolsNormalized);
     }
 
@@ -498,7 +499,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}) {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -510,7 +511,7 @@ export default class woo extends wooRest {
         return await this.unwatchPublic (subHash, undefined, topic, params);
     }
 
-    handleTickers (client: Client, message: Dict) {
+    handleTickers (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"tickers",
@@ -575,7 +576,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const bidsasks = await this.watchPublic (topic, message);
+        const bidsasks = await this.watchPublic (topic, message) as Tickers;
         if (this.newUpdates) {
             return bidsasks;
         }
@@ -591,7 +592,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -603,7 +604,7 @@ export default class woo extends wooRest {
         return await this.unwatchPublic (subHash, undefined, topic, params);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "bbos",
@@ -686,7 +687,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const ohlcv: ArrayCacheByTimestamp = await this.watchPublic (topic, message);
+        const ohlcv = await this.watchPublic (topic, message) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (market['symbol'], limit);
@@ -705,7 +706,7 @@ export default class woo extends wooRest {
      * @param {object} [params.timezone] if provided, kline intervals are interpreted in that timezone instead of UTC, example '+08:00'
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -719,7 +720,7 @@ export default class woo extends wooRest {
         return await this.unwatchPublic (subHash, market['symbol'], topic, params);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "topic":"SPOT_BTC_USDT@kline_1m",
@@ -791,7 +792,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        const trades: ArrayCache = await this.watchPublic (topic, message);
+        const trades = await this.watchPublic (topic, message) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
@@ -808,7 +809,7 @@ export default class woo extends wooRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -819,7 +820,7 @@ export default class woo extends wooRest {
         return await this.unwatchPublic (subHash, market['symbol'], topic, params);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         // {
         //     "topic":"SPOT_ADA_USDT@trade",
@@ -928,7 +929,7 @@ export default class woo extends wooRest {
         }, marketResolved);
     }
 
-    checkRequiredUid (error = true): boolean {
+    checkRequiredUid (error: boolean = true): boolean {
         if ((this.uid === undefined) || (this.uid === '')) {
             if (error) {
                 throw new AuthenticationError (this.id + ' requires `uid` credential (woox calls it `application_id`)');
@@ -939,7 +940,7 @@ export default class woo extends wooRest {
         return true;
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
         const url = apiUrl + '/' + this.uid;
@@ -966,7 +967,7 @@ export default class woo extends wooRest {
         return await future;
     }
 
-    async watchPrivate (messageHash: string, message: Dict, params: Dict = {}) {
+    async watchPrivate (messageHash: string, message: Dict, params: Dict = {}): Promise<unknown> {
         await this.authenticate (params);
         const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
         const url = apiUrl + '/' + this.uid;
@@ -978,7 +979,7 @@ export default class woo extends wooRest {
         return await this.watch (url, messageHash, request, messageHash, subscribe);
     }
 
-    async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}) {
+    async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}): Promise<Position[]> {
         await this.authenticate (params);
         const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
         const url = apiUrl + '/' + this.uid;
@@ -1024,7 +1025,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, paramsOmitted);
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, message);
+        const orders = await this.watchPrivate (messageHash, message) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1066,7 +1067,7 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, paramsOmitted);
-        const trades: ArrayCacheBySymbolById = await this.watchPrivate (messageHash, message);
+        const trades = await this.watchPrivate (messageHash, message) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -1193,7 +1194,7 @@ export default class woo extends wooRest {
         });
     }
 
-    handleOrderUpdate (client: Client, message: Dict) {
+    handleOrderUpdate (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "executionreport",
@@ -1245,7 +1246,7 @@ export default class woo extends wooRest {
         }
     }
 
-    handleOrder (client: Client, message: Dict, topic: string) {
+    handleOrder (client: Client, message: Dict, topic: string): void {
         const parsed = this.parseWsOrder (message);
         const symbol = this.safeString (parsed, 'symbol');
         const orderId = this.safeString (parsed, 'id');
@@ -1277,7 +1278,7 @@ export default class woo extends wooRest {
         }
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //    {
         //     "msgType": 0,  // execution report
@@ -1374,7 +1375,7 @@ export default class woo extends wooRest {
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, type: any, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, type: Strings, symbols: Strings = undefined): void {
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = 'fetchPositionsSnapshot';
@@ -1387,7 +1388,7 @@ export default class woo extends wooRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string): Promise<void> {
         const positions: Position[] = await this.fetchPositions ();
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
@@ -1406,7 +1407,7 @@ export default class woo extends wooRest {
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        "topic":"position",
@@ -1472,10 +1473,10 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPrivate (messageHash, message);
+        return await this.watchPrivate (messageHash, message) as Balances;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //   {
         //       "topic": "balance",
@@ -1550,10 +1551,10 @@ export default class woo extends wooRest {
             'topic': topic,
         };
         const message = this.extend (request, params);
-        return await this.watchPublic (topic, message);
+        return await this.watchPublic (topic, message) as FundingRate;
     }
 
-    handleFundingRate (client: Client, message: Dict) {
+    handleFundingRate (client: Client, message: Dict): void {
         //
         //     {
         //         "topic": "PERP_BTC_USDT@estfundingrate",
@@ -1607,7 +1608,7 @@ export default class woo extends wooRest {
         }
     }
 
-    handleUnSubscription (client: Client, message: Dict) {
+    handleUnSubscription (client: Client, message: Dict): void {
         //
         //     {
         //         "id": "2",
@@ -1630,7 +1631,7 @@ export default class woo extends wooRest {
         this.cleanCache (subscription);
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
@@ -1678,11 +1679,11 @@ export default class woo extends wooRest {
         return { 'event': 'ping' };
     }
 
-    async pong (client: Client, message: Dict) {
+    async pong (client: Client, message: Dict): Promise<void> {
         await client.send ({ 'event': 'pong' });
     }
 
-    handlePing (client: Client, message: Dict) {
+    handlePing (client: Client, message: Dict): void {
         this.spawn (this.pong, client, message);
     }
 
@@ -1712,7 +1713,7 @@ export default class woo extends wooRest {
         return message;
     }
 
-    handleAuth (client: Client, message: Dict) {
+    handleAuth (client: Client, message: Dict): void {
         //
         //     {
         //         "event": "auth",

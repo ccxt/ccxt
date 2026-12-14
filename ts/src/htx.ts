@@ -6,7 +6,7 @@ import Exchange from './abstract/htx.js';
 import { AccountNotEnabled, ArgumentsRequired, AuthenticationError, ExchangeError, PermissionDenied, ExchangeNotAvailable, OnMaintenance, InvalidOrder, OrderNotFound, InsufficientFunds, BadSymbol, BadRequest, RateLimitExceeded, RequestTimeout, OperationFailed, NotSupported, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE, TRUNCATE } from './base/functions/number.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Order, OHLCV, Trade, FundingRateHistory, Balances, Str, Dict, NullableDict, FeeString, List, NullableList, Transaction, Ticker, OrderBook, Tickers, OrderRequest, Strings, Market, MarketInterface, Currency, Num, Account, TradingFeeInterface, Currencies, IsolatedBorrowRates, IsolatedBorrowRate, LeverageTiers, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, BorrowInterest, OpenInterests, Position, ADL, OpenInterest, Bool, SubType, CurrencyInterface, DepositWithdrawFees, Status, MarginLoan, Endpoint, DepositAddresses, LastPrice, LastPrices, Liquidation, FundingHistory } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Order, OHLCV, Trade, FundingRateHistory, BalanceAccount, Balances, Str, Dict, NullableDict, FeeString, List, NullableList, Transaction, Ticker, OrderBook, Tickers, OrderRequest, Strings, Market, MarketInterface, Currency, Num, Account, TradingFeeInterface, Currencies, IsolatedBorrowRates, IsolatedBorrowRate, LeverageTiers, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, BorrowInterest, OpenInterests, Position, ADL, OpenInterest, Bool, SubType, CurrencyInterface, DepositWithdrawFees, Status, MarginLoan, Endpoint, DepositAddresses, LastPrice, LastPrices, Liquidation, FundingHistory } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -1517,7 +1517,7 @@ export default class htx extends Exchange {
         };
     }
 
-    override costToPrecision (symbol: Str, cost: any): string {
+    override costToPrecision (symbol: Str, cost: string | number | undefined): string {
         const market = this.market (symbol);
         return this.decimalToPrecision (cost, TRUNCATE, this.safeNumber (market['precision'], 'cost'), this.precisionMode);
     }
@@ -1901,7 +1901,7 @@ export default class htx extends Exchange {
         return result;
     }
 
-    tryGetSymbolFromFutureMarkets (symbolOrMarketId: string) {
+    tryGetSymbolFromFutureMarkets (symbolOrMarketId: string): string {
         if ((this.markets !== undefined) && (symbolOrMarketId in this.markets)) {
             return symbolOrMarketId;
         }
@@ -2751,7 +2751,7 @@ export default class htx extends Exchange {
 
     async fetchMyTradesResponse (market: Market, since: Int, limit: Int, params: Dict = {}): Promise<NullableDict> {
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
-        let paramsUntil = undefined;
+        let paramsUntil: NullableDict = undefined;
         let request: Dict = {
             // spot -----------------------------------------------------------
             // 'symbol': market['id'],
@@ -3003,7 +3003,7 @@ export default class htx extends Exchange {
         return undefined;
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: NullableDict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "amount":1.2082,
@@ -3668,7 +3668,7 @@ export default class htx extends Exchange {
                 const balance = this.safeDict (details, i);
                 const currencyId = this.safeString (balance, 'currency');
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (balance, 'available_margin');
                 account['total'] = this.safeString (balance, 'equity');
                 if (code !== undefined) {
@@ -3714,7 +3714,7 @@ export default class htx extends Exchange {
                 const balance = this.safeDict (dataRows, i);
                 const currencyId = this.safeString (balance, 'symbol');
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['free'] = this.safeString (balance, 'margin_available');
                 account['used'] = this.safeString (balance, 'margin_frozen');
                 if (code !== undefined) {
@@ -4064,7 +4064,7 @@ export default class htx extends Exchange {
 
     async fetchContractOrdersResponse (market: MarketInterface, since: Int, limit: Int, params: Dict = {}): Promise<NullableDict> {
         let request: Dict = {};
-        let paramsUntil = undefined;
+        let paramsUntil: NullableDict = undefined;
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
         const stopLossTakeProfit = this.safeBool (params, 'stopLossTakeProfit', false);
         const stopLoss = this.safeBool (params, 'stopLoss', false);
@@ -6035,10 +6035,10 @@ export default class htx extends Exchange {
         const stopLossTakeProfit = this.safeBool (paramsMarketType, 'stopLossTakeProfit', false);
         const response: NullableDict = await this.cancelOrdersResponse (ids, market, marketType, trigger, stopLossTakeProfit, paramsMarketType);
         if ((this.safeBool (market, 'linear', false)) && (trigger !== true) && !stopLossTakeProfit) {
-            return this.parseCancelOrders (response) as Order[];
+            return this.parseCancelOrders (response);
         }
         const data = this.safeDict (response, 'data');
-        return this.parseCancelOrders (data) as Order[];
+        return this.parseCancelOrders (data);
     }
 
     async cancelOrdersResponse (ids: string[], market: Market, marketType: string, trigger: Bool, stopLossTakeProfit: boolean, paramsMarketType: Dict): Promise<NullableDict> {
@@ -6191,7 +6191,7 @@ export default class htx extends Exchange {
         return undefined;
     }
 
-    parseCancelOrders (orders: NullableDict) {
+    parseCancelOrders (orders: NullableDict): Order[] {
         //
         //    {
         //        "success": [
@@ -6254,7 +6254,7 @@ export default class htx extends Exchange {
         }
         const failed: Dict[] = this.safeList2 (orders, 'errors', 'failed', []);
         const data: Dict[] = this.safeList (orders, 'data', []);
-        const result: List = [];
+        const result: Order[] = [];
         for (let i = 0; i < data.length; i++) {
             const order = data[i];
             result.push (this.safeOrder ({
@@ -6370,9 +6370,9 @@ export default class htx extends Exchange {
                 //     }
                 //
                 if ((trigger !== true) && !trailing && !stopLossTakeProfit) {
-                    return this.parseCancelOrders (response) as Order[];
+                    return this.parseCancelOrders (response);
                 }
-                return this.parseCancelOrders (this.safeDict (response, 'data')) as Order[];
+                return this.parseCancelOrders (this.safeDict (response, 'data'));
             }
             if (!this.safeBool (market, 'inverse', false)) {
                 throw new NotSupported (this.id + ' cancelAllOrders() does not support ' + marketType + ' markets');
@@ -6390,7 +6390,7 @@ export default class htx extends Exchange {
             //     }
             //
             const data = this.safeDict (inverseResponse, 'data');
-            return this.parseCancelOrders (data) as Order[];
+            return this.parseCancelOrders (data);
         }
     }
 
@@ -6426,7 +6426,7 @@ export default class htx extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}) {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -6451,7 +6451,7 @@ export default class htx extends Exchange {
         return response;
     }
 
-    override parseDepositAddress (depositAddress: Dict, currency: Currency = undefined) {
+    override parseDepositAddress (depositAddress: Dict, currency: Currency = undefined): DepositAddress {
         //
         //     {
         //         "currency": "usdt",
@@ -7816,7 +7816,7 @@ export default class htx extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -8724,7 +8724,7 @@ export default class htx extends Exchange {
         return this.parseLeverageTiers (data, symbols, 'contract_code');
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         const currencyId = this.safeString (info, 'trade_partition');
         const marketId = this.safeString (info, 'contract_code');
         const tiers: List = [];
@@ -8767,7 +8767,7 @@ export default class htx extends Exchange {
      * @param {int} [params.pair] eg BTC-USDT *Only for USDT-M*
      * @returns {object} an array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    override async fetchOpenInterestHistory (symbol: string, timeframe: string = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async fetchOpenInterestHistory (symbol: string, timeframe: string = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         if (timeframe !== '1h' && timeframe !== '4h' && timeframe !== '12h' && timeframe !== '1d') {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory cannot only use the 1h, 4h, 12h and 1d timeframe');
         }
@@ -9495,7 +9495,7 @@ export default class htx extends Exchange {
         return this.parseDepositWithdrawFees (data, codes, 'currency');
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): Dict {
         //
         //            {
         //              "currency": "sxp",
@@ -9782,7 +9782,7 @@ export default class htx extends Exchange {
         //
     }
 
-    override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
+    override parseLiquidation (liquidation: Dict | List, market: Market = undefined): Liquidation {
         //
         //     {
         //         "query_id": 452057,

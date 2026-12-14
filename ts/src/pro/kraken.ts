@@ -5,8 +5,9 @@ import krakenRest from '../kraken.js';
 import { ExchangeError, BadSymbol, PermissionDenied, AccountSuspended, BadRequest, InsufficientFunds, InvalidOrder, OrderNotFound, NotSupported, RateLimitExceeded, ExchangeNotAvailable, ChecksumError, AuthenticationError, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
-import type { Int, int, Strings, OrderSide, OrderType, Str, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Num, Dict, Balances, Bool, Fee, Market, List } from '../base/types.js';
+import type { Int, int, Strings, OrderSide, OrderType, Str, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Num, Dict, BalanceAccount, Balances, Bool, Fee, Market, List, Dictionary } from '../base/types.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 //  ---------------------------------------------------------------------------
 
@@ -332,7 +333,7 @@ export default class kraken extends krakenRest {
         return await this.watch (url, messageHash, this.extend (requestValue, paramsValue), messageHash);
     }
 
-    handleCreateEditOrder (client: Client, message: Dict) {
+    handleCreateEditOrder (client: Client, message: Dict): void {
         //
         //  createOrder
         //     {
@@ -459,7 +460,7 @@ export default class kraken extends krakenRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
-    handleCancelOrder (client: Client, message: Dict) {
+    handleCancelOrder (client: Client, message: Dict): void {
         //
         //     {
         //         "method": "cancel_order",
@@ -504,7 +505,7 @@ export default class kraken extends krakenRest {
         return await this.watch (url, messageHash, this.extend (request, params), messageHash);
     }
 
-    handleCancelAllOrders (client: Client, message: Dict) {
+    handleCancelAllOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "method": "cancel_all",
@@ -521,7 +522,7 @@ export default class kraken extends krakenRest {
         client.resolve (message, reqId);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "ticker",
@@ -581,7 +582,7 @@ export default class kraken extends krakenRest {
         client.resolve (result, messageHash);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "trade",
@@ -616,7 +617,7 @@ export default class kraken extends krakenRest {
         client.resolve (stored, messageHash);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "ohlc",
@@ -772,7 +773,7 @@ export default class kraken extends krakenRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const trades: ArrayCache = await this.watchMultiHelper ('trade', 'trade', symbols, undefined, params);
+        const trades = await this.watchMultiHelper ('trade', 'trade', symbols, undefined, params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             const first = this.safeDict (trades, 0);
@@ -791,7 +792,7 @@ export default class kraken extends krakenRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
@@ -804,7 +805,7 @@ export default class kraken extends krakenRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, false);
         const unsubMessageHashes: string[] = [];
@@ -858,7 +859,7 @@ export default class kraken extends krakenRest {
                 throw new NotSupported (this.id + ' watchOrderBook accepts limit values of 10, 25, 100, 500 and 1000 only');
             }
         }
-        const orderbook: WsOrderBook = await this.watchMultiHelper ('orderbook', 'book', symbols, { 'limit': limit }, this.extend (requiredParams, params));
+        const orderbook = await this.watchMultiHelper ('orderbook', 'book', symbols, { 'limit': limit }, this.extend (requiredParams, params)) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -914,7 +915,7 @@ export default class kraken extends krakenRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
@@ -938,7 +939,7 @@ export default class kraken extends krakenRest {
         return await this.watch (url, unsubMessageHash, request, unsubMessageHash);
     }
 
-    override async loadMarkets (reload = false, params: Dict = {}) {
+    override async loadMarkets (reload = false, params: Dict = {}): Promise<Dictionary<Market>> {
         const markets = await super.loadMarkets (reload, params);
         let marketsByWsName = this.safeDict (this.options, 'marketsByWsName');
         if ((marketsByWsName === undefined) || reload) {
@@ -958,7 +959,7 @@ export default class kraken extends krakenRest {
         return markets;
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         const url = client.url;
         const request: Dict = {};
         if (url.indexOf ('v2') >= 0) {
@@ -974,14 +975,14 @@ export default class kraken extends krakenRest {
         return message;
     }
 
-    async watchHeartbeat (params: Dict = {}) {
+    async watchHeartbeat (params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
         const event = 'heartbeat';
         const url = (this.urls['api'] as Dict)['ws']['publicV2'];
         return await this.watch (url, event);
     }
 
-    handleHeartbeat (client: Client, message: Dict) {
+    handleHeartbeat (client: Client, message: Dict): void {
         //
         // every second (approx) if no other updates are sent
         //
@@ -991,7 +992,7 @@ export default class kraken extends krakenRest {
         client.resolve (message, event);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // first message (snapshot)
         //
@@ -1149,7 +1150,7 @@ export default class kraken extends krakenRest {
         client.resolve (orderbook, messageHash);
     }
 
-    customHandleDeltas (bookside: any, deltas: any[]) {
+    customHandleDeltas (bookside: OrderBookSide, deltas: List): void {
         // const sortOrder = (key === 'bids') ? true : false;
         for (let j = 0; j < deltas.length; j++) {
             const delta = this.safeDict (deltas, j);
@@ -1273,7 +1274,7 @@ export default class kraken extends krakenRest {
         return this.safeString (subscription, 'token');
     }
 
-    async watchPrivate (name: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    async watchPrivate (name: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<List> {
         await this.loadMarkets ();
         const token = await this.authenticate ();
         const subscriptionHash = 'executions';
@@ -1320,7 +1321,7 @@ export default class kraken extends krakenRest {
         return await this.watchPrivate ('myTrades', symbol, since, limit, params);
     }
 
-    handleMyTrades (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleMyTrades (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         //     {
         //         "channel": "executions",
@@ -1456,7 +1457,7 @@ export default class kraken extends krakenRest {
         return this.watchPrivate ('orders', symbol, since, limit, this.extend (params, { 'snap_orders': true }));
     }
 
-    handleOrders (client: Client, message: Dict, subscription: Dict | undefined = undefined) {
+    handleOrders (client: Client, message: Dict, subscription: Dict | undefined = undefined): void {
         //
         //     {
         //         "channel": "executions",
@@ -1508,11 +1509,11 @@ export default class kraken extends krakenRest {
                 }
                 const length = orderRows.length;
                 if (length === limit && (previousOrder === undefined)) {
-                    const first = stored[0];
-                    const symbolsByOrderId = this.safeDict (this.options, 'symbolsByOrderId', {});
+                    const first = this.safeDict (orderRows, 0);
+                    const symbolsByOrderId: Dict = this.safeDict (this.options, 'symbolsByOrderId', {});
                     const firstId = this.safeString (first, 'id');
                     if ((firstId !== undefined) && (firstId in symbolsByOrderId)) {
-                        delete symbolsByOrderId[firstId];
+                        this.options['symbolsByOrderId'] = this.omit (symbolsByOrderId, firstId);
                     }
                 }
                 stored.append (newOrder);
@@ -1602,7 +1603,7 @@ export default class kraken extends krakenRest {
         });
     }
 
-    async watchMultiHelper (unifiedName: string, channelName: string, symbols: Strings = undefined, subscriptionArgs: Dict | undefined = undefined, params: Dict = {}) {
+    async watchMultiHelper (unifiedName: string, channelName: string, symbols: Strings = undefined, subscriptionArgs: Dict | undefined = undefined, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         // symbols are required
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false, true, false);
@@ -1657,7 +1658,7 @@ export default class kraken extends krakenRest {
         return await this.watch (url, messageHash, request, messageHash);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "channel": "balances",
@@ -1695,7 +1696,7 @@ export default class kraken extends krakenRest {
         for (let i = 0; i < data.length; i++) {
             const currencyId = this.safeString (data[i], 'asset');
             const code = this.safeCurrencyCode (currencyId) as string;
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             const eq = this.safeString (data[i], 'balance');
             account['total'] = eq;
             balance[code] = account;
@@ -1721,7 +1722,7 @@ export default class kraken extends krakenRest {
         return messageHash;
     }
 
-    handleSubscriptionStatus (client: Client, message: Dict) {
+    handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         // public
         //
@@ -1824,7 +1825,7 @@ export default class kraken extends krakenRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         let channel = this.safeString (message, 'channel');
         if (channel !== undefined) {
             if (channel === 'executions') {

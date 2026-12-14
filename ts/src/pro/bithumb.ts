@@ -4,7 +4,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import bithumbRest from '../bithumb.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type{ Int, OrderBook, Ticker, Trade, Strings, Tickers, Dict, Order, Str, Market, Balances, FeeString } from '../base/types.js';
+import type { Int, OrderBook, Ticker, Trade, Strings, Tickers, Dict, Order, Str, Market, Balances, FeeString, BalanceAccount, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, BadRequest, ExchangeError } from '../base/errors.js';
 import { jwt } from '../base/functions/rsa.js';
@@ -44,7 +44,7 @@ export default class bithumb extends bithumbRest {
         });
     }
 
-    async pong (client: Client, message: any) {
+    async pong (client: Client, message: Dict | string): Promise<void> {
         const ping = this.safeInteger (message, 'ping');
         if (ping !== undefined) {
             await client.send ({ 'pong': ping });
@@ -53,11 +53,11 @@ export default class bithumb extends bithumbRest {
         }
     }
 
-    handlePing (client: Client, message: any) {
+    handlePing (client: Client, message: Dict | string): void {
         this.spawn (this.pong, client, message);
     }
 
-    handlePong (client: Client, message: any) {
+    handlePong (client: Client, message: Dict | string): void {
         client.lastPong = this.milliseconds ();
     }
 
@@ -182,7 +182,7 @@ export default class bithumb extends bithumbRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsResolved);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // generation 1
         //
@@ -403,7 +403,7 @@ export default class bithumb extends bithumbRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         // generation 1
         //
@@ -493,8 +493,8 @@ export default class bithumb extends bithumbRest {
         if (gen2TimestampStr !== undefined) {
             timestamp = this.parseToInt (gen2TimestampStr.slice (0, 13));
         }
-        const bidsSnapshot: any[] = [];
-        const asksSnapshot: any[] = [];
+        const bidsSnapshot: List = [];
+        const asksSnapshot: List = [];
         for (let i = 0; i < units.length; i++) {
             const entry = this.safeDict (units, i);
             const bidPrice = this.safeNumber (entry, 'bid_price');
@@ -514,7 +514,7 @@ export default class bithumb extends bithumbRest {
         client.resolve (orderbook, messageHash);
     }
 
-    override handleBookDelta (orderbook: WsOrderBook, delta: any) {
+    override handleBookDelta (orderbook: WsOrderBook, delta: Dict | List): void {
         //
         //    {
         //        symbol: "ETH_BTC",
@@ -581,7 +581,7 @@ export default class bithumb extends bithumbRest {
         }
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         // generation 1
         //
@@ -731,11 +731,9 @@ export default class bithumb extends bithumbRest {
         if (error !== undefined) {
             const errorName = this.safeString (error, 'name', 'Error');
             const errorMessage = this.safeString (error, 'message', '');
-            let addedMessage = undefined;
-            if ((errorMessage.length > 0)) {
-                addedMessage = (' ' + errorMessage);
-            } else {
-                addedMessage = '';
+            let addedMessage: string = '';
+            if (errorMessage.length > 0) {
+                addedMessage = ' ' + errorMessage;
             }
             client.reject (new ExchangeError (this.id + ' websocket error ' + errorName + addedMessage));
             return false;
@@ -786,7 +784,7 @@ export default class bithumb extends bithumbRest {
         return balance;
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //    {
         //        "type": "myAsset",
@@ -811,7 +809,7 @@ export default class bithumb extends bithumbRest {
             const asset = this.safeDict (assets, i);
             const currencyId = this.safeString (asset, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (asset, 'balance');
             account['used'] = this.safeString (asset, 'locked');
             if (code !== undefined) {
@@ -838,13 +836,13 @@ export default class bithumb extends bithumbRest {
      * @param {object} subscription the subscription entry for that type
      * @returns {object[]} the SUBSCRIBE frame to send
      */
-    buildGen2SubscriptionRequest (subscriptionType: string, subscription: Dict): any[] {
+    buildGen2SubscriptionRequest (subscriptionType: string, subscription: Dict): Dict[] {
         const wsOptions = this.safeDict (this.options, 'ws', {});
         const subscriptions = this.safeDict (wsOptions, 'gen2Subscriptions', {});
         subscriptions[subscriptionType] = subscription;
         wsOptions['gen2Subscriptions'] = subscriptions;
         this.options['ws'] = wsOptions;
-        const request: any[] = [
+        const request: Dict[] = [
             { 'ticket': 'ccxt' },
         ];
         const keys = Object.keys (subscriptions);
@@ -922,7 +920,7 @@ export default class bithumb extends bithumbRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //    {
         //        "type": "myOrder",
@@ -1054,7 +1052,7 @@ export default class bithumb extends bithumbRest {
         }, market);
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         const content = message.toLowerCase ();
         if (content === 'pong') {
             this.handlePong (client, message);
@@ -1063,7 +1061,7 @@ export default class bithumb extends bithumbRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const status = this.safeString (message, 'status');
         if (status === 'UP') {
             this.handlePong (client, message);

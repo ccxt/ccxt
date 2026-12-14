@@ -5,9 +5,10 @@ import { ArgumentsRequired, ExchangeError, InvalidNonce, NotSupported } from '..
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
-import type { Dict, Fee, Int, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
+import type { Dict, Dictionary, Fee, Int, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -97,7 +98,7 @@ export default class nado extends nadoRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const trades: ArrayCache = await this.watchPublic ('trade', market, messageHash, params);
+        const trades = await this.watchPublic ('trade', market, messageHash, params) as ArrayCache;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (market['symbol'], limit);
@@ -114,7 +115,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
@@ -144,7 +145,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        const trades: ArrayCache = await this.watchPublicMultiple ('trade', markets, messageHashes, undefined, params);
+        const trades = await this.watchPublicMultiple ('trade', markets, messageHashes, undefined, params) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -163,7 +164,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const symbolsLength = symbols.length;
         if (symbolsLength === 0) {
@@ -198,7 +199,7 @@ export default class nado extends nadoRest {
             const snapshot = await this.fetchOrderBook (symbol, limit);
             this.orderbooks[market['symbol']] = this.orderBook (snapshot, limit);
         }
-        const orderbook: WsOrderBook = await this.watchPublic ('book_depth', market, messageHash, params);
+        const orderbook = await this.watchPublic ('book_depth', market, messageHash, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -211,7 +212,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
@@ -246,7 +247,7 @@ export default class nado extends nadoRest {
                 this.orderbooks[market['symbol']] = this.orderBook (snapshot, limit);
             }
         }
-        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, undefined, params);
+        const orderbook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, undefined, params) as WsOrderBook;
         return orderbook.limit ();
     }
 
@@ -259,7 +260,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const symbolsLength = symbols.length;
         if (symbolsLength === 0) {
@@ -295,7 +296,7 @@ export default class nado extends nadoRest {
         const request: Dict = {
             'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
         };
-        const result: List = await this.watchPublic ('latest_candlestick', market, messageHash, this.extend (request, params));
+        const result = await this.watchPublic ('latest_candlestick', market, messageHash, this.extend (request, params)) as List;
         const stored = result[2];
         let limitResolved: Int = limit;
         if (this.newUpdates) {
@@ -315,7 +316,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of {@link https://docs.ccxt.com/#/?id=ohlcv-structure OHLCV} structures indexed by market symbols
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]");
@@ -323,7 +324,7 @@ export default class nado extends nadoRest {
         await this.loadMarkets ();
         const markets: Market[] = [];
         const messageHashes: string[] = [];
-        const subscriptionParams: any[] = [];
+        const subscriptionParams: Dict[] = [];
         for (let i = 0; i < symbolsLength; i++) {
             const symbolAndTimeframe = this.safeList (symbolsAndTimeframes, i);
             const marketSymbol = this.safeString (symbolAndTimeframe, 0);
@@ -335,7 +336,7 @@ export default class nado extends nadoRest {
                 'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
             }, params));
         }
-        const [ resultSymbol, resultTimeframe, stored ] = await this.watchPublicMultiple ('latest_candlestick', markets, messageHashes, subscriptionParams, params);
+        const [ resultSymbol, resultTimeframe, stored ] = await this.watchPublicMultiple ('latest_candlestick', markets, messageHashes, subscriptionParams, params) as List;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (resultSymbol, limit);
@@ -354,7 +355,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
@@ -368,7 +369,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT0:USDT0', '1m'], ['ETH/USDT0:USDT0', '5m']]");
@@ -376,7 +377,7 @@ export default class nado extends nadoRest {
         await this.loadMarkets ();
         const markets: Market[] = [];
         const messageHashes: string[] = [];
-        const subscriptionParams: any[] = [];
+        const subscriptionParams: Dict[] = [];
         for (let i = 0; i < symbolsLength; i++) {
             const symbolAndTimeframe = this.safeList (symbolsAndTimeframes, i);
             const marketSymbol = this.safeString (symbolAndTimeframe, 0);
@@ -416,7 +417,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         return await this.unWatchTickers ([ symbol ], params);
     }
@@ -445,7 +446,7 @@ export default class nado extends nadoRest {
                 streamType = 'best_bid_offer';
             }
         }
-        const ticker = await this.watchPublic (streamType, market, messageHash, params);
+        const ticker = await this.watchPublic (streamType, market, messageHash, params) as Dict;
         if (this.newUpdates) {
             if (messageHash === 'ticker') {
                 return this.filterByArray (ticker, 'symbol', symbolsNormalized);
@@ -469,7 +470,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
         let market: Market = undefined;
@@ -511,7 +512,7 @@ export default class nado extends nadoRest {
                 streamType = 'best_bid_offer';
             }
         }
-        const ticker = await this.watchPublic (streamType, market, messageHash, params);
+        const ticker = await this.watchPublic (streamType, market, messageHash, params) as Dict;
         if (this.newUpdates) {
             if (messageHash === 'bidask') {
                 return this.filterByArray (ticker, 'symbol', symbolsNormalized);
@@ -535,7 +536,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, true);
         let market: Market = undefined;
@@ -590,7 +591,7 @@ export default class nado extends nadoRest {
             'subaccount': sender,
             'product_id': productId,
         };
-        const orders: ArrayCacheBySymbolById = await this.watchPrivate ('order_update', stream, messageHash, paramsSubaccount);
+        const orders = await this.watchPrivate ('order_update', stream, messageHash, paramsSubaccount);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -608,7 +609,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         await this.loadMarkets ();
         await this.authenticate (this.extend ({}, params));
@@ -670,7 +671,7 @@ export default class nado extends nadoRest {
             'subaccount': sender,
             'product_id': productId,
         };
-        const trades: ArrayCacheBySymbolById = await this.watchPrivate ('fill', stream, messageHash, paramsSubaccount);
+        const trades = await this.watchPrivate ('fill', stream, messageHash, paramsSubaccount);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
@@ -688,7 +689,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         await this.loadMarkets ();
         await this.authenticate (this.extend ({}, params));
@@ -753,7 +754,7 @@ export default class nado extends nadoRest {
         };
         const positions = await this.watchPrivate ('position_change', stream, messageHash, paramsSubaccount);
         if (this.newUpdates) {
-            return positions;
+            return this.toArray (positions);
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
@@ -768,7 +769,7 @@ export default class nado extends nadoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the exchange response
      */
-    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         await this.loadMarkets ();
         await this.authenticate (this.extend ({}, params));
@@ -1019,7 +1020,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, messageHash, request, messageHash);
     }
 
-    async watchPublic (streamType: Str, market: Market | undefined, messageHash: string, params: Dict = {}) {
+    async watchPublic (streamType: Str, market: Market, messageHash: string, params: Dict = {}): Promise<unknown> {
         const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const stream: Dict = {
             'type': streamType,
@@ -1048,7 +1049,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, messageHash);
     }
 
-    async watchPrivate (streamType: Str, stream: Dict, messageHash: string, params: Dict = {}) {
+    async watchPrivate (streamType: Str, stream: Dict, messageHash: string, params: Dict = {}): Promise<ArrayCache> {
         const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
         const clientSubscription = this.safeDict (client.subscriptions, messageHash);
@@ -1072,7 +1073,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, messageHash);
     }
 
-    async unWatchPrivate (stream: Dict, messageHash: string, params: Dict = {}) {
+    async unWatchPrivate (stream: Dict, messageHash: string, params: Dict = {}): Promise<boolean> {
         const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const id = this.requestId ();
         const unsubscribeHash = 'unsubscribe:' + messageHash;
@@ -1093,7 +1094,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
@@ -1163,16 +1164,16 @@ export default class nado extends nadoRest {
         };
     }
 
-    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}) {
+    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}): Promise<unknown> {
         const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = this.safeString (messageHashes, i, '');
             const clientSubscription = this.safeBool (client.subscriptions, messageHash);
             if (clientSubscription === undefined) {
-                const market = markets[i];
+                const market = this.safeDict (markets, i) as Market;
                 const id = this.requestId ();
-                const requestParams = (subscriptionParams === undefined) ? params : subscriptionParams[i];
+                const requestParams = (subscriptionParams === undefined) ? params : this.safeDict (subscriptionParams, i, {});
                 const request: Dict = this.createPublicSubscriptionRequest ('subscribe', streamType, market, id, requestParams);
                 const subscribeHash = 'subscribe:' + this.json (request['stream']);
                 const streamSubscription = this.safeDict (client.subscriptions, subscribeHash);
@@ -1191,7 +1192,7 @@ export default class nado extends nadoRest {
         return await this.watchMultiple (url, messageHashes, undefined, messageHashes);
     }
 
-    async unWatchPublic (streamType: Str, market: Market, messageHash: string, params: Dict = {}) {
+    async unWatchPublic (streamType: Str, market: Market, messageHash: string, params: Dict = {}): Promise<boolean> {
         const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
         const id = this.requestId ();
         const request = this.createPublicSubscriptionRequest ('unsubscribe', streamType, market, id, params);
@@ -1215,8 +1216,8 @@ export default class nado extends nadoRest {
             const messageHash = this.safeString (messageHashes, i, '');
             const id = this.requestId ();
             const unsubscribeHash = 'unsubscribe:' + messageHash;
-            const requestParams = (subscriptionParams === undefined) ? params : subscriptionParams[i];
-            const request = this.createPublicSubscriptionRequest ('unsubscribe', streamType, markets[i], id, requestParams);
+            const requestParams = (subscriptionParams === undefined) ? params : this.safeDict (subscriptionParams, i, {});
+            const request = this.createPublicSubscriptionRequest ('unsubscribe', streamType, this.safeDict (markets, i) as Market, id, requestParams);
             const subscription: Dict = {
                 'id': id,
                 'messageHash': messageHash,
@@ -1341,7 +1342,7 @@ export default class nado extends nadoRest {
         }, marketResolved);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         const marketId = this.safeString (message, 'product_id');
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
@@ -1356,7 +1357,7 @@ export default class nado extends nadoRest {
         client.resolve (trades, messageHash);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         const trade = this.parseWsMyTrade (message);
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -1368,7 +1369,7 @@ export default class nado extends nadoRest {
         client.resolve (trades, 'myTrades:' + this.safeString (trade, 'symbol', ''));
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "latest_candlestick",
@@ -1468,7 +1469,7 @@ export default class nado extends nadoRest {
         }, marketResolved);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         const order = this.parseWsOrder (message);
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
@@ -1541,7 +1542,7 @@ export default class nado extends nadoRest {
         });
     }
 
-    handlePosition (client: Client, message: Dict) {
+    handlePosition (client: Client, message: Dict): void {
         const marketId = this.safeString (message, 'product_id');
         const market = this.safeMarket (marketId);
         if (!this.safeBool (market, 'contract', false)) {
@@ -1594,7 +1595,7 @@ export default class nado extends nadoRest {
         }, marketResolved);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         const ticker = this.parseWsBidAsk (message);
         const symbol = this.safeString (ticker, 'symbol');
         if (symbol === undefined) {
@@ -1647,7 +1648,7 @@ export default class nado extends nadoRest {
         return result;
     }
 
-    handleAllBidsAsks (client: Client, message: Dict) {
+    handleAllBidsAsks (client: Client, message: Dict): void {
         const tickers: Dict = this.parseWsAllBidsAsks (message);
         const symbols = Object.keys (tickers);
         for (let i = 0; i < symbols.length; i++) {
@@ -1662,7 +1663,7 @@ export default class nado extends nadoRest {
         client.resolve (tickers, 'ticker');
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const bidAsk = [
             this.parseX18 (this.safeString (delta, 0)),
             this.parseX18 (this.safeString (delta, 1)),
@@ -1670,7 +1671,7 @@ export default class nado extends nadoRest {
         bookside.storeArray (bidAsk);
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         "type": "book_depth",
@@ -1725,7 +1726,7 @@ export default class nado extends nadoRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleExecuteResponse (client: Client, message: Dict) {
+    handleExecuteResponse (client: Client, message: Dict): void {
         //
         //     {
         //         "status": "success",
@@ -1749,7 +1750,7 @@ export default class nado extends nadoRest {
         client.resolve (message, messageHash);
     }
 
-    handleSubscription (client: Client, message: Dict) {
+    handleSubscription (client: Client, message: Dict): void {
         const id = this.safeString (message, 'id');
         if (id === undefined) {
             return;
@@ -1762,7 +1763,7 @@ export default class nado extends nadoRest {
         }
     }
 
-    handleAuthentication (client: Client, message: Dict) {
+    handleAuthentication (client: Client, message: Dict): void {
         const id = this.safeString (message, 'id');
         if (id === undefined) {
             return;
@@ -1775,7 +1776,7 @@ export default class nado extends nadoRest {
         }
     }
 
-    handleUnsubscription (client: Client, message: Dict) {
+    handleUnsubscription (client: Client, message: Dict): void {
         const id = this.safeString (message, 'id', '');
         const unsubscription = this.safeDict (client.subscriptions, 'unsubscription:' + id);
         if (unsubscription !== undefined) {
@@ -1807,7 +1808,7 @@ export default class nado extends nadoRest {
         }
     }
 
-    handleUnsubscriptionCache (messageHash: string) {
+    handleUnsubscriptionCache (messageHash: string): void {
         if (messageHash.indexOf ('trade:') === 0) {
             const symbol = messageHash.replace ('trade:', '');
             if (symbol in this.trades) {
@@ -1862,7 +1863,7 @@ export default class nado extends nadoRest {
         }
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): NullableDict {
         const gatewayUrl: Str = this.safeString (this.urls['api']['ws'], 'gateway');
         if (client.url === gatewayUrl) {
             // the v2 gateway is kept alive with protocol-level ping frames,
@@ -1920,7 +1921,7 @@ export default class nado extends nadoRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }

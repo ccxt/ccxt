@@ -5,7 +5,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/coinspot.js';
 import { ExchangeError, ArgumentsRequired, NotSupported } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Dictionary, Balances, Dict, Fee, int, Int, Market, Num, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, NullableDict, Endpoint, Order, Bool } from './base/types.js';
+import type { Dictionary, BalanceAccount, Balances, Dict, Fee, int, Int, List, Market, Num, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, NullableDict, Endpoint, Order, Bool } from './base/types.js';
 import { Precise } from './base/Precise.js';
 
 //  ---------------------------------------------------------------------------
@@ -303,7 +303,7 @@ export default class coinspot extends Exchange {
                     const currencyId = currencyIdsList[j];
                     const balance = this.safeDict (currencies, currencyId);
                     const code = this.safeCurrencyCode (currencyId);
-                    const account = this.account ();
+                    const account: BalanceAccount = this.account ();
                     account['total'] = this.safeString (balance, 'balance');
                     if (code !== undefined) {
                         result[code] = account;
@@ -316,7 +316,7 @@ export default class coinspot extends Exchange {
             for (let i = 0; i < currencyIdsMap.length; i++) {
                 const currencyId = currencyIdsMap[i];
                 const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 account['total'] = this.safeString (balancesDict, currencyId);
                 if (code !== undefined) {
                     result[code] = account;
@@ -584,11 +584,15 @@ export default class coinspot extends Exchange {
         // }
         const buyTrades: Dict[] = this.safeList (response, 'buyorders', []);
         for (let i = 0; i < buyTrades.length; i++) {
-            buyTrades[i]['side'] = 'buy';
+            const buyTrade: Dict = buyTrades[i];
+            buyTrade['side'] = 'buy';
+            buyTrades[i] = buyTrade;
         }
         const sellTrades: Dict[] = this.safeList (response, 'sellorders', []);
         for (let i = 0; i < sellTrades.length; i++) {
-            sellTrades[i]['side'] = 'sell';
+            const sellTrade: Dict = sellTrades[i];
+            sellTrade['side'] = 'sell';
+            sellTrades[i] = sellTrade;
         }
         const trades = this.arrayConcat (buyTrades, sellTrades);
         return this.parseTrades (trades, market, since, limit);
@@ -736,7 +740,7 @@ export default class coinspot extends Exchange {
         return this.safeOrder ({ 'info': sellResponse });
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

@@ -8,6 +8,7 @@ import { Precise } from '../base/Precise.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCache } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -82,7 +83,7 @@ export default class cex extends cexRest {
         return await this.watch (url, messageHash, request, messageHash, request);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "get-balance",
@@ -184,7 +185,7 @@ export default class cex extends cexRest {
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }
 
-    handleTradesSnapshot (client: Client, message: Dict) {
+    handleTradesSnapshot (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "history",
@@ -199,7 +200,7 @@ export default class cex extends cexRest {
         this.handleTradesInner (client, message);
     }
 
-    parseWsOldTrade (trade: any, market: Market = undefined) {
+    parseWsOldTrade (trade: string | List, market: Market = undefined): Trade {
         //
         //  snapshot trade
         //    "sell:1665467367741:3888551:19058.8:14541219"
@@ -233,7 +234,7 @@ export default class cex extends cexRest {
         }, market);
     }
 
-    handleTrade (client: Client, message: Dict) {
+    handleTrade (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "history-update",
@@ -245,7 +246,7 @@ export default class cex extends cexRest {
         this.handleTradesInner (client, message);
     }
 
-    handleTradesInner (client: Client, message: Dict) {
+    handleTradesInner (client: Client, message: Dict): void {
         // elements are 'side:ts:amount:price:id' strings (history) or lists (history-update), never dicts
         const data = this.safeList (message, 'data', []);
         const symbol = this.safeString (this.options['watchTrades'], 'symbol');
@@ -261,8 +262,13 @@ export default class cex extends cexRest {
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const index = dataLength - 1 - i;
-            const parsed = this.parseWsOldTrade (data[index], market);
-            stored.append (parsed);
+            const row = this.safeList (data, index);
+            if (row !== undefined) {
+                stored.append (this.parseWsOldTrade (row, market));
+            } else {
+                const snapshot = this.safeString (data, index, '');
+                stored.append (this.parseWsOldTrade (snapshot, market));
+            }
         }
         const messageHash = 'trades';
         this.trades[symbol] = stored;
@@ -372,7 +378,7 @@ export default class cex extends cexRest {
         return await this.watch (url, messageHash, request, messageHash) as Ticker;
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "tick",
@@ -568,7 +574,7 @@ export default class cex extends cexRest {
         return this.filterBySymbolSinceLimit (orders, this.safeString (market, 'symbol'), since, limit);
     }
 
-    handleTransaction (client: Client, message: Dict) {
+    handleTransaction (client: Client, message: Dict): void {
         const data = this.safeDict (message, 'data');
         const symbol2 = this.safeString (data, 'symbol2');
         if (symbol2 === undefined) {
@@ -578,7 +584,7 @@ export default class cex extends cexRest {
         this.handleMyTrades (client, message);
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "tx",
@@ -702,7 +708,7 @@ export default class cex extends cexRest {
         return this.safeTrade (parsedTrade, market);
     }
 
-    handleOrderUpdate (client: Client, message: Dict) {
+    handleOrderUpdate (client: Client, message: Dict): void {
         //
         //  partialExecution
         //     {
@@ -957,7 +963,7 @@ export default class cex extends cexRest {
         return this.fromPrecision (amount, scale);
     }
 
-    handleOrdersSnapshot (client: Client, message: Dict) {
+    handleOrdersSnapshot (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "open-orders",
@@ -1031,7 +1037,7 @@ export default class cex extends cexRest {
         return orderbook.limit ();
     }
 
-    handleOrderBookSnapshot (client: Client, message: Dict) {
+    handleOrderBookSnapshot (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "order-book-subscribe",
@@ -1094,7 +1100,7 @@ export default class cex extends cexRest {
         return symbol;
     }
 
-    handleOrderBookUpdate (client: Client, message: Dict) {
+    handleOrderBookUpdate (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "md_update",
@@ -1138,12 +1144,12 @@ export default class cex extends cexRest {
         client.reject (error, messageHash);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const bidAsk = this.parseOrderBookBidAsk (delta, 0, 1);
         bookside.storeArray (bidAsk);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -1201,7 +1207,7 @@ export default class cex extends cexRest {
         client.resolve (stored, 'ohlcv:' + symbol);
     }
 
-    handleInitOHLCV (client: Client, message: Dict) {
+    handleInitOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "init-ohlcv-data",
@@ -1254,7 +1260,7 @@ export default class cex extends cexRest {
         return message;
     }
 
-    handleOHLCV1m (client: Client, message: Dict) {
+    handleOHLCV1m (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "ohlcv1m",
@@ -1287,7 +1293,7 @@ export default class cex extends cexRest {
         this.handleOHLCVUpdates (client, symbol, [ ohlcv ]);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "ohlcv",
@@ -1548,7 +1554,7 @@ export default class cex extends cexRest {
         return this.parseOrders (canceledOrders, undefined, undefined, undefined, params);
     }
 
-    resolveData (client: Client, message: Dict) {
+    resolveData (client: Client, message: Dict): void {
         //
         //    "e": "open-orders",
         //    "data": [
@@ -1608,7 +1614,7 @@ export default class cex extends cexRest {
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         const ok = this.safeString (message, 'ok');
         if (ok === 'error') {
             this.handleErrorMessage (client, message);
@@ -1644,7 +1650,7 @@ export default class cex extends cexRest {
         }
     }
 
-    handleAuthenticationMessage (client: Client, message: Dict) {
+    handleAuthenticationMessage (client: Client, message: Dict): void {
         //
         //     {
         //         "e": "auth",
@@ -1662,7 +1668,7 @@ export default class cex extends cexRest {
         }
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         const url = this.safeString (this.urls['api'], 'ws', '');
         const client = this.client (url);
         const messageHash = 'authenticated';

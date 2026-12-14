@@ -5,9 +5,10 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import okxRest from '../okx.js';
 import { ArgumentsRequired, BadRequest, ExchangeError, AuthenticationError, InvalidNonce } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, List, Liquidation, Market, int } from '../base/types.js';
+import type { Int, OrderSide, OrderType, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Num, FundingRate, FundingRates, Dict, Dictionary, List, Liquidation, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -125,7 +126,7 @@ export default class okx extends okxRest {
         return url + '/private' + sandboxSuffix;
     }
 
-    async subscribeMultiple (access: string, channel: string, symbols: Strings = undefined, params: Dict = {}) {
+    async subscribeMultiple (access: string, channel: string, symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if ((symbols === undefined) && (access === 'private') && (channel === 'positions')) {
             // Account-wide positions use one channel hash, not one subscription per market.
             return await this.subscribe (access, channel, channel, undefined, params);
@@ -165,7 +166,7 @@ export default class okx extends okxRest {
         return await this.watchMultiple (url, messageHashes, request, messageHashes);
     }
 
-    async subscribe (access: string, messageHash: string, channel: string, symbol: Str, params: Dict = {}) {
+    async subscribe (access: string, messageHash: string, channel: string, symbol: Str, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -268,7 +269,7 @@ export default class okx extends okxRest {
      * @param {string} [params.channel] the channel to subscribe to, trades by default. Can be trades, trades-all
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -307,11 +308,11 @@ export default class okx extends okxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "arg": { channel: "trades", instId: "BTC-USDT" },
@@ -429,7 +430,7 @@ export default class okx extends okxRest {
         return this.filterByArray (this.fundingRates, 'symbol', symbolsNormalized);
     }
 
-    handleFundingRate (client: Client, message: Dict) {
+    handleFundingRate (client: Client, message: Dict): void {
         //
         // "data":[
         //     {
@@ -492,7 +493,7 @@ export default class okx extends okxRest {
      * @param {string} [params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchTickers ([ symbol ], params);
     }
 
@@ -512,7 +513,7 @@ export default class okx extends okxRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
         const [ channel, paramsChannel ] = this.handleOptionStringAndParams (params, 'watchTickers', 'channel', 'tickers');
-        const newTickers = await this.subscribeMultiple ('public', channel, symbolsNormalized, paramsChannel);
+        const newTickers = await this.subscribeMultiple ('public', channel, symbolsNormalized, paramsChannel) as Tickers;
         if (this.newUpdates) {
             return newTickers;
         }
@@ -556,7 +557,7 @@ export default class okx extends okxRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
         const [ channel, paramsChannel ] = this.handleOptionStringAndParams (params, 'watchMarkPrices', 'channel', 'mark-price');
-        const newTickers = await this.subscribeMultiple ('public', channel, symbolsNormalized, paramsChannel);
+        const newTickers = await this.subscribeMultiple ('public', channel, symbolsNormalized, paramsChannel) as Tickers;
         if (this.newUpdates) {
             return newTickers;
         }
@@ -573,7 +574,7 @@ export default class okx extends okxRest {
      * @param {string} [params.channel] the channel to unsubscribe from, mark-price by default
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchMarkPrices ([ symbol ], params);
     }
 
@@ -587,7 +588,7 @@ export default class okx extends okxRest {
      * @param {string} [params.channel] the channel to unsubscribe from, mark-price by default
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -623,7 +624,7 @@ export default class okx extends okxRest {
      * @param {string} [params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -649,7 +650,7 @@ export default class okx extends okxRest {
         return await this.watchMultiple (url, messageHashes, request, messageHashes);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //     {
         //         "arg": { channel: "tickers", instId: "BTC-USDT" },
@@ -743,7 +744,7 @@ export default class okx extends okxRest {
         return this.filterByArray (this.bidsasks, 'symbol', symbolsNormalized);
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         // tickers
         //
@@ -887,7 +888,7 @@ export default class okx extends okxRest {
         return this.filterBySymbolsSinceLimit (this.liquidations, symbolsNormalized, since, limit, true);
     }
 
-    handleLiquidation (client: Client, message: Dict) {
+    handleLiquidation (client: Client, message: Dict): void {
         //
         //    {
         //        "arg": {
@@ -980,7 +981,7 @@ export default class okx extends okxRest {
         return this.filterBySymbolsSinceLimit (this.liquidations, symbolsNormalized, since, limit, true);
     }
 
-    handleMyLiquidation (client: Client, message: Dict) {
+    handleMyLiquidation (client: Client, message: Dict): void {
         //
         //    {
         //        "arg": {
@@ -1141,7 +1142,7 @@ export default class okx extends okxRest {
         const symbolValue: string = this.symbol (symbol);
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const name = 'candle' + interval;
-        const ohlcv: ArrayCacheByTimestamp = await this.subscribe ('public', name, name, symbolValue, params);
+        const ohlcv = await this.subscribe ('public', name, name, symbolValue, params) as ArrayCacheByTimestamp;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbolValue, limit);
@@ -1159,7 +1160,7 @@ export default class okx extends okxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<unknown> {
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
     }
 
@@ -1174,7 +1175,7 @@ export default class okx extends okxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
@@ -1220,7 +1221,7 @@ export default class okx extends okxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<unknown> {
         const symbolsLength = symbolsAndTimeframes.length;
         if (symbolsLength === 0 || !Array.isArray (symbolsAndTimeframes[0])) {
             throw new ArgumentsRequired (this.id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
@@ -1251,7 +1252,7 @@ export default class okx extends okxRest {
         return await this.watchMultiple (url, messageHashes, request, messageHashes);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         "arg": { channel: "candle1m", instId: "BTC-USDT" },
@@ -1385,7 +1386,7 @@ export default class okx extends okxRest {
         for (let i = 0; i < messageHashes.length; i++) {
             if (this.safeString (client.subscriptions, messageHashes[i]) === 'resync') {
                 // okx sends a snapshot only in reply to a subscribe, so a channel left without a book is unsubscribed first
-                resyncTopics.push (topics[i]);
+                resyncTopics.push (this.safeDict (topics, i));
                 resyncHashes.push ('unsubscribe:orderbook:' + this.safeString (symbolsNormalized, i, ''));
                 resyncNeeded = true;
             }
@@ -1412,7 +1413,7 @@ export default class okx extends okxRest {
      * @param {string} [params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<unknown> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1464,11 +1465,11 @@ export default class okx extends okxRest {
      * @param {string} [params.depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<unknown> {
         return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         //
         //     [
         //         "31685", // price
@@ -1482,13 +1483,13 @@ export default class okx extends okxRest {
         bookside.store (price, amount);
     }
 
-    override handleDeltas (bookside: any, deltas: any[]) {
+    override handleDeltas (bookside: OrderBookSide, deltas: List): void {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook, messageHash: string, market: Market = undefined) {
+    handleOrderBookMessage (client: Client, message: Dict, orderbook: WsOrderBook, messageHash: string, market: Market = undefined): WsOrderBook {
         //
         //     {
         //         "asks": [
@@ -1693,7 +1694,7 @@ export default class okx extends okxRest {
         return message;
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
         const access = this.safeString (params, 'access', 'private');
         const paramsOmitted: Dict = this.omit (params, [ 'access' ]);
@@ -1742,14 +1743,14 @@ export default class okx extends okxRest {
             await this.loadMarkets ();
         }
         await this.authenticate ();
-        return await this.subscribe ('private', 'account', 'account', undefined, params);
+        return await this.subscribe ('private', 'account', 'account', undefined, params) as Balances;
     }
 
-    handleBalanceAndPosition (client: Client, message: Dict) {
+    handleBalanceAndPosition (client: Client, message: Dict): void {
         this.handleMyLiquidation (client, message);
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         //     {
         //         arg: {
@@ -1948,7 +1949,7 @@ export default class okx extends okxRest {
         const request: Dict = {
             'instType': uppercaseType,
         };
-        const orders: ArrayCacheBySymbolById = await this.subscribe ('private', messageHash, channel, undefined, this.extend (request, paramsMarginMode));
+        const orders = await this.subscribe ('private', messageHash, channel, undefined, this.extend (request, paramsMarginMode)) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1976,14 +1977,14 @@ export default class okx extends okxRest {
         const request: Dict = {
             'instType': 'ANY',
         };
-        const newPositions: Position[] = await this.subscribeMultiple ('private', 'positions', symbolsNormalized, this.extend (request, params));
+        const newPositions = await this.subscribeMultiple ('private', 'positions', symbolsNormalized, this.extend (request, params)) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         //    {
         //        arg: {
@@ -2135,7 +2136,7 @@ export default class okx extends okxRest {
         if (isTrigger) {
             channel = 'orders-algo';
         }
-        const orders: ArrayCacheBySymbolById = await this.subscribe ('private', channel, channel, symbolResolved, this.extend (request, paramsMarginMode));
+        const orders = await this.subscribe ('private', channel, channel, symbolResolved, this.extend (request, paramsMarginMode)) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -2143,7 +2144,7 @@ export default class okx extends okxRest {
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message: Dict) {
+    handleOrders (client: Client, message: Dict): void {
         //
         //     {
         //         "arg":{
@@ -2230,7 +2231,7 @@ export default class okx extends okxRest {
         }
     }
 
-    handleMyTrades (client: Client, message: Dict) {
+    handleMyTrades (client: Client, message: Dict): void {
         //
         //     {
         //         "arg":{
@@ -2357,11 +2358,11 @@ export default class okx extends okxRest {
         const url = this.getUrl ('private', 'private');
         const messageHash: string = this.requestId ().toString ();
         const [ op, paramsOp ] = this.handleOptionStringAndParams (params, 'createOrderWs', 'op', 'batch-orders');
-        const args = this.createOrderRequest (symbol, type, side, amount, price, paramsOp);
+        let args: Dict = this.createOrderRequest (symbol, type, side, amount, price, paramsOp);
         const market = this.market (symbol);
         const instIdCode = this.safeInteger (market, 'instIdCode');
         if (instIdCode !== undefined) {
-            delete args['instId'];
+            args = this.omit (args, 'instId');
             args['instIdCode'] = instIdCode;
         }
         const ordType = this.safeString (args, 'ordType');
@@ -2379,7 +2380,7 @@ export default class okx extends okxRest {
         return await this.watch (url, messageHash, request, messageHash);
     }
 
-    handlePlaceOrders (client: Client, message: Dict) {
+    handlePlaceOrders (client: Client, message: Dict): void {
         //
         //  batch-orders/order/cancel-order
         //    {
@@ -2436,11 +2437,11 @@ export default class okx extends okxRest {
         const url = this.getUrl ('private', 'private');
         const messageHash: string = this.requestId ().toString ();
         const [ op, paramsOp ] = this.handleOptionStringAndParams (params, 'editOrderWs', 'op', 'amend-order');
-        const args = this.editOrderRequest (id, symbol, type, side, amount, price, paramsOp);
+        let args: Dict = this.editOrderRequest (id, symbol, type, side, amount, price, paramsOp);
         const market = this.market (symbol);
         const instIdCode = this.safeInteger (market, 'instIdCode');
         if (instIdCode !== undefined) {
-            delete args['instId'];
+            args = this.omit (args, 'instId');
             args['instIdCode'] = instIdCode;
         }
         const request: Dict = {
@@ -2570,7 +2571,7 @@ export default class okx extends okxRest {
         return await this.watch (url, messageHash, request, messageHash);
     }
 
-    handleCancelOrders (client: Client, message: Dict) {
+    handleCancelOrders (client: Client, message: Dict): void {
         //
         //    {
         //        "id": "1512",
@@ -2599,7 +2600,7 @@ export default class okx extends okxRest {
         client.resolve (orders, messageHash);
     }
 
-    handleCancelAllOrders (client: Client, message: Dict) {
+    handleCancelAllOrders (client: Client, message: Dict): void {
         //
         //    {
         //        "id": "1512",
@@ -2627,7 +2628,7 @@ export default class okx extends okxRest {
         return message;
     }
 
-    handleAuthenticate (client: Client, message: Dict) {
+    handleAuthenticate (client: Client, message: Dict): void {
         //
         //     { event: "login", success: true }
         //
@@ -2642,7 +2643,7 @@ export default class okx extends okxRest {
         return 'ping';
     }
 
-    handlePong (client: Client, message: any) {
+    handlePong (client: Client, message: string): void {
         client.lastPong = this.milliseconds ();
     }
 
@@ -2701,13 +2702,13 @@ export default class okx extends okxRest {
         return true;
     }
 
-    override handleTextMessage (client: Client, message: string) {
+    override handleTextMessage (client: Client, message: string): void {
         if (message === 'pong') {
             this.handlePong (client, message);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         if (this.handleErrorMessage (client, message) !== true) {
             return;
         }
@@ -2810,7 +2811,7 @@ export default class okx extends okxRest {
         }
     }
 
-    handleUnSubscriptionTrades (client: Client, symbol: string, channel: string) {
+    handleUnSubscriptionTrades (client: Client, symbol: string, channel: string): void {
         const subMessageHash = channel + ':' + symbol;
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
@@ -2819,7 +2820,7 @@ export default class okx extends okxRest {
         }
     }
 
-    handleUnsubscriptionOrderBook (client: Client, symbol: string, channel: string) {
+    handleUnsubscriptionOrderBook (client: Client, symbol: string, channel: string): void {
         const subMessageHash = channel + ':' + symbol;
         const messageHash = 'unsubscribe:orderbook:' + symbol;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
@@ -2828,7 +2829,7 @@ export default class okx extends okxRest {
         }
     }
 
-    handleUnsubscriptionOHLCV (client: Client, symbol: string, channel: string) {
+    handleUnsubscriptionOHLCV (client: Client, symbol: string, channel: string): void {
         const tf = channel.replace ('candle', '');
         const timeframe = this.findTimeframe (tf);
         if (timeframe === undefined) {
@@ -2848,7 +2849,7 @@ export default class okx extends okxRest {
         this.cleanCache ({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [ [ symbol, timeframe ] ] });
     }
 
-    handleUnsubscriptionTicker (client: Client, symbol: string, channel: string) {
+    handleUnsubscriptionTicker (client: Client, symbol: string, channel: string): void {
         const subMessageHash = channel + '::' + symbol;
         const messageHash = 'unsubscribe:ticker:' + symbol;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
@@ -2857,7 +2858,7 @@ export default class okx extends okxRest {
         }
     }
 
-    handleUnsubscriptionMarkPrice (client: Client, symbol: string, channel: string) {
+    handleUnsubscriptionMarkPrice (client: Client, symbol: string, channel: string): void {
         const subMessageHash = channel + '::' + symbol;
         const messageHash = 'unsubscribe:mark-price:' + symbol;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
@@ -2866,7 +2867,7 @@ export default class okx extends okxRest {
         }
     }
 
-    handleUnsubscription (client: Client, message: Dict) {
+    handleUnsubscription (client: Client, message: Dict): void {
         //
         // {
         //     "event": "unsubscribe",
