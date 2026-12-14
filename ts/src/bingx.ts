@@ -7359,7 +7359,8 @@ export default class bingx extends Exchange {
         let version = section[1];
         let access = section[2];
         const isSandbox = this.safeBool (this.options, 'sandboxMode', false);
-        let url = this.implodeHostname (this.urls['api'][type]);
+        const apiUrls: Dict = this.urls['api'];
+        let url = this.implodeHostname (apiUrls[type]);
         if ((isSandbox) && url === undefined) {
             throw new NotSupported (this.id + ' does not have a testnet/sandbox URL for ' + type + ' endpoints');
         }

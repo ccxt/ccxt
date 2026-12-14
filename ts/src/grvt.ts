@@ -1954,7 +1954,7 @@ export default class grvt extends Exchange {
         //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
         //     }
         //
-        const responses = await Promise.all (promises);
+        const responses: Dict[] = await Promise.all (promises);
         const result1 = this.safeDict (responses[0], 'result', {});
         const mainAccountId = this.safeString (result1, 'main_account_id');
         this.options['userMainAccountId'] = mainAccountId;
@@ -2238,7 +2238,7 @@ export default class grvt extends Exchange {
         const orderLegs: Dict[] = this.safeList (order, 'legs', []);
         const legs: List = [];
         for (let i = 0; i < orderLegs.length; i++) {
-            const leg = orderLegs[i];
+            const leg: Dict = orderLegs[i];
             const instrument = this.safeString (leg, 'instrument');
             const market = this.market (instrument);
             const precisionValue = this.precisionFromString (this.safeString (market['precision'], 'base'));
@@ -3287,7 +3287,7 @@ export default class grvt extends Exchange {
         const usesPrivKey = this.usesPrivateKey (); // py transpiler needs this line separated
         const secretOrPrivkey = usesPrivKey ? this.privateKey : this.secret;
         const privateKeyWithoutZero = this.remove0xPrefix (secretOrPrivkey);
-        const signature = ecdsa (this.hash (ethEncodedMessage, keccak, 'hex'), privateKeyWithoutZero, secp256k1, undefined);
+        const signature: Dict = ecdsa (this.hash (ethEncodedMessage, keccak, 'hex'), privateKeyWithoutZero, secp256k1, undefined);
         const rHex = this.safeString (signature, 'r', '');
         const sHex = this.safeString (signature, 's', '');
         const signatureEntry: Dict = {

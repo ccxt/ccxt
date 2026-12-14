@@ -1416,13 +1416,13 @@ export default class apex extends Exchange {
         let marketResolved: Market = market;
         if (market === undefined && marketId !== undefined) {
             if ((this.markets !== undefined) && (marketId in this.markets)) {
-                marketResolved = this.markets[marketId];
+                marketResolved = this.safeDict (this.markets, marketId) as MarketInterface;
             } else if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
-                marketResolved = this.safeDict (this.markets_by_id[marketId], 0) as MarketInterface;
+                marketResolved = this.safeDict (this.safeList (this.markets_by_id, marketId), 0) as MarketInterface;
             } else {
                 const newMarketId = this.addHyphenBeforeUsdt (marketId);
                 if ((this.markets_by_id !== undefined) && (newMarketId in this.markets_by_id)) {
-                    const markets: MarketInterface[] = this.markets_by_id[newMarketId];
+                    const markets: MarketInterface[] = this.safeList (this.markets_by_id, newMarketId, []);
                     const numMarkets = markets.length;
                     for (let i = 0; i < numMarkets; i++) {
                         const secondId = this.safeString (markets[i], 'id2');

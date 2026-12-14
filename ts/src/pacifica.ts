@@ -1740,7 +1740,7 @@ export default class pacifica extends Exchange {
             if (type !== 'limit') {
                 throw new NotSupported (this.id + ' createOrders() supports only type = "limit"! Your value type=' + type);
             }
-            const requestList = this.createOrderRequest (symbol, type, side, amountNumber, priceNumber, orderParams);
+            const requestList: [Dict, string] = this.createOrderRequest (symbol, type, side, amountNumber, priceNumber, orderParams);
             const action: Dict = {
                 'type': 'Create',
                 'data': requestList[0],
@@ -2124,7 +2124,7 @@ export default class pacifica extends Exchange {
         //   "has_more": true
         // }
         //
-        const data = this.addPaginationCursorToResult (response);
+        const data: Dict[] = this.addPaginationCursorToResult (response);
         const result: FundingRateHistory[] = [];
         for (let i = 0; i < data.length; i++) {
             const entry = data[i];
@@ -3742,9 +3742,10 @@ export default class pacifica extends Exchange {
             }
             return result;
         } else if (Array.isArray (value)) {
+            const items: List = value;
             const sortedList: Dict[] = [];
-            for (let i = 0; i < value.length; i++) {
-                sortedList.push (this.sortJsonKeys (value[i]));
+            for (let i = 0; i < items.length; i++) {
+                sortedList.push (this.sortJsonKeys (items[i]));
             }
             return sortedList;
         } else {

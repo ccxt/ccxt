@@ -3,7 +3,7 @@
 
 import hashkeyRest from '../hashkey.js';
 import { AuthenticationError, ExchangeError } from '../base/errors.js';
-import type { List, Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface, NullableList } from '../base/types.js';
+import type { List, Balances, Dict, Dictionary, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface, NullableList } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -59,7 +59,8 @@ export default class hashkey extends hashkeyRest {
             'topic': topic,
             'event': 'sub',
         };
-        const url = this.urls['api']['ws']['public'];
+        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
+        const url = wsUrls['public'];
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
     }
 
@@ -70,7 +71,7 @@ export default class hashkey extends hashkeyRest {
     }
 
     getPrivateUrl (listenKey: Str): string {
-        const wsUrl = this.safeString (this.urls['api']['ws'], 'private');
+        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private');
         if ((wsUrl === undefined) || (listenKey === undefined)) {
             throw new ExchangeError (this.id + ' getPrivateUrl() requires a private websocket url and a listen key');
         }
@@ -143,15 +144,16 @@ export default class hashkey extends hashkeyRest {
         if (timeframe === undefined) {
             return;
         }
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (!(timeframe in this.ohlcvs[symbol])) {
+        const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
+            symbolOhlcvs[timeframe] = new ArrayCacheByTimestamp (limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
         const data = this.safeList (message, 'data', []);
-        const stored = this.ohlcvs[symbol][timeframe];
+        const stored: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
         for (let i = 0; i < data.length; i++) {
             const candle = this.safeDict (data, i, {});
             const parsed = this.parseWsOHLCV (candle, market);
@@ -239,7 +241,7 @@ export default class hashkey extends hashkeyRest {
         const symbol = this.safeString (ticker, 'symbol', '');
         const messageHash = 'ticker:' + symbol;
         this.tickers[(symbol as string)] = ticker;
-        client.resolve (this.tickers[(symbol as string)], messageHash);
+        client.resolve (ticker, messageHash);
     }
 
     /**
@@ -298,11 +300,13 @@ export default class hashkey extends hashkeyRest {
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            this.trades[symbol] = new ArrayCache (limit);
+            tradesBySymbol[symbol] = new ArrayCache (limit);
+            this.trades = tradesBySymbol;
         }
-        const stored = this.trades[symbol];
+        const stored: ArrayCache = tradesBySymbol[symbol];
         let data: NullableList = this.safeList (message, 'data');
         if (data !== undefined) {
             data = this.sortBy (data, 't');
@@ -371,10 +375,12 @@ export default class hashkey extends hashkeyRest {
         const marketId = this.safeString (message, 'symbol');
         const symbol = this.safeSymbol (marketId);
         const messageHash = 'orderbook:' + symbol;
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ({});
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook ({});
+            this.orderbooks = orderbooks;
         }
-        const orderbook = this.orderbooks[symbol];
+        const orderbook: WsOrderBook = orderbooks[symbol];
         const data = this.safeList (message, 'data', []);
         const dataEntry = this.safeDict (data, 0);
         const timestamp = this.safeInteger (dataEntry, 't');
@@ -781,12 +787,18 @@ export default class hashkey extends hashkeyRest {
 
     async loadBalanceSnapshot (client: Client, messageHash: string, type: string) {
         const response = await this.fetchBalance ({ 'type': type });
-        this.balance[type] = this.extend (response, this.safeDict (this.balance, type, {}));
-        // don't remove the future from the .futures cache
+        const balance = this.extend (response, this.safeDict (this.balance, type, {}));
+        this.balance[type] = balance;
         if (messageHash in client.futures) {
-            const future = client.futures[messageHash];
-            future.resolve ();
-            client.resolve (this.balance[type], 'balance:' + type);
+            // Rust stores a handle that must be settled by hash. Keep native futures cached after resolving them.
+            const handle = this.safeDict (client.futures, messageHash);
+            if ((handle !== undefined) && !('resolve' in handle)) {
+                client.resolve (undefined, messageHash);
+            } else {
+                const future = client.reusableFuture (messageHash);
+                future.resolve (undefined);
+            }
+            client.resolve (balance, 'balance:' + type);
         }
     }
 
@@ -827,9 +839,10 @@ export default class hashkey extends hashkeyRest {
         if (code !== undefined) {
             balance[code] = account;
         }
-        this.balance[type] = this.safeBalance (balance);
+        const updatedBalance = this.safeBalance (balance);
+        this.balance[type] = updatedBalance;
         const messageHash = 'balance:' + type;
-        client.resolve (this.balance[type], messageHash);
+        client.resolve (updatedBalance, messageHash);
     }
 
     async authenticate (params: Dict = {}): Promise<Str> {

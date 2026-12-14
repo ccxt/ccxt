@@ -1341,7 +1341,7 @@ export default class hibachi extends Exchange {
         } else {
             // For Trustless account, the key length is 66 including '0x' and we use ECDSA to sign the message
             const hash = this.hash (message, sha256, 'hex');
-            const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+            const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
             const r = this.safeString (signature, 'r', '');
             const s = this.safeString (signature, 's', '');
             const v = this.intToBase16 (signature['v']);

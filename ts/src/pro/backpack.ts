@@ -3,7 +3,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import backpackRest from '../backpack.js';
 import { ArgumentsRequired, BadRequest, BadSymbol, ExchangeError, NotSupported } from '../base/errors.js';
-import type { Balances, Bool, Dict, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
+import type { Balances, Bool, Dict, Dictionary, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, List } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import { eddsa } from '../base/functions/crypto.js';
@@ -305,8 +305,12 @@ export default class backpack extends backpackRest {
                 const symbol = this.safeString (splitHashes, 2);
                 const timeframe = this.safeString (splitHashes, 3);
                 if ((symbol !== undefined) && (timeframe !== undefined) && (symbol in this.ohlcvs)) {
-                    if (timeframe in this.ohlcvs[symbol]) {
-                        delete this.ohlcvs[symbol][timeframe];
+                    const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+                    const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+                    if (timeframe in symbolOhlcvs) {
+                        delete symbolOhlcvs[timeframe];
+                        ohlcvsBySymbol[symbol] = symbolOhlcvs;
+                        this.ohlcvs = ohlcvsBySymbol;
                     }
                 }
             } else if (messageHash.indexOf ('orderbook') >= 0) {
@@ -347,7 +351,7 @@ export default class backpack extends backpackRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
-        const tickers = await this.subscribeWsTickers ('watchTicker', [ symbol ], params);
+        const tickers: Dictionary<Ticker> = await this.subscribeWsTickers ('watchTicker', [ symbol ], params);
         return tickers[this.symbol (symbol)];
     }
 
@@ -671,7 +675,7 @@ export default class backpack extends backpackRest {
      */
     override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         const query = await this.prepareWsStockParams ('watchOHLCV', params);
-        const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, query);
+        const result: Dict = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, query);
         const bySymbol: Dict = result[symbol];
         return bySymbol[timeframe];
     }
@@ -796,15 +800,15 @@ export default class backpack extends backpackRest {
         const stream = this.safeString (message, 'stream', '');
         const parts = stream.split ('.');
         const timeframe = this.safeString (parts, 1, '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
-        if (!(timeframe in this.ohlcvs[symbol])) {
+        const ohlcvsBySymbol: Dictionary<Dictionary<ArrayCacheByTimestamp>> = this.ohlcvs;
+        const symbolOhlcvs: Dictionary<ArrayCacheByTimestamp> = this.safeDict (ohlcvsBySymbol, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            const stored = new ArrayCacheByTimestamp (limit);
-            this.ohlcvs[symbol][timeframe] = stored;
+            symbolOhlcvs[timeframe] = new ArrayCacheByTimestamp (limit);
+            ohlcvsBySymbol[symbol] = symbolOhlcvs;
+            this.ohlcvs = ohlcvsBySymbol;
         }
-        const ohlcv = this.ohlcvs[symbol][timeframe];
+        const ohlcv: ArrayCacheByTimestamp = symbolOhlcvs[timeframe];
         const parsed = this.parseWsOHLCV (data);
         ohlcv.append (parsed);
         const messageHash = 'candles:' + symbol + ':' + timeframe;
@@ -970,12 +974,13 @@ export default class backpack extends backpackRest {
         const marketId = this.safeString (data, 's');
         const market = this.market (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        if (!(symbol in this.trades)) {
+        const tradesBySymbol: Dictionary<ArrayCache> = this.trades;
+        if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            const stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            tradesBySymbol[symbol] = new ArrayCache (limit);
+            this.trades = tradesBySymbol;
         }
-        const cache = this.trades[symbol];
+        const cache: ArrayCache = tradesBySymbol[symbol];
         const trade = this.parseWsTrade (data, market);
         cache.append (trade);
         const messageHash = 'trades:' + symbol;
@@ -1160,10 +1165,12 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const symbol = this.safeSymbol (marketId);
-        if (!(symbol in this.orderbooks)) {
-            this.orderbooks[symbol] = this.orderBook ();
+        const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+        if (!(symbol in orderbooks)) {
+            orderbooks[symbol] = this.orderBook ();
+            this.orderbooks = orderbooks;
         }
-        const storedOrderBook = this.orderbooks[symbol];
+        const storedOrderBook: WsOrderBook = orderbooks[symbol];
         const nonce = this.safeInteger (storedOrderBook, 'nonce');
         const deltaNonce = this.safeInteger (data, 'u');
         const messageHash = 'orderbook:' + symbol;
@@ -1197,10 +1204,9 @@ export default class backpack extends backpackRest {
         orderbook['nonce'] = this.safeInteger (delta, 'u');
         const bids = this.safeList (delta, 'b', []);
         const asks = this.safeList (delta, 'a', []);
-        const storedBids = orderbook['bids'];
-        const storedAsks = orderbook['asks'];
-        this.handleBidAsks (storedBids, bids);
-        this.handleBidAsks (storedAsks, asks);
+        const book: Dict = orderbook;
+        this.handleBidAsks (book['bids'], bids);
+        this.handleBidAsks (book['asks'], asks);
     }
 
     handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {

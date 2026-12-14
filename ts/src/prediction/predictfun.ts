@@ -6,8 +6,9 @@ import { Precise } from '../base/Precise.js';
 import { ArrayCacheByOutcomeById } from '../base/ws/Cache.js';
 import { TRUNCATE, DECIMAL_PLACES } from '../base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ExchangeError, InsufficientFunds, InvalidOrder, MarketClosed, NetworkError, NotSupported, OrderNotFound } from '../base/errors.js';
-import type { Bool, Dict, Endpoint, fetchEventsParams, Fee, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings, List } from '../base/types.js';
+import type { Bool, Dict, Dictionary, Endpoint, fetchEventsParams, Fee, Int, int, Market, Num, NullableDict, OrderSide, OrderType, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionTicker, PredictionTrade, Str, Strings, List } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1784,7 +1785,7 @@ export default class predictfun extends Exchange {
      * @returns {string} the 65 byte signature, 0x prefixed
      */
     signHash (hash: string, privateKey: string): string {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         // assign before padStart so the php str_pad regex matches, it only handles a bare identifier
         const rRaw = this.safeString (signature, 'r', '');
         const sRaw = this.safeString (signature, 's', '');
@@ -3497,10 +3498,12 @@ export default class predictfun extends Exchange {
             const isYesOutcome = this.safeInteger (outcomeInfo, 'indexSet') === 1;
             const outcomeHandle = this.safeString (outcomeObj, 'outcome');
             if (outcomeHandle !== undefined) {
-                if (!(outcomeHandle in this.orderbooks)) {
-                    this.orderbooks[outcomeHandle] = this.orderBook ({});
+                const orderbooks: Dictionary<WsOrderBook> = this.orderbooks;
+                if (!(outcomeHandle in orderbooks)) {
+                    orderbooks[outcomeHandle] = this.orderBook ({});
+                    this.orderbooks = orderbooks;
                 }
-                const orderbook = this.orderbooks[outcomeHandle];
+                const orderbook: WsOrderBook = orderbooks[outcomeHandle];
                 let bids = yesBids;
                 let asks = yesAsks;
                 if (!isYesOutcome) {
