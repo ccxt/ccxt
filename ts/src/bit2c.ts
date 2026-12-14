@@ -933,7 +933,7 @@ export default class bit2c extends Exchange {
         let amount: Str = undefined;
         let orderId: Str = undefined;
         let fee: FeeString = undefined;
-        let side: string;
+        let side: Str = undefined;
         let makerOrTaker: Str = undefined;
         let tradeMarket: Market = undefined;
         const reference = this.safeString (trade, 'reference');
@@ -974,8 +974,8 @@ export default class bit2c extends Exchange {
             price = this.safeString (trade, 'price');
             amount = this.safeString (trade, 'amount');
             tradeMarket = this.safeMarket (undefined, market);
-            side = this.safeValue (trade, 'isBid');
-            if (side !== undefined) {
+            const isBid = this.safeValue (trade, 'isBid');
+            if (isBid !== undefined) {
                 // safeValue already drops an empty string, so a present isBid is a buy here
                 side = 'buy';
             }

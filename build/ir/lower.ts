@@ -25,6 +25,7 @@ import {
     irUnion,
     isBytesIRType,
     isDictIRType,
+    isNullableType,
     isNumericType,
     isStringIRType,
     unwrapNullable,
@@ -2955,7 +2956,8 @@ class SourceLowerer {
                 if (binaryOp === 'pow') {
                     this.usesMath = true;
                 }
-                const t = (args[0]?.type.kind === 'int' && args[1]?.type.kind === 'int') ? IR_INT : IR_FLOAT;
+                const integerArgs = binaryOp !== 'pow' && args.length === 2 && args.every((arg) => unwrapNullable(arg.type).kind === 'int');
+                const t = integerArgs ? IR_INT : IR_FLOAT;
                 return { kind: 'mathBinary', op: binaryOp, left: args[0], right: args[1], type: t, span };
             }
         }
@@ -3175,7 +3177,12 @@ class SourceLowerer {
         if (op === SyntaxKind.QuestionQuestionToken) {
             const left = this.lowerExpr(node.left, env);
             const right = this.lowerExpr(node.right, env);
-            const resType = this.mergeTernaryTypes(unwrapNullable(left.type), right.type);
+            let resType = left.type;
+            if (left.type.kind === 'null') {
+                resType = right.type;
+            } else if (left.type.kind === 'any' || isNullableType(left.type)) {
+                resType = this.mergeTernaryTypes(unwrapNullable(left.type), right.type);
+            }
             return { kind: 'nullishCoalesce', left, right, type: resType, span };
         }
 
@@ -3342,14 +3349,12 @@ class SourceLowerer {
         if (formatIRType(a) === formatIRType(b)) {
             return a;
         }
+        if (a.kind === 'any' || b.kind === 'any') {
+            return irAny();
+        }
         if (isNumericType(a) && isNumericType(b)) {
-            return IR_FLOAT;
-        }
-        if (a.kind === 'any') {
-            return b;
-        }
-        if (b.kind === 'any') {
-            return a;
+            const numeric = unwrapNullable(a).kind === 'int' && unwrapNullable(b).kind === 'int' ? IR_INT : IR_FLOAT;
+            return a.kind === 'nullable' || b.kind === 'nullable' ? irNullable(numeric) : numeric;
         }
         return irUnion([a, b]);
     }

@@ -114,7 +114,7 @@ export default class deepcoin extends deepcoinRest {
         return newValue;
     }
 
-    createPublicRequest (market: Market, requestId: number, topicID: string, suffix: string = '', unWatch: boolean = false): Dict {
+    createPublicRequest (market: Market, requestId: int, topicID: string, suffix: string = '', unWatch: boolean = false): Dict {
         let marketId = this.safeString (market, 'symbol', ''); // spot markets use symbol with slash
         if (this.safeString (market, 'type') === 'swap') {
             marketId = this.safeString (market, 'baseId', '') + this.safeString (market, 'quoteId', ''); // swap markets use symbol without slash
@@ -156,8 +156,8 @@ export default class deepcoin extends deepcoinRest {
         if (existingSubscription === undefined) {
             throw new BadRequest (this.id + ' no subscription for ' + messageHash);
         }
-        const subId = this.safeInteger (existingSubscription, 'id');
-        const request = this.createPublicRequest (market, (subId as number), topicID, suffix, true); // unsubscribe message uses the same id as the original subscribe message
+        const subId: int = this.safeInteger (existingSubscription, 'id', 0);
+        const request = this.createPublicRequest (market, subId, topicID, suffix, true); // unsubscribe message uses the same id as the original subscribe message
         const unsubHash = 'unsubscribe::' + messageHash;
         const subscriptionExtended: Dict = this.extend (subscription, {
             'subHash': messageHash,

@@ -1333,7 +1333,10 @@ export default class bybit extends bybitRest {
             }
         } else {
             // spot private
-            takerOrMaker = this.safeValue (trade, 'm');
+            const isMaker = this.safeBool (trade, 'm');
+            if (isMaker !== undefined) {
+                takerOrMaker = isMaker ? 'maker' : 'taker';
+            }
         }
         const price = this.safeString (trade, 'p');
         const amount = this.safeString2 (trade, 'q', 'v');

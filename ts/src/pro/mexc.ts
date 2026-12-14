@@ -699,7 +699,7 @@ export default class mexc extends mexcRest {
         //    }
         // }
         //
-        let parsed: Dict;
+        let parsed: OHLCV;
         let market: Market = undefined;
         let timeframe: Str = undefined;
         if ('publicSpotKline' in message) {
