@@ -81,7 +81,7 @@ const HOSTED_HINTS: Readonly<Record<string, string>> = Object.freeze ({
     'BAD_REQUEST': 'check the arguments against the tool schema (describe_exchange lists what this exchange supports)',
 });
 
-function errorClassNames (error: any): string[] {
+export function errorClassNames (error: any): string[] {
     const names: string[] = [];
     let proto = Object.getPrototypeOf (error);
     while (proto && proto.constructor && proto.constructor.name !== 'Object') {

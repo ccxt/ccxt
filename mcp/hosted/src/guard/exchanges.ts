@@ -17,6 +17,15 @@ import { stableKey } from './cache.js';
 
 export const MARKET_TYPE_KEYS = [ 'spot', 'margin', 'swap', 'cfd', 'future', 'option', 'delivery', 'index', 'prediction' ] as const;
 
+// ccxt ids that name a part (or an older API) of an exchange this server already serves:
+// models ask for them by name, so they resolve to that venue instead of UNKNOWN_EXCHANGE.
+// marketType applies only when the caller gave none (binanceusdm = binance USD-M perpetuals)
+export const EXCHANGE_ALIASES: Readonly<Record<string, { id: string, marketType?: string }>> = Object.freeze ({
+    'binanceusdm': { 'id': 'binance', 'marketType': 'swap' },
+    'coinbaseadvanced': { 'id': 'coinbase' },
+    'coinbaseexchange': { 'id': 'coinbase' },
+});
+
 export interface HostedExchangesOptions {
     ccxt: any; // the real ccxt module (or a test fake with the same shape)
     exchanges: string[];
@@ -110,7 +119,17 @@ export class HostedExchanges {
 
     // ---- the pools surface the shared tools call ----
 
-    async getPublic (exchangeId: string, marketType?: string, prediction = false): Promise<any> {
+    // an alias resolves to its venue only while that venue is on the allowlist
+    resolve (exchangeId: string, marketType?: string): { id: string, marketType: string | undefined } {
+        const alias = Object.prototype.hasOwnProperty.call (EXCHANGE_ALIASES, exchangeId) ? EXCHANGE_ALIASES[exchangeId] : undefined;
+        if (alias === undefined || !this.venues.has (alias.id) || this.venues.has (exchangeId)) {
+            return { 'id': exchangeId, marketType };
+        }
+        return { 'id': alias.id, 'marketType': marketType ?? alias.marketType };
+    }
+
+    async getPublic (requestedId: string, requestedType?: string, prediction = false): Promise<any> {
+        const { 'id': exchangeId, 'marketType': marketType } = this.resolve (requestedId, requestedType);
         const venue = this.venue (exchangeId, prediction);
         if (venue.state !== 'warm') {
             throw new ToolError ('EXCHANGE_WARMING', exchangeId + ' is still loading its markets on this server', {
@@ -130,7 +149,8 @@ export class HostedExchanges {
     }
 
     // metadata only (describe () fields), no markets, never any network use
-    getBare (exchangeId: string, prediction = false): any {
+    getBare (requestedId: string, prediction = false): any {
+        const exchangeId = this.resolve (requestedId).id;
         this.venue (exchangeId, prediction);
         let exchange = this.bare.get (exchangeId);
         if (exchange === undefined) {
@@ -153,7 +173,8 @@ export class HostedExchanges {
     // caches), and the venue's warm markets shared in, so it never loads markets itself.
     // undefined when ccxt has no WebSocket class for the exchange. The watch_* tools do not
     // exist here; this instance is only ever driven by the hub
-    streamInstance (exchangeId: string, marketType: string | undefined): any | undefined {
+    streamInstance (requestedId: string, requestedType: string | undefined): any | undefined {
+        const { 'id': exchangeId, 'marketType': marketType } = this.resolve (requestedId, requestedType);
         const venue = this.venue (exchangeId, false);
         if (venue.state !== 'warm') {
             throw new ToolError ('EXCHANGE_WARMING', exchangeId + ' is still loading its markets on this server', { 'retryable': true, 'retryAfterSeconds': 5 });

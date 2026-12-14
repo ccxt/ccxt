@@ -192,6 +192,10 @@ export class FakeExchange {
     }
 
     async fetchOpenInterestHistory (symbol: string, _timeframe = '1h', since?: number, limit = 100): Promise<any> {
+        // like binance, which keeps only the last 30 days and answers an older startTime with a 400
+        if (since !== undefined && since < OPEN_INTEREST_HISTORY_START) {
+            throw new BadRequest ('fakex GET https://fakex.test/openInterestHist 400 Bad Request {"code":-1130,"msg":"startTime invalid"}');
+        }
         const start = since ?? 1700000000000;
         return Array.from ({ 'length': limit }, (_, i) => ({ symbol, 'openInterestAmount': 1000 + i, 'openInterestValue': (1000 + i) * 50000, 'timestamp': start + i * 3600000, 'datetime': new Date (start + i * 3600000).toISOString (), 'info': { 'raw': true } }));
     }
@@ -342,6 +346,12 @@ export class FakeExchange {
 
 // constructor.name === 'BadSymbol' matches the registry's fatal-error regex
 class BadSymbol extends Error {}
+
+// matched by class name, as ccxt's BadRequest is
+class BadRequest extends Error {}
+
+// the earliest since fakex's open interest history accepts
+export const OPEN_INTEREST_HISTORY_START = 1690000000000;
 
 // ccxt.pro rejects pending watch futures with this when a socket is closed
 class ExchangeClosedByUser extends Error {}

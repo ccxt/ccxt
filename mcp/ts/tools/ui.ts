@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ServerContext } from '../types.js';
 import { ok, TICKER_FIELDS } from '../format.js';
-import { ToolError } from '../errors.js';
+import { ToolError, errorClassNames } from '../errors.js';
 import { run, hasOwn, tradesSinceTolerance, clampLimit, limitParam, limitClamped, limitClampedNotice, sinceGapNotice, timeframeMs, parseSince, marketTypeMismatchNotice, fetchTickerList, normalizeBookSide, badTimeframe, joinNotices, missingTickersNotice, exchangeParam, predictionParam, paramsParam, sinceParam, symbolParam, marketTypeParam, MAX_CODE_LENGTH, MAX_SYMBOLS } from './common.js';
 import { UI_STATUSES, uiToolMeta, uiNotice, decideUiStatus, uiSupport, requestClientCapabilities, attachesView, registerUiResources, type UiPayload, type ViewName } from '../ui.js';
 import { currentRequestScope } from '../request-scope.js';
@@ -327,6 +327,16 @@ async function perSymbol (exchange: any, request: TableRequest, bulk: string, si
         }
     }
     return records;
+}
+
+// the exchange refused the request itself (BadRequest, not a missing symbol or method)
+// while a since was set: the case where dropping since is worth one retry
+function rejectedSince (error: any, sinceMs: number | undefined): boolean {
+    if (sinceMs === undefined || error instanceof ToolError) {
+        return false;
+    }
+    const names = errorClassNames (error);
+    return names.includes ('BadRequest') && !names.includes ('BadSymbol');
 }
 
 const TIME_COLUMN: TableColumn = { 'key': 'timestamp', 'label': 'Time', 'kind': 'time' };
@@ -715,7 +725,21 @@ export function registerUiTools (server: McpServer, ctx: ServerContext): void {
         const rowLimit = clampLimit (limit, TABLE_DEFAULT_LIMIT, TABLE_MAX_LIMIT);
         const clamped = dataset.series ? limitClamped (limit, rowLimit) : undefined;
         const sinceMs = dataset.series ? parseSince (exchange, since) : undefined;
-        const records = await dataset.fetch (exchange, { 'symbols': requested, 'timeframe': frame, 'since': sinceMs, 'limit': rowLimit, 'params': params ?? {} });
+        const request: TableRequest = { 'symbols': requested, 'timeframe': frame, 'since': sinceMs, 'limit': rowLimit, 'params': params ?? {} };
+        let records: any[];
+        let sinceRejected: string | undefined;
+        try {
+            records = await dataset.fetch (exchange, request);
+        } catch (error: any) {
+            // history endpoints often serve only a recent window (binance open interest:
+            // the last 30 days) and answer an older since with a bare 400: retry once
+            // without since and say so, rather than fail on a since the user did not need
+            if (!rejectedSince (error, sinceMs)) {
+                throw error;
+            }
+            records = await dataset.fetch (exchange, { ...request, 'since': undefined });
+            sinceRejected = exchange.id + ' rejected the requested since (' + new Date (sinceMs as number).toISOString () + ') for ' + data + ', likely because its endpoint serves only recent history: these are the most recent rows instead. Do not present them as the range starting at since';
+        }
         const table = buildTable (dataset, records, rowLimit);
         const timestamps = (dataset.series && table.columns[0]?.key === 'timestamp') ? table.rows.map ((row) => row[0]) : [];
         const returned = new Set (dataset.series ? requested : table.rows.map ((row) => row[0]));
@@ -730,7 +754,8 @@ export function registerUiTools (server: McpServer, ctx: ServerContext): void {
                 limitClampedNotice (clamped),
                 (table.rows.length === 0) ? 'the exchange returned no rows for this request' : undefined,
                 missing.length ? 'no data was returned for: ' + missing.join (', ') : undefined,
-                sinceGapNotice (exchange.id, sinceMs, timestamps, tradesSinceTolerance (timestamps), 'row'),
+                sinceRejected,
+                (sinceRejected === undefined) ? sinceGapNotice (exchange.id, sinceMs, timestamps, tradesSinceTolerance (timestamps), 'row') : undefined,
                 marketTypeMismatchNotice (exchange, requested, marketType),
             ],
             'base': {

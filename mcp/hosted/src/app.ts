@@ -7,6 +7,7 @@ import type { HostedConfig } from './config.js';
 import { canonicalUrl } from './config.js';
 import { CidrSet, PROXY_PEERS } from './ip.js';
 import { clientIp, identifyClient, jsonDepthExceeds, RateLimiter, requestCost } from './limits.js';
+import { EXCHANGE_ALIASES } from './guard/exchanges.js';
 import { HostedToolProfile, HOSTED_INSTRUCTIONS, HOSTED_TOOLS } from './profile.js';
 import { LIVE_TOOL } from '../../ts/tools/live.js';
 import { viewAnalyticsCsp, viewContentsMeta } from '../../ts/ui.js';
@@ -118,7 +119,7 @@ function messageFacts (body: any, headers: Headers, allowlist: readonly string[]
     const rawName = (rawMethod === 'tools/call' && typeof params?.name === 'string') ? params.name : undefined;
     const name = (rawName === undefined) ? undefined : (Object.prototype.hasOwnProperty.call (HOSTED_TOOLS, rawName) ? rawName : 'unknown');
     const rawExchange = params?.arguments?.exchange;
-    const exchange = (typeof rawExchange === 'string' && EXCHANGE_ID.test (rawExchange) && allowlist.includes (rawExchange)) ? rawExchange : undefined;
+    const exchange = (typeof rawExchange === 'string' && EXCHANGE_ID.test (rawExchange) && (allowlist.includes (rawExchange) || Object.prototype.hasOwnProperty.call (EXCHANGE_ALIASES, rawExchange))) ? rawExchange : undefined;
     const clientName = (typeof meta?.[CLIENT_INFO_META]?.name === 'string')
         ? meta[CLIENT_INFO_META].name
         : ((method === 'initialize' && typeof params?.clientInfo?.name === 'string') ? params.clientInfo.name : undefined);

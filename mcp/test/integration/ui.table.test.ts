@@ -69,6 +69,22 @@ test ('show_table: symbols without data are named, and the limit is clamped and 
     await client.close ();
 });
 
+test ('show_table: a since the exchange rejects falls back to the most recent rows, and says so', async () => {
+    const client = await connectUi ();
+    const old = '2023-01-01T00:00:00Z';
+    const { result, envelope, structured } = await callRaw (client, 'show_table', { 'exchange': 'fakex', 'data': 'open_interest_history', 'symbols': [ SWAP ], 'since': old, 'limit': 5 });
+    assert.notEqual (result.isError, true);
+    assert.equal (structured.rows.length, 5);
+    assert.deepEqual (structured.rows[4], [ T0, 1000, 1000 * 50000 ], 'the rows fakex serves without a since');
+    assert.match (envelope.meta.notice, /fakex rejected the requested since \(2023-01-01T00:00:00\.000Z\) for open_interest_history/);
+    assert.doesNotMatch (envelope.meta.notice, /did not return data from since —/, 'one notice about since, not two');
+    // a since inside the window is passed through untouched
+    const recent = await callRaw (client, 'show_table', { 'exchange': 'fakex', 'data': 'open_interest_history', 'symbols': [ SWAP ], 'since': T0, 'limit': 5 });
+    assert.equal (recent.structured.rows[4][0], T0);
+    assert.doesNotMatch (String (recent.envelope.meta.notice ?? ''), /rejected the requested since/);
+    await client.close ();
+});
+
 test ('show_table: bad requests are plain errors that never reach the exchange', async () => {
     const client = await connectUi ();
     const code = async (args: any): Promise<string> => {

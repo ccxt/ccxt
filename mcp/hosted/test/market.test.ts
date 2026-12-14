@@ -114,3 +114,37 @@ test ('market: show_table serves its fixed datasets through the guard, cached, a
         await harness.close ();
     }
 });
+
+test ('market: ccxt ids for a part of a served exchange resolve to it (binanceusdm, coinbaseexchange)', async () => {
+    const harness = await startHarness (GENEROUS, { 'ids': [ 'binance', 'coinbase' ] });
+    try {
+        const usdm = await callTool (harness.url, 'get_tickers', { 'exchange': 'binanceusdm', 'symbol': 'BTC/USDT:USDT' });
+        assert.equal (usdm.envelope.ok, true, JSON.stringify (usdm.envelope));
+        assert.equal (usdm.envelope.meta.exchange, 'binance');
+        const call = harness.venue.control.calls.at (-1)!;
+        assert.equal (call.exchange, 'binance');
+        assert.equal (call.defaultType, 'swap', 'binanceusdm means the USD-M perpetuals');
+        // a marketType the caller gave wins over the alias's
+        await callTool (harness.url, 'get_tickers', { 'exchange': 'binanceusdm', 'symbol': 'BTC/USDT', 'marketType': 'spot' });
+        assert.equal (harness.venue.control.calls.at (-1)!.defaultType, 'spot');
+        const pro = await callTool (harness.url, 'get_tickers', { 'exchange': 'coinbaseexchange', 'symbol': 'BTC/USDT' });
+        assert.equal (pro.envelope.ok, true);
+        assert.equal (pro.envelope.meta.exchange, 'coinbase');
+        assert.equal (harness.venue.control.calls.at (-1)!.defaultType, undefined);
+        const described = await callTool (harness.url, 'describe_exchange', { 'exchange': 'coinbaseadvanced' });
+        assert.equal (described.envelope.data.id, 'coinbase');
+        assert.equal (harness.telemetry.summaries.at (-1)!.exchange, 'coinbaseadvanced', 'the request summary keeps the id the caller asked for');
+    } finally {
+        await harness.close ();
+    }
+});
+
+test ('market: an alias of an exchange this server does not serve stays unknown', async () => {
+    const harness = await startHarness (GENEROUS);
+    try {
+        const { envelope } = await callTool (harness.url, 'get_tickers', { 'exchange': 'binanceusdm', 'symbol': 'BTC/USDT:USDT' });
+        assert.equal (envelope.error.code, 'UNKNOWN_EXCHANGE');
+    } finally {
+        await harness.close ();
+    }
+});
