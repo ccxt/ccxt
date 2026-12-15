@@ -2136,18 +2136,22 @@ class htx extends \ccxt\async\htx {
         //     }
         //
         $channel = $this->safe_string($message, 'ch');
+        $topic = $this->safe_string($message, 'topic');
+        // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        $objectData = $this->safe_dict($message, 'data', array());
         $data = $this->safe_list($message, 'data', array());
-        $timestamp = $this->safe_integer($data, 'changeTime', $this->safe_integer($message, 'ts'));
+        $isObjectData = ($channel !== null) || ($topic === 'account');
+        $timestamp = $this->safe_integer($objectData, 'changeTime', $this->safe_integer($message, 'ts'));
         $this->balance['timestamp'] = $timestamp;
         $this->balance['datetime'] = $this->iso8601($timestamp);
-        $this->balance['info'] = $this->safe_list($message, 'data', array());
+        $this->balance['info'] = ($isObjectData) ? $objectData : $data;
         if ($channel !== null) {
             // spot balance
-            $currencyId = $this->safe_string($data, 'currency');
+            $currencyId = $this->safe_string($objectData, 'currency');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
-            $account['free'] = $this->safe_string($data, 'available');
-            $account['total'] = $this->safe_string($data, 'balance');
+            $account['free'] = $this->safe_string($objectData, 'available');
+            $account['total'] = $this->safe_string($objectData, 'balance');
             if ($code !== null) {
                 $this->balance[$code] = $account;
             }
@@ -2155,13 +2159,11 @@ class htx extends \ccxt\async\htx {
             $client->resolve($this->balance, $channel);
         } else {
             // contract balance
-            $topic = $this->safe_string($message, 'topic');
             if ($topic === null) {
                 return;
             }
             if ($topic === 'account') {
-                $accountData = $this->safe_dict($message, 'data', array());
-                $details = $this->safe_list($accountData, 'details', array());
+                $details = $this->safe_list($objectData, 'details', array());
                 $detailsLength = count($details);
                 for ($i = 0; $i < $detailsLength; $i++) {
                     $detail = $this->safe_dict($details, $i);
