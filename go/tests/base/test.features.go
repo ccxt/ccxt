@@ -7,76 +7,61 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFeaturesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFeaturesBody(ch, exchange, skippedProperties)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		marketTypes := []string{"spot", "swap", "future", "option"}
+		subTypes := []string{"linear", "inverse"}
+		features := exchange.GetFeatures()
+		keys1 := []string{}
+		for key := range features {
+			keys1 = append(keys1, key)
+		}
+		keys := keys1
+		for i := 0; i < len(keys); i++ {
+			AssertInArray(exchange, skippedProperties, "features", keys, i, marketTypes, true)
+			marketType := keys[i]
+			value := exchange.SafeDict(features, marketType)
+			if IsEqual(value, nil) {
+				continue
+			}
+			if marketType == "spot" {
+				typed2, _ := value.(map[string]any)
+				TestFeaturesInner(exchange, skippedProperties, typed2)
+			} else {
+				typed3, _ := value.(map[string]any)
+				keys4 := []string{}
+				for key := range typed3 {
+					keys4 = append(keys4, key)
+				}
+				subKeys := keys4
+				for j := 0; j < len(subKeys); j++ {
+					subKey := subKeys[j]
+					AssertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes, true)
+					subValue := exchange.SafeDict(value, subKey)
+					if !IsEqual(subValue, nil) {
+						typed5, _ := subValue.(map[string]any)
+						TestFeaturesInner(exchange, skippedProperties, typed5)
+					}
+				}
+			}
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
 }
-func testFeaturesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var marketTypes []any = []any{"spot", "swap", "future", "option"}
-	var subTypes []any = []any{"linear", "inverse"}
-	var features map[string]any = exchange.GetFeatures()
-	var keys []string = nil
-	if features != nil {
-		keys = make([]string, 0, len(features))
-		for objectKey := range features {
-			keys = append(keys, objectKey)
-		}
-	}
-	for i := 0; i < len(keys); i++ {
-		AssertInArray(exchange, skippedProperties, "features", keys, i, marketTypes, true)
-		var marketType string = keys[i]
-		value, _ := features[marketType].(map[string]any)
-		// Assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
-		if value == nil {
-			continue
-		}
-		if marketType == "spot" {
-			TestFeaturesInner(exchange, skippedProperties, value)
-		} else {
-			var subKeys []string = nil
-			if value != nil {
-				subKeys = make([]string, 0, len(value))
-				for objectKey := range value {
-					subKeys = append(subKeys, objectKey)
-				}
-			}
-			for j := 0; j < len(subKeys); j++ {
-				var subKey string = subKeys[j]
-				AssertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes, true)
-				subValue, _ := value[subKey].(map[string]any)
-				// sometimes it might not be available for exchange, eg. future>inverse)
-				if subValue != nil {
-					TestFeaturesInner(exchange, skippedProperties, subValue)
-				}
-			}
-		}
-	}
 
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
-}
 func TestFeaturesInner(exchange ccxt.ICoreExchange, skippedProperties map[string]any, featureObj map[string]any) {
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"sandbox": false,
 		"createOrder": map[string]any{
-			"marginMode":   false,
-			"triggerPrice": false,
-			"triggerPriceType": map[string]any{
-				"mark":  false,
-				"last":  false,
-				"index": false,
-			},
-			"stopLossPrice":   false,
-			"takeProfitPrice": false,
-			"attachedStopLossTakeProfit": map[string]any{
-				"triggerPriceType": map[string]any{
-					"last":  false,
-					"mark":  false,
-					"index": false,
-				},
-				"price": false,
-			},
+			"marginMode":                 false,
+			"triggerPrice":               false,
+			"triggerPriceType":           map[string]any{"mark": false, "last": false, "index": false},
+			"stopLossPrice":              false,
+			"takeProfitPrice":            false,
+			"attachedStopLossTakeProfit": map[string]any{"triggerPriceType": map[string]any{"last": false, "mark": false, "index": false}, "price": false},
 			"timeInForce": map[string]any{
 				"GTC": false,
 				"IOC": false,
@@ -87,9 +72,7 @@ func TestFeaturesInner(exchange ccxt.ICoreExchange, skippedProperties map[string
 			"hedged":   false,
 			"trailing": false,
 		},
-		"createOrders": map[string]any{
-			"max": 5,
-		},
+		"createOrders": map[string]any{"max": 5},
 		"fetchMyTrades": map[string]any{
 			"marginMode":     false,
 			"daysBack":       0,
@@ -129,26 +112,20 @@ func TestFeaturesInner(exchange ccxt.ICoreExchange, skippedProperties map[string
 			"trailing":         false,
 			"symbolRequired":   false,
 		},
-		"fetchOHLCV": map[string]any{
-			"limit": 0,
-		},
+		"fetchOHLCV": map[string]any{"limit": 0},
 	}
-	var featureKeys []string = nil
-	if featureObj != nil {
-		featureKeys = make([]string, 0, len(featureObj))
-		for objectKey := range featureObj {
-			featureKeys = append(featureKeys, objectKey)
-		}
+	keys1 := []string{}
+	for key := range featureObj {
+		keys1 = append(keys1, key)
 	}
-	var allMethods []string = nil
-	if exchange.GetHas() != nil {
-		allMethods = make([]string, 0, len(exchange.GetHas()))
-		for objectKey := range exchange.GetHas() {
-			allMethods = append(allMethods, objectKey)
-		}
+	featureKeys := keys1
+	keys2 := []string{}
+	for key := range exchange.GetHas() {
+		keys2 = append(keys2, key)
 	}
+	allMethods := keys2
 	for i := 0; i < len(featureKeys); i++ {
 		AssertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods, true)
-		AssertStructure(exchange, skippedProperties, "features", featureObj, format, nil, true) // deep structure check
+		AssertStructure(exchange, skippedProperties, "features", featureObj, format, nil, true)
 	}
 }
