@@ -2550,8 +2550,20 @@ func (this *Htx) HandleBalance(client ccxt.ClientInterface, message map[string]a
 	//     }
 	//
 	var channel *string = this.SafeString(message, "ch")
-	var data, _ = message["data"].([]any)
-	var timestamp *int64 = this.SafeInteger(data, "changeTime", this.SafeInteger(message, "ts"))
+	var topic *string = this.SafeString(message, "topic")
+	// "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+	var objectData map[string]any
+	objectData, _ = message["data"].(map[string]any)
+	if objectData == nil {
+		objectData = map[string]any{}
+	}
+	var data []any
+	data, _ = message["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
+	var isObjectData bool = (channel != nil) || (topic != nil && *topic == "account")
+	var timestamp *int64 = this.SafeInteger(objectData, "changeTime", this.SafeInteger(message, "ts"))
 	if timestamp != nil {
 		this.Balance.Store("timestamp", *timestamp)
 	} else {
@@ -2562,14 +2574,19 @@ func (this *Htx) HandleBalance(client ccxt.ClientInterface, message map[string]a
 	} else {
 		this.Balance.Store("datetime", nil)
 	}
-	this.Balance.Store("info", this.SafeList(message, "data", []any{}))
+	this.Balance.Store("info", func() any {
+		if isObjectData {
+			return objectData
+		}
+		return data
+	}())
 	if channel != nil {
 		// spot balance
-		var currencyId *string = this.SafeString(data, "currency")
+		var currencyId *string = this.SafeString(objectData, "currency")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
-		account["free"] = this.SafeString(data, "available")
-		account["total"] = this.SafeString(data, "balance")
+		account["free"] = this.SafeString(objectData, "available")
+		account["total"] = this.SafeString(objectData, "balance")
 		if code != nil {
 			this.Balance.Store(*code, account)
 		}
@@ -2577,13 +2594,11 @@ func (this *Htx) HandleBalance(client ccxt.ClientInterface, message map[string]a
 		client.Resolve(ccxt.SafeMapToMap(this.Balance), channel)
 	} else {
 		// contract balance
-		var topic *string = this.SafeString(message, "topic")
 		if topic == nil {
 			return
 		}
 		if topic != nil && *topic == "account" {
-			var accountData, _ = message["data"].(map[string]any)
-			var details, _ = accountData["details"].([]any)
+			var details, _ = objectData["details"].([]any)
 			var detailsLength int = len(details)
 			for i := 0; i < detailsLength; i++ {
 				var detail, _ = details[i].(map[string]any)
@@ -3461,7 +3476,7 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 			"currency": feeCurrency,
 		}
 	}
-	var literal287531 map[string]any = map[string]any{
+	var literal287731 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -3477,9 +3492,9 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 		"fee":          fee,
 	}
 	if typeVar != nil {
-		literal287531["type"] = *typeVar
+		literal287731["type"] = *typeVar
 	}
-	return ccxt.TradeToMap(this.SafeTrade(literal287531, marketResolved))
+	return ccxt.TradeToMap(this.SafeTrade(literal287731, marketResolved))
 }
 func (this *Htx) GetUrlByMarketType(typeVar *string, isLinear bool, isPrivate bool, isFeed bool, isV5 bool) *string {
 	var api string = *this.SafeString(this.Options, "api", "api")
