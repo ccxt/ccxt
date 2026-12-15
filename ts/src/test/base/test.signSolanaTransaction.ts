@@ -18,6 +18,7 @@ function testSignSolanaTransaction () {
     const message = 'Sign in to raydium.io: 1700000000';
     const messageSignature = exchange.signSolanaMessage (message);
     assert (messageSignature === '3ZUYARsnUggC4Pb9Zgf8V5zkpKsPt8dEqh85oap9ET6ZKf2Y7RQEjxyHedy3XjGjA5aiWUgzAk6mZsYC4126vFFm');
+    assert (exchange.signSolanaMessage ('Solana é 🚀') === '3qbZZFdCBkoiHi8Y6uRoPvW277Ms6gx45oMxuzRWmky6xkW1ZFMsAD6kz1xTGkqtHzT9Kg7w4Etr5UFMgPvtZbNv');
 
     // a bare 32-byte seed and the solana-keygen JSON byte array must sign identically
     const exchangeSeedOnly = new ccxt.Exchange ({
@@ -30,6 +31,11 @@ function testSignSolanaTransaction () {
         'privateKey': secretJsonArray,
     });
     assert (exchangeJsonArray.signSolanaMessage (message) === messageSignature);
+    assert (exchange.parseHexByte ('00') === 0);
+    assert (exchange.parseHexByte ('ff') === 255);
+    assert (exchange.parseHexByte ('g1') === -1);
+    assert (exchange.parseHexByte ('f') === -1);
+    assert (exchange.parseHexByte ('') === -1);
 
     // single-signature transaction: [0x01][64 zero bytes][message "solana-test-message-bytes"]
     const unsignedSingle = 'AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABzb2xhbmEtdGVzdC1tZXNzYWdlLWJ5dGVz';
