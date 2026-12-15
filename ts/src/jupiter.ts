@@ -287,7 +287,8 @@ export default class jupiter extends Exchange {
      * @returns {object} unsigned claim transaction that must be signed and submitted by the caller
      */
     override async collectFees (poolId: string, params: Dict = {}): Promise<Dict> {
-        if (poolId === undefined) {
+        const poolAddress = this.safeString ({ 'poolId': poolId }, 'poolId');
+        if (poolAddress === undefined) {
             throw new ArgumentsRequired (this.id + ' collectFees() requires a DBC pool id');
         }
         const ownerWallet = this.safeString (params, 'ownerWallet');
@@ -297,7 +298,7 @@ export default class jupiter extends Exchange {
         }
         const response = await this.studioPublicPostDbcFeeCreateTx (this.extend (this.omit (params, [ 'ownerWallet', 'maxQuoteAmount' ]), {
             'ownerWallet': ownerWallet,
-            'poolAddress': poolId,
+            'poolAddress': poolAddress,
             'maxQuoteAmount': maxQuoteAmount,
         }));
         //

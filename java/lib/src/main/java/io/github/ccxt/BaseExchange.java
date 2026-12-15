@@ -1129,6 +1129,10 @@ public class BaseExchange implements SharedExchangeSurface {
         return new String((byte[]) buff, java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    public byte[] stringToBinary(String text) {
+        return text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     public static String binaryToBase64(Object buff) {
         return Encode.binaryToBase64((byte[]) buff);
     }
