@@ -4880,6 +4880,13 @@ class BaseExchange(object):
         fee = self.safe_dict(container, 'fee')
         feeDefined = fee is not None
         feesDefined = self.safe_list(container, 'fees') is not None
+        if not feeDefined and not feesDefined:
+            # the common case for public trades: the fee is empty and `fees` is an empty array
+            emptyFee = {
+                'cost': None,
+                'currency': None,
+            }
+            return [emptyFee, parsedFees]
         # parsing only if at least one of them is defined
         if feeDefined or feesDefined:
             feeList = []
