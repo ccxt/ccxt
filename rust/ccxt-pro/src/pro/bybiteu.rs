@@ -86,7 +86,7 @@ impl Bybiteu {
         let parentWsDescribe: crate::value::Dict = self.parent.describe_data();
         let extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&parentWsDescribe]);
         return self.deep_extend_t(extended, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("id".to_string(), Value::Str("bybiteu".into()));
         m.insert("name".to_string(), Value::Str("Bybit EU".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("EU".into())]));
@@ -99,7 +99,7 @@ impl Bybiteu {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("wss://stream.{hostname}/v5/public/spot".into()));
         m.insert("inverse".to_string(), Value::Str("wss://stream.{hostname}/v5/public/inverse".into()));
         m.insert("option".to_string(), Value::Str("wss://stream.{hostname}/v5/public/option".into()));
@@ -107,7 +107,7 @@ impl Bybiteu {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unified".to_string(), Value::Str("wss://stream.{hostname}/v5/private".into()));
@@ -128,7 +128,7 @@ impl Bybiteu {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/spot".into()));
         m.insert("inverse".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/inverse".into()));
         m.insert("linear".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/public/linear".into()));
@@ -136,7 +136,7 @@ impl Bybiteu {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unified".to_string(), Value::Str("wss://stream-testnet.{hostname}/v5/private".into()));
@@ -157,7 +157,7 @@ impl Bybiteu {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Str("wss://stream.{hostname}/v5/public/spot".into()));
         m.insert("inverse".to_string(), Value::Str("wss://stream.{hostname}/v5/public/inverse".into()));
         m.insert("option".to_string(), Value::Str("wss://stream.{hostname}/v5/public/option".into()));
@@ -165,7 +165,7 @@ impl Bybiteu {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("unified".to_string(), Value::Str("wss://stream-demo.{hostname}/v5/private".into()));

@@ -68,7 +68,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             percentage = None;
         }
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), self.parse_date(self.safe_string_k(&lastTrade, "date", &[]), &[]));
         m.insert("datetime".to_string(), self.iso8601(self.parse_date(self.safe_string_k(&lastTrade, "date", &[]), &[])));
@@ -111,7 +111,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             m
         });
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string_k(&trade, "id", &[]));
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -156,7 +156,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             feeCurrency = self.safe_string_upper_k_opt(&marketResolved, "baseId", &[]);
         }
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("id".to_string(), self.safe_string_k(order, "id", &[]));
         m.insert("info".to_string(), Value::from(order));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "client_order_id", &[]));
@@ -206,7 +206,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         let fees: crate::value::Dict = self.safe_dict_k_t(&market, "default_fees");
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(31);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -242,7 +242,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("amount".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), self.safe_number_k(&market, "quantity_min", &[]));
@@ -286,7 +286,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         let currencyCode: Option<String> = self.safe_currency_code(None, currency);
         let unifiedNetwork: Option<String> = self.network_id_to_code(networkId.as_deref(), currencyCode.as_deref());
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("address".to_string(), self.safe_string_k(depositAddress, "address", &[]));
         m.insert("tag".to_string(), self.safe_string_k(depositAddress, "tag", &[]));
         m.insert("currency".to_string(), currencyCode.map(Value::from).unwrap_or(Value::Null));
@@ -341,7 +341,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             }
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::from(item));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -386,7 +386,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             let networkDepositInfo: crate::value::Dict = self.safe_dict_k_t(&network, "deposit_info");
             if (networkCode.is_some()) {
                 parsedNetworks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), rawCurrency.clone());
         m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::from(networkCode.as_deref()));
@@ -424,7 +424,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
         }
         }
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::Null);
@@ -491,7 +491,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             m
         });
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), self.safe_string_k(transaction, "sn", &[]));
         m.insert("txid".to_string(), self.safe_string_k(&cryptoDetails, "transaction_id", &[]));
@@ -592,7 +592,7 @@ impl crate::exchange::DerivedExchange for Foxbit {
             headersValue.insert("X-FB-ACCESS-SIGNATURE".into(), Value::from(signature));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
@@ -676,7 +676,7 @@ impl std::ops::DerefMut for Foxbit {
 impl Foxbit {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("id".to_string(), Value::Str("foxbit".into()));
         m.insert("name".to_string(), Value::Str("Foxbit".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("pt-BR".into())]));
@@ -686,7 +686,7 @@ impl Foxbit {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(43);
         m.insert("CORS".to_string(), Value::Bool(true));
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Null);
@@ -733,7 +733,7 @@ impl Foxbit {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
         m.insert("15m".to_string(), Value::Str("15m".into()));
@@ -750,7 +750,7 @@ impl Foxbit {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/1f8faca2-ae2f-4222-b33e-5671e7d873dd".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -767,7 +767,7 @@ impl Foxbit {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("400".to_string(), Value::Str("BadRequest".into()));
         m.insert("429".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("404".to_string(), Value::Str("BadRequest".into()));
@@ -817,7 +817,7 @@ impl Foxbit {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("currencies".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(5));
@@ -870,7 +870,7 @@ impl Foxbit {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("accounts".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(2));
@@ -924,7 +924,7 @@ impl Foxbit {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("orders".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(2));
@@ -987,7 +987,7 @@ impl Foxbit {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("feeSide".to_string(), Value::Str("get".into()));
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
@@ -1001,7 +1001,7 @@ impl Foxbit {
     let mut m = indexmap::IndexMap::new();
         m.insert("sandboxMode".to_string(), Value::Bool(false));
         m.insert("networksById".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("algorand".to_string(), Value::Str("ALGO".into()));
         m.insert("arbitrum".to_string(), Value::Str("ARBITRUM".into()));
         m.insert("avalanchecchain".to_string(), Value::Str("AVAX".into()));
@@ -1027,7 +1027,7 @@ impl Foxbit {
     m
 }));
         m.insert("networks".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("ALGO".to_string(), Value::Str("algorand".into()));
         m.insert("ARBITRUM".to_string(), Value::Str("arbitrum".into()));
         m.insert("AVAX".to_string(), Value::Str("avalanchecchain".into()));
@@ -1057,10 +1057,10 @@ impl Foxbit {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Map({
@@ -1075,7 +1075,7 @@ impl Foxbit {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("GTC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("IOC".to_string(), Value::Bool(true));
@@ -1088,7 +1088,7 @@ impl Foxbit {
         m.insert("marketBuyByCost".to_string(), Value::Bool(false));
         m.insert("marketBuyRequiresPrice".to_string(), Value::Bool(false));
         m.insert("selfTradePrevention".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("expire_maker".to_string(), Value::Bool(true));
         m.insert("expire_taker".to_string(), Value::Bool(true));
         m.insert("expire_both".to_string(), Value::Bool(true));
@@ -1105,7 +1105,7 @@ impl Foxbit {
     m
 }));
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(90));
@@ -1114,7 +1114,7 @@ impl Foxbit {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(1));
         m.insert("daysBack".to_string(), Value::Int(90));
@@ -1124,7 +1124,7 @@ impl Foxbit {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(90));
@@ -1134,7 +1134,7 @@ impl Foxbit {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(true));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(90));
@@ -1145,7 +1145,7 @@ impl Foxbit {
     m
 }));
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(true));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("daysBack".to_string(), Value::Int(90));
@@ -2597,7 +2597,7 @@ impl Foxbit {
             m
         });
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), self.safe_string(&statusMap, Value::from(statusRaw.as_deref()), &[statusRaw.map(Value::from).unwrap_or(Value::Null)]));
         m.insert("updated".to_string(), Value::from(self.parse8601(self.safe_string_k(&attributes, "updatedAt", &[]))));
         m.insert("eta".to_string(), Value::Null);
@@ -2807,7 +2807,7 @@ impl Foxbit {
 
     pub fn parse_trading_fee(&self, entry: &crate::value::Dict, market: Option<&crate::types::Market>) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::from(entry));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
         m.insert("maker".to_string(), self.safe_number_k(&entry, "maker", &[]));
@@ -2825,7 +2825,7 @@ impl Foxbit {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("PARTIALLY_CANCELED".to_string(), Value::Str("canceled".into()));
                 m.insert("ACTIVE".to_string(), Value::Str("open".into()));
                 m.insert("PARTIALLY_FILLED".to_string(), Value::Str("open".into()));
@@ -2841,7 +2841,7 @@ impl Foxbit {
 
     pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(17);
                 m.insert("SUBMITTING".to_string(), Value::Str("pending".into()));
                 m.insert("SUBMITTED".to_string(), Value::Str("pending".into()));
                 m.insert("REJECTED".to_string(), Value::Str("failed".into()));
@@ -2867,7 +2867,7 @@ impl Foxbit {
 
     pub fn parse_ledger_entry_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("DEPOSITING".to_string(), Value::Str("transaction".into()));
                 m.insert("WITHDRAWING".to_string(), Value::Str("transaction".into()));
                 m.insert("TRADING".to_string(), Value::Str("trade".into()));

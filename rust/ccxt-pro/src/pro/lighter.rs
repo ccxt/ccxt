@@ -183,7 +183,7 @@ impl Lighter {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(33);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
         m.insert("watchMarkPrice".to_string(), Value::Bool(true));
@@ -887,7 +887,7 @@ impl Lighter {
             side = "buy".to_string();
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), tradeId.map(Value::from).unwrap_or(Value::Null));
         m.insert("order".to_string(), Value::Null);
@@ -1131,7 +1131,7 @@ impl Lighter {
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), tradeId.map(Value::from).unwrap_or(Value::Null));
         m.insert("order".to_string(), order.map(Value::from).unwrap_or(Value::Null));
@@ -1369,7 +1369,7 @@ impl Lighter {
             return Value::Null;
         }
         return Value::Dict(self.safe_liquidation(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), liquidation);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&market, "symbol"));
         m.insert("contracts".to_string(), contracts.map(Value::from).unwrap_or(Value::Null));

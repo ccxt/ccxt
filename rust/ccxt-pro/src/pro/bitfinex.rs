@@ -147,7 +147,7 @@ impl Bitfinex {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
         m.insert("watchTickers".to_string(), Value::Bool(false));
@@ -269,7 +269,7 @@ impl Bitfinex {
         let unSubChanMsg: String = format!("{}{}", "unsubscribe:", channelId);
         client.add_subscription(unSubChanMsg.as_str(), Value::from(subMessageHash.as_str()));
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("messageHashes".to_string(), Value::from(vec![Value::from(messageHash.as_str())]));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subMessageHash)]));
                 m.insert("topic".to_string(), Value::from(topic));
@@ -393,7 +393,7 @@ impl Bitfinex {
         let unSubChanMsg: String = format!("{}{}", "unsubscribe:", channelId);
         client.add_subscription(unSubChanMsg.as_str(), Value::from(subMessageHash.as_str()));
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("messageHashes".to_string(), Value::from(vec![Value::from(messageHash.as_str())]));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subMessageHash)]));
                 m.insert("topic".to_string(), Value::Str("ohlcv".into()));
@@ -857,7 +857,7 @@ impl Bitfinex {
             takerOrMaker = (if (maker == Some(-1)) { Some("taker".to_string()) } else { Some("maker".to_string()) });
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Arr(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -928,7 +928,7 @@ impl Bitfinex {
         let last: Option<String> = self.safe_string_opt(&ticker, Value::Int(6), &[]);
         let change: Option<String> = self.safe_string_opt(&ticker, Value::Int(4), &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -1403,7 +1403,7 @@ impl Bitfinex {
         client.add_subscription(&channelId, message.clone());
         // store the opposite direction too for unWatch
         let mappings: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("book".to_string(), Value::Str("orderbook".into()));
                 m.insert("candles".to_string(), Value::Str("ohlcv".into()));
                 m.insert("ticker".to_string(), Value::Str("ticker".into()));
@@ -1446,7 +1446,7 @@ impl Bitfinex {
             let signature: String = self.hmac(self.encode(Value::from(payload.as_str())), self.encode(&self.secret), "sha384", &[Value::Str("hex".into())]);
             let event: String = "auth".to_string();
             let request: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("apiKey".to_string(), Value::from(&self.apiKey));
                     m.insert("authSig".to_string(), Value::from(signature));
                     m.insert("authNonce".to_string(), Value::from(nonce));
@@ -1614,7 +1614,7 @@ impl Bitfinex {
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("ACTIVE".to_string(), Value::Str("open".into()));
                 m.insert("CANCELED".to_string(), Value::Str("canceled".into()));
                 m.insert("EXECUTED".to_string(), Value::Str("closed".into()));
@@ -1688,7 +1688,7 @@ impl Bitfinex {
         let average: Option<String> = self.safe_string_opt(order.map_or(&[][..], |__a| __a.as_slice()), Value::Int(17), &[]);
         let stopPrice: Option<String> = self.omit_zero(self.safe_string(order.map_or(&[][..], |__a| __a.as_slice()), Value::Int(18), &[]));
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), order.map_or(Value::Null, Value::from));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
@@ -1726,7 +1726,7 @@ impl Bitfinex {
         let channel: Option<String> = self.safe_string_k_opt(&subscription, "channel", &[]);
         let name: Option<String> = self.safe_string_opt(Value::from(&message), Value::Int(1), &[]);
         let publicMethods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("book".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("cs".to_string(), Value::Str("handle_checksum".into()));
                 m.insert("candles".to_string(), Value::Str("handle_ohlcv".into()));
@@ -1735,7 +1735,7 @@ impl Bitfinex {
             m
         });
         let privateMethods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("os".to_string(), Value::Str("handle_orders".into()));
                 m.insert("ou".to_string(), Value::Str("handle_orders".into()));
                 m.insert("on".to_string(), Value::Str("handle_orders".into()));
@@ -1786,7 +1786,7 @@ impl Bitfinex {
         let event: Option<String> = (match __pro_message.get("event") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (event.is_some()) {
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("info".to_string(), Value::Str("handle_system_status".into()));
                     m.insert("subscribed".to_string(), Value::Str("handle_subscription_status".into()));
                     m.insert("unsubscribed".to_string(), Value::Str("handle_unsubscription_status".into()));

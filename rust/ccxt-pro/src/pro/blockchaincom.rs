@@ -122,9 +122,9 @@ impl std::ops::DerefMut for Blockchaincom {
 impl Blockchaincom {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
@@ -173,7 +173,7 @@ impl Blockchaincom {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("1m".to_string(), Value::Str("60".into()));
         m.insert("5m".to_string(), Value::Str("300".into()));
         m.insert("15m".to_string(), Value::Str("900".into()));
@@ -317,7 +317,7 @@ impl Blockchaincom {
         let interval: Option<String> = self.safe_string_opt(&self.timeframes, &timeframe, &[&timeframe]);
         let messageHash: String = format!("{}{}", "ohlcv:", symbolValue);
         let subscribe: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("action".to_string(), Value::Str("subscribe".into()));
                 m.insert("channel".to_string(), Value::Str("prices".into()));
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
@@ -490,7 +490,7 @@ impl Blockchaincom {
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), None, &[Value::Str("-".into())]).as_str().map(str::to_owned);
         let last: Option<String> = self.safe_string_k_opt(&ticker, "mark_price", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -627,7 +627,7 @@ impl Blockchaincom {
         let marketId: Option<String> = self.safe_string_k_opt(trade, "symbol", &[]);
         let datetime: Option<String> = self.safe_string_k_opt(trade, "timestamp", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string_k(trade, "trade_id", &[]));
         m.insert("timestamp".to_string(), Value::from(self.parse8601(Value::from(datetime.as_deref()))));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
@@ -849,7 +849,7 @@ impl Blockchaincom {
             }));
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), self.safe_string_k(order, "orderID", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clOrdID", &[]));
         m.insert("datetime".to_string(), Value::from(datetime.as_deref()));
@@ -885,7 +885,7 @@ impl Blockchaincom {
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("pending".to_string(), Value::Str("open".into()));
                 m.insert("open".to_string(), Value::Str("open".into()));
                 m.insert("rejected".to_string(), Value::Str("rejected".into()));

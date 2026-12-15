@@ -165,9 +165,9 @@ impl std::ops::DerefMut for Poloniex {
 impl Poloniex {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchOHLCV".to_string(), Value::Bool(true));
         m.insert("watchOrderBook".to_string(), Value::Bool(true));
@@ -208,7 +208,7 @@ impl Poloniex {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("createMarketBuyOrderRequiresPrice".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -227,7 +227,7 @@ impl Poloniex {
         m.insert("connectionsLimit".to_string(), Value::Int(2000));
         m.insert("requestsLimit".to_string(), Value::Int(500));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("1m".to_string(), Value::Str("candles_minute_1".into()));
         m.insert("5m".to_string(), Value::Str("candles_minute_5".into()));
         m.insert("10m".to_string(), Value::Str("candles_minute_10".into()));
@@ -283,7 +283,7 @@ impl Poloniex {
                     m.insert("event".to_string(), Value::Str("subscribe".into()));
                     m.insert("channel".to_string(), Value::from(vec![Value::Str("auth".into())]));
                     m.insert("params".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("key".to_string(), Value::from(&self.apiKey));
         m.insert("signTimestamp".to_string(), timestamp.map(Value::from).unwrap_or(Value::Null));
         m.insert("signature".to_string(), Value::from(signature));
@@ -1282,7 +1282,7 @@ impl Poloniex {
         let timestamp: Option<i64> = self.safe_integer_k(trade, "createTime", &[]).as_i64();
         let takerMaker: Option<String> = self.safe_string_lower2_opt(trade, Value::Str("matchRole".into()), Value::Str("taker".into()), &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string2(trade, Value::Str("id".into()), Value::Str("tradeId".into()), &[]));
         m.insert("symbol".to_string(), self.safe_string_k(&marketResolved, "symbol", &[]));
@@ -1310,7 +1310,7 @@ impl Poloniex {
 
     pub fn parse_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("NEW".to_string(), Value::Str("open".into()));
                 m.insert("PARTIALLY_FILLED".to_string(), Value::Str("open".into()));
                 m.insert("FILLED".to_string(), Value::Str("closed".into()));
@@ -1354,7 +1354,7 @@ impl Poloniex {
         let timestamp: Option<i64> = self.safe_integer_k(trade, "tradeTime", &[]).as_i64();
         let marketId: Option<String> = self.safe_string_k_opt(trade, "symbol", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(trade, "tradeId", &[]));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
@@ -1577,7 +1577,7 @@ impl Poloniex {
             if let Some(__a) = &mut trades { std::sync::Arc::make_mut(__a).push(Value::Dict(trade)); };
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -1896,7 +1896,7 @@ impl Poloniex {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(24);
                 m.insert("candles_minute_1".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("candles_minute_5".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("candles_minute_10".to_string(), Value::Str("handle_ohlcv".into()));

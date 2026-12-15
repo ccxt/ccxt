@@ -84,7 +84,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             quoteVolume = self.safe_number2(&stats, Value::Str("volume_notional".into()), Value::Str("volume_usd".into()), &[]).as_f64();
         }
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(ticker));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -195,7 +195,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         });
         let takerOrMaker: Option<String> = self.safe_string_opt(&liquidities, self.safe_string_k(&trade, "liquidity", &[]), &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), self.safe_string_k(&trade, "trade_id", &[]));
         m.insert("order".to_string(), self.safe_string_k(&trade, "order_id", &[]));
@@ -331,7 +331,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             m
         });
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "order_id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "label", &[]));
@@ -423,7 +423,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             symbol = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", symbol, "-").into()), strikeString).into()), "-").into()), optionTypeLetter);
         }
         let marketStructure: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(30);
                 m.insert("id".to_string(), Value::from(instrumentName));
                 m.insert("lowercaseId".to_string(), lowercaseId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("symbol".to_string(), Value::from(symbol));
@@ -457,7 +457,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
     m
 }));
                 m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -555,7 +555,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         }
         let contractsString: Option<String> = crate::precise::Precise::stringDiv(&amount, &self.safe_string_k(&marketResolved, "contractSize", &[])).as_str().map(str::to_owned);
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -598,7 +598,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         //
         let timestamp: Option<i64> = self.safe_integer_k(contract, "timestamp", &[]).as_i64();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("info".to_string(), Value::from(contract));
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
         m.insert("markPrice".to_string(), Value::Null);
@@ -665,7 +665,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             }
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(transfer));
         m.insert("id".to_string(), self.safe_string_k(transfer, "id", &[]));
         m.insert("timestamp".to_string(), Value::from(transactionTimestamp));
@@ -726,7 +726,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             let network: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
             if (network.is_some()) {
                 networks.insert(network.as_deref().unwrap_or("null").to_string(), self.safe_network(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), Value::from(&rawNetwork));
         m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&rawNetwork, "display_name", &[]));
@@ -758,7 +758,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         }
         }
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&currency, "currency_long", &[]));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
@@ -802,7 +802,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         }), &[&Value::from(info)]);
         let fundingRate: indexmap::IndexMap<String, Value> = <Self as crate::exchange::DerivedExchange>::parse_funding_rate(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_3).as_ref(), market).map(std::sync::Arc::unwrap_or_clone).unwrap_or_default();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), fundingRate.get("symbol").cloned().unwrap_or(Value::Null));
         m.insert("fundingRate".to_string(), fundingRate.get("fundingRate").cloned().unwrap_or(Value::Null));
@@ -857,7 +857,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             feeCurrency = self.safe_currency_code(currencyId.as_deref(), currency);
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), transactionId.map(Value::from).unwrap_or(Value::Null));
         m.insert("txid".to_string(), self.safe_string_k(&info, "transaction", &[]));
@@ -893,7 +893,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             bothLeverage = self.safe_number2(leverage, Value::Str("leverage".into()), Value::Str("max_leverage".into()), &[]);
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(leverage));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("marginMode".to_string(), Value::Null);
@@ -984,7 +984,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
                 requestUrl.push_str(&format!("{}{}", Value::Str("?".into()), self.urlencode(&requestParams, &[])));
             }
             return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(requestUrl));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), Value::Null);
@@ -993,7 +993,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
 }));
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("id".to_string(), Value::Int(<Self as crate::exchange_generated::ExchangeBase>::nonce(self)));
                 m.insert("method".to_string(), Value::from(rpcMethod));
@@ -1007,7 +1007,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
             m
         }), &[&Value::from(&requestHeaders)]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
@@ -1097,7 +1097,7 @@ impl std::ops::DerefMut for Coinbaseinternational {
 impl Coinbaseinternational {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("id".to_string(), Value::Str("coinbaseinternational".into()));
         m.insert("name".to_string(), Value::Str("Coinbase International".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
@@ -1107,7 +1107,7 @@ impl Coinbaseinternational {
         m.insert("version".to_string(), Value::Str("v2".into()));
         m.insert("userAgent".to_string(), self.userAgents.get("chrome").cloned().unwrap_or(Value::Null));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(86);
         m.insert("CORS".to_string(), Value::Bool(true));
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -1197,7 +1197,7 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://github.com/ccxt/ccxt/assets/43336371/866ae638-6ab5-4ebf-ab2c-cdcce9545625".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1232,7 +1232,7 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(44);
         m.insert("disable_heartbeat".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1460,7 +1460,7 @@ impl Coinbaseinternational {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(81);
         m.insert("accept_block_rfq".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1875,7 +1875,7 @@ impl Coinbaseinternational {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("taker".to_string(), self.parse_number(Value::Str("0.004".into()), &[]));
         m.insert("maker".to_string(), self.parse_number(Value::Str("0.002".into()), &[]));
         m.insert("tierBased".to_string(), Value::Bool(true));
@@ -1910,7 +1910,7 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("1m".to_string(), Value::Str("1".into()));
         m.insert("5m".to_string(), Value::Str("5".into()));
         m.insert("15m".to_string(), Value::Str("15".into()));
@@ -1922,13 +1922,13 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("route".to_string(), Value::Str("auto".into()));
         m.insert("brokerId".to_string(), Value::Str("ccxt".into()));
         m.insert("portfolio".to_string(), Value::Str("".into()));
         m.insert("accessTokenRefreshRatio".to_string(), Value::Float(0.8));
         m.insert("networksById".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("networks/algorand-mainnet".to_string(), Value::Str("ALGO".into()));
         m.insert("networks/aptos-mainnet".to_string(), Value::Str("APT".into()));
         m.insert("networks/arbitrum-mainnet".to_string(), Value::Str("ARBITRUM".into()));
@@ -1961,12 +1961,12 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("features".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(true));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -1975,7 +1975,7 @@ impl Coinbaseinternational {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1994,7 +1994,7 @@ impl Coinbaseinternational {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Null);
@@ -2003,7 +2003,7 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -2011,7 +2011,7 @@ impl Coinbaseinternational {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(100));
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -3111,7 +3111,7 @@ impl Coinbaseinternational {
             sinceResolved = Some((now - ((((((((30 * 24)) * 60)) * 60)) * 1000))));
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("start_timestamp".to_string(), Value::from(sinceResolved));
                 m.insert("end_timestamp".to_string(), Value::from(now));
@@ -3622,7 +3622,7 @@ impl Coinbaseinternational {
         }
         if (timeInForce.is_some()) {
             let timeInForces: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("GTC".to_string(), Value::Str("good_til_cancelled".into()));
                     m.insert("IOC".to_string(), Value::Str("immediate_or_cancel".into()));
                     m.insert("FOK".to_string(), Value::Str("fill_or_kill".into()));
@@ -3727,7 +3727,7 @@ impl Coinbaseinternational {
 
     pub fn parse_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
         let timeInForces: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("good_til_cancelled".to_string(), Value::Str("GTC".into()));
                 m.insert("fill_or_kill".to_string(), Value::Str("FOK".into()));
                 m.insert("immediate_or_cancel".to_string(), Value::Str("IOC".into()));
@@ -3739,7 +3739,7 @@ impl Coinbaseinternational {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("open".to_string(), Value::Str("open".into()));
                 m.insert("cancelled".to_string(), Value::Str("canceled".into()));
                 m.insert("filled".to_string(), Value::Str("closed".into()));
@@ -3752,7 +3752,7 @@ impl Coinbaseinternational {
 
     pub fn parse_order_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("stop_limit".to_string(), Value::Str("limit".into()));
                 m.insert("take_limit".to_string(), Value::Str("limit".into()));
                 m.insert("stop_market".to_string(), Value::Str("market".into()));
@@ -4457,7 +4457,7 @@ impl Coinbaseinternational {
             iss = "cdp".to_string();
         }
         let mut request: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("aud".to_string(), Value::from(vec![Value::from(aud)]));
                 m.insert("sub".to_string(), Value::from(&self.apiKey));
                 m.insert("iss".to_string(), Value::from(iss));

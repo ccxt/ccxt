@@ -103,7 +103,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         }
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(trade, "executedAt", &[]));
         return Some(self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), self.safe_string_k(trade, "settlementId", &[]));
         m.insert("order".to_string(), order.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -195,7 +195,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         let filled: Option<String> = crate::precise::Precise::stringDiv(&amountFilled, &Value::Str("1000000000000000000".into())).as_str().map(str::to_owned);
         let filledCost: Option<String> = crate::precise::Precise::stringMul(&filled, &price).as_str().map(str::to_owned);
         return Some(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("id".to_string(), orderHash.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::Null);
@@ -267,7 +267,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
             unrealizedPnl = None;
         }
         return Some(self.safe_prediction_position(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("id".to_string(), self.safe_string_k(position, "id", &[]));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -358,7 +358,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
         let bestBid: crate::value::Dict = self.safe_dict_k_t(&rawOutcome, "bestBid");
         let bestAsk: crate::value::Dict = self.safe_dict_k_t(&rawOutcome, "bestAsk");
         return Some(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("outcome".to_string(), self.safe_outcome_symbol(Value::Null, &[crate::Value::from(market)]));
         m.insert("outcomeId".to_string(), self.safe_string_k(&market, "outcomeId", &[]));
         m.insert("label".to_string(), self.safe_string_k(&market, "label", &[]));
@@ -450,7 +450,7 @@ impl crate::exchange::DerivedExchange for Predictfun {
             m
         }), &[Value::Map(authHeaders)]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyValue.map(Value::from).unwrap_or(Value::Null));
@@ -552,7 +552,7 @@ impl std::ops::DerefMut for Predictfun {
 impl Predictfun {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Str("predictfun".into()));
         m.insert("name".to_string(), Value::Str("predict.fun".into()));
         m.insert("countries".to_string(), Value::from(vec![]));
@@ -561,7 +561,7 @@ impl Predictfun {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(47);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -612,7 +612,7 @@ impl Predictfun {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/9fb5dccf-faa3-4b5a-b144-81d6994bc598".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -634,7 +634,7 @@ impl Predictfun {
         m.insert("predictfun".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("v1/auth/message".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -733,7 +733,7 @@ impl Predictfun {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("v1/auth".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -791,7 +791,7 @@ impl Predictfun {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::Bool(true));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("walletAddress".to_string(), Value::Bool(false));
@@ -801,7 +801,7 @@ impl Predictfun {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), Value::Int(0));
@@ -813,7 +813,7 @@ impl Predictfun {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("unauthorized".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("bad_request".to_string(), Value::Str("BadRequest".into()));
         m.insert("not_found".to_string(), Value::Str("BadRequest".into()));
@@ -826,7 +826,7 @@ impl Predictfun {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("do not belong to".to_string(), Value::Str("OrderNotFound".into()));
         m.insert("order hash must be a".to_string(), Value::Str("BadRequest".into()));
         m.insert("Orderbook not found".to_string(), Value::Str("BadSymbol".into()));
@@ -840,7 +840,7 @@ impl Predictfun {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("allowUnscopedFetchEvents".to_string(), Value::Bool(true));
         m.insert("maxFetchEventsResults".to_string(), Value::Int(100));
         m.insert("tokenExpiresIn".to_string(), Value::Int(86400000));
@@ -865,7 +865,7 @@ impl Predictfun {
         m.insert("exchanges".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("56".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("CTF_EXCHANGE".to_string(), Value::Str("0x8BC070BEdAB741406F4B1Eb65A72bee27894B689".into()));
         m.insert("NEG_RISK_CTF_EXCHANGE".to_string(), Value::Str("0x365fb81bd4A24D6303cd2F19c349dE6894D8d58A".into()));
         m.insert("YIELD_BEARING_CTF_EXCHANGE".to_string(), Value::Str("0x6bEb5a40C032AFc305961162d8204CDA16DECFa5".into()));
@@ -873,7 +873,7 @@ impl Predictfun {
     m
 }));
         m.insert("97".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("CTF_EXCHANGE".to_string(), Value::Str("0x2A6413639BD3d73a20ed8C95F634Ce198ABbd2d7".into()));
         m.insert("NEG_RISK_CTF_EXCHANGE".to_string(), Value::Str("0xd690b2bd441bE36431F6F6639D7Ad351e7B29680".into()));
         m.insert("YIELD_BEARING_CTF_EXCHANGE".to_string(), Value::Str("0x8a6B4Fa700A1e310b106E7a48bAFa29111f66e89".into()));
@@ -885,7 +885,7 @@ impl Predictfun {
         m.insert("conditionalTokens".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("56".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("CONDITIONAL_TOKENS".to_string(), Value::Str("0x22DA1810B194ca018378464a58f6Ac2B10C9d244".into()));
         m.insert("NEG_RISK_CONDITIONAL_TOKENS".to_string(), Value::Str("0x22DA1810B194ca018378464a58f6Ac2B10C9d244".into()));
         m.insert("YIELD_BEARING_CONDITIONAL_TOKENS".to_string(), Value::Str("0x9400F8Ad57e9e0F352345935d6D3175975eb1d9F".into()));
@@ -893,7 +893,7 @@ impl Predictfun {
     m
 }));
         m.insert("97".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("CONDITIONAL_TOKENS".to_string(), Value::Str("0x2827AAef52D71910E8FBad2FfeBC1B6C2DA37743".into()));
         m.insert("NEG_RISK_CONDITIONAL_TOKENS".to_string(), Value::Str("0x2827AAef52D71910E8FBad2FfeBC1B6C2DA37743".into()));
         m.insert("YIELD_BEARING_CONDITIONAL_TOKENS".to_string(), Value::Str("0x38BF1cbD66d174bb5F3037d7068E708861D68D7f".into()));
@@ -1503,7 +1503,7 @@ impl Predictfun {
                     topicStatus = Some("OPEN".to_string());
                 }
                 result.push(Value::Map({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(12);
                         m.insert("id".to_string(), Value::from(orphanSlug.as_deref()));
                         m.insert("slug".to_string(), Value::from(orphanSlug.as_deref()));
                         m.insert("title".to_string(), self.safe_string_k(&first, "title", &[]));
@@ -1721,7 +1721,7 @@ impl Predictfun {
             resolved = Some((status.as_deref() == Some("RESOLVED")) || (status.as_deref() == Some("SETTLED")));
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), Value::from(slug.as_deref()));
         m.insert("slug".to_string(), Value::from(slug.as_deref()));
         m.insert("event".to_string(), (if (slug.is_some()) { Value::from(self.shorten_slug(slug.map(Value::from).unwrap_or(Value::Null))) } else { Value::Null }));
@@ -1969,7 +1969,7 @@ impl Predictfun {
             }
             let settleFraction: Option<i64> = settleFractionRaw;
             outcomes.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(12);
                     m.insert("id".to_string(), Value::from(tokenId.as_deref()));
                     m.insert("outcomeId".to_string(), Value::from(tokenId.as_deref()));
                     m.insert("outcome".to_string(), Value::from(outcomeHandle));
@@ -1998,7 +1998,7 @@ impl Predictfun {
         }
         let createdDatetime: Option<String> = self.safe_string_k_opt(&rawMarket, "createdAt", &[]);
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(39);
         m.insert("id".to_string(), Value::from(marketId.as_deref()));
         m.insert("market".to_string(), marketSymbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("base".to_string(), Value::from(collateral.as_str()));
@@ -2035,7 +2035,7 @@ impl Predictfun {
         m.insert("feeSide".to_string(), Value::Str("get".into()));
         m.insert("precision".to_string(), Value::Map(precision));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Int(1));
@@ -2155,7 +2155,7 @@ impl Predictfun {
             }
             }
             let noOrderbook: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("bids".to_string(), self.sort_by(Value::from(noBids), Value::Int(0), &[Value::Bool(true)]));
                     m.insert("asks".to_string(), self.sort_by(Value::from(noAsks), Value::Int(0), &[]));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2659,7 +2659,7 @@ impl Predictfun {
         let chainIdValue: i64 = self.safe_integer_k(&self.options, "chainId", &[Value::Int(56)]).as_i64().unwrap_or(56);
         let verifyingContract: Option<String> = self.exchange_address(isNegRisk, isYieldBearing);
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::Str("predict.fun CTF Exchange".into()));
                 m.insert("version".to_string(), Value::Str("1".into()));
                 m.insert("chainId".to_string(), Value::from(chainIdValue));
@@ -2872,7 +2872,7 @@ impl Predictfun {
         let takerOption: Option<String> = takerOptionparamsTakerVariable.0.as_str().map(str::to_owned);
         let paramsTaker: crate::value::Dict = takerOptionparamsTakerVariable.1;
         let contractOrder: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(12);
                 m.insert("salt".to_string(), salt.map(Value::from).unwrap_or(Value::Null));
                 m.insert("maker".to_string(), Value::from(&self.walletAddress));
                 m.insert("signer".to_string(), Value::from(&self.walletAddress));
@@ -2943,7 +2943,7 @@ impl Predictfun {
         //
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         return Value::Dict(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("id".to_string(), self.safe_string2(&result, Value::Str("orderHash".into()), Value::Str("hash".into()), &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("info".to_string(), Value::Dict(response));
@@ -3485,7 +3485,7 @@ impl Predictfun {
  */
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("OPEN".to_string(), Value::Str("open".into()));
                 m.insert("PENDING".to_string(), Value::Str("open".into()));
                 m.insert("MATCHED".to_string(), Value::Str("closed".into()));
@@ -3814,7 +3814,7 @@ impl Predictfun {
         // look inside a boolean. both outcomes wait on this one topic, so a rejected request has to
         // be able to release both of them
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(self.number_to_string(Value::from(requestId))));
                 m.insert("topic".to_string(), Value::from(topic.as_str()));
                 m.insert("subscribeHash".to_string(), Value::from(topic.as_str()));
@@ -3882,7 +3882,7 @@ impl Predictfun {
         // the acknowledgement carries the request id and nothing else - no topic - so the id is
         // what ties the reply back to this subscription, which travels with it as the last argument
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("id".to_string(), Value::from(self.number_to_string(Value::from(requestId))));
                 m.insert("topic".to_string(), Value::Str("orderbook".into()));
@@ -4214,7 +4214,7 @@ impl Predictfun {
         let url: Option<String> = self.socket_url();
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::from(self.number_to_string(Value::from(requestId))));
                 m.insert("topic".to_string(), Value::Str("walletEvents".into()));
                 m.insert("subscribeHash".to_string(), Value::Str("walletEvents".into()));
@@ -4285,7 +4285,7 @@ impl Predictfun {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("id".to_string(), Value::from(self.number_to_string(Value::from(requestId))));
                 m.insert("topic".to_string(), Value::Str("walletEvents".into()));
@@ -4495,7 +4495,7 @@ impl Predictfun {
                     asks = self.sort_by(Value::from(&noAsks), Value::Int(0), &[]);
                 }
                 orderbook.reset(Value::Map({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(8);
                         m.insert("bids".to_string(), bids);
                         m.insert("asks".to_string(), asks);
                         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -4661,7 +4661,7 @@ impl Predictfun {
         let rawOutcomeName: Option<String> = self.safe_string_upper_k_opt(&details, "outcomeName", &[]);
         let label: Option<String> = (if (rawOutcomeName.is_some()) { self.strip_price_formatting(rawOutcomeName.as_deref().unwrap_or_default()) } else { None });
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("outcome".to_string(), Value::Null);
         m.insert("outcomeId".to_string(), Value::Null);
         m.insert("market".to_string(), Value::Null);
@@ -4752,7 +4752,7 @@ impl Predictfun {
         }
         let timestamp: Option<i64> = self.safe_integer_k(&event, "timestamp", &[]).as_i64();
         return self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("id".to_string(), self.safe_string2(&event, Value::Str("orderHash".into()), Value::Str("orderId".into()), &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -4826,7 +4826,7 @@ impl Predictfun {
         }
         let timestamp: Option<i64> = self.safe_integer_k(&event, "timestamp", &[]).as_i64();
         return self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), self.safe_string_k(&event, "settlementId", &[]));
         m.insert("order".to_string(), self.safe_string_k(&event, "orderHash", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));

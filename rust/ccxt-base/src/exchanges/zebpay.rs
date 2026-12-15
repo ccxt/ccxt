@@ -78,7 +78,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
         let bidVolume: Option<String> = self.safe_string_k_opt(ticker, "bidVolume", &[]);
         let askVolume: Option<String> = self.safe_string_k_opt(ticker, "askVolume", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -149,7 +149,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
         let priceString: Option<String> = self.safe_string_k_opt(&trade, "price", &[]);
         let amountString: Option<String> = self.safe_string2_opt(&trade, Value::Str("amount".into()), Value::Str("quantity".into()), &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -201,7 +201,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
         let status: Option<String> = self.safe_string_lower_k_opt(order, "status", &[]);
         let orderId: Option<String> = self.safe_string_k_opt(order, "orderId", &[]);
         let parsedOrder: crate::value::Dict = self.safe_order(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(23);
                 m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -284,7 +284,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
             positionMargin = initialMargin;
         }
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), self.safe_string_k(position, "id", &[]));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -370,7 +370,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
             }
             if (networkCode.is_some()) {
                 networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::Dict(chain));
         m.insert("id".to_string(), networkId.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::from(networkCode.as_deref()));
@@ -401,7 +401,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
         }
         }
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("info".to_string(), rawCurrency);
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("id".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
@@ -441,7 +441,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
 }
     fn parse_margin_modification(&self, info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), self.safe_string_k(&market, "id", &[]));
         m.insert("type".to_string(), Value::Null);
@@ -464,7 +464,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
         let leverageValueShort: Option<i64> = self.safe_integer_k(leverage, "shortLeverage", &[]).as_i64();
         let marginMode: Option<String> = self.safe_string_k_opt(leverage, "marginMode", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::Map(info));
         m.insert("symbol".to_string(), marketId.map(Value::from).unwrap_or(Value::Null));
         m.insert("marginMode".to_string(), marginMode.map(Value::from).unwrap_or(Value::Null));
@@ -541,7 +541,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
                 signature = self.hmac(self.encode(Value::from(bodySigned.as_deref())), self.encode(&self.secret), "sha256", &[Value::Str("hex".into())]);
             }
             headersSigned = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("Referrer".to_string(), Value::Str("ccxt".into()));
                     m.insert("X-AUTH-APIKEY".to_string(), Value::from(&self.apiKey));
                     m.insert("X-AUTH-SIGNATURE".to_string(), Value::from(signature));
@@ -553,7 +553,7 @@ impl crate::exchange::DerivedExchange for Zebpay {
         let mut headersResolved: Option<crate::value::Dict> = headersSigned;
         let bodyResolved: Option<String> = bodySigned;
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyResolved.map(Value::from).unwrap_or(Value::Null));
@@ -637,7 +637,7 @@ impl std::ops::DerefMut for Zebpay {
 impl Zebpay {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("id".to_string(), Value::Str("zebpay".into()));
         m.insert("name".to_string(), Value::Str("Zebpay".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("IN".into())]));
@@ -646,7 +646,7 @@ impl Zebpay {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(48);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -698,7 +698,7 @@ impl Zebpay {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("1m".to_string(), Value::Int(1));
         m.insert("5m".to_string(), Value::Int(5));
         m.insert("15m".to_string(), Value::Int(15));
@@ -712,7 +712,7 @@ impl Zebpay {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/0e88d86a-a1cd-49df-a826-054cd8caafa6".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -738,7 +738,7 @@ impl Zebpay {
         m.insert("spot".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("v2/system/time".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(10));
@@ -801,7 +801,7 @@ impl Zebpay {
         m.insert("swap".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("v1/system/time".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(10));
@@ -886,7 +886,7 @@ impl Zebpay {
     m
 }));
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("v2/ex/orders".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(10));
@@ -941,9 +941,9 @@ impl Zebpay {
     m
 }));
         m.insert("swap".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("v1/wallet/balance".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(10));
@@ -992,7 +992,7 @@ impl Zebpay {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("v1/trade/order".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(10));
@@ -1095,7 +1095,7 @@ impl Zebpay {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("77".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("400".to_string(), Value::Str("BadRequest".into()));
         m.insert("401".to_string(), Value::Str("AuthenticationError".into()));
@@ -1172,7 +1172,7 @@ impl Zebpay {
         //
         let status: Option<String> = self.safe_string2_opt(&data, Value::Str("systemStatus".into()), Value::Str("status".into()), &[]);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -2673,7 +2673,7 @@ impl Zebpay {
             }
             let symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
             result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(21);
                     m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
                     m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -2776,7 +2776,7 @@ impl Zebpay {
             let status: Option<String> = self.safe_string_k_opt(&market, "status", &[]);
             let symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
             result.push(Value::Dict(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", symbol, ":").into()), quote.as_deref().unwrap_or("null")).into()));
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -2826,7 +2826,7 @@ impl Zebpay {
         let marketId: Option<String> = self.safe_string_k_opt(fee, "symbol", &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("maker".to_string(), self.safe_number2(fee, Value::Str("makerFeeRate".into()), Value::Str("makerFee".into()), &[]));

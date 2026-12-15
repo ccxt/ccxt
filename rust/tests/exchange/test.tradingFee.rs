@@ -18,7 +18,7 @@ pub fn testTradingFee(mut exchange: Value, mut skippedProperties: Value, mut met
         }), &[skippedProperties.clone()]);
     }
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(4);
             m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m

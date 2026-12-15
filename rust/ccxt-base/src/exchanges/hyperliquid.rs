@@ -75,7 +75,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let bidAsk: crate::value::List = self.safe_list_k_t(ticker, "impactPxs");
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -134,7 +134,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             fee = crate::precise::Precise::stringAdd(&fee, &builderFee).as_str().map(str::to_owned);
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -317,7 +317,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             }
         }
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("info".to_string(), Value::from(&orderOmitted));
         m.insert("id".to_string(), self.safe_string_k(&entry, "oid", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&entry, "cloid", &[]));
@@ -417,7 +417,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             active = !(isDelisted == Some(true));
         }
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(30);
         m.insert("id".to_string(), Value::from(baseId.as_deref()));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -451,7 +451,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -548,7 +548,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             marginString = initialMargin.clone();
         }
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -619,7 +619,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             let nextFundingTimestamp: Option<i64> = self.safe_integer_k(&predictedFunding, "nextFundingTime", &[]).as_i64();
             let intervalHours: String = self.safe_string_k(&predictedFunding, "fundingIntervalHours", &[Value::Str("1".into())]).as_str().unwrap_or("1").to_string();
             return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
         m.insert("markPrice".to_string(), Value::Null);
@@ -648,7 +648,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
         let fundingTimestamp: Option<i64> = (if let Some(__l) = ((if let Some(__l) = ((if let Some(__l) = ((if let Some(__l) = currentHour { Some(__l + 1) } else { None })) { Some(__l * 60) } else { None })) { Some(__l * 60) } else { None })) { Some(__l * 1000) } else { None });
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("markPrice".to_string(), Value::from(markPx));
@@ -699,7 +699,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let type_var: Option<String> = self.safe_string_k_opt(&delta, "type", &[]);
         let amount: Option<String> = self.safe_string_k_opt(&delta, "usdc", &[]);
         return Some(self.safe_ledger_entry(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), self.safe_string_k(item, "hash", &[]));
         m.insert("direction".to_string(), Value::Null);
@@ -722,7 +722,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
 }
     fn parse_transfer(&self, transfer: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(transfer));
         m.insert("id".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::Null);
@@ -750,7 +750,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         cachedCurrenciesByIdDict1.insert(id.as_deref().unwrap_or("null").to_string(), Value::from(name.as_deref()));
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("cachedCurrenciesById".into(), Value::Map(cachedCurrenciesByIdDict1)); }
         let result: crate::value::Dict = self.safe_currency_structure(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(12);
                 m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
                 m.insert("name".to_string(), Value::from(name.as_deref()));
                 m.insert("code".to_string(), Value::from(code.as_deref()));
@@ -837,7 +837,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             marketId = self.coin_to_market_id(coin.as_deref());
         }
         return Some(self.safe_open_interest(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), None, &[]));
         m.insert("openInterestAmount".to_string(), self.safe_number_k(&interestValue, "openInterest", &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
@@ -868,7 +868,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let amount: Option<String> = self.safe_string_k_opt(&liquidation, "sz", &[]);
         let price: Option<String> = self.safe_string_k_opt(&liquidation, "px", &[]);
         return Some(self.safe_liquidation(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), liquidation);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("contracts".to_string(), Value::from(amount.as_deref()));
@@ -885,7 +885,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
 }
     fn parse_margin_modification(&self, data: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("info".to_string(), Value::from(data));
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
         m.insert("type".to_string(), Value::Null);
@@ -903,7 +903,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
 }
     fn parse_account(&self, account: Option<&crate::value::Dict>) -> Option<crate::value::Dict> {
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), self.safe_string_k(account, "subAccountUser", &[]));
         m.insert("type".to_string(), Value::Str("subaccount".into()));
         m.insert("name".to_string(), self.safe_string_k(account, "name", &[]));
@@ -947,7 +947,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             internal = Some(type_var.as_deref() == Some("internalTransfer"));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), Value::Null);
         m.insert("txid".to_string(), self.safe_string_k(transaction, "hash", &[]));
@@ -986,7 +986,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         // the basis is the amount borrowed, the value includes the interest accrued since
         let interest: Option<String> = crate::precise::Precise::stringSub(&borrowed, &self.safe_string_k(&borrow, "basis", &[])).as_str().map(str::to_owned);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(info));
         m.insert("symbol".to_string(), Value::Null);
         m.insert("currency".to_string(), self.token_index_to_currency_code(self.safe_string_k(info, "token", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
@@ -1029,7 +1029,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let code: String = self.safe_string_k(&marketResolved, "settle", &[Value::Str("USDC".into())]).as_str().unwrap_or("USDC").to_string();
         let rate: Option<f64> = self.safe_number_k(&delta, "fundingRate", &[]).as_f64();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("info".to_string(), Value::from(income));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("code".to_string(), Value::from(code));
@@ -1045,7 +1045,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
 }
     fn parse_borrow_rate(&self, mut info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("currency".to_string(), self.token_index_to_currency_code(self.safe_string_k(&info, "token", &[]).as_str()).map(Value::from).unwrap_or(Value::Null));
         m.insert("rate".to_string(), self.safe_number_k(&info, "borrowYearlyRate", &[]));
         m.insert("period".to_string(), Value::Int(31536000000));
@@ -1066,7 +1066,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             marketId = self.coin_to_market_id(coin.as_deref());
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(leverage));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("marginMode".to_string(), self.safe_string_lower_k(&leverageInfo, "type", &[]));
@@ -1103,7 +1103,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             // the maintenance margin rate is half of the initial margin rate at the max leverage of the tier
             let maintenanceMarginRate: Option<String> = crate::precise::Precise::stringDiv(&Value::Str("1".into()), &crate::precise::Precise::stringMul(&Value::Str("2".into()), &maxLeverage)).as_str().map(str::to_owned);
             tiers.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(8);
                     m.insert("tier".to_string(), Value::Int((i + 1)));
                     m.insert("symbol".to_string(), self.safe_string_k(&market, "symbol", &[]));
                     m.insert("currency".to_string(), self.safe_string_k(&market, "settle", &[]));
@@ -1182,7 +1182,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             requestBody = json_stringify(&params).as_str().map(str::to_owned);
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
@@ -1384,7 +1384,7 @@ impl std::ops::DerefMut for Hyperliquid {
 impl Hyperliquid {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), Value::Str("hyperliquid".into()));
         m.insert("name".to_string(), Value::Str("Hyperliquid".into()));
         m.insert("countries".to_string(), Value::from(vec![]));
@@ -1394,7 +1394,7 @@ impl Hyperliquid {
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("dex".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(94);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -1492,7 +1492,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("3m".to_string(), Value::Str("3m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
@@ -1511,7 +1511,7 @@ impl Hyperliquid {
 }));
         m.insert("hostname".to_string(), Value::Str("hyperliquid.xyz".into()));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1541,7 +1541,7 @@ impl Hyperliquid {
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(10));
         m.insert("byType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("l2Book".to_string(), Value::Int(2));
         m.insert("allMids".to_string(), Value::Int(2));
         m.insert("clearinghouseState".to_string(), Value::Int(2));
@@ -1589,7 +1589,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::Bool(false));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("walletAddress".to_string(), Value::Bool(true));
@@ -1603,7 +1603,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("Price must be divisible by tick size.".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("Order must have minimum value of $10".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("Insufficient margin to place order.".to_string(), Value::Str("InsufficientFunds".into()));
@@ -1634,7 +1634,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("defaultType".to_string(), Value::Str("swap".into()));
         m.insert("sandboxMode".to_string(), Value::Bool(false));
         m.insert("builderFee".to_string(), Value::Bool(true));
@@ -1642,7 +1642,7 @@ impl Hyperliquid {
         m.insert("marketHelperProps".to_string(), Value::from(vec![Value::Str("hip3TokensByName".into()), Value::Str("cachedCurrenciesById".into())]));
         m.insert("zeroAddress".to_string(), Value::Str("0x0000000000000000000000000000000000000000".into()));
         m.insert("spotCurrencyMapping".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("UDZ".to_string(), Value::Str("2Z".into()));
         m.insert("UBONK".to_string(), Value::Str("BONK".into()));
         m.insert("UBTC".to_string(), Value::Str("BTC".into()));
@@ -1671,12 +1671,12 @@ impl Hyperliquid {
     m
 }));
         m.insert("features".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(true));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(false));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -1684,7 +1684,7 @@ impl Hyperliquid {
         m.insert("stopLossPrice".to_string(), Value::Bool(false));
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("triggerPriceType".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("last".to_string(), Value::Bool(false));
@@ -1698,7 +1698,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(false));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1720,7 +1720,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(2000));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1729,7 +1729,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1737,7 +1737,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(2000));
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -1746,7 +1746,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(2000));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1757,7 +1757,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(2000));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1784,7 +1784,7 @@ impl Hyperliquid {
     let mut m = indexmap::IndexMap::new();
         m.insert("extends".to_string(), Value::Str("default".into()));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("stopLossPrice".to_string(), Value::Bool(true));
         m.insert("takeProfitPrice".to_string(), Value::Bool(true));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
@@ -1862,7 +1862,7 @@ impl Hyperliquid {
         //
         let status: Option<String> = self.safe_string_k_opt(&response, "specialStatuses", &[]);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), (if (status.is_none()) { Value::Str("ok".into()) } else { Value::Str("maintenance".into()) }));
         m.insert("updated".to_string(), self.safe_integer_k(&response, "time", &[]));
         m.insert("eta".to_string(), Value::Null);
@@ -2429,7 +2429,7 @@ impl Hyperliquid {
             let indexInt: i64 = self.safe_integer_k(&market, "index", &[Value::Int(0)]).as_i64().unwrap_or(0);
             let baseId: Option<String> = self.number_to_string(Value::Int((indexInt + 10000)));
             let entry: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(31);
                     m.insert("id".to_string(), marketName.map(Value::from).unwrap_or(Value::Null));
                     m.insert("symbol".to_string(), Value::from(mappedSymbol));
                     m.insert("base".to_string(), mappedBase.map(Value::from).unwrap_or(Value::Null));
@@ -2464,7 +2464,7 @@ impl Hyperliquid {
     m
 }));
                     m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -3010,7 +3010,7 @@ impl Hyperliquid {
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["until"], &[]);
         let mut req: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("coin".to_string(), Value::from((market).id.as_deref()));
                 m.insert("interval".to_string(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
                 m.insert("startTime".to_string(), Value::from(startTime));
@@ -3202,7 +3202,7 @@ impl Hyperliquid {
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
         let chainId: i64 = 1337; // check this out
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("chainId".to_string(), Value::from(chainId));
                 m.insert("name".to_string(), Value::Str("Exchange".into()));
                 m.insert("verifyingContract".to_string(), zeroAddress.map(Value::from).unwrap_or(Value::Null));
@@ -3233,7 +3233,7 @@ impl Hyperliquid {
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
         let chainId: i64 = 421614; // check this out
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("chainId".to_string(), Value::from(chainId));
                 m.insert("name".to_string(), Value::Str("HyperliquidSignTransaction".into()));
                 m.insert("verifyingContract".to_string(), zeroAddress.map(Value::from).unwrap_or(Value::Null));
@@ -3505,7 +3505,7 @@ if _try_result.is_err() {
         let nonce: i64 = self.incrementing_nonce();
         let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let payload: crate::value::Dict = std::sync::Arc::new(({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                 m.insert("maxFeeRate".to_string(), Value::from(maxFeeRate));
                 m.insert("builder".to_string(), Value::from(builder));
@@ -3514,7 +3514,7 @@ if _try_result.is_err() {
         }));
         let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Some(&payload));
         let action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
                 m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                 m.insert("maxFeeRate".to_string(), payload.get("maxFeeRate").cloned().unwrap_or(Value::Null));
@@ -3524,7 +3524,7 @@ if _try_result.is_err() {
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("action".to_string(), Value::Map(action));
                 m.insert("nonce".to_string(), Value::from(nonce));
                 m.insert("signature".to_string(), Value::Dict(sig));
@@ -3666,7 +3666,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let type_var: String = self.safe_string_k(&paramsPublicAddress, "type", &[Value::Str("userSetAbstraction".into())]).as_str().unwrap_or("userSetAbstraction").to_string();
         let payload: crate::value::Dict = std::sync::Arc::new(({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                 m.insert("user".to_string(), userAddress.map(Value::from).unwrap_or(Value::Null));
                 m.insert("abstraction".to_string(), Value::from(abstraction));
@@ -3675,7 +3675,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }));
         let sig: crate::value::Dict = self.build_user_abstraction_sig(Some(&payload));
         let action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
                 m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                 m.insert("abstraction".to_string(), payload.get("abstraction").cloned().unwrap_or(Value::Null));
@@ -3685,7 +3685,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("action".to_string(), Value::Map(action));
                 m.insert("nonce".to_string(), Value::from(nonce));
                 m.insert("signature".to_string(), Value::Dict(sig));
@@ -3718,7 +3718,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let type_var: String = self.safe_string_k(&paramsPublicAddress, "type", &[Value::Str("userDexAbstraction".into())]).as_str().unwrap_or("userDexAbstraction").to_string();
         let payload: crate::value::Dict = std::sync::Arc::new(({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                 m.insert("user".to_string(), userAddress.map(Value::from).unwrap_or(Value::Null));
                 m.insert("enabled".to_string(), Value::from(enabled));
@@ -3727,7 +3727,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }));
         let sig: crate::value::Dict = self.build_user_dex_abstraction_sig(Some(&payload));
         let action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
                 m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                 m.insert("enabled".to_string(), payload.get("enabled").cloned().unwrap_or(Value::Null));
@@ -3737,7 +3737,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("action".to_string(), Value::Map(action));
                 m.insert("nonce".to_string(), Value::from(nonce));
                 m.insert("signature".to_string(), Value::Dict(sig));
@@ -3903,7 +3903,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let nonce: i64 = self.incrementing_nonce();
         // the action is hashed and signed, so the order of the keys must match the exchange's
         let mut action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("type".to_string(), Value::Str("trailingStop".into()));
                 m.insert("asset".to_string(), Value::from(self.parse_to_int(Value::from((market).base_id.as_deref()))));
                 m.insert("isBuy".to_string(), (Value::Bool((if let Some(__s) = Some(side) { Value::Str(__s.to_uppercase().into()) } else { Value::Null }).as_str() == Some("BUY"))));
@@ -3976,7 +3976,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let durationMins: Value = ((match (((match ((Value::from(self.parse_to_int(duration))).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64(), (Value::Int(60)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y),
             _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.floor())).unwrap_or(Value::Null); // convert from ms to minutes
         let orderObj: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("a".to_string(), Value::from(self.parse_to_int(Value::from((market).base_id.as_deref()))));
                 m.insert("b".to_string(), Value::Bool(isBuy));
                 m.insert("s".to_string(), Value::from(self.amount_to_precision(symbol.as_str(), amount)));
@@ -4181,7 +4181,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }));
         }
         let mut orderObj: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("a".to_string(), Value::from(self.parse_to_int(Value::from((market).base_id.as_deref()))));
                 m.insert("b".to_string(), Value::Bool(isBuy));
                 m.insert("p".to_string(), px.map(Value::from).unwrap_or(Value::Null));
@@ -4950,7 +4950,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 triggerPrice = Some("0".to_string());
             }
             let mut orderReq: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(6);
                     m.insert("a".to_string(), Value::from(self.parse_to_int(Value::from((market).base_id.as_deref()))));
                     m.insert("b".to_string(), Value::Bool(isBuy));
                     m.insert("p".to_string(), px.map(Value::from).unwrap_or(Value::Null));
@@ -5142,7 +5142,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         let usd: Option<i64> = self.parse_to_int(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(Value::from(initialUsd))), &Value::Str("1000000".into())));
         let action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("type".to_string(), Value::Str("createVault".into()));
                 m.insert("name".to_string(), Value::from(name));
                 m.insert("description".to_string(), Value::from(description));
@@ -5226,7 +5226,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let entry: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = fundings.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None });
             let timestamp: Option<i64> = self.safe_integer_k(&entry, "time", &[]).as_i64();
             result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("info".to_string(), Value::from(&entry));
                     m.insert("symbol".to_string(), self.safe_symbol(None, Some(&market), &[]));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&entry, "fundingRate", &[]));
@@ -5606,7 +5606,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return None;
         }
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("triggered".to_string(), Value::Str("open".into()));
                 m.insert("filled".to_string(), Value::Str("closed".into()));
                 m.insert("open".to_string(), Value::Str("open".into()));
@@ -5627,7 +5627,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn parse_order_type(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("stop limit".to_string(), Value::Str("limit".into()));
                 m.insert("stop market".to_string(), Value::Str("market".into()));
                 m.insert("take profit limit".to_string(), Value::Str("limit".into()));
@@ -6069,7 +6069,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let nonce: i64 = self.incrementing_nonce();
         let params2: crate::value::Dict = self.omit_t(params, &["leverage"], &[]);
         let updateAction: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("type".to_string(), Value::Str("updateLeverage".into()));
                 m.insert("asset".to_string(), Value::from(asset));
                 m.insert("isCross".to_string(), Value::Bool(isCross));
@@ -6304,7 +6304,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let nonce: i64 = self.incrementing_nonce();
         let mut params2: crate::value::Dict = self.omit_t(params, Value::Str("marginMode".into()), &[]);
         let updateAction: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("type".to_string(), Value::Str("updateLeverage".into()));
                 m.insert("asset".to_string(), Value::from(asset));
                 m.insert("isCross".to_string(), Value::Bool(isCross));
@@ -6401,7 +6401,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let sz: Option<i64> = (if (type_var == "reduce") { (if let Some(__v) = szAbs { Some(-__v) } else { None }) } else { szAbs });
         let nonce: i64 = self.incrementing_nonce();
         let updateAction: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("type".to_string(), Value::Str("updateIsolatedMargin".into()));
                 m.insert("asset".to_string(), Value::from(asset));
                 m.insert("isBuy".to_string(), Value::Bool(true));
@@ -6486,7 +6486,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let strAmountFinal: Option<String> = strAmount; // java req
             let toPerp: bool = (toAccount == "perp") || (toAccount == "swap");
             let transferPayload: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                     m.insert("amount".to_string(), Value::from(strAmountFinal.as_deref()));
                     m.insert("toPerp".to_string(), Value::Bool(toPerp));
@@ -6497,7 +6497,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let transferRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("hyperliquidChain".to_string(), transferPayload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
         m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
         m.insert("type".to_string(), Value::Str("usdClassTransfer".into()));
@@ -6558,7 +6558,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let sourceDex: Option<String> = self.safe_string_k_opt(&paramsSendAsset, "sourceDex", &[&Value::from(defaultDex.as_str())]);
             let destinationDex: Option<String> = self.safe_string_k_opt(&paramsSendAsset, "destinationDex", &[&defaultDex]);
             let mut sendAssetPayload: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(8);
                     m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                     m.insert("destination".to_string(), masterAddress.map(Value::from).unwrap_or(Value::Null));
                     m.insert("sourceDex".to_string(), Value::from(sourceDex.as_deref()));
@@ -6577,7 +6577,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let sendAssetRequest: indexmap::IndexMap<String, Value> = ({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("hyperliquidChain".to_string(), sendAssetPayload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
         m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
         m.insert("type".to_string(), Value::Str("sendAsset".into()));
@@ -6605,7 +6605,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             // Transfer USDC with subAccountTransfer
             let usd: Option<i64> = self.parse_to_int(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(amount)), &Value::Str("1000000".into())));
             let action: crate::value::Dict = std::sync::Arc::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("type".to_string(), Value::Str("subAccountTransfer".into()));
                     m.insert("subAccountUser".to_string(), Value::from(subAccountAddress.as_deref()));
                     m.insert("isDeposit".to_string(), Value::Bool(isDeposit));
@@ -6631,7 +6631,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let mut currency: crate::types::Currency = self.currency(code.as_str());
             let currencyInfo: crate::value::Dict = self.safe_dict_k_t(&currency, "info");
             let action: crate::value::Dict = std::sync::Arc::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("type".to_string(), Value::Str("subAccountSpotTransfer".into()));
                     m.insert("subAccountUser".to_string(), subAccountAddress.map(Value::from).unwrap_or(Value::Null));
                     m.insert("isDeposit".to_string(), Value::Bool(isDeposit));
@@ -6697,7 +6697,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut sig: Option<crate::value::Dict> = None;
         if (vaultAddress.is_some()) {
             action = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("type".to_string(), Value::Str("vaultTransfer".into()));
                     m.insert("vaultAddress".to_string(), Value::Str(format!("{}{}", "0x", vaultAddress.as_deref().unwrap_or("null")).into()));
                     m.insert("isDeposit".to_string(), Value::Bool(false));
@@ -6708,7 +6708,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }  else {
             let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
             let payload: crate::value::Dict = std::sync::Arc::new(({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                     m.insert("destination".to_string(), Value::from(address));
                     m.insert("amount".to_string(), Value::from(self.number_to_string(&amount)));
@@ -6717,7 +6717,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }));
             sig = Some(self.build_withdraw_sig(Some(&payload)));
             action = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(6);
                     m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
                     m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                     m.insert("destination".to_string(), Value::from(address));
@@ -6861,7 +6861,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //
         let symbol: Option<String> = self.safe_symbol(None, market, &[]).as_str().map(str::to_owned);
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("maker".to_string(), self.safe_number_k(fee, "userAddRate", &[]));
@@ -7338,7 +7338,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let hyperliquidChain: String = (if isSandboxMode { "Testnet".to_string() } else { "Mainnet".to_string() });
         // the name is always part of the signed message, it is empty for the unnamed API wallet
         let payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("hyperliquidChain".to_string(), Value::from(hyperliquidChain.as_str()));
                 m.insert("agentAddress".to_string(), Value::from(agentAddress));
                 m.insert("agentName".to_string(), (if (agentName.is_none()) { Value::Str("".into()) } else { Value::from(agentName).clone() }));
@@ -7347,7 +7347,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         let sig: crate::value::Dict = self.build_approve_agent_sig(Some(&std::sync::Arc::new(payload)));
         let mut action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("hyperliquidChain".to_string(), Value::from(hyperliquidChain));
                 m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                 m.insert("agentAddress".to_string(), Value::from(agentAddress));
@@ -7514,7 +7514,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 })]);
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("hyperliquidChain".to_string(), self.hyperliquid_chain_name().map(Value::from).unwrap_or(Value::Null));
                 m.insert("destination".to_string(), Value::from(address));
                 m.insert("amount".to_string(), Value::from(self.number_to_string(Value::from(amount))));
@@ -7576,7 +7576,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 })]);
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("hyperliquidChain".to_string(), self.hyperliquid_chain_name().map(Value::from).unwrap_or(Value::Null));
                 m.insert("destination".to_string(), Value::from(address));
                 m.insert("token".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.safe_string_k(&currencyInfo, "name", &[Value::Str("".into())]), Value::Str(":".into())).into()), self.safe_string_k(&currencyInfo, "tokenId", &[Value::Str("".into())])).into()));
@@ -7721,7 +7721,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 })]);
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("hyperliquidChain".to_string(), self.hyperliquid_chain_name().map(Value::from).unwrap_or(Value::Null));
                 m.insert("validator".to_string(), Value::from(validator));
                 m.insert("wei".to_string(), self.hype_to_wei(amount.as_f64().unwrap_or_default()));
@@ -8487,7 +8487,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let vaultAddress: Option<String> = self.format_vault_address(vaultAddressOption.as_deref());
         let symbolValue: String = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let mut order: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("symbol".to_string(), Value::from(symbolValue));
                 m.insert("type".to_string(), Value::from(type_var));
                 m.insert("side".to_string(), Value::from(side));

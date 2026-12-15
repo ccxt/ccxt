@@ -4724,6 +4724,14 @@ export class BaseExchange {
         let fee = this.safeDict(container, 'fee');
         const feeDefined = fee !== undefined;
         const feesDefined = this.safeList(container, 'fees') !== undefined;
+        if (!feeDefined && !feesDefined) {
+            // the common case for public trades: the fee is empty and `fees` is an empty array
+            const emptyFee = {
+                'cost': undefined,
+                'currency': undefined,
+            };
+            return [emptyFee, parsedFees];
+        }
         // parsing only if at least one of them is defined
         if (feeDefined || feesDefined) {
             const feeList = [];

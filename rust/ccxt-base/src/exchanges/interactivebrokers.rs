@@ -60,7 +60,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             last = self.ibkr_parse_value(self.safe_string_k(ticker, "31", &[]).as_str());
         }
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&resolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -124,7 +124,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
                 transactionSide = (if crate::precise::Precise::stringLt(&qty, &Value::Str("0".into())).as_bool() == Some(true) { Some("sell".to_string()) } else { Some("buy".to_string()) });
             }
             return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), Value::Null);
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(transactionTimestamp));
@@ -163,7 +163,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             }));
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), self.safe_string_k(&trade, "execution_id", &[]));
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -230,7 +230,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             side = Some("sell".to_string());
         }
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("id".to_string(), self.safe_string2(order, Value::Str("order_id".into()), Value::Str("orderId".into()), &[]));
         m.insert("clientOrderId".to_string(), self.safe_string2(order, Value::Str("order_ref".into()), Value::Str("cOID".into()), &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -698,7 +698,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             marketType = "future".to_string();
         }
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
@@ -729,7 +729,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -938,7 +938,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             side = Some("short".to_string());
         }
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&resolved, "symbol"));
@@ -977,7 +977,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         let resolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let timestamp: Option<i64> = self.safe_integer_k(entry, "_updated", &[]).as_i64();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&resolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1001,7 +1001,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             openInterestValue = crate::precise::Precise::stringMul(&crate::precise::Precise::stringMul(&openInterest, &contractSize), &last).as_str().map(str::to_owned);
         }
         return Some(self.safe_open_interest(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&resolved, "symbol"));
         m.insert("openInterestAmount".to_string(), self.parse_number(openInterest.map(Value::from).unwrap_or(Value::Null), &[]));
         m.insert("openInterestValue".to_string(), self.parse_number(openInterestValue.map(Value::from).unwrap_or(Value::Null), &[]));
@@ -1031,7 +1031,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
         //
         let currencyId: Option<String> = self.safe_string_k_opt(account, "currency", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), self.safe_string2(account, Value::Str("accountId".into()), Value::Str("id".into()), &[]));
         m.insert("type".to_string(), self.safe_string_lower_k(account, "type", &[]));
         m.insert("code".to_string(), self.safe_currency_code(currencyId.as_deref(), None).map(Value::from).unwrap_or(Value::Null));
@@ -1078,7 +1078,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
                 m
             }));
             return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url.as_str()));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), Value::from(requestBody.as_deref()));
@@ -1133,7 +1133,7 @@ impl crate::exchange::DerivedExchange for Interactivebrokers {
             }));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), requestBody.map(Value::from).unwrap_or(Value::Null));
@@ -1256,7 +1256,7 @@ impl std::ops::DerefMut for Interactivebrokers {
 impl Interactivebrokers {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("id".to_string(), Value::Str("interactivebrokers".into()));
         m.insert("name".to_string(), Value::Str("Interactive Brokers".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
@@ -1264,7 +1264,7 @@ impl Interactivebrokers {
         m.insert("rateLimit".to_string(), Value::Int(120));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(78);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(true));
@@ -1346,7 +1346,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("1m".to_string(), Value::Str("1min".into()));
         m.insert("2m".to_string(), Value::Str("2min".into()));
         m.insert("3m".to_string(), Value::Str("3min".into()));
@@ -1365,7 +1365,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/47a035dd-6321-4321-adf5-19a6072e5540".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1382,9 +1382,9 @@ impl Interactivebrokers {
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("webapi".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(99);
         m.insert("v1/api/iserver/account/pnl/partitioned".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1883,7 +1883,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(82);
         m.insert("v1/api/oauth/request_token".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -2297,7 +2297,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("put".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("v1/api/iserver/account/allocation/group".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -2321,7 +2321,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("delete".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("v1/api/iserver/account/:accountId/alert/:alertId".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -2345,7 +2345,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("patch".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("gw/api/v1/accounts".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -2375,7 +2375,7 @@ impl Interactivebrokers {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("feeSide".to_string(), Value::Str("get".into()));
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
@@ -2393,7 +2393,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(36);
         m.insert("accountId".to_string(), Value::Null);
         m.insert("accounts".to_string(), Value::from(vec![]));
         m.insert("useGateway".to_string(), Value::Bool(false));
@@ -2438,7 +2438,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("fetchMarkets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("exchanges".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("STK".to_string(), Value::from(vec![Value::Str("NYSE".into())]));
@@ -2457,7 +2457,7 @@ impl Interactivebrokers {
 }));
         m.insert("cryptoSpotSymbols".to_string(), Value::from(vec![Value::Str("BTC".into()), Value::Str("ETH".into()), Value::Str("LTC".into()), Value::Str("BCH".into()), Value::Str("SOL".into()), Value::Str("XRP".into()), Value::Str("ADA".into()), Value::Str("DOGE".into()), Value::Str("AVAX".into()), Value::Str("LINK".into())]));
         m.insert("cryptoCoinbasePerpSymbols".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(32);
         m.insert("BIP".to_string(), Value::Str("BTC".into()));
         m.insert("ETP".to_string(), Value::Str("ETH".into()));
         m.insert("SLP".to_string(), Value::Str("SOL".into()));
@@ -2493,7 +2493,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("cryptoCmeFutureSymbols".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("BRR".to_string(), Value::Str("BTC".into()));
         m.insert("ETHUSDRR".to_string(), Value::Str("ETH".into()));
         m.insert("SOL".to_string(), Value::Str("SOL".into()));
@@ -2565,12 +2565,12 @@ impl Interactivebrokers {
     m
 }));
         m.insert("features".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(true));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -2579,7 +2579,7 @@ impl Interactivebrokers {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(false));
         m.insert("PO".to_string(), Value::Bool(false));
@@ -2597,7 +2597,7 @@ impl Interactivebrokers {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Int(7));
@@ -2606,7 +2606,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -2614,7 +2614,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -2623,7 +2623,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Int(1));
@@ -2634,7 +2634,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Int(1));
@@ -2679,7 +2679,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("insufficient funds in your".to_string(), Value::Str("InsufficientFunds".into()));
         m.insert(" doesn't exist".to_string(), Value::Str("OrderNotFound".into()));
         m.insert("Please query /accounts first".to_string(), Value::Str("AuthenticationError".into()));
@@ -3644,7 +3644,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 self.sleep(Value::Int(1000)).await; // wait for 1 second before running the next scan
             }
             let request: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("instrument".to_string(), Value::Str("FUT.US".into()));
                     m.insert("location".to_string(), Value::Str("FUT.COINDERIV".into()));
                     m.insert("type".to_string(), scanTypes.get(i as usize).cloned().unwrap_or(Value::Null));
@@ -4437,7 +4437,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let connected: bool = self.safe_bool_k_opt(&response, "connected", &[Value::Bool(false)]).unwrap_or(false);
         let status: String = (if (authenticated && connected) { "ok".to_string() } else { "error".to_string() });
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), Value::from(status));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -5378,7 +5378,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(10);
                 m.insert("Inactive".to_string(), Value::Str("rejected".into()));
                 m.insert("PendingSubmit".to_string(), Value::Str("open".into()));
                 m.insert("PreSubmitted".to_string(), Value::Str("open".into()));
@@ -5399,7 +5399,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             return None;
         }
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(14);
                 m.insert("LMT".to_string(), Value::Str("limit".into()));
                 m.insert("LIMIT".to_string(), Value::Str("limit".into()));
                 m.insert("MKT".to_string(), Value::Str("market".into()));
@@ -5421,7 +5421,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
 
     pub fn parse_order_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
         let timeInForces: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("DAY".to_string(), Value::Str("Day".into()));
                 m.insert("GTC".to_string(), Value::Str("GTC".into()));
                 m.insert("IOC".to_string(), Value::Str("IOC".into()));
@@ -5537,7 +5537,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             days = (if let Some(__m1) = self.parse_to_int(Value::from((if let Some(__x) = daysPassed { Some(f64::ceil(__x)) } else { None }))) { Some(i64::max(1, __m1)) } else { None });
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("acctIds".to_string(), Value::from(vec![accountId.map(Value::from).unwrap_or(Value::Null)]));
                 m.insert("conids".to_string(), Value::from(vec![Value::from(self.parse_to_int(self.safe_string_k(&market, "id", &[])))]));
                 m.insert("currency".to_string(), currency.map(Value::from).unwrap_or(Value::Null));
@@ -5589,7 +5589,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             return Value::Null;
         }
         let months: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(12);
                 m.insert("Jan".to_string(), Value::Str("01".into()));
                 m.insert("Feb".to_string(), Value::Str("02".into()));
                 m.insert("Mar".to_string(), Value::Str("03".into()));
@@ -5605,7 +5605,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
             m
         });
         let offsets: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("EST".to_string(), Value::Str("-05:00".into()));
                 m.insert("EDT".to_string(), Value::Str("-04:00".into()));
                 m.insert("UTC".to_string(), Value::Str("+00:00".into()));
@@ -5772,7 +5772,7 @@ if let Err(_try_err) = _try_result { let ex: crate::error::CaughtError = crate::
 
     pub fn ibkr_oauth_base(&self, mut consumerKey: Value, consumerAccessToken: &str) -> crate::value::Dict {
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("oauth_consumer_key".to_string(), consumerKey);
         m.insert("oauth_nonce".to_string(), Value::from(self.random_bytes(Value::Int(16))));
         m.insert("oauth_timestamp".to_string(), Value::Str(format!("{}", Value::Int(self.seconds())).into()));

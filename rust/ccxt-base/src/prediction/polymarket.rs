@@ -132,7 +132,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
             }));
         }
         return Some(self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -176,7 +176,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         let filled: f64 = self.safe_number_k(order, "size_matched", &[Value::Int(0)]).as_f64().unwrap_or(0.0);
         let ts: Option<i64> = self.safe_integer_product_k(order, "created_at", Value::Int(1000), &[]).as_i64();
         return Some(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(order));
@@ -218,7 +218,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
             notional = (if let (Some(__l), Some(__r)) = (size, curPrice) { Some(__l * __r) } else { None });
         }
         return Some(self.safe_prediction_position(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(29);
         m.insert("id".to_string(), self.safe_string_k(position, "id", &[]));
         m.insert("outcome".to_string(), self.safe_string_k(&marketData, "outcome", &[]));
         m.insert("outcomeId".to_string(), self.safe_string_k(&marketData, "outcomeId", &[]));
@@ -313,7 +313,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
             quoteVolume = self.safe_number2(self.safe_dict_k(&market, "info", &[]), Value::Str("volume24hr".into()), Value::Str("volume".into()), &[]).as_f64();
         }
         return Some(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("outcome".to_string(), outcome.map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.safe_string_k(&market, "outcomeId", &[]));
         m.insert("label".to_string(), self.safe_string_k(&market, "label", &[]));
@@ -347,7 +347,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
         //     { "market": "0x7976b8...92", "value": 4925662.470476 }
         //
         let mut openInterest: crate::value::Dict = self.safe_open_interest(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("symbol".to_string(), self.safe_outcome_symbol(Value::Null, &[crate::Value::from(market)]));
                 m.insert("openInterestAmount".to_string(), Value::Null);
                 m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "value", &[]));
@@ -490,7 +490,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
                     builderSignature = builderSignature.replace("+", "-");
                     builderSignature = builderSignature.replace("/", "_");
                     headersValue = self.extend_t(&headersValue, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("POLY_BUILDER_API_KEY".to_string(), builderKey.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_BUILDER_PASSPHRASE".to_string(), builderPassValue.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_BUILDER_SIGNATURE".to_string(), Value::from(builderSignature));
@@ -514,7 +514,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
                 let l1signature: Option<String> = self.sign_clob_auth(address.as_str().unwrap_or_default(), timestamp.as_str(), Value::from(nonce));
                 let __ws_arg_36 = self.number_to_string(Value::from(nonce));
                 headersValue = self.extend_t(&headersValue, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("POLY_ADDRESS".to_string(), address);
         m.insert("POLY_SIGNATURE".to_string(), l1signature.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_TIMESTAMP".to_string(), Value::from(timestamp));
@@ -554,7 +554,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
                 signature = signature.replace("+", "-");
                 signature = signature.replace("/", "_");
                 headersValue = self.extend_t(&headersValue, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("POLY_ADDRESS".to_string(), Value::from(&address));
         m.insert("POLY_API_KEY".to_string(), apiKey.map(Value::from).unwrap_or(Value::Null));
         m.insert("POLY_PASSPHRASE".to_string(), passphrase.map(Value::from).unwrap_or(Value::Null));
@@ -565,7 +565,7 @@ impl crate::exchange::DerivedExchange for Polymarket {
             }
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyValue.map(Value::from).unwrap_or(Value::Null));
@@ -685,7 +685,7 @@ impl std::ops::DerefMut for Polymarket {
 impl Polymarket {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("id".to_string(), Value::Str("polymarket".into()));
         m.insert("name".to_string(), Value::Str("Polymarket".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
@@ -699,7 +699,7 @@ impl Polymarket {
     m
 }));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(45);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -748,7 +748,7 @@ impl Polymarket {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("1m".to_string(), Value::Str("1".into()));
         m.insert("5m".to_string(), Value::Str("5".into()));
         m.insert("1h".to_string(), Value::Str("60".into()));
@@ -757,10 +757,10 @@ impl Polymarket {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/89e1a2c4-a682-44e7-ad50-9fb15b534437".into()));
         m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("gamma".to_string(), Value::Str("https://gamma-api.polymarket.com".into()));
         m.insert("clob".to_string(), Value::Str("https://clob.polymarket.com".into()));
         m.insert("data".to_string(), Value::Str("https://data-api.polymarket.com".into()));
@@ -777,13 +777,13 @@ impl Polymarket {
     m
 }));
         m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("gamma".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(40);
         m.insert("status".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1009,7 +1009,7 @@ impl Polymarket {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("book".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1153,7 +1153,7 @@ impl Polymarket {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("batch-prices-history".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1196,7 +1196,7 @@ impl Polymarket {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("auth/api-keys".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1280,7 +1280,7 @@ impl Polymarket {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("auth/api-key".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1314,7 +1314,7 @@ impl Polymarket {
     m
 }));
         m.insert("delete".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("auth/api-key".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1361,7 +1361,7 @@ impl Polymarket {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("activity".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1586,7 +1586,7 @@ impl Polymarket {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("not enough balance / allowance".to_string(), Value::Str("InsufficientFunds".into()));
         m.insert("invalid signature".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("api key not found".to_string(), Value::Str("AuthenticationError".into()));
@@ -1595,7 +1595,7 @@ impl Polymarket {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("No orderbook exists".to_string(), Value::Str("BadSymbol".into()));
         m.insert("invalid clob token ids".to_string(), Value::Str("BadSymbol".into()));
         m.insert("not enough balance".to_string(), Value::Str("InsufficientFunds".into()));
@@ -1613,7 +1613,7 @@ impl Polymarket {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("apiKey".to_string(), Value::Bool(false));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("password".to_string(), Value::Bool(false));
@@ -1624,7 +1624,7 @@ impl Polymarket {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), Value::Int(0));
@@ -1634,7 +1634,7 @@ impl Polymarket {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(29);
         m.insert("defaultFetchEventsLimit".to_string(), Value::Int(100));
         m.insert("eventsPageSize".to_string(), Value::Int(100));
         m.insert("fetchMarketsLimit".to_string(), Value::Int(200));
@@ -1785,7 +1785,7 @@ impl Polymarket {
             while { if !__for_first_8 { qi += 1; } __for_first_8 = false; qi < (queries.len() as i64) } {
             let q: Value = queries.get(qi as usize).cloned().unwrap_or(Value::Null);
             let mut baseRequest: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("q".to_string(), q);
                     m.insert("limit_per_type".to_string(), Value::from(pageSize));
                     m.insert("sort".to_string(), Value::from(sortParam.as_str()));
@@ -2164,7 +2164,7 @@ impl Polymarket {
                 let winner: Option<bool> = winnerRaw;
                 let settleFraction: Option<i64> = settleFractionRaw;
                 outcomes.push(Value::Map({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(11);
                         m.insert("outcome".to_string(), outcomeHandle.map(Value::from).unwrap_or(Value::Null));
                         m.insert("outcomeId".to_string(), clobTokenId.map(Value::from).unwrap_or(Value::Null));
                         m.insert("market".to_string(), Value::from(marketSymbol.as_deref()));
@@ -2190,7 +2190,7 @@ impl Polymarket {
             // effectively-final copy for the market object literal below (reassigned in the loop)
             let marketResolvedOutcome: Option<String> = resolvedOutcome;
             result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(39);
                     m.insert("id".to_string(), conditionId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("market".to_string(), marketSymbol.map(Value::from).unwrap_or(Value::Null));
                     m.insert("marketType".to_string(), Value::from(marketType));
@@ -2232,7 +2232,7 @@ impl Polymarket {
     m
 }));
                     m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Int(1));
@@ -2708,7 +2708,7 @@ impl Polymarket {
             }
         }
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("market".to_string(), tokenId.map(Value::from).unwrap_or(Value::Null));
                 m.insert("fidelity".to_string(), Value::from(fidelityMin));
                 m.insert("startTs".to_string(), Value::from(startS));
@@ -2858,7 +2858,7 @@ impl Polymarket {
         //
         let ok: bool = (response.as_str() == Some("OK")) || (response.as_str() == Some("ok"));
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), (if ok { Value::Str("ok".into()) } else { Value::Str("maintenance".into()) }));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -2942,7 +2942,7 @@ impl Polymarket {
         let baseFeeBps: Option<String> = self.safe_string_k_opt(&response, "base_fee", &[]);
         let rate: Option<f64> = (if (baseFeeBps.is_some()) { self.parse_number(crate::precise::Precise::stringDiv(&baseFeeBps, &Value::Str("10000".into())), &[]).as_f64() } else { None });
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("info".to_string(), Value::Dict(response));
         m.insert("outcome".to_string(), self.safe_outcome_symbol(Value::Null, &[crate::Value::from(outcomeObj.as_ref())]));
         m.insert("outcomeId".to_string(), self.safe_string_k(&outcomeObj, "outcomeId", &[]));
@@ -3463,7 +3463,7 @@ impl Polymarket {
         let remaining: i64 = (targetsLength - examined);
         if (submittedLength == 0) {
             return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), Value::Null);
         m.insert("status".to_string(), Value::Null);
@@ -3475,7 +3475,7 @@ impl Polymarket {
         }
         let response: crate::value::Dict = self.submit_relayer_calls(Value::from(calls), walletAddr.as_deref().unwrap_or_default(), sigType, "Redeem positions", &[params]).await;
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::from(&response));
         m.insert("id".to_string(), self.safe_string_k(&response, "transactionID", &[]));
         m.insert("status".to_string(), self.safe_string_k(&response, "state", &[]));
@@ -3528,7 +3528,7 @@ impl Polymarket {
         if (sigType.map(|__n| __n as f64) == Some(3.0)) {
             let deadlineValue: Option<i64> = self.safe_integer_k(params, "deadline", &[self.sum(&[Value::Int(self.seconds()), Value::Int(600)])]).as_i64();
             request = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(7);
                     m.insert("type".to_string(), Value::from(relayerType.as_str()));
                     m.insert("from".to_string(), Value::from(signerAddr.as_deref()));
                     m.insert("to".to_string(), self.safe_string_k(&self.options, "depositWalletFactory", &[]));
@@ -3557,7 +3557,7 @@ impl Polymarket {
                 safeOperation = 1;
             }
             request = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(9);
                     m.insert("type".to_string(), Value::from(relayerType));
                     m.insert("from".to_string(), signerAddr.map(Value::from).unwrap_or(Value::Null));
                     m.insert("to".to_string(), Value::from(&safeTo));
@@ -3566,7 +3566,7 @@ impl Polymarket {
                     m.insert("nonce".to_string(), Value::from(format!("{}", Value::from(nonceValue))));
                     m.insert("signature".to_string(), self.sign_safe_transaction(walletAddr, safeTo.as_deref().unwrap_or_default(), safeData.as_deref().unwrap_or_default(), Value::from(safeOperation), Value::from(nonceValue)).map(Value::from).unwrap_or(Value::Null));
                     m.insert("signatureParams".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("gasPrice".to_string(), Value::Str("0".into()));
         m.insert("operation".to_string(), Value::Str(format!("{}", safeOperation).into()));
         m.insert("safeTxnGas".to_string(), Value::Str("0".into()));
@@ -3652,7 +3652,7 @@ impl Polymarket {
         //
         let timestamp: i64 = self.milliseconds();
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(&response));
         m.insert("id".to_string(), self.safe_string_k(&response, "transactionID", &[]));
         m.insert("txid".to_string(), self.safe_string_k(&response, "transactionHash", &[]));
@@ -3762,12 +3762,12 @@ impl Polymarket {
         let sig: indexmap::IndexMap<String, Value> = Value::Dict(self.sign_message(Some(&encoded.0), self.privateKey.as_str().unwrap_or_default())).as_map().cloned().unwrap_or_default();
         let opSignature: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("0x".into()), self.remove0x_prefix(sig.get("r").cloned().unwrap_or(Value::Null))).into()), self.remove0x_prefix(sig.get("s").cloned().unwrap_or(Value::Null))).into()), self.int_to_base16(sig.get("v").cloned().unwrap_or(Value::Null), &[]));
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("op".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("type".to_string(), Value::Str("internalTransfer".into()));
         m.insert("args".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("account".to_string(), Value::from(ownerAddr.as_str()));
         m.insert("token".to_string(), tokenAddr.map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), Value::from(precised.as_deref()));
@@ -3787,7 +3787,7 @@ impl Polymarket {
         }
         let response: crate::value::Dict = self.perps_public_post_account_internal_transfer(&[&Value::Map(request)]).await.unwrap_or_default();
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(&response));
         m.insert("id".to_string(), self.safe_string_k(&response, "transfer_id", &[]));
         m.insert("timestamp".to_string(), opTimestamp.clone());
@@ -4057,7 +4057,7 @@ impl Polymarket {
             self.int_to_abi_word(Some(64)).map(Value::from).unwrap_or(Value::Null)).into()), self.int_to_abi_word(Some(160)).map(Value::from).unwrap_or(Value::Null)).into()), self.int_to_abi_word(Some(2)).map(Value::from).unwrap_or(Value::Null)).into()), holderWord).into()), holderWord).into()),
             self.int_to_abi_word(Some(2)).map(Value::from).unwrap_or(Value::Null)).into()), idPrefix).into()), "00").into()), idPrefix).into()), "01");
         let response: crate::value::Dict = self.rpc_public_post_call(&[&Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                 m.insert("id".to_string(), Value::Int(1));
                 m.insert("method".to_string(), Value::Str("eth_call".into()));
@@ -4305,7 +4305,7 @@ impl Polymarket {
  */
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let mut statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("live".to_string(), Value::Str("open".into()));
                 m.insert("matched".to_string(), Value::Str("closed".into()));
                 m.insert("cancelled".to_string(), Value::Str("canceled".into()));
@@ -4580,7 +4580,7 @@ impl Polymarket {
             signer = funder;
         }
         let message: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(11);
                 m.insert("salt".to_string(), Value::from(salt.as_deref()));
                 m.insert("maker".to_string(), maker.clone());
                 m.insert("signer".to_string(), signer.clone());
@@ -4604,11 +4604,11 @@ impl Polymarket {
         let signature: Option<String> = self.sign_clob_order(Value::Map(message), exchangeAddress.as_str(), domainVersion.as_str(), Value::from(signatureType).as_f64().unwrap_or_default());
         let owner: Option<String> = self.safe_string_k_opt(&self.options, "l2ApiKey", &[&self.apiKey]);
         let orderBody: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("deferExec".to_string(), Value::Bool(false));
                 m.insert("postOnly".to_string(), Value::Bool(postOnly));
                 m.insert("order".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("salt".to_string(), Value::from(self.parse_to_int(salt.map(Value::from).unwrap_or(Value::Null))));
         m.insert("maker".to_string(), maker);
         m.insert("signer".to_string(), signer);
@@ -4633,7 +4633,7 @@ impl Polymarket {
         // keyed as the fetchOrder response fields parsePredictionOrder reads, so createOrder can merge
         // them and return a fully-populated order instead of undefined side/price/amount
         let mut requestEcho: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("side".to_string(), sideStr.map(Value::from).unwrap_or(Value::Null));
                 m.insert("price".to_string(), priceResolved);
                 m.insert("asset_id".to_string(), tokenId.map(Value::from).unwrap_or(Value::Null));
@@ -4688,7 +4688,7 @@ impl Polymarket {
 
     pub fn polymarket_order_raw_amounts(&self, side: Option<&str>, size: Option<f64>, price: Option<f64>, tickSize: Option<&str>, cost: Option<f64>) -> crate::value::Dict {
         let configs: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("0.1".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("price".to_string(), Value::Int(1));
@@ -4822,7 +4822,7 @@ impl Polymarket {
     m
 })]);
         let orderDomain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::from(domainName.as_str()));
                 m.insert("version".to_string(), Value::from(domainVersion));
                 m.insert("chainId".to_string(), Value::from(chainIdValue));
@@ -4894,7 +4894,7 @@ impl Polymarket {
 })]);
         let bytes32Zero: String = "0x0000000000000000000000000000000000000000000000000000000000000000".to_string();
         let innerValue: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("contents".to_string(), message.clone());
                 m.insert("name".to_string(), Value::Str("DepositWallet".into()));
                 m.insert("version".to_string(), Value::Str("1".into()));
@@ -5365,7 +5365,7 @@ impl Polymarket {
         let __ws_arg_32 = self.safe_string2(&rawEvent, Value::Str("resolutionSource".into()), Value::Str("resolution_source".into()), &[]);
         let __ws_arg_33 = self.safe_bool2(&rawEvent, Value::Str("closed".into()), Value::Str("resolved".into()), &[]);
         return self.extend_t(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("id".to_string(), __ws_arg_23);
         m.insert("slug".to_string(), Value::from(slug.as_deref()));
         m.insert("event".to_string(), (if ((slug.is_some()) && (slug.as_deref() != Some(""))) { Value::from(__ws_arg_24) } else { Value::Null }));
@@ -5534,7 +5534,7 @@ impl Polymarket {
             m
         });
         let messageData: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("address".to_string(), Value::from(address));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
                 m.insert("nonce".to_string(), nonce);
@@ -5743,7 +5743,7 @@ if _try_result.is_err() {
         }
         let outcomeObj: Option<crate::types::Market> = self.safe_outcome(tokenId.as_deref(), None);
         orderbook.reset(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("bids".to_string(), Value::from(bids));
                 m.insert("asks".to_string(), Value::from(asks));
                 m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -5816,7 +5816,7 @@ if _try_result.is_err() {
         let amount: Option<f64> = (match __pro_message.get("size") { Some(Value::Float(__f)) => Some(*__f), Some(Value::Int(__n)) => Some(*__n as f64), Some(Value::Str(__s)) if !__s.is_empty() => __s.parse::<f64>().ok(), _ => None });
         let market: Option<crate::types::Market> = self.safe_outcome(tokenId.as_deref(), None);
         let trade: crate::value::Dict = self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), (match __pro_message.get("transaction_hash").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
         m.insert("info".to_string(), event.clone());
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -6001,7 +6001,7 @@ if _try_result.is_err() {
         }
         let market: Option<crate::types::Market> = self.safe_outcome(outcomeValue.as_deref(), None);
         return Value::Dict(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("outcome".to_string(), outcomeValue.map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.safe_string_k(&market, "outcomeId", &[]));
         m.insert("label".to_string(), self.safe_string_k(&market, "label", &[]));

@@ -181,9 +181,9 @@ impl std::ops::DerefMut for Cryptocom {
 impl Cryptocom {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchTicker".to_string(), Value::Bool(true));
@@ -1095,7 +1095,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let quote: Option<String> = self.safe_string_k_opt(&marketResolved, "quote", &[]);
         let last: Option<String> = self.safe_string_k_opt(&ticker, "a", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1203,7 +1203,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&ticker, "t", &[]).as_i64();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1948,7 +1948,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let url: Option<String> = crate::value::KeyRead::key_read(&self.urls.get("api").unwrap_or(&crate::value::NULL).at("ws"), "public").as_str().map(str::to_owned);
         let id: i64 = self.incrementing_nonce();
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("method".to_string(), Value::Str("unsubscribe".into()));
                 m.insert("params".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1960,7 +1960,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("id".to_string(), Value::from(self.number_to_string(Value::from(id))));
                 m.insert("topic".to_string(), Value::from(topic));
                 m.insert("symbols".to_string(), symbols);
@@ -2064,7 +2064,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn handle_subscribe(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("candlestick".to_string(), Value::Str("handle_ohlcv".into()));
                 m.insert("ticker".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("trade".to_string(), Value::Str("handle_trades".into()));
@@ -2132,7 +2132,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let method: Option<String> = (match __pro_message.get("method") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let methods: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(10);
                 m.insert("".to_string(), Value::Str("handle_ping".into()));
                 m.insert("public/heartbeat".to_string(), Value::Str("handle_ping".into()));
                 m.insert("public/auth".to_string(), Value::Str("handle_authenticate".into()));
@@ -2169,7 +2169,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let auth: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", method, nonce.as_deref().unwrap_or("null")).into()), self.apiKey.as_deref().unwrap_or("null")).into()), nonce.as_deref().unwrap_or("null"));
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             let request: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("id".to_string(), Value::from(nonce.as_deref()));
                     m.insert("nonce".to_string(), nonce.map(Value::from).unwrap_or(Value::Null));
                     m.insert("method".to_string(), Value::from(method));

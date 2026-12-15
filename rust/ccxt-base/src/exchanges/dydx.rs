@@ -74,7 +74,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         let side: Option<String> = self.safe_string_lower_k_opt(&trade, "side", &[]);
         let id: Option<String> = self.safe_string_k_opt(&trade, "id", &[]);
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -130,7 +130,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         let side: Option<String> = self.safe_string_lower_k_opt(order, "side", &[]);
         let timeInForce: Option<String> = self.safe_string_upper_k_opt(order, "timeInForce", &[]);
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "clientId", &[]));
@@ -216,7 +216,7 @@ impl crate::exchange::DerivedExchange for Dydx {
             active = false;
         }
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(30);
         m.insert("id".to_string(), self.safe_string_k(&market, "ticker", &[]));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
@@ -250,7 +250,7 @@ impl crate::exchange::DerivedExchange for Dydx {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -332,7 +332,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         }
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(position, "createdAt", &[]));
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), self.safe_string_k(&marketResolved, "symbol", &[]));
@@ -398,7 +398,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         let sender: crate::value::Dict = self.safe_dict_k_t(item, "sender");
         let recipient: crate::value::Dict = self.safe_dict_k_t(item, "recipient");
         return Some(self.safe_ledger_entry(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), self.safe_string_k(item, "id", &[]));
         m.insert("direction".to_string(), direction.map(Value::from).unwrap_or(Value::Null));
@@ -449,7 +449,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         let toAccount: Option<String> = self.safe_string_k_opt(&recipient, "address", &[]);
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(transfer, "createdAt", &[]));
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(transfer));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -495,7 +495,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(transaction, "createdAt", &[]));
         let amount: Option<f64> = self.safe_number_k(transaction, "size", &[]).as_f64();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("txid".to_string(), txid.map(Value::from).unwrap_or(Value::Null));
@@ -555,7 +555,7 @@ impl crate::exchange::DerivedExchange for Dydx {
         let mut headersResult: Option<crate::value::Dict> = requestHeaders;
         let bodyResult: Option<String> = requestBody;
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyResult.map(Value::from).unwrap_or(Value::Null));
@@ -654,7 +654,7 @@ impl std::ops::DerefMut for Dydx {
 impl Dydx {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("id".to_string(), Value::Str("dydx".into()));
         m.insert("name".to_string(), Value::Str("dYdX".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
@@ -664,7 +664,7 @@ impl Dydx {
         m.insert("dex".to_string(), Value::Bool(true));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(91);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -759,7 +759,7 @@ impl Dydx {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("1m".to_string(), Value::Str("1MIN".into()));
         m.insert("5m".to_string(), Value::Str("5MINS".into()));
         m.insert("15m".to_string(), Value::Str("15MINS".into()));
@@ -770,7 +770,7 @@ impl Dydx {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/def0a54a-020a-4286-ba95-0f84e50a944d".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -797,7 +797,7 @@ impl Dydx {
         m.insert("indexer".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(50);
         m.insert("addresses/{address}".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1069,7 +1069,7 @@ impl Dydx {
         m.insert("nodeRpc".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("abci_info".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1131,7 +1131,7 @@ impl Dydx {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(true));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), self.parse_number(Value::Str("0.0001".into()), &[]));
@@ -1148,7 +1148,7 @@ impl Dydx {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("privateKey".to_string(), Value::Null);
         m.insert("chainName".to_string(), Value::Str("dydx-mainnet-1".into()));
         m.insert("chainId".to_string(), Value::Int(1));
@@ -1156,7 +1156,7 @@ impl Dydx {
         m.insert("defaultFeeDenom".to_string(), Value::Str("uusdc".into()));
         m.insert("defaultFeeMultiplier".to_string(), Value::Str("1.6".into()));
         m.insert("feeDenom".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("USDC_DENOM".to_string(), Value::Str("ibc/8E27BA2D5493AF5636760E354E46004562C46AB7EC0CC4C1CA14E9E20E2545B5".into()));
         m.insert("USDC_GAS_DENOM".to_string(), Value::Str("uusdc".into()));
         m.insert("USDC_DECIMALS".to_string(), Value::Int(6));
@@ -1169,12 +1169,12 @@ impl Dydx {
     m
 }));
         m.insert("features".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(true));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Map({
@@ -1189,7 +1189,7 @@ impl Dydx {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1207,7 +1207,7 @@ impl Dydx {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("daysBack".to_string(), Value::Int(90));
@@ -1216,7 +1216,7 @@ impl Dydx {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(true));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1224,7 +1224,7 @@ impl Dydx {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("trigger".to_string(), Value::Bool(true));
@@ -1233,7 +1233,7 @@ impl Dydx {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1244,7 +1244,7 @@ impl Dydx {
     m
 }));
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1297,7 +1297,7 @@ impl Dydx {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(101);
         m.insert("9".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("10".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("11".to_string(), Value::Str("InvalidOrder".into()));
@@ -1702,7 +1702,7 @@ impl Dydx {
             let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&entry, "effectiveAt", &[]));
             let marketId: Option<String> = self.safe_string_k_opt(&entry, "ticker", &[]);
             rates.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("info".to_string(), Value::from(&entry));
                     m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), Some(&market), &[]));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&entry, "rate", &[]));
@@ -1737,7 +1737,7 @@ impl Dydx {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("UNTRIGGERED".to_string(), Value::Str("open".into()));
                 m.insert("OPEN".to_string(), Value::Str("open".into()));
                 m.insert("FILLED".to_string(), Value::Str("closed".into()));
@@ -1750,7 +1750,7 @@ impl Dydx {
 
     pub fn parse_order_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("LIMIT".to_string(), Value::Str("LIMIT".into()));
                 m.insert("STOP_LIMIT".to_string(), Value::Str("LIMIT".into()));
                 m.insert("TAKE_PROFIT_LIMIT".to_string(), Value::Str("LIMIT".into()));
@@ -2293,9 +2293,9 @@ impl Dydx {
         let orderPayload: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("order".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("orderId".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("subaccountId".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("owner".to_string(), self.get_wallet_address());
@@ -2557,7 +2557,7 @@ impl Dydx {
         let cancelPayload: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("orderId".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("subaccountId".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("owner".to_string(), self.get_wallet_address());
@@ -2749,7 +2749,7 @@ impl Dydx {
 
     pub fn parse_ledger_entry_type(&self, type_var: Option<&str>) -> Option<String> {
         let ledgerType: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("TRANSFER_IN".to_string(), Value::Str("transfer".into()));
                 m.insert("TRANSFER_OUT".to_string(), Value::Str("transfer".into()));
                 m.insert("DEPOSIT".to_string(), Value::Str("deposit".into()));
@@ -2922,7 +2922,7 @@ impl Dydx {
                 panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " transfer() requeire toSubaccoutnId.")));
             }
             payload = Some(crate::value::Dict::new({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("sender".to_string(), self.get_wallet_address());
                     m.insert("recipient".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -2944,7 +2944,7 @@ impl Dydx {
             payload = Some(crate::value::Dict::new({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("transfer".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("sender".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("owner".to_string(), fromAccount);
@@ -3066,7 +3066,7 @@ impl Dydx {
         let account: crate::value::Dict = self.fetch_dydx_account().await;
         let usd: Option<i64> = self.parse_to_int(crate::precise::Precise::stringMul(&Value::from(self.number_to_string(amount)), &Value::Str("1000000".into())));
         let payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("sender".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("owner".to_string(), self.get_wallet_address());
@@ -3355,7 +3355,7 @@ impl Dydx {
             let account: crate::value::Dict = rows.get(i as usize).cloned().unwrap_or_default();
             let accountId: Option<String> = self.safe_string_k_opt(&account, "subaccountNumber", &[]);
             result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("id".to_string(), accountId.map(Value::from).unwrap_or(Value::Null));
                     m.insert("type".to_string(), Value::Null);
                     m.insert("currency".to_string(), Value::Null);

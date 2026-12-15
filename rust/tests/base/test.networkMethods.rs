@@ -95,7 +95,7 @@ fn helperTestNetworkAliases() {
         m
     }); // go fix + c# uninitialized prop fix
     let aliases: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(8);
             m.insert("ETH".to_string(), Value::Str("ERC20".into()));
             m.insert("TRX".to_string(), Value::Str("TRC20".into()));
             m.insert("BSC".to_string(), Value::Str("BEP20".into()));
@@ -123,7 +123,7 @@ fn helperTestNetworkAliases() {
 pub fn testNetworkMethods() {
     // keyed by alias vs keyed by unified code: both must behave identically
     let dict1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("BTC".to_string(), Value::Str("Bitcoin".into()));
             m.insert("BRC20".to_string(), Value::Str("Brc_20".into()));
             m.insert("ETH".to_string(), Value::Str("Ether".into()));
@@ -133,7 +133,7 @@ pub fn testNetworkMethods() {
         m
     });
     let dict2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("BTC".to_string(), Value::Str("Bitcoin".into()));
             m.insert("BRC20".to_string(), Value::Str("Brc_20".into()));
             m.insert("ERC20".to_string(), Value::Str("Ether".into()));

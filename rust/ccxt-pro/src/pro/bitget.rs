@@ -185,9 +185,9 @@ impl std::ops::DerefMut for Bitget {
 impl Bitget {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("createOrderWs".to_string(), Value::Bool(false));
         m.insert("editOrderWs".to_string(), Value::Bool(false));
@@ -218,7 +218,7 @@ impl Bitget {
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("public".to_string(), Value::Str("wss://ws.bitget.com/v2/ws/public".into()));
         m.insert("private".to_string(), Value::Str("wss://ws.bitget.com/v2/ws/private".into()));
         m.insert("utaPublic".to_string(), Value::Str("wss://ws.bitget.com/v3/ws/public".into()));
@@ -226,7 +226,7 @@ impl Bitget {
     m
 }));
         m.insert("demo".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("public".to_string(), Value::Str("wss://wspap.bitget.com/v2/ws/public".into()));
         m.insert("private".to_string(), Value::Str("wss://wspap.bitget.com/v2/ws/private".into()));
         m.insert("utaPublic".to_string(), Value::Str("wss://wspap.bitget.com/v3/ws/public".into()));
@@ -238,11 +238,11 @@ impl Bitget {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("OHLCVLimit".to_string(), Value::Int(1000));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(11);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("3m".to_string(), Value::Str("3m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
@@ -273,7 +273,7 @@ impl Bitget {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("30001".to_string(), Value::Str("BadRequest".into()));
         m.insert("30002".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("30003".to_string(), Value::Str("BadRequest".into()));
@@ -648,7 +648,7 @@ impl Bitget {
         let changeCoefficient: Option<String> = self.safe_string2_opt(&ticker, Value::Str("price24hPcnt".into()), Value::Str("change24h".into()), &[]);
         let changePercentage: Option<String> = crate::precise::Precise::stringMul(&changeCoefficient, &Value::Str("100".into())).as_str().map(str::to_owned);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -776,7 +776,7 @@ impl Bitget {
         let marketId: Option<String> = self.safe_string_k_opt(&ticker, "instId", &[&utaMarketId]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[Value::Null, Value::from(marketType)]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1854,7 +1854,7 @@ impl Bitget {
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_n(trade, Value::from(vec![Value::Str("tradeId".into()), Value::Str("i".into()), Value::Str("execId".into())]), &[]));
         m.insert("order".to_string(), self.safe_string2(trade, Value::Str("orderId".into()), Value::Str("L".into()), &[]));
@@ -2147,7 +2147,7 @@ impl Bitget {
             contractSize = self.safe_number_k(&market, "contractSize", &[]).as_f64();
         }
         return self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), self.safe_string_k(&position, "posId", &[]));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[Value::Null, Value::Str("contract".into())]));
@@ -2742,7 +2742,7 @@ impl Bitget {
             timeInForce = Some("PO".to_string());
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("id".to_string(), self.safe_string_k(order, "orderId", &[]));
@@ -2772,7 +2772,7 @@ impl Bitget {
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("new".to_string(), Value::Str("open".into()));
                 m.insert("live".to_string(), Value::Str("open".into()));
                 m.insert("partially_filled".to_string(), Value::Str("open".into()));
@@ -3402,7 +3402,7 @@ impl Bitget {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("op".to_string(), Value::from(operation));
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::from(&self.apiKey));
         m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -3608,7 +3608,7 @@ impl Bitget {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(16);
                 m.insert("ticker".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("trade".to_string(), Value::Str("handle_trades".into()));
                 m.insert("publicTrade".to_string(), Value::Str("handle_trades".into()));

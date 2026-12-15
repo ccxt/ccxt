@@ -119,7 +119,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             takerOrMaker = "taker".to_string();
         }
         return Some(self.safe_prediction_trade(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), self.safe_string_k(trade, "tid", &[]));
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -188,7 +188,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let isTrigger: bool = self.safe_bool_k_opt(&entry, "isTrigger", &[Value::Bool(false)]).unwrap_or(false);
         let triggerPrice: Option<f64> = (if isTrigger { self.safe_number_k(&entry, "triggerPx", &[]).as_f64() } else { None });
         return Some(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), self.safe_string_k(&entry, "oid", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(&entry, "cloid", &[]));
         m.insert("info".to_string(), Value::from(order));
@@ -242,7 +242,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             }
         }
         return Some(self.safe_prediction_position(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("id".to_string(), Value::Null);
         m.insert("outcome".to_string(), self.safe_string_k(&outcomeObj, "outcome", &[]));
         m.insert("outcomeId".to_string(), self.safe_string2(crate::Value::from(outcomeObj.as_ref()), Value::Str("outcomeId".into()), Value::Str("id".into()), &[]));
@@ -313,7 +313,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         let ctx: crate::value::Dict = (if let Some(Value::Dict(__m)) = parentMarket.as_ref().and_then(|__p| __p.raw.as_map()).and_then(|__i| __i.get("info")).and_then(Value::as_map).and_then(|__c| __c.get("ctx")) { std::sync::Arc::clone(__m) } else { Default::default() });
         let dayVolume: Option<f64> = self.safe_number_k(&ctx, "dayNtlVlm", &[]).as_f64();
         return Some(self.safe_prediction_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("outcome".to_string(), outcome.map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.safe_string2(crate::Value::from(mkt.as_ref()), Value::Str("outcomeId".into()), Value::Str("id".into()), &[]));
         m.insert("label".to_string(), self.safe_string_k(&mkt, "label", &[]));
@@ -373,7 +373,7 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
             bodyValue = json_stringify(&params).as_str().map(str::to_owned);
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyValue.map(Value::from).unwrap_or(Value::Null));
@@ -481,7 +481,7 @@ impl std::ops::DerefMut for Hyperliquid {
 impl Hyperliquid {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("id".to_string(), Value::Str("hyperliquid".into()));
         m.insert("name".to_string(), Value::Str("Hyperliquid".into()));
         m.insert("countries".to_string(), Value::from(vec![]));
@@ -490,7 +490,7 @@ impl Hyperliquid {
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("dex".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -518,7 +518,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("1m".to_string(), Value::Str("1m".into()));
         m.insert("3m".to_string(), Value::Str("3m".into()));
         m.insert("5m".to_string(), Value::Str("5m".into()));
@@ -536,7 +536,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -566,7 +566,7 @@ impl Hyperliquid {
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(20));
         m.insert("byType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("l2Book".to_string(), Value::Int(2));
         m.insert("allMids".to_string(), Value::Int(2));
         m.insert("spotClearinghouseState".to_string(), Value::Int(2));
@@ -596,7 +596,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::Bool(false));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("walletAddress".to_string(), Value::Bool(true));
@@ -606,7 +606,7 @@ impl Hyperliquid {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), Value::Float(0.0002));
@@ -616,7 +616,7 @@ impl Hyperliquid {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("defaultType".to_string(), Value::Str("prediction".into()));
         m.insert("loadAllOutcomes".to_string(), Value::Bool(true));
         m.insert("sandboxMode".to_string(), Value::Bool(false));
@@ -632,7 +632,7 @@ impl Hyperliquid {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("Order was never placed, already canceled, or filled.".to_string(), Value::Str("OrderNotFound".into()));
         m.insert("Insufficient spot balance".to_string(), Value::Str("InsufficientFunds".into()));
         m.insert("Too many cumulative requests sent".to_string(), Value::Str("RateLimitExceeded".into()));
@@ -1100,7 +1100,7 @@ impl Hyperliquid {
             m
         });
         let outcomes: crate::value::List = std::sync::Arc::new(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), self.outcome_coin(yesEncoding.as_f64().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.outcome_coin(yesEncoding.as_f64().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
         m.insert("outcome".to_string(), Value::from(yesOutcomeSymbol));
@@ -1109,7 +1109,7 @@ impl Hyperliquid {
         m.insert("active".to_string(), Value::Bool(active));
         m.insert("precision".to_string(), Value::Map(outcomePrecision.clone()));
         m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("encoding".to_string(), yesEncoding.clone());
         m.insert("assetId".to_string(), self.outcome_asset_id(yesEncoding.clone()));
         m.insert("coinName".to_string(), self.outcome_coin(yesEncoding.as_f64().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
@@ -1123,7 +1123,7 @@ impl Hyperliquid {
 }));
     m
 }), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("id".to_string(), self.outcome_coin(noEncoding.as_f64().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
         m.insert("outcomeId".to_string(), self.outcome_coin(noEncoding.as_f64().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
         m.insert("outcome".to_string(), Value::from(noOutcomeSymbol));
@@ -1132,7 +1132,7 @@ impl Hyperliquid {
         m.insert("active".to_string(), Value::Bool(active));
         m.insert("precision".to_string(), Value::Map(outcomePrecision.clone()));
         m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("encoding".to_string(), noEncoding.clone());
         m.insert("assetId".to_string(), self.outcome_asset_id(noEncoding.clone()));
         m.insert("coinName".to_string(), self.outcome_coin(noEncoding.as_f64().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
@@ -1147,7 +1147,7 @@ impl Hyperliquid {
     m
 })]);
         let marketRow: crate::value::Dict = self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(36);
         m.insert("id".to_string(), outcomeKey.clone());
         m.insert("market".to_string(), parentSymbol.clone());
         m.insert("base".to_string(), self.safe_string(Value::Array(if let Some(__s) = parentSymbol.as_str() { __s.split("/").map(Value::from).collect() } else { Vec::new() }), Value::Int(0), &[]));
@@ -1181,7 +1181,7 @@ impl Hyperliquid {
         m.insert("feeSide".to_string(), Value::Str("get".into()));
         m.insert("precision".to_string(), Value::Map(outcomePrecision));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -1210,7 +1210,7 @@ impl Hyperliquid {
 }));
         m.insert("outcomes".to_string(), Value::Arr(outcomes));
         m.insert("info".to_string(), self.extend(Value::from(outcomeInfo), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("outcomeId".to_string(), outcomeId);
         m.insert("parentSymbol".to_string(), parentSymbol);
         m.insert("description".to_string(), Value::from(description));
@@ -1526,7 +1526,7 @@ impl Hyperliquid {
             let mut m = indexmap::IndexMap::new();
                 m.insert("type".to_string(), Value::Str("candleSnapshot".into()));
                 m.insert("req".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("coin".to_string(), self.safe_string_k(&info, "coinName", &[]));
         m.insert("interval".to_string(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&timeframe)));
         m.insert("startTime".to_string(), Value::from(startTime));
@@ -1946,7 +1946,7 @@ impl Hyperliquid {
             m
         });
         let mut orderObj: crate::value::Dict = std::sync::Arc::new({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("a".to_string(), Value::from(assetId));
                 m.insert("b".to_string(), Value::Bool(isBuy));
                 m.insert("p".to_string(), px.map(Value::from).unwrap_or(Value::Null));
@@ -2016,7 +2016,7 @@ impl Hyperliquid {
             orderStatus = "open".to_string();
         }
         return Value::Dict(self.safe_prediction_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("id".to_string(), oid.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::Dict(response));
@@ -2182,7 +2182,7 @@ impl Hyperliquid {
             }
             let requestId: Value = self.safe_string(&requestIds, Value::Int(i), &[self.safe_string(&requestIds, Value::Int(0), &[])]);
             let order: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(10);
                     m.insert("id".to_string(), requestId.clone());
                     m.insert("clientOrderId".to_string(), (if (clientOrderIds.is_some()) { requestId } else { Value::Null }));
                     m.insert("info".to_string(), status);
@@ -2420,7 +2420,7 @@ impl Hyperliquid {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("triggered".to_string(), Value::Str("open".into()));
                 m.insert("filled".to_string(), Value::Str("closed".into()));
                 m.insert("open".to_string(), Value::Str("open".into()));
@@ -2454,7 +2454,7 @@ impl Hyperliquid {
 
     pub fn parse_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("gtc".to_string(), Value::Str("GTC".into()));
                 m.insert("ioc".to_string(), Value::Str("IOC".into()));
                 m.insert("fok".to_string(), Value::Str("FOK".into()));
@@ -2764,7 +2764,7 @@ impl Hyperliquid {
         }
         let endValue: Option<i64> = (if (expiryMs.is_some()) { expiryMs } else { firstExpiry });
         return self.extend_t(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(16);
         m.insert("id".to_string(), Value::from(parentSymbol.as_deref()));
         m.insert("slug".to_string(), Value::from(parentSymbol.as_deref()));
         m.insert("event".to_string(), Value::from(parentSymbol.as_deref()));
@@ -2883,7 +2883,7 @@ impl Hyperliquid {
         let phantomAgent: crate::value::Dict = self.construct_phantom_agent(hash, &[&Value::Bool(isTestnet)]);
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("chainId".to_string(), Value::Int(1337));
                 m.insert("name".to_string(), Value::Str("Exchange".into()));
                 m.insert("verifyingContract".to_string(), zeroAddress.map(Value::from).unwrap_or(Value::Null));
@@ -2913,7 +2913,7 @@ impl Hyperliquid {
         let zeroAddress: Option<String> = self.safe_string_k_opt(&self.options, "zeroAddress", &[]);
         let chainId: i64 = 421614;
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("chainId".to_string(), Value::from(chainId));
                 m.insert("name".to_string(), Value::Str("HyperliquidSignTransaction".into()));
                 m.insert("verifyingContract".to_string(), zeroAddress.map(Value::from).unwrap_or(Value::Null));
@@ -2967,7 +2967,7 @@ impl Hyperliquid {
         let nonce: i64 = self.incrementing_nonce();
         let isSandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let payload: crate::value::Dict = std::sync::Arc::new(({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("hyperliquidChain".to_string(), (if isSandboxMode { Value::Str("Testnet".into()) } else { Value::Str("Mainnet".into()) }));
                 m.insert("maxFeeRate".to_string(), Value::from(maxFeeRate));
                 m.insert("builder".to_string(), Value::from(builder));
@@ -2976,7 +2976,7 @@ impl Hyperliquid {
         }));
         let sig: crate::value::Dict = self.build_approve_builder_fee_sig(Some(&payload));
         let action: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("hyperliquidChain".to_string(), payload.get("hyperliquidChain").cloned().unwrap_or(Value::Null));
                 m.insert("signatureChainId".to_string(), Value::Str("0x66eee".into()));
                 m.insert("maxFeeRate".to_string(), payload.get("maxFeeRate").cloned().unwrap_or(Value::Null));
@@ -2986,7 +2986,7 @@ impl Hyperliquid {
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("action".to_string(), Value::Map(action));
                 m.insert("nonce".to_string(), Value::from(nonce));
                 m.insert("signature".to_string(), Value::Dict(sig));

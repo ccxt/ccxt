@@ -5,6 +5,7 @@ import { createInMemoryIRProgram, createIRProgram } from '../ir/program.js';
 import { GoPrinter } from '../ir/printers/go.js';
 import { JavaPrinter } from '../ir/printers/java.js';
 import { CSharpPrinter } from '../ir/printers/csharp.js';
+import { RustPrinter } from '../ir/printers/rust.js';
 import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
 
 function declaration(body: readonly IRStmt[], name: string) {
@@ -100,4 +101,26 @@ test('C# printCompare coerces string/bool dictGet operands against typed or dict
     assert.match(csOut, /rowId == \(\(string\)/);
     assert.match(csOut, /\(\(string\).* != \(\(string\)/);
     assert.match(csOut, /\(\(bool\?\).* == flag/);
+});
+
+test('Rust dictLit preallocates IndexMap capacity for large literals and safeTrade', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Dict = Record<string, any>;
+        class Exchange {
+            safeTrade(trade: Dict, market?: any): Dict { return trade; }
+            demo(market: any): Dict {
+                const small: Dict = { 'a': 1, 'b': 2, 'c': 3 };
+                const nested: Dict = {
+                    'a': 1, 'b': 2, 'c': 3, 'd': 4,
+                    'e': { 'q': 1, 'r': 2, 's': 3, 't': 4 },
+                };
+                return this.safeTrade({ 'id': '1', 'price': 2, 'amount': 3, 'fee': small }, market);
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const rustOut = new RustPrinter().printModule(mod);
+    assert.match(rustOut, /IndexMap::new\(\)/);
+    assert.match(rustOut, /IndexMap::with_capacity\(5\)/);
+    assert.match(rustOut, /IndexMap::with_capacity\(4\)/);
+    assert.match(rustOut, /IndexMap::with_capacity\(6\)/);
 });

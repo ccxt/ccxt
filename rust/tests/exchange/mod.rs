@@ -135,7 +135,7 @@ pub use test_signIn::testSignIn;
 
 /// Marker map of available method tests (Go `FunctionsMap`).
 pub fn available_tests() -> Value {
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(40);
     m.insert("afterConstruct".to_string(), Value::Bool(true));
     m.insert("features".to_string(), Value::Bool(true));
     m.insert("fetchAccounts".to_string(), Value::Bool(true));

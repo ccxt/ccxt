@@ -89,7 +89,7 @@ impl Gateeu {
         // block wipe the parent's ws capability flags in the deep extend
         let extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&parentWsDescribe]);
         return self.deep_extend_t(extended, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), Value::Str("gateeu".into()));
         m.insert("name".to_string(), Value::Str("Gate EU".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("EU".into())]));

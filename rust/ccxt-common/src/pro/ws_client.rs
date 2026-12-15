@@ -238,13 +238,10 @@ fn now_ms() -> i64 {
 /// Decode a text frame into a `Value` — JSON when it parses, else a raw string
 /// (some venues send bare `"pong"` etc. that `handle_message` matches on).
 fn parse_text(t: &str) -> Value {
-    match serde_json::from_str::<serde_json::Value>(t) {
-        Ok(j) => Value::from(j),
-        Err(_) => Value::Str(t.to_string().into()),
-    }
+    crate::json_decoder::decode(t).unwrap_or_else(|_| Value::from(t.to_owned()))
 }
 
-/// Decode a binary frame: try raw-inflate then gzip (the two schemes venues
+/// Decode a binary frame: try gzip then raw-inflate (the two schemes venues
 /// use), fall back to the bytes as UTF-8. Then parse as text.
 fn parse_binary(b: &[u8]) -> Value {
     use std::io::Read;
@@ -279,10 +276,10 @@ fn parse_binary(b: &[u8]) -> Value {
 /// over the binary opcode, everything else is carried through as raw bytes.
 /// No utf-8 fallback here: a binary payload can pass for utf-8 text.
 fn parse_raw_binary(b: &[u8]) -> Value {
-    match serde_json::from_slice::<serde_json::Value>(b) {
-        Ok(j) => Value::from(j),
-        Err(_) => crate::exchange_stubs::bytes_to_value(b),
-    }
+    std::str::from_utf8(b)
+        .ok()
+        .and_then(|text| crate::json_decoder::decode(text).ok())
+        .unwrap_or_else(|| crate::exchange_stubs::bytes_to_value(b))
 }
 
 impl ClientState {
@@ -2079,6 +2076,49 @@ mod tests {
         e.write_all(b"{\"x\":true}").unwrap();
         let gz = e.finish().unwrap();
         assert!(matches!(parse_binary(&gz), Value::Dict(_)));
+    }
+
+    #[test]
+    fn json_frames_share_the_decoder_and_keep_frame_local_state() {
+        use std::io::Write;
+        let list = serde_json::json!(vec!["level"; 16]);
+        let frame = format!(r#"[{{"id":18446744073709551615,"data":{list}}},{{"id":2,"data":{list}}},{{"data":[],"id":3}}]"#);
+        let expected = Value::from(serde_json::from_str::<serde_json::Value>(&frame).unwrap());
+        let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut deflate = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+        gzip.write_all(frame.as_bytes()).unwrap();
+        deflate.write_all(frame.as_bytes()).unwrap();
+        let mut previous = None;
+        for value in [
+            parse_text(&frame),
+            parse_binary(frame.as_bytes()),
+            parse_raw_binary(frame.as_bytes()),
+            parse_binary(&gzip.finish().unwrap()),
+            parse_binary(&deflate.finish().unwrap()),
+        ] {
+            assert_eq!(serde_json::Value::from(&value).to_string(), serde_json::Value::from(&expected).to_string());
+            let Value::Arr(rows) = value else { panic!() };
+            let data = |i: usize| {
+                let Value::Dict(row) = &rows[i] else { panic!() };
+                let Value::Arr(values) = &row["data"] else { panic!() };
+                values.clone()
+            };
+            let first = data(0);
+            assert!(std::sync::Arc::ptr_eq(&first, &data(1)));
+            if let Some(last) = previous {
+                assert!(!std::sync::Arc::ptr_eq(&last, &first));
+            }
+            previous = Some(first);
+        }
+    }
+
+    #[test]
+    fn malformed_frames_keep_their_transport_fallback() {
+        let text = r#"{"x":1} trailing"#;
+        assert_eq!(parse_text(text), Value::from(text.to_owned()));
+        for bytes in [text.as_bytes(), b"pong", &[0xff, 0xfe]] {
+            assert_eq!(parse_raw_binary(bytes), crate::exchange_stubs::bytes_to_value(bytes));
+        }
     }
 
     #[test]

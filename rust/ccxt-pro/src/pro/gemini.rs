@@ -133,7 +133,7 @@ impl Gemini {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(false));
         m.insert("watchTicker".to_string(), Value::Bool(false));
@@ -300,7 +300,7 @@ impl Gemini {
         let marketId: Option<String> = self.safe_string_lower_k_opt(trade, "symbol", &[]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), market, &[]).as_str().map(str::to_owned);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("order".to_string(), Value::Null);
         m.insert("info".to_string(), Value::from(trade));
@@ -1117,7 +1117,7 @@ impl Gemini {
             postOnly = true;
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), self.safe_string_k(order, "order_id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "client_order_id", &[]));
         m.insert("info".to_string(), Value::from(order));
@@ -1147,7 +1147,7 @@ impl Gemini {
 
     pub fn parse_ws_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("accepted".to_string(), Value::Str("open".into()));
                 m.insert("booked".to_string(), Value::Str("open".into()));
                 m.insert("fill".to_string(), Value::Str("closed".into()));
@@ -1220,7 +1220,7 @@ impl Gemini {
             self.handle_error(client, message);
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("l2_updates".to_string(), Value::Str("handle_l2_updates".into()));
                 m.insert("trade".to_string(), Value::Str("handle_trade".into()));
                 m.insert("subscription_ack".to_string(), Value::Str("handle_subscription".into()));

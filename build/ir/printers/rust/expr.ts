@@ -437,30 +437,8 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         }
         return typed(`{ ${parts.join(' ')} std::sync::Arc::new(__arr) }`, 'List');
     }
-    case 'dictLit': {
-        if (expr.entries.length === 0) {
-            return typed('crate::value::Dict::default()', 'Dict');
-        }
-        const parts: string[] = ['let mut __m = indexmap::IndexMap::new();'];
-        for (const entry of expr.entries) {
-            if (entry.spread) {
-                const v = printExpr(ctx, entry.value);
-                if (v.ty === 'Dict' || v.ty === 'IndexMap') {
-                    parts.push(`for (__k, __v) in (${v.code}).iter() { __m.insert(__k.clone(), __v.clone()); }`);
-                } else {
-                    parts.push(`if let Value::Dict(__sp) = ${coerce(v, 'Value')} { for (__k, __v) in __sp.iter() { __m.insert(__k.clone(), __v.clone()); } }`);
-                }
-            } else if (entry.key.kind === 'strLit') {
-                const v = coerce(printExpr(ctx, entry.value), 'Value');
-                parts.push(`__m.insert(${escapeRustString(entry.key.value)}.to_string(), ${v});`);
-            } else {
-                const k = coerce(printExpr(ctx, entry.key), 'String');
-                const v = coerce(printExpr(ctx, entry.value), 'Value');
-                parts.push(`__m.insert(${k}, ${v});`);
-            }
-        }
-        return typed(`{ ${parts.join(' ')} std::sync::Arc::new(__m) }`, 'Dict');
-    }
+    case 'dictLit':
+        return printDictLit(ctx, expr);
     case 'varRef': {
         if (expr.cryptoAlgo) {
             return typed(escapeRustString(expr.cryptoAlgo), 'StrRef');
@@ -1980,17 +1958,74 @@ function ownCall(ctx: RustMethodContext, method: IRMethod, args: string[]): stri
     return ctx.recursiveCalls.has(method.name) ? `Box::pin(${call}).await` : `${call}.await`;
 }
 
+const SAFE_TRADE_EXTRA_KEYS = ['fee', 'fees', 'amount', 'price', 'cost'] as const;
+
+function unwrapDictLit(expr: IRExpr): Extract<IRExpr, { kind: 'dictLit' }> | undefined {
+    let cur = expr;
+    while (cur.kind === 'paren' || cur.kind === 'cast') cur = cur.expr;
+    return cur.kind === 'dictLit' ? cur : undefined;
+}
+
+function printDictLit(
+    ctx: RustMethodContext,
+    expr: Extract<IRExpr, { kind: 'dictLit' }>,
+    extraKeys?: readonly string[],
+): TypedExpr {
+    if (expr.entries.length === 0) {
+        return typed('crate::value::Dict::default()', 'Dict');
+    }
+    const keys = new Set<string>();
+    for (const entry of expr.entries) {
+        if (!entry.spread && entry.key.kind === 'strLit') {
+            keys.add(entry.key.value);
+        }
+    }
+    if (extraKeys && keys.size > 0) {
+        for (const field of extraKeys) keys.add(field);
+    }
+    // Three entries already fit in the first allocation of a small map.
+    const init = keys.size > 3
+        ? `let mut __m = indexmap::IndexMap::with_capacity(${keys.size});`
+        : 'let mut __m = indexmap::IndexMap::new();';
+    const parts: string[] = [init];
+    for (const entry of expr.entries) {
+        if (entry.spread) {
+            const v = printExpr(ctx, entry.value);
+            if (v.ty === 'Dict' || v.ty === 'IndexMap') {
+                parts.push(`for (__k, __v) in (${v.code}).iter() { __m.insert(__k.clone(), __v.clone()); }`);
+            } else {
+                parts.push(`if let Value::Dict(__sp) = ${coerce(v, 'Value')} { for (__k, __v) in __sp.iter() { __m.insert(__k.clone(), __v.clone()); } }`);
+            }
+        } else if (entry.key.kind === 'strLit') {
+            const v = coerce(printExpr(ctx, entry.value), 'Value');
+            parts.push(`__m.insert(${escapeRustString(entry.key.value)}.to_string(), ${v});`);
+        } else {
+            const k = coerce(printExpr(ctx, entry.key), 'String');
+            const v = coerce(printExpr(ctx, entry.value), 'Value');
+            parts.push(`__m.insert(${k}, ${v});`);
+        }
+    }
+    return typed(`{ ${parts.join(' ')} std::sync::Arc::new(__m) }`, 'Dict');
+}
+
 function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'methodCall' }>, awaited: boolean): TypedExpr {
     const m = expr.method;
     const snake = rustMethodIdent(m);
+    const printCallArg = (a: IRExpr, idx: number): TypedExpr => {
+        if (m === 'safeTrade' && idx === 0) {
+            const dict = unwrapDictLit(a);
+            if (dict) return printDictLit(ctx, dict, SAFE_TRADE_EXTRA_KEYS);
+        }
+        return printExpr(ctx, a);
+    };
 
     // Rust borrows the receiver before the arguments. Finish any nested
     // mutation first, keeping the arguments in their original source order.
     if (!expr.isImplicitApi && expr.args.some(a => needsMutableReceiver(ctx, a))) {
         const bindings: string[] = [];
-        const args = expr.args.map((a): IRExpr => {
+        const args = expr.args.map((a, idx): IRExpr => {
             if (a.kind === 'strLit' || a.kind === 'boolLit' || a.kind === 'intLit' || isNullLit(a)) return a;
-            const value = printExpr(ctx, a);
+            const value = printCallArg(a, idx);
             const name = freshTmp(ctx, '__arg');
             bindings.push(`let ${name} = ${value.code};`);
             ctx.vars.set(name, value.ty);
@@ -2004,7 +2039,7 @@ function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kin
     const safeRes = tryPrintTypedSafeOrMergeCall(ctx, expr);
     if (safeRes) return safeRes;
 
-    const args = expr.args.map((a) => printExpr(ctx, a));
+    const args = expr.args.map((a, idx) => printCallArg(a, idx));
 
     if (ctx.base) {
         if (m === 'handleBookDelta') return typed(`self.handle_book_delta(&mut ${coerce(args[0], 'OptBook')}, ${coerce(args[1], 'Value')})`, 'Void');

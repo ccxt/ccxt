@@ -183,9 +183,9 @@ impl std::ops::DerefMut for Backpack {
 impl Backpack {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(26);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("unWatchBalance".to_string(), Value::Bool(true));
@@ -789,7 +789,7 @@ impl Backpack {
         let last: Option<String> = self.safe_string_k_opt(&ticker, "c", &[]);
         let open: Option<String> = self.safe_string_k_opt(&ticker, "o", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -851,7 +851,7 @@ impl Backpack {
             let mut market: crate::types::Market = (match self.market(symbol.as_deref().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let timestamp: Option<i64> = self.safe_integer_k(&data, "timestamp", &[]).as_i64();
             let parsed: crate::value::Dict = self.safe_ticker(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(6);
                     m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
                     m.insert("timestamp".to_string(), Value::from(timestamp));
                     m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1011,7 +1011,7 @@ impl Backpack {
         let bid: Option<String> = self.safe_string_k_opt(&ticker, "b", &[]);
         let bidVolume: Option<String> = self.safe_string_k_opt(&ticker, "B", &[]);
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1500,7 +1500,7 @@ impl Backpack {
             orderId = self.safe_string_k_opt(trade, "a", &[]);
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1968,7 +1968,7 @@ impl Backpack {
         let microseconds: i64 = self.safe_integer_k(data, "E", &[Value::Int(0)]).as_i64().unwrap_or(0);
         let timestamp: Option<i64> = self.parse_to_int(Value::Float(((microseconds as f64) / 1000.0)));
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(12);
                 m.insert("rfqId".to_string(), self.safe_string_k(data, "R", &[]));
                 m.insert("clientId".to_string(), self.safe_string_k(data, "C", &[]));
                 m.insert("symbol".to_string(), self.safe_string_k(data, "s", &[]));
@@ -2174,7 +2174,7 @@ impl Backpack {
             }));
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(21);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -2204,7 +2204,7 @@ impl Backpack {
 
     pub fn parse_ws_order_status(&self, status: Option<&str>, market: Option<&crate::types::Market>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("New".to_string(), Value::Str("open".into()));
                 m.insert("Filled".to_string(), Value::Str("closed".into()));
                 m.insert("Cancelled".to_string(), Value::Str("canceled".into()));
@@ -2415,7 +2415,7 @@ impl Backpack {
         let maintenanceMarginPercentage: Option<f64> = self.safe_number_k(&position, "m", &[]).as_f64();
         let initialMarginPercentage: Option<f64> = self.safe_number_k(&position, "f", &[]).as_f64();
         return self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("symbol".to_string(), Value::from(symbol));

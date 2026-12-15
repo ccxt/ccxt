@@ -159,9 +159,9 @@ impl std::ops::DerefMut for Blofin {
 impl Blofin {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchFundingRate".to_string(), Value::Bool(true));
         m.insert("watchFundingRates".to_string(), Value::Bool(false));
@@ -216,7 +216,7 @@ impl Blofin {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("defaultType".to_string(), Value::Str("swap".into()));
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("watchOrderBook".to_string(), Value::Map({
@@ -726,7 +726,7 @@ impl Blofin {
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&ticker, "ts", &[]).as_i64();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1527,7 +1527,7 @@ impl Blofin {
         // incoming data updates' examples can be seen under each handler method
         //
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("trades".to_string(), Value::Str("handle_trades".into()));
                 m.insert("books".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("tickers".to_string(), Value::Str("handle_ticker".into()));
@@ -1587,7 +1587,7 @@ impl Blofin {
                 let mut m = indexmap::IndexMap::new();
                     m.insert("op".to_string(), Value::Str("login".into()));
                     m.insert("args".to_string(), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("apiKey".to_string(), Value::from(&self.apiKey));
         m.insert("passphrase".to_string(), Value::from(self.password.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));

@@ -153,9 +153,9 @@ impl std::ops::DerefMut for Interactivebrokers {
 impl Interactivebrokers {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchBidsAsks".to_string(), Value::Bool(true));
@@ -185,7 +185,7 @@ impl Interactivebrokers {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("options".to_string(), Value::Map({
@@ -807,7 +807,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let hasQuote: bool = (self.safe_string_k(&ticker, "bid", &[]) != Value::Null) || (self.safe_string_k(&ticker, "ask", &[]) != Value::Null);
         if hasBidAsk && hasQuote {
             let bidAsk: crate::value::Dict = self.safe_ticker(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(8);
                     m.insert("symbol".to_string(), Value::from(&symbol));
                     m.insert("timestamp".to_string(), crate::value::KeyRead::key_read(&&ticker, "timestamp"));
                     m.insert("datetime".to_string(), crate::value::KeyRead::key_read(&&ticker, "datetime"));
@@ -887,7 +887,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 historyLimit = self.parse_to_int(&Value::from(limit));
             }
             let historyRequest: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("exchange".to_string(), self.safe_string_k(&options, "exchange", &[Value::Str("SMART".into())]));
                     m.insert("period".to_string(), self.ibkr_ws_period(Value::from(duration), Value::from(historyLimit)).map(Value::from).unwrap_or(Value::Null));
                     m.insert("bar".to_string(), self.safe_string(&self.timeframes, &timeframe, std::slice::from_ref(&Value::from(timeframe))));
@@ -899,7 +899,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let __ws_arg_3 = self.keysort(self.extend(Value::Map(historyRequest), &[&query]), &[]);
             let request: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "smh+", historyMarketId).into()), "+").into()), self.json(__ws_arg_3));
             self.ibkr_subscribe(&client.as_value(), historyHash.as_str(), Value::from(request), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("conid".to_string(), Value::from((market).id.as_deref()));
         m.insert("symbol".to_string(), Value::from(unifiedSymbol.as_str()));
         m.insert("timeframe".to_string(), Value::from(timeframe));

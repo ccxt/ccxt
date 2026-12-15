@@ -56,7 +56,7 @@ impl crate::exchange::DerivedExchange for Nado {
         let timestamp: Option<String> = None;
         let last: Option<String> = self.safe_string_k_opt(ticker, "last_price", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("timestamp".to_string(), Value::from(timestamp.as_deref()));
         m.insert("datetime".to_string(), self.iso8601(Value::from(timestamp.as_deref())));
@@ -181,7 +181,7 @@ impl crate::exchange::DerivedExchange for Nado {
             }
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::Null);
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -378,7 +378,7 @@ impl crate::exchange::DerivedExchange for Nado {
             price = self.parse_x18(self.safe_string_k(&rawOrder, "priceX18", &[])).as_f64();
         }
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), Value::Null);
@@ -513,7 +513,7 @@ impl crate::exchange::DerivedExchange for Nado {
             }
         }
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(24);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
@@ -569,7 +569,7 @@ impl crate::exchange::DerivedExchange for Nado {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let fundingTimestamp: Option<i64> = self.safe_timestamp_k(contract, "next_funding_rate_timestamp", &[]).as_i64();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(contract));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("markPrice".to_string(), self.safe_number_k(contract, "mark_price", &[]));
@@ -601,7 +601,7 @@ impl crate::exchange::DerivedExchange for Nado {
         let currencyId: Option<String> = self.safe_string_k_opt(&rawCurrency, "symbol", &[]);
         let code: Option<String> = self.safe_currency_code(self.remove_market_suffix(currencyId.as_deref()).as_deref(), None);
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), self.safe_string_k(&rawCurrency, "name", &[]));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
@@ -662,7 +662,7 @@ impl crate::exchange::DerivedExchange for Nado {
         let marketId: Option<String> = self.safe_string_k_opt(interest, "product_id", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         return Some(self.safe_open_interest(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("openInterestAmount".to_string(), self.safe_number_k(interest, "open_interest", &[]));
         m.insert("openInterestValue".to_string(), self.safe_number_k(interest, "open_interest_usd", &[]));
@@ -712,7 +712,7 @@ impl crate::exchange::DerivedExchange for Nado {
         let postAmount: String = self.safe_string_k(&postSpotBalance, "amount", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
         let amount: Option<f64> = self.parse_x18(crate::precise::Precise::stringAbs(&crate::precise::Precise::stringSub(&postAmount, &preAmount))).as_f64();
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), self.safe_string_k(transaction, "submission_idx", &[]));
         m.insert("txid".to_string(), Value::Null);
@@ -776,7 +776,7 @@ impl crate::exchange::DerivedExchange for Nado {
         }
         let bodyResult: Option<String> = requestBody;
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyResult.map(Value::from).unwrap_or(Value::Null));
@@ -876,7 +876,7 @@ impl std::ops::DerefMut for Nado {
 impl Nado {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("id".to_string(), Value::Str("nado".into()));
         m.insert("name".to_string(), Value::Str("Nado".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("KY".into())]));
@@ -887,7 +887,7 @@ impl Nado {
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("dex".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(37);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(true));
@@ -928,10 +928,10 @@ impl Nado {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/811f4e1a-a8b5-4b9e-84c2-0f88997bd274".into()));
         m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("gateway".to_string(), Value::Str("https://gateway.prod.nado.xyz/v1".into()));
         m.insert("gatewayV2".to_string(), Value::Str("https://gateway.prod.nado.xyz/v2".into()));
         m.insert("archive".to_string(), Value::Str("https://archive.prod.nado.xyz/v1".into()));
@@ -940,7 +940,7 @@ impl Nado {
     m
 }));
         m.insert("test".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("gateway".to_string(), Value::Str("https://gateway.test.nado.xyz/v1".into()));
         m.insert("gatewayV2".to_string(), Value::Str("https://gateway.test.nado.xyz/v2".into()));
         m.insert("archive".to_string(), Value::Str("https://archive.test.nado.xyz/v1".into()));
@@ -953,7 +953,7 @@ impl Nado {
     m
 }));
         m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("gateway".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("public".to_string(), Value::Map({
@@ -969,7 +969,7 @@ impl Nado {
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(2));
         m.insert("byType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), Value::Int(1));
         m.insert("contracts".to_string(), Value::Int(1));
         m.insert("order".to_string(), Value::Int(1));
@@ -992,7 +992,7 @@ impl Nado {
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(2));
         m.insert("byType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), Value::Int(1));
         m.insert("contracts".to_string(), Value::Int(1));
         m.insert("order".to_string(), Value::Int(1));
@@ -1061,7 +1061,7 @@ impl Nado {
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(2));
         m.insert("byQuery".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("candlesticks".to_string(), Value::from(vec![Value::Int(2), Value::Int(100)]));
         m.insert("events".to_string(), Value::from(vec![Value::Int(2), Value::Int(10)]));
         m.insert("matches".to_string(), Value::from(vec![Value::Int(2), Value::Int(10)]));
@@ -1080,7 +1080,7 @@ impl Nado {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tickers".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(2));
@@ -1133,7 +1133,7 @@ impl Nado {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::Bool(false));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("walletAddress".to_string(), Value::Bool(true));
@@ -1143,7 +1143,7 @@ impl Nado {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(true));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), self.parse_number(Value::Str("0.0001".into()), &[]));
@@ -1153,7 +1153,7 @@ impl Nado {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("defaultType".to_string(), Value::Str("swap".into()));
         m.insert("recvWindow".to_string(), Value::Int(5000));
         m.insert("expiration".to_string(), Value::Str("4294967295".into()));
@@ -1169,7 +1169,7 @@ impl Nado {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("1m".to_string(), Value::Int(60));
         m.insert("5m".to_string(), Value::Int(300));
         m.insert("15m".to_string(), Value::Int(900));
@@ -1184,10 +1184,10 @@ impl Nado {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(true));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -1196,7 +1196,7 @@ impl Nado {
         m.insert("takeProfitPrice".to_string(), Value::Bool(true));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1214,7 +1214,7 @@ impl Nado {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1223,7 +1223,7 @@ impl Nado {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1231,7 +1231,7 @@ impl Nado {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("trigger".to_string(), Value::Bool(true));
@@ -1240,7 +1240,7 @@ impl Nado {
     m
 }));
         m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1251,7 +1251,7 @@ impl Nado {
     m
 }));
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Int(500));
         m.insert("daysBack".to_string(), Value::Null);
@@ -1273,7 +1273,7 @@ impl Nado {
     let mut m = indexmap::IndexMap::new();
         m.insert("extends".to_string(), Value::Str("default".into()));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("triggerPrice".to_string(), Value::Bool(false));
         m.insert("triggerDirection".to_string(), Value::Bool(false));
         m.insert("stopLossPrice".to_string(), Value::Bool(false));
@@ -1297,7 +1297,7 @@ impl Nado {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(143);
         m.insert("1000".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("1015".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("1001".to_string(), Value::Str("PermissionDenied".into()));
@@ -1556,7 +1556,7 @@ impl Nado {
         let mut spotLeverage: Option<bool> = self.safe_bool2_opt(Value::from(&paramsRecvWindow), Value::Str("spotLeverage".into()), Value::Str("spot_leverage".into()), &[]);
         let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let mut order: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("sender".to_string(), sender.map(Value::from).unwrap_or(Value::Null));
                 m.insert("priceX18".to_string(), priceX18.map(Value::from).unwrap_or(Value::Null));
                 m.insert("amount".to_string(), amountX18.map(Value::from).unwrap_or(Value::Null));
@@ -1782,7 +1782,7 @@ impl Nado {
         let paramsOmitted: crate::value::Dict = self.omit_t(&paramsRecvWindow, &["expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "placeRequiresUnfilled", "place_requires_unfilled"], &[]);
         let sender: Option<String> = self.create_subaccount(self.walletAddress.as_deref(), &[&subaccount.map(Value::from).unwrap_or(Value::Null)]);
         let cancelTx: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("sender".to_string(), Value::from(sender.as_deref()));
                 m.insert("productIds".to_string(), Value::from(vec![Value::from(productId)]));
                 m.insert("digests".to_string(), Value::from(vec![Value::from(id)]));
@@ -1790,7 +1790,7 @@ impl Nado {
             m
         });
         let order: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("sender".to_string(), sender.map(Value::from).unwrap_or(Value::Null));
                 m.insert("priceX18".to_string(), priceX18.map(Value::from).unwrap_or(Value::Null));
                 m.insert("amount".to_string(), amountX18.map(Value::from).unwrap_or(Value::Null));
@@ -1821,7 +1821,7 @@ impl Nado {
             placeOrder.insert("spot_leverage".into(), spotLeverage.map_or(Value::Null, Value::Bool));
         }
         let cancelAndPlace: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("cancel_tx".to_string(), Value::Map(cancelTx));
                 m.insert("cancel_signature".to_string(), cancelSignature.map(Value::from).unwrap_or(Value::Null));
                 m.insert("place_order".to_string(), Value::Map(placeOrder));
@@ -2069,7 +2069,7 @@ impl Nado {
         let paramsRecvWindow: crate::value::Dict = recvWindowparamsRecvWindowVariable.1;
         let nonce: Option<String> = self.create_order_nonce(recvWindow);
         let tx: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("sender".to_string(), sender.map(Value::from).unwrap_or(Value::Null));
                 m.insert("productIds".to_string(), Value::from(productIds));
                 m.insert("digests".to_string(), ids);
@@ -3024,7 +3024,7 @@ impl Nado {
         //
         let status: Option<String> = self.safe_string_k_opt(&response, "data", &[]);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), (if (status.as_deref() == Some("active")) { Value::Str("ok".into()) } else { Value::Str("error".into()) }));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -3164,7 +3164,7 @@ impl Nado {
             let amountIncrement: Option<f64> = self.parse_x18(self.safe_string_k(&market, "size_increment", &[])).as_f64();
             let minCost: Option<f64> = self.parse_x18(self.safe_string_k(&market, "min_size", &[])).as_f64();
             let mut marketEntry: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(29);
                     m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
                     m.insert("lowercaseId".to_string(), Value::Null);
                     m.insert("symbol".to_string(), Value::from(symbol));
@@ -3198,7 +3198,7 @@ impl Nado {
     m
 }));
                     m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -3228,7 +3228,7 @@ impl Nado {
                     m.insert("created".to_string(), Value::Null);
                     let __ws_arg_16 = self.safe_string_k(&asset, "name", &[]);
                     m.insert("info".to_string(), self.extend(&market, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("ticker_id".to_string(), tickerId.map(Value::from).unwrap_or(Value::Null));
         m.insert("name".to_string(), __ws_arg_16);
         m.insert("v2Pair".to_string(), Value::Dict(pair));
@@ -3886,7 +3886,7 @@ impl Nado {
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let timestamp: Option<i64> = self.safe_timestamp_k(&funding, "timestamp", &[]).as_i64();
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("info".to_string(), Value::Null);
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("code".to_string(), self.safe_string_k(&marketResolved, "settle", &[]));
@@ -3921,7 +3921,7 @@ impl Nado {
 
     pub fn parse_order_time_in_force(&self, timeInForce: Option<&str>) -> Option<String> {
         let timeInForces: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("default".to_string(), Value::Str("GTC".into()));
                 m.insert("ioc".to_string(), Value::Str("IOC".into()));
                 m.insert("fok".to_string(), Value::Str("FOK".into()));
@@ -4056,7 +4056,7 @@ impl Nado {
 
     pub fn sign_order(&self, order: Option<&crate::value::Dict>, productId: Option<i64>, chainId: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::Str("Nado".into()));
                 m.insert("version".to_string(), Value::Str("0.0.1".into()));
                 m.insert("chainId".to_string(), Value::from(chainId));
@@ -4104,7 +4104,7 @@ impl Nado {
 
     pub fn sign_cancellation(&self, cancellation: Option<&crate::value::Dict>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::Str("Nado".into()));
                 m.insert("version".to_string(), Value::Str("0.0.1".into()));
                 m.insert("chainId".to_string(), Value::from(chainId));
@@ -4142,7 +4142,7 @@ impl Nado {
 
     pub fn sign_cancellation_products(&self, cancellation: Option<&crate::value::Dict>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::Str("Nado".into()));
                 m.insert("version".to_string(), Value::Str("0.0.1".into()));
                 m.insert("chainId".to_string(), Value::from(chainId));
@@ -4175,7 +4175,7 @@ impl Nado {
 
     pub fn sign_fetch_trigger_orders(&self, tx: Option<&crate::value::Dict>, chainId: Option<&str>, endpointAddress: Option<&str>) -> Option<String> {
         let domain: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::Str("Nado".into()));
                 m.insert("version".to_string(), Value::Str("0.0.1".into()));
                 m.insert("chainId".to_string(), Value::from(chainId));

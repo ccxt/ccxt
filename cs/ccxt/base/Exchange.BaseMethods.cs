@@ -2922,6 +2922,15 @@ public partial class BaseExchange
         IDictionary<string, object> fee = this.safeDict(container, "fee");
         bool feeDefined = (fee != null);
         bool feesDefined = (this.safeList(container, "fees") != null);
+        if (!feeDefined && !feesDefined)
+        {
+            // the common case for public trades: the fee is empty and `fees` is an empty array
+            Dictionary<string, object> emptyFee = new Dictionary<string, object>() {
+                { "cost", null },
+                { "currency", null },
+            };
+            return new List<object>() {emptyFee, parsedFees};
+        }
         // parsing only if at least one of them is defined
         if (feeDefined || feesDefined)
         {
@@ -3927,9 +3936,9 @@ public partial class BaseExchange
             symbolsLength = (symbolsNormalized?.Count ?? 0);
         }
         bool noSymbols = ((symbolsNormalized == null)) || ((symbolsLength == 0));
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285110))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen285430))
         {
-            for (int i = 0; i < hxLen285110.Count; i++)
+            for (int i = 0; i < hxLen285430.Count; i++)
             {
                 object item = this.safeValue(response, i);
                 string? id = ((marketIdKey == null)) ? null : this.safeString(item, marketIdKey);
@@ -5911,12 +5920,12 @@ public partial class BaseExchange
             ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
             if ((network != null))
             {
-                return ((network) is string _dk5906 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5906, out var _dv5906) ? _dv5906 : default(ccxt.DepositAddress));
+                return ((network) is string _dk5915 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5915, out var _dv5915) ? _dv5915 : default(ccxt.DepositAddress));
             } else
             {
                 List<object> keys = (addressStructures.depositAddresses != null ? new List<object>(addressStructures.depositAddresses.Keys) : new List<object>());
                 string? key = ((string)(keys != null && 0 < keys.Count ? keys[0] : null));
-                return ((key) is string _dk5911 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5911, out var _dv5911) ? _dv5911 : default(ccxt.DepositAddress));
+                return ((key) is string _dk5920 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5920, out var _dv5920) ? _dv5920 : default(ccxt.DepositAddress));
             }
         } else
         {
@@ -6803,7 +6812,7 @@ public partial class BaseExchange
                 throw new BadSymbol ((this.id + " fetchFundingRate() supports contract markets only")) ;
             }
             ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters);
-            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6798 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6798, out var _fv6798) ? _fv6798 : default(ccxt.FundingRate?));
+            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6807 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6807, out var _fv6807) ? _fv6807 : default(ccxt.FundingRate?));
             if ((rate == null))
             {
                 throw new NullResponse (((this.id + " fetchFundingRate () returned no data for ") + symbolResolved)) ;
@@ -6830,7 +6839,7 @@ public partial class BaseExchange
                 throw new BadSymbol ((this.id + " fetchFundingInterval() supports contract markets only")) ;
             }
             ccxt.FundingRates rates = await this.FetchFundingIntervals(new List<object>() {symbolResolved}, parameters);
-            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6825 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6825, out var _fv6825) ? _fv6825 : default(ccxt.FundingRate?));
+            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6834 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6834, out var _fv6834) ? _fv6834 : default(ccxt.FundingRate?));
             if ((rate == null))
             {
                 throw new NullResponse (((this.id + " fetchFundingInterval() returned no data for ") + symbolResolved)) ;
@@ -7031,9 +7040,9 @@ public partial class BaseExchange
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
-        if ((response is System.Collections.IList hxList409388 && ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((response is System.Collections.IList hxList409708 && ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < hxList409388.Count; i++)
+            for (int i = 0; i < hxList409708.Count; i++)
             {
                 IDictionary<string, object> dictionary = this.safeDict(response, i);
                 string? currencyId = null;

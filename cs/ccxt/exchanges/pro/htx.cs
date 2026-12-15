@@ -2295,19 +2295,23 @@ public partial class htx : ccxt.htx
         //     }
         //
         string? channel = this.safeString(message, "ch");
+        string? topic = this.safeString(message, "topic");
+        // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        IDictionary<string, object> objectData = this.safeDict(message, "data", new Dictionary<string, object>() {});
         List<object> data = this.safeList(message, "data", new List<object>() {});
-        Int64? timestamp = this.safeInteger(data, "changeTime", this.safeInteger(message, "ts"));
+        bool isObjectData = ((channel != null)) || (topic == "account");
+        Int64? timestamp = this.safeInteger(objectData, "changeTime", this.safeInteger(message, "ts"));
         this.balance["timestamp"] = timestamp;
         this.balance["datetime"] = this.iso8601(timestamp);
-        this.balance["info"] = this.safeList(message, "data", new List<object>() {});
+        this.balance["info"] = isObjectData ? objectData : data;
         if ((channel != null))
         {
             // spot balance
-            string? currencyId = this.safeString(data, "currency");
+            string? currencyId = this.safeString(objectData, "currency");
             string? code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> account = this.account();
-            account["free"] = this.safeString(data, "available");
-            account["total"] = this.safeString(data, "balance");
+            account["free"] = this.safeString(objectData, "available");
+            account["total"] = this.safeString(objectData, "balance");
             if ((code != null))
             {
                 this.balance[(string)code] = account;
@@ -2317,15 +2321,13 @@ public partial class htx : ccxt.htx
         } else
         {
             // contract balance
-            string? topic = this.safeString(message, "topic");
             if ((topic == null))
             {
                 return;
             }
             if (topic == "account")
             {
-                IDictionary<string, object> accountData = this.safeDict(message, "data", new Dictionary<string, object>() {});
-                List<object> details = this.safeList(accountData, "details", new List<object>() {});
+                List<object> details = this.safeList(objectData, "details", new List<object>() {});
                 int detailsLength = details.Count;
                 for (int i = 0; i < detailsLength; i++)
                 {

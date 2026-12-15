@@ -109,9 +109,9 @@ impl std::ops::DerefMut for Independentreserve {
 impl Independentreserve {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(false));
         m.insert("watchTicker".to_string(), Value::Bool(false));
@@ -248,7 +248,7 @@ impl Independentreserve {
         let datetime: Option<String> = self.safe_string_k_opt(trade, "TradeDate", &[]);
         let marketId: Option<String> = self.safe_string_k_opt(&market, "Pair", &[]);
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(trade, "TradeGuid", &[]));
         m.insert("order".to_string(), self.safe_string_k(trade, "orderNo", &[]));
@@ -466,7 +466,7 @@ impl Independentreserve {
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         let event: Option<String> = (match __pro_message.get("Event") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let handlers: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("Subscriptions".to_string(), Value::Str("handle_subscriptions".into()));
                 m.insert("Heartbeat".to_string(), Value::Str("handle_heartbeat".into()));
                 m.insert("Trade".to_string(), Value::Str("handle_trades".into()));

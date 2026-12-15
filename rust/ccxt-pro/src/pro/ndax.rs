@@ -111,7 +111,7 @@ impl Ndax {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchOrderBook".to_string(), Value::Bool(true));
         m.insert("watchTrades".to_string(), Value::Bool(true));
@@ -181,7 +181,7 @@ impl Ndax {
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("m".to_string(), Value::Int(0));
                 m.insert("i".to_string(), Value::from(requestId));
                 m.insert("n".to_string(), Value::from(name));
@@ -276,7 +276,7 @@ impl Ndax {
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("m".to_string(), Value::Int(0));
                 m.insert("i".to_string(), Value::from(requestId));
                 m.insert("n".to_string(), Value::from(name));
@@ -393,7 +393,7 @@ impl Ndax {
 })]), "ws", &[]);
         let requestId: i64 = self.request_id();
         let payload: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("OMSId".to_string(), Value::from(omsId));
                 m.insert("InstrumentId".to_string(), self.safe_integer_k(&market, "id", &[]));
                 m.insert("Interval".to_string(), Value::from(self.parse_to_int(self.safe_string(&self.timeframes, timeframe, &[Value::from(timeframe)]))));
@@ -401,7 +401,7 @@ impl Ndax {
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("m".to_string(), Value::Int(0));
                 m.insert("i".to_string(), Value::from(requestId));
                 m.insert("n".to_string(), Value::from(name));
@@ -592,7 +592,7 @@ impl Ndax {
             m
         });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("m".to_string(), Value::Int(0));
                 m.insert("i".to_string(), Value::from(requestId));
                 m.insert("n".to_string(), Value::from(name.as_str()));
@@ -600,7 +600,7 @@ impl Ndax {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("id".to_string(), Value::from(requestId));
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
                 m.insert("name".to_string(), Value::from(name));
@@ -801,7 +801,7 @@ impl Ndax {
         }
         if let Value::Dict(__d) = &mut message { std::sync::Arc::make_mut(__d).insert("o".into(), crate::serde_json::from_str::<crate::serde_json::Value>(payload.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)); }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("SubscribeLevel2".to_string(), Value::Str("handle_subscription_status".into()));
                 m.insert("SubscribeLevel1".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("Level2UpdateEvent".to_string(), Value::Str("handle_order_book".into()));

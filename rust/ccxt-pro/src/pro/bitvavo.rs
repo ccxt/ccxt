@@ -214,7 +214,7 @@ impl Bitvavo {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(44);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(false));
         m.insert("fetchTradesWs".to_string(), Value::Bool(false));
@@ -271,7 +271,7 @@ impl Bitvavo {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("supressMultipleWsRequestsError".to_string(), Value::Bool(false));
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("ordersLimit".to_string(), Value::Int(1000));
@@ -500,7 +500,7 @@ impl Bitvavo {
         let symbol: Option<String> = self.safe_string_k_opt(&marketResolved, "symbol", &[]);
         let timestamp: Option<i64> = self.safe_integer_k(&ticker, "timestamp", &[]).as_i64();
         return self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -1063,7 +1063,7 @@ impl Bitvavo {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
                 m.insert("name".to_string(), Value::from(name));
                 m.insert("symbol".to_string(), Value::from(symbolValue));
@@ -1130,7 +1130,7 @@ impl Bitvavo {
         // the per-market snapshot machinery reads the marketId from the buffered
         // delta messages, so the shared subscription only carries the common fields
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::from(name));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("limit".to_string(), Value::from(limit));
@@ -2605,7 +2605,7 @@ impl Bitvavo {
             let signature: String = self.hmac(self.encode(Value::from(auth)), self.encode(&self.secret), "sha256", &[]);
             let action: String = "authenticate".to_string();
             let request: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(4);
                     m.insert("action".to_string(), Value::from(action));
                     m.insert("key".to_string(), Value::from(&self.apiKey));
                     m.insert("signature".to_string(), Value::from(signature));
@@ -2737,7 +2737,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.handle_error_message(client, message);
         }
         let eventMethods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("subscribed".to_string(), Value::Str("handle_subscription_status".into()));
                 m.insert("unsubscribed".to_string(), Value::Str("handle_unsubscription_status".into()));
                 m.insert("book".to_string(), Value::Str("handle_order_book".into()));
@@ -2756,7 +2756,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return;
         }
         let actionMethods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(17);
                 m.insert("getBook".to_string(), Value::Str("handle_order_book_snapshot".into()));
                 m.insert("privateCreateOrder".to_string(), Value::Str("handle_single_order".into()));
                 m.insert("privateUpdateOrder".to_string(), Value::Str("handle_single_order".into()));

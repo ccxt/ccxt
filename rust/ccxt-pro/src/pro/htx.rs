@@ -167,9 +167,9 @@ impl std::ops::DerefMut for Htx {
 impl Htx {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("createOrderWs".to_string(), Value::Bool(false));
         m.insert("editOrderWs".to_string(), Value::Bool(false));
@@ -298,7 +298,7 @@ impl Htx {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("OHLCVLimit".to_string(), Value::Int(1000));
         m.insert("api".to_string(), Value::Str("api".into()));
@@ -326,7 +326,7 @@ impl Htx {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("bad-request".to_string(), Value::Str("BadRequest".into()));
         m.insert("2002".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("2021".to_string(), Value::Str("BadRequest".into()));
@@ -977,7 +977,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         // this is a temporary subscription by a specific requestId
         // it has a very short lifetime until the snapshot is received over ws
         let snapshotSubscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_deref()));
                 m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -1676,7 +1676,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 let filled: Option<String> = self.safe_string_k_opt(&data, "execAmt", &[]);
                 let remaining: Option<String> = self.safe_string_k_opt(&data, "remainAmt", &[]);
                 let order: indexmap::IndexMap<String, Value> = ({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(10);
                         m.insert("id".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
                         m.insert("trades".to_string(), Value::Arr(trades));
                         m.insert("status".to_string(), status.map(Value::from).unwrap_or(Value::Null));
@@ -1944,7 +1944,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         }
         let cost: Option<String> = self.safe_string2_opt(order, Value::Str("orderValue".into()), Value::Str("trade_turnover".into()), &[]);
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
@@ -2019,7 +2019,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             takerOrMaker = (if (aggressor == Some(true)) { Some("taker".to_string()) } else { Some("maker".to_string()) });
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -2424,7 +2424,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
         }
         let subscriptionParams: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("type".to_string(), Value::from(&type_var));
                 m.insert("subType".to_string(), Value::from(&subType));
                 m.insert("margin".to_string(), marginMode.map(Value::from).unwrap_or(Value::Null));
@@ -2553,20 +2553,24 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         //     }
         //
         let channel: Option<String> = (match message.get("ch") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let data: crate::value::List = message.key_list("data");
-        let timestamp: Value = self.safe_integer_k(&data, "changeTime", &[(match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
+        let mut topic: Option<String> = (match message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        let objectData: crate::value::Dict = message.get("data").and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }).unwrap_or_default();
+        let data: crate::value::List = message.get("data").and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None }).unwrap_or_default();
+        let isObjectData: bool = (channel.is_some()) || (topic.as_deref() == Some("account"));
+        let timestamp: Value = self.safe_integer_k(&objectData, "changeTime", &[(match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
             Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null })]);
         let __dt = self.iso8601(&timestamp);
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __dt); }
-        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), (match message.get("data") { Some(Value::Arr(__a)) => Value::from(__a), _ => Value::from(vec![]) })); }
+        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), (if (isObjectData) { Value::from(&objectData) } else { Value::from(&data) })); }
         if (channel.is_some()) {
             // spot balance
-            let currencyId: Option<String> = self.safe_string_k_opt(&data, "currency", &[]);
+            let currencyId: Option<String> = self.safe_string_k_opt(&objectData, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: crate::value::Dict = self.account();
-            std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&data, "available", &[]));
-            std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&data, "balance", &[]));
+            std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&objectData, "available", &[]));
+            std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&objectData, "balance", &[]));
             if (code.is_some()) {
                 { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account)); }
             }
@@ -2574,13 +2578,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             __ch.resolve(Value::from(&self.balance), channel.as_deref());
         }  else {
             // contract balance
-            let mut topic: Option<String> = (match message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             if (topic.is_none()) {
                 return;
             }
             if (topic.as_deref() == Some("account")) {
-                let accountData: crate::value::Dict = message.key_dict("data");
-                let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&accountData, "details"));
+                let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&objectData, "details"));
                 let detailsLength: i64 = details.len() as i64;
                 {
                                         let mut i: i64 = 0;
@@ -2606,7 +2608,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if (dataLength == 0) {
                 return;
             }
-            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(data.as_ref()).map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let splitTopic: crate::value::List = crate::value::List::new(if let Some(__s) = topic.as_deref() { __s.split(".").map(Value::from).collect() } else { Vec::new() });
             let mut messageHash: String = self.safe_string(&splitTopic, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut subscription: Option<crate::value::Dict> = self.safe_dict2_o(&__ch.subscriptions, Value::from(messageHash.as_str()), Value::Str(format!("{}{}", messageHash, ".*").into()));
@@ -2668,7 +2670,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                                 let mut i: i64 = 0;
                         let mut __for_first_8: bool = true;
                         while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (data.len() as i64) } {
-                        let isolatedBalance: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                        let isolatedBalance: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(data.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                         let mut account: crate::value::Dict = self.account();
                         std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&isolatedBalance, "margin_balance", &[Value::Str("margin_available".into())]));
                         std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string_k(&isolatedBalance, "margin_frozen", &[]));
@@ -2686,7 +2688,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                         let mut i: i64 = 0;
                     let mut __for_first_9: bool = true;
                     while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (data.len() as i64) } {
-                    let mut balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                    let mut balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(data.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let currencyId: Option<String> = self.safe_string_k_opt(&balance, "symbol", &[]);
                     let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                     let mut account: crate::value::Dict = self.account();
@@ -2856,7 +2858,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (type_var.as_deref() == Some("market")) {
             let methodName: Option<String> = self.safe_string_opt(&parts, Value::Int(2), &[]);
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(7);
                     m.insert("depth".to_string(), Value::Str("handle_order_book".into()));
                     m.insert("mbp".to_string(), Value::Str("handle_order_book".into()));
                     m.insert("detail".to_string(), Value::Str("handle_ticker".into()));
@@ -3411,7 +3413,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             }));
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -3497,7 +3499,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             m
         });
         let mut subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("messageHash".to_string(), Value::from(messageHash));
                 m.insert("symbol".to_string(), Value::from(symbol));
@@ -3533,7 +3535,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let isLinearMarket: bool = crate::value::KeyRead::key_read(&market, "linear").as_bool() == Some(true);
         let url: Option<String> = self.get_url_by_market_type(self.safe_string_k(&market, "type", &[]).as_str(), &[&Value::Bool(isLinearMarket), &Value::Bool(false), &Value::Bool(isFeed)]);
         let mut subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("unsubscribe".to_string(), Value::Bool(true));
                 m.insert("id".to_string(), Value::Str(format!("{}", requestId).into()));
                 m.insert("subMessageHashes".to_string(), Value::from(vec![Value::from(subMessageHash)]));
@@ -3632,7 +3634,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             let mut signatureParams: Option<crate::value::Dict> = None;
             if (type_var.as_deref() == Some("spot")) {
                 signatureParams = Some(std::sync::Arc::new({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(4);
                         m.insert("accessKey".to_string(), Value::from(&self.apiKey));
                         m.insert("signatureMethod".to_string(), Value::Str("HmacSHA256".into()));
                         m.insert("signatureVersion".to_string(), Value::Str("2.1".into()));
@@ -3641,7 +3643,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                 }));
             }  else {
                 signatureParams = Some(std::sync::Arc::new({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(4);
                         m.insert("AccessKeyId".to_string(), Value::from(&self.apiKey));
                         m.insert("SignatureMethod".to_string(), Value::Str("HmacSHA256".into()));
                         m.insert("SignatureVersion".to_string(), Value::Str("2".into()));
@@ -3656,7 +3658,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             let mut request: Option<crate::value::Dict> = None;
             if (type_var.as_deref() == Some("spot")) {
                 let newParams: indexmap::IndexMap<String, Value> = ({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(6);
                         m.insert("authType".to_string(), Value::Str("api".into()));
                         m.insert("accessKey".to_string(), Value::from(&self.apiKey));
                         m.insert("signatureMethod".to_string(), Value::Str("HmacSHA256".into()));
@@ -3674,7 +3676,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                 }));
             }  else {
                 request = Some(crate::value::Dict::new({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(7);
                         m.insert("op".to_string(), Value::Str("auth".into()));
                         m.insert("type".to_string(), Value::Str("api".into()));
                         m.insert("AccessKeyId".to_string(), Value::from(&self.apiKey));

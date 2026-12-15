@@ -85,7 +85,7 @@ impl crate::exchange::DerivedExchange for Coinbaseexchange {
         let timestamp: Option<i64> = self.parse8601(self.safe_string_k(ticker, "time", &[]));
         let last: Option<String> = self.safe_string_k_opt(ticker, "price", &[]);
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -199,7 +199,7 @@ impl Coinbaseexchange {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchOHLCV".to_string(), Value::Bool(false));
         m.insert("watchOrderBook".to_string(), Value::Bool(true));
@@ -248,7 +248,7 @@ impl Coinbaseexchange {
         let payload: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}", nonce).into()), Value::Str("GET".into())).into()), path);
         let signature: String = self.hmac(self.encode(Value::from(payload)), self.base64_to_binary(&self.secret, &[]), "sha256", &[Value::Str("base64".into())]);
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("timestamp".to_string(), Value::from(nonce));
         m.insert("key".to_string(), Value::from(&self.apiKey));
         m.insert("signature".to_string(), Value::from(signature));
@@ -710,7 +710,7 @@ impl Coinbaseexchange {
         });
         let request: crate::value::Dict = self.extend_t(Value::Map(subscribe), &[&params]);
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("messageHash".to_string(), Value::from(name));
                 m.insert("symbols".to_string(), symbolsNormalized.map_or(Value::Null, Value::Arr));
                 m.insert("marketIds".to_string(), marketIds.map_or(Value::Null, Value::Arr));
@@ -758,7 +758,7 @@ impl Coinbaseexchange {
         });
         let request: crate::value::Dict = self.extend_t(Value::Map(subscribe), &[&params]);
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
                 m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
                 m.insert("marketId".to_string(), Value::from((market).id.as_deref()));
@@ -1152,7 +1152,7 @@ impl Coinbaseexchange {
             }
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -1348,7 +1348,7 @@ impl Coinbaseexchange {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         let type_var: Option<String> = (match __pro_message.get("type") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("snapshot".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("l2update".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("subscribe".to_string(), Value::Str("handle_subscription_status".into()));

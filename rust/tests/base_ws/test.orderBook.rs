@@ -12,7 +12,7 @@ fn equals(a: Value, b: Value) -> Value {
 // --------------------------------------------------------------------------------------------------------------------
 pub fn testWsOrderBook() {
     let orderBookInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)]), Value::from(vec![Value::Float(4.5),
                 Value::Int(13)]), Value::from(vec![Value::Float(4.5), Value::Int(0)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(16.6), Value::Int(10)]), Value::from(vec![Value::Float(15.5), Value::Int(11)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(11.1), Value::Int(13)])]));
@@ -22,7 +22,7 @@ pub fn testWsOrderBook() {
         m
     });
     let orderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(15.5), Value::Int(11)]), Value::from(vec![Value::Float(16.6), Value::Int(10)])]));
             m.insert("timestamp".to_string(), Value::Int(1574827239000));
@@ -32,7 +32,7 @@ pub fn testWsOrderBook() {
         m
     });
     let storeBid: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)]), Value::from(vec![Value::Int(3), Value::Int(4)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(15.5), Value::Int(11)]), Value::from(vec![Value::Float(16.6), Value::Int(10)])]));
             m.insert("timestamp".to_string(), Value::Int(1574827239000));
@@ -42,7 +42,7 @@ pub fn testWsOrderBook() {
         m
     });
     let limitedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)]), Value::from(vec![Value::Float(15.5), Value::Int(11)])]));
             m.insert("timestamp".to_string(), Value::Int(1574827239000));
@@ -52,7 +52,7 @@ pub fn testWsOrderBook() {
         m
     });
     let limitedDeletedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(9.1), Value::Int(11)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(7.3), Value::Int(13)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)]), Value::from(vec![Value::Float(14.4), Value::Int(12)])]));
             m.insert("timestamp".to_string(), Value::Int(1574827239000));
@@ -62,7 +62,7 @@ pub fn testWsOrderBook() {
         m
     });
     let indexedOrderBookInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
                 Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Str("1240".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Str("1241".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13),
@@ -73,7 +73,7 @@ pub fn testWsOrderBook() {
         m
     });
     let indexedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
                 Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
@@ -85,7 +85,7 @@ pub fn testWsOrderBook() {
         m
     });
     let limitedIndexedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
                 Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
@@ -137,7 +137,7 @@ pub fn testWsOrderBook() {
     //     'symbol': undefined,
     // }
     let overwrite1234: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Int(9), Value::Int(3), Value::Str("1231".into())]), Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("1232".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12),
                 Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13), Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())]), Value::from(vec![Value::Int(4), Value::Int(2), Value::Str("12399".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
@@ -149,7 +149,7 @@ pub fn testWsOrderBook() {
         m
     });
     let overwrite1244: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Str("1234".into())]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Str("1235".into())]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Str("1236".into())]), Value::from(vec![Value::Float(7.3), Value::Int(13),
                 Value::Str("1237".into())]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Str("1238".into())]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Str("1239".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Str("1243".into())]), Value::from(vec![Value::Float(13.5), Value::Int(13), Value::Str("1244".into())]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Str("1242".into())]), Value::from(vec![Value::Float(15.5), Value::Int(11),
@@ -161,7 +161,7 @@ pub fn testWsOrderBook() {
         m
     });
     let countedOrderBookInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(7.3), Value::Int(13), Value::Int(1)]),
                 Value::from(vec![Value::Float(7.3), Value::Int(0), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Int(5)]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Int(1)]), Value::from(vec![Value::Float(4.5), Value::Int(13), Value::Int(0)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]),
@@ -172,7 +172,7 @@ pub fn testWsOrderBook() {
         m
     });
     let countedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]),
                 Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Int(1)])]));
@@ -183,7 +183,7 @@ pub fn testWsOrderBook() {
         m
     });
     let storedCountedOrderbookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)]), Value::from(vec![Value::Int(1), Value::Int(1), Value::Int(6)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]),
                 Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(16.6), Value::Int(10), Value::Int(1)])]));
@@ -194,7 +194,7 @@ pub fn testWsOrderBook() {
         m
     });
     let limitedCountedOrderBookTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10), Value::Int(1)]), Value::from(vec![Value::Float(9.1), Value::Int(11), Value::Int(1)]), Value::from(vec![Value::Float(8.2), Value::Int(12), Value::Int(1)]), Value::from(vec![Value::Float(6.4), Value::Int(14), Value::Int(5)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(13), Value::Int(12)]), Value::from(vec![Value::Float(12.2), Value::Int(14), Value::Int(3)]), Value::from(vec![Value::Float(13.3), Value::Int(13), Value::Int(3)]), Value::from(vec![Value::Float(14.4), Value::Int(12), Value::Int(1)]),
                 Value::from(vec![Value::Float(15.5), Value::Int(11), Value::Int(1)])]));
@@ -415,7 +415,7 @@ pub fn testWsOrderBook() {
     desyncBids.store_array(Value::from(vec![Value::Float(9.1), Value::Int(0)]));
     desyncBook.limit();
     let desyncTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(10)]), Value::from(vec![Value::Float(8.2), Value::Int(12)]), Value::from(vec![Value::Float(6.4), Value::Int(14)])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Float(11.1), Value::Int(7)]), Value::from(vec![Value::Float(12.2), Value::Int(14)]), Value::from(vec![Value::Float(13.3), Value::Int(13)])]));
             m.insert("timestamp".to_string(), Value::Int(1574827239000));
@@ -450,7 +450,7 @@ pub fn testWsOrderBook() {
     // in php while python handled it, an update of a trimmed id must reinsert
     // cleanly and a delete of a trimmed id must be a no op
     let trimIndexedInput: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("x".into())]), Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("y".into())]), Value::from(vec![Value::Int(8), Value::Int(1), Value::Str("z".into())]), Value::from(vec![Value::Int(7), Value::Int(1), Value::Str("w".into())]),
                 Value::from(vec![Value::Int(6), Value::Int(1), Value::Str("v".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Int(11), Value::Int(1), Value::Str("a".into())]), Value::from(vec![Value::Int(12), Value::Int(1), Value::Str("b".into())]), Value::from(vec![Value::Int(13), Value::Int(1), Value::Str("c".into())]), Value::from(vec![Value::Int(14), Value::Int(1), Value::Str("d".into())]),
@@ -461,7 +461,7 @@ pub fn testWsOrderBook() {
         m
     });
     let trimIndexedTarget: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("bids".to_string(), Value::from(vec![Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("x".into())]), Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("y".into())]), Value::from(vec![Value::Int(8), Value::Int(1), Value::Str("z".into())])]));
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Int(11), Value::Int(1), Value::Str("a".into())]), Value::from(vec![Value::Int(12), Value::Int(1), Value::Str("b".into())]), Value::from(vec![Value::Int(13), Value::Int(1), Value::Str("c".into())])]));
             m.insert("timestamp".to_string(), Value::Int(1574827239000));

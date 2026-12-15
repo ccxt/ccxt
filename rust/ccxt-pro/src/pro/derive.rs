@@ -148,9 +148,9 @@ impl std::ops::DerefMut for Derive {
 impl Derive {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -281,7 +281,7 @@ impl Derive {
             m
         });
         let subscription: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("name".to_string(), Value::from(topic.as_str()));
                 m.insert("symbol".to_string(), symbol);
                 m.insert("limit".to_string(), Value::from(limitResolved));
@@ -545,7 +545,7 @@ impl Derive {
         if (tickerSymbol.is_some()) {
             { let __d = &mut self.tickers; std::sync::Arc::make_mut(__d).insert(tickerSymbol.as_deref().unwrap_or("null").to_string(), Value::from(&ticker)); }
             let bidAsk: crate::value::Dict = self.safe_ticker(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(8);
                     m.insert("symbol".to_string(), Value::from(tickerSymbol.as_deref()));
                     m.insert("timestamp".to_string(), self.safe_integer_k(&ticker, "timestamp", &[]));
                     m.insert("datetime".to_string(), self.safe_string_k(&ticker, "datetime", &[]));
@@ -1468,7 +1468,7 @@ impl Derive {
             // the position is freshly opened by the current fill, so the local clock approximates the open time
             let timestamp: i64 = self.milliseconds();
             position = Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("side".to_string(), Value::from(side.as_str()));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -1603,7 +1603,7 @@ impl Derive {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(7);
                 m.insert("orderbook".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("ticker".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("ticker_slim".to_string(), Value::Str("handle_ticker".into()));

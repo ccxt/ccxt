@@ -144,9 +144,9 @@ impl std::ops::DerefMut for Whitebit {
 impl Whitebit {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -171,7 +171,7 @@ impl Whitebit {
         m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("1m".to_string(), Value::Str("60".into()));
         m.insert("5m".to_string(), Value::Str("300".into()));
         m.insert("15m".to_string(), Value::Str("900".into()));
@@ -200,7 +200,7 @@ impl Whitebit {
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("1".to_string(), Value::Str("BadRequest".into()));
         m.insert("2".to_string(), Value::Str("BadRequest".into()));
         m.insert("4".to_string(), Value::Str("BadRequest".into()));
@@ -790,7 +790,7 @@ impl Whitebit {
             takerOrMaker = Some("taker".to_string());
         }
         return self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), trade.map_or(Value::Null, Value::from));
         m.insert("timestamp".to_string(), Value::from(timestamp));
@@ -971,7 +971,7 @@ impl Whitebit {
             }
         }
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("info".to_string(), Value::from(order));
         m.insert("symbol".to_string(), Value::from(symbol));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
@@ -1002,7 +1002,7 @@ impl Whitebit {
 
     pub fn parse_ws_order_type(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("1".to_string(), Value::Str("limit".into()));
                 m.insert("2".to_string(), Value::Str("market".into()));
                 m.insert("202".to_string(), Value::Str("market".into()));
@@ -1474,7 +1474,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("market_update".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("trades_update".to_string(), Value::Str("handle_trades".into()));
                 m.insert("depth_update".to_string(), Value::Str("handle_order_book".into()));

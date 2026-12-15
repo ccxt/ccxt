@@ -86,16 +86,16 @@ impl Binanceus {
         let parentWsDescribe: crate::value::Dict = self.parent.describe_data();
         let extended: crate::value::Dict = self.deep_extend_t(restDescribe, &[&parentWsDescribe]);
         return self.deep_extend_t(extended, &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("id".to_string(), Value::Str("binanceus".into()));
         m.insert("name".to_string(), Value::Str("Binance US".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg".into()));
         m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("ws".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Str("wss://stream.binance.us:9443/ws".into()));
@@ -117,7 +117,7 @@ impl Binanceus {
     m
 }));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(17);
         m.insert("createOrderWithTakeProfitAndStopLossWs".to_string(), Value::Bool(false));
         m.insert("createReduceOnlyOrderWs".to_string(), Value::Bool(false));
         m.insert("createStopLossOrderWs".to_string(), Value::Bool(false));

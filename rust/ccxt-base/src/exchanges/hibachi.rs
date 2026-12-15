@@ -64,7 +64,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
         let low: Option<f64> = self.safe_number_k(&stats, "low24h", &[]).as_f64();
         let volume: Option<f64> = self.safe_number_k(&stats, "volume24h", &[]).as_f64();
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), self.safe_symbol(None, market, &[]));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -150,7 +150,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
             }
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
@@ -212,7 +212,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
         }
         let lastUpdateTimestamp: Option<i64> = self.safe_integer_k(order, "closedAt", &[]).as_i64();
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(order));
         m.insert("id".to_string(), self.safe_string_k(order, "orderId", &[]));
         m.insert("clientOrderId".to_string(), Value::Null);
@@ -258,7 +258,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null")).into()), ":").into()), settle.as_deref().unwrap_or("null"));
         let created: Option<i64> = self.safe_integer_product_k(&market, "marketCreationTimestamp", Value::Int(1000), &[]).as_i64();
         return Some(self.safe_market_structure(&[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("id".to_string(), marketId.map(Value::from).unwrap_or(Value::Null));
         m.insert("numericId".to_string(), Value::from(numericId));
         m.insert("symbol".to_string(), Value::from(symbol));
@@ -290,7 +290,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
     m
 }));
         m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), Value::Null);
@@ -368,7 +368,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
         let unrealizedTrading: String = self.safe_string_k(position, "unrealizedTradingPnl", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
         let unrealizedPnl: Option<String> = crate::precise::Precise::stringAdd(&unrealizedFunding, &unrealizedTrading).as_str().map(str::to_owned);
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(23);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
@@ -441,7 +441,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
             referenceId = self.safe_string_k_opt(item, "transactionHash", &[]);
         }
         return Some(self.safe_ledger_entry(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("id".to_string(), self.safe_string_k(item, "id", &[]));
         m.insert("currency".to_string(), Value::Str("USDT".into()));
         m.insert("account".to_string(), Value::from(self.number_to_string(self.accountId.clone())));
@@ -470,7 +470,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
             transactionType = self.parse_transaction_type(transactionType.as_deref());
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), self.safe_string_k(transaction, "id", &[]));
         m.insert("txid".to_string(), self.safe_string_k(transaction, "transactionHash", &[]));
@@ -537,7 +537,7 @@ impl crate::exchange::DerivedExchange for Hibachi {
             headersValue.insert("Authorization".into(), Value::from(&self.apiKey));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(url));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodyResult.map(Value::from).unwrap_or(Value::Null));
@@ -638,7 +638,7 @@ impl std::ops::DerefMut for Hibachi {
 impl Hibachi {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("id".to_string(), Value::Str("hibachi".into()));
         m.insert("name".to_string(), Value::Str("Hibachi".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
@@ -648,7 +648,7 @@ impl Hibachi {
         m.insert("pro".to_string(), Value::Bool(false));
         m.insert("dex".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(89);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(false));
         m.insert("margin".to_string(), Value::Bool(false));
@@ -741,7 +741,7 @@ impl Hibachi {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("1m".to_string(), Value::Str("1min".into()));
         m.insert("5m".to_string(), Value::Str("5min".into()));
         m.insert("15m".to_string(), Value::Str("15min".into()));
@@ -752,7 +752,7 @@ impl Hibachi {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/f267bf5b-5c6c-45e2-9ce4-fb0af8a9d9ab".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -774,7 +774,7 @@ impl Hibachi {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("market/exchange-info".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -830,9 +830,9 @@ impl Hibachi {
     m
 }));
         m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("capital/balance".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -909,7 +909,7 @@ impl Hibachi {
     m
 }));
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("trade/order".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -942,7 +942,7 @@ impl Hibachi {
     m
 }));
         m.insert("requiredCredentials".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("apiKey".to_string(), Value::Bool(true));
         m.insert("secret".to_string(), Value::Bool(false));
         m.insert("accountId".to_string(), Value::Bool(true));
@@ -952,7 +952,7 @@ impl Hibachi {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("tierBased".to_string(), Value::Bool(false));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("maker".to_string(), self.parse_number(Value::Str("0.00015".into()), &[]));
@@ -969,10 +969,10 @@ impl Hibachi {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("default".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(true));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -981,7 +981,7 @@ impl Hibachi {
         m.insert("takeProfitPrice".to_string(), Value::Bool(false));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(false));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -999,7 +999,7 @@ impl Hibachi {
 }));
         m.insert("createOrders".to_string(), Value::Null);
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Null);
@@ -1008,7 +1008,7 @@ impl Hibachi {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1016,7 +1016,7 @@ impl Hibachi {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -1151,7 +1151,7 @@ impl Hibachi {
         });
         let networkId: String = "ARBITRUM".to_string();
         networks.insert(networkId.clone(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("id".to_string(), Value::from(networkId.as_str()));
         m.insert("network".to_string(), Value::from(networkId.as_str()));
         m.insert("limits".to_string(), Value::Map({
@@ -1182,7 +1182,7 @@ impl Hibachi {
         let code: Option<String> = self.safe_currency_code(Some("USDT"), None);
         if (code.is_some()) {
             result.insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("id".to_string(), Value::Str("USDT".into()));
         m.insert("name".to_string(), Value::Str("USDT".into()));
         m.insert("type".to_string(), Value::Str("fiat".into()));
@@ -1369,7 +1369,7 @@ impl Hibachi {
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let uppercaseStatus: Option<String> = (if (status.is_none()) { None } else { status.map(str::to_owned).as_deref().map(str::to_uppercase) });
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("PENDING".to_string(), Value::Str("open".into()));
                 m.insert("CHILD_PENDING".to_string(), Value::Str("open".into()));
                 m.insert("SCHEDULED_TWAP".to_string(), Value::Str("open".into()));
@@ -1466,7 +1466,7 @@ impl Hibachi {
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbols.len() as i64) } {
             let symbol: Option<String> = symbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
             result.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(&response));
         m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
         m.insert("maker".to_string(), Value::from(makerFeeRate));
@@ -1561,7 +1561,7 @@ impl Hibachi {
         let message: Value = self.order_message(Some(&market), nonce.clone(), feeRate.unwrap_or_default(), type_var, side, amount.as_f64(), price.as_f64());
         let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let mut request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
                 m.insert("nonce".to_string(), nonce);
                 m.insert("side".to_string(), Value::from(sideInternal));
@@ -1719,7 +1719,7 @@ impl Hibachi {
         let message: Value = self.order_message(Some(&market), nonce.clone(), feeRate.unwrap_or_default(), type_var, side, amount.as_f64(), price.as_f64());
         let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("orderId".to_string(), Value::from(id));
                 m.insert("nonce".to_string(), nonce);
                 m.insert("updatedQuantity".to_string(), Value::from(self.amount_to_precision(symbol, amount)));
@@ -2075,7 +2075,7 @@ impl Hibachi {
         let message: Value = self.encode_withdraw_message(Some(amount), maxFees, withdrawAddress.as_str());
         let signature: Option<String> = self.sign_message(message, self.privateKey.as_str().unwrap_or_default()).as_str().map(str::to_owned);
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(8);
                 m.insert("accountId".to_string(), self.get_account_id());
                 m.insert("coin".to_string(), Value::Str("USDT".into()));
                 m.insert("network".to_string(), Value::Str("ARBITRUM".into()));
@@ -2089,7 +2089,7 @@ impl Hibachi {
         let __ws_arg_10 = self.extend(Value::Map(request), &[params]);
         self.private_post_capital_withdraw(&[&__ws_arg_10]).await;
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::Null);
         m.insert("id".to_string(), Value::Null);
         m.insert("txid".to_string(), Value::Null);
@@ -2595,7 +2595,7 @@ impl Hibachi {
 
     pub fn parse_transaction_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("deposit".to_string(), Value::Str("transaction".into()));
                 m.insert("withdrawal".to_string(), Value::Str("transaction".into()));
                 m.insert("transfer-in".to_string(), Value::Str("transfer".into()));
@@ -2607,7 +2607,7 @@ impl Hibachi {
 
     pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("pending".to_string(), Value::Str("pending".into()));
                 m.insert("claimable".to_string(), Value::Str("pending".into()));
                 m.insert("completed".to_string(), Value::Str("ok".into()));
@@ -2767,7 +2767,7 @@ impl Hibachi {
         let __ws_arg_18 = self.extend(Value::Map(request), &[&params]);
         let response: crate::value::Dict = self.private_get_capital_deposit_info(&[&__ws_arg_18]).await.unwrap_or_default();
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(&response));
         m.insert("currency".to_string(), Value::Str("USDT".into()));
         m.insert("network".to_string(), Value::Str("ARBITRUM".into()));
@@ -2923,7 +2923,7 @@ impl Hibachi {
         let timestamp: Option<i64> = self.safe_timestamp_k(&settlement, "timestamp", &[]).as_i64();
         let marketId: Option<String> = self.safe_string_k_opt(&settlement, "symbol", &[]);
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(settlement));
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
         m.insert("price".to_string(), self.safe_number_k(&settlement, "indexPrice", &[]));
@@ -3073,7 +3073,7 @@ impl Hibachi {
         //
         let timestamp: i64 = self.milliseconds();
         return Value::Dict(self.safe_open_interest(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("symbol".to_string(), symbol);
         m.insert("openInterestAmount".to_string(), self.safe_string_k(&response, "totalQuantity", &[]));
         m.insert("openInterestValue".to_string(), Value::Null);
@@ -3132,7 +3132,7 @@ impl Hibachi {
         let timestamp: i64 = self.milliseconds();
         let nextFundingTimestamp: Option<i64> = self.safe_integer_product_k(&funding, "nextFundingTimestamp", Value::Int(1000), &[]).as_i64();
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("info".to_string(), Value::from(&funding));
         m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
         m.insert("markPrice".to_string(), Value::Null);
@@ -3210,7 +3210,7 @@ impl Hibachi {
             let entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or_default();
             let timestamp: Option<i64> = self.safe_integer_product_k(&entry, "fundingTimestamp", Value::Int(1000), &[]).as_i64();
             rates.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(5);
                     m.insert("info".to_string(), Value::from(&entry));
                     m.insert("symbol".to_string(), Value::from(symbol));
                     m.insert("fundingRate".to_string(), self.safe_number_k(&entry, "fundingRate", &[]));

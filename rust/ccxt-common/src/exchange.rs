@@ -2060,10 +2060,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             }
         }
         let __json_t0 = std::time::Instant::now();
-        let json = match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(j)  => Value::from(j),
-            Err(_) => Value::Null,
-        };
+        let json = crate::json_decoder::decode(&text).unwrap_or(Value::Null);
         timings_add(0, 0, __json_t0.elapsed().as_nanos() as u64);
         // Venues also report failures in a 2xx body, so every response goes through
         // the derived handle_errors; a Null result falls back to httpExceptions.

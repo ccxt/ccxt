@@ -81,7 +81,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         let bid: crate::value::List = self.safe_list_k_t(ticker, "b");
         let ask: crate::value::List = self.safe_list_k_t(ticker, "a");
         return Some(self.safe_ticker(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("symbol".to_string(), symbol.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::Null);
         m.insert("datetime".to_string(), Value::Null);
@@ -243,7 +243,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             timestamp = self.parse8601(Value::from(datetime.as_deref()));
         }
         return Some(self.safe_trade(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(14);
         m.insert("id".to_string(), id);
         m.insert("order".to_string(), orderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), trade);
@@ -469,7 +469,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             let rawTradeId: Option<String> = self.safe_string_opt(&rawTrades, Value::Int(i), &[]);
             if (rawTradeId.is_some()) {
                 trades.push(Value::Dict(self.safe_trade(std::sync::Arc::new({
-                    let mut m = indexmap::IndexMap::new();
+                    let mut m = indexmap::IndexMap::with_capacity(9);
                         m.insert("id".to_string(), rawTradeId.map(Value::from).unwrap_or(Value::Null));
                         m.insert("order".to_string(), Value::from(id.as_deref()));
                         m.insert("symbol".to_string(), Value::from(&symbol));
@@ -523,7 +523,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             isPostOnly = None;
         }
         return Some(self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("clientOrderId".to_string(), clientOrderId.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::from(&orderOmitted));
@@ -609,7 +609,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             side = "long".to_string();
         }
         return Some(self.safe_position(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(28);
         m.insert("info".to_string(), Value::from(position));
         m.insert("id".to_string(), Value::Null);
         m.insert("symbol".to_string(), self.safe_symbol(marketId.as_deref(), market, &[]));
@@ -656,7 +656,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         let code: Option<String> = self.safe_string_k_opt(&currencyResolved, "code", &[]);
         self.check_address(&[&Value::from(address.as_deref())]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("info".to_string(), Value::from(depositAddress));
         m.insert("currency".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("network".to_string(), Value::Null);
@@ -699,7 +699,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         }
         let timestamp: Option<i64> = self.safe_integer_product_k(item, "time", Value::Int(1000), &[]).as_i64();
         return Some(self.safe_ledger_entry(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("info".to_string(), Value::from(item));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("direction".to_string(), direction.map(Value::from).unwrap_or(Value::Null));
@@ -740,7 +740,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         let result: crate::value::Dict = self.safe_dict_k_t(transfer, "result");
         let refid: Option<String> = self.safe_string_k_opt(&result, "refid", &[]);
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("info".to_string(), Value::from(transfer));
         m.insert("id".to_string(), refid.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::Null);
@@ -799,7 +799,7 @@ impl crate::exchange::DerivedExchange for Kraken {
         let isFiat: bool = code.as_deref().unwrap_or_default().contains(".HOLD");
         let rawCurrencyOmitted: Value = self.omit(rawCurrency, Value::Str("_coin_id".into()), &[]);
         return Some(self.safe_currency_structure(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(12);
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("code".to_string(), code.map(Value::from).unwrap_or(Value::Null));
         m.insert("info".to_string(), Value::Null);
@@ -920,7 +920,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             }
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("info".to_string(), Value::from(transaction));
         m.insert("id".to_string(), id.map(Value::from).unwrap_or(Value::Null));
         m.insert("currency".to_string(), Value::from(code.as_deref()));
@@ -1019,7 +1019,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             }
             let urlSigned: String = format!("{}{}", baseApiUrl.as_deref().unwrap_or("null"), url);
             return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::from(urlSigned));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), bodySigned.map(Value::from).unwrap_or(Value::Null));
@@ -1034,7 +1034,7 @@ impl crate::exchange::DerivedExchange for Kraken {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " sign() has no API URL for this endpoint")));
         }
         return Some(std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("url".to_string(), Value::Str(format!("{}{}", apiUrl.as_deref().unwrap_or("null"), url).into()));
         m.insert("method".to_string(), method);
         m.insert("body".to_string(), Value::Null);
@@ -1145,7 +1145,7 @@ impl std::ops::DerefMut for Kraken {
 impl Kraken {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.super_describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("id".to_string(), Value::Str("kraken".into()));
         m.insert("name".to_string(), Value::Str("Kraken".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("US".into())]));
@@ -1154,7 +1154,7 @@ impl Kraken {
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("pro".to_string(), Value::Bool(true));
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(68);
         m.insert("CORS".to_string(), Value::Null);
         m.insert("spot".to_string(), Value::Bool(true));
         m.insert("margin".to_string(), Value::Bool(true));
@@ -1226,7 +1226,7 @@ impl Kraken {
     m
 }));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("1m".to_string(), Value::Int(1));
         m.insert("5m".to_string(), Value::Int(5));
         m.insert("15m".to_string(), Value::Int(15));
@@ -1239,7 +1239,7 @@ impl Kraken {
     m
 }));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/51840849/76173629-fc67fb00-61b1-11ea-84fe-f2de582f58a3.jpg".into()));
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -1256,7 +1256,7 @@ impl Kraken {
         m.insert("fees".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("trading".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("tierBased".to_string(), Value::Bool(true));
         m.insert("percentage".to_string(), Value::Bool(true));
         m.insert("taker".to_string(), self.parse_number(Value::Str("0.0026".into()), &[]));
@@ -1301,7 +1301,7 @@ impl Kraken {
         m.insert("public".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("get".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("Time".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Int(1));
@@ -1374,7 +1374,7 @@ impl Kraken {
         m.insert("private".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("post".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(48);
         m.insert("Level3".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), Value::Float(1.2));
@@ -1622,7 +1622,7 @@ impl Kraken {
     m
 }));
         m.insert("commonCurrencies".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(25);
         m.insert("LUNA".to_string(), Value::Str("LUNC".into()));
         m.insert("LUNA2".to_string(), Value::Str("LUNA".into()));
         m.insert("REPV2".to_string(), Value::Str("REP".into()));
@@ -1651,7 +1651,7 @@ impl Kraken {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(10);
         m.insert("mica".to_string(), Value::Bool(true));
         m.insert("timeDifference".to_string(), Value::Int(0));
         m.insert("adjustForTimeDifference".to_string(), Value::Bool(false));
@@ -1669,7 +1669,7 @@ impl Kraken {
     m
 }));
         m.insert("depositMethods".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(94);
         m.insert("1INCH".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", "1inch", " ").into()), "(1INCH)").into()));
         m.insert("AAVE".to_string(), Value::Str("Aave".into()));
         m.insert("ADA".to_string(), Value::Str("ADA".into()));
@@ -1767,7 +1767,7 @@ impl Kraken {
     m
 }));
         m.insert("withdrawMethods".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(83);
         m.insert("Lightning".to_string(), Value::Str("Lightning".into()));
         m.insert("Bitcoin".to_string(), Value::Str("BTC".into()));
         m.insert("Ripple".to_string(), Value::Str("XRP".into()));
@@ -1859,10 +1859,10 @@ impl Kraken {
         m.insert("features".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("spot".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(9);
         m.insert("sandbox".to_string(), Value::Bool(false));
         m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(15);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("triggerPrice".to_string(), Value::Bool(false));
         m.insert("triggerPriceType".to_string(), Value::Null);
@@ -1871,7 +1871,7 @@ impl Kraken {
         m.insert("takeProfitPrice".to_string(), Value::Bool(true));
         m.insert("attachedStopLossTakeProfit".to_string(), Value::Null);
         m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("IOC".to_string(), Value::Bool(true));
         m.insert("FOK".to_string(), Value::Bool(true));
         m.insert("PO".to_string(), Value::Bool(true));
@@ -1895,7 +1895,7 @@ impl Kraken {
     m
 }));
         m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Null);
@@ -1904,7 +1904,7 @@ impl Kraken {
     m
 }));
         m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("trigger".to_string(), Value::Bool(false));
         m.insert("trailing".to_string(), Value::Bool(false));
@@ -1912,7 +1912,7 @@ impl Kraken {
     m
 }));
         m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("trigger".to_string(), Value::Bool(false));
@@ -1922,7 +1922,7 @@ impl Kraken {
 }));
         m.insert("fetchOrders".to_string(), Value::Null);
         m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert("marginMode".to_string(), Value::Bool(false));
         m.insert("limit".to_string(), Value::Null);
         m.insert("daysBack".to_string(), Value::Null);
@@ -1959,7 +1959,7 @@ impl Kraken {
         m.insert("exceptions".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("exact".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(27);
         m.insert("EQuery:Invalid asset pair".to_string(), Value::Str("BadSymbol".into()));
         m.insert("EAPI:Invalid key".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("EFunding:Unknown withdraw key".to_string(), Value::Str("InvalidAddress".into()));
@@ -1990,7 +1990,7 @@ impl Kraken {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(8);
         m.insert(":Invalid order".to_string(), Value::Str("InvalidOrder".into()));
         m.insert(":Invalid arguments:volume".to_string(), Value::Str("InvalidOrder".into()));
         m.insert(":Invalid arguments:viqc".to_string(), Value::Str("InvalidOrder".into()));
@@ -2153,7 +2153,7 @@ impl Kraken {
                 { __symbol_buf = Some(format!("{}{}", Value::Str(format!("{}{}", Value::from(&base), "/").into()), quote.as_deref().unwrap_or("null"))); symbol = __symbol_buf.as_deref(); }
             }
             result.push(Value::Map({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(31);
                     m.insert("id".to_string(), Value::from(id.as_deref()));
                     m.insert("wsId".to_string(), self.safe_string_k(&market, "wsname", &[]));
                     m.insert("symbol".to_string(), Value::from(symbol));
@@ -2188,7 +2188,7 @@ impl Kraken {
     m
 }));
                     m.insert("limits".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("min".to_string(), self.parse_number(Value::Str("1".into()), &[]));
@@ -2256,7 +2256,7 @@ impl Kraken {
         let result: crate::value::Dict = self.safe_dict_k_t(&response, "result");
         let statusRaw: Option<String> = self.safe_string_k_opt(&result, "status", &[]);
         return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("status".to_string(), (if (statusRaw.as_deref() == Some("online")) { Value::Str("ok".into()) } else { Value::Str("maintenance".into()) }));
         m.insert("updated".to_string(), Value::Null);
         m.insert("eta".to_string(), Value::Null);
@@ -2434,7 +2434,7 @@ impl Kraken {
         let symbolMakerFee: crate::value::Dict = (if let Some(Value::Dict(__m)) = makerFees.get(marketId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         let symbolTakerFee: crate::value::Dict = (if let Some(Value::Dict(__m)) = takerFees.get(marketId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("info".to_string(), Value::from(fee));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&market, "symbol"));
         m.insert("maker".to_string(), self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string_k(&symbolMakerFee, "fee", &[]), &Value::Str("100".into())), &[]));
@@ -2705,7 +2705,7 @@ impl Kraken {
 
     pub fn parse_ledger_entry_type(&self, type_var: Option<&str>) -> Option<String> {
         let types: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("trade".to_string(), Value::Str("trade".into()));
                 m.insert("withdrawal".to_string(), Value::Str("transaction".into()));
                 m.insert("deposit".to_string(), Value::Str("transaction".into()));
@@ -3061,7 +3061,7 @@ impl Kraken {
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("pair".to_string(), Value::from((market).id.as_deref()));
                 m.insert("type".to_string(), side);
                 m.insert("ordertype".to_string(), Value::from(type_var));
@@ -3255,7 +3255,7 @@ impl Kraken {
         }
         let symbol: String = format!("{}{}", Value::Str(format!("{}{}", base.as_deref().unwrap_or("null"), "/").into()), quote.as_deref().unwrap_or("null"));
         let delistedMarket: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("symbol".to_string(), Value::from(symbol));
                 m.insert("base".to_string(), base.map(Value::from).unwrap_or(Value::Null));
                 m.insert("quote".to_string(), quote.map(Value::from).unwrap_or(Value::Null));
@@ -3272,7 +3272,7 @@ impl Kraken {
 
     pub fn parse_order_status(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(9);
                 m.insert("pending".to_string(), Value::Str("open".into()));
                 m.insert("open".to_string(), Value::Str("open".into()));
                 m.insert("pending_new".to_string(), Value::Str("open".into()));
@@ -3289,7 +3289,7 @@ impl Kraken {
 
     pub fn parse_order_type(&self, status: Option<&str>) -> Option<String> {
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("take-profit".to_string(), Value::Str("market".into()));
                 m.insert("stop-loss".to_string(), Value::Str("market".into()));
                 m.insert("stop-loss-limit".to_string(), Value::Str("limit".into()));
@@ -4297,7 +4297,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     pub fn parse_transaction_status(&self, status: Option<&str>) -> Option<String> {
         // IFEX transaction states
         let statuses: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("Initial".to_string(), Value::Str("pending".into()));
                 m.insert("Pending".to_string(), Value::Str("pending".into()));
                 m.insert("Success".to_string(), Value::Str("ok".into()));
@@ -4928,7 +4928,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let fromAccountParsed: Value = self.parse_account_type(fromAccount.as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
         let toAccountParsed: Value = self.parse_account_type(toAccount.as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null);
         let request: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(4);
                 m.insert("amount".to_string(), Value::from(self.currency_to_precision(code.as_str(), Value::from(amount), &[])));
                 m.insert("from".to_string(), fromAccountParsed.clone());
                 m.insert("to".to_string(), toAccountParsed.clone());

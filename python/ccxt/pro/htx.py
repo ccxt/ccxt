@@ -1928,30 +1928,32 @@ class htx(ccxt.async_support.htx):
         #     }
         #
         channel = self.safe_string(message, 'ch')
+        topic = self.safe_string(message, 'topic')
+        # "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        objectData = self.safe_dict(message, 'data', {})
         data = self.safe_list(message, 'data', [])
-        timestamp = self.safe_integer(data, 'changeTime', self.safe_integer(message, 'ts'))
+        isObjectData = (channel is not None) or (topic == 'account')
+        timestamp = self.safe_integer(objectData, 'changeTime', self.safe_integer(message, 'ts'))
         self.balance['timestamp'] = timestamp
         self.balance['datetime'] = self.iso8601(timestamp)
-        self.balance['info'] = self.safe_list(message, 'data', [])
+        self.balance['info'] = objectData if (isObjectData) else data
         if channel is not None:
             # spot balance
-            currencyId = self.safe_string(data, 'currency')
+            currencyId = self.safe_string(objectData, 'currency')
             code = self.safe_currency_code(currencyId)
             account = self.account()
-            account['free'] = self.safe_string(data, 'available')
-            account['total'] = self.safe_string(data, 'balance')
+            account['free'] = self.safe_string(objectData, 'available')
+            account['total'] = self.safe_string(objectData, 'balance')
             if code is not None:
                 self.balance[code] = account
             self.balance = self.safe_balance(self.balance)
             client.resolve(self.balance, channel)
         else:
             # contract balance
-            topic = self.safe_string(message, 'topic')
             if topic is None:
                 return
             if topic == 'account':
-                accountData = self.safe_dict(message, 'data', {})
-                details = self.safe_list(accountData, 'details', [])
+                details = self.safe_list(objectData, 'details', [])
                 detailsLength = len(details)
                 for i in range(0, detailsLength):
                     detail = self.safe_dict(details, i)

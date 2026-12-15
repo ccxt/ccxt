@@ -15,7 +15,7 @@ fn equals(mut a: Value, mut b: Value) -> Value {
 }
 fn helperDefaultInputDict() -> Value {
     return Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(18);
         m.insert("i".to_string(), Value::Int(1));
         m.insert("f".to_string(), Value::Float(0.123));
         m.insert("bool".to_string(), Value::Bool(true));

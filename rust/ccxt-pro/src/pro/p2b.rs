@@ -122,9 +122,9 @@ impl std::ops::DerefMut for P2b {
 impl P2b {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(19);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("cancelAllOrdersWs".to_string(), Value::Bool(false));
         m.insert("cancelOrdersWs".to_string(), Value::Bool(false));
@@ -156,11 +156,11 @@ impl P2b {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("OHLCVLimit".to_string(), Value::Int(1000));
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("timeframes".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("15m".to_string(), Value::Int(900));
         m.insert("30m".to_string(), Value::Int(1800));
         m.insert("1h".to_string(), Value::Int(3600));
@@ -727,7 +727,7 @@ impl P2b {
         }
         let method: Option<String> = (match __pro_message.get("method") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let methods: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("depth.update".to_string(), Value::Str("handle_order_book".into()));
                 m.insert("price.update".to_string(), Value::Str("handle_ticker".into()));
                 m.insert("kline.update".to_string(), Value::Str("handle_ohlcv".into()));

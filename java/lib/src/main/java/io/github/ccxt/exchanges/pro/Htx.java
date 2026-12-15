@@ -2386,19 +2386,23 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         //     }
         //
         String channel = this.safeString(message, "ch");
+        String topic = this.safeString(message, "topic");
+        // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        Map<String, Object> objectData = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         List<Object> data = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
-        Long timestamp = this.safeInteger(data, "changeTime", this.safeInteger(message, "ts"));
+        Boolean isObjectData = (!java.util.Objects.equals(channel, null)) || (java.util.Objects.equals(topic, "account"));
+        Long timestamp = this.safeInteger(objectData, "changeTime", this.safeInteger(message, "ts"));
         this.balance.put("timestamp", timestamp);
         this.balance.put("datetime", this.iso8601(timestamp));
-        this.balance.put("info", this.safeList(message, "data", new ArrayList<Object>(Arrays.asList())));
+        this.balance.put("info", ((Boolean.TRUE.equals(isObjectData))) ? objectData : data);
         if (!java.util.Objects.equals(channel, null))
         {
             // spot balance
-            String currencyId = this.safeString(data, "currency");
+            String currencyId = this.safeString(objectData, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
-            account.put("free", this.safeString(data, "available"));
-            account.put("total", this.safeString(data, "balance"));
+            account.put("free", this.safeString(objectData, "available"));
+            account.put("total", this.safeString(objectData, "balance"));
             if (!java.util.Objects.equals(code, null))
             {
                 this.balance.put(code, account);
@@ -2408,15 +2412,13 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         } else
         {
             // contract balance
-            String topic = this.safeString(message, "topic");
             if (java.util.Objects.equals(topic, null))
             {
                 return;
             }
             if (java.util.Objects.equals(topic, "account"))
             {
-                Map<String, Object> accountData = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
-                List<Object> details = this.safeList(accountData, "details", new ArrayList<Object>(Arrays.asList()));
+                List<Object> details = this.safeList(objectData, "details", new ArrayList<Object>(Arrays.asList()));
                 Integer detailsLength = details.size();
                 for (var i = 0; (detailsLength != null && i < detailsLength); i++)
                 {

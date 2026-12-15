@@ -1013,7 +1013,7 @@ pub fn testWsCache() {
     // order delta must not drop the fields it does not mention
     let mut cachePartial: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cachePartial.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(5);
             m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("id".to_string(), Value::Str("a1".into()));
             m.insert("status".to_string(), Value::Str("open".into()));
@@ -1030,7 +1030,7 @@ pub fn testWsCache() {
     }));
     assert!((Value::Int(cachePartial.size()).as_f64() == Some(1.0)));
     assert!(equals(Value::from(&cachePartial), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("id".to_string(), Value::Str("a1".into()));
         m.insert("status".to_string(), Value::Str("closed".into()));
@@ -1138,7 +1138,7 @@ pub fn testWsCache() {
     // happen to share one order id into a single row
     let mut cacheByOutcome: ccxt::pro::cache::Cache = ArrayCacheByOutcomeById::new(Value::Null);
     cacheByOutcome.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(4);
             m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
             m.insert("outcome".to_string(), Value::Str("yes".into()));
             m.insert("id".to_string(), Value::Str("o1".into()));
@@ -1146,7 +1146,7 @@ pub fn testWsCache() {
         m
     }));
     cacheByOutcome.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(4);
             m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
             m.insert("outcome".to_string(), Value::Str("no".into()));
             m.insert("id".to_string(), Value::Str("o1".into()));
@@ -1154,7 +1154,7 @@ pub fn testWsCache() {
         m
     }));
     cacheByOutcome.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(4);
             m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
             m.insert("outcome".to_string(), Value::Str("yes".into()));
             m.insert("id".to_string(), Value::Str("o1".into()));
@@ -1162,14 +1162,14 @@ pub fn testWsCache() {
         m
     }));
     assert!(equals(Value::from(&cacheByOutcome), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
         m.insert("outcome".to_string(), Value::Str("no".into()));
         m.insert("id".to_string(), Value::Str("o1".into()));
         m.insert("i".to_string(), Value::Int(2));
     m
 }), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
         m.insert("outcome".to_string(), Value::Str("yes".into()));
         m.insert("id".to_string(), Value::Str("o1".into()));
@@ -1182,7 +1182,7 @@ pub fn testWsCache() {
     // duplicate row instead of merging the update in
     let mut cacheNumericId: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cacheNumericId.append(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(4);
             m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("id".to_string(), Value::Int(1));
             m.insert("status".to_string(), Value::Str("open".into()));
@@ -1198,7 +1198,7 @@ pub fn testWsCache() {
     }));
     assert!((Value::Int(cacheNumericId.size()).as_f64() == Some(1.0)));
     assert!(equals(Value::from(&cacheNumericId), Value::from(vec![Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(4);
         m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("id".to_string(), Value::Int(1));
         m.insert("status".to_string(), Value::Str("closed".into()));

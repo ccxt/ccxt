@@ -180,9 +180,9 @@ impl std::ops::DerefMut for Kraken {
 impl Kraken {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(20);
         m.insert("ws".to_string(), Value::Bool(true));
         m.insert("watchBalance".to_string(), Value::Bool(true));
         m.insert("watchMyTrades".to_string(), Value::Bool(true));
@@ -210,7 +210,7 @@ impl Kraken {
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("ws".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("public".to_string(), Value::Str("wss://ws.kraken.com".into()));
         m.insert("private".to_string(), Value::Str("wss://ws-auth.kraken.com".into()));
         m.insert("privateV2".to_string(), Value::Str("wss://ws-auth.kraken.com/v2".into()));
@@ -224,7 +224,7 @@ impl Kraken {
     m
 }));
         m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("tradesLimit".to_string(), Value::Int(1000));
         m.insert("OHLCVLimit".to_string(), Value::Int(1000));
         m.insert("ordersLimit".to_string(), Value::Int(1000));
@@ -255,7 +255,7 @@ impl Kraken {
     m
 }));
         m.insert("broad".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(46);
         m.insert("Already subscribed".to_string(), Value::Str("BadRequest".into()));
         m.insert("Currency pair not in ISO 4217-A3 format".to_string(), Value::Str("BadSymbol".into()));
         m.insert("Currency pair not supported".to_string(), Value::Str("BadSymbol".into()));
@@ -529,7 +529,7 @@ impl Kraken {
         let requestId: i64 = self.request_id();
         let messageHash: Option<String> = self.number_to_string(Value::from(requestId));
         let mut orderParams: indexmap::IndexMap<String, Value> = ({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(5);
                 m.insert("order_type".to_string(), Value::from(type_var));
                 m.insert("side".to_string(), side);
                 m.insert("order_qty".to_string(), self.parse_to_numeric(Value::from(self.amount_to_precision(symbol.as_str(), &Value::from(amount)))));
@@ -843,7 +843,7 @@ impl Kraken {
         }
         let last: Option<String> = self.safe_string_k_opt(&ticker, "last", &[]);
         let result: crate::value::Dict = self.safe_ticker(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(20);
                 m.insert("symbol".to_string(), Value::from(symbol.as_deref()));
                 m.insert("timestamp".to_string(), Value::Null);
                 m.insert("datetime".to_string(), Value::Null);
@@ -1933,7 +1933,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             takerOrMaker = "taker".to_string();
         }
         return std::sync::Arc::new({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(13);
         m.insert("info".to_string(), Value::from(trade));
         m.insert("id".to_string(), self.safe_string_k(trade, "exec_id", &[]));
         m.insert("order".to_string(), self.safe_string_k(trade, "order_id", &[]));
@@ -2120,7 +2120,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let stopPrice: Option<String> = self.safe_string_k_opt(order, "stop_price", &[]);
         let datetime: Option<String> = self.safe_string_k_opt(order, "timestamp", &[]);
         return self.safe_order(Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(22);
         m.insert("id".to_string(), self.safe_string_k(order, "order_id", &[]));
         m.insert("clientOrderId".to_string(), self.safe_string_k(order, "order_userref", &[]));
         m.insert("info".to_string(), Value::from(order));
@@ -2441,7 +2441,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 channel = (if (execType.as_deref() == Some("trade")) { Some("myTrades".to_string()) } else { Some("orders".to_string()) });
             }
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(7);
                     m.insert("balances".to_string(), Value::Str("handle_balance".into()));
                     m.insert("book".to_string(), Value::Str("handle_order_book".into()));
                     m.insert("ohlc".to_string(), Value::Str("handle_ohlcv".into()));
@@ -2459,7 +2459,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (Value::Bool(self.handle_error_message(client, message)).as_bool() == Some(true)) {
             let event: Option<String> = self.safe_string2_opt(&message, Value::Str("event".into()), Value::Str("method".into()), &[]);
             let methods: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
+                let mut m = indexmap::IndexMap::with_capacity(9);
                     m.insert("heartbeat".to_string(), Value::Str("handle_heartbeat".into()));
                     m.insert("systemStatus".to_string(), Value::Str("handle_system_status".into()));
                     m.insert("subscriptionStatus".to_string(), Value::Str("handle_subscription_status".into()));

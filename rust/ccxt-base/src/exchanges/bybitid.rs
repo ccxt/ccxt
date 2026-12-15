@@ -80,14 +80,14 @@ impl std::ops::DerefMut for Bybitid {
 impl Bybitid {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(7);
         m.insert("id".to_string(), Value::Str("bybitid".into()));
         m.insert("name".to_string(), Value::Str("Bybit Indonesia".into()));
         m.insert("countries".to_string(), Value::from(vec![Value::Str("ID".into())]));
         m.insert("hostname".to_string(), Value::Str("bybit.id".into()));
         m.insert("certified".to_string(), Value::Bool(false));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed".into()));
         m.insert("www".to_string(), Value::Str("https://www.bybit.id".into()));
         m.insert("doc".to_string(), Value::from(vec![Value::Str("https://bybit-exchange.github.io/docs/v5/intro".into()), Value::Str("https://github.com/bybit-exchange".into())]));

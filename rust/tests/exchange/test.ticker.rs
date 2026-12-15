@@ -15,7 +15,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // omits vwap/previousClose entirely, so their presence must not be asserted
     if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let mut m = indexmap::IndexMap::with_capacity(6);
                 m.insert("symbol".to_string(), Value::Bool(true));
                 m.insert("spread".to_string(), Value::Bool(true));
                 m.insert("lastBetweenBidAsk".to_string(), Value::Bool(true));
@@ -26,7 +26,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
         }), &[skippedProperties.clone()]);
     }
     let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(20);
             m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
     m

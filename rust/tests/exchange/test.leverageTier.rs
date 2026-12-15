@@ -10,7 +10,7 @@ use super::*;
 
 pub fn testLeverageTier(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
     let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("tier".to_string(), exchange.parse_number(Value::Str("1".into()), &[]));
             m.insert("minNotional".to_string(), exchange.parse_number(Value::Str("0".into()), &[]));
             m.insert("maxNotional".to_string(), exchange.parse_number(Value::Str("5000".into()), &[]));

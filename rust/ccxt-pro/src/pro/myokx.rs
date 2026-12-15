@@ -81,12 +81,12 @@ impl std::ops::DerefMut for Myokx {
 impl Myokx {
     pub fn describe(&self) -> crate::value::Dict {
         return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(5);
         m.insert("id".to_string(), Value::Str("myokx".into()));
         m.insert("name".to_string(), Value::Str("MyOKX (EEA)".into()));
         m.insert("hostname".to_string(), Value::Str("eea.okx.com".into()));
         m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("api".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("rest".to_string(), Value::Str("https://{hostname}".into()));

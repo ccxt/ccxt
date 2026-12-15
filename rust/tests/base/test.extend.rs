@@ -14,7 +14,7 @@ pub fn testExtend() {
         m
     }));
     let obj1: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(7);
             m.insert("a".to_string(), Value::Int(1));
             m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
             m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -26,7 +26,7 @@ pub fn testExtend() {
             m.insert("d".to_string(), Value::Null);
             m.insert("e".to_string(), Value::Str("not_undefined".into()));
             m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("a".to_string(), Value::Int(1));
         m.insert("b".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
         m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -44,7 +44,7 @@ pub fn testExtend() {
         m
     });
     let obj2: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(7);
             m.insert("a".to_string(), Value::Int(2));
             m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
             m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -56,7 +56,7 @@ pub fn testExtend() {
             m.insert("d".to_string(), Value::Str("not_undefined".into()));
             m.insert("e".to_string(), Value::Null);
             m.insert("sub".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let mut m = indexmap::IndexMap::with_capacity(6);
         m.insert("a".to_string(), Value::Int(2));
         m.insert("b".to_string(), Value::from(vec![Value::Int(3), Value::Int(4)]));
         m.insert("c".to_string(), Value::from(vec![Value::Map({
@@ -103,7 +103,7 @@ pub fn testExtend() {
     assert!((obj2.as_map().and_then(|__m| __m.get("other2")).cloned().unwrap_or(Value::Null).as_str() == obj2SnapshotOther2.as_str()));
     // --- test 2: multi-step extend – apply a third patch on top of the first result ---
     let obj3: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let mut m = indexmap::IndexMap::with_capacity(6);
             m.insert("a".to_string(), Value::Int(3));
             m.insert("b".to_string(), Value::from(vec![Value::Int(5), Value::Int(6)]));
             m.insert("c".to_string(), Value::from(vec![Value::Map({
