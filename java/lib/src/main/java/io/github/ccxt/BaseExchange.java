@@ -8171,6 +8171,15 @@ public Map<String, Object> describe()
         Map<String, Object> fee = (Map<String, Object>) this.safeDict(container, "fee", null);
         Boolean feeDefined = !java.util.Objects.equals(fee, null);
         Boolean feesDefined = !java.util.Objects.equals(this.safeList(container, "fees", null), null);
+        if (!Boolean.TRUE.equals(feeDefined) && !Boolean.TRUE.equals(feesDefined))
+        {
+            // the common case for public trades: the fee is empty and `fees` is an empty array
+            Map<String, Object> emptyFee = new HashMap<String, Object>() {{
+                put( "cost", null );
+                put( "currency", null );
+            }};
+            return new ArrayList<Object>(Arrays.asList(emptyFee, parsedFees));
+        }
         // parsing only if at least one of them is defined
         if (Boolean.TRUE.equals(feeDefined) || Boolean.TRUE.equals(feesDefined))
         {
