@@ -1896,7 +1896,7 @@ export default class polymarket extends Exchange {
      * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
      * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
      */
-    async redeemPosition (outcome: Str = undefined, params: Dict = {}): Promise<Dict> {
+    override async redeemPosition (outcome: Str = undefined, params: Dict = {}): Promise<Dict> {
         const conditionId = this.safeString2 (params, 'conditionId', 'condition_id');
         if (conditionId !== undefined) {
             const rest = this.omit (params, [ 'conditionId', 'condition_id' ]);

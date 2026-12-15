@@ -1294,16 +1294,6 @@ class NewTranspiler {
         // the exchange pipeline applies the same rewrite in createJavaClass (applied twice for adjacent matches)
         baseClass = baseClass.replace(/, (sha1|sha384|sha512|sha256|md5|ed25519|keccak|p256|secp256k1)([,)])/g, `, $1()$2`);
         baseClass = baseClass.replace(/, (sha1|sha384|sha512|sha256|md5|ed25519|keccak|p256|secp256k1)([,)])/g, `, $1()$2`);
-        // the transpiled base methods live on `BaseExchange` (Exchange is a thin subclass), so
-        // the qualified-this used inside anonymous-class initializers must name the enclosing class
-        // BaseExchange, not Exchange. (The Exchange-tier trading methods have no such put(...,this.X)
-        // initializers, so this is a no-op there.)
-        baseClass = baseClass.replace(/(put\("\w+",\s*)(this\.\w+)/gm, "$1BaseExchange.$2");
-        baseClass = this.regexAll(baseClass, [
-            [/\(Object client, /g, '(Client client, '],
-            [/Object client = (.+)/g, 'Client client = (Client)$1'],
-            [/(\w+)(\.storeArray\(.+\))/gm, '((IOrderBookSide)$1)$2'],
-        ]);
         // the transpiled base methods live on `BaseExchange` (Exchange is a thin subclass), so the qualified-this used inside anonymous-class initializers must name the enclosing class Ba...
         baseClass = this.applyTierJavaFixes(baseClass, 'BaseExchange', [
             [/(\b\w*)RestInstance.describe/g, "(\(BaseExchange\)$1RestInstance).describe"],

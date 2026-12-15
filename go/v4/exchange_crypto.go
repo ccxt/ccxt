@@ -352,7 +352,7 @@ func Rsa(data string, privateKey2 any, algorithm2 func() string, optionalArgs ..
 	return base64.StdEncoding.EncodeToString(signData)
 }
 
-func Eddsa(data string, secret any, curve any) string {
+func Eddsa(data2 any, secret any, curve any) string {
 	// it should use ed25519 and return a base64 string
 	var data string
 	switch v := derefScalar(data2).(type) {
