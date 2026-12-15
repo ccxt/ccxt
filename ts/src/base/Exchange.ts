@@ -4362,7 +4362,7 @@ export class BaseExchange {
      */
     signSolanaMessage (message: string): string {
         const seedHex = this.solanaSeedHex ();
-        const signatureBase64 = eddsa (this.stringToBinary (message), this.base16ToBinary (seedHex), ed25519);
+        const signatureBase64 = eddsa (this.stringToBinary (message as string), this.base16ToBinary (seedHex), ed25519);
         return this.binaryToBase58 (this.base64ToBinary (signatureBase64));
     }
 

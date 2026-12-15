@@ -392,7 +392,7 @@ export default class jupiter extends Exchange {
             //         }
             //     ]
             //
-            const tokens = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
+            const tokens: Dict[] = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
             for (let i = 0; i < tokens.length; i++) {
                 const token = tokens[i] as Dict;
                 results.push (this.parseLiquidityPool ({
@@ -459,7 +459,7 @@ export default class jupiter extends Exchange {
             //         ...
             //     ]
             //
-            const vaults = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
+            const vaults: Dict[] = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
             for (let i = 0; i < vaults.length; i++) {
                 const vault = vaults[i] as Dict;
                 const supplyToken = this.safeDict (vault, 'supplyToken');
@@ -557,10 +557,12 @@ export default class jupiter extends Exchange {
             //     ]
             //
         }
-        const positions = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
+        const positionsEnvelope = { 'data': response };
+        const positionsResponse = this.safeDict (positionsEnvelope, 'data', { 'data': response });
+        const positions = this.safeList (positionsResponse, 'data', []);
         const result: Dict[] = [];
         for (let i = 0; i < positions.length; i++) {
-            const position = positions[i] as Dict;
+            const position = this.safeDict (positions, i, {});
             if (type === 'borrow') {
                 const vault = this.safeDict (position, 'vault');
                 const vaultId = this.safeString2 (position, 'vaultId', 'id');
@@ -803,18 +805,18 @@ export default class jupiter extends Exchange {
         //         ...
         //     ]
         //
-        const assetId = this.safeString ({ 'asset': asset }, 'asset');
-        const tokens = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
+        const assetId = this.safeString ({ 'asset': asset }, 'asset', '');
+        const tokens: Dict[] = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
         let decimals: Int = undefined;
         for (let i = 0; i < tokens.length; i++) {
-            const token = tokens[i] as Dict;
+            const token = this.safeDict (tokens, i, {});
             if (this.safeString (token, 'assetAddress') === assetId) {
                 decimals = this.safeInteger (token, 'decimals');
                 break;
             }
         }
         if (decimals === undefined) {
-            throw new BadSymbol (this.id + ' ' + operation + ' unknown Earn asset ' + asset);
+            throw new BadSymbol (this.id + ' ' + operation + ' unknown Earn asset ' + assetId);
         }
         const amountString = this.decimalToPrecision (this.numberToString (amount), TRUNCATE, decimals, DECIMAL_PLACES);
         const baseAmount = Precise.stringDiv (amountString, this.parsePrecision (this.numberToString (decimals)));
@@ -891,8 +893,8 @@ export default class jupiter extends Exchange {
         //         ...
         //     ]
         //
-        const vaultIdFilter = this.safeString ({ 'id': id }, 'id');
-        const vaults = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
+        const vaultIdFilter = this.safeString ({ 'id': id }, 'id', '');
+        const vaults: Dict[] = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
         let selectedVault: Dict = {};
         for (let i = 0; i < vaults.length; i++) {
             const vault = vaults[i] as Dict;
@@ -902,7 +904,7 @@ export default class jupiter extends Exchange {
             }
         }
         if (Object.keys (selectedVault).length === 0) {
-            throw new BadSymbol (this.id + ' unknown Borrow vault ' + id);
+            throw new BadSymbol (this.id + ' unknown Borrow vault ' + vaultIdFilter);
         }
         const supplyToken = this.safeDict (selectedVault, 'supplyToken');
         const borrowToken = this.safeDict (selectedVault, 'borrowToken');
@@ -911,16 +913,16 @@ export default class jupiter extends Exchange {
         if ((supplyDecimals === undefined) || (borrowDecimals === undefined)) {
             throw new ExchangeError (this.id + ' Borrow vault is missing token decimal precision');
         }
-        const colAmount = (collateralAmount === undefined) ? '0' : this.toBaseUnits (collateralAmount, supplyDecimals);
+        const collateralString = this.numberToString (collateralAmount);
+        const debtString = this.numberToString (debtAmount);
+        const colAmount = (collateralString === undefined) ? '0' : this.toBaseUnits (collateralAmount, supplyDecimals);
         let debtAmountString = '0';
         if (this.safeBool (params, 'all')) {
             debtAmountString = '-170141183460469231731687303715884105728';
-        } else if (debtAmount !== undefined) {
+        } else if (debtString !== undefined) {
             debtAmountString = this.toBaseUnits (debtAmount, borrowDecimals);
         }
         const requestedPositionId = this.safeInteger (params, 'positionId');
-        const collateralString = this.numberToString (collateralAmount);
-        const debtString = this.numberToString (debtAmount);
         const withdrawsCollateral = (collateralString !== undefined) && Precise.stringLt (collateralString, '0');
         const repaysDebt = (debtString !== undefined) && Precise.stringLt (debtString, '0');
         const closeAll = this.safeBool (params, 'all', false) === true;
@@ -1193,7 +1195,7 @@ export default class jupiter extends Exchange {
         //         ...
         //     ]
         //
-        const tokens = Array.isArray (response) ? response : this.safeList (response, 'data', []);
+        const tokens: Dict[] = (Array.isArray (response)) ? response : this.safeList (response, 'data', []);
         const result: Currencies = {};
         for (let i = 0; i < tokens.length; i++) {
             const currency = this.parseCurrency (this.safeDict (tokens, i, {}));
@@ -1566,7 +1568,7 @@ export default class jupiter extends Exchange {
         //         }
         //     ]
         //
-        const orders = (Array.isArray (response)) ? response : this.safeList (response, 'orders', []);
+        const orders: Dict[] = (Array.isArray (response)) ? response : this.safeList (response, 'orders', []);
         const result: Dict[] = [];
         for (let i = 0; i < orders.length; i++) {
             result.push (this.parseDcaOrder (orders[i]));
@@ -1940,14 +1942,15 @@ export default class jupiter extends Exchange {
             const parsedCross = this.parseTicker (crossTicker);
             return parsedCross;
         }
-        let currency = this.safeDict (this.currencies, baseCode) as CurrencyInterface;
+        let currency: NullableDict = this.safeDict (this.currencies, baseCode);
         const mintOverride = this.safeString (params, 'mint');
         if (currency === undefined && mintOverride === undefined) {
             currency = await this.lookupJupiterCurrency (baseCode);
         }
+        const currencyData = this.safeDict ({ 'currency': currency }, 'currency');
         let defaultMint = baseCode;
-        if (currency !== undefined) {
-            defaultMint = this.safeString (currency, 'id') as string;
+        if (currencyData !== undefined) {
+            defaultMint = this.safeString (currencyData, 'id') as string;
         }
         const mint = this.safeString (params, 'mint', defaultMint);
         const query = this.omit (params, [ 'mint' ]);
@@ -1977,7 +1980,11 @@ export default class jupiter extends Exchange {
         if (tickerData === undefined) {
             throw new ExchangeError (this.id + ' fetchTicker() returned no price for ' + mint);
         }
-        const code = (currency === undefined) ? baseCode : this.safeString (currency, 'code');
+        const baseCurrencyCode = this.safeString ({ 'code': baseCode }, 'code');
+        const code = (currencyData === undefined) ? baseCurrencyCode : this.safeString (currencyData, 'code');
+        if (code === undefined) {
+            throw new ExchangeError (this.id + ' fetchTicker() could not resolve a token code for ' + symbol);
+        }
         const ticker = this.extend (tickerData, { 'symbol': code + '/USD' });
         const parsed = this.parseTicker (ticker);
         return parsed;
@@ -2003,7 +2010,7 @@ export default class jupiter extends Exchange {
         //
         let defaultSymbol = undefined;
         if (market !== undefined) {
-            defaultSymbol = market['symbol'];
+            defaultSymbol = this.safeString (market, 'symbol');
         }
         const symbol = this.safeString (ticker, 'symbol', defaultSymbol);
         const parsed = this.safeTicker ({
@@ -2294,25 +2301,25 @@ export default class jupiter extends Exchange {
      * @param {string} code unified token code or mint address
      * @returns {object} currency metadata
      */
-    async lookupJupiterCurrency (code: string): Promise<CurrencyInterface> {
-        const cached = this.safeDict (this.currencies, code) as CurrencyInterface;
+    async lookupJupiterCurrency (code: string): Promise<Dict> {
+        const codeFilter = this.safeString ({ 'code': code }, 'code', '');
+        const cached = this.safeDict (this.currencies, codeFilter);
         if (cached !== undefined) {
             return cached;
         }
         const currencies = await this.fetchCurrencies ({ 'query': code });
-        const matched = this.safeDict (currencies, code) as CurrencyInterface;
+        const matched = this.safeDict (currencies, codeFilter);
         if (matched !== undefined) {
             return matched;
         }
         const codes = Object.keys (currencies);
-        const codeFilter = this.safeString ({ 'code': code }, 'code');
         for (let i = 0; i < codes.length; i++) {
             const currency = this.safeDict (currencies, codes[i]);
-            if (this.safeString (currency, 'id') === codeFilter) {
-                return currency as CurrencyInterface;
+            if ((currency !== undefined) && (this.safeString (currency, 'id') === codeFilter)) {
+                return currency;
             }
         }
-        throw new BadSymbol (this.id + ' could not find token ' + code);
+        throw new BadSymbol (this.id + ' could not find token ' + codeFilter);
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -2344,15 +2351,16 @@ export default class jupiter extends Exchange {
                 const bodyKeys = Object.keys (query);
                 for (let i = 0; i < bodyKeys.length; i++) {
                     const bodyKey = bodyKeys[i];
-                    const fieldValue = query[bodyKey];
+                    const fieldValue = this.safeValue (query, bodyKey); // eslint-disable-line ccxt-safe/no-safe-value -- multipart fields contain strings or structured JSON
                     if (fieldValue === undefined || fieldValue === null) {
                         continue;
                     }
-                    let encodedValue: string = '';
+                    let encodedValue = this.json (fieldValue);
                     if (typeof fieldValue === 'string') {
-                        encodedValue = fieldValue as string;
-                    } else {
-                        encodedValue = this.json (fieldValue);
+                        const stringValue = this.safeString (query, bodyKey);
+                        if (stringValue !== undefined) {
+                            encodedValue = stringValue;
+                        }
                     }
                     multipartBody += '--' + boundary + eol + 'Content-Disposition: form-data; name="' + bodyKey + '"' + eol + eol + encodedValue + eol;
                 }
