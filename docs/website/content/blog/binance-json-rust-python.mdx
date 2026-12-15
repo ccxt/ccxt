@@ -1,53 +1,54 @@
 ---
-title: "How Rust and Python’s built-in JSON decoder handled 4,763 Binance markets"
-description: "We measured JSON decoding speed and memory use in CCXT’s Rust and async Python clients on the same 18.6 MiB of market data."
+title: "Decoding 4,763 Binance markets in Rust and async Python"
+description: "How much time and memory does it take to decode 18.6 MiB of Binance market data? We compared CCXT’s Rust decoder with Python’s built-in json module."
 author: CCXT Team
 date: 2026-12-13T10:00:00Z
 tags: [engineering, performance, benchmark]
 ---
 
-Binance sent us 3,768 spot symbols. How many different permission lists did
-they have between them? Just **162**.
+Binance returned 3,768 spot symbols in our snapshot, but only **162 distinct
+permission lists**. That gives the Rust decoder a handy shortcut. When it
+sees a list it has already decoded in the same response, it can reuse it.
 
-That repetition makes Binance a good test case for CCXT’s Rust decoder.
-When it sees the same permission list twice in a response, it can reuse the
-first copy. It also learns the order of fields in repeated objects, so it
-can fill in the next row without rebuilding the key index from scratch.
+We wanted to see how much work the decoder does when a bot starts up. We saved
+the spot, USDⓈ-M and COIN-M `exchangeInfo` responses and gave both clients
+the same 18.6 MiB of JSON.
 
-## How fast was the decoder?
+## How long did decoding take?
 
-We saved Binance’s spot, USDⓈ-M and COIN-M `exchangeInfo` responses and gave
-both clients the same 18.6 MiB of JSON. Rust decoded all three in **39.2 ms**.
-Async Python took **91.5 ms** using the standard library’s `json.loads`.
-We ran Python without the optional `orjson` package.
+Rust took **39.0 ms** to decode all three responses. Async Python took
+**89.9 ms** with the standard library’s `json.loads`. We ran Python without
+the optional `orjson` package, so these results apply to the built-in decoder.
 
-![Median JSON decoding time. Rust took 39.2 ms and async Python using built-in json took 91.5 ms.](/images/benchmarks/binance-json-decode.svg)
+![Median decoding time for all three responses. Rust took 39.0 ms and Python took 89.9 ms.](/images/benchmarks/binance-json-decode.svg)
 
-The timer started with the response text already in memory and stopped
-before CCXT converted the data into unified markets. We left request timing
-out because the two clients schedule requests differently.
+We started the timer with the response text in memory and stopped it before
+CCXT converted the records into unified markets. The clients schedule
+requests differently, so we left network timing out.
 
-## How much memory did it take?
+## How much memory should a worker have?
 
-We measured resident memory just before decoding and again while all three
-decoded responses were still in memory. Rust added **49.5 MiB** and Python
-added **84.6 MiB**.
+Holding all three decoded responses raised resident memory by **49.5 MiB**
+in Rust and **84.6 MiB** in Python. We measured each process immediately
+before decoding and again while it still held the results.
 
-![Increase in resident memory during decoding. Rust added 49.5 MiB and async Python added 84.6 MiB.](/images/benchmarks/binance-json-growth.svg)
+![Resident memory added during decoding. Rust added 49.5 MiB and Python added 84.6 MiB.](/images/benchmarks/binance-json-growth.svg)
 
-If you’re deciding how much memory to give a worker, the next chart is
-more useful. We replayed the same responses through `fetchMarkets` and
-measured the whole process, including the runtime, response buffers and
-unified markets.
+For sizing a worker, the whole process matters. We replayed the responses
+through `fetchMarkets` and measured peak resident memory, including the
+runtime, response buffers and unified markets.
 
-![Peak process memory during fetchMarkets replay. Rust used 162 MiB and async Python used 291 MiB.](/images/benchmarks/binance-json-peak.svg)
+![Peak process memory during fetchMarkets. Rust used 161 MiB and Python used 291 MiB.](/images/benchmarks/binance-json-peak.svg)
 
-Both clients returned the same 4,763 market symbols, IDs and types. Rust
-peaked **129 MiB lower**. Some of that gap was there before the first
-request. The initialized Rust process used about 11 MiB and Python used
-103 MiB.
+Rust peaked at **161 MiB** and Python at **291 MiB**. Much of that gap was
+already there before the first request, when the clients used about 11 MiB
+and 103 MiB respectively.
 
-*Test setup.* Apple M5 Max running macOS, Rust release build and Python
-3.13.1 with `ccxt.async_support`. We verified that the Python client called
-`json.loads`. Times are medians of 24 warm decodes. Each memory chart shows
-medians from six fresh processes per client.
+Both clients returned the same 4,763 symbols, market IDs and market types.
+[Our trade benchmark](/blog/binance-fetchtrades-rust-python) picks up after
+markets are loaded.
+
+*Test setup.* Apple M5 Max, macOS, a Rust release build and Python 3.13.1
+with `ccxt.async_support`. We verified that Python called `json.loads`.
+Decoding time is the median of 24 warm runs per client. Each memory figure
+is the median across six fresh processes.
