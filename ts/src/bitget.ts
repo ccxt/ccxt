@@ -2107,6 +2107,14 @@ export default class bitget extends Exchange {
         }
     }
 
+    checkCoinFutures (market: Market, methodName: string) {
+        // methods without a uta (v3) branch cannot serve COIN-FUTURES markets at all,
+        // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if (this.isCoinFuturesMarket (market)) {
+            throw new NotSupported (this.id + ' ' + methodName + '() does not support COIN-FUTURES markets');
+        }
+    }
+
     checkCoinFuturesProductTypeUta (productType: Str, uta: boolean, methodName: string) {
         if ((uta !== true) && (productType === 'COIN-FUTURES')) {
             throw new NotSupported (this.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
@@ -4063,6 +4071,11 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        if (this.isCoinFuturesMarket (market)) {
+            // the v2 symbol-price endpoint returns empty data for COIN-FUTURES markets,
+            // the v3 ticker carries the mark price in the same ticker structure
+            return await this.fetchTicker (symbol, params);
+        }
         const request: Dict = {
             'symbol': market['id'],
         };
@@ -5143,6 +5156,7 @@ export default class bitget extends Exchange {
         } else if ((marketType === 'swap') || (marketType === 'future')) {
             let productType: Str = undefined;
             [ productType, paramsUTA ] = this.handleProductTypeAndParams (undefined, paramsUTA);
+            this.checkCoinFuturesProductTypeUta (productType, uta, 'fetchBalance');
             request['productType'] = productType;
             response = await this.privateMixGetV2MixAccountAccounts (this.extend (request, paramsUTA));
         } else if (marginMode === 'isolated') {
@@ -8416,11 +8430,13 @@ export default class bitget extends Exchange {
         if (marketType === 'spot') {
             response = await this.privateSpotGetV2SpotAccountBills (this.extend (request, paramsOmitted));
         } else {
+            this.checkCoinFuturesUta (market, uta, 'fetchLedger');
             if (symbol !== undefined) {
                 request['symbol'] = this.safeString (market, 'id');
             }
             let productType: Str = undefined;
             [ productType, paramsOmitted ] = this.handleProductTypeAndParams (market, paramsOmitted);
+            this.checkCoinFuturesProductTypeUta (productType, uta, 'fetchLedger');
             request['productType'] = productType;
             response = await this.privateMixGetV2MixAccountBill (this.extend (request, paramsOmitted));
         }
@@ -10127,6 +10143,7 @@ export default class bitget extends Exchange {
         }
         const holdSide = this.safeString (params, 'holdSide');
         const market = this.market (symbol);
+        this.checkCoinFutures (market, (type === 'add') ? 'addMargin' : 'reduceMargin');
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
@@ -10236,6 +10253,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'fetchLeverage');
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
@@ -10395,6 +10413,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'setMarginMode');
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
@@ -10923,6 +10942,7 @@ export default class bitget extends Exchange {
         }
         const currency = this.currency (code);
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'borrowIsolatedMargin');
         const request: Dict = {
             'coin': currency['id'],
             'borrowAmount': this.currencyToPrecision (code, amount),
@@ -10963,6 +10983,7 @@ export default class bitget extends Exchange {
         }
         const currency = this.currency (code);
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'repayIsolatedMargin');
         const request: Dict = {
             'coin': currency['id'],
             'repayAmount': this.currencyToPrecision (code, amount),
@@ -11252,6 +11273,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'fetchIsolatedBorrowRate');
         const request: Dict = {
             'symbol': market['id'],
         };
@@ -11497,6 +11519,7 @@ export default class bitget extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
+            this.checkCoinFutures (market, 'fetchBorrowInterest');
         }
         const request: Dict = {};
         let currency: Currency = undefined;
@@ -11781,6 +11804,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'fetchMarginMode');
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         const request: Dict = {
             'symbol': market['id'],
@@ -12316,6 +12340,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        this.checkCoinFutures (market, 'fetchLongShortRatioHistory');
         const request: Dict = {
             'symbol': market['id'],
         };
