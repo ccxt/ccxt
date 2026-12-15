@@ -2088,6 +2088,17 @@ export default class bitget extends Exchange {
         return [ productType, paramsSubType ];
     }
 
+    isCoinFuturesMarket (market: Market = undefined): boolean {
+        // COIN-FUTURES markets are loaded from the v3 instruments endpoint, so their info carries the category
+        // the v2 endpoints return empty data for them, public methods must use the v3 endpoints instead
+        // SCOIN-FUTURES sandbox markets come from v2 and have no category, they keep using the v2 endpoints
+        if (market === undefined) {
+            return false;
+        }
+        const info = this.safeDict (market, 'info', {});
+        return (this.safeString (info, 'category') === 'COIN-FUTURES');
+    }
+
     async handleUTAAndParams (params: Dict, methodName: Str, defaultValue: boolean = false): Promise<[boolean, Dict]> {
         const [ uta, paramsUta ] = this.handleOptionAndParams (params, methodName, 'uta');
         if (uta !== undefined) {
@@ -2934,6 +2945,7 @@ export default class bitget extends Exchange {
         [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchMarketLeverageTiers', params, 'isolated');
         [ productType, paramsMarginMode ] = this.handleProductTypeAndParams (market, paramsMarginMode);
         [ uta, paramsMarginMode ] = await this.handleUTAAndParams (paramsMarginMode, 'fetchMarketLeverageTiers', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             if (productType === 'SPOT') {
                 if (marginMode !== undefined) {
@@ -3663,7 +3675,7 @@ export default class bitget extends Exchange {
         const paramsStock = this.omit (paramsProductType, 'stock');
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'fetchOrderBook', false);
         const isStockSpot = isStock && (market['spot'] === true);
-        const isStockOrUta = (isStockSpot || (uta === true));
+        const isStockOrUta = (isStockSpot || (uta === true) || this.isCoinFuturesMarket (market));
         if (isStockSpot) {
             if (limit !== undefined) {
                 throw new BadRequest (this.id + ' fetchOrderBook() does not support limit for tokenized stock markets');
@@ -3672,7 +3684,7 @@ export default class bitget extends Exchange {
                 throw new BadRequest (this.id + ' fetchOrderBook() requires a whitelisted API key for tokenized stock markets');
             }
             response = await this.privateUtaGetV3AccountRealityOrderbook (this.extend (request, paramsUTA));
-        } else if (uta === true) {
+        } else if (isStockOrUta) {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketOrderbook (this.extend (request, paramsUTA));
         } else if (this.safeBool (market, 'spot', false)) {
@@ -3886,7 +3898,7 @@ export default class bitget extends Exchange {
         const isStock = market['stock'];
         const paramsStock = this.omit (paramsProductType, 'stock');
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'fetchTicker', false);
-        const isStockOrUta = ((isStock && (market['spot'] === true)) || (uta === true));
+        const isStockOrUta = ((isStock && (market['spot'] === true)) || (uta === true) || this.isCoinFuturesMarket (market));
         if (isStockOrUta) {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketTickers (this.extend (request, paramsUTA));
@@ -4090,7 +4102,8 @@ export default class bitget extends Exchange {
         // only if passedSubType && productType is undefined, then use spot
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsStock, 'fetchTickers', false);
         const isStock = (stock === true);
-        const isStockOrUta = (isStock || (uta === true));
+        const isCoinFutures = this.isCoinFuturesMarket (market) || ((symbols === undefined) && (productType === 'COIN-FUTURES'));
+        const isStockOrUta = (isStock || (uta === true) || isCoinFutures);
         if (isStockOrUta) {
             if (symbols !== undefined) {
                 const symbolsLength = symbols.length;
@@ -4448,6 +4461,7 @@ export default class bitget extends Exchange {
         };
         let uta: boolean = false;
         [ uta, paramsPaginate ] = await this.handleUTAAndParams (paramsPaginate, 'fetchTrades', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         const isStockOrUta = (isStockSpot || (uta === true));
         if (limit !== undefined) {
             if (isStockOrUta) {
@@ -4592,6 +4606,7 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         let paramsUTA = undefined;
         [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'fetchTradingFee', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             let productType: Str = undefined;
             [ productType, paramsUTA ] = this.handleProductTypeAndParams (market, paramsUTA);
@@ -4724,8 +4739,13 @@ export default class bitget extends Exchange {
         } else if ((marketType === 'swap') || (marketType === 'future')) {
             let productType: Str = undefined;
             [ productType, paramsMarginMode ] = this.handleProductTypeAndParams (undefined, paramsMarginMode);
-            paramsMarginMode = this.extend (paramsMarginMode, { 'productType': productType });
-            response = await this.publicMixGetV2MixMarketContracts (paramsMarginMode);
+            if (productType === 'COIN-FUTURES') {
+                // the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                response = await this.publicUtaGetV3MarketInstruments (this.extend (paramsMarginMode, { 'category': productType }));
+            } else {
+                paramsMarginMode = this.extend (paramsMarginMode, { 'productType': productType });
+                response = await this.publicMixGetV2MixMarketContracts (paramsMarginMode);
+            }
         } else {
             throw new NotSupported (this.id + ' does not support ' + marketType + ' market');
         }
@@ -4884,7 +4904,9 @@ export default class bitget extends Exchange {
         const useHistoryEndpoint = this.safeBool (params, 'useHistoryEndpoint', false);
         const useHistoryEndpointForPagination = this.safeBool (params, 'useHistoryEndpointForPagination', true);
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
-        const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsPaginate, 'fetchOHLCV', false);
+        const market = this.market (symbol);
+        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsPaginate, 'fetchOHLCV', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
@@ -4893,7 +4915,6 @@ export default class bitget extends Exchange {
             const paramsWithUta = this.extend (paramsUTA, { 'uta': uta });
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsWithUta, limitForPagination);
         }
-        const market = this.market (symbol);
         const request: Dict = {
             'symbol': market['id'],
         };
@@ -9517,6 +9538,7 @@ export default class bitget extends Exchange {
         let paramsProductType = undefined;
         [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
         [ uta, paramsProductType ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRateHistory', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             if (limit !== undefined) {
                 request['limit'] = limit;
@@ -9617,6 +9639,7 @@ export default class bitget extends Exchange {
         let uta: boolean = false;
         let response = undefined;
         [ uta, paramsProductType ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRate', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             response = await this.publicUtaGetV3MarketCurrentFundRate (this.extend (request, paramsProductType));
             //
@@ -9706,7 +9729,8 @@ export default class bitget extends Exchange {
         }
         const request: Dict = {};
         const [ productType, paramsProductType ] = this.handleProductTypeAndParams (market, params);
-        const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRates', false);
+        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingRates', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market) || ((symbols === undefined) && (productType === 'COIN-FUTURES'));
         const method = 'publicMixGetV2MixMarketTickers';
         const [ methodOption, paramsMethod ] = this.handleOptionStringAndParams (paramsUTA, 'fetchFundingRates', 'method', method);
         let response = undefined;
@@ -10438,7 +10462,8 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchOpenInterest', false);
+        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchOpenInterest', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketOpenInterest (this.extend (request, paramsUTA));
@@ -12179,7 +12204,8 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        const [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingInterval', false);
+        let [ uta, paramsUTA ] = await this.handleUTAAndParams (paramsProductType, 'fetchFundingInterval', false);
+        uta = (uta === true) || this.isCoinFuturesMarket (market);
         if (uta === true) {
             response = await this.publicUtaGetV3MarketCurrentFundRate (this.extend (request, paramsUTA));
             //
