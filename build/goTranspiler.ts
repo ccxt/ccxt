@@ -2654,6 +2654,9 @@ function goChan3PassMarked (content: string, table: Map<string, string>): string
 function goChan3SelfTest (): string[] {
     const problems: string[] = [];
     const ok = (c: boolean, m: string) => { if (!c) { problems.push ('gochan3: ' + m); } };
+    const wrapperTranspiler = Object.create (NewTranspiler.prototype) as NewTranspiler;
+    ok (wrapperTranspiler.createReturnConverter ('fetchDcaOrders', '[]map[string]any') === 'MapSliceFromList', 'map-row wrappers convert untyped channel values');
+    ok (wrapperTranspiler.createReturnConverter ('fetchOrders', '[]any') === 'Untyped', 'untyped list wrapper remains unchanged');
     const table = new Map ([ [ 'SetX', 'map[string]any' ], [ 'GetN', 'int64' ], [ 'GetS', 'string' ] ]);
     goChanSetBaseReturnsForTest (new Map ([ [ 'BaseExchange.Extend', 'map[string]any' ] ]));
     const lc = (n: string) => n.charAt (0).toLowerCase () + n.slice (1);
@@ -5801,7 +5804,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [0,2,3], 'transfer' ],
     [ [0], 'selectNetworkKeyFromNetworks' ],
     [ [1], 'featuresMapper' ],
-    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
+    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven parseHexByte signSolanaMessage rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
     [ [1], 'addKeyInArrayItems' ],
     [ [0], 'fetchPartialBalance' ],
     [ [0,1,2], 'calculateFeeWithRate' ],
@@ -11338,7 +11341,8 @@ class NewTranspiler {
         // handle the typescript type Dict
         if (unwrappedType === 'Dict' || unwrappedType === 'ExchangeOptions' || unwrappedType === 'map[string]any') { return `res.(map[string]any)`; }
 
-        if (unwrappedType === '[]map[string]any' || unwrappedType === '[]any') { return `res`; }
+        if (unwrappedType === '[]map[string]any') { return `MapSliceFromList(res)`; }
+        if (unwrappedType === '[]any') { return `res`; }
 
         if (unwrappedType === 'map[string]map[string][]OHLCV') {
             // watchOHLCVForSymbols cores send nested map[string]any (createOHLCVObject), never the struct shape

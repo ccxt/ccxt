@@ -3109,8 +3109,7 @@ export default class raydium extends Exchange {
             const rpcError = this.safeDict (rpcResponse, 'error', {});
             throw new ExchangeError (this.id + ' submitPool() broadcast failed: ' + this.safeString (rpcError, 'message', 'unknown RPC error'));
         }
-        submission['signature'] = signature;
-        return this.parsePoolSubmission (submission, wallet);
+        return this.parsePoolSubmission (this.extend (submission, { 'signature': signature }), wallet);
     }
 
     /**
@@ -4429,8 +4428,7 @@ export default class raydium extends Exchange {
         const nested = this.safeDict (data, 'data');
         if (nested !== undefined) {
             if (this.safeString2 (nested, 'mint', 'id') !== undefined) {
-                rows.push (nested);
-                return rows;
+                return [ nested ];
             }
             const nestedKeys = Object.keys (nested);
             const nestedKeysLength = nestedKeys.length;
@@ -4439,8 +4437,7 @@ export default class raydium extends Exchange {
             }
         }
         if (this.safeString2 (data, 'mint', 'id') !== undefined) {
-            rows.push (data as Dict);
-            return rows;
+            return [ data as Dict ];
         }
         throw new ExchangeError (this.id + ' API response did not contain a recognizable list');
     }

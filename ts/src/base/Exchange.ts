@@ -4256,11 +4256,16 @@ export class BaseExchange {
      */
     parseHexByte (hexPair: string): number {
         const hexDigits = '0123456789abcdef';
-        const high = this.parseToInt (hexDigits.indexOf (hexPair.slice (0, 1)));
-        const low = this.parseToInt (hexDigits.indexOf (hexPair.slice (1, 2)));
+        const byteHex: string = hexPair;
         let byteValue = -1;
-        if (high >= 0 && low >= 0) {
-            byteValue = high * 16 + low;
+        if (byteHex.length === 2) {
+            const highHex = byteHex.slice (0, 1);
+            const lowHex = byteHex.slice (1, 2);
+            if (hexDigits.indexOf (highHex) >= 0 && hexDigits.indexOf (lowHex) >= 0) {
+                const high = this.parseToInt (hexDigits.indexOf (highHex));
+                const low = this.parseToInt (hexDigits.indexOf (lowHex));
+                byteValue = this.parseToInt (this.sum (high * 16, low));
+            }
         }
         return byteValue;
     }
@@ -4289,13 +4294,6 @@ export class BaseExchange {
         }
         const countHex = txHex.slice (0, 2);
         const messageHex = txHex.slice (slotsHexEnd);
-        // the signature slots are peeled off in fixed-width chunks with literal slice bounds so each transpiler prints a native substring
-        let remainingSlots = txHex.slice (2);
-        const slotHexes: string[] = [];
-        for (let i = 0; i < numSignatures; i++) {
-            slotHexes.push (remainingSlots.slice (0, 128));
-            remainingSlots = remainingSlots.slice (128);
-        }
         // the wallet is usually the fee payer in the first slot, but sponsored (gasless)
         // transactions put the sponsor first — locate the wallet among the required signers
         // of the message header when the walletAddress credential is configured
@@ -4342,11 +4340,13 @@ export class BaseExchange {
         const signatureBase64 = eddsa (this.base16ToBinary (messageHex), this.base16ToBinary (seedHex), ed25519);
         const signatureHex = this.binaryToBase16 (this.base64ToBinary (signatureBase64));
         let signedHex = countHex;
+        let remainingSlots = txHex.slice (2);
         for (let i = 0; i < numSignatures; i++) {
+            const slotHex = remainingSlots.slice (0, 128);
+            remainingSlots = remainingSlots.slice (128);
             if (i === slotIndex) {
                 signedHex = signedHex + signatureHex;
             } else {
-                const slotHex: string = slotHexes[i];
                 signedHex = signedHex + slotHex;
             }
         }
@@ -4362,7 +4362,7 @@ export class BaseExchange {
      */
     signSolanaMessage (message: string): string {
         const seedHex = this.solanaSeedHex ();
-        const signatureBase64 = eddsa (this.encode (message), this.base16ToBinary (seedHex), ed25519);
+        const signatureBase64 = eddsa (this.stringToBinary (message), this.base16ToBinary (seedHex), ed25519);
         return this.binaryToBase58 (this.base64ToBinary (signatureBase64));
     }
 

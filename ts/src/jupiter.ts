@@ -923,7 +923,8 @@ export default class jupiter extends Exchange {
         const debtString = this.numberToString (debtAmount);
         const withdrawsCollateral = (collateralString !== undefined) && Precise.stringLt (collateralString, '0');
         const repaysDebt = (debtString !== undefined) && Precise.stringLt (debtString, '0');
-        const needsExistingPosition = withdrawsCollateral || repaysDebt || this.safeBool (params, 'all', false);
+        const closeAll = this.safeBool (params, 'all', false) === true;
+        const needsExistingPosition = withdrawsCollateral || repaysDebt || closeAll;
         if (needsExistingPosition && (requestedPositionId === undefined)) {
             throw new ArgumentsRequired (this.id + ' Borrow withdrawals and repayments require params.positionId');
         }
