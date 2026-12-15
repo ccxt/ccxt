@@ -327,6 +327,17 @@ impl ClientState {
         self.with_mut(move |c| c.incoming.push_back(v));
     }
 
+    /// Take a FIFO snapshot, leaving preloaded mock frames for individual watches.
+    pub fn drain_incoming_batch(&self, max: usize) -> Vec<Value> {
+        self.with(move |c| {
+            if c.mock || c.incoming.is_empty() || max == 0 {
+                return Vec::new();
+            }
+            let n = c.incoming.len().min(max);
+            c.incoming.drain(..n).collect()
+        })
+    }
+
     /// Await the next inbound message. `None` once the socket is closed and
     /// the backlog is drained. The waiter is armed before the queue is read, so
     /// a resolve/push racing the await is never lost.
@@ -1122,9 +1133,7 @@ pub fn client_value(url: &str) -> Value {
 
 /// Typed client handle for the ws drive loop.
 ///
-/// The loop owns one per frame and hands it to the venue's `handle_message`;
-/// venues read the four fields it exposes instead of `get_value` on a box.
-/// Writes to `subscriptions`/`futures` reach the live client by tag.
+/// The drive loop shares one handle per inbound batch. Registry writes remain live.
 #[allow(dead_code)]
 #[derive(Clone)]
 pub struct ClientHandle {
@@ -1878,13 +1887,11 @@ mod tests {
         drop_client(&url);
     }
 
-    // A minimal Core whose `handle_message` resolves the "ticker" hash with the
-    // inbound message's `last` field — exactly what a real venue's
-    // handle_message does. Lets us drive the *actual* `watch()` runtime end to
-    // end (connect → subscribe → frame → dispatch_to_derived("handle_message")
-    // → resolve → return) against the mock server, independent of venue quirks.
+    // Record each dispatched price and resolve the same ticker hash on every frame.
+    #[derive(Default)]
     struct TestWsCore {
         exchange: crate::exchange::Exchange,
+        seen: Vec<Value>,
     }
     impl std::ops::Deref for TestWsCore {
         type Target = crate::exchange::Exchange;
@@ -1910,7 +1917,7 @@ mod tests {
                         let client = args.get(0).cloned().unwrap_or(Value::Null);
                         let message = args.get(1).cloned().unwrap_or(Value::Null);
                         let last = message.at("last").to_owned();
-                        // `client.resolve(value, messageHash)` — routes to the registry.
+                        self.seen.push(last.clone());
                         ClientHandle::from_value(&client).resolve(last, "ticker");
                         Value::Null
                     }
@@ -1924,11 +1931,7 @@ mod tests {
     async fn watch_drive_loop_end_to_end() {
         use crate::exchange::ExchangeRuntime;
         let url = spawn_mock_server().await;
-        let mut core = TestWsCore {
-            exchange: crate::exchange::Exchange::new(None),
-        };
-        // Drive the real base `watch()`: connect, send subscribe, read frames,
-        // dispatch each to handle_message, return once "ticker" resolves.
+        let mut core = TestWsCore::default();
         let result = ExchangeRuntime::watch(
             &mut core,
             url.as_str(),
@@ -1938,9 +1941,71 @@ mod tests {
             Value::Null,
         )
         .await;
-        // First streamed ticker.
-        assert_eq!(result, Value::Str("100.5".into()));
+        let prices = ["100.5", "101.0", "101.5"].map(Value::from);
+        assert!(prices.starts_with(&core.seen));
+        assert_eq!(core.seen.last(), Some(&result));
         drop_client(&url);
+    }
+
+    #[tokio::test]
+    async fn watch_drive_loop_drains_inbound_backlog() {
+        use crate::exchange::ExchangeRuntime;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        let (client, mut server) = tokio::join!(ensure_client(&url, None, true), async {
+            let (stream, _) = listener.accept().await.unwrap();
+            tokio_tungstenite::accept_async(stream).await.unwrap()
+        });
+        let client = client.expect("connect");
+        for id in 1..=50 {
+            let msg = format!(r#"{{"channel":"ticker","last":"{id}"}}"#);
+            server.send(WsMessage::Text(msg)).await.unwrap();
+        }
+        // Wait for the reader, not just the sender, to finish the burst.
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            let mut rx = client.waiter();
+            while client.with(|c| c.incoming.len()) < 50 {
+                rx.changed().await.unwrap();
+            }
+        }).await.expect("all 50 frames queued");
+
+        let mut core = TestWsCore::default();
+        let result = ExchangeRuntime::watch(&mut core, url.as_str(), "ticker", Value::Null, "ticker", Value::Null).await;
+        assert_eq!(result, Value::from("50"));
+        assert_eq!(core.seen, (1..=50).map(|id| Value::from(id.to_string())).collect::<Vec<_>>());
+        assert_eq!(client.with(|c| c.incoming.len()), 0);
+        drop_client(&url);
+    }
+
+    #[tokio::test]
+    async fn watch_drive_loop_mock_mode_does_not_drain_preloaded_sequence() {
+        use crate::exchange::ExchangeRuntime;
+        let url = "ws://mock-preloaded-sequence.test";
+        mock_setup(url);
+        for id in ["1", "2", "3"] {
+            mock_inject(url, parse_text(&format!(r#"{{"channel":"ticker","last":"{id}"}}"#)));
+        }
+        let mut core = TestWsCore::default();
+        for expected in ["1", "2", "3"] {
+            let result = ExchangeRuntime::watch(&mut core, url, "ticker", Value::Null, "ticker", Value::Null).await;
+            assert_eq!(result, Value::from(expected));
+        }
+        assert!(!mock_has_queued_messages(url));
+        drop_client(url);
+    }
+
+    #[test]
+    fn drain_incoming_batch_respects_limit_after_close() {
+        let url = "ws://closed-backlog.test";
+        let client = ensure_slot(url);
+        for id in 1..=3 {
+            client.push_incoming(Value::Int(id));
+        }
+        drop_client(url);
+        assert!(client.drain_incoming_batch(0).is_empty());
+        assert_eq!(client.drain_incoming_batch(2), vec![Value::Int(1), Value::Int(2)]);
+        assert_eq!(client.drain_incoming_batch(2), vec![Value::Int(3)]);
+        assert!(!client.has_queued_messages());
     }
 
     // ── single-flight (client.future / client.reusableFuture) ───────────────
