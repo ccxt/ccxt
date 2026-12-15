@@ -2099,7 +2099,7 @@ export default class bitget extends Exchange {
         return (this.safeString (info, 'category') === 'COIN-FUTURES');
     }
 
-    checkCoinFuturesUta (market: Market, uta: boolean, methodName: string) {
+    checkCoinFuturesUta (market: Market, uta: boolean, methodName: string): void {
         // private endpoints for COIN-FUTURES markets only exist on the uta (v3) api,
         // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
         if ((uta !== true) && this.isCoinFuturesMarket (market)) {
@@ -2107,7 +2107,7 @@ export default class bitget extends Exchange {
         }
     }
 
-    checkCoinFutures (market: Market, methodName: string) {
+    checkCoinFutures (market: Market, methodName: string): void {
         // methods without a uta (v3) branch cannot serve COIN-FUTURES markets at all,
         // the v2 endpoints reject the v3 symbol ids, so fail loudly instead
         if (this.isCoinFuturesMarket (market)) {
@@ -2115,7 +2115,7 @@ export default class bitget extends Exchange {
         }
     }
 
-    checkCoinFuturesProductTypeUta (productType: Str, uta: boolean, methodName: string) {
+    checkCoinFuturesProductTypeUta (productType: Str, uta: boolean, methodName: string): void {
         if ((uta !== true) && (productType === 'COIN-FUTURES')) {
             throw new NotSupported (this.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account');
         }
