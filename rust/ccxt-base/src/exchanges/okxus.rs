@@ -4,16 +4,9 @@
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
 use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
 use crate::exchange_generated::ExchangeBase;
 use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
 use crate::exchange::CallDynamicChecked;
-
 
 pub struct Okxus {
     pub parent: crate::exchanges::okx::Okx,
@@ -27,7 +20,6 @@ impl Okxus {
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
     pub fn with_config(config: crate::Config) -> Self {
         Self::new(config)
     }
@@ -35,16 +27,12 @@ impl Okxus {
     pub fn init(&mut self) {
         let described = Okxus::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
         let user_config = [std::mem::take(&mut self.userConfig)];
         <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
@@ -60,8 +48,6 @@ impl crate::exchange_generated::ExchangeBase for Okxus {
     {
         Box::pin(async move {
             match method {
-
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -70,76 +56,17 @@ impl crate::exchange_generated::ExchangeBase for Okxus {
 
 impl std::ops::Deref for Okxus {
     type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
+    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
 }
 
 impl std::ops::DerefMut for Okxus {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Okxus {
     pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(9);
-        m.insert("id".to_string(), Value::Str("okxus".into()));
-        m.insert("name".to_string(), Value::Str("OKX (US)".into()));
-        m.insert("certified".to_string(), Value::Bool(false));
-        m.insert("pro".to_string(), Value::Bool(true));
-        m.insert("hostname".to_string(), Value::Str("us.okx.com".into()));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(7);
-        m.insert("logo".to_string(), Value::Str("https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg".into()));
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("rest".to_string(), Value::Str("https://{hostname}".into()));
-    m
-}));
-        m.insert("www".to_string(), Value::Str("https://app.okx.com".into()));
-        m.insert("doc".to_string(), Value::Str("https://app.okx.com/docs-v5/en/#overview".into()));
-        m.insert("fees".to_string(), Value::Str("https://app.okx.com/pages/products/fees.html".into()));
-        m.insert("referral".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("url".to_string(), Value::Str("https://www.app.okx.com/join/CCXT2023".into()));
-        m.insert("discount".to_string(), Value::Float(0.2));
-    m
-}));
-        m.insert("test".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("rest".to_string(), Value::Str("https://{hostname}".into()));
-    m
-}));
-    m
-}));
-        m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(6);
-        m.insert("CORS".to_string(), Value::Null);
-        m.insert("spot".to_string(), Value::Bool(true));
-        m.insert("margin".to_string(), Value::Null);
-        m.insert("swap".to_string(), Value::Bool(false));
-        m.insert("future".to_string(), Value::Bool(false));
-        m.insert("option".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("features".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("future".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("linear".to_string(), Value::Null);
-        m.insert("inverse".to_string(), Value::Null);
-    m
-}));
-    m
-}));
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fetchMarkets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("types".to_string(), Value::from(vec![Value::Str("spot".into())]));
-    m
-}));
-    m
-}));
-    m
-})]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(9); __m.insert("id".to_string(), Value::from("okxus")); __m.insert("name".to_string(), Value::from("OKX (US)")); __m.insert("certified".to_string(), Value::from(false)); __m.insert("pro".to_string(), Value::from(true)); __m.insert("hostname".to_string(), Value::from("us.okx.com")); __m.insert("urls".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("logo".to_string(), Value::from("https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg")); __m.insert("api".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("rest".to_string(), Value::from("https://{hostname}")); std::sync::Arc::new(__m) })); __m.insert("www".to_string(), Value::from("https://app.okx.com")); __m.insert("doc".to_string(), Value::from("https://app.okx.com/docs-v5/en/#overview")); __m.insert("fees".to_string(), Value::from("https://app.okx.com/pages/products/fees.html")); __m.insert("referral".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("url".to_string(), Value::from("https://www.app.okx.com/join/CCXT2023")); __m.insert("discount".to_string(), Value::from(0.2f64)); std::sync::Arc::new(__m) })); __m.insert("test".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("rest".to_string(), Value::from("https://{hostname}")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::Null); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::from(false)); std::sync::Arc::new(__m) })); __m.insert("features".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("future".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("linear".to_string(), Value::Null); __m.insert("inverse".to_string(), Value::Null); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("spot")]))); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    }
+
 }
-}
+

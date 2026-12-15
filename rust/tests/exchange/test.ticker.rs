@@ -9,300 +9,182 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
-    // prediction outcomes are keyed by an outcome handle (not a `symbol`) and trade thin 0..1
-    // books where bid==ask and a stale `last` far from the median are normal — skip the
-    // crypto-oriented price-relationship checks for them. the PredictionTicker type also
-    // omits vwap/previousClose entirely, so their presence must not be asserted
-    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
-        skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::with_capacity(6);
-                m.insert("symbol".to_string(), Value::Bool(true));
-                m.insert("spread".to_string(), Value::Bool(true));
-                m.insert("lastBetweenBidAsk".to_string(), Value::Bool(true));
-                m.insert("maxIncrease".to_string(), Value::Bool(true));
-                m.insert("vwap".to_string(), Value::Bool(true));
-                m.insert("previousClose".to_string(), Value::Bool(true));
-            m
-        }), &[skippedProperties.clone()]);
+    if crate::test_helpers::Truthy::truthy(&exchange.safe_bool_opt(&exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool)) {
+        skippedProperties = exchange.extend(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Bool(true)), ("spread".to_string(), Value::Bool(true)), ("lastBetweenBidAsk".to_string(), Value::Bool(true)), ("maxIncrease".to_string(), Value::Bool(true)), ("vwap".to_string(), Value::Bool(true)), ("previousClose".to_string(), Value::Bool(true))])), &[skippedProperties.clone()]);
     }
-    let mut format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::with_capacity(20);
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()));
-            m.insert("high".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("low".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("bid".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("bidVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("ask".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("askVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("vwap".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("open".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("close".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("last".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("previousClose".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("change".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("percentage".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("average".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("baseVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("quoteVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-        m
-    });
-    // todo: atm, many exchanges fail, so temporarily decrease stict mode
-    let mut emptyAllowedFor: Vec<Value> = vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("open".into()), Value::Str("high".into()), Value::Str("low".into()), Value::Str("close".into()), Value::Str("last".into()), Value::Str("baseVolume".into()), Value::Str("quoteVolume".into()), Value::Str("previousClose".into()),
-        Value::Str("bidVolume".into()), Value::Str("askVolume".into()), Value::Str("vwap".into()), Value::Str("change".into()), Value::Str("percentage".into()), Value::Str("average".into())];
-    // trick csharp-transpiler for string
-    if !(format!("{}", method).contains("BidsAsks")) {
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into())), ("high".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("low".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("bid".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("bidVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("ask".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("askVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("vwap".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("open".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("close".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("last".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("previousClose".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("change".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("percentage".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("average".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("baseVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[])), ("quoteVolume".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]))]));
+    let mut emptyAllowedFor = vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("open".into()), Value::Str("high".into()), Value::Str("low".into()), Value::Str("close".into()), Value::Str("last".into()), Value::Str("baseVolume".into()), Value::Str("quoteVolume".into()), Value::Str("previousClose".into()), Value::Str("bidVolume".into()), Value::Str("askVolume".into()), Value::Str("vwap".into()), Value::Str("change".into()), Value::Str("percentage".into()), Value::Str("average".into())];
+    if !(Value::from(method.to_string()).as_str().unwrap_or_default().contains("BidsAsks")) {
         emptyAllowedFor.push(Value::Str("bid".into()));
         emptyAllowedFor.push(Value::Str("ask".into()));
     }
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, Value::from(emptyAllowedFor).clone()]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
-    // check market
-    let mut market: Value = Value::Null;
-    let mut isUnrecognizedSymbol: bool = false;
-    let isFetchTickerCalled: bool = method.as_str() == Some("fetchTicker");
-    let symbolForMarket: Value = (if (symbol != Value::Null) { symbol.clone() } else { exchange.safe_string(&entry, Value::Str("symbol".into()), &[]) });
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone()]);
+    let mut logText = crate::tests_support::shared::log_template(&exchange, method.clone(), entry.clone());
+    let mut market = Value::Null;
+    let mut isUnrecognizedSymbol = Value::Bool(false);
+    let mut isFetchTickerCalled = (method == Value::Str("fetchTicker".into()));
+    let mut symbolForMarket = (if (symbol != Value::Null) { symbol.clone() } else { exchange.safe_string(&entry, Value::Str("symbol".into()), &[]) });
     if (symbolForMarket != Value::Null) {
-        if (exchange.markets() != Value::Null) && (crate::tests_support::shared::market_exists(&exchange, &symbolForMarket)) {
-            market = exchange.market(symbolForMarket);
-        }  else {
-            isUnrecognizedSymbol = true;
+        if ((exchange.markets() != Value::Null) && crate::tests_support::shared::market_exists(&exchange, &symbolForMarket)) {
+            market = exchange.market(symbolForMarket.clone());
+        } else {
+            isUnrecognizedSymbol = Value::Bool(true);
         }
     }
-    // temp todo: skip inactive markets for now, as they sometimes have weird values and causing issues:
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("checkInactiveMarkets"))) {
-        if (market != Value::Null) && (market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() == Some(false)) {
+    if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("checkInactiveMarkets"))) {
+        if ((market != Value::Null) && (market.key_read("active") == Value::Bool(false))) {
             return;
         }
     }
-    if (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("skipNonActiveMarkets"))) {
-        if (market == Value::Null) || (market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() != Some(true)) {
+    if skippedProperties.as_map().is_some_and(|d| d.contains_key("skipNonActiveMarkets")) {
+        if ((market == Value::Null) || (market.key_read("active") != Value::Bool(true))) {
             return;
         }
     }
-    // only check "above zero" values if exchange is not supposed to have exotic index markets
-    let isStandardMarket: Value = (Value::Bool((market != Value::Null) && exchange.in_array(market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null), Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]))));
-    let mut valuesShouldBePositive: Value = isStandardMarket; // || (market === undefined) atm, no check for index markets
-    if valuesShouldBePositive.as_bool() == Some(true) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("positiveValues"))) {
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("open".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("high".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("low".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("close".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("ask".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("bid".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("average".into()), Value::Str("0".into())]);
-        crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("vwap".into()), Value::Str("0".into())]);
+    let mut isStandardMarket = ((market != Value::Null) && exchange.in_array(market.key_read("type"), Value::Array(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())])));
+    let mut valuesShouldBePositive = isStandardMarket;
+    if (valuesShouldBePositive && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("positiveValues")))) {
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("open".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("high".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("low".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("close".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("ask".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("bid".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("average".into()), Value::Str("0".into())]);
+        crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("vwap".into()), Value::Str("0".into())]);
     }
-    // volume can not be negative
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("askVolume".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("bidVolume".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("baseVolume".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("quoteVolume".into()), Value::Str("0".into())]);
-    //
-    // close price
-    //
-    let lastString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("last".into()), &[]);
-    let closeString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("close".into()), &[]);
-    assert!(((closeString.is_none()) && (lastString.is_none())) || ccxt::precise::Precise::stringEq(&lastString, &closeString).as_bool() == Some(true));
-    let openPrice: Option<String> = exchange.safe_string_opt(&entry, Value::Str("open".into()), &[]);
-    //
-    // base & quote volumes
-    //
-    let baseVolume: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("baseVolume".into()), &[]));
-    let quoteVolume: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("quoteVolume".into()), &[]));
-    let mut high: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("high".into()), &[]));
-    let mut low: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("low".into()), &[]));
-    let open: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("open".into()), &[]));
-    let close: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("close".into()), &[]));
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareQuoteVolumeBaseVolume"))) {
-        // assert!(baseVolumeDefined === quoteVolumeDefined); // No, exchanges might not report both values
-        // skip the quoteVolume/baseVolume identity for inverse (coin-margined) contracts: their
-        // volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
-        // far above baseVolume * high), so the spot-derived invariant does not hold there,
-        // see https://github.com/ccxt/ccxt/pull/29563
-        let isInverse: bool = exchange.safe_bool_k_opt(&market, "inverse", &[Value::Bool(false)]).unwrap_or(false);
-        if (baseVolume.is_some()) && (quoteVolume.is_some()) && (high.is_some()) && (low.is_some()) && (!isInverse) {
-            let mut baseLow: Option<String> = ccxt::precise::Precise::stringMul(&baseVolume, &low).as_str().map(str::to_owned);
-            let mut baseHigh: Option<String> = ccxt::precise::Precise::stringMul(&baseVolume, &high).as_str().map(str::to_owned);
-            // to avoid abnormal long precision issues (like https://discord.com/channels/690203284119617602/1338828283902689280/1338846071278927912 )
-            let mPrecision: Value = exchange.safe_dict(&market, Value::Str("precision".into()), &[]);
-            let amountPrecision: Option<String> = exchange.safe_string_opt(&mPrecision, Value::Str("amount".into()), &[]);
-            let tolerance: String = "1.0001".to_string();
-            if (amountPrecision.is_some()) {
-                baseLow = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringSub(&baseVolume, &amountPrecision), &low).as_str().map(str::to_owned);
-                baseHigh = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringAdd(&baseVolume, &amountPrecision), &high).as_str().map(str::to_owned);
-            }  else {
-                // if nothing found, as an exclusion, just add 0.001%
-                baseLow = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringDiv(&baseVolume, &tolerance), &low).as_str().map(str::to_owned);
-                baseHigh = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringMul(&baseVolume, &tolerance), &high).as_str().map(str::to_owned);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("askVolume".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("bidVolume".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("baseVolume".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("quoteVolume".into()), Value::Str("0".into())]);
+    let mut lastString = exchange.safe_string(&entry, Value::Str("last".into()), &[]);
+    let mut closeString = exchange.safe_string(&entry, Value::Str("close".into()), &[]);
+    assert!((((closeString == Value::Null) && (lastString == Value::Null)) || crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringEq(&lastString, &closeString))));
+    let mut openPrice = exchange.safe_string(&entry, Value::Str("open".into()), &[]);
+    let mut baseVolume = Value::from(exchange.omit_zero(exchange.safe_string(&entry, Value::Str("baseVolume".into()), &[])));
+    let mut quoteVolume = Value::from(exchange.omit_zero(exchange.safe_string(&entry, Value::Str("quoteVolume".into()), &[])));
+    let mut high = Value::from(exchange.omit_zero(exchange.safe_string(&entry, Value::Str("high".into()), &[])));
+    let mut low = Value::from(exchange.omit_zero(exchange.safe_string(&entry, Value::Str("low".into()), &[])));
+    let mut open = Value::from(exchange.omit_zero(exchange.safe_string(&entry, Value::Str("open".into()), &[])));
+    let mut close = Value::from(exchange.omit_zero(exchange.safe_string(&entry, Value::Str("close".into()), &[])));
+    if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareQuoteVolumeBaseVolume"))) {
+        let mut isInverse = exchange.safe_bool_opt(&market, Value::Str("inverse".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool);
+        if (((((baseVolume != Value::Null) && (quoteVolume != Value::Null)) && (high != Value::Null)) && (low != Value::Null)) && !(crate::test_helpers::Truthy::truthy(&isInverse.clone()))) {
+            let mut baseLow = ccxt::precise::Precise::stringMul(&baseVolume, &low);
+            let mut baseHigh = ccxt::precise::Precise::stringMul(&baseVolume, &high);
+            let mut mPrecision = exchange.safe_dict(&market, Value::Str("precision".into()), &[]);
+            let mut amountPrecision = exchange.safe_string(&mPrecision, Value::Str("amount".into()), &[]);
+            let mut tolerance = Value::Str("1.0001".into());
+            if (amountPrecision != Value::Null) {
+                baseLow = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringSub(&baseVolume, &amountPrecision), &low);
+                baseHigh = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringAdd(&baseVolume, &amountPrecision), &high);
+            } else {
+                baseLow = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringDiv(&baseVolume, &tolerance), &low);
+                baseHigh = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringMul(&baseVolume, &tolerance), &high);
             }
-            // because of exchange engines might not rounding numbers propertly, we add some tolerance of calculated 24hr high/low
-            baseLow = ccxt::precise::Precise::stringDiv(&baseLow, &tolerance).as_str().map(str::to_owned);
-            baseHigh = ccxt::precise::Precise::stringMul(&baseHigh, &tolerance).as_str().map(str::to_owned);
-            // some exchanges round quoteVolume before reporting it - aster,
-            // for example, returns 8.07 when the true traded value is 8.0651,
-            // which on micro-price contracts (1000WOJAK etc) is enough to
-            // break the quoteVolume <= baseVolume * high sanity check below.
-            // the reported string reveals its own rounding step (trailing
-            // zeros are padding, so 8.07000000 -> 2 real decimals -> step
-            // 0.01), so we widen the acceptance window by one such step on
-            // each side - big enough to forgive rounding, far too small to
-            // hide a real bug like mismatched units or a wrong-field parse
-            let quoteVolumeDecimals: i64 = exchange.precision_from_string(Value::from(quoteVolume.as_deref()));
-            let quoteQuantum: Option<String> = exchange.parse_precision(&[Value::from(exchange.number_to_string(Value::from(quoteVolumeDecimals)))]).as_str().map(str::to_owned);
-            baseLow = ccxt::precise::Precise::stringSub(&baseLow, &quoteQuantum).as_str().map(str::to_owned);
-            baseHigh = ccxt::precise::Precise::stringAdd(&baseHigh, &quoteQuantum).as_str().map(str::to_owned);
-            assert!(ccxt::precise::Precise::stringGe(&quoteVolume, &baseLow).as_bool() == Some(true));
-            assert!(ccxt::precise::Precise::stringLe(&quoteVolume, &baseHigh).as_bool() == Some(true));
+            baseLow = ccxt::precise::Precise::stringDiv(&baseLow, &tolerance);
+            baseHigh = ccxt::precise::Precise::stringMul(&baseHigh, &tolerance);
+            let mut quoteVolumeDecimals = exchange.precision_from_string(quoteVolume.clone());
+            let mut quoteQuantum = exchange.parse_precision(&[Value::from(exchange.number_to_string(Value::Int(quoteVolumeDecimals)))]);
+            baseLow = ccxt::precise::Precise::stringSub(&baseLow, &quoteQuantum);
+            baseHigh = ccxt::precise::Precise::stringAdd(&baseHigh, &quoteQuantum);
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&quoteVolume, &baseLow)));
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&quoteVolume, &baseHigh)));
         }
     }
-    //
-    // change & percentage
-    //
-    // the Manual defines both against open: change is `last - open`, and
-    // percentage is `(change/open) * 100`
-    let changeString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("change".into()), &[]);
-    let percentageString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("percentage".into()), &[]);
-    if (changeString.is_some()) && (open.is_some()) && (close.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareChange"))) {
-        // the window is the larger of two roundings: float residue on a change
-        // safeTicker derived, which needs a part per million of the price, and an
-        // exchange's own rounding, which its reported decimals reveal
-        let pricePart: Value = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAbs(&close), &Value::Str("1000000".into()));
-        let changeDecimals: Value = Value::Int(exchange.precision_from_string(Value::from(changeString.as_deref())));
-        // exponent notation ("1e4") makes `precisionFromString` return a negative
-        // count, which `parsePrecision` would turn into a step of 10000 - a string
-        // like that reveals no rounding at all, so fall back to the price part
-        // instead of letting it widen the window
-        let mut changeWindow: Value = pricePart.clone();
-        if changeDecimals.as_f64().unwrap_or(f64::NAN) >= Value::Int(0).as_f64().unwrap_or(f64::NAN) {
-            let mut changeQuantum: Option<String> = exchange.parse_precision(&[Value::from(exchange.number_to_string(changeDecimals))]).as_str().map(str::to_owned);
-            // a change of "0" prints no decimals, so its apparent step is a whole unit
-            // and accepts anything on a micro-priced asset. a per cent of the price
-            // caps it, and covers whole units on a price in the tens of thousands
-            let quantumCap: Option<String> = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAbs(&close), &Value::Str("100".into())).as_str().map(str::to_owned);
-            changeQuantum = ccxt::precise::Precise::stringMin(&changeQuantum, &quantumCap).as_str().map(str::to_owned);
+    let mut changeString = exchange.safe_string(&entry, Value::Str("change".into()), &[]);
+    let mut percentageString = exchange.safe_string(&entry, Value::Str("percentage".into()), &[]);
+    if ((((changeString != Value::Null) && (open != Value::Null)) && (close != Value::Null)) && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareChange")))) {
+        let mut pricePart = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAbs(&close), &Value::Str("1000000".into()));
+        let mut changeDecimals = exchange.precision_from_string(changeString.clone());
+        let mut changeWindow = pricePart.clone();
+        if (changeDecimals >= 0i64) {
+            let mut changeQuantum = exchange.parse_precision(&[Value::from(exchange.number_to_string(Value::Int(changeDecimals)))]);
+            let mut quantumCap = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAbs(&close), &Value::Str("100".into()));
+            changeQuantum = ccxt::precise::Precise::stringMin(&changeQuantum, &quantumCap);
             changeWindow = ccxt::precise::Precise::stringMax(&pricePart, &changeQuantum);
         }
-        let difference: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&changeString, &ccxt::precise::Precise::stringSub(&close, &open))).as_str().map(str::to_owned);
-        assert!(ccxt::precise::Precise::stringLe(&difference, &changeWindow).as_bool() == Some(true));
+        let mut difference = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&changeString, &ccxt::precise::Precise::stringSub(&close, &open)));
+        assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&difference, &changeWindow)));
     }
-    if (changeString.is_some()) && (percentageString.is_some()) && (open.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("comparePercentage"))) {
-        let derived: Option<String> = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringDiv(&changeString, &open), &Value::Str("100".into())).as_str().map(str::to_owned);
-        // exchanges round the percentage, so allow one part in fifty of the derived
-        // value plus a floor for moves near zero. a ratio where a percentage
-        // belongs is out by a hundred and clears that by three orders of magnitude
-        let relative: Option<String> = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAbs(&derived), &Value::Str("50".into())).as_str().map(str::to_owned);
-        let allowed: Option<String> = ccxt::precise::Precise::stringMax(&relative, &Value::Str("0.01".into())).as_str().map(str::to_owned);
-        let gap: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&percentageString, &derived)).as_str().map(str::to_owned);
-        assert!(ccxt::precise::Precise::stringLe(&gap, &allowed).as_bool() == Some(true));
+    if ((((changeString != Value::Null) && (percentageString != Value::Null)) && (open != Value::Null)) && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("comparePercentage")))) {
+        let mut derived = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringDiv(&changeString, &open), &Value::Str("100".into()));
+        let mut relative = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAbs(&derived), &Value::Str("50".into()));
+        let mut allowed = ccxt::precise::Precise::stringMax(&relative, &Value::Str("0.01".into()));
+        let mut gap = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&percentageString, &derived));
+        assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&gap, &allowed)));
     }
-    // open and close should be between High & Low
-    if (high.is_some()) && (low.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareOHLC"))) {
-        if (open.is_some()) {
-            assert!(ccxt::precise::Precise::stringGe(&open, &low).as_bool() == Some(true));
-            assert!(ccxt::precise::Precise::stringLe(&open, &high).as_bool() == Some(true));
+    if (((high != Value::Null) && (low != Value::Null)) && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("compareOHLC")))) {
+        if (open != Value::Null) {
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&open, &low)));
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&open, &high)));
         }
-        if (close.is_some()) {
-            assert!(ccxt::precise::Precise::stringGe(&close, &low).as_bool() == Some(true));
-            assert!(ccxt::precise::Precise::stringLe(&close, &high).as_bool() == Some(true));
+        if (close != Value::Null) {
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&close, &low)));
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&close, &high)));
         }
     }
-    //
-    // vwap
-    //
-    let mut vwap: Option<String> = exchange.safe_string_opt(&entry, Value::Str("vwap".into()), &[]);
-    if (vwap.is_some()) {
-        // todo
-        // assert!(high !== undefined);
-        // assert!(low !== undefined);
-        // assert!(vwap >= low && vwap <= high)
-        // todo: calc compare
-        assert!(!(valuesShouldBePositive.as_bool() == Some(true)) || ccxt::precise::Precise::stringGe(&vwap, &Value::Str("0".into())).as_bool() == Some(true));
-        if (baseVolume.is_some()) {
-            assert!((quoteVolume.is_some()));
+    let mut vwap = exchange.safe_string(&entry, Value::Str("vwap".into()), &[]);
+    if (vwap != Value::Null) {
+        assert!((!(valuesShouldBePositive) || crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&vwap, &Value::Str("0".into())))));
+        if (baseVolume != Value::Null) {
+            assert!((quoteVolume != Value::Null));
         }
-        if (quoteVolume.is_some()) {
-            assert!((baseVolume.is_some()));
+        if (quoteVolume != Value::Null) {
+            assert!((baseVolume != Value::Null));
         }
     }
-    let askString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("ask".into()), &[]);
-    let bidString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("bid".into()), &[]);
-    if (askString.is_some()) && (bidString.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("spread"))) {
-        // greater-or-equal: a locked book (bid == ask) is legitimate on thin markets, only a crossed book (ask < bid) is anomalous
-        crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("ask".into()), exchange.safe_string(&entry, Value::Str("bid".into()), &[]).clone()]);
+    let mut askString = exchange.safe_string(&entry, Value::Str("ask".into()), &[]);
+    let mut bidString = exchange.safe_string(&entry, Value::Str("bid".into()), &[]);
+    if (((askString != Value::Null) && (bidString != Value::Null)) && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("spread")))) {
+        crate::tests_support::shared::assert_greater_or_equal(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("ask".into()), exchange.safe_string(&entry, Value::Str("bid".into()), &[])]);
     }
-    // last price should be within 1% of the bid/ask median price, but let's check only targeted fetchTicker (where tests use major pair like BTC/USDT) to ensure the precision
-    let allowedPercentageVariation: String = "0.01".to_string();
-    if isFetchTickerCalled && (lastString.is_some()) && (bidString.is_some()) && (askString.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("lastBetweenBidAsk"))) {
-        let medianPrice: Option<String> = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAdd(&bidString, &askString), &Value::Str("2".into())).as_str().map(str::to_owned);
-        let medianLow: Option<String> = ccxt::precise::Precise::stringMul(&medianPrice, &ccxt::precise::Precise::stringSub(&Value::Str("1".into()), &allowedPercentageVariation)).as_str().map(str::to_owned);
-        let medianHigh: Option<String> = ccxt::precise::Precise::stringMul(&medianPrice, &ccxt::precise::Precise::stringAdd(&Value::Str("1".into()), &allowedPercentageVariation)).as_str().map(str::to_owned);
-        let mut lastPriceIsBetween: Value = Value::Bool(ccxt::precise::Precise::stringGe(&lastString, &medianLow).as_bool() == Some(true) && ccxt::precise::Precise::stringLe(&lastString, &medianHigh).as_bool() == Some(true));
-        assert!(lastPriceIsBetween.as_bool() == Some(true));
+    let mut allowedPercentageVariation = Value::Str("0.01".into());
+    if ((((isFetchTickerCalled && (lastString != Value::Null)) && (bidString != Value::Null)) && (askString != Value::Null)) && !(skippedProperties.as_map().is_some_and(|d| d.contains_key("lastBetweenBidAsk")))) {
+        let mut medianPrice = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAdd(&bidString, &askString), &Value::Str("2".into()));
+        let mut medianLow = ccxt::precise::Precise::stringMul(&medianPrice, &ccxt::precise::Precise::stringSub(&Value::Str("1".into()), &allowedPercentageVariation));
+        let mut medianHigh = ccxt::precise::Precise::stringMul(&medianPrice, &ccxt::precise::Precise::stringAdd(&Value::Str("1".into()), &allowedPercentageVariation));
+        let mut lastPriceIsBetween = (crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&lastString, &medianLow)) && crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&lastString, &medianHigh)));
+        assert!(lastPriceIsBetween);
     }
-    let percentage: Option<String> = exchange.safe_string_opt(&entry, Value::Str("percentage".into()), &[]);
-    let change: Option<String> = exchange.safe_string_opt(&entry, Value::Str("change".into()), &[]);
-    // option markets are exempt from the UPPER percentage/change caps only:
-    // expiry-day convexity makes any finite cap wrong - a formerly-OTM
-    // contract moving into the money legitimately gains 1000x+ (observed: a
-    // paradex call at +109055% on its expiry date, mark price equal to
-    // intrinsic). the floors stay: a long option cannot lose more than its
-    // premium, so percentage >= -100 and change >= -open hold for options too
-    let isOptionMarket: bool = exchange.safe_bool_k_opt(&market, "option", &[Value::Bool(false)]).unwrap_or(false);
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("maxIncrease"))) && !isUnrecognizedSymbol {
-        //
-        // percentage
-        //
-        let maxIncrease: String = "1000".to_string(); // if the increase is more than 1000x the implementation is probably wrong - the bound needs to stay above real meme-coin pumps, which routinely exceed the old 100x cap (e.g. a legitimate +50000% daily move observed on poloniex MAME/USDT)
-        if (percentage.is_some()) {
-            // - should be above -100 and (for non-options) below MAX
-            assert!(ccxt::precise::Precise::stringGe(&percentage, &Value::Str("-100".into())).as_bool() == Some(true));
-            if !isOptionMarket {
-                assert!(ccxt::precise::Precise::stringLe(&percentage, &ccxt::precise::Precise::stringMul(&Value::Str("+100".into()), &maxIncrease)).as_bool() == Some(true));
+    let mut percentage = exchange.safe_string(&entry, Value::Str("percentage".into()), &[]);
+    let mut change = exchange.safe_string(&entry, Value::Str("change".into()), &[]);
+    let mut isOptionMarket = exchange.safe_bool_opt(&market, Value::Str("option".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool);
+    if (!(skippedProperties.as_map().is_some_and(|d| d.contains_key("maxIncrease"))) && !(crate::test_helpers::Truthy::truthy(&isUnrecognizedSymbol.clone()))) {
+        let mut maxIncrease = Value::Str("1000".into());
+        if (percentage != Value::Null) {
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&percentage, &Value::Str("-100".into()))));
+            if !(crate::test_helpers::Truthy::truthy(&isOptionMarket.clone())) {
+                assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&percentage, &ccxt::precise::Precise::stringMul(&Value::Str("+100".into()), &maxIncrease))));
             }
         }
-        //
-        // change
-        //
-        let approxValue: Option<String> = exchange.safe_string_n_opt(&entry, Value::from(vec![Value::Str("open".into()), Value::Str("close".into()), Value::Str("average".into()), Value::Str("bid".into()), Value::Str("ask".into()), Value::Str("vwap".into()), Value::Str("previousClose".into())]), &[]);
-        if (change.is_some()) {
-            // - should be above -price and (for non-options) below +price*maxIncrease
-            assert!(ccxt::precise::Precise::stringGe(&change, &ccxt::precise::Precise::stringNeg(&approxValue)).as_bool() == Some(true));
-            if !isOptionMarket {
-                assert!(ccxt::precise::Precise::stringLe(&change, &ccxt::precise::Precise::stringMul(&approxValue, &maxIncrease)).as_bool() == Some(true));
+        let mut approxValue = exchange.safe_string_n(&entry, Value::Array(vec![Value::Str("open".into()), Value::Str("close".into()), Value::Str("average".into()), Value::Str("bid".into()), Value::Str("ask".into()), Value::Str("vwap".into()), Value::Str("previousClose".into())]), &[]);
+        if (change != Value::Null) {
+            assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringGe(&change, &ccxt::precise::Precise::stringNeg(&approxValue))));
+            if !(crate::test_helpers::Truthy::truthy(&isOptionMarket.clone())) {
+                assert!(crate::test_helpers::Truthy::truthy(&ccxt::precise::Precise::stringLe(&change, &ccxt::precise::Precise::stringMul(&approxValue, &maxIncrease))));
             }
         }
     }
-    //
-    // ensure all expected values are defined
-    //
-    if (lastString.is_some()) {
-        if (percentage.is_some()) {
-            // if one knows 'last' and 'percentage' values, then 'change', 'open' and 'average' values should be determinable.
-            assert!((openPrice.is_some()) && (change.is_some())); // todo : add average price too
-        }  else if (change.is_some()) {
-            // if one knows 'last' and 'change' values, then 'percentage', 'open' and 'average' values should be determinable.
-            assert!((openPrice.is_some()) && (percentage.is_some())); // todo : add average price too
+    if (lastString != Value::Null) {
+        if (percentage != Value::Null) {
+            assert!(((openPrice != Value::Null) && (change != Value::Null)));
+        } else {
+            if (change != Value::Null) {
+                assert!(((openPrice != Value::Null) && (percentage != Value::Null)));
+            }
         }
-    }  else if (openPrice.is_some()) {
-        if (percentage.is_some()) {
-            // if one knows 'open' and 'percentage' values, then 'last', 'change' and 'average' values should be determinable.
-            assert!((lastString.is_some()) && (change.is_some())); // todo : add average price too
-        }  else if (change.is_some()) {
-            // if one knows 'open' and 'change' values, then 'last', 'percentage' and 'average' values should be determinable.
-            assert!((lastString.is_some()) && (percentage.is_some())); // todo : add average price too
+    } else {
+        if (openPrice != Value::Null) {
+            if (percentage != Value::Null) {
+                assert!(((lastString != Value::Null) && (change != Value::Null)));
+            } else {
+                if (change != Value::Null) {
+                    assert!(((lastString != Value::Null) && (percentage != Value::Null)));
+                }
+            }
         }
     }
-    //
-    // todo: rethink about this
-    // else {
-    //    assert!((askString === undefined) && (bidString === undefined));
-    // }
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry, Value::Str("symbol".into()), symbol]);
+    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
 }

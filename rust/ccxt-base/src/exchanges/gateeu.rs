@@ -4,16 +4,9 @@
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
 use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
 use crate::exchange_generated::ExchangeBase;
 use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
 use crate::exchange::CallDynamicChecked;
-
 
 pub struct Gateeu {
     pub parent: crate::exchanges::gate::Gate,
@@ -27,7 +20,6 @@ impl Gateeu {
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
     pub fn with_config(config: crate::Config) -> Self {
         Self::new(config)
     }
@@ -35,16 +27,12 @@ impl Gateeu {
     pub fn init(&mut self) {
         let described = Gateeu::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
         let user_config = [std::mem::take(&mut self.userConfig)];
         <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
@@ -60,8 +48,6 @@ impl crate::exchange_generated::ExchangeBase for Gateeu {
     {
         Box::pin(async move {
             match method {
-
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -70,82 +56,17 @@ impl crate::exchange_generated::ExchangeBase for Gateeu {
 
 impl std::ops::Deref for Gateeu {
     type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
+    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
 }
 
 impl std::ops::DerefMut for Gateeu {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Gateeu {
     pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(10);
-        m.insert("id".to_string(), Value::Str("gateeu".into()));
-        m.insert("name".to_string(), Value::Str("Gate EU".into()));
-        m.insert("countries".to_string(), Value::from(vec![Value::Str("EU".into())]));
-        m.insert("version".to_string(), Value::Str("v4".into()));
-        m.insert("rateLimit".to_string(), Value::Int(20));
-        m.insert("pro".to_string(), Value::Bool(true));
-        m.insert("certified".to_string(), Value::Bool(false));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("api".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("public".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(5);
-        m.insert("wallet".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("margin".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("spot".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("sub_accounts".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("earn".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-    m
-}));
-        m.insert("private".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(11);
-        m.insert("withdrawals".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("wallet".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("margin".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("spot".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("subAccounts".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("unified".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("rebate".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("earn".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("account".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("loan".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-        m.insert("otc".to_string(), Value::Str("https://api.gateeu.com/api/v4".into()));
-    m
-}));
-    m
-}));
-    m
-}));
-        m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(6);
-        m.insert("CORS".to_string(), Value::Bool(true));
-        m.insert("spot".to_string(), Value::Bool(true));
-        m.insert("margin".to_string(), Value::Bool(true));
-        m.insert("swap".to_string(), Value::Bool(false));
-        m.insert("future".to_string(), Value::Bool(false));
-        m.insert("option".to_string(), Value::Null);
-    m
-}));
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fetchMarkets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("types".to_string(), Value::from(vec![Value::Str("spot".into())]));
-    m
-}));
-        m.insert("fetchOrderBook".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("maxSpotLimit".to_string(), Value::Int(100));
-    m
-}));
-        m.insert("mica".to_string(), Value::Bool(true));
-    m
-}));
-    m
-})]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(10); __m.insert("id".to_string(), Value::from("gateeu")); __m.insert("name".to_string(), Value::from("Gate EU")); __m.insert("countries".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("EU")]))); __m.insert("version".to_string(), Value::from("v4")); __m.insert("rateLimit".to_string(), Value::from(20i64)); __m.insert("pro".to_string(), Value::from(true)); __m.insert("certified".to_string(), Value::from(false)); __m.insert("urls".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("api".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("public".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("wallet".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("margin".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("spot".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("sub_accounts".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("earn".to_string(), Value::from("https://api.gateeu.com/api/v4")); std::sync::Arc::new(__m) })); __m.insert("private".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(11); __m.insert("withdrawals".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("wallet".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("margin".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("spot".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("subAccounts".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("unified".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("rebate".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("earn".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("account".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("loan".to_string(), Value::from("https://api.gateeu.com/api/v4")); __m.insert("otc".to_string(), Value::from("https://api.gateeu.com/api/v4")); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(6); __m.insert("CORS".to_string(), Value::from(true)); __m.insert("spot".to_string(), Value::from(true)); __m.insert("margin".to_string(), Value::from(true)); __m.insert("swap".to_string(), Value::from(false)); __m.insert("future".to_string(), Value::from(false)); __m.insert("option".to_string(), Value::Null); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("spot")]))); std::sync::Arc::new(__m) })); __m.insert("fetchOrderBook".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("maxSpotLimit".to_string(), Value::from(100i64)); std::sync::Arc::new(__m) })); __m.insert("mica".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    }
+
 }
-}
+

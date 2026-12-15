@@ -9,26 +9,11 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testTradingFee(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut symbol: Value, mut entry: Value) {
-    // prediction-market fee structures are keyed by an outcome handle, not a `symbol`
-    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
-        skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Bool(true));
-            m
-        }), &[skippedProperties.clone()]);
+    if crate::test_helpers::Truthy::truthy(&exchange.safe_bool_opt(&exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool)) {
+        skippedProperties = exchange.extend(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Bool(true))])), &[skippedProperties.clone()]);
     }
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::with_capacity(4);
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("maker".to_string(), exchange.parse_number(Value::Str("0.002".into()), &[]));
-            m.insert("taker".to_string(), exchange.parse_number(Value::Str("0.003".into()), &[]));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("tierBased".into()), Value::Str("percentage".into()), Value::Str("symbol".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("symbol".into()), symbol]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("maker".to_string(), exchange.parse_number(Value::Str("0.002".into()), &[])), ("taker".to_string(), exchange.parse_number(Value::Str("0.003".into()), &[]))]));
+    let mut emptyAllowedFor = vec![Value::Str("tierBased".into()), Value::Str("percentage".into()), Value::Str("symbol".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
 }

@@ -9,156 +9,39 @@ use crate::test_helpers::*;
 use super::*;
 
 pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let marketTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
-    let subTypes: Value = Value::from(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
-    let mut features: Value = exchange.features();
-    let keys: Value = Value::Array(features.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_1 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(keys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), Value::Str("features".into()), keys.clone(), i.clone(), marketTypes.clone()]);
-        let marketType: Value = keys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        let mut value: Value = exchange.safe_dict(&features, marketType.clone(), &[]);
-        // assert!(value !== undefined);
+    let mut marketTypes = vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())];
+    let mut subTypes = vec![Value::Str("linear".into()), Value::Str("inverse".into())];
+    let mut features = exchange.features();
+    let mut keys = features.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    for i in 0i64..(keys.len() as i64) {
+        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), Value::Str("features".into()), Value::Array(keys.clone()), Value::Int(i), Value::Array(marketTypes.clone())]);
+        let mut marketType = keys.get(i as usize).cloned().unwrap_or(Value::Null);
+        let mut value = exchange.safe_dict(&features, marketType.clone(), &[]);
         if (value == Value::Null) {
             continue;
         }
-        if (marketType.as_str() == Some("spot")) {
-            testFeaturesInner(exchange.clone(), skippedProperties.clone(), value);
-        }  else {
-            let subKeys: Value = Value::Array(value.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-            {
-                                let mut j: Value = Value::Int(0);
-                let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { if let Value::Int(n) = &mut j { *n += 1; } } __for_first_0 = false; j.as_f64().unwrap_or(f64::NAN) < Value::Int(subKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                let subKey: Value = subKeys.as_array().and_then(|__arr| match &j { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-                crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), Value::Str("features".into()), subKeys.clone(), j.clone(), subTypes.clone()]);
-                let subValue: Value = exchange.safe_dict(&value, subKey, &[]);
-                // sometimes it might not be available for exchange, eg. future>inverse)
+        if (marketType == Value::Str("spot".into())) {
+            testFeaturesInner(exchange.clone(), skippedProperties.clone(), value.clone());
+        } else {
+            let mut subKeys = value.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+            for j in 0i64..(subKeys.len() as i64) {
+                let mut subKey = subKeys.get(j as usize).cloned().unwrap_or(Value::Null);
+                crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), Value::Str("features".into()), Value::Array(subKeys.clone()), Value::Int(j), Value::Array(subTypes.clone())]);
+                let mut subValue = exchange.safe_dict(&value, subKey.clone(), &[]);
                 if (subValue != Value::Null) {
-                    testFeaturesInner(exchange.clone(), skippedProperties.clone(), subValue);
+                    testFeaturesInner(exchange.clone(), skippedProperties.clone(), subValue.clone());
                 }
-            }
             }
         }
     }
-    }
     return Value::Bool(true);
-
-    Value::Null
 }
 pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut featureObj: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::with_capacity(9);
-            m.insert("sandbox".to_string(), Value::Bool(false));
-            m.insert("createOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(9);
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("triggerPrice".to_string(), Value::Bool(false));
-        m.insert("triggerPriceType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("mark".to_string(), Value::Bool(false));
-        m.insert("last".to_string(), Value::Bool(false));
-        m.insert("index".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("stopLossPrice".to_string(), Value::Bool(false));
-        m.insert("takeProfitPrice".to_string(), Value::Bool(false));
-        m.insert("attachedStopLossTakeProfit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("triggerPriceType".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("last".to_string(), Value::Bool(false));
-        m.insert("mark".to_string(), Value::Bool(false));
-        m.insert("index".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("price".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("timeInForce".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(5);
-        m.insert("GTC".to_string(), Value::Bool(false));
-        m.insert("IOC".to_string(), Value::Bool(false));
-        m.insert("FOK".to_string(), Value::Bool(false));
-        m.insert("PO".to_string(), Value::Bool(false));
-        m.insert("GTD".to_string(), Value::Bool(false));
-    m
-}));
-        m.insert("hedged".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("createOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("max".to_string(), Value::Int(5));
-    m
-}));
-            m.insert("fetchMyTrades".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(5);
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("daysBack".to_string(), Value::Int(0));
-        m.insert("limit".to_string(), Value::Int(0));
-        m.insert("untilDays".to_string(), Value::Int(0));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("fetchOrder".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(4);
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("fetchOpenOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(5);
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Int(0));
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("fetchOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(7);
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Int(0));
-        m.insert("daysBack".to_string(), Value::Int(0));
-        m.insert("untilDays".to_string(), Value::Int(0));
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("fetchClosedOrders".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(8);
-        m.insert("marginMode".to_string(), Value::Bool(false));
-        m.insert("limit".to_string(), Value::Int(0));
-        m.insert("daysBack".to_string(), Value::Int(0));
-        m.insert("daysBackCanceled".to_string(), Value::Int(0));
-        m.insert("untilDays".to_string(), Value::Int(0));
-        m.insert("trigger".to_string(), Value::Bool(false));
-        m.insert("trailing".to_string(), Value::Bool(false));
-        m.insert("symbolRequired".to_string(), Value::Bool(false));
-    m
-}));
-            m.insert("fetchOHLCV".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("limit".to_string(), Value::Int(0));
-    m
-}));
-        m
-    });
-    let featureKeys: Value = Value::Array(featureObj.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    let allMethods: Value = Value::Array(exchange.has().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_2: bool = true;
-        while { if !__for_first_2 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_2 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(featureKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), Value::Str("features".into()), featureKeys.clone(), i.clone(), allMethods.clone()]);
-        crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), Value::Str("features".into()), featureObj.clone(), format.clone(), Value::Null, Value::Bool(true)]); // deep structure check
-    }
+    let mut format = Value::Map(indexmap::IndexMap::from([("sandbox".to_string(), Value::Bool(false)), ("createOrder".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Bool(false)), ("triggerPrice".to_string(), Value::Bool(false)), ("triggerPriceType".to_string(), Value::Map(indexmap::IndexMap::from([("mark".to_string(), Value::Bool(false)), ("last".to_string(), Value::Bool(false)), ("index".to_string(), Value::Bool(false))]))), ("stopLossPrice".to_string(), Value::Bool(false)), ("takeProfitPrice".to_string(), Value::Bool(false)), ("attachedStopLossTakeProfit".to_string(), Value::Map(indexmap::IndexMap::from([("triggerPriceType".to_string(), Value::Map(indexmap::IndexMap::from([("last".to_string(), Value::Bool(false)), ("mark".to_string(), Value::Bool(false)), ("index".to_string(), Value::Bool(false))]))), ("price".to_string(), Value::Bool(false))]))), ("timeInForce".to_string(), Value::Map(indexmap::IndexMap::from([("GTC".to_string(), Value::Bool(false)), ("IOC".to_string(), Value::Bool(false)), ("FOK".to_string(), Value::Bool(false)), ("PO".to_string(), Value::Bool(false)), ("GTD".to_string(), Value::Bool(false))]))), ("hedged".to_string(), Value::Bool(false)), ("trailing".to_string(), Value::Bool(false))]))), ("createOrders".to_string(), Value::Map(indexmap::IndexMap::from([("max".to_string(), Value::Int(5i64))]))), ("fetchMyTrades".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Bool(false)), ("daysBack".to_string(), Value::Int(0i64)), ("limit".to_string(), Value::Int(0i64)), ("untilDays".to_string(), Value::Int(0i64)), ("symbolRequired".to_string(), Value::Bool(false))]))), ("fetchOrder".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Bool(false)), ("trigger".to_string(), Value::Bool(false)), ("trailing".to_string(), Value::Bool(false)), ("symbolRequired".to_string(), Value::Bool(false))]))), ("fetchOpenOrders".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Bool(false)), ("limit".to_string(), Value::Int(0i64)), ("trigger".to_string(), Value::Bool(false)), ("trailing".to_string(), Value::Bool(false)), ("symbolRequired".to_string(), Value::Bool(false))]))), ("fetchOrders".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Bool(false)), ("limit".to_string(), Value::Int(0i64)), ("daysBack".to_string(), Value::Int(0i64)), ("untilDays".to_string(), Value::Int(0i64)), ("trigger".to_string(), Value::Bool(false)), ("trailing".to_string(), Value::Bool(false)), ("symbolRequired".to_string(), Value::Bool(false))]))), ("fetchClosedOrders".to_string(), Value::Map(indexmap::IndexMap::from([("marginMode".to_string(), Value::Bool(false)), ("limit".to_string(), Value::Int(0i64)), ("daysBack".to_string(), Value::Int(0i64)), ("daysBackCanceled".to_string(), Value::Int(0i64)), ("untilDays".to_string(), Value::Int(0i64)), ("trigger".to_string(), Value::Bool(false)), ("trailing".to_string(), Value::Bool(false)), ("symbolRequired".to_string(), Value::Bool(false))]))), ("fetchOHLCV".to_string(), Value::Map(indexmap::IndexMap::from([("limit".to_string(), Value::Int(0i64))])))]));
+    let mut featureKeys = featureObj.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    let mut allMethods = exchange.has().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect::<Vec<Value>>();
+    for i in 0i64..(featureKeys.len() as i64) {
+        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), Value::Str("features".into()), Value::Array(featureKeys.clone()), Value::Int(i), Value::Array(allMethods.clone())]);
+        crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), Value::Str("features".into()), featureObj.clone(), format.clone(), Value::Null, Value::Bool(true)]);
     }
 }

@@ -9,67 +9,26 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testTrade(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value, mut isPublicTrade: Value) {
-    // prediction-market structures are keyed by an outcome handle, not a `symbol`, and the
-    // PredictionTrade type carries a single `fee` but omits the `fees` list entirely
-    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
-        skippedProperties = exchange.extend(Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Bool(true));
-                m.insert("fees".to_string(), Value::Bool(true));
-            m
-        }), &[skippedProperties.clone()]);
+    if crate::test_helpers::Truthy::truthy(&exchange.safe_bool_opt(&exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]).map_or(Value::Null, Value::Bool)) {
+        skippedProperties = exchange.extend(Value::Map(indexmap::IndexMap::from([("symbol".to_string(), Value::Bool(true)), ("fees".to_string(), Value::Bool(true))])), &[skippedProperties.clone()]);
     }
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::with_capacity(13);
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("id".to_string(), Value::Str("12345-67890:09876/54321".into()));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into()));
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("order".to_string(), Value::Str("12345-67890:09876/54321".into()));
-            m.insert("side".to_string(), Value::Str("buy".into()));
-            m.insert("takerOrMaker".to_string(), Value::Str("taker".into()));
-            m.insert("price".to_string(), exchange.parse_number(Value::Str("0.06917684".into()), &[]));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.5".into()), &[]));
-            m.insert("cost".to_string(), exchange.parse_number(Value::Str("0.10376526".into()), &[]));
-            m.insert("fees".to_string(), Value::from(vec![]));
-            m.insert("fee".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("cost".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[]));
-        m.insert("currency".to_string(), Value::Str("USDT".into()));
-    m
-}));
-        m
-    });
-    // todo: add takeOrMaker as mandatory (atm, many exchanges fail)
-    // removed side because some public endpoints return trades without side
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("fees".into()), Value::Str("fee".into()), Value::Str("symbol".into()), Value::Str("order".into()), Value::Str("id".into()), Value::Str("takerOrMaker".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol]);
-    //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".into()), Value::from(vec![Value::Str("buy".into()), Value::Str("sell".into())])]);
-    if isPublicTrade.as_bool() == Some(true) {
-        // for public trades (fetchTrades & watchTrades), it must be either 'taker' or undefined
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("takerOrMaker".into()), Value::from(vec![Value::Str("taker".into()), Value::Null]).clone()]);
-    }  else {
-        // for private trades (fetchMyTrades & watchMyTrades), it can be any
-        crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("takerOrMaker".into()), Value::from(vec![Value::Str("taker".into()), Value::Str("maker".into()), Value::Null]).clone()]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("id".to_string(), Value::Str("12345-67890:09876/54321".into())), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-08-17 12:42:48.000".into())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("order".to_string(), Value::Str("12345-67890:09876/54321".into())), ("side".to_string(), Value::Str("buy".into())), ("takerOrMaker".to_string(), Value::Str("taker".into())), ("price".to_string(), exchange.parse_number(Value::Str("0.06917684".into()), &[])), ("amount".to_string(), exchange.parse_number(Value::Str("1.5".into()), &[])), ("cost".to_string(), exchange.parse_number(Value::Str("0.10376526".into()), &[])), ("fees".to_string(), Value::Array(Vec::<Value>::new())), ("fee".to_string(), Value::Map(indexmap::IndexMap::from([("cost".to_string(), exchange.parse_number(Value::Str("0.001".into()), &[])), ("currency".to_string(), Value::Str("USDT".into()))])))]));
+    let mut emptyAllowedFor = vec![Value::Str("fees".into()), Value::Str("fee".into()), Value::Str("symbol".into()), Value::Str("order".into()), Value::Str("id".into()), Value::Str("takerOrMaker".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
+    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
+    crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".into()), Value::Array(vec![Value::Str("buy".into()), Value::Str("sell".into())])]);
+    if crate::test_helpers::Truthy::truthy(&isPublicTrade.clone()) {
+        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("takerOrMaker".into()), Value::Array(vec![Value::Str("taker".into()), Value::Null])]);
+    } else {
+        crate::tests_support::shared::assert_in_array(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("takerOrMaker".into()), Value::Array(vec![Value::Str("taker".into()), Value::Str("maker".into()), Value::Null])]);
     }
-    crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into())]);
-    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("fees"))) {
-        // todo: remove undefined check and probably non-empty array check later
-        let fees: Value = exchange.safe_list(&entry, Value::Str("fees".into()), &[]);
+    crate::tests_support::shared::assert_fee_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into())]);
+    if !(skippedProperties.as_map().is_some_and(|d| d.contains_key("fees"))) {
+        let mut fees = exchange.safe_list(&entry, Value::Str("fees".into()), &[]);
         if (fees != Value::Null) {
-            {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(fees.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-                crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), fees.clone(), i.clone()]);
-            }
+            for i in 0i64..(fees.len() as i64) {
+                crate::tests_support::shared::assert_fee_structure(&exchange, &[skippedProperties.clone(), method.clone(), fees.clone(), Value::Int(i)]);
             }
         }
     }

@@ -4,16 +4,9 @@
 #![allow(unused, non_snake_case, clippy::all)]
 use crate::Value;
 use crate::runtime::*;
-// Base methods are now trait methods (review #1: static dispatch). Bring the
-// traits into scope so `self.market(...)`, `self.safe_market(...)`,
-// `self.load_markets(...)`, … on this Core resolve to the base defaults.
 use crate::exchange_generated::ExchangeBase;
 use crate::exchange::ExchangeRuntime;
-// Dynamic `this[method](...)` re-entries are emitted as
-// `self.call_dynamic_checked(...)` (blanket-impl'd on every Core) so an
-// unresolvable name raises NotSupported instead of yielding a silent Null.
 use crate::exchange::CallDynamicChecked;
-
 
 pub struct Binancecoinm {
     pub parent: crate::exchanges::binance::Binance,
@@ -27,7 +20,6 @@ impl Binancecoinm {
         s
     }
 
-    /// Construct from the typed [`crate::Config`] builder; `Config::none()` for defaults.
     pub fn with_config(config: crate::Config) -> Self {
         Self::new(config)
     }
@@ -35,16 +27,12 @@ impl Binancecoinm {
     pub fn init(&mut self) {
         let described = Binancecoinm::describe(self);
         self.initialize_properties(described);
-        // compatibility for sandbox/testnet options in userConfig
         let user_config = [std::mem::take(&mut self.userConfig)];
         <Self as crate::exchange_generated::ExchangeBase>::after_construct(self, &user_config);
         let [user_config] = user_config;
         self.userConfig = user_config;
     }
 
-    /// Compatibility no-op. The old pointer-based dispatch needed a post-move
-    /// `bind()`; static trait dispatch (review #1) needs no binding, so this
-    /// just exists so callers that still call it keep compiling.
     #[inline]
     pub fn bind(&mut self) {}
 }
@@ -58,11 +46,13 @@ impl crate::exchange_generated::ExchangeBase for Binancecoinm {
     fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [crate::Value])
         -> std::pin::Pin<Box<dyn std::future::Future<Output = crate::Value> + Send + 'a>>
     {
+        match method {
+            "transfer_in" => return Box::pin(async move { Value::from(self.transfer_in((args.get(0).unwrap_or(&crate::Value::Null)).as_text().as_deref().unwrap_or("").to_string(), (args.get(1).unwrap_or(&crate::Value::Null)).as_f64().unwrap_or(0.0), (if let Value::Dict(__d) = args.get(2).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
+            "transfer_out" => return Box::pin(async move { Value::from(self.transfer_out((args.get(0).unwrap_or(&crate::Value::Null)).as_text().as_deref().unwrap_or("").to_string(), (args.get(1).unwrap_or(&crate::Value::Null)).as_f64().unwrap_or(0.0), (if let Value::Dict(__d) = args.get(2).unwrap_or(&crate::Value::Null) { std::sync::Arc::clone(__d) } else { crate::value::Dict::default() })).await) }),
+            _ => {}
+        }
         Box::pin(async move {
             match method {
-                "transfer_in" => self.transfer_in(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                "transfer_out" => self.transfer_out(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
-                // Go-style inheritance: an un-overridden method dispatches to the parent core.
                 _ => crate::exchange_generated::ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -71,68 +61,27 @@ impl crate::exchange_generated::ExchangeBase for Binancecoinm {
 
 impl std::ops::Deref for Binancecoinm {
     type Target = crate::exchange::Exchange;
-    fn deref(&self) -> &crate::exchange::Exchange { std::ops::Deref::deref(&self.parent) }
+    fn deref(&self) -> &Self::Target { std::ops::Deref::deref(&self.parent) }
 }
 
 impl std::ops::DerefMut for Binancecoinm {
-    fn deref_mut(&mut self) -> &mut crate::exchange::Exchange { std::ops::DerefMut::deref_mut(&mut self.parent) }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::ops::DerefMut::deref_mut(&mut self.parent) }
 }
 
 impl Binancecoinm {
     pub fn describe(&self) -> crate::value::Dict {
-        return self.deep_extend_t(Value::Dict(self.parent.describe()), &[Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(5);
-        m.insert("id".to_string(), Value::Str("binancecoinm".into()));
-        m.insert("name".to_string(), Value::Str("Binance COIN-M".into()));
-        m.insert("urls".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("logo".to_string(), Value::Str("https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c".into()));
-        m.insert("doc".to_string(), Value::from(vec![Value::Str("https://binance-docs.github.io/apidocs/delivery/en/".into()), Value::Str("https://binance-docs.github.io/apidocs/spot/en".into()), Value::Str("https://developers.binance.com/en".into())]));
-    m
-}));
-        m.insert("has".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::with_capacity(7);
-        m.insert("CORS".to_string(), Value::Null);
-        m.insert("spot".to_string(), Value::Bool(false));
-        m.insert("margin".to_string(), Value::Bool(false));
-        m.insert("swap".to_string(), Value::Bool(true));
-        m.insert("future".to_string(), Value::Bool(true));
-        m.insert("option".to_string(), Value::Null);
-        m.insert("createStopMarketOrder".to_string(), Value::Bool(true));
-    m
-}));
-        m.insert("options".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("fetchMarkets".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("types".to_string(), Value::from(vec![Value::Str("inverse".into())]));
-    m
-}));
-        m.insert("defaultSubType".to_string(), Value::Str("inverse".into()));
-        m.insert("leverageBrackets".to_string(), Value::Null);
-    m
-}));
-    m
-})]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = indexmap::IndexMap::with_capacity(5); __m.insert("id".to_string(), Value::from("binancecoinm")); __m.insert("name".to_string(), Value::from("Binance COIN-M")); __m.insert("urls".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("logo".to_string(), Value::from("https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c")); __m.insert("doc".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("https://binance-docs.github.io/apidocs/delivery/en/"), Value::from("https://binance-docs.github.io/apidocs/spot/en"), Value::from("https://developers.binance.com/en")]))); std::sync::Arc::new(__m) })); __m.insert("has".to_string(), Value::from({ let mut __m = indexmap::IndexMap::with_capacity(7); __m.insert("CORS".to_string(), Value::Null); __m.insert("spot".to_string(), Value::from(false)); __m.insert("margin".to_string(), Value::from(false)); __m.insert("swap".to_string(), Value::from(true)); __m.insert("future".to_string(), Value::from(true)); __m.insert("option".to_string(), Value::Null); __m.insert("createStopMarketOrder".to_string(), Value::from(true)); std::sync::Arc::new(__m) })); __m.insert("options".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("fetchMarkets".to_string(), Value::from({ let mut __m = indexmap::IndexMap::new(); __m.insert("types".to_string(), Value::Arr(std::sync::Arc::new(vec![Value::from("inverse")]))); std::sync::Arc::new(__m) })); __m.insert("defaultSubType".to_string(), Value::from("inverse")); __m.insert("leverageBrackets".to_string(), Value::Null); std::sync::Arc::new(__m) })); std::sync::Arc::new(__m) })]);
+    }
+
+    pub async fn transfer_in(&mut self, mut code: String, mut amount: f64, mut params: crate::value::Dict) -> crate::value::Dict {
+        // transfer from spot wallet to coinm futures wallet
+        return self.parent.futures_transfer(code.clone(), amount, ((3i64) as f64), params.clone()).await;
+    }
+
+    pub async fn transfer_out(&mut self, mut code: String, mut amount: f64, mut params: crate::value::Dict) -> crate::value::Dict {
+        // transfer from coinm futures wallet to spot wallet
+        return self.parent.futures_transfer(code.clone(), amount, ((4i64) as f64), params.clone()).await;
+    }
+
 }
 
-    pub async fn transfer_in(&mut self, code: &str, mut amount: Value, optional_args: &[&Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        return self.futures_transfer(code, amount, Value::Int(3), &[params]).await;
-
-    Value::Null
-}
-
-    pub async fn transfer_out(&mut self, code: &str, mut amount: Value, optional_args: &[&Value]) -> Value {
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-        return self.futures_transfer(code, amount, Value::Int(4), &[params]).await;
-
-    Value::Null
-}
-}

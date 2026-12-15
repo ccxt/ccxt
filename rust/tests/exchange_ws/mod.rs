@@ -43,7 +43,7 @@ pub use test_watchTradesForSymbols::testWatchTradesForSymbols;
 
 /// Marker map of available WS method tests (Go `FunctionsMap`).
 pub fn available_tests() -> Value {
-    let mut m = indexmap::IndexMap::with_capacity(15);
+    let mut m = indexmap::IndexMap::new();
     m.insert("watchBalance".to_string(), Value::Bool(true));
     m.insert("watchBidsAsks".to_string(), Value::Bool(true));
     m.insert("watchLiquidationsForSymbols".to_string(), Value::Bool(true));

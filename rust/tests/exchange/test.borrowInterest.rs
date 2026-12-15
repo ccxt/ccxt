@@ -9,27 +9,13 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testBorrowInterest(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut requestedCode: Value, mut requestedSymbol: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::with_capacity(8);
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("account".to_string(), Value::Str("BTC/USDT".into()));
-            m.insert("currency".to_string(), Value::Str("USDT".into()));
-            m.insert("interest".to_string(), exchange.parse_number(Value::Str("0.1444".into()), &[]));
-            m.insert("interestRate".to_string(), exchange.parse_number(Value::Str("0.0006".into()), &[]));
-            m.insert("amountBorrowed".to_string(), exchange.parse_number(Value::Str("30.0".into()), &[]));
-            m.insert("timestamp".to_string(), Value::Int(1638230400000));
-            m.insert("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("account".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("currency")).cloned().unwrap_or(Value::Null).clone(), requestedCode.clone()]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), entry.as_map().and_then(|__m| __m.get("account")).cloned().unwrap_or(Value::Null).clone(), requestedSymbol.clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("interest".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("interestRate".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("amountBorrowed".into()), Value::Str("0".into())]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("account".to_string(), Value::Str("BTC/USDT".into())), ("currency".to_string(), Value::Str("USDT".into())), ("interest".to_string(), exchange.parse_number(Value::Str("0.1444".into()), &[])), ("interestRate".to_string(), exchange.parse_number(Value::Str("0.0006".into()), &[])), ("amountBorrowed".to_string(), exchange.parse_number(Value::Str("30.0".into()), &[])), ("timestamp".to_string(), Value::Int(1638230400000i64)), ("datetime".to_string(), Value::Str("2021-11-30T00:00:00.000Z".into()))]));
+    let mut emptyAllowedFor = vec![Value::Str("account".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_timestamp_and_datetime(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone()]);
+    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("currency"), requestedCode.clone()]);
+    crate::tests_support::shared::assert_symbol(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("account"), requestedSymbol.clone()]);
+    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("interest".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("interestRate".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amountBorrowed".into()), Value::Str("0".into())]);
 }

@@ -9,18 +9,8 @@ use crate::test_helpers::*;
 use super::*;
 
 pub fn testAccount(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::with_capacity(4);
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("code".to_string(), Value::Str("BTC".into()));
-            m.insert("type".to_string(), Value::Str("spot".into()));
-            m.insert("id".to_string(), Value::Str("12345".into()));
-        m
-    });
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("code".into()), Value::Str("id".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_currency_code(exchange.clone(), &[skippedProperties.clone(), method, entry.clone(), entry.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null).clone()]);
+    let mut format = Value::Map(indexmap::IndexMap::from([("info".to_string(), Value::Map(indexmap::IndexMap::new())), ("code".to_string(), Value::Str("BTC".into())), ("type".to_string(), Value::Str("spot".into())), ("id".to_string(), Value::Str("12345".into()))]));
+    let mut emptyAllowedFor = vec![Value::Str("code".into()), Value::Str("id".into())];
+    crate::tests_support::shared::assert_structure(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::Array(emptyAllowedFor.clone())]);
+    crate::tests_support::shared::assert_currency_code(&exchange, &[skippedProperties.clone(), method.clone(), entry.clone(), entry.key_read("code")]);
 }

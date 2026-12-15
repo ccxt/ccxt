@@ -8,19 +8,14 @@ use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbol
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testConstants() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    // assert all
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND))).as_f64() == Some(1.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::TRUNCATE))).as_f64() == Some(0.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND_UP))).as_f64() == Some(2.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND_DOWN))).as_f64() == Some(3.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::DECIMAL_PLACES))).as_f64() == Some(2.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS))).as_f64() == Some(3.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::TICK_SIZE))).as_f64() == Some(4.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::NO_PADDING))).as_f64() == Some(5.0)));
-    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::PAD_WITH_ZERO))).as_f64() == Some(6.0)));
+    let mut exchange = crate::tests_support::make_exchange(Value::Map(indexmap::IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND))) == Value::Int(1i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::TRUNCATE))) == Value::Int(0i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND_UP))) == Value::Int(2i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::ROUND_DOWN))) == Value::Int(3i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::DECIMAL_PLACES))) == Value::Int(2i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS))) == Value::Int(3i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::TICK_SIZE))) == Value::Int(4i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::NO_PADDING))) == Value::Int(5i64)));
+    assert!((Value::from(exchange.parse_to_int(Value::Int(ccxt::runtime::PAD_WITH_ZERO))) == Value::Int(6i64)));
 }
