@@ -2125,8 +2125,8 @@ public class BaseExchange implements SharedExchangeSurface {
         return new HashMap<>();
     }
 
-    public <V> HashMap<String, V> createSafeDictionary(boolean isWs) {
-        return new HashMap<>();
+    public <V> Map<String, V> createSafeDictionary(boolean isWs) {
+        return isWs ? new ConcurrentHashMap<>() : new HashMap<>();
     }
 
     public Map<String, Object> convertToSafeDictionary(Object obj) {

@@ -7,7 +7,7 @@ import Exchange from './abstract/btcbox.js';
 import { ExchangeError, InsufficientFunds, InvalidOrder, AuthenticationError, PermissionDenied, InvalidNonce, OrderNotFound, DDoSProtection } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, List, NullableDict, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, List, NullableDict, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -390,7 +390,7 @@ export default class btcbox extends Exchange {
             const free = currencyId + '_balance';
             const freeValue = this.safeString (response, free);
             if (freeValue !== undefined) {
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 const used = currencyId + '_lock';
                 account['free'] = freeValue;
                 account['used'] = this.safeString (response, used);
@@ -818,7 +818,7 @@ export default class btcbox extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -828,7 +828,7 @@ export default class btcbox extends Exchange {
                 url = apiUrl + '/' + this.version + '/' + path + '?' + this.urlencode (params);
             }
         } else if (apiName === 'webApi') {
-            url = this.safeString (this.urls, 'www', '') + '/' + path;
+            url = (this.urls['www'] as string) + '/' + path;
         } else {
             this.checkRequiredCredentials ();
             const nonce = this.numberToString (this.nonce ());
@@ -848,7 +848,7 @@ export default class btcbox extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // resort to defaultErrorHandler
         }
@@ -866,16 +866,24 @@ export default class btcbox extends Exchange {
         throw new ExchangeError (feedback); // unknown message
     }
 
-    override async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}) {
-        let response = await this.fetch2 (path, api, method, params, config);
-        if (typeof response === 'string') {
-            // sometimes the exchange returns whitespace prepended to json
-            const strippedResponse = this.strip (response);
-            if (!this.isJsonEncodedObject (strippedResponse)) {
-                throw new ExchangeError (this.id + ' ' + strippedResponse);
-            }
-            response = JSON.parse (strippedResponse);
+    override async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<Dict | List> {
+        const response = await this.fetch2 (path, api, method, params, config);
+        const text = this.getResponseText (response);
+        if (text === undefined) {
+            return response;
         }
-        return response;
+        return JSON.parse (text);
+    }
+
+    getResponseText (response: Dict | List | string): Str {
+        if (typeof response !== 'string') {
+            return undefined;
+        }
+        // sometimes the exchange returns whitespace prepended to json
+        const strippedResponse = this.strip (response);
+        if (!this.isJsonEncodedObject (strippedResponse)) {
+            throw new ExchangeError (this.id + ' ' + strippedResponse);
+        }
+        return strippedResponse;
     }
 }

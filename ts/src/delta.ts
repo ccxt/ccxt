@@ -6,7 +6,7 @@ import Exchange from './abstract/delta.js';
 import { ExchangeError, InsufficientFunds, BadRequest, BadSymbol, InvalidOrder, AuthenticationError, OrderNotFound, ExchangeNotAvailable, ArgumentsRequired } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type{ Balances, Currency, CurrencyInterface, Greeks, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Position, Leverage, MarginMode, Num, Option, MarginModification, Currencies, Dict, OpenInterest, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, ADL, Status, Endpoint, List, Bool } from './base/types.js';
+import type{ BalanceAccount, Balances, Dictionary, Currency, CurrencyInterface, Greeks, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Position, Leverage, MarginMode, Num, Option, MarginModification, Currencies, Dict, OpenInterest, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, ADL, Status, Endpoint, List, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -355,8 +355,10 @@ export default class delta extends Exchange {
         if (hasSlash) {
             base = this.safeString (symbolBase, 0, '');
         }
-        const optionType = this.safeString (optionParts, hasSlash ? 3 : 0, '');
-        const rawExpiry = this.safeString (optionParts, hasSlash ? 1 : 3, '');
+        const optionTypeIndex = hasSlash ? 3 : 0;
+        const optionType = this.safeString (optionParts, optionTypeIndex, '');
+        const expiryIndex = hasSlash ? 1 : 3;
+        const rawExpiry = this.safeString (optionParts, expiryIndex, '');
         const expiryYear: string = rawExpiry.slice (4);
         const expiryMonth: string = rawExpiry.slice (2, 4);
         const expiryDay: string = rawExpiry.slice (0, 2);
@@ -634,7 +636,8 @@ export default class delta extends Exchange {
         });
     }
 
-    override async loadMarkets (reload = false, params: Dict = {}) {
+    // A literal union keeps the PHP override compatible with the untyped base $reload parameter.
+    override async loadMarkets (reload: true | false = false, params: Dict = {}): Promise<Dictionary<Market>> {
         const markets = await super.loadMarkets (reload, params);
         const currenciesByNumericId = this.safeDict (this.options, 'currenciesByNumericId');
         if ((currenciesByNumericId === undefined) || reload) {
@@ -1439,7 +1442,7 @@ export default class delta extends Exchange {
                 continue;
             }
             const ticker = this.parseTicker (this.safeDict (tickers, i, {}));
-            const symbol = this.safeString (ticker, 'symbol');
+            const symbol = ticker['symbol'];
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -1626,7 +1629,7 @@ export default class delta extends Exchange {
         return this.parseTrades (result, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "time":1605393120,
@@ -1725,7 +1728,7 @@ export default class delta extends Exchange {
             if (currency !== undefined) {
                 code = this.safeString (currency, 'code');
             }
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = this.safeString (balance, 'balance');
             account['free'] = this.safeString (balance, 'available_balance');
             if (code !== undefined) {
@@ -2061,7 +2064,7 @@ export default class delta extends Exchange {
         await this.loadMarkets ();
         const orderType = type + '_order';
         const market = this.market (symbol);
-        const precisionSymbol: string = this.safeString (market, 'symbol', '');
+        const precisionSymbol: string = market['symbol'];
         const request: Dict = {
             'product_id': market['numericId'],
             // 'limit_price': this.priceToPrecision (market['symbol'], price),
@@ -2298,14 +2301,13 @@ export default class delta extends Exchange {
         const clientOrderId = this.safeStringN (params, [ 'clientOrderId', 'client_oid', 'clientOid' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_oid', 'clientOid' ]);
         const request: Dict = {};
-        let response = undefined;
         if (clientOrderId !== undefined) {
             request['client_oid'] = clientOrderId;
-            response = await this.privateGetOrdersClientOrderIdClientOid (this.extend (request, paramsOmitted));
         } else {
             request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId (this.extend (request, paramsOmitted));
         }
+        const requestParams: Dict = this.extend (request, paramsOmitted);
+        const response: Dict = (clientOrderId !== undefined) ? await this.privateGetOrdersClientOrderIdClientOid (requestParams) : await this.privateGetOrdersOrderId (requestParams);
         //
         //     {
         //         "success": true,
@@ -2387,12 +2389,11 @@ export default class delta extends Exchange {
         if (limit !== undefined) {
             request['page_size'] = limit;
         }
-        let response = undefined;
-        if (method === 'privateGetOrders') {
-            response = await this.privateGetOrders (this.extend (request, params));
-        } else if (method === 'privateGetOrdersHistory') {
-            response = await this.privateGetOrdersHistory (this.extend (request, params));
+        if ((method !== 'privateGetOrders') && (method !== 'privateGetOrdersHistory')) {
+            return this.parseOrders ([], market, since, limit);
         }
+        const requestParams: Dict = this.extend (request, params);
+        const response: Dict = (method === 'privateGetOrders') ? await this.privateGetOrders (requestParams) : await this.privateGetOrdersHistory (requestParams);
         //
         //     {
         //         "success": true,
@@ -2602,7 +2603,7 @@ export default class delta extends Exchange {
         type = this.parseLedgerEntryType (type);
         const currencyId = this.safeString (item, 'asset_id');
         const currenciesByNumericId = this.safeDict (this.options, 'currenciesByNumericId');
-        const currencyValue: Currency = this.safeValue (currenciesByNumericId, currencyId, currency);
+        const currencyValue = this.safeDict (currenciesByNumericId, currencyId, currency) as Currency;
         const code = this.safeString (currencyValue, 'code');
         const amount = this.safeString (item, 'amount');
         const timestamp = this.parse8601 (this.safeString (item, 'created_at'));
@@ -2711,7 +2712,7 @@ export default class delta extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'swap', false)) {
+        if (!market['swap']) {
             throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request: Dict = {
@@ -3017,7 +3018,7 @@ export default class delta extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (!this.safeBool (market, 'contract', false)) {
+        if (!market['contract']) {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request: Dict = {
@@ -4233,7 +4234,7 @@ export default class delta extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

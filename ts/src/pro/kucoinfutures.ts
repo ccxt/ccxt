@@ -73,10 +73,10 @@ export default class kucoinfutures extends kucoin {
             'amount': amountToPrecision,
         };
         const toAccountString = this.parseTransferType (toAccount);
-        let response = undefined;
+        let data: Dict;
         if (toAccountString === 'TRADE' || toAccountString === 'MAIN') {
             request['recAccountType'] = toAccountString;
-            response = await this.futuresPrivatePostTransferOut (this.extend (request, params));
+            const response: Dict = await this.futuresPrivatePostTransferOut (this.extend (request, params));
             //
             //     {
             //         "code": "200000",
@@ -101,9 +101,10 @@ export default class kucoinfutures extends kucoin {
             //         }
             //     }
             //
+            data = this.safeDict (response, 'data', {});
         } else if (toAccount === 'future' || toAccount === 'swap' || toAccount === 'contract') {
             request['payAccountType'] = this.parseTransferType (fromAccount);
-            response = await this.futuresPrivatePostTransferIn (this.extend (request, params));
+            const response: Dict = await this.futuresPrivatePostTransferIn (this.extend (request, params));
             //
             //    {
             //        "code": "200000",
@@ -112,10 +113,10 @@ export default class kucoinfutures extends kucoin {
             //        }
             //    }
             //
+            data = this.safeDict (response, 'data', {});
         } else {
             throw new BadRequest (this.id + ' transfer() only supports transfers between future/swap, spot and funding accounts');
         }
-        const data = this.safeDict (response, 'data', {}) as Dict;
         return this.extend (this.parseTransfer (data, currency), {
             'amount': this.parseNumber (amountToPrecision),
             'fromAccount': fromAccount,

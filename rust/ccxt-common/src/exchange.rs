@@ -1500,7 +1500,7 @@ impl Exchange {
     pub fn iso8601(&self, ts: impl crate::value::ScalarArg) -> Value {
         let n = match ts.scalar() {
             crate::value::ScalarRef::Num(Value::Int(n)) => n,
-            crate::value::ScalarRef::Num(Value::Float(f)) => f as i64,
+            crate::value::ScalarRef::Num(Value::Float(f)) if f.is_finite() && f >= 0.0 => f as i64,
             crate::value::ScalarRef::Str(s) => match s.parse::<i64>() { Ok(v) => v, Err(_) => return Value::Null },
             _ => return Value::Null,
         };
@@ -3539,6 +3539,38 @@ mod digest_dispatch_tests {
         assert_eq!(hex_decode("abc"), None);
         assert_eq!(hex_decode("zz"), None);
         assert_eq!(hex_decode(""), Some(vec![]));
+    }
+}
+
+#[cfg(test)]
+mod numeric_input_tests {
+    use super::{BaseCore, Exchange};
+    use crate::exchange_generated::ExchangeBase;
+    use crate::Value;
+
+    #[test]
+    fn nearest_ceiling_preserves_json_number_kind() {
+        let ex = BaseCore::new(Exchange::default());
+        let sizes = Value::from(vec![Value::Float(0.5), Value::Int(10), Value::Int(50)]);
+        for (requested, expected) in [(0, "0.5"), (9, "10"), (50, "50"), (51, "50")] {
+            let selected = ex.find_nearest_ceiling(sizes.clone(), Value::Int(requested));
+            assert_eq!(ex.json_str(&selected), expected);
+        }
+    }
+
+    #[test]
+    fn utc_formatters_accept_finite_float_milliseconds() {
+        let ex = Exchange::default();
+        for ts in [Value::Int(1_700_000_000_000), Value::Float(1_700_000_000_000.75)] {
+            assert_eq!(ex.yyyymmdd(ts.clone(), &[Value::from("")]).as_str(), Some("20231114"));
+            assert_eq!(ex.yymmdd(ts.clone(), &[]).as_str(), Some("231114"));
+            assert_eq!(ex.ymdhms(ts.clone(), &[]).as_str(), Some("2023-11-14 22:13:20"));
+            assert_eq!(ex.iso8601(&ts).as_str(), Some("2023-11-14T22:13:20.000Z"));
+        }
+        for ts in [Value::Float(f64::NAN), Value::Float(f64::INFINITY)] {
+            assert_eq!(ex.ymd(ts.clone(), &[]), Value::Null);
+            assert_eq!(ex.iso8601(&ts), Value::Null);
+        }
     }
 }
 

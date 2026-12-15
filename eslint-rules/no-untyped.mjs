@@ -102,7 +102,9 @@ export default {
     },
     create (context) {
         const options = context.options[0] || {};
-        const baselineMap = options.baseline || loadBaseline ();
+        const baselineMap = options.baseline !== undefined
+            ? options.baseline
+            : (process.env.CCXT_SAFE_NO_BASELINE === '1' ? {} : loadBaseline ());
         const filename = context.filename || context.getFilename ();
         const key = relativeKey (filename);
         const allowed = baselineMap[key] || 0;

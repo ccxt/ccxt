@@ -26,3 +26,45 @@ function test_option_types() {
     assert($value === false);
     assert(!array_key_exists('marginMode', $params));
 }
+
+function test_proxy_callbacks() {
+    $args = array('https://example.com', 'POST', array('X-Test' => '1'), 'body');
+    $callback = function (...$received) use ($args) {
+        assert($received === $args);
+        return 'http://proxy.example';
+    };
+    foreach (array(new Exchange(), new \ccxt\async\Exchange()) as $exchange) {
+        foreach (array('proxy', 'proxyUrlCallback', 'proxy_url_callback') as $key) {
+            $exchange->$key = $callback;
+            assert($exchange->check_proxy_url_settings(...$args) === 'http://proxy.example');
+            $exchange->$key = null;
+        }
+        $exchange->proxy = 'http://static.example';
+        assert($exchange->check_proxy_url_settings(...$args) === 'http://static.example');
+        $exchange->proxy = null;
+        foreach (array('http', 'https', 'socks') as $index => $protocol) {
+            $expected = array(null, null, null);
+            $expected[$index] = 'http://proxy.example';
+            foreach (array('ProxyCallback', '_proxy_callback') as $suffix) {
+                $key = $protocol . $suffix;
+                $exchange->$key = $callback;
+                assert($exchange->check_proxy_settings(...$args) === $expected);
+                $exchange->$key = null;
+            }
+        }
+    }
+}
+
+function test_numeric_options() {
+    foreach (array(new Exchange(), new \ccxt\async\Exchange()) as $exchange) {
+        $exchange->rateLimiterAlgorithm = 'rollingWindow';
+        foreach (array(0.0, 0, '0', 60000) as $window) {
+            $exchange->rollingWindowSize = $window;
+            $exchange->tokenBucket = null;
+            $exchange->init_rest_rate_limiter();
+            $isZero = $window === 0 || $window === 0.0;
+            assert($exchange->tokenBucket['algorithm'] === ($isZero ? 'leakyBucket' : 'rollingWindow'));
+        }
+        assert($exchange->timeframe_from_milliseconds(60000) === '1m');
+    }
+}

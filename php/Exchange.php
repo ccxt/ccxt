@@ -1641,11 +1641,7 @@ class BaseExchange {
 
     public function eth_encode_structured_data($domainData, $messageTypes, $messageData) {
         $typedDataEncoder = new TypedDataEncoder();
-        return $this->binary_concat(
-            hex2bin('1901'),
-            hex2bin(str_replace('0x', '', $typedDataEncoder->hashDomain($domainData))),
-            hex2bin(str_replace('0x', '', $typedDataEncoder->hashEIP712Message($messageTypes, $messageData)))
-        );
+        return hex2bin('1901') . hex2bin(str_replace('0x', '', $typedDataEncoder->hashDomain($domainData))) . hex2bin(str_replace('0x', '', $typedDataEncoder->hashEIP712Message($messageTypes, $messageData)));
     }
 
     public function eth_get_address_from_private_key($private_key) {
