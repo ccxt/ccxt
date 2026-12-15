@@ -17,7 +17,7 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw request frame to send
      */
-    sendSubscription(action: string, channels: string[], messageHashes: string[], subMessageHashes: string[], context?: Dict, params?: Dict, checkHashes?: Strings): Dict;
+    sendSubscription(action: string, channels: string[], messageHashes: string[], subMessageHashes: string[], context?: Dict, params?: Dict, checkHashes?: string[]): Dict;
     /**
      * @method
      * @name polymarket#watchOrderBook
@@ -192,7 +192,7 @@ export default class polymarket extends polymarketRest {
     setBalanceCache(client: Client): void;
     loadBalanceSnapshot(client: Client, messageHash: string): Promise<void>;
     handlePortfolio(client: Client, message: Dict): void;
-    handleAck(client: Client, message: any): void;
+    handleAck(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
     ping(client: Client): {
         id: number;

@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
@@ -116,6 +116,7 @@ class backpack(ccxt.async_support.backpack):
         normalized = self.market_symbols(symbols, None, False)
         symbolsResolved = []
         topics = []
+        topicNames = []
         messageHashes = []
         apiUrls = self.safe_dict(self.urls, 'api', {})
         wsUrls = self.safe_dict(apiUrls, 'ws', {})
@@ -126,9 +127,7 @@ class backpack(ccxt.async_support.backpack):
             market = self.market(normalized[i])
             if (symbols is None) and (stock or (explicitSource == 'External') or (channel is not None)) and (market['stock'] is not True):
                 continue
-            marketSelection = self.handleStockParams(methodName, query, market)
-            marketStock = self.safe_bool(marketSelection, 0, False)
-            marketParams = self.safe_dict(marketSelection, 1, {})
+            marketStock, marketParams = self.handleStockParams(methodName, query, market)
             isRfq = self.safe_string(market['info'], 'marketType') == 'RFQ'
             source = explicitSource
             if source is None:
@@ -161,25 +160,30 @@ class backpack(ccxt.async_support.backpack):
                 topic = 'externalTicker.' + externalBaseId + '_USDC'
             elif (self.safe_string(market, 'executionModel') == 'rfq') and (market['stock'] is not True):
                 raise NotSupported(self.id + ' ' + methodName + '() RFQ venue tickers are only mapped for stock data')
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             messageHash = kind + ':' + symbol + '@' + topic
             subscriptionKey = 'marketData:' + topic
             subscriptions = self.safe_dict(client.subscriptions, subscriptionKey, {})
             if unwatch:
                 subscriptions = self.omit(subscriptions, messageHash)
-                self.clean_unsubscription(client, messageHash, 'unsubscribe:' + messageHash)
+                unsubHash = 'unsubscribe:' + messageHash
+                self.clean_unsubscription(client, messageHash, unsubHash)
                 if bidAsk:
                     del self.bidsasks[symbol]
                 else:
                     del self.tickers[symbol]
             else:
-                subscriptions[messageHash] = {'symbol': symbol, 'bidAsk': bidAsk}
+                added = {}
+                added[messageHash] = {'symbol': symbol, 'bidAsk': bidAsk}
+                subscriptions = self.extend(subscriptions, added)
                 messageHashes.append(messageHash)
             client.subscriptions[subscriptionKey] = subscriptions
-            subscriptionHashes = list(subscriptions.keys())
+            remaining = self.extend({}, subscriptions)
+            subscriptionHashes = list(remaining.keys())
             subscriptionsLength = len(subscriptionHashes)
             if not unwatch or (subscriptionsLength == 0):
                 if not self.in_array(topic, topics):
+                    topicNames.append(topic)
                     topics.append(topic)
             symbolsResolved.append(symbol)
         symbolsResolvedLength = len(symbolsResolved)
@@ -190,7 +194,7 @@ class backpack(ccxt.async_support.backpack):
             topicsLength = len(topics)
             if topicsLength > 0:
                 request = self.extend({'method': 'UNSUBSCRIBE', 'params': topics}, payload)
-                messageHash = 'unsubscribe:marketData:' + ','.join(topics)
+                messageHash = 'unsubscribe:marketData:' + ','.join(topicNames)
                 self.watch_multiple(url, [messageHash], request)
                 client.resolve(True, messageHash)
         else:
@@ -276,17 +280,8 @@ class backpack(ccxt.async_support.backpack):
                     del self.trades[symbol]
             elif messageHash.find('orders') >= 0:
                 if messageHash == 'unsubscribe:orders':
-                    cache = self.orders
-                    if self.orders is not None:
-                        keys = list(cache.keys())
-                        for j in range(0, len(keys)):
-                            symbol = keys[j]
-                            del cache[symbol]
-                else:
-                    symbol = messageHash.replace('unsubscribe:orders:', '')
-                    cache = self.orders
-                    if (self.orders is not None) and (symbol in cache):
-                        del cache[symbol]
+                    # the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    self.orders = None
             elif messageHash.find('positions') >= 0:
                 # the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                 if messageHash == 'unsubscribe:positions':
@@ -379,7 +374,7 @@ class backpack(ccxt.async_support.backpack):
         #
         ticker = self.safe_dict(message, 'data', {})
         stream = self.safe_string(message, 'stream', '')
-        subscriptions = self.safe_dict(client.subscriptions, 'marketData:' + stream, {})
+        subscriptions = self.extend({}, self.safe_dict(client.subscriptions, 'marketData:' + stream, {}))
         hashes = list(subscriptions.keys())
         hashesLength = len(hashes)
         for i in range(0, hashesLength):
@@ -459,7 +454,7 @@ class backpack(ccxt.async_support.backpack):
         """
         data = self.safe_dict(message, 'data', {})
         stream = self.safe_string(message, 'stream', '')
-        subscriptions = self.safe_dict(client.subscriptions, 'marketData:' + stream, {})
+        subscriptions = self.extend({}, self.safe_dict(client.subscriptions, 'marketData:' + stream, {}))
         hashes = list(subscriptions.keys())
         hashesLength = len(hashes)
         for i in range(0, hashesLength):
@@ -533,7 +528,7 @@ class backpack(ccxt.async_support.backpack):
         #     }
         data = self.safe_dict(message, 'data', {})
         stream = self.safe_string(message, 'stream', '')
-        subscriptions = self.safe_dict(client.subscriptions, 'marketData:' + stream, {})
+        subscriptions = self.extend({}, self.safe_dict(client.subscriptions, 'marketData:' + stream, {}))
         hashes = list(subscriptions.keys())
         hashesLength = len(hashes)
         for i in range(0, hashesLength):
@@ -607,7 +602,8 @@ class backpack(ccxt.async_support.backpack):
         """
         query = await self.prepare_ws_stock_params('watchOHLCV', params)
         result = await self.watch_ohlcv_for_symbols([[symbol, timeframe]], since, limit, query)
-        return result[symbol][timeframe]
+        bySymbol = result[symbol]
+        return bySymbol[timeframe]
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
@@ -654,7 +650,7 @@ class backpack(ccxt.async_support.backpack):
             interval = self.safe_string(self.timeframes, tf, tf)
             self.ws_venue_market_id('watchOHLCVForSymbols', market, query)
             topics.append('kline.' + interval + '.' + self.safe_string(market, 'id', ''))
-            messageHashes.append('candles:' + market['symbol'] + ':' + interval)
+            messageHashes.append('candles:' + self.safe_string(market, 'symbol', '') + ':' + interval)
         symbol, timeframe, candles = await self.watch_public(topics, messageHashes, self.omit(query, ['stock', 'source']))
         limitResolved = limit
         if self.newUpdates:
@@ -689,7 +685,7 @@ class backpack(ccxt.async_support.backpack):
             interval = self.safe_string(self.timeframes, tf, tf)
             self.ws_venue_market_id('watchOHLCVForSymbols', market, query)
             topics.append('kline.' + interval + '.' + self.safe_string(market, 'id', ''))
-            messageHashes.append('unsubscribe:candles:' + market['symbol'] + ':' + interval)
+            messageHashes.append('unsubscribe:candles:' + self.safe_string(market, 'symbol', '') + ':' + interval)
         return await self.watch_public(topics, messageHashes, self.omit(query, ['stock', 'source']), True)
 
     def handle_ohlcv(self, client: Client, message: dict):
@@ -715,7 +711,7 @@ class backpack(ccxt.async_support.backpack):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
         market = self.market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         stream = self.safe_string(message, 'stream', '')
         parts = stream.split('.')
         timeframe = self.safe_string(parts, 1, '')
@@ -877,7 +873,7 @@ class backpack(ccxt.async_support.backpack):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
         market = self.market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
@@ -1056,14 +1052,15 @@ class backpack(ccxt.async_support.backpack):
         deltaNonce = self.safe_integer(data, 'u')
         messageHash = 'orderbook:' + symbol
         if nonce is None:
-            cacheLength = len(storedOrderBook.cache)
+            cacheSize = len(storedOrderBook.cache)
+            cacheLength = self.parse_to_int(cacheSize)
             # cache the triggering delta before a synchronous snapshot can inspect the cache
             storedOrderBook.cache.append(data)
             # stock streams can be quiet, so do not wait for more deltas to fetch their snapshot
             market = self.market(symbol)
             isStockMarket = (market['stock'] is True) or ((marketId is not None) and ((marketId.find('.US_') >= 0) or (marketId.find('.HK_') >= 0)))
             defaultSnapshotDelay = 0 if isStockMarket else 10
-            snapshotDelay = self.handle_option('watchOrderBook', 'snapshotDelay', defaultSnapshotDelay)
+            snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', defaultSnapshotDelay))
             if cacheLength == snapshotDelay:
                 self.spawn(self.load_order_book, client, messageHash, symbol, None, {})
             return
@@ -1212,7 +1209,7 @@ class backpack(ccxt.async_support.backpack):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         event = self.safe_string(data, 'e', '')
         parsed: Order
         if (event.find('rfq') == 0) or (event.find('quote') == 0):
@@ -1368,7 +1365,7 @@ class backpack(ccxt.async_support.backpack):
         status = self.parse_ws_order_status(self.safe_string(order, 'X'), market)
         marketId = self.safe_string(order, 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         type = self.safe_string_lower(order, 'o')
         timeInForce = self.safe_string(order, 'f')
         side = self.parse_ws_order_side(self.safe_string(order, 'S'))
@@ -1448,7 +1445,8 @@ class backpack(ccxt.async_support.backpack):
             for i in range(0, len(symbolsNormalized)):
                 symbol = symbolsNormalized[i]
                 messageHashes.append('positions' + ':' + symbol)
-                topics.append('account.positionUpdate.' + self.market_id(symbol))
+                marketId = self.safe_string(self.market(symbol), 'id', '')
+                topics.append('account.positionUpdate.' + marketId)
         else:
             messageHashes.append('positions')
             topics.append('account.positionUpdate')
@@ -1476,7 +1474,8 @@ class backpack(ccxt.async_support.backpack):
             for i in range(0, len(symbolsNormalized)):
                 symbol = symbolsNormalized[i]
                 messageHashes.append('unsubscribe:positions' + ':' + symbol)
-                topics.append('account.positionUpdate.' + self.market_id(symbol))
+                marketId = self.safe_string(self.market(symbol), 'id', '')
+                topics.append('account.positionUpdate.' + marketId)
         else:
             messageHashes.append('unsubscribe:positions')
             topics.append('account.positionUpdate')
@@ -1545,7 +1544,7 @@ class backpack(ccxt.async_support.backpack):
         id = self.safe_string(position, 'i')
         marketId = self.safe_string(position, 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         notional = self.safe_string(position, 'n')
         liquidationPrice = self.safe_string(position, 'l')
         entryPrice = self.safe_string(position, 'b')
@@ -1555,13 +1554,13 @@ class backpack(ccxt.async_support.backpack):
         markPrice = self.safe_string(position, 'M')
         netQuantity = self.safe_number(position, 'q')
         hedged = False
-        side = 'long'
+        side = None
         if netQuantity is not None:
+            side = 'long'
             if 0 > netQuantity:
                 side = 'short'
         else:
             hedged = None
-            side = None
         microseconds = self.safe_integer(position, 'E', 0)
         timestamp = self.parse_to_int(microseconds / 1000)
         maintenanceMarginPercentage = self.safe_number(position, 'm')
@@ -1619,7 +1618,7 @@ class backpack(ccxt.async_support.backpack):
         elif event == 'positionAdjusted' or event == 'positionOpened' or event == 'positionClosed' or event == 'positionUpdated':
             self.handle_positions(client, message)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         id: null,

@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -16,11 +15,11 @@ pub fn testIncrementingNonce() {
     }));
     // seed lastNonce above the current clock so two successive calls land in the same
     // tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
-    let mut seed: Value = Value::Int(9999999999999);
-    add_element_to_object(&mut exchange.options, &Value::Str("lastNonce".into()), seed.clone());
-    let mut first: i64 = exchange.incrementing_nonce();
+    let seed: Value = Value::Int(9999999999999);
+    std::sync::Arc::make_mut(&mut exchange.options).insert("lastNonce".to_string(), seed.clone());
+    let first: i64 = exchange.incrementing_nonce();
     let mut second: i64 = exchange.incrementing_nonce();
-    assert!(ccxt::runtime::is_true(&(((first as f64) > seed.as_f64().unwrap_or(f64::NAN)))));
-    assert!(ccxt::runtime::is_true(&((second == ((first + 1))))));
-    assert!(ccxt::runtime::is_true(&((second > first))));
+    assert!((first as f64) > seed.as_f64().unwrap_or(f64::NAN));
+    assert!((second == ((first + 1))));
+    assert!(second > first);
 }

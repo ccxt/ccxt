@@ -1200,6 +1200,17 @@ public class MexcApi extends Exchange
     }
 
     /**
+     * Calls the contractPublicGetFundingRate endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  contractPublicGetFundingRate (Object... optionalArgs)
+    {
+        return this.callAsync ("contractPublicGetFundingRate", optionalArgs);
+    }
+
+    /**
      * Calls the contractPublicGetFundingRateSymbol endpoint.
      *
      * @param optionalArgs the request parameters

@@ -21,7 +21,7 @@ function test_fetch_leverage_tiers($exchange, $skipped_properties, $symbol) {
     $tier_keys = is_array($tiers) ? array_keys($tiers) : array();
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $tier_keys, $symbol);
     for ($i = 0; $i < count($tier_keys); $i++) {
-        $tiers_for_symbol = $tiers[$tier_keys[$i]];
+        $tiers_for_symbol = $exchange->safe_list($tiers, $tier_keys[$i], []);
         assert_non_emtpy_array($exchange, $skipped_properties, $method, $tiers_for_symbol, $symbol);
         for ($j = 0; $j < count($tiers_for_symbol); $j++) {
             test_leverage_tier($exchange, $skipped_properties, $method, $tiers_for_symbol[$j]);

@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -8,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -16,15 +16,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchPositions extends BaseTest {
-    public CompletableFuture<Object> testFetchPositions(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchPositions(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchPositions";
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         // without symbol
-        Object positions = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchPositions", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
+        Object positions = (exchange.fetchPositions((List<String>) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, positions, symbol);
         for (var i = 0; i < ((List<?>)positions).size(); i++)
         {
@@ -32,13 +32,13 @@ public class TestFetchPositions extends BaseTest {
         }
         // TestSharedMethods.AssertTimestampOrder (exchange, method, undefined, positions); // currently order of positions does not make sense
         // with symbol
-        Object positionsForSymbol = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchPositions", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+        Object positionsForSymbol = (exchange.fetchPositions(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
         Assert((positionsForSymbol instanceof List), ((((exchange.id + " ") + method) + " must return an array, returned ") + exchange.json(positionsForSymbol)));
         Integer positionsForSymbolLength = ((List<?>)positionsForSymbol).size();
         Assert((positionsForSymbolLength == null || positionsForSymbolLength <= 4), ((((exchange.id + " ") + method) + " positions length for particular symbol should be less than 4, returned ") + exchange.json(positionsForSymbol)));
         for (var i = 0; i < ((List<?>)positionsForSymbol).size(); i++)
         {
-            TestPosition.testPosition(exchange, skippedProperties, method, (positionsForSymbol == null || i < 0 || i >= ((List<?>)positionsForSymbol).size() ? null : ((List<?>)positionsForSymbol).get(i)), (String) (symbol), now);
+            TestPosition.testPosition(exchange, skippedProperties, method, (positionsForSymbol == null || i < 0 || i >= ((List<?>)positionsForSymbol).size() ? null : ((List<?>)positionsForSymbol).get(i)), symbol, now);
         }
         // TestSharedMethods.AssertTimestampOrder (exchange, method, symbol, positionsForSymbol);
         return true;

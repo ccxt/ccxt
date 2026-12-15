@@ -139,7 +139,7 @@ class nado extends nado$1["default"] {
             markets.push(market);
             messageHashes.push('trade:' + market['symbol']);
         }
-        const trades = await this.watchPublicMultiple('trade', markets, messageHashes, params);
+        const trades = await this.watchPublicMultiple('trade', markets, messageHashes, undefined, params);
         const first = this.safeDict(trades, 0);
         const tradeSymbol = this.safeString(first, 'symbol');
         let limitResolved = limit;
@@ -171,7 +171,7 @@ class nado extends nado$1["default"] {
             markets.push(market);
             messageHashes.push('trade:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple('trade', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple('trade', markets, messageHashes, undefined, params);
     }
     /**
      * @method
@@ -237,7 +237,7 @@ class nado extends nado$1["default"] {
                 this.orderbooks[market['symbol']] = this.orderBook(snapshot, limit);
             }
         }
-        const orderbook = await this.watchPublicMultiple('book_depth', markets, messageHashes, params);
+        const orderbook = await this.watchPublicMultiple('book_depth', markets, messageHashes, undefined, params);
         return orderbook.limit();
     }
     /**
@@ -263,7 +263,7 @@ class nado extends nado$1["default"] {
             markets.push(market);
             messageHashes.push('orderbook:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple('book_depth', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple('book_depth', markets, messageHashes, undefined, params);
     }
     /**
      * @method
@@ -323,7 +323,7 @@ class nado extends nado$1["default"] {
                 'granularity': this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)),
             }, params));
         }
-        const [resultSymbol, resultTimeframe, stored] = await this.watchPublicMultiple('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        const [resultSymbol, resultTimeframe, stored] = await this.watchPublicMultiple('latest_candlestick', markets, messageHashes, subscriptionParams, params);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit(resultSymbol, limit);
@@ -374,7 +374,7 @@ class nado extends nado$1["default"] {
                 'granularity': this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)),
             }, params));
         }
-        return await this.unWatchPublicMultiple('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        return await this.unWatchPublicMultiple('latest_candlestick', markets, messageHashes, subscriptionParams, params);
     }
     /**
      * @method
@@ -991,7 +991,7 @@ class nado extends nado$1["default"] {
         const stream = {
             'type': streamType,
         };
-        if (market !== undefined) {
+        if (this.safeString(market, 'id') !== undefined) {
             stream['product_id'] = this.parseToInt(this.safeString(market, 'id'));
         }
         const request = {
@@ -1124,7 +1124,7 @@ class nado extends nado$1["default"] {
             'id': id,
         };
     }
-    async watchPublicMultiple(streamType, markets, messageHashes, params = {}, subscriptionParams = undefined) {
+    async watchPublicMultiple(streamType, markets, messageHashes, subscriptionParams, params = {}) {
         const url = this.safeString(this.urls['api']['ws'], 'subscriptions');
         const client = this.client(url);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -1167,7 +1167,7 @@ class nado extends nado$1["default"] {
         };
         return await this.watch(url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
-    async unWatchPublicMultiple(streamType, markets, messageHashes, params = {}, subscriptionParams = undefined) {
+    async unWatchPublicMultiple(streamType, markets, messageHashes, subscriptionParams, params = {}) {
         const url = this.safeString(this.urls['api']['ws'], 'subscriptions');
         const client = this.client(url);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -1339,7 +1339,7 @@ class nado extends nado$1["default"] {
         const marketId = this.safeString(message, 'product_id');
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
-        const granularity = this.safeInteger(message, 'granularity');
+        const granularity = this.safeString(message, 'granularity');
         const timeframe = this.findTimeframe(granularity);
         if (timeframe === undefined) {
             return;
@@ -1592,7 +1592,7 @@ class nado extends nado$1["default"] {
                     'bid': this.parseX18(bid),
                     'info': bbo,
                 }, market);
-                const symbol = market['symbol'];
+                const symbol = this.safeString(market, 'symbol', '');
                 result[symbol] = ticker;
             }
         }
@@ -1736,12 +1736,11 @@ class nado extends nado$1["default"] {
         const subscriptions = Object.keys(client.subscriptions);
         for (let i = 0; i < subscriptions.length; i++) {
             const unsubscribeHash = subscriptions[i];
-            const subscription = this.safeDict(client.subscriptions, unsubscribeHash);
-            const subscriptionId = this.safeString(subscription, 'id');
+            const subscriptionId = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), 'id');
             if (subscriptionId !== id) {
                 continue;
             }
-            const messageHash = this.safeString(subscription, 'messageHash');
+            const messageHash = this.safeString(this.safeDict(client.subscriptions, unsubscribeHash), 'messageHash');
             if (messageHash !== undefined) {
                 this.cleanUnsubscription(client, messageHash, unsubscribeHash);
                 this.handleUnsubscriptionCache(messageHash);
@@ -1767,8 +1766,12 @@ class nado extends nado$1["default"] {
             const parts = messageHash.split(':');
             const timeframe = this.safeString(parts, 1);
             const symbol = this.safeString(parts, 2);
-            if ((symbol !== undefined) && (timeframe !== undefined) && (symbol in this.ohlcvs) && (timeframe in this.ohlcvs[symbol])) {
-                delete this.ohlcvs[symbol][timeframe];
+            if ((symbol !== undefined) && (timeframe !== undefined)) {
+                if (symbol in this.ohlcvs) {
+                    if (timeframe in this.ohlcvs[symbol]) {
+                        delete this.ohlcvs[symbol][timeframe];
+                    }
+                }
             }
         }
         else if (messageHash.indexOf('ticker:') === 0) {

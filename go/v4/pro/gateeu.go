@@ -21,8 +21,8 @@ func newGateeu() *Gateeu {
 func (this *Gateeu) Describe() map[string]any {
 	// eslint-disable-next-line new-cap
 	restInstance := ccxt.NewGateeu(nil)
-	var restDescribe any = restInstance.Describe()
-	var parentWsDescribe any = this.base.DescribeData()
+	var restDescribe map[string]any = restInstance.Describe()
+	var parentWsDescribe map[string]any = this.base.DescribeData()
 	// the ws describe-data must be applied on top of the rest describe,
 	// otherwise the explicit-undefined watch* defaults of the rest 'has'
 	// block wipe the parent's ws capability flags in the deep extend

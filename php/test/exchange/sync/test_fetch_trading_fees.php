@@ -16,7 +16,7 @@ function test_fetch_trading_fees($exchange, $skipped_properties) {
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $symbols);
     for ($i = 0; $i < count($symbols); $i++) {
         $symbol = $symbols[$i];
-        test_trading_fee($exchange, $skipped_properties, $method, $symbol, $fees[$symbol]);
+        test_trading_fee($exchange, $skipped_properties, $method, $symbol, $exchange->safe_value($fees, $symbol));
     }
     return true;
 }

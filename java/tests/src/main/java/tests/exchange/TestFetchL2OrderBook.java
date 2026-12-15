@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,13 +13,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchL2OrderBook extends BaseTest {
-    public CompletableFuture<Object> testFetchL2OrderBook(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchL2OrderBook(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchL2OrderBook";
-        Object orderBook = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchL2OrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object orderBook = (exchange.fetchL2OrderBook(symbol, (Long) null, new HashMap<String, Object>() {{}})).join();
         TestOrderBook.testOrderBook(exchange, skippedProperties, method, orderBook, symbol);
         return true;
         });

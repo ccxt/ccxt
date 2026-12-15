@@ -13,11 +13,11 @@ func TestIncrementingNonce() {
 	}, map[string]any{}, exchange)
 	// seed lastNonce above the current clock so two successive calls land in the same
 	// tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
-	var seed int = 9999999999999
-	ccxt.AddElementToObject(exchange.Options, "lastNonce", seed)
-	var first any = exchange.IncrementingNonce()
-	var second any = exchange.IncrementingNonce()
-	assert(ccxt.IsGreaterThan(first, seed), "incrementingNonce should bump past the stored lastNonce")
-	assert((second == ccxt.Add(first, 1)), "two incrementingNonce calls in the same tick should return n and n + 1")
-	assert(ccxt.IsGreaterThan(second, first), "incrementingNonce should be strictly increasing")
+	var seed int64 = 9999999999999
+	exchange.Options.Store("lastNonce", seed)
+	var first int64 = exchange.IncrementingNonce()
+	var second int64 = exchange.IncrementingNonce()
+	assert((first > seed), "incrementingNonce should bump past the stored lastNonce")
+	assert((second == first+1), "two incrementingNonce calls in the same tick should return n and n + 1")
+	assert((second > first), "incrementingNonce should be strictly increasing")
 }

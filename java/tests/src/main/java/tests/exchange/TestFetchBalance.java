@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,13 +13,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchBalance extends BaseTest {
-    public CompletableFuture<Object> testFetchBalance(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFetchBalance(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchBalance";
-        Object response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchBalance", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Object response = (exchange.fetchBalance(new HashMap<String, Object>() {{}})).join();
         TestBalance.testBalance(exchange, skippedProperties, method, response);
         return true;
         });

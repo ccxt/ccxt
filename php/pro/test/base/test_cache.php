@@ -599,16 +599,37 @@ function test_ws_cache() {
         'side' => 'long',
         'contracts' => 3,
     )); // create short position
-    assert($cache_symbol_side_4[0]['symbol'] === $symbol);
-    assert($cache_symbol_side_4[1]['symbol'] === $symbol2);
+    assert(equals($cache_symbol_side_4, [array(
+    'symbol' => $symbol,
+    'side' => 'long',
+    'contracts' => 1,
+), array(
+    'symbol' => $symbol2,
+    'side' => 'long',
+    'contracts' => 2,
+), array(
+    'symbol' => $symbol3,
+    'side' => 'long',
+    'contracts' => 3,
+)]));
     $cache_symbol_side_4->append(array(
         'symbol' => $symbol2,
         'side' => 'long',
         'contracts' => 4,
     )); // update first position
-    assert($cache_symbol_side_4[0]['contracts'] === 1 && $cache_symbol_side_4[0]['symbol'] === $symbol);
-    assert($cache_symbol_side_4[1]['contracts'] === 3 && $cache_symbol_side_4[1]['symbol'] === $symbol3);
-    assert($cache_symbol_side_4[2]['contracts'] === 4 && $cache_symbol_side_4[2]['symbol'] === $symbol2);
+    assert(equals($cache_symbol_side_4, [array(
+    'symbol' => $symbol,
+    'side' => 'long',
+    'contracts' => 1,
+), array(
+    'symbol' => $symbol3,
+    'side' => 'long',
+    'contracts' => 3,
+), array(
+    'symbol' => $symbol2,
+    'side' => 'long',
+    'contracts' => 4,
+)]));
     $array_length = count($cache_symbol_side_4);
     assert($array_length === 3);
     // ----------------------------------------------------------------------------
@@ -688,8 +709,15 @@ function test_ws_cache() {
     ));
     $reappended_by_side_length = count($cache_clear_by_side);
     assert($reappended_by_side_length === 2);
-    assert($cache_clear_by_side[0]['contracts'] === 3);
-    assert($cache_clear_by_side[1]['contracts'] === 4);
+    assert(equals($cache_clear_by_side, [array(
+    'symbol' => 'BTC/USDT',
+    'side' => 'long',
+    'contracts' => 3,
+), array(
+    'symbol' => 'ETH/USDT',
+    'side' => 'long',
+    'contracts' => 4,
+)]));
     // ----------------------------------------------------------------------------
     // test a falsy maxSize means unbounded, it must not swallow rows
     $cache_unbounded = new ArrayCache(0);
@@ -723,9 +751,13 @@ function test_ws_cache() {
         'status' => 'closed',
     ));
     assert(count($cache_partial) === 1);
-    assert($cache_partial[0]['status'] === 'closed');
-    assert($cache_partial[0]['amount'] === 5);
-    assert($cache_partial[0]['fee'] === 7);
+    assert(equals($cache_partial, [array(
+    'symbol' => 'BTC/USDT',
+    'id' => 'a1',
+    'status' => 'closed',
+    'amount' => 5,
+    'fee' => 7,
+)]));
     // ----------------------------------------------------------------------------
     // test the symbol and the id are matched as two separate fields - concatenating
     // them makes ('BTC/USDT1', '2') collide with ('BTC/USDT', '12')
@@ -741,8 +773,15 @@ function test_ws_cache() {
         'i' => 2,
     ));
     assert(count($cache_colliding) === 2);
-    assert($cache_colliding[0]['i'] === 1);
-    assert($cache_colliding[1]['i'] === 2);
+    assert(equals($cache_colliding, [array(
+    'symbol' => 'BTC/USDT1',
+    'id' => '2',
+    'i' => 1,
+), array(
+    'symbol' => 'BTC/USDT',
+    'id' => '12',
+    'i' => 2,
+)]));
     // ----------------------------------------------------------------------------
     // test two symbols may share one order id - matching on the id alone splices
     // out the wrong row, so assert the positional contents and not just the count
@@ -842,8 +881,12 @@ function test_ws_cache() {
         'status' => 'closed',
     ));
     assert(count($cache_numeric_id) === 1);
-    assert($cache_numeric_id[0]['status'] === 'closed');
-    assert($cache_numeric_id[0]['amount'] === 5);
+    assert(equals($cache_numeric_id, [array(
+    'symbol' => 'BTC/USDT',
+    'id' => 1,
+    'status' => 'closed',
+    'amount' => 5,
+)]));
     // ----------------------------------------------------------------------------
     // test eviction removes the emptied outer bucket too - a stream of short-lived
     // symbols used to leak one empty object per symbol into the hashmap forever,

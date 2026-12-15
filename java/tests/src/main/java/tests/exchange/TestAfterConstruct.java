@@ -1,11 +1,11 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -16,80 +16,85 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestAfterConstruct extends BaseTest {
-    public CompletableFuture<Object> testAfterConstruct(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testAfterConstruct(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-        if (!(Helpers.inOp(skippedProperties, "networks")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("networks"))))
         {
             testOptionsNetworks(exchange, skippedProperties);
         }
+        // inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+        // call in java that the test package cannot resolve
+        List<Object> allowedModes = new ArrayList<Object>(Arrays.asList(SIGNIFICANT_DIGITS, TICK_SIZE));
+        Assert(exchange.inArray(exchange.precisionMode, allowedModes), "exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE");
         return true;
         });
 
     }
-    public static void testOptionsNetworks(BaseExchange exchange, Object skippedProperties)
+    public static void testOptionsNetworks(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
-        if (!(Helpers.inOp(skippedProperties, "networks")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("networks"))))
         {
             // only allow these whitelisted unified networkCodes to be repeated
             List<String> allowedUnifiedAliases = new ArrayList<String>(Arrays.asList("BTC", "ERC20", "ETH", "TRX", "TRC20", "BRC20", "CRONOS", "CRC20", "CRO", "BEP20", "BSC", "HECO", "HRC20", "HT", "OP", "OPTIMISM", "SOL", "POLYGON", "MATIC", "CARDANO", "ADA", "ATOM", "COSMOS"));
             // safeDict, not exchange.options['networks']: a direct missing-key access throws
             // KeyError in Python (e.g. an exchange whose options has no 'networks', like the
             // hyperliquid prediction market)
-            Object networks = exchange.safeDict(exchange.options, "networks", null);
+            Map<String, Object> networks = exchange.safeDict(exchange.options, "networks", null);
             if (java.util.Objects.equals(networks, null))
             {
                 return;
             }
             // 1) ensure 'networks' dictionary exists in options
             Assert(exchange.isDictionary(networks), "exchange.options[\"networks\"] is not a dict");
-            if ((((Map<String, Object>)networks).size() == 0))
+            if (((networks == null ? 0 : networks.size()) == 0))
             {
                 return;
             }
             // 2) ensure 'networksById' dictionary exists in options
-            Assert(((Map<?, ?>)exchange.options).containsKey("networksById"), "exchange.options[\"networksById\"] is not set");
-            Assert(exchange.isDictionary(((Map<String, Object>)exchange.options).get("networksById")), "exchange.options[\"networksById\"] is not a dict");
+            Assert((exchange.options != null && exchange.options.containsKey("networksById")), "exchange.options[\"networksById\"] is not set");
+            Assert(exchange.isDictionary((exchange.options == null ? null : exchange.options.get("networksById"))), "exchange.options[\"networksById\"] is not a dict");
             //
-            List<Object> networkCodes = Helpers.objectKeys(((Map<String, Object>)exchange.options).get("networks"));
+            List<Object> networkCodes = (networks == null ? new ArrayList<Object>() : new ArrayList<Object>(networks.keySet()));
             // 3) ensure that the same network-id is not assigned to multiple networkCodes
             List<Object> collectedNetworkIds = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; i < networkCodes.size(); i++)
             {
                 Object networkCode = (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i));
-                Object networkId = Helpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
-                if (!Helpers.isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
+                Object networkId = (networks == null || networkCode == null ? null : networks.get(networkCode));
+                if (!exchange.inArray(networkCode, allowedUnifiedAliases))
                 {
-                    Assert(!Helpers.isTrue(exchange.inArray(networkId, collectedNetworkIds)), (("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"" + networkId) + "\""));
+                    Assert(!exchange.inArray(networkId, collectedNetworkIds), (("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"" + networkId) + "\""));
                 }
-                ((List<Object>)collectedNetworkIds).add(networkId);
+                collectedNetworkIds.add(networkId);
             }
             // 4) ensure that there are no same networkCode with different case (uppercase/lowercase)
             List<String> collectedNetworkCodes = new ArrayList<String>(Arrays.asList());
             for (var i = 0; i < networkCodes.size(); i++)
             {
                 String networkCodeLower = ((String)((networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i)))).toLowerCase();
-                Assert(!Helpers.isTrue(exchange.inArray(networkCodeLower, collectedNetworkCodes)), (("exchange.options[\"networks\"] contains multiple networkCodes with the same networkCode \"" + (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i))) + "\" in different uppercase/lowercase format"));
+                Assert(!exchange.inArray(networkCodeLower, collectedNetworkCodes), (("exchange.options[\"networks\"] contains multiple networkCodes with the same networkCode \"" + (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i))) + "\" in different uppercase/lowercase format"));
                 collectedNetworkCodes.add(networkCodeLower);
             }
             // 5) test networkCodeToId & networkIdToCode
             for (var i = 0; i < networkCodes.size(); i++)
             {
                 Object networkCode = (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i));
-                Object networkId = Helpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
+                Object networkId = (networks == null || networkCode == null ? null : networks.get(networkCode));
                 // check networkCodeToId
-                Object networkIdConverted = exchange.networkCodeToId((String) (networkCode), (String) null);
+                String networkIdConverted = exchange.networkCodeToId((String) (networkCode), (String) null);
                 Assert(java.util.Objects.equals(networkId, networkIdConverted), (((((((("exchange.networkCodeToId (\"" + networkCode) + "\")=\"") + networkIdConverted) + "\" does not match exchange.options[\"networks\"][\"") + networkCode) + "\"]=\"") + networkId) + "\""));
                 // ensure it exists in networksById
-                Assert(Helpers.inOp(((Map<String, Object>)exchange.options).get("networksById"), networkId), (("exchange.options[\"networksById\"] does not contain networkId \"" + networkId) + "\""));
+                Map<String, Object> networksById = exchange.safeDict(exchange.options, "networksById", new HashMap<String, Object>() {{}});
+                Assert((networksById != null && networkId != null && networksById.containsKey(networkId)), (("exchange.options[\"networksById\"] does not contain networkId \"" + networkId) + "\""));
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
-                if (!Helpers.isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
+                if (!exchange.inArray(networkCode, allowedUnifiedAliases))
                 {
-                    Assert(java.util.Objects.equals(Helpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId), networkCode), (((((("exchange.options[\"networksById\"][\"" + networkId) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + Helpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId)) + "\""));
+                    Assert(java.util.Objects.equals((networksById == null || !(networkId instanceof String) ? null : networksById.get(networkId)), networkCode), (((((("exchange.options[\"networksById\"][\"" + networkId) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + (networksById == null || !(networkId instanceof String) ? null : networksById.get(networkId))) + "\""));
                     // check networkIdToCode conversion back
-                    Object networkCodeConverted = exchange.networkIdToCode(Helpers.toStringArg(networkId), (String) null);
+                    String networkCodeConverted = exchange.networkIdToCode(networkIdConverted, (String) null);
                     Assert(java.util.Objects.equals(networkCode, networkCodeConverted), (((((("exchange.networkIdToCode (\"" + networkId) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));
                 }
             }

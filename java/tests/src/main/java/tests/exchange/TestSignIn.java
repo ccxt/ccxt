@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,15 +13,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestSignIn extends BaseTest {
-    public CompletableFuture<Object> testSignIn(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testSignIn(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "signIn";
-        if (!java.util.Objects.equals(Helpers.GetValue(exchange.has, method), null) && !java.util.Objects.equals(Helpers.GetValue(exchange.has, method), false))
+        if (!java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), null) && !java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), false))
         {
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "signIn", new Object[]{new HashMap<String, Object>() {{}}})).join();
+            (exchange.signIn(new HashMap<String, Object>() {{}})).join();
         }
         return true;
         });

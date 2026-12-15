@@ -166,10 +166,11 @@ def test_yymmdd():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    test_ms = 1750123456789  # 17 June 2025
+    now_ms = exchange.milliseconds()
+    test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.yymmdd(test_ms, '_')
     assert value == '25_06_17'
-    value2 = exchange.yymmdd(exchange.milliseconds())
+    value2 = exchange.yymmdd(now_ms)
     assert len(value2) == 6
     int_num = exchange.parse_to_int(value2)
     assert int_num > 260000 and int_num < 360000  # date between 2026 and 2036
@@ -179,10 +180,11 @@ def test_yyyymmdd():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    test_ms = 1750123456789  # 17 June 2025
+    now_ms = exchange.milliseconds()
+    test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.yyyymmdd(test_ms, '_')
     assert value == '2025_06_17'
-    value2 = exchange.yyyymmdd(exchange.milliseconds())
+    value2 = exchange.yyyymmdd(now_ms)
     assert len(value2) == 10
     int_num = exchange.parse_to_int((value2.replace('-', '')).replace('-', ''))
     assert int_num > 20260000 and int_num < 20360000  # date between 2026 and 2036
@@ -192,7 +194,8 @@ def test_ymd():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    test_ms = 1750123456789  # 17 June 2025
+    now_ms = exchange.milliseconds()
+    test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.ymd(test_ms, '_')
     assert value == '2025_06_17'
 
@@ -201,7 +204,8 @@ def test_ymdhms():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    test_ms = 1750123456789  # 17 June 2025
+    now_ms = exchange.milliseconds()
+    test_ms = now_ms - now_ms + 1750123456789  # 17 June 2025, typed like a clock reading
     value = exchange.ymdhms(test_ms, '_')
     assert value == '2025-06-17_01:24:16' or value == '2025-06-17_01:24:17'  # todo: php/py rounds up to 17
 

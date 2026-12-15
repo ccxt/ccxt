@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestAccount extends BaseTest {
-    public static void testAccount(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testAccount(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );
@@ -25,8 +24,8 @@ public class TestAccount extends BaseTest {
             put( "id", "12345" );
         }};
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("code", "id"));
-        TestSharedMethods.AssertStructure(exchange, skippedProperties, (String) (method), entry, format, emptyAllowedFor);
-        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, (String) (method), entry, (String) (((Map<String, Object>)entry).get("code")));
+        TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
+        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (((Map<String, Object>)entry).get("code")));
     }
 
 }

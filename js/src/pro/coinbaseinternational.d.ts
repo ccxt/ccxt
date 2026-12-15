@@ -429,7 +429,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @returns {object} the exchange response
      */
     unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
-    handleTrades(client: Client, message: Dict): Dict;
+    handleTrades(client: Client, message: Dict): void;
     /**
      * @method
      * @name coinbaseinternational#watchOrderBook
@@ -486,7 +486,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
     resubscribeOrderBook(channel: string): Promise<void>;
     handleDelta(bookside: any, delta: any): void;
     handleDeltas(bookside: any, deltas: any[]): void;
-    handleErrorMessage(client: Client, message: any): Bool;
+    handleErrorMessage(client: Client, message: Dict): Bool;
     handleHeartbeat(client: Client, message: Dict): Promise<void>;
     handleMessage(client: Client, message: Dict): void;
     handleAuthenticationMessage(client: Client, message: Dict): void;
@@ -525,7 +525,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -542,7 +542,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -737,5 +737,5 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {bool} [params.invalidate_token] whether to invalidate session tokens, default true
      * @returns {object} the exchange response
      */
-    logoutWs(params?: Dict): Promise<undefined>;
+    logoutWs(params?: Dict): Promise<void>;
 }

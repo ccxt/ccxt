@@ -7,14 +7,14 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchMarketLeverageTiers(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchMarketLeverageTiers(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchMarketLeverageTiers";
-        object tiers = await invokeExchangeDynamically(exchange, "fetchMarketLeverageTiers", symbol);
+        List<object> tiers = await invokeExchangeDynamicallyList(exchange, "fetchMarketLeverageTiers", symbol);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tiers, symbol);
-        for (int j = 0; j < getArrayLength(tiers); j++)
+        for (int j = 0; j < (tiers?.Count ?? 0); j++)
         {
-            testLeverageTier(exchange, skippedProperties, method, getValue(tiers, j));
+            testLeverageTier(exchange, skippedProperties, method, (tiers != null && j >= 0 && j < tiers.Count ? tiers[j] : null));
         }
         return true;
     }

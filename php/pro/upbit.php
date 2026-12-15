@@ -47,8 +47,11 @@ class upbit extends \ccxt\async\upbit {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsRequested = ($symbols === null) ? $this->symbols : $symbols;
-        $symbolsNormalized = $this->market_symbols($symbolsRequested);
+        $symbolsNormalized = $this->symbols;
+        $requestedSymbols = $this->market_symbols($symbols);
+        if ($requestedSymbols !== null) {
+            $symbolsNormalized = $requestedSymbols;
+        }
         $marketIds = $this->market_ids($symbolsNormalized);
         $url = $this->implode_params($this->safe_string($this->urls['api'], 'ws'), array(
             'hostname' => $this->hostname,
@@ -77,7 +80,8 @@ class upbit extends \ccxt\async\upbit {
                 'ticket' => $this->uuid(),
             ),
         );
-        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $channelsByHash = $this->extend(array(), $subscriptions);
+        $channelKeys = is_array($channelsByHash) ? array_keys($channelsByHash) : array();
         for ($i = 0; $i < count($channelKeys); $i++) {
             $key = $channelKeys[$i];
             $finalMessage[] = $subscriptions[$key];
@@ -121,7 +125,8 @@ class upbit extends \ccxt\async\upbit {
             }
             return $tickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        $tickerSymbols = $this->market_symbols($symbols);
+        return $this->filter_by_array($this->tickers, 'symbol', $tickerSymbols);
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -251,12 +256,12 @@ class upbit extends \ccxt\async\upbit {
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
         $ticker = $this->parse_ticker($message);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
             $this->tickers[$symbol] = $ticker;
+            $messageHash = 'ticker:' . $symbol;
+            $client->resolve($ticker, $messageHash);
         }
-        $messageHash = 'ticker:' . $symbol;
-        $client->resolve($ticker, $messageHash);
     }
 
     public function handle_order_book(Client $client, array $message) {
@@ -331,7 +336,7 @@ class upbit extends \ccxt\async\upbit {
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
         $trade = $this->parse_trade($message);
-        $symbol = $trade['symbol'];
+        $symbol = $this->safe_string($trade, 'symbol');
         if ($symbol === null) {
             return;
         }
@@ -428,9 +433,11 @@ class upbit extends \ccxt\async\upbit {
                 'ticket' => $this->uuid(),
             ),
         );
-        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $channelsByKey = $this->extend(array(), $subscriptions);
+        $channelKeys = is_array($channelsByKey) ? array_keys($channelsByKey) : array();
         for ($i = 0; $i < count($channelKeys); $i++) {
-            $message[] = $subscriptions[$channelKeys[$i]];
+            $storedKey = $channelKeys[$i];
+            $message[] = $subscriptions[$storedKey];
         }
         return Async\await($this->watch($url, $messageHashResolved, $message, $messageHashResolved));
     }

@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,13 +13,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchMarginMode extends BaseTest {
-    public CompletableFuture<Object> testFetchMarginMode(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchMarginMode(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchMarginMode";
-        Object marginMode = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchMarginMode", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
+        Object marginMode = (exchange.fetchMarginMode(symbol, new HashMap<String, Object>() {{}})).join();
         TestMarginMode.testMarginMode(exchange, skippedProperties, method, marginMode);
         return true;
         });

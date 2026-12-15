@@ -3,15 +3,14 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchBalance(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method: Value = Value::Str("fetchBalance".into());
-    let mut response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_balance", vec![]).await;
+    let method: Value = Value::Str("fetchBalance".into());
+    let response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_balance", vec![]).await;
     testBalance(exchange.clone(), skippedProperties, method, response);
     return Value::Bool(true);
 

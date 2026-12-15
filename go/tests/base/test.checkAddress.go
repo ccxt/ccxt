@@ -13,11 +13,11 @@ func TestCheckAddress() {
 	}, map[string]any{}, exchange)
 	var address string = "rDsbeomae4FXwgQTJp9Rs64Qg9vDiTCdBv"
 	// currencies without a tag requirement pass with or without a tag
-	Assert(ccxt.IsEqual(exchange.CheckAddress(address), address))
-	Assert(ccxt.IsEqual(exchange.CheckAddress(address, "BTC"), address))
+	Assert(IsEqual(exchange.CheckAddress(address), address))
+	Assert(IsEqual(exchange.CheckAddress(address, "BTC"), address))
 	// tag-required currencies need a tag
-	Assert(ccxt.IsEqual(exchange.CheckAddress(address, "XRP", "123456"), address))
-	Assert(ccxt.IsEqual(exchange.CheckAddress(address, "ATOM", "123456"), address))
+	Assert(IsEqual(exchange.CheckAddress(address, "XRP", "123456"), address))
+	Assert(IsEqual(exchange.CheckAddress(address, "ATOM", "123456"), address))
 	var caught bool = false
 
 	{

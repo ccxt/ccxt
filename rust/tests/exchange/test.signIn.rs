@@ -3,15 +3,14 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testSignIn(mut exchange: Value, mut skippedProperties: Value) -> Value {
-    let mut method: Value = Value::Str("signIn".into());
-    if (get_value(&get_value(&exchange, &Value::Str("has".into())), &method) != Value::Null) && (get_value(&get_value(&exchange, &Value::Str("has".into())), &method).as_bool() != Some(false)) {
+    let method: Value = Value::Str("signIn".into());
+    if (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) != Value::Null) && (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() != Some(false)) {
         crate::live_dispatch::dispatch(&mut exchange, "sign_in", vec![]).await;
     }
     return Value::Bool(true);

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchMarginModes(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchMarginModes(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchMarginModes";
         object marginModes = await invokeExchangeDynamically(exchange, "fetchMarginModes", new List<object>() {symbol});
@@ -16,7 +16,7 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol);
         for (int i = 0; i < marginModeKeys.Count; i++)
         {
-            object marginMode = getValue(marginModes, marginModeKeys[i]);
+            object marginMode = exchange.safeValue(marginModes, marginModeKeys[i]);
             testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol);
             testMarginMode(exchange, skippedProperties, method, marginMode);
         }

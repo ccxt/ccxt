@@ -571,7 +571,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         return this.parseMarkets(instruments);
     }
     parseMarket(market) {
-        const instrumentName = this.safeString(market, 'instrument_name');
+        const instrumentName = this.safeString(market, 'instrument_name', '');
         const lowercaseId = this.safeStringLower(market, 'instrument_name');
         const baseId = this.safeString(market, 'base_currency');
         const quoteId = this.safeString(market, 'counter_currency');
@@ -582,8 +582,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const isPerpetual = (settlementPeriod === 'perpetual');
         const isFuture = !isPerpetual && (kind.indexOf('future') >= 0);
         const isOption = (kind.indexOf('option') >= 0);
-        const comboPosition = kind.indexOf('combo');
-        const isComboMarket = comboPosition >= 0;
+        const isComboMarket = (kind.indexOf('combo') >= 0);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         const settle = this.safeCurrencyCode(settleId);
@@ -608,7 +607,14 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const inverse = isSpot ? undefined : (settle !== quote);
         const marketSettle = isSpot ? undefined : settle;
         const marketSettleId = isSpot ? undefined : settleId;
-        const minTradeAmount = this.safeNumber(market, 'min_trade_amount');
+        // min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        // while ccxt's unified amount of a contract market is a number of contracts
+        let minTradeAmountString = this.safeString(market, 'min_trade_amount');
+        const contractSizeString = this.safeString(market, 'contract_size');
+        if (!isSpot && (minTradeAmountString !== undefined) && (contractSizeString !== undefined)) {
+            minTradeAmountString = Precise["default"].stringDiv(minTradeAmountString, contractSizeString);
+        }
+        const minTradeAmount = this.parseNumber(minTradeAmountString);
         const tickSize = this.safeNumber(market, 'tick_size');
         const isFutureOrOption = isFuture || isOption;
         const expiry = isFutureOrOption ? this.safeInteger(market, 'expiration_timestamp') : undefined;
@@ -624,7 +630,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             if (optionType === 'call') {
                 optionTypeLetter = 'C';
             }
-            const strikeString = this.numberToString(strike);
+            const strikeString = this.safeString(market, 'strike', '');
             symbol = symbol + '-' + strikeString + '-' + optionTypeLetter;
         }
         const marketStructure = {
@@ -904,7 +910,14 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
     parseOHLCV(ohlcv, market = undefined) {
         const isArray = Array.isArray(ohlcv);
         if (isArray) {
-            return ohlcv;
+            return [
+                this.safeInteger(ohlcv, 0),
+                this.safeNumber(ohlcv, 1),
+                this.safeNumber(ohlcv, 2),
+                this.safeNumber(ohlcv, 3),
+                this.safeNumber(ohlcv, 4),
+                this.safeNumber(ohlcv, 5),
+            ];
         }
         return [
             this.parse8601(this.safeString2(ohlcv, 'start', 'time')),
@@ -927,18 +940,14 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('fetchFundingRateHistory', params);
-        let paramsPaginate = paramsResolved;
-        if (this.isNativeDeribitCredentials()) {
-            const [paginate, paramsFinal] = this.handleOptionBoolAndParams(paramsResolved, 'fetchFundingRateHistory', 'paginate', false);
-            if (paginate) {
-                throw new errors.NotSupported(this.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until');
-            }
-            paramsPaginate = paramsFinal;
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsResolved, 'fetchFundingRateHistory', 'paginate', false);
+        if (paginate) {
+            throw new errors.NotSupported(this.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until');
         }
         if (symbol === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
@@ -966,10 +975,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         if (until !== undefined) {
             request['end_timestamp'] = until;
         }
-        let paramsOmitted = paramsPaginate;
-        if ((until !== undefined) || this.isNativeDeribitCredentials()) {
-            paramsOmitted = this.omit(paramsPaginate, 'until');
-        }
+        const paramsOmitted = this.omit(paramsPaginate, 'until');
         const response = await this.publicGetGetFundingRateHistory(this.extend(request, paramsOmitted));
         //
         //     {
@@ -993,7 +999,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         return this.parseFundingRateHistories(rawRates, market, since, limit);
     }
     parseFundingRateHistory(info, market = undefined) {
-        const fundingRate = this.parseFundingRate(info, market);
+        const fundingRate = this.parseFundingRate(this.extend({}, info), market);
         return {
             'info': info,
             'symbol': fundingRate['symbol'],
@@ -1057,8 +1063,8 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         const tickers = {};
         for (let i = 0; i < symbolsResolved.length; i++) {
-            const symbol = this.safeString(symbolsResolved, i);
-            if (symbol === undefined) {
+            const symbol = this.safeString(symbolsResolved, i, '');
+            if (symbol === '') {
                 continue;
             }
             const ticker = await this.fetchTicker(symbol, paramsResolved);
@@ -1286,7 +1292,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         await this.authenticateV2();
         const code = this.safeString(paramsResolved, 'code');
-        let paramsOmitted = paramsResolved;
+        let paramsOmitted = this.extend({}, paramsResolved);
         if (this.isNativeDeribitCredentials()) {
             paramsOmitted = this.omit(paramsResolved, 'code');
         }
@@ -1539,27 +1545,24 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         // }
         //
         const result = this.safeDict(response, 'result', {});
+        const summaries = this.safeList(result, 'summaries');
         if (!this.isNativeDeribitCredentials()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            const summaries = this.safeList(result, 'summaries');
             if (summaries !== undefined) {
-                return this.parseBalanceList(summaries);
+                return this.parseBalanceList(summaries, summaries);
             }
-            return this.parseBalanceList(this.safeDict(result, 'summaries', []));
+            // a missing summary row has no currency, so the loop skips it
+            return this.parseBalanceList(this.safeDict(result, 'summaries', []), [this.safeDict(result, 'summaries', {})]);
         }
-        return this.parseBalanceList(result);
+        if (summaries !== undefined) {
+            return this.parseBalanceList(result, summaries);
+        }
+        return this.parseBalanceList(result, [result]);
     }
-    parseBalanceList(response) {
+    parseBalanceList(response, summaries) {
         const result = {
             'info': response,
         };
-        let summaries = [response];
-        if (Array.isArray(response)) {
-            summaries = response;
-        }
-        else if (this.isNativeDeribitCredentials()) {
-            summaries = this.safeList(response, 'summaries', [response]);
-        }
         for (let i = 0; i < summaries.length; i++) {
             const data = this.safeDict(summaries, i);
             const currencyId = this.safeString(data, 'currency');
@@ -2119,17 +2122,18 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @ignore
      * @method
      * @name coinbaseinternational#getOrderAmount
-     * @description converts unified native Deribit contract quantities to exchange amount units
+     * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
      * @param {object} market unified market
      * @param {float} amount unified order quantity
      * @returns {string} precision-formatted exchange order amount
      */
     getOrderAmount(market, amount) {
-        let exchangeAmount = this.numberToString(amount);
-        if (this.isNativeDeribitCredentials() && (this.safeBool(market, 'contract', false))) {
-            exchangeAmount = Precise["default"].stringMul(exchangeAmount, this.safeString(market, 'contractSize'));
+        const amountString = this.amountToPrecision(this.safeString(market, 'symbol'), amount);
+        if (this.safeBool(market, 'contract', false)) {
+            return Precise["default"].stringMul(amountString, this.safeString(market, 'contractSize'));
         }
-        return this.amountToPrecision(market['symbol'], exchangeAmount);
+        return amountString;
     }
     /**
      * @method
@@ -2142,7 +2146,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2161,18 +2165,15 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price']);
+        const triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price']);
         if (side === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a side argument');
         }
-        if (this.isNativeDeribitCredentials()) {
-            triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price']);
-            if ((side !== 'buy') && (side !== 'sell')) {
-                throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a buy or sell side argument');
-            }
-            if ((this.safeNumber(paramsResolved, 'stopLossPrice') !== undefined) || (this.safeNumber(paramsResolved, 'takeProfitPrice') !== undefined)) {
-                throw new errors.NotSupported(this.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice');
-            }
+        if ((side !== 'buy') && (side !== 'sell')) {
+            throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a buy or sell side argument');
+        }
+        if ((this.safeNumber(paramsResolved, 'stopLossPrice') !== undefined) || (this.safeNumber(paramsResolved, 'takeProfitPrice') !== undefined)) {
+            throw new errors.NotSupported(this.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice');
         }
         const request = {
             'instrument_name': market['id'],
@@ -2186,27 +2187,20 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             else {
                 request['type'] = 'stop_market';
             }
-            request['trigger_price'] = triggerPrice;
-            if (this.isNativeDeribitCredentials()) {
-                request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
-            }
+            request['trigger_price'] = this.numberToString(triggerPrice);
+            request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
         }
         if (type === 'limit') {
             if (price === undefined) {
                 throw new errors.InvalidOrder(this.id + ' createOrder() requires a price parameter for a limit order types');
             }
-            request['price'] = price;
-            if (this.isNativeDeribitCredentials()) {
-                request['price'] = this.priceToPrecision(symbol, price);
-            }
+            request['price'] = this.priceToPrecision(symbol, price);
         }
         const postOnly = this.safeBool2(paramsResolved, 'postOnly', 'post_only');
         const timeInForce = this.safeString2(paramsResolved, 'tif', 'timeInForce');
-        if (this.isNativeDeribitCredentials()) {
-            const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
-            if (reduceOnly !== undefined) {
-                request['reduce_only'] = reduceOnly;
-            }
+        const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
+        if (reduceOnly !== undefined) {
+            request['reduce_only'] = reduceOnly;
         }
         if (postOnly !== undefined) {
             request['post_only'] = postOnly;
@@ -2231,7 +2225,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
                 request['label'] = brokerId + '-' + this.uuid22();
             }
         }
-        if (this.isNativeDeribitCredentials() && ((timeInForce === 'PO') || (postOnly === true))) {
+        if ((timeInForce === 'PO') || (postOnly === true)) {
             if (type === 'market') {
                 throw new errors.InvalidOrder(this.id + ' createOrder() cannot create post-only market orders');
             }
@@ -2239,10 +2233,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             request['reject_post_only'] = true;
             request['time_in_force'] = 'good_til_cancelled';
         }
-        let paramsOrder = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price']);
-        if (this.isNativeDeribitCredentials()) {
-            paramsOrder = this.omit(paramsOrder, ['reduceOnly', 'reduce_only']);
-        }
+        const paramsOrder = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only']);
         await this.authenticateV2();
         let response = undefined;
         if (side === 'buy') {
@@ -2394,7 +2385,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const lastUpdateTimestamp = this.safeInteger(order, 'last_update_timestamp');
         let filled = this.safeNumber(order, 'filled_amount');
         let amount = this.safeNumber(order, 'amount');
-        if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, 'contract', false))) {
+        if (this.safeBool(marketResolved, 'contract', false)) {
             const contractSize = this.safeString(marketResolved, 'contractSize');
             amount = this.parseNumber(this.safeString(order, 'contracts', Precise["default"].stringDiv(this.safeString(order, 'amount'), contractSize)));
             filled = this.parseNumber(Precise["default"].stringDiv(this.safeString(order, 'filled_amount'), contractSize));
@@ -2410,28 +2401,20 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         let cost = undefined;
         if ((filledString !== undefined) && (averageString !== undefined)) {
             cost = this.parseNumber(Precise["default"].stringMul(filledString, averageString));
-            if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, 'inverse', false)) && (!this.safeBool(marketResolved, 'option', false))) {
+            if ((this.safeBool(marketResolved, 'inverse', false)) && (!this.safeBool(marketResolved, 'option', false))) {
                 cost = this.parseNumber(Precise["default"].stringDiv(filledString, averageString));
             }
         }
-        let lastTradeTimestamp = lastUpdateTimestamp;
-        let nativeLastUpdateTimestamp = undefined;
-        let orderType = this.safeStringLower(order, 'order_type');
-        let reduceOnly = false;
-        let fee = {};
-        if (this.isNativeDeribitCredentials()) {
-            lastTradeTimestamp = undefined;
-            if ((filled !== undefined) && (filled > 0)) {
-                lastTradeTimestamp = lastUpdateTimestamp;
-            }
-            nativeLastUpdateTimestamp = lastUpdateTimestamp;
-            orderType = this.safeStringLower2(order, 'original_order_type', 'order_type');
-            reduceOnly = this.safeBool(order, 'reduce_only', false);
-            fee = {
-                'cost': this.safeNumber(order, 'commission'),
-                'currency': this.safeString(marketResolved, 'settle', this.safeString(marketResolved, 'quote')),
-            };
+        let lastTradeTimestamp = undefined;
+        if ((filled !== undefined) && (filled > 0)) {
+            lastTradeTimestamp = lastUpdateTimestamp;
         }
+        const orderType = this.safeStringLower2(order, 'original_order_type', 'order_type');
+        const reduceOnly = this.safeBool(order, 'reduce_only', false);
+        const fee = {
+            'cost': this.safeNumber(order, 'commission'),
+            'currency': this.safeString(marketResolved, 'settle', this.safeString(marketResolved, 'quote')),
+        };
         return this.safeOrder({
             'info': order,
             'id': this.safeString(order, 'order_id'),
@@ -2439,7 +2422,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
-            'lastUpdateTimestamp': nativeLastUpdateTimestamp,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
             'symbol': marketResolved['symbol'],
             'type': this.parseOrderType(orderType),
             'timeInForce': this.parseTimeInForce(this.safeString(order, 'time_in_force')),
@@ -2593,7 +2576,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2602,8 +2585,8 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      */
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('editOrder', params);
-        if (this.isNativeDeribitCredentials() && (amount === undefined) && (this.safeNumber(paramsResolved, 'contracts') === undefined)) {
-            throw new errors.ArgumentsRequired(this.id + ' editOrder() requires amount or params.contracts on Deribit');
+        if ((amount === undefined) && (this.safeNumber(paramsResolved, 'contracts') === undefined)) {
+            throw new errors.ArgumentsRequired(this.id + ' editOrder() requires amount or params.contracts');
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -2620,7 +2603,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         const triggerPrice = this.safeNumberN(paramsResolved, ['stopPrice', 'stop_price', 'triggerPrice']);
         if (triggerPrice !== undefined) {
-            request['trigger_price'] = triggerPrice;
+            request['trigger_price'] = this.numberToString(triggerPrice);
         }
         const paramsOrder = this.omit(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price']);
         await this.authenticateV2();
@@ -2752,20 +2735,16 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {int} [limit] the maximum number of open order structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
-     * @param {boolean} [params.paginate] native Deribit pagination is not supported
+     * @param {boolean} [params.paginate] pagination is not supported
      * @param {int} [params.offset] offset
      * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('fetchOpenOrders', params);
-        let paramsPaginate = paramsResolved;
-        if (this.isNativeDeribitCredentials()) {
-            const [paginate, paramsFinal] = this.handleOptionBoolAndParams(paramsResolved, 'fetchOpenOrders', 'paginate', false);
-            if (paginate) {
-                throw new errors.NotSupported(this.id + ' fetchOpenOrders() does not support pagination');
-            }
-            paramsPaginate = paramsFinal;
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsResolved, 'fetchOpenOrders', 'paginate', false);
+        if (paginate) {
+            throw new errors.NotSupported(this.id + ' fetchOpenOrders() does not support pagination');
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -2777,9 +2756,6 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const request = {
             'instrument_name': market['id'],
         };
-        if (!this.isNativeDeribitCredentials() && (limit !== undefined)) {
-            request['count'] = limit;
-        }
         await this.authenticateV2();
         const response = await this.privateGetGetOpenOrdersByInstrument(this.extend(request, paramsPaginate));
         //
@@ -2819,6 +2795,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @name coinbaseinternational#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @param {string} symbol unified market symbol of the trades
@@ -2827,19 +2804,15 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
-     * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {int} [params.until] latest time in ms to fetch trades for
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('fetchMyTrades', params);
-        let paramsPaginate = paramsResolved;
-        if (this.isNativeDeribitCredentials()) {
-            const [paginate, paramsFinal] = this.handleOptionBoolAndParams(paramsResolved, 'fetchMyTrades', 'paginate', false);
-            if (paginate) {
-                throw new errors.NotSupported(this.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters');
-            }
-            paramsPaginate = paramsFinal;
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsResolved, 'fetchMyTrades', 'paginate', false);
+        if (paginate) {
+            throw new errors.NotSupported(this.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters');
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -2856,18 +2829,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             request['count'] = limit;
         }
         const until = this.safeInteger(paramsPaginate, 'until');
-        let paramsOmitted = paramsPaginate;
-        if (this.isNativeDeribitCredentials()) {
-            paramsOmitted = this.omit(paramsPaginate, 'until');
-        }
+        const paramsOmitted = this.omit(paramsPaginate, 'until');
         await this.authenticateV2();
         let response = undefined;
-        if (this.isNativeDeribitCredentials() && ((since !== undefined) || (until !== undefined))) {
+        if ((since !== undefined) || (until !== undefined)) {
             request['start_timestamp'] = (since !== undefined) ? since : 0;
             request['end_timestamp'] = (until !== undefined) ? until : this.milliseconds();
-            if (this.isNativeDeribitCredentials()) {
-                delete request['include_old'];
-            }
+            delete request['include_old'];
             response = await this.privateGetGetUserTradesByInstrumentAndTime(this.extend(request, paramsOmitted));
             // Documentation example, shared result envelope with get_user_trades_by_instrument.
             // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
@@ -2989,14 +2957,14 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const price = this.safeNumber(trade, 'price');
         let amount = this.safeNumber(trade, 'amount');
         const amountString = this.safeString(trade, 'amount');
-        if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, 'contract', false))) {
+        if (this.safeBool(marketResolved, 'contract', false)) {
             amount = this.parseNumber(this.safeString(trade, 'contracts', Precise["default"].stringDiv(amountString, this.safeString(marketResolved, 'contractSize'))));
         }
         const priceString = this.safeString(trade, 'price');
         let cost = undefined;
         if ((amountString !== undefined) && (priceString !== undefined)) {
             cost = this.parseNumber(Precise["default"].stringMul(amountString, priceString));
-            if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, 'inverse', false)) && (!this.safeBool(marketResolved, 'option', false))) {
+            if ((this.safeBool(marketResolved, 'inverse', false)) && (!this.safeBool(marketResolved, 'option', false))) {
                 cost = this.parseNumber(Precise["default"].stringDiv(amountString, priceString));
             }
         }
@@ -3006,11 +2974,8 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             'cost': this.safeNumber(trade, 'fee'),
             'currency': feeCurrency,
         };
-        let takerOrMaker = undefined;
-        if (this.isNativeDeribitCredentials()) {
-            const liquidities = { 'M': 'maker', 'T': 'taker' };
-            takerOrMaker = this.safeString(liquidities, this.safeString(trade, 'liquidity'));
-        }
+        const liquidities = { 'M': 'maker', 'T': 'taker' };
+        const takerOrMaker = this.safeString(liquidities, this.safeString(trade, 'liquidity'));
         return this.safeTrade({
             'info': trade,
             'id': this.safeString(trade, 'trade_id'),
@@ -3143,10 +3108,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
     createAuthToken(seconds, method = undefined, url = undefined, useEddsa = false) {
         let uri = undefined;
         if ((url !== undefined) && (method !== undefined)) {
-            uri = method + ' ' + url.replace('https://', '');
-            const quesPos = uri.indexOf('?');
+            const fullUri = method + ' ' + url.replace('https://', '');
+            const quesPos = fullUri.indexOf('?');
             if (quesPos > 0) {
-                uri = uri.slice(0, quesPos);
+                uri = fullUri.slice(0, quesPos);
+            }
+            else {
+                uri = fullUri;
             }
         }
         const nonce = this.randomBytes(16);

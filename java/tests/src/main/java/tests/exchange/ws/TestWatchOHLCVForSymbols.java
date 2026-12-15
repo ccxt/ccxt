@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -18,42 +17,43 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchOHLCVForSymbols extends BaseTest {
-    public CompletableFuture<Object> testWatchOHLCVForSymbols(Exchange exchange, Object skippedProperties, String symbol2)
+    public CompletableFuture<Object> testWatchOHLCVForSymbols(Exchange exchange, Map<String, Object> skippedProperties, String symbol2)
     {
         final String symbol3 = symbol2;
         return BaseExchange.supplyAsync(() -> {
             String symbol = symbol3;
         String method = "watchOHLCVForSymbols";
-        Object now = exchange.milliseconds();
-        Object ends = Helpers.add(now, 15000);
-        List<Object> timeframeKeys = Helpers.objectKeys(exchange.timeframes);
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
+        List<String> timeframeKeys = (exchange.timeframes == null ? new ArrayList<String>() : new ArrayList<String>(exchange.timeframes.keySet()));
         Assert(timeframeKeys.size() > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
-        Object chosenTimeframeKey = "1m";
-        if (!Helpers.isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        String chosenTimeframeKey = "1m";
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
-            chosenTimeframeKey = (timeframeKeys == null || 0 >= ((List<?>)timeframeKeys).size() ? null : ((List<?>)timeframeKeys).get(0));
+            chosenTimeframeKey = (timeframeKeys == null || 0 >= timeframeKeys.size() ? null : timeframeKeys.get(0));
         }
         Integer limit = 10;
-        Object duration = exchange.parseTimeframe(chosenTimeframeKey);
-        Object since = Helpers.subtract(Helpers.subtract(exchange.milliseconds(), Helpers.multiply(Helpers.multiply(duration, limit), 1000)), 1000);
+        int duration = exchange.parseTimeframe(chosenTimeframeKey);
+        Long since = ((exchange.milliseconds() - ((((long) duration) * limit) * 1000L)) - 1000L);
         Integer maxIdleTime = 5000;
         Boolean idle = false;
-        while ((Helpers.isLessThan(now, ends)) && !Boolean.TRUE.equals(idle))
+        while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
-            Object response = null;
+            Map<String, Object> response = null;
             Boolean success = true;
-            Object startTime = exchange.milliseconds();
+            Long startTime = exchange.milliseconds();
             try
             {
-                response = (exchange.watchOHLCVForSymbols(new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(symbol, chosenTimeframeKey)))), Helpers.toLongOrNull(since), Long.valueOf(limit), new HashMap<String, Object>() {{}})).join();
+                response = (exchange.watchOHLCVForSymbols(new ArrayList<Object>(Arrays.asList(new ArrayList<Object>(Arrays.asList(symbol, chosenTimeframeKey)))), since, Long.valueOf(limit), new HashMap<String, Object>() {{}})).join();
                 if (java.util.Objects.equals(response, null))
                 {
                     throw new RuntimeException((String)(exchange.id + " watch returned undefined response")) ;
                 }
             } catch(Exception e)
             {
-                if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -64,17 +64,18 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
             {
                 String AssertionMessage = ((((((((exchange.id + " ") + method) + " ") + symbol) + " ") + chosenTimeframeKey) + " | ") + exchange.json(response));
                 Assert(exchange.isDictionary(response), ("Response must be a dictionary. " + AssertionMessage));
-                Assert(((Map<?, ?>)response).containsKey(symbol), ("Response should contain the symbol as key. " + AssertionMessage));
-                Object symbolObj = Helpers.GetValue(response, symbol);
-                Assert(exchange.isDictionary(symbolObj), ("Response.Symbol should be a dictionary. " + AssertionMessage));
-                Assert(Helpers.inOp(symbolObj, chosenTimeframeKey), ("Response.symbol should contain the timeframe key. " + AssertionMessage));
-                Object ohlcvs = Helpers.GetValue(symbolObj, chosenTimeframeKey);
+                Assert((response != null && response.containsKey(symbol)), ("Response should contain the symbol as key. " + AssertionMessage));
+                Object symbolObjRaw = (response == null || symbol == null ? null : response.get(symbol));
+                Assert(exchange.isDictionary(symbolObjRaw), ("Response.Symbol should be a dictionary. " + AssertionMessage));
+                Map<String, Object> symbolObj = exchange.extend(symbolObjRaw, new HashMap<String, Object>() {{}});
+                Assert((symbolObj != null && symbolObj.containsKey(chosenTimeframeKey)), ("Response.symbol should contain the timeframe key. " + AssertionMessage));
+                Object ohlcvs = (symbolObj == null || chosenTimeframeKey == null ? null : symbolObj.get(chosenTimeframeKey));
                 Assert((ohlcvs instanceof List), ("Response.symbol.timeframe should be an array. " + AssertionMessage));
                 for (var i = 0; i < ((List<?>)ohlcvs).size(); i++)
                 {
-                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, (ohlcvs == null || i < 0 || i >= ((List<?>)ohlcvs).size() ? null : ((List<?>)ohlcvs).get(i)), (String) (symbol), now);
+                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, new ArrayList<Object>(Arrays.asList())), symbol, now);
                 }
-                if (Helpers.isGreaterThan((Helpers.subtract(now, startTime)), maxIdleTime))
+                if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {
                     idle = true;
                 }

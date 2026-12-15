@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -98,30 +97,39 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         Map<String, Object> options = this.safeDict(this.options, "requestId", new HashMap<String, Object>() {{}});
         Long previousValue = this.safeInteger(options, url, 0);
         Long newValue = (Long) this.sum(previousValue, 1);
-        Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("requestId")), url, newValue);
+        options.put(url, newValue);
+        this.options.put("requestId", options);
         return newValue;
     }
 
     public CompletableFuture<Object> watchPublic(String messageHash, Map<String, Object> message)
     {
+        return BaseExchange.supplyAsync(() -> this.watchPublicCore(messageHash, message));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchPublicCore(String messageHash, Map<String, Object> message)
+    {
 
-            // the default id
-            Object id = "OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY";
-            if (!java.util.Objects.equals(this.accountId, null) && !java.util.Objects.equals(this.accountId, ""))
-            {
-                id = this.accountId;
-            }
-            String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "public", "") + "/") + id);
-            Long requestId = this.requestId(url);
-            Map<String, Object> subscribe = new HashMap<String, Object>() {{
-                put( "id", requestId );
-            }};
-            Map<String, Object> request = this.extend(subscribe, message);
-            return (this.watch(url, messageHash, request, messageHash, subscribe)).join();
-        });
+        // the default id
+        Object id = "OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY";
+        if (!java.util.Objects.equals(this.accountId, null) && !java.util.Objects.equals(this.accountId, ""))
+        {
+            id = this.accountId;
+        }
+        String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "public", "") + "/") + id);
+        Long requestId = this.requestId(url);
+        Map<String, Object> subscribe = new HashMap<String, Object>() {{
+            put( "id", requestId );
+        }};
+        Map<String, Object> request = this.extend(subscribe, message);
+        return (this.watch(url, messageHash, request, messageHash, subscribe)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicTyped(String messageHash, Map<String, Object> message)
+    {
+        return this.watchPublic(messageHash, message).thenApply(typedRes -> (T) typedRes);
     }
 
     /**
@@ -136,25 +144,27 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String name = "orderbook";
-            Map<String, Object> market = this.market(symbol);
-            String marketId = this.safeString(market, "id", "");
-            String topic = ((marketId + "@") + name);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublic(topic, message)).join();
-            return orderbook.limit();
-        }).thenApply(OrderBook::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String name = "orderbook";
+        Map<String, Object> market = this.market(symbol);
+        String marketId = this.safeString(market, "id", "");
+        String topic = ((marketId + "@") + name);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublic(topic, message)).join();
+        return orderbook.limit();
 
     }
 
@@ -183,16 +193,16 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         String marketId = this.safeString(data, "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
         String topic = this.safeString(message, "topic");
-        if (!(((Map<?, ?>)this.orderbooks).containsKey(symbol)))
+        if (!(this.orderbooks.containsKey(symbol)))
         {
             this.orderbooks.put(symbol, this.orderBook());
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
         Long timestamp = this.safeInteger(message, "ts");
-        Map<String, Object> snapshot = (Map<String, Object>) this.parseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1, 2);
+        Map<String, Object> snapshot = this.parseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1, 2);
         orderbook.reset(snapshot);
         client.resolve(orderbook, topic);
     }
@@ -208,28 +218,30 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTickerCore(String symbol, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String name = "ticker";
-            Map<String, Object> market = this.market(symbol);
-            String marketId = this.safeString(market, "id", "");
-            String topic = ((marketId + "@") + name);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            return (this.watchPublic(topic, message)).join();
-        }).thenApply(Ticker::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String name = "ticker";
+        Map<String, Object> market = this.market(symbol);
+        String marketId = this.safeString(market, "id", "");
+        String topic = ((marketId + "@") + name);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        return (this.watchPublic(topic, message)).join();
 
     }
 
-    public Ticker parseWsTicker(Object ticker, Map<String, Object> market)
+    public Ticker parseWsTicker(Map<String, Object> ticker, Map<String, Object> market)
     {
         //
         //     {
@@ -244,7 +256,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //     }
         //
         return this.safeTicker(new HashMap<String, Object>() {{
-            put( "symbol", Woofipro.this.safeSymbol(null, market, (String) null, (String) null) );
+            put( "symbol", Woofipro.this.safeSymbol(null, market, null, null) );
             put( "timestamp", null );
             put( "datetime", null );
             put( "high", Woofipro.this.safeString(ticker, "high") );
@@ -288,12 +300,12 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         String topic = this.safeString(message, "topic");
         String marketId = this.safeString(data, "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         Long timestamp = this.safeInteger(message, "ts");
         data.put("date", timestamp);
         Map<String, Object> ticker = (Map<String, Object>) this.parseWsTicker(data, market);
         ticker.put("symbol", market.get("symbol"));
-        Helpers.addElementToObject(this.tickers, market.get("symbol"), ticker);
+        this.tickers.put((String)market.get("symbol"), ticker);
         client.resolve(ticker, topic);
         return message;
     }
@@ -309,24 +321,26 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            List<String> symbolsNormalized = this.marketSymbols(symbols, (Object) null, true, false, false);
-            String name = "tickers";
-            String topic = name;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            Object tickers = (this.watchPublic(topic, message)).join();
-            return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
-        }).thenApply(Tickers::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        String name = "tickers";
+        String topic = name;
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        List<Object> tickers = (this.<List<Object>>watchPublicTyped(topic, message)).join();
+        return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
 
     }
 
@@ -358,12 +372,12 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         for (var i = 0; i < data.size(); i++)
         {
             String marketId = this.safeString((data == null || i < 0 || i >= data.size() ? null : data.get(i)), "symbol");
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, null);
             Map<String, Object> ticker = (Map<String, Object>) this.parseWsTicker(this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), new HashMap<String, Object>() {{
                 put( "date", timestamp );
             }}), market);
-            Helpers.addElementToObject(this.tickers, market.get("symbol"), ticker);
-            ((List<Object>)result).add(ticker);
+            this.tickers.put((String)market.get("symbol"), ticker);
+            result.add(ticker);
         }
         client.resolve(result, topic);
     }
@@ -379,24 +393,26 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<Tickers> watchBidsAsks(List<String> symbols, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchBidsAsksCore(List<String> symbols, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            List<String> symbolsNormalized = this.marketSymbols(symbols, (Object) null, true, false, false);
-            String name = "bbos";
-            String topic = name;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            Object tickers = (this.watchPublic(topic, message)).join();
-            return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
-        }).thenApply(Tickers::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        String name = "bbos";
+        String topic = name;
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        List<Object> tickers = (this.<List<Object>>watchPublicTyped(topic, message)).join();
+        return this.filterByArray(tickers, "symbol", symbolsNormalized, true);
 
     }
 
@@ -423,23 +439,23 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var i = 0; i < data.size(); i++)
         {
-            Map<String, Object> ticker = (Map<String, Object>) this.parseWsBidAsk((Map<String, Object>) (this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), new HashMap<String, Object>() {{
+            Ticker ticker = this.parseWsBidAsk(this.extend((data == null || i < 0 || i >= data.size() ? null : data.get(i)), new HashMap<String, Object>() {{
                 put( "ts", timestamp );
-            }})), (Map<String, Object>) null);
+            }}), (Map<String, Object>) null);
             String tickerSymbol = this.safeString(ticker, "symbol");
             if (!java.util.Objects.equals(tickerSymbol, null))
             {
                 this.tickers.put(tickerSymbol, ticker);
             }
-            ((List<Object>)result).add(ticker);
+            result.add(ticker);
         }
         client.resolve(result, topic);
     }
 
-    public Object parseWsBidAsk(Map<String, Object> ticker, Map<String, Object> market)
+    public Ticker parseWsBidAsk(Map<String, Object> ticker, Map<String, Object> market)
     {
         String marketId = this.safeString(ticker, "symbol");
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, (String) null, (String) null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String symbol = this.safeString(marketResolved, "symbol");
         Long timestamp = this.safeInteger(ticker, "ts");
         return this.safeTicker(new HashMap<String, Object>() {{
@@ -468,35 +484,40 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            if ((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "5m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "15m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "30m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1h")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M")))
-            {
-                throw new NotSupported((this.id + " watchOHLCV timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M")) ;
-            }
-            Map<String, Object> market = this.market(symbol);
-            String interval = this.safeString(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m"));
-            String name = "kline";
-            String marketId = this.safeString(market, "id", "");
-            String topic = ((((marketId + "@") + name) + "_") + interval);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            List<Object> ohlcv = (List<Object>) (this.watchPublic(topic, message)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, market.get("symbol"), limit);
-            }
-            return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        if ((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "5m"))
+            && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "15m")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "30m"))
+            && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1h")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1d"))
+            && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1w")) && (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1m"), "1M")))
+        {
+            throw new NotSupported((this.id + " watchOHLCV timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M")) ;
+        }
+        Map<String, Object> market = this.market(symbol);
+        String interval = this.safeString(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        String name = "kline";
+        String marketId = this.safeString(market, "id", "");
+        String topic = ((((marketId + "@") + name) + "_") + interval);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        io.github.ccxt.ws.ArrayCache ohlcv = (io.github.ccxt.ws.ArrayCache) (this.watchPublic(topic, message)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(ohlcv, market.get("symbol"), limit);
+        }
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
 
     }
 
@@ -523,11 +544,11 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         String topic = this.safeString(message, "topic");
         String marketId = this.safeString(data, "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = (String) market.get("symbol");
         String interval = this.safeString(data, "type");
-        String timeframe = this.findTimeframe(interval, (Object) null);
-        List<Object> parsed = new ArrayList<Object>(Arrays.asList(this.safeInteger(data, "startTime"), this.safeNumber(data, "open", (Object) null), this.safeNumber(data, "high", (Object) null), this.safeNumber(data, "low", (Object) null), this.safeNumber(data, "close", (Object) null), this.safeNumber(data, "volume", (Object) null)));
+        String timeframe = this.findTimeframe(interval, null);
+        List<Object> parsed = new ArrayList<Object>(Arrays.asList(this.safeInteger(data, "startTime"), this.safeNumber(data, "open", null), this.safeNumber(data, "high", null), this.safeNumber(data, "low", null), this.safeNumber(data, "close", null), this.safeNumber(data, "volume", null)));
         this.ohlcvs.put(symbol, this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>() {{}}));
         io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) this.safeValue(this.safeDict(this.ohlcvs, symbol, null), timeframe);
         if (java.util.Objects.equals(stored, null))
@@ -536,7 +557,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
             stored = new ArrayCache.ArrayCacheByTimestamp(((Number)limit).intValue());
             if ((!java.util.Objects.equals(symbol, null)) && (!java.util.Objects.equals(timeframe, null)))
             {
-                Helpers.addElementToObject(((Map<?, ?>)this.ohlcvs).get(symbol), timeframe, stored);
+                this.ohlcvs.get(symbol).put(timeframe, stored);
             }
         }
         stored.append(parsed);
@@ -556,30 +577,32 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Map<String, Object> market = this.market(symbol);
-            String symbolValue = (String) market.get("symbol");
-            String marketId = this.safeString(market, "id", "");
-            String topic = (marketId + "@trade");
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            List<Object> trades = (List<Object>) (this.watchPublic(topic, message)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, market.get("symbol"), limit);
-            }
-            return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) market.get("symbol");
+        String marketId = this.safeString(market, "id", "");
+        String topic = (marketId + "@trade");
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.watchPublic(topic, message)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, market.get("symbol"), limit);
+        }
+        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
 
     }
 
@@ -601,11 +624,11 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         Long timestamp = this.safeInteger(message, "ts");
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         String marketId = this.safeString(data, "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
-        Map<String, Object> trade = this.parseWsTrade((Map<String, Object>) (this.extend(data, new HashMap<String, Object>() {{
+        Map<String, Object> trade = this.parseWsTrade(this.extend(data, new HashMap<String, Object>() {{
             put( "timestamp", timestamp );
-        }})), market);
+        }}), market);
         if (!(((Map<?, ?>)this.trades).containsKey(symbol)))
         {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
@@ -657,15 +680,15 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //     }
         //
         String marketId = this.safeString(trade, "symbol");
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, (String) null, (String) null);
-        String symbol = (String) marketResolved.get("symbol");
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
+        String symbol = this.safeString(marketResolved, "symbol");
         String price = this.safeString2(trade, "executedPrice", "price");
         String amount = this.safeString2(trade, "executedQuantity", "size");
         String cost = Precise.stringMul(price, amount);
         String side = this.safeStringLower(trade, "side");
         Long timestamp = this.safeInteger(trade, "timestamp");
         String takerOrMaker = null;
-        Boolean maker = (Boolean) this.safeBool(trade, "maker", (Object) null);
+        Boolean maker = this.safeBool(trade, "maker", null);
         if (!java.util.Objects.equals(maker, null))
         {
             takerOrMaker = ((Boolean.TRUE.equals(maker))) ? "maker" : "taker";
@@ -677,7 +700,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
             {
                 HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
                 hx4NewMap0.put("cost", feeValue);
-                hx4NewMap0.put("currency", this.safeCurrencyCode(this.safeString(trade, "feeAsset"), (Map<String, Object>) null));
+                hx4NewMap0.put("currency", this.safeCurrencyCode(this.safeString(trade, "feeAsset"), null));
                 fee = hx4NewMap0;
             }
         }
@@ -708,7 +731,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //     }
         //
         String messageHash = "authenticated";
-        Boolean success = (Boolean) this.safeBool(message, "success", false);
+        Boolean success = this.safeBool(message, "success", false);
         if (Boolean.TRUE.equals(success))
         {
             // client.resolve (message, messageHash);
@@ -728,73 +751,79 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
 
     public CompletableFuture<Object> authenticate(Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object authenticateCore(Map<String, Object> parameters)
+    {
 
-            this.checkRequiredCredentials(true);
-            String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
-            Client client = this.client(url);
-            String messageHash = "authenticated";
-            String eventVar = "auth";
-            io.github.ccxt.ws.Future future = client.reusableFuture(messageHash);
-            boolean authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
-            if (!authenticated)
+        this.checkRequiredCredentials(true);
+        String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
+        Client client = this.client(url);
+        String messageHash = "authenticated";
+        String eventVar = "auth";
+        io.github.ccxt.ws.Future future = client.reusableFuture(messageHash);
+        boolean authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
+        if (!authenticated)
+        {
+            String ts = String.valueOf(this.nonce());
+            Object secret = this.secret;
+            if (((String)this.secret).indexOf("ed25519:") >= 0)
             {
-                String ts = String.valueOf(this.nonce());
-                Object secret = this.secret;
-                if (((String)this.secret).indexOf("ed25519:") >= 0)
-                {
-                    List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)this.secret).split(java.util.regex.Pattern.quote("ed25519:"))));
-                    secret = (parts == null || 1 >= parts.size() ? null : parts.get(1));
-                }
-                Object signature = eddsa(this.encode(ts), this.base58ToBinary(secret), ed25519());
-                Map<String, Object> request = new HashMap<String, Object>() {{
-                    put( "event", eventVar );
-                    put( "params", new HashMap<String, Object>() {{
-                        put( "orderly_key", Woofipro.this.apiKey );
-                        put( "sign", signature );
-                        put( "timestamp", ts );
-                    }} );
-                }};
-                Map<String, Object> message = this.extend(request, parameters);
-                this.watch(url, messageHash, message, messageHash, null);
+                List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)this.secret).split(java.util.regex.Pattern.quote("ed25519:"))));
+                secret = (parts == null || 1 >= parts.size() ? null : parts.get(1));
             }
-            return future.getFuture().join();
-        });
+            String signature = eddsa(this.encode(ts), this.base58ToBinary(secret), ed25519());
+            Map<String, Object> request = new HashMap<String, Object>() {{
+                put( "event", eventVar );
+                put( "params", new HashMap<String, Object>() {{
+                    put( "orderly_key", Woofipro.this.apiKey );
+                    put( "sign", signature );
+                    put( "timestamp", ts );
+                }} );
+            }};
+            Map<String, Object> message = this.extend(request, parameters);
+            this.watch(url, messageHash, message, messageHash, null);
+        }
+        return future.getFuture().join();
 
     }
 
     public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> message, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, message, parameters));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchPrivateCore(String messageHash, Map<String, Object> message, Map<String, Object> parameters)
+    {
 
-            (this.authenticate(parameters)).join();
-            String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
-            Long requestId = this.requestId(url);
-            Map<String, Object> subscribe = new HashMap<String, Object>() {{
-                put( "id", requestId );
-            }};
-            Map<String, Object> request = this.extend(subscribe, message);
-            return (this.watch(url, messageHash, request, messageHash, subscribe)).join();
-        });
+        (this.authenticate(parameters)).join();
+        String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
+        Long requestId = this.requestId(url);
+        Map<String, Object> subscribe = new HashMap<String, Object>() {{
+            put( "id", requestId );
+        }};
+        Map<String, Object> request = this.extend(subscribe, message);
+        return (this.watch(url, messageHash, request, messageHash, subscribe)).join();
 
     }
 
-    public CompletableFuture<Object> watchPrivateMultiple(Object messageHashes, Map<String, Object> message, Map<String, Object> parameters)
+    public CompletableFuture<Object> watchPrivateMultiple(List<?> messageHashes, Map<String, Object> message, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateMultipleCore(messageHashes, message, parameters));
+    }
+
+    private Object watchPrivateMultipleCore(List<?> messageHashes, Map<String, Object> message, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            (this.authenticate(parameters)).join();
-            String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
-            Long requestId = this.requestId(url);
-            Map<String, Object> subscribe = new HashMap<String, Object>() {{
-                put( "id", requestId );
-            }};
-            Map<String, Object> request = this.extend(subscribe, message);
-            return (this.watchMultiple(url, messageHashes, request, messageHashes, subscribe)).join();
-        });
+        (this.authenticate(parameters)).join();
+        String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
+        Long requestId = this.requestId(url);
+        Map<String, Object> subscribe = new HashMap<String, Object>() {{
+            put( "id", requestId );
+        }};
+        Map<String, Object> request = this.extend(subscribe, message);
+        return (this.watchMultiple(url, messageHashes, request, messageHashes, subscribe)).join();
 
     }
 
@@ -813,43 +842,45 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Boolean trigger = (Boolean) this.safeBool2(parameters, "stop", "trigger", false);
-            String topic = "executionreport";
-            if (Boolean.TRUE.equals(trigger))
-            {
-                topic = "algoexecutionreport";
-            }
-            Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("stop", "trigger")));
-            String messageHash = topic;
-            Map<String, Object> market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-            }
-            String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                messageHash = (messageHash + (":" + this.safeString(this.market(symbol), "symbol", "")));
-            }
-            Map<String, Object> request = new HashMap<String, Object>();
-            request.put("event", "subscribe");
-            request.put("topic", topic);
-            Map<String, Object> message = this.extend(request, paramsOmitted);
-            List<Object> orders = (List<Object>) (this.watchPrivate(messageHash, message, new HashMap<String, Object>() {{}})).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
-            }
-            return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
+        String topic = "executionreport";
+        if (Boolean.TRUE.equals(trigger))
+        {
+            topic = "algoexecutionreport";
+        }
+        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("stop", "trigger")));
+        String messageHash = topic;
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+        }
+        String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            messageHash = (messageHash + (":" + this.safeString(this.market(symbol), "symbol", "")));
+        }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("event", "subscribe");
+        request.put("topic", topic);
+        Map<String, Object> message = this.extend(request, paramsOmitted);
+        io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) (this.watchPrivate(messageHash, message, new HashMap<String, Object>() {{}})).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
 
     }
 
@@ -868,43 +899,45 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Boolean trigger = (Boolean) this.safeBool2(parameters, "stop", "trigger", false);
-            String topic = "executionreport";
-            if (Boolean.TRUE.equals(trigger))
-            {
-                topic = "algoexecutionreport";
-            }
-            Map<String, Object> paramsOmitted = this.omit(parameters, "stop");
-            String messageHash = "myTrades";
-            Map<String, Object> market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-            }
-            String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                messageHash = (messageHash + (":" + this.safeString(this.market(symbol), "symbol", "")));
-            }
-            Map<String, Object> request = new HashMap<String, Object>();
-            request.put("event", "subscribe");
-            request.put("topic", topic);
-            Map<String, Object> message = this.extend(request, paramsOmitted);
-            List<Object> orders = (List<Object>) (this.watchPrivate(messageHash, message, new HashMap<String, Object>() {{}})).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
-            }
-            return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Boolean trigger = this.safeBool2(parameters, "stop", "trigger", false);
+        String topic = "executionreport";
+        if (Boolean.TRUE.equals(trigger))
+        {
+            topic = "algoexecutionreport";
+        }
+        Map<String, Object> paramsOmitted = this.omit(parameters, "stop");
+        String messageHash = "myTrades";
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+        }
+        String symbolResolved = (((!java.util.Objects.equals(market, null)))) ? this.safeString(market, "symbol") : null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            messageHash = (messageHash + (":" + this.safeString(this.market(symbol), "symbol", "")));
+        }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("event", "subscribe");
+        request.put("topic", topic);
+        Map<String, Object> message = this.extend(request, paramsOmitted);
+        io.github.ccxt.ws.ArrayCache orders = (io.github.ccxt.ws.ArrayCache) (this.watchPrivate(messageHash, message, new HashMap<String, Object>() {{}})).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
 
     }
 
@@ -978,15 +1011,15 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         String orderId = this.safeString(order, "orderId");
         String marketId = this.safeString(order, "symbol");
         Map<String, Object> marketResolved = this.market(marketId);
-        String symbol = (String) marketResolved.get("symbol");
+        String symbol = this.safeString(marketResolved, "symbol");
         Long timestamp = this.safeInteger(order, "timestamp");
         Map<String, Object> fee = new HashMap<String, Object>() {{
             put( "cost", Woofipro.this.safeString(order, "totalFee") );
             put( "currency", Woofipro.this.safeString(order, "feeAsset") );
         }};
         String priceString = this.safeString(order, "price");
-        Double price = this.safeNumber(order, "price", (Object) null);
-        Double avgPrice = this.safeNumber(order, "avgPrice", (Object) null);
+        Double price = this.safeNumber(order, "price", null);
+        Double avgPrice = this.safeNumber(order, "avgPrice", null);
         if (Precise.stringEq(priceString, "0") && (!java.util.Objects.equals(avgPrice, null)))
         {
             price = avgPrice;
@@ -994,7 +1027,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         String amount = this.safeString(order, "quantity");
         String side = this.safeStringLower(order, "side");
         String type = this.safeStringLower(order, "type");
-        Double filled = this.safeNumber(order, "totalExecutedQuantity", (Object) null);
+        Double filled = this.safeNumber(order, "totalExecutedQuantity", null);
         String totalExecQuantity = this.safeString(order, "totalExecutedQuantity");
         String remaining = amount;
         if (Precise.stringGe(amount, totalExecQuantity))
@@ -1002,10 +1035,10 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
             remaining = Precise.stringSub(remaining, totalExecQuantity);
         }
         String rawStatus = this.safeString(order, "status");
-        String status = this.parseOrderStatus((String) (rawStatus));
+        String status = this.parseOrderStatus(rawStatus);
         List<String> trades = null;
         String clientOrderId = this.safeString(order, "clientOrderId");
-        Double triggerPrice = this.safeNumber(order, "triggerPrice", (Object) null);
+        Double triggerPrice = this.safeNumber(order, "triggerPrice", null);
         HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
         mapLiteral2.put("info", order);
         mapLiteral2.put("symbol", symbol);
@@ -1029,7 +1062,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         mapLiteral2.put("status", status);
         mapLiteral2.put("fee", fee);
         mapLiteral2.put("trades", trades);
-        return this.safeOrder(mapLiteral2, (Map<String, Object>) null);
+        return this.safeOrder(mapLiteral2, null);
     }
 
     public void handleOrderUpdate(Client client, Map<String, Object> message)
@@ -1062,36 +1095,36 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //         }
         //     }
         //
-        String topic = this.safeString(message, "topic");
-        Object data = this.safeValue(message, "data");
-        if ((data instanceof List))
+        String topic = this.safeString(message, "topic", "");
+        List<Object> dataList = this.safeList(message, "data", null);
+        if (!java.util.Objects.equals(dataList, null))
         {
             // algoexecutionreport
-            for (var i = 0; i < ((List<?>)data).size(); i++)
+            for (var i = 0; i < dataList.size(); i++)
             {
-                Object order = (data == null || i < 0 || i >= ((List<?>)data).size() ? null : ((List<?>)data).get(i));
-                String tradeId = this.omitZero(this.safeString(data, "tradeId"));
+                String tradeId = this.omitZero(this.safeString(dataList, "tradeId"));
                 if (!java.util.Objects.equals(tradeId, null))
                 {
-                    this.handleMyTrade(client, (Map<String, Object>) (order));
+                    this.handleMyTrade(client, this.safeDict(dataList, i, new HashMap<String, Object>() {{}}));
                 }
-                this.handleOrder(client, (Map<String, Object>) (order), (String) (topic));
+                this.handleOrder(client, this.safeDict(dataList, i, new HashMap<String, Object>() {{}}), topic);
             }
         } else
         {
+            Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
             // executionreport
             String tradeId = this.omitZero(this.safeString(data, "tradeId"));
             if (!java.util.Objects.equals(tradeId, null))
             {
-                this.handleMyTrade(client, (Map<String, Object>) (data));
+                this.handleMyTrade(client, data);
             }
-            this.handleOrder(client, (Map<String, Object>) (data), (String) (topic));
+            this.handleOrder(client, data, topic);
         }
     }
 
     public void handleOrder(Client client, Map<String, Object> message, String topic)
     {
-        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder(message, (Map<String, Object>) null);
+        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder(message, null);
         String symbol = this.safeString(parsed, "symbol");
         String orderId = this.safeString(parsed, "id");
         if (!java.util.Objects.equals(symbol, null))
@@ -1106,7 +1139,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
             Map<String, Object> order = this.safeDict(orders, orderId, null);
             if (!java.util.Objects.equals(order, null))
             {
-                Object fee = this.safeValue(order, "fee");
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (!java.util.Objects.equals(fee, null))
                 {
                     parsed.put("fee", fee);
@@ -1159,8 +1192,8 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //
         String messageHash = "myTrades";
         String marketId = this.safeString(message, "symbol");
-        Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
-        String symbol = (String) market.get("symbol");
+        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+        String symbol = this.safeString(market, "symbol", "");
         Map<String, Object> trade = this.parseWsTrade(message, market);
         if (java.util.Objects.equals(this.myTrades, null))
         {
@@ -1187,55 +1220,57 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<List<Position>> watchPositions(List<String> symbols, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(symbols, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchPositionsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> messageHashes = new ArrayList<String>(Arrays.asList());
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        if (!this.isEmpty(symbolsNormalized))
+        {
+            if (java.util.Objects.equals(symbolsNormalized, null))
             {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+                throw new ArgumentsRequired((this.id + " watchPositions() symbols is required")) ;
             }
-            List<String> messageHashes = new ArrayList<String>(Arrays.asList());
-            List<String> symbolsNormalized = this.marketSymbols(symbols, (Object) null, true, false, false);
-            if (!this.isEmpty(symbolsNormalized))
+            for (var i = 0; i < symbolsNormalized.size(); i++)
             {
                 if (java.util.Objects.equals(symbolsNormalized, null))
                 {
                     throw new ArgumentsRequired((this.id + " watchPositions() symbols is required")) ;
                 }
-                for (var i = 0; i < symbolsNormalized.size(); i++)
-                {
-                    if (java.util.Objects.equals(symbolsNormalized, null))
-                    {
-                        throw new ArgumentsRequired((this.id + " watchPositions() symbols is required")) ;
-                    }
-                    String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
-                    messageHashes.add(("positions::" + symbol));
-                }
-            } else
-            {
-                messageHashes.add("positions");
+                String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
+                messageHashes.add(("positions::" + symbol));
             }
-            String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
-            Client client = this.client(url);
-            this.setPositionsCache(client, symbolsNormalized);
-            boolean fetchPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
-            boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
-            if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(this.positions, null)))
-            {
-                Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
-                return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", "position" );
-            }};
-            List<Object> newPositions = (List<Object>) (this.watchPrivateMultiple(messageHashes, request, parameters)).join();
-            if (this.newUpdates)
-            {
-                return newPositions;
-            }
-            return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        } else
+        {
+            messageHashes.add("positions");
+        }
+        String url = ((this.safeString(this.safeDict(this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}}), "ws", new HashMap<String, Object>() {{}}), "private", "") + "/") + this.accountId);
+        Client client = this.client(url);
+        this.setPositionsCache(client, symbolsNormalized);
+        boolean fetchPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
+        boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
+        if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(this.positions, null)))
+        {
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
+            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", "position" );
+        }};
+        List<Object> newPositions = (List<Object>) (this.watchPrivateMultiple(messageHashes, request, parameters)).join();
+        if (this.newUpdates)
+        {
+            return newPositions;
+        }
+        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
 
     }
 
@@ -1248,7 +1283,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
             if (!(client.futures.containsKey(messageHash)))
             {
                 client.future(messageHash);
-                this.spawn(() -> { try { this.loadPositionsSnapshot(client, messageHash); } catch(Exception _e) { throw new RuntimeException(_e); } });
+                this.loadPositionsSnapshot(client, messageHash);
             }
         } else
         {
@@ -1256,32 +1291,34 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         }
     }
 
-    public CompletableFuture<Object> loadPositionsSnapshot(Client client, String messageHash)
+    public CompletableFuture<Void> loadPositionsSnapshot(Client client, String messageHash)
+    {
+        return BaseExchange.supplyAsync(() -> this.loadPositionsSnapshotCore(client, messageHash));
+    }
+
+    private Void loadPositionsSnapshotCore(Client client, String messageHash)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            List<Position> positions = (this.fetchPositions((List<String>) null, new HashMap<String, Object>() {{}})).join();
-            this.positions = new ArrayCache.ArrayCacheBySymbolBySide();
-            io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
-            for (var i = 0; i < positions.size(); i++)
+        List<Position> positions = (this.fetchPositions((List<String>) null, new HashMap<String, Object>() {{}})).join();
+        this.positions = new ArrayCache.ArrayCacheBySymbolBySide();
+        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
+        for (var i = 0; i < positions.size(); i++)
+        {
+            Position position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
+            String contracts = this.safeString(position, "contracts", "0");
+            if (Precise.stringGt(contracts, "0"))
             {
-                Position position = (positions == null || i < 0 || i >= positions.size() ? null : positions.get(i));
-                String contracts = this.safeString(position, "contracts", "0");
-                if (Precise.stringGt(contracts, "0"))
-                {
-                    cache.append(position);
-                }
+                cache.append(position);
             }
-            // don't remove the future from the .futures cache
-            io.github.ccxt.ws.Future future = client.futures.get(messageHash);
-            if (!java.util.Objects.equals(future, null))
-            {
-                future.resolve(cache);
-                client.resolve(cache, "positions");
-            }
-            return null;
-        });
+        }
+        // don't remove the future from the .futures cache
+        io.github.ccxt.ws.Future future = client.futures.get(messageHash);
+        if (!java.util.Objects.equals(future, null))
+        {
+            future.resolve(cache);
+            client.resolve(cache, "positions");
+        }
+        return null;
 
     }
 
@@ -1320,7 +1357,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //    }
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
-        List<Object> rawPositions = this.safeList(data, "positions", new ArrayList<Object>(Arrays.asList()));
+        List<Map<String, Object>> rawPositions = this.safeList(data, "positions", new ArrayList<Object>(Arrays.asList()));
         if (java.util.Objects.equals(this.positions, null))
         {
             this.positions = new ArrayCache.ArrayCacheBySymbolBySide();
@@ -1331,18 +1368,18 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         {
             Map<String, Object> rawPosition = (Map<String, Object>) (rawPositions == null || i < 0 || i >= rawPositions.size() ? null : rawPositions.get(i));
             String marketId = this.safeString(rawPosition, "symbol");
-            Map<String, Object> market = this.safeMarket(marketId, (Map<String, Object>) null, (String) null, (String) null);
-            Map<String, Object> position = (Map<String, Object>) this.parseWsPosition(rawPosition, market);
-            ((List<Object>)newPositions).add(position);
+            Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+            Map<String, Object> position = this.parseWsPosition(rawPosition, market);
+            newPositions.add(position);
             cache.append(position);
-            String positionSymbol = (String) market.get("symbol");
+            String positionSymbol = this.safeString(market, "symbol", "");
             String messageHash = ("positions::" + positionSymbol);
             client.resolve(position, messageHash);
         }
         client.resolve(newPositions, "positions");
     }
 
-    public Object parseWsPosition(Map<String, Object> position, Map<String, Object> market)
+    public Map<String, Object> parseWsPosition(Map<String, Object> position, Map<String, Object> market)
     {
         //
         //     {
@@ -1369,7 +1406,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         //     }
         //
         String contract = this.safeString(position, "symbol");
-        Map<String, Object> marketResolved = this.safeMarket(contract, market, (String) null, (String) null);
+        Map<String, Object> marketResolved = this.safeMarket(contract, market, null, null);
         String size = this.safeString(position, "positionQty");
         String side = null;
         if (Precise.stringGt(size, "0"))
@@ -1404,7 +1441,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         mapLiteral3.put("contracts", this.parseNumber(size));
         mapLiteral3.put("contractSize", this.parseNumber(contractSize));
         mapLiteral3.put("marginRatio", null);
-        mapLiteral3.put("liquidationPrice", this.safeNumber(position, "estLiqPrice", (Object) null));
+        mapLiteral3.put("liquidationPrice", this.safeNumber(position, "estLiqPrice", null));
         mapLiteral3.put("markPrice", this.parseNumber(markPrice));
         mapLiteral3.put("lastPrice", null);
         mapLiteral3.put("collateral", null);
@@ -1428,22 +1465,24 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
      */
     public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchBalanceCore(Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String topic = "balance";
-            String messageHash = topic;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "event", "subscribe" );
-                put( "topic", topic );
-            }};
-            Map<String, Object> message = this.extend(request, parameters);
-            return (this.watchPrivate(messageHash, message, new HashMap<String, Object>() {{}})).join();
-        }).thenApply(Balances::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String topic = "balance";
+        String messageHash = topic;
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "event", "subscribe" );
+            put( "topic", topic );
+        }};
+        Map<String, Object> message = this.extend(request, parameters);
+        return (this.watchPrivate(messageHash, message, new HashMap<String, Object>() {{}})).join();
 
     }
 
@@ -1487,7 +1526,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
             Map<String, Object> value = this.safeDict(balances, key, null);
-            String code = this.safeCurrencyCode(key, (Map<String, Object>) null);
+            String code = this.safeCurrencyCode(key, null);
             Map<String, Object> account = this.account();
             if ((!java.util.Objects.equals(code, null)) && (((Map<?, ?>)this.balance).containsKey(code)))
             {
@@ -1512,16 +1551,16 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         client.resolve(this.balance, "balance");
     }
 
-    public Boolean handleErrorMessage(Client client, Object message)
+    public Boolean handleErrorMessage(Client client, Map<String, Object> message)
     {
         //
         // {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         //
-        if (!(((Map<?, ?>)message).containsKey("success")))
+        if (!(message.containsKey("success")))
         {
             return false;
         }
-        Boolean success = (Boolean) this.safeBool(message, "success", false);
+        Boolean success = this.safeBool(message, "success", false);
         if (Boolean.TRUE.equals(success))
         {
             return false;
@@ -1532,7 +1571,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
             if (!java.util.Objects.equals(errorMessage, null))
             {
                 String feedback = ((this.id + " ") + this.json(message));
-                this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), (String) (errorMessage), feedback);
+                this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), errorMessage, feedback);
             }
             return false;
         } catch(Exception error)
@@ -1795,22 +1834,24 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         }};
     }
 
-    public CompletableFuture<Object> pong(Client client, Map<String, Object> message)
+    public CompletableFuture<Void> pong(Client client, Map<String, Object> message)
+    {
+        return BaseExchange.supplyAsync(() -> this.pongCore(client, message));
+    }
+
+    private Void pongCore(Client client, Map<String, Object> message)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            (client.send(new HashMap<String, Object>() {{
-                put( "event", "pong" );
-            }})).join();
-            return null;
-        });
+        (client.send(new HashMap<String, Object>() {{
+            put( "event", "pong" );
+        }})).join();
+        return null;
 
     }
 
     public void handlePing(Client client, Map<String, Object> message)
     {
-        this.spawn(() -> { try { this.pong(client, message); } catch(Exception _e) { throw new RuntimeException(_e); } });
+        this.pong(client, message);
     }
 
     public Map<String, Object> handlePong(Client client, Map<String, Object> message)

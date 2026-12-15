@@ -8,27 +8,27 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOHLCVForSymbols(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchOHLCVForSymbols(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchOHLCVForSymbols";
         Int64 now = exchange.milliseconds();
         Int64 ends = (now + 15000);
         List<object> timeframeKeys = new List<object>(((IDictionary<string,object>)exchange.timeframes).Keys);
-        assert(timeframeKeys.Count > 0, add(add(add(exchange.id, " "), method), " - no timeframes found"));
+        assert(timeframeKeys.Count > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
         object chosenTimeframeKey = "1m";
-        if (!isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
             chosenTimeframeKey = (timeframeKeys != null && 0 < timeframeKeys.Count ? timeframeKeys[0] : null);
         }
-        int limit = 10;
+        Int64 limit = 10;
         int duration = exchange.parseTimeframe(chosenTimeframeKey);
-        Int64 since = subtract(subtract(exchange.milliseconds(), multiply(multiply(duration, limit), 1000)), 1000);
+        Int64 since = ((exchange.milliseconds() - ((duration * limit) * 1000)) - 1000);
         int maxIdleTime = 5000;
         bool idle = false;
         while ((now < ends) && !idle)
         {
-            object response = null;
+            Dictionary<string, object> response = null;
             bool success = true;
             Int64 startTime = exchange.milliseconds();
             try
@@ -36,11 +36,11 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchOHLCVForSymbols(new List<object>() {new List<object>() {symbol, chosenTimeframeKey}}, since, limit));
                 if ((response == null))
                 {
-                    throw new Exception (add(exchange.id, " watch returned undefined response")) ;
+                    throw new Exception ((exchange.id + " watch returned undefined response")) ;
                 }
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -49,17 +49,22 @@ public partial class testMainClass : BaseTest
             now = exchange.milliseconds();
             if ((success) && ((response != null)))
             {
-                object assertionMessage = add(add(add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " "), chosenTimeframeKey), " | "), exchange.json(response));
-                assert(exchange.isDictionary(response), ("Response must be a dictionary. " + (assertionMessage)));
-                assert(inOp(response, symbol), ("Response should contain the symbol as key. " + (assertionMessage)));
-                object symbolObj = getValue(response, symbol);
-                assert(exchange.isDictionary(symbolObj), ("Response.Symbol should be a dictionary. " + (assertionMessage)));
-                assert(inOp(symbolObj, chosenTimeframeKey), ("Response.symbol should contain the timeframe key. " + (assertionMessage)));
-                object ohlcvs = getValue(symbolObj, chosenTimeframeKey);
-                assert(((ohlcvs is IList<object>) || (ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ("Response.symbol.timeframe should be an array. " + (assertionMessage)));
-                for (int i = 0; i < getArrayLength(ohlcvs); i++)
+                string assertionMessage = ((((((((exchange.id + " ") + method) + " ") + symbol) + " ") + chosenTimeframeKey) + " | ") + exchange.json(response));
+                assert(exchange.isDictionary(response), ("Response must be a dictionary. " + assertionMessage));
+                assert((response != null && symbol is string inOpKey0 && response.ContainsKey(inOpKey0)), ("Response should contain the symbol as key. " + assertionMessage));
+                object symbolObjRaw = (response != null && symbol is string gvKey0 && response.ContainsKey(gvKey0) ? response[gvKey0] : null);
+                assert(exchange.isDictionary(symbolObjRaw), ("Response.Symbol should be a dictionary. " + assertionMessage));
+                Dictionary<string, object> symbolObj = exchange.extend(symbolObjRaw, new Dictionary<string, object>() {});
+                assert((symbolObj != null && chosenTimeframeKey is string inOpKey1 && symbolObj.ContainsKey(inOpKey1)), ("Response.symbol should contain the timeframe key. " + assertionMessage));
+                object ohlcvs = (symbolObj != null && chosenTimeframeKey is string gvKey1 && symbolObj.ContainsKey(gvKey1) ? symbolObj[gvKey1] : null);
+                if (!(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && ohlcvs is System.Collections.IList hxArr2571))
                 {
-                    testOHLCV(exchange, skippedProperties, method, getValue(ohlcvs, i), symbol, now);
+                    assert(false, ("Response.symbol.timeframe should be an array. " + assertionMessage));
+                    throw new Exception();
+                }
+                for (int i = 0; i < hxArr2571.Count; i++)
+                {
+                    testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, new List<object>() {}), symbol, now);
                 }
                 if ((((now - startTime)) > maxIdleTime))
                 {

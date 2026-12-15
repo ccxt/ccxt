@@ -1,11 +1,11 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -14,21 +14,21 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchOrders extends BaseTest {
-    public CompletableFuture<Object> testFetchOrders(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchOrders(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchOrders";
-        Object orders = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchOrders", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object orders = (exchange.fetchOrders(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         Assert((orders instanceof List), ((((exchange.id + " ") + method) + " must return an array, returned ") + exchange.json(orders)));
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol);
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)orders).size(); i++)
         {
-            TestOrder.testOrder(exchange, skippedProperties, method, (orders == null || i < 0 || i >= ((List<?>)orders).size() ? null : ((List<?>)orders).get(i)), (String) (symbol), now);
+            TestOrder.testOrder(exchange, skippedProperties, method, (orders == null || i < 0 || i >= ((List<?>)orders).size() ? null : ((List<?>)orders).get(i)), symbol, now);
         }
-        TestSharedMethods.AssertTimestampOrder(exchange, method, (String) (symbol), orders);
+        TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, orders);
         return true;
         });
 

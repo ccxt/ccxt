@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -9,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -23,12 +23,12 @@ public class TestUnWatchPositions extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         (exchange.sleep(3000)).join();
-        ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "market", "buy", 0.001, (Object) null, new HashMap<String, Object>() {{}}})).join();
+        (exchange.createOrder("BTC/USDT:USDT", "market", "buy", (Double) (0.001), (Double) null, new HashMap<String, Object>() {{}})).join();
             return null;
         });
 
     }
-    public CompletableFuture<Object> testUnWatchPositions(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testUnWatchPositions(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -36,18 +36,19 @@ public class TestUnWatchPositions extends BaseTest {
         String method = "unWatchPositions";
         exchange.setSandboxMode(true);
         // First, we need to subscribe to positions to test the unsubscribe functionality
-        Object positionsSubscription = null;
+        List<?> positionsSubscription = null;
         try
         {
             // First call uses snapshot
-            positionsSubscription = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            positionsSubscription = (exchange.watchPositions((List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
             // trigger a position update
             exchange.spawn(() -> { try { this.createOrderAfterDelay( exchange).join(); } catch(Exception _e) { throw new RuntimeException(_e); } });
             // Second call uses subscription
-            positionsSubscription = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            positionsSubscription = (exchange.watchPositions((List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         } catch(Exception e)
         {
-            if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (!TestSharedMethods.isTemporaryFailure(eCause))
             {
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }
@@ -73,7 +74,8 @@ public class TestUnWatchPositions extends BaseTest {
             responseAll = (exchange.unWatchPositions((List<String>) null, new HashMap<String, Object>() {{}})).join();
         } catch(Exception e)
         {
-            if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (!TestSharedMethods.isTemporaryFailure(eCause))
             {
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }
@@ -82,15 +84,16 @@ public class TestUnWatchPositions extends BaseTest {
         // Verify the response for unwatching all positions
         Assert(!java.util.Objects.equals(responseAll, null), ((((exchange.id + " ") + method) + " must return a response when unwatching all positions, returned ") + exchange.json(responseAll)));
         // Test that we can resubscribe after unwatching (to ensure cleanup was proper)
-        Object resubscribeResponse = null;
+        List<?> resubscribeResponse = null;
         try
         {
-            resubscribeResponse = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            resubscribeResponse = (exchange.watchPositions((List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
             exchange.spawn(() -> { try { this.createOrderAfterDelay( exchange).join(); } catch(Exception _e) { throw new RuntimeException(_e); } });
-            resubscribeResponse = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+            resubscribeResponse = (exchange.watchPositions((List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         } catch(Exception e)
         {
-            if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (!TestSharedMethods.isTemporaryFailure(eCause))
             {
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }

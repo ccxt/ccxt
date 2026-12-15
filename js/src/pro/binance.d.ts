@@ -1,207 +1,18 @@
 import binanceRest from '../binance.js';
-import type { Balances, Dict, Int, Liquidation, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Dict, Int, List, Liquidation, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class binance extends binanceRest {
     describe(): Dict;
-    describeData(): {
-        has: {
-            ws: boolean;
-            watchBalance: boolean;
-            watchLiquidations: boolean;
-            watchLiquidationsForSymbols: boolean;
-            watchMyLiquidations: boolean;
-            watchMyLiquidationsForSymbols: boolean;
-            watchBidsAsks: boolean;
-            watchMyTrades: boolean;
-            watchOHLCV: boolean;
-            watchOHLCVForSymbols: boolean;
-            watchOrderBook: boolean;
-            watchOrderBookForSymbols: boolean;
-            watchOrders: boolean;
-            watchOrdersForSymbols: boolean;
-            watchPositions: boolean;
-            watchTicker: boolean;
-            watchTickers: boolean;
-            watchMarkPrices: boolean;
-            watchMarkPrice: boolean;
-            watchTrades: boolean;
-            watchTradesForSymbols: boolean;
-            createOrderWs: boolean;
-            editOrderWs: boolean;
-            cancelOrderWs: boolean;
-            cancelOrdersWs: boolean;
-            cancelAllOrdersWs: boolean;
-            fetchBalanceWs: boolean;
-            fetchDepositsWs: boolean;
-            fetchMarketsWs: boolean;
-            fetchMyTradesWs: boolean;
-            fetchOHLCVWs: boolean;
-            fetchOrderBookWs: boolean;
-            fetchOpenOrdersWs: boolean;
-            fetchOrderWs: boolean;
-            fetchOrdersWs: boolean;
-            fetchPositionWs: boolean;
-            fetchPositionForSymbolWs: boolean;
-            fetchPositionsWs: boolean;
-            fetchTickerWs: boolean;
-            fetchTradesWs: boolean;
-            fetchTradingFeesWs: boolean;
-            fetchWithdrawalsWs: boolean;
-            unWatchTicker: boolean;
-            unWatchTickers: boolean;
-            unWatchOHLCV: boolean;
-            unWatchOHLCVForSymbols: boolean;
-            unWatchOrderBook: boolean;
-            unWatchOrderBookForSymbols: boolean;
-            unWatchTrades: boolean;
-            unWatchTradesForSymbols: boolean;
-            unWatchMyTrades: boolean;
-            unWatchOrders: boolean;
-            unWatchPositions: boolean;
-            unWatchMarkPrices: boolean;
-            unWatchMarkPrice: boolean;
-            unWatchBidsAsks: boolean;
-        };
-        urls: {
-            test: {
-                ws: {
-                    spot: string;
-                    margin: string;
-                    linear: string;
-                    inverse: string;
-                    'ws-api': {
-                        spot: string;
-                        linear: string;
-                        inverse: string;
-                    };
-                };
-            };
-            demo: {
-                ws: {
-                    spot: string;
-                    margin: string;
-                    linear: string;
-                    inverse: string;
-                    'ws-api': {
-                        spot: string;
-                        linear: string;
-                        inverse: string;
-                    };
-                };
-            };
-            api: {
-                ws: {
-                    spot: string;
-                    margin: string;
-                    linear: string;
-                    inverse: string;
-                    stock: string;
-                    option: string;
-                    optionMarket: string;
-                    optionPrivate: string;
-                    'ws-api': {
-                        spot: string;
-                        linear: string;
-                        inverse: string;
-                    };
-                    papi: string;
-                };
-            };
-            doc: string;
-        };
-        streaming: {
-            keepAlive: number;
-        };
-        options: {
-            returnRateLimits: boolean;
-            streamLimits: {
-                spot: number;
-                margin: number;
-                linear: number;
-                inverse: number;
-                stock: number;
-                option: number;
-                optionMarket: number;
-            };
-            subscriptionLimitByStream: {
-                spot: number;
-                margin: number;
-                linear: number;
-                inverse: number;
-                stock: number;
-                option: number;
-                optionMarket: number;
-            };
-            streamBySubscriptionsHash: {};
-            streamIndex: number;
-            watchOrderBookRate: string;
-            liquidationsLimit: number;
-            myLiquidationsLimit: number;
-            tradesLimit: number;
-            ordersLimit: number;
-            OHLCVLimit: number;
-            requestId: {};
-            watchOrderBookLimit: number;
-            watchTrades: {
-                name: string;
-            };
-            watchTicker: {
-                name: string;
-            };
-            watchTickers: {
-                name: string;
-            };
-            watchOHLCV: {
-                name: string;
-            };
-            watchOrderBook: {
-                maxRetries: number;
-                checksum: boolean;
-            };
-            option: {
-                listenKey: undefined;
-                lastAuthenticatedTime: number;
-            };
-            watchBalance: {
-                fetchBalanceSnapshot: boolean;
-                awaitBalanceSnapshot: boolean;
-            };
-            watchLiquidationsForSymbols: {
-                defaultType: string;
-            };
-            watchPositions: {
-                fetchPositionsSnapshot: boolean;
-                awaitPositionsSnapshot: boolean;
-            };
-            wallet: string;
-            listenKeyRefreshRate: number;
-            stockListenKeyRefreshRate: number;
-            ws: {
-                cost: number;
-            };
-            tickerChannelsMap: {
-                price: string;
-                quote: string;
-                '24hrTicker': string;
-                '24hrMiniTicker': string;
-                markPriceUpdate: string;
-                markPrice: string;
-                '1hTicker': string;
-                '4hTicker': string;
-                '1dTicker': string;
-                bookTicker: string;
-            };
-        };
-    };
+    describeData(): Dict;
     requestId(url: string): int;
     isSpotUrl(client: Client): boolean;
-    stream(type: Str, subscriptionHash: Str, numSubscriptions?: Int): Str;
+    stream(type: Str, subscriptionHash: Str, numSubscriptions?: Int): string;
     getWsUrl(type: string, category: string): string;
     getFutureWsCategory(channel: Str): string;
     getPrivateWsUrl(type: Str, listenKey: Str): string;
     getStockWsUrl(streamType?: Str): string;
-    getStockTickerFromSymbol(symbol: Str): Str;
+    getStockTickerFromSymbol(symbol: Str): string;
     getStockUnifiedSymbol(stockSymbol: Str, quote?: string): Str;
     /**
      * @method
@@ -294,6 +105,7 @@ export default class binance extends binanceRest {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
@@ -317,9 +129,20 @@ export default class binance extends binanceRest {
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.rpi] *future only* set to true to use the RPI endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds, default is '100', on futures '100', '250' and '500' are available ('250' is the default futures stream, subscribed without a speed suffix), an empty string subscribes to the default stream of the market type
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
+    /**
+     * @ignore
+     * @method
+     * @name binance#getOrderBookRateSuffix
+     * @description builds the speed suffix of a diff depth stream name from the watchOrderBookRate in params (or in the options), an empty rate and the 250ms futures default are subscribed without a suffix
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} marketType spot, linear, inverse or option
+     * @returns {string} an empty string or a speed like 100ms prefixed with the at sign
+     */
+    getOrderBookRateSuffix(params: Dict, marketType: string): string;
     /**
      * @method
      * @name binance#unWatchOrderBookForSymbols
@@ -336,6 +159,7 @@ export default class binance extends binanceRest {
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string[]} symbols unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBookForSymbols
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
@@ -355,6 +179,7 @@ export default class binance extends binanceRest {
      * @see https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-coin-m-futures/api/ws-streams/~#diff-book-depth-streams
      * @param {string} symbol unified array of symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.watchOrderBookRate] the update speed in milliseconds the orderbook was watched with, default is '100', must match the value used in watchOrderBook
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
@@ -376,7 +201,7 @@ export default class binance extends binanceRest {
     handleDeltas(bookside: any, deltas: any[]): void;
     handleOrderBookMessage(client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook;
     handleOrderBook(client: Client, message: Dict): void;
-    handleOrderBookSubscription(client: Client, message: any, subscription: Dict): void;
+    handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
     handleUnSubscription(client: Client, subscription: Dict): void;
     /**
@@ -723,7 +548,7 @@ export default class binance extends binanceRest {
      * @see {@link https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/user-data-streams Binance User Data Stream Documentation}
      * @returns Promise<void>
      */
-    ensureUserDataStreamWsSubscribeListenToken(marketType?: string, params?: Dict): Promise<void>;
+    ensureUserDataStreamWsSubscribeListenToken(marketType: string, params?: Dict): Promise<void>;
     renewListenToken(params?: Dict): Promise<void>;
     authenticate(params?: Dict): Promise<void>;
     keepAliveListenKey(params?: Dict): Promise<void>;
@@ -780,6 +605,15 @@ export default class binance extends binanceRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */
+    getAccountTypeFromClient(client: Client): string;
     getAccountTypeFromSubscriptions(subscriptions: string[]): string;
     resolveAuthType(methodName: string, market?: Market, params?: Dict): [string, Str, Dict];
     getMarketType(method: string, market: Market, params?: Dict): string;
@@ -992,5 +826,7 @@ export default class binance extends binanceRest {
     handleOptionsAccountUpdate(client: Client, message: Dict): void;
     handleWsError(client: Client, message: Dict): void;
     handleEventStreamTerminated(client: Client, message: Dict): void;
+    handleListenKeyExpired(client: Client, message: Dict): void;
+    handleListMessage(client: Client, message: List): void;
     handleMessage(client: Client, message: Dict): void;
 }

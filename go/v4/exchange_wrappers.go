@@ -1,7 +1,19 @@
 package ccxt
 
 func (this *BaseExchange) LoadMarkets(params ...any) (map[string]MarketInterface, error) {
-	r := <-this.LoadMarketsAsync(params...)
+	reload := false
+	if len(params) > 0 {
+		if b, ok := params[0].(bool); ok {
+			reload = b
+		}
+	}
+	paramsMap := map[string]any{}
+	if len(params) > 1 {
+		if m, ok := params[1].(map[string]any); ok && m != nil {
+			paramsMap = m
+		}
+	}
+	r := <-this.LoadMarketsAsync(reload, paramsMap)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -138,7 +150,7 @@ func (this *BaseExchange) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.WatchOHLCVForSymbolsAsync(symbolsAndTimeframes, opts.Since, opts.Limit, opts.Params)
+	r := <-this.WatchOHLCVForSymbolsAsync(ConvertStringMatrixToArray(symbolsAndTimeframes), opts.Since, opts.Limit, opts.Params)
 	if r.Err != nil {
 		return map[string]map[string][]OHLCV{}, r.Err
 	}
@@ -152,7 +164,7 @@ func (this *BaseExchange) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.UnWatchOHLCVForSymbolsAsync(symbolsAndTimeframes, opts.Params)
+	r := <-this.UnWatchOHLCVForSymbolsAsync(ConvertStringMatrixToArray(symbolsAndTimeframes), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -655,7 +667,11 @@ func (this *BaseExchange) FetchOHLCV(symbol string, options ...FetchOHLCVOptions
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -718,7 +734,7 @@ func (this *BaseExchange) WatchOHLCV(symbol string, options ...WatchOHLCVOptions
 	var res []OHLCV = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchWebEndpoint(method string, endpointMethod any, returnAsJson any, options ...FetchWebEndpointOptions) (map[string]any, error) {
+func (this *BaseExchange) FetchWebEndpoint(method string, endpointMethod any, returnAsJson bool, options ...FetchWebEndpointOptions) (map[string]any, error) {
 
 	opts := FetchWebEndpointOptionsStruct{}
 
@@ -1129,7 +1145,7 @@ func (this *BaseExchange) CreateSpotOrders(orders []OrderRequest, options ...Cre
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateSpotOrdersAsync(orders, opts.Params)
+	r := <-this.CreateSpotOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -1143,7 +1159,7 @@ func (this *BaseExchange) CreateContractOrders(orders []OrderRequest, options ..
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateContractOrdersAsync(orders, opts.Params)
+	r := <-this.CreateContractOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -1227,7 +1243,7 @@ func (this *BaseExchange) CancelOrdersForSymbols(orders []CancellationRequest, o
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CancelOrdersForSymbolsAsync(orders, opts.Params)
+	r := <-this.CancelOrdersForSymbolsAsync(ConvertCancellationRequestListToArray(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -1608,21 +1624,29 @@ func (this *BaseExchange) FetchTransactions(options ...FetchTransactionsOptions)
 	var res []Transaction = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallDynamic(method string, options ...FetchPaginatedCallDynamicOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallDynamic(method string, options ...FetchPaginatedCallDynamicOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallDynamicOptionsStruct{}
 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchPaginatedCallDynamicAsync(method, opts.Symbol, opts.Since, opts.Limit, opts.Params, opts.MaxEntriesPerRequest, opts.RemoveRepeated)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	removeRepeatedArg := true
+	if opts.RemoveRepeated != nil {
+		removeRepeatedArg = *opts.RemoveRepeated
+	}
+	r := <-this.FetchPaginatedCallDynamicAsync(method, opts.Symbol, opts.Since, opts.Limit, paramsArg, opts.MaxEntriesPerRequest, removeRepeatedArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallDeterministic(method string, options ...FetchPaginatedCallDeterministicOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallDeterministic(method string, options ...FetchPaginatedCallDeterministicOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallDeterministicOptionsStruct{}
 
@@ -1633,10 +1657,10 @@ func (this *BaseExchange) FetchPaginatedCallDeterministic(method string, options
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallCursor(method string, options ...FetchPaginatedCallCursorOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallCursor(method string, options ...FetchPaginatedCallCursorOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallCursorOptionsStruct{}
 
@@ -1647,10 +1671,10 @@ func (this *BaseExchange) FetchPaginatedCallCursor(method string, options ...Fet
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallIncremental(method string, options ...FetchPaginatedCallIncrementalOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallIncremental(method string, options ...FetchPaginatedCallIncrementalOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallIncrementalOptionsStruct{}
 
@@ -1661,7 +1685,7 @@ func (this *BaseExchange) FetchPaginatedCallIncremental(method string, options .
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
 func (this *BaseExchange) FetchTransfer(id string, options ...FetchTransferOptions) (TransferEntry, error) {
@@ -1780,7 +1804,7 @@ func (this *Exchange) EditOrders(orders []OrderRequest, options ...EditOrdersOpt
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.EditOrdersAsync(orders, opts.Params)
+	r := <-this.EditOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -1906,7 +1930,7 @@ func (this *Exchange) WatchTradesForSymbols(symbols []string, options ...WatchTr
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.WatchTradesForSymbolsAsync(symbols, opts.Since, opts.Limit, opts.Params)
+	r := <-this.WatchTradesForSymbolsAsync(StringSliceToList(symbols), opts.Since, opts.Limit, opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2018,7 +2042,7 @@ func (this *Exchange) WatchOrderBookForSymbols(symbols []string, options ...Watc
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.WatchOrderBookForSymbolsAsync(symbols, opts.Limit, opts.Params)
+	r := <-this.WatchOrderBookForSymbolsAsync(StringSliceToList(symbols), opts.Limit, opts.Params)
 	if r.Err != nil {
 		return OrderBook{}, r.Err
 	}
@@ -2214,7 +2238,7 @@ func (this *Exchange) CreateOrdersWs(orders []OrderRequest, options ...CreateOrd
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateOrdersWsAsync(orders, opts.Params)
+	r := <-this.CreateOrdersWsAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2536,7 +2560,11 @@ func (this *Exchange) FetchTrades(symbol string, options ...FetchTradesOptions) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2571,7 +2599,7 @@ func (this *Exchange) FetchOrderBook(symbol string, options ...FetchOrderBookOpt
 	var res OrderBook = r.Value
 	return res, nil
 }
-func (this *Exchange) FetchRestOrderBookSafe(symbol any, options ...FetchRestOrderBookSafeOptions) (OrderBook, error) {
+func (this *Exchange) FetchRestOrderBookSafe(symbol string, options ...FetchRestOrderBookSafeOptions) (OrderBook, error) {
 
 	opts := FetchRestOrderBookSafeOptionsStruct{}
 
@@ -2848,7 +2876,10 @@ func (this *Exchange) FetchOrderStatus(id string, options ...FetchOrderStatusOpt
 	if r.Err != nil {
 		return "", r.Err
 	}
-	var res string = ToString(r.Value)
+	var res string = "<nil>"
+	if r.Value != nil {
+		res = *r.Value
+	}
 	return res, nil
 }
 func (this *Exchange) FetchUnifiedOrder(order Order, options ...FetchUnifiedOrderOptions) (Order, error) {
@@ -2858,7 +2889,7 @@ func (this *Exchange) FetchUnifiedOrder(order Order, options ...FetchUnifiedOrde
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchUnifiedOrderAsync(order, opts.Params)
+	r := <-this.FetchUnifiedOrderAsync(OrderToMap(order), opts.Params)
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
@@ -3012,7 +3043,7 @@ func (this *Exchange) CreateOrders(orders []OrderRequest, options ...CreateOrder
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToArray(orders), opts.Params)
+	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3096,7 +3127,7 @@ func (this *Exchange) CancelUnifiedOrder(order Order, options ...CancelUnifiedOr
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CancelUnifiedOrderAsync(order, opts.Params)
+	r := <-this.CancelUnifiedOrderAsync(OrderToMap(order), opts.Params)
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
@@ -3110,7 +3141,11 @@ func (this *Exchange) FetchOrders(options ...FetchOrdersOptions) ([]Order, error
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3152,7 +3187,11 @@ func (this *Exchange) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Orde
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3166,7 +3205,11 @@ func (this *Exchange) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3194,7 +3237,11 @@ func (this *Exchange) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, e
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

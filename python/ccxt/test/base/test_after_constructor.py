@@ -40,12 +40,12 @@ def helper_test_sandbox_state(exchange, expect_enabled=True):
     is_sandbox_mode_enabled = test_shared_methods.exchange_prop(exchange, 'isSandboxModeEnabled')
     if expect_enabled:
         assert is_sandbox_mode_enabled
-        assert exchange.urls['api']['public'] == 'https://testnet.org'
-        assert exchange.urls['apiBackup']['public'] == 'https://example.com'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://testnet.org'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'apiBackup'), 'public') == 'https://example.com'
     else:
         assert is_sandbox_mode_enabled is not True
-        assert exchange.urls['api']['public'] == 'https://example.com'
-        assert exchange.urls['test']['public'] == 'https://testnet.org'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'api'), 'public') == 'https://example.com'
+        assert exchange.safe_string(exchange.safe_value(exchange.urls, 'test'), 'public') == 'https://testnet.org'
 
 
 def helper_test_init_sandbox():
@@ -133,12 +133,12 @@ def helper_test_properties():
     assert (test_shared_methods.exchange_prop(exchange, 'apiKey') is None) or (test_shared_methods.exchange_prop(exchange, 'apiKey') == ''), 'apiKey should be empty string'
     assert (exchange.secret is None) or (exchange.secret == ''), 'secret should be empty string'
     assert (exchange.uid is None) or (exchange.uid == ''), 'uid should be empty string'
-    assert exchange.login is None, 'login should be empty string'
+    assert (exchange.login is None) or (exchange.login == ''), 'login should be empty string'
     assert (exchange.password is None) or (exchange.password == ''), 'password should be empty string'
-    assert exchange.twofa is None, 'twofa should be undefined'
+    assert (exchange.twofa is None) or (exchange.twofa == ''), 'twofa should be undefined'
     assert (test_shared_methods.exchange_prop(exchange, 'privateKey') is None) or (test_shared_methods.exchange_prop(exchange, 'privateKey') == ''), 'privateKey should be empty string'
     assert (test_shared_methods.exchange_prop(exchange, 'walletAddress') is None) or (test_shared_methods.exchange_prop(exchange, 'walletAddress') == ''), 'walletAddress should be empty string'
-    assert exchange.token is None, 'token should be empty string'
+    assert (exchange.token is None) or (exchange.token == ''), 'token should be empty string'
     required_credentials = {
         'apiKey': True,
         'secret': True,

@@ -673,7 +673,7 @@ class foxbit extends foxbit$1["default"] {
             const entry = data[i];
             const marketId = this.safeString(entry, 'market_symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             result[symbol] = this.parseTradingFee(entry, market);
         }
         return result;
@@ -886,8 +886,41 @@ class foxbit extends foxbit$1["default"] {
     async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         return await this.fetchOrdersByStatus('FILLED', symbol, since, limit, params);
     }
+    /**
+     * @method
+     * @name foxbit#fetchCanceledOrders
+     * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+     * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+     * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async fetchCanceledOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        return await this.fetchOrdersByStatus('CANCELED', symbol, since, limit, params);
+        const state = this.safeString(params, 'state');
+        if (state !== undefined) {
+            if ((state !== 'CANCELED') && (state !== 'PARTIALLY_CANCELED')) {
+                throw new errors.BadRequest(this.id + ' fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED');
+            }
+            return await this.fetchOrdersByStatus(state, symbol, since, limit, this.omit(params, 'state'));
+        }
+        if (this.safeString(params, 'page') !== undefined) {
+            throw new errors.BadRequest(this.id + ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both');
+        }
+        const canceled = await this.fetchOrdersByStatus('CANCELED', symbol, since, limit, params);
+        const partiallyCanceled = await this.fetchOrdersByStatus('PARTIALLY_CANCELED', symbol, since, limit, params);
+        const orders = this.sortBy(this.arrayConcat(canceled, partiallyCanceled), 'timestamp');
+        let pageLimit = limit;
+        if (pageLimit === undefined) {
+            pageLimit = 10;
+        }
+        else if (pageLimit > 100) {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit(orders, since, pageLimit, 'timestamp', true);
     }
     async fetchOrdersByStatus(status, symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -1173,8 +1206,7 @@ class foxbit extends foxbit$1["default"] {
         //     "instant_amount_executed": "290.0",
         //     "created_at": "2021-02-15T22:06:32.999Z",
         //     "trades_count": "2",
-        //     "remark": "A remarkable note for the order.",
-        //     "funds_received": "290.0"
+        //     "remark": "A remarkable note for the order."
         // }
         return this.parseOrder(response);
     }
@@ -1229,8 +1261,7 @@ class foxbit extends foxbit$1["default"] {
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -1368,7 +1399,7 @@ class foxbit extends foxbit$1["default"] {
         //     ]
         // }
         const data = this.safeList(response, 'data', []);
-        return this.parseTransactions(data, currency, since, limit);
+        return this.parseTransactions(data, currency, since, limit, { 'type': 'deposit' });
     }
     /**
      * @method
@@ -1432,7 +1463,7 @@ class foxbit extends foxbit$1["default"] {
         //     ]
         // }
         const data = this.safeList(response, 'data', []);
-        return this.parseTransactions(data, currency, since, limit);
+        return this.parseTransactions(data, currency, since, limit, { 'type': 'withdrawal' });
     }
     /**
      * @method
@@ -1441,17 +1472,27 @@ class foxbit extends foxbit$1["default"] {
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
      * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawal structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+     * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+     * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchTransactions(code = undefined, since = undefined, limit = undefined, params = {}) {
+        if (this.safeString(params, 'page') !== undefined) {
+            throw new errors.BadRequest(this.id + ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
+        }
         const withdrawals = await this.fetchWithdrawals(code, since, limit, params);
         const deposits = await this.fetchDeposits(code, since, limit, params);
         const allTransactions = this.arrayConcat(withdrawals, deposits);
         const result = this.sortBy(allTransactions, 'timestamp');
-        return result;
+        let pageLimit = limit;
+        if (pageLimit === undefined) {
+            pageLimit = 10;
+        }
+        else if (pageLimit > 100) {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit(result, since, pageLimit, 'timestamp', true);
     }
     /**
      * @method
@@ -1463,22 +1504,21 @@ class foxbit extends foxbit$1["default"] {
      */
     async fetchStatus(params = {}) {
         const response = await this.statusPublicGetStatus(params);
-        // {
-        //     "data": {
-        //       "id": 1,
-        //       "attributes": {
-        //         "status": "NORMAL",
-        //         "createdAt": "2023-05-17T18:37:05.934Z",
-        //         "updatedAt": "2024-04-17T02:33:50.945Z",
-        //         "publishedAt": "2023-05-17T18:37:07.653Z",
-        //         "locale": "pt-BR"
-        //       }
-        //     },
-        //     "meta": {
+        //
+        //     {
+        //         "data": {
+        //             "id": 14,
+        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        //             "alert": null,
+        //             "status": "NORMAL",
+        //             "updatedAt": "2026-10-31T18:46:16.100Z",
+        //             "locale": "pt-BR"
+        //         },
+        //         "meta": {}
         //     }
-        // }
+        //
         const data = this.safeDict(response, 'data', {});
-        const attributes = this.safeDict(data, 'attributes', {});
+        const attributes = this.safeDict(data, 'attributes', data);
         const statusRaw = this.safeString(attributes, 'status');
         const statusMap = {
             'NORMAL': 'ok',
@@ -1589,13 +1629,20 @@ class foxbit extends foxbit$1["default"] {
         }
         const response = await this.v3PrivatePostWithdrawals(this.extend(request, paramsNetworkCode));
         // {
-        //     "amount": "2",
+        //     "sn": "WBZYUBF73C4GUU",
+        //     "state": "SUBMITTED",
         //     "currency_symbol": "xrp",
-        //     "network_code": "ripple",
-        //     "destination_address": "0x1234567890123456789012345678",
-        //     "destination_tag": "123456"
+        //     "amount": "2",
+        //     "fee": "0.25",
+        //     "created_at": "2026-10-07T16:45:00.000Z",
+        //     "details_crypto": {
+        //         "transaction_id": null,
+        //         "destination_address": "r00000000000000000000000000000000",
+        //         "destination_tag": "123456",
+        //         "network_code": "ripple"
+        //     }
         // }
-        return this.parseTransaction(response);
+        return this.extend(this.parseTransaction(response, currency), { 'type': 'withdrawal' });
     }
     /**
      * @method
@@ -1759,6 +1806,7 @@ class foxbit extends foxbit$1["default"] {
         ];
     }
     parseTrade(trade, market = undefined) {
+        const tradeMarket = this.safeMarket(this.safeString(trade, 'market_symbol'), market);
         const timestamp = this.parseDate(this.safeString(trade, 'created_at'));
         const price = this.safeString(trade, 'price');
         const amount = this.safeString(trade, 'volume', this.safeString(trade, 'quantity'));
@@ -1766,7 +1814,7 @@ class foxbit extends foxbit$1["default"] {
         const side = this.safeStringLower(trade, 'taker_side', privateSideField);
         const cost = Precise["default"].stringMul(price, amount);
         const fee = {
-            'currency': this.safeSymbol(this.safeString(trade, 'fee_currency_symbol')),
+            'currency': this.safeCurrencyCode(this.safeString(trade, 'fee_currency_symbol')),
             'cost': this.safeNumber(trade, 'fee'),
             'rate': undefined,
         };
@@ -1775,20 +1823,20 @@ class foxbit extends foxbit$1["default"] {
             'info': trade,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'symbol': this.safeString(market, 'symbol'),
-            'order': undefined,
+            'symbol': tradeMarket['symbol'],
+            'order': this.safeString(trade, 'order_id'),
             'type': undefined,
             'side': side,
-            'takerOrMaker': undefined,
+            'takerOrMaker': this.safeStringLower(trade, 'role'),
             'price': price,
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market);
+        }, tradeMarket);
     }
     parseOrderStatus(status) {
         const statuses = {
-            'PARTIALLY_CANCELED': 'open',
+            'PARTIALLY_CANCELED': 'canceled',
             'ACTIVE': 'open',
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
@@ -1816,12 +1864,7 @@ class foxbit extends foxbit$1["default"] {
         if (remaining !== undefined && filled !== undefined) {
             amount = Precise["default"].stringAdd(remaining, filled);
         }
-        let cost = this.safeString(order, 'funds_received');
-        if ((cost === undefined) || (cost === '')) {
-            const priceAverage = this.safeString(order, 'price_avg');
-            const priceToCalculate = this.safeString(order, 'price', priceAverage);
-            cost = Precise["default"].stringMul(priceToCalculate, amount);
-        }
+        const cost = Precise["default"].stringMul(this.safeString(order, 'price_avg'), filled);
         const side = this.safeStringLower(order, 'side');
         let feeCurrency = this.safeStringUpper(marketResolved, 'quoteId');
         if (side === 'buy') {
@@ -1836,7 +1879,7 @@ class foxbit extends foxbit$1["default"] {
             'lastTradeTimestamp': undefined,
             'status': this.parseOrderStatus(this.safeString(order, 'state')),
             'symbol': this.safeString(marketResolved, 'symbol'),
-            'type': this.safeString(order, 'type'),
+            'type': this.safeStringLower(order, 'type'),
             'timeInForce': this.safeString(order, 'time_in_force'),
             'postOnly': this.safeBool(order, 'post_only'),
             'reduceOnly': undefined,
@@ -1876,13 +1919,18 @@ class foxbit extends foxbit$1["default"] {
             'SUBMITTING': 'pending',
             'SUBMITTED': 'pending',
             'REJECTED': 'failed',
+            'AWAITING_TRAVEL_RULE': 'pending',
+            'AWAITING_TRAVEL_RULE_REVIEW': 'pending',
             // DEPOSIT-SPECIFIC
             'CANCELLED': 'canceled',
             'ACCEPTED': 'ok',
             'WARNING': 'pending',
             'UNBLOCKED': 'pending',
             'BLOCKED': 'pending',
+            'MANUAL_CHARGEBACK_INITIATED': 'pending',
+            'CHARGEDBACK': 'failed',
             // WITHDRAWAL-SPECIFIC
+            'AWAITING_CONFIRMATION': 'pending',
             'PROCESSING': 'pending',
             'CANCELED': 'canceled',
             'FAILED': 'failed',
@@ -1890,14 +1938,10 @@ class foxbit extends foxbit$1["default"] {
         };
         return this.safeString(statuses, status, status);
     }
-    parseTransaction(transaction, currency = undefined, since = undefined, limit = undefined) {
-        const cryptoDetails = this.safeDict(transaction, 'details_crypto');
+    parseTransaction(transaction, currency = undefined) {
+        const cryptoDetails = this.safeDict(transaction, 'details_crypto', transaction);
         const address = this.safeString2(cryptoDetails, 'receiving_address', 'destination_address');
-        const sn = this.safeString(transaction, 'sn');
-        let type = 'withdrawal';
-        if (sn !== undefined && sn.startsWith('D')) {
-            type = 'deposit';
-        }
+        const tag = this.safeString(cryptoDetails, 'destination_tag');
         const fee = this.safeString(transaction, 'fee', '0');
         const amount = this.safeString(transaction, 'amount');
         const currencySymbol = this.safeString(transaction, 'currency_symbol');
@@ -1923,14 +1967,14 @@ class foxbit extends foxbit$1["default"] {
             'txid': this.safeString(cryptoDetails, 'transaction_id'),
             'timestamp': timestamp,
             'datetime': datetime,
-            'network': this.networkIdToCode(this.safeString(transaction, 'network_code'), currencyCode),
+            'network': this.networkIdToCode(this.safeString(cryptoDetails, 'network_code'), currencyCode),
             'address': address,
             'addressTo': address,
             'addressFrom': undefined,
-            'tag': this.safeString(transaction, 'destination_tag'),
-            'tagTo': this.safeString(transaction, 'destination_tag'),
+            'tag': tag,
+            'tagTo': tag,
             'tagFrom': undefined,
-            'type': type,
+            'type': undefined,
             'amount': this.parseNumber(amount),
             'currency': currencyCode,
             'status': status,
@@ -2027,7 +2071,8 @@ class foxbit extends foxbit$1["default"] {
         let query = '';
         let signatureQuery = '';
         if (method === 'GET') {
-            const paramKeys = Object.keys(paramsOmitted);
+            const paramsCopy = this.extend({}, paramsOmitted);
+            const paramKeys = Object.keys(paramsCopy);
             const paramKeysLength = paramKeys.length;
             const lastKeyIndex = paramKeysLength - 1;
             if (paramKeysLength > 0) {
@@ -2046,12 +2091,11 @@ class foxbit extends foxbit$1["default"] {
             }
         }
         let requestBody = undefined;
-        if (method === 'POST' || method === 'PUT') {
-            requestBody = this.json(paramsOmitted);
-        }
         let bodyToSignature = '';
-        if (requestBody !== undefined) {
-            bodyToSignature = requestBody;
+        if (method === 'POST' || method === 'PUT') {
+            const jsonBody = this.json(paramsOmitted);
+            requestBody = jsonBody;
+            bodyToSignature = jsonBody;
         }
         const headersValue = {
             'Content-Type': 'application/json',

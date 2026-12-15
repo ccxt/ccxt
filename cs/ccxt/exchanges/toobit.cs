@@ -718,10 +718,76 @@ public partial class toobit : Exchange
                     { "fetchClosedOrders", null },
                 } },
                 { "forDerivatives", new Dictionary<string, object>() {
+                    { "sandbox", false },
+                    { "createOrder", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "triggerPrice", false },
+                        { "triggerPriceType", null },
+                        { "triggerDirection", false },
+                        { "stopLossPrice", false },
+                        { "takeProfitPrice", false },
+                        { "attachedStopLossTakeProfit", new Dictionary<string, object>() {
+                            { "triggerPriceType", new Dictionary<string, object>() {
+                                { "last", true },
+                                { "mark", true },
+                                { "index", false },
+                            } },
+                            { "price", true },
+                        } },
+                        { "timeInForce", new Dictionary<string, object>() {
+                            { "IOC", true },
+                            { "FOK", true },
+                            { "PO", false },
+                            { "GTD", false },
+                        } },
+                        { "hedged", false },
+                        { "trailing", false },
+                        { "leverage", false },
+                        { "marketBuyRequiresPrice", false },
+                        { "marketBuyByCost", false },
+                        { "selfTradePrevention", false },
+                        { "iceberg", false },
+                    } },
                     { "createOrders", null },
+                    { "fetchOHLCV", new Dictionary<string, object>() {
+                        { "limit", 1000 },
+                    } },
+                    { "fetchMyTrades", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", null },
+                        { "daysBack", null },
+                        { "untilDays", null },
+                        { "symbolRequired", true },
+                    } },
+                    { "fetchOrder", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", true },
+                    } },
+                    { "fetchOpenOrders", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", null },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", false },
+                    } },
+                    { "fetchOrders", null },
+                    { "fetchClosedOrders", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", null },
+                        { "daysBack", null },
+                        { "daysBackCanceled", null },
+                        { "untilDays", null },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", false },
+                    } },
                 } },
                 { "swap", new Dictionary<string, object>() {
-                    { "linear", null },
+                    { "linear", new Dictionary<string, object>() {
+                        { "extends", "forDerivatives" },
+                    } },
                     { "inverse", null },
                 } },
                 { "future", new Dictionary<string, object>() {
@@ -743,7 +809,7 @@ public partial class toobit : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.commonGetApiV1Ping(parameters);
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -911,11 +977,11 @@ public partial class toobit : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < coins.Count; i++)
         {
-            object coin = coins[i];
+            IDictionary<string, object> coin = ((IDictionary<string, object>)coins[i]);
             Dictionary<string, object> parsed = this.parseCurrency(coin);
             if ((parsed != null))
             {
-                string? code = ((string)(parsed != null && parsed.ContainsKey("code") ? parsed["code"] : null));
+                string? code = this.safeString(parsed, "code", "");
                 result[(string)code] = parsed;
             }
         }
@@ -930,7 +996,7 @@ public partial class toobit : Exchange
         List<object> rawNetworks = this.safeList(rawCurrency, "chainTypes", new List<object>() {});
         for (int j = 0; j < rawNetworks.Count; j++)
         {
-            object rawNetwork = rawNetworks[j];
+            IDictionary<string, object> rawNetwork = ((IDictionary<string, object>)rawNetworks[j]);
             string? networkId = this.safeString(rawNetwork, "chainType");
             string? networkCode = this.networkIdToCode(networkId, code);
             if ((networkCode != null))
@@ -1138,8 +1204,7 @@ public partial class toobit : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (all?.Count ?? 0); i++)
         {
-            IDictionary<string, object> market = this.safeDict(all, i, new Dictionary<string, object>() {});
-            Dictionary<string, object> parsed = this.parseMarket(market);
+            Dictionary<string, object> parsed = this.parseMarket(this.safeDict(all, i, new Dictionary<string, object>() {}));
             if ((parsed != null))
             {
                 result.Add(parsed);
@@ -1177,7 +1242,7 @@ public partial class toobit : Exchange
         {
             symbol = ((((bs + "/") + quote) + ":") + settle);
         }
-        return this.safeMarketStructure(new Dictionary<string, object>() {
+        Dictionary<string, object> result = new Dictionary<string, object>() {
             { "id", id },
             { "symbol", symbol },
             { "base", bs },
@@ -1194,8 +1259,8 @@ public partial class toobit : Exchange
             { "option", false },
             { "active", active },
             { "contract", isContract },
-            { "linear", isContract ? ((inverse != true)) : null },
-            { "inverse", isContract ? inverse : null },
+            { "linear", null },
+            { "inverse", null },
             { "contractSize", this.safeNumber(market, "contractMultiplier") },
             { "expiry", null },
             { "expiryDatetime", null },
@@ -1225,7 +1290,13 @@ public partial class toobit : Exchange
             } },
             { "created", null },
             { "info", market },
-        });
+        };
+        if (isContract)
+        {
+            result["linear"] = ((inverse != true));
+            result["inverse"] = inverse;
+        }
+        return this.safeMarketStructure(result);
     }
 
     /**
@@ -1409,8 +1480,8 @@ public partial class toobit : Exchange
         {
             takerOrMaker = isMaker == true ? "maker" : "taker";
         }
-        Dictionary<string, object> marketResolved = this.safeMarket(null, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        Dictionary<string, object> marketResolved = this.safeMarket(((string)null), market);
+        string? symbol = this.safeString(marketResolved, "symbol");
         return this.safeTrade(new Dictionary<string, object>() {
             { "info", trade },
             { "timestamp", timestamp },
@@ -1493,39 +1564,41 @@ public partial class toobit : Exchange
         } else if (((since != null)) && ((limit != null)))
         {
             // without an end time the exchange returns the latest candles, not the ones starting at since
-            Int64 duration = (this.parseTimeframe(timeframeVar) * 1000L);
-            request["endTime"] = mathMin(((this.sum(since, (duration * limit))) - 1), this.milliseconds());
+            Int64 durationMs = (this.parseTimeframe(timeframeVar) * 1000L);
+            // last ms of the window: since + durationMs * limit - 1 (no `+`: PHP would print string concat)
+            request["endTime"] = Math.Min((since.Value - (1 - (durationMs * limit.Value))), this.milliseconds());
         }
         if ((limit != null))
         {
             request["limit"] = limit;
         }
-        object response = new List<object>() {};
+        List<object> candles = new List<object>() {};
         if ((endpoint == "index"))
         {
             request["symbol"] = this.safeString((market.ContainsKey("info") ? market["info"] : null), "indexToken"); // index klines take the index id instead of the market id
-            response = await this.commonGetQuoteV1IndexKlines(this.extend(request, paramsPrice));
+            Dictionary<string, object> indexResponse = await this.commonGetQuoteV1IndexKlines(this.extend(request, paramsPrice));
+            candles = this.safeList(indexResponse, "data", new List<object>() {});
         } else if ((endpoint == "mark"))
         {
-            response = await this.commonGetQuoteV1MarkPriceKlines(this.extend(request, paramsPrice));
+            Dictionary<string, object> markResponse = await this.commonGetQuoteV1MarkPriceKlines(this.extend(request, paramsPrice));
+            candles = this.safeList(markResponse, "data", new List<object>() {});
         } else
         {
-            response = await this.commonGetQuoteV1Klines(this.extend(request, paramsPrice));
-        }
-        object candles = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            candles = response;
-        } else
-        {
-            candles = this.safeList(response, "data", new List<object>() {});
+            candles = await this.commonGetQuoteV1Klines(this.extend(request, paramsPrice));
         }
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limit));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
-        return new List<object> {this.safeIntegerN(ohlcv, new List<object>() {0, "time", "t"}), this.safeNumberN(ohlcv, new List<object>() {1, "open", "o"}), this.safeNumberN(ohlcv, new List<object>() {2, "high", "h"}), this.safeNumberN(ohlcv, new List<object>() {3, "low", "l"}), this.safeNumberN(ohlcv, new List<object>() {4, "close", "c"}), this.safeNumberN(ohlcv, new List<object>() {5, "volume", "v"})};
+        return new List<object> {
+            this.safeIntegerN(ohlcv, new List<object>() {0, "time", "t"}),
+            this.safeNumberN(ohlcv, new List<object>() {1, "open", "o"}),
+            this.safeNumberN(ohlcv, new List<object>() {2, "high", "h"}),
+            this.safeNumberN(ohlcv, new List<object>() {3, "low", "l"}),
+            this.safeNumberN(ohlcv, new List<object>() {4, "close", "c"}),
+            this.safeNumberN(ohlcv, new List<object>() {5, "volume", "v"})
+        };
     }
 
     /**
@@ -1545,7 +1618,7 @@ public partial class toobit : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         IDictionary<string, object> market = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
@@ -1591,9 +1664,9 @@ public partial class toobit : Exchange
         List<object> rows = new List<object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            object ticker = response[i];
+            IDictionary<string, object> ticker = this.safeDict(response, i);
             string? marketId = this.safeString(ticker, "s");
-            if (((marketId != null)) && ((this.markets_by_id != null)) && (((marketId != null) && (this.markets_by_id != null && this.markets_by_id.ContainsKey(marketId)))))
+            if (((marketId != null)) && ((this.markets_by_id != null)) && (((marketId != null) && this.markets_by_id.ContainsKey(marketId))))
             {
                 rows.Add(ticker);
             }
@@ -1601,7 +1674,7 @@ public partial class toobit : Exchange
         return ccxt.BaseExchange.ToTickers(this.parseTickers(rows, symbolsNormalized, paramsMarketType));
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(ticker, "s");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
@@ -1675,13 +1748,13 @@ public partial class toobit : Exchange
         //            "p": "0.823"
         //        },
         //
-        return ccxt.BaseExchange.ToLastPrices(this.parseLastPrices(response, symbolsNormalized));
+        return new ccxt.LastPrices(this.parseLastPrices(response, symbolsNormalized));
     }
 
-    public override object parseLastPrice(object entry, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLastPrice(IDictionary<string, object> entry, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(entry, "s");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         return new Dictionary<string, object>() {
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
             { "timestamp", null },
@@ -1709,7 +1782,7 @@ public partial class toobit : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((symbolsNormalized != null))
         {
@@ -1740,11 +1813,11 @@ public partial class toobit : Exchange
         List<object> results = new List<object>() {};
         for (int i = 0; i < (tickers?.Count ?? 0); i++)
         {
-            Dictionary<string, object> parsedTicker = this.parseBidAskCustom((tickers != null && i < tickers.Count ? tickers[i] : null));
+            Dictionary<string, object> parsedTicker = this.parseBidAskCustom(tickers[i]);
             Dictionary<string, object> ticker = this.extend(parsedTicker, parameters);
             results.Add(ticker);
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         return this.filterByArrayTickers(results, "symbol", symbolsNormalized);
     }
 
@@ -1803,10 +1876,10 @@ public partial class toobit : Exchange
         //            "nextFundingTime": "1755964800000"
         //        },...
         //
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(response, symbolsNormalized));
+        return new ccxt.FundingRates(this.parseFundingRates(response, symbolsNormalized));
     }
 
-    public override Dictionary<string, object> parseFundingRate(object contract, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(contract, "symbol");
         string? symbol = this.safeSymbol(marketId, market);
@@ -1859,7 +1932,7 @@ public partial class toobit : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", paramsPaginate));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
         }
         if ((symbol == null))
         {
@@ -1883,10 +1956,10 @@ public partial class toobit : Exchange
         //            "settleRate": "0.0001"
         //        }, ...
         //
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(response, market, since, limit));
+        return this.parseFundingRateHistories(response, market, since, limit);
     }
 
-    public override object parseFundingRateHistory(object contract, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRateHistory(object contract, IDictionary<string, object> market = null)
     {
         Int64? timestamp = this.safeInteger(contract, "settleTime");
         string? marketId = this.safeString(contract, "symbol");
@@ -2011,10 +2084,10 @@ public partial class toobit : Exchange
         //         "priceType": "INPUT"                   // only in contract
         //     }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
-    public virtual List<object> createOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, object parameters = null)
+    public virtual List<object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -2062,7 +2135,7 @@ public partial class toobit : Exchange
         return new List<object>() {request, paramsPostOnly};
     }
 
-    public virtual object createContractOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public virtual object createContractOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -2111,9 +2184,9 @@ public partial class toobit : Exchange
         {
             request["timeInForce"] = "LIMIT_MAKER";
         }
-        List<object> values = this.handleTriggerPricesAndParams(symbol, paramsPostOnly);
-        object triggerPrice = (values != null && 0 < values.Count ? values[0] : null);
-        object paramsTrigger = (values != null && 3 < values.Count ? values[3] : null);
+        (string?, string?, string?, IDictionary<string, object>) values = this.handleTriggerPricesAndParams(symbol, paramsPostOnly);
+        string? triggerPrice = values.Item1;
+        IDictionary<string, object> paramsTrigger = values.Item4;
         if ((triggerPrice != null))
         {
             request["stopPrice"] = triggerPrice;
@@ -2156,7 +2229,7 @@ public partial class toobit : Exchange
                 request["tpTriggerBy"] = this.safeString(triggerPriceTypes, triggerPriceType, triggerPriceType);
             }
         }
-        object paramsOmitted = this.omit(paramsTrigger, new List<object>() {"stopLoss", "takeProfit"});
+        Dictionary<string, object> paramsOmitted = this.omit(paramsTrigger, new List<object>() {"stopLoss", "takeProfit"});
         if ((this.safeString(paramsOmitted, "newClientOrderId") == null))
         {
             request["newClientOrderId"] = this.uuid();
@@ -2164,7 +2237,7 @@ public partial class toobit : Exchange
         return new List<object>() {request, paramsOmitted};
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // createOrder, cancelOrder
@@ -2357,7 +2430,7 @@ public partial class toobit : Exchange
         {
             throw new OrderNotFound (((((this.id + " order ") + id) + " can not be canceled, ") + this.json(response))) ;
         }
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
     /**
@@ -2509,7 +2582,7 @@ public partial class toobit : Exchange
         //        "priceType": "INPUT"                 // only in CONTRACT
         //    }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, response), market);
     }
 
     /**
@@ -2648,7 +2721,7 @@ public partial class toobit : Exchange
         }
         List<object> ordersList = new List<object>() {};
         List<object> responseList = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
             responseList = response;
         }
@@ -2749,10 +2822,10 @@ public partial class toobit : Exchange
         //     "msg": "success" // response message
         //    }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
-    public override Dictionary<string, object> parseTransfer(object transfer, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
     {
         //
         //    {
@@ -2840,10 +2913,10 @@ public partial class toobit : Exchange
         //         "created": "1579093587214"
         //     },
         //
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(response, currency, since, limit));
+        return this.parseLedger(response, currency, since, limit);
     }
 
-    public override Dictionary<string, object> parseLedgerEntry(object item, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
     {
         string? currencyId = this.safeString(item, "coinId");
         Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
@@ -2934,8 +3007,9 @@ public partial class toobit : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         Dictionary<string, object> marketResolved = this.safeMarket(this.safeString(response, "symbol"), market);
         Dictionary<string, object> fee = this.parseTradingFee(response, marketResolved);
-        result[(string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null)] = fee;
-        return ccxt.BaseExchange.ToTradingFees(result);
+        string? feeSymbol = this.safeString(marketResolved, "symbol", "");
+        result[(string)feeSymbol] = fee;
+        return new ccxt.TradingFees(result);
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> data, IDictionary<string, object>? market = null)
@@ -2985,7 +3059,7 @@ public partial class toobit : Exchange
         return await this.FetchDepositsOrWithdrawalsHelper("withdrawals", code, since, limit, parameters);
     }
 
-    public async virtual Task<List<ccxt.Transaction>> FetchDepositsOrWithdrawalsHelper(string? type, string? code, object since, object limit, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<ccxt.Transaction>> FetchDepositsOrWithdrawalsHelper(string type, string? code, Int64? since, Int64? limit, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3022,14 +3096,14 @@ public partial class toobit : Exchange
         List<object> results = new List<object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            results.Add(this.extend(this.parseTransactionWithType(response[i], currency, transactType), paramsUntil));
+            results.Add(this.extend(this.parseTransactionWithType(this.safeDict(response, i, new Dictionary<string, object>() {}), currency, transactType), paramsUntil));
         }
         List<object> sorted = this.sortBy(results, "timestamp");
-        string? currencyCode = ((string)(((currency != null)) ? (currency.ContainsKey("code") ? currency["code"] : null) : null));
+        string? currencyCode = ((currency != null)) ? this.safeString(currency, "code") : null;
         return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(sorted,currencyCode, since, limit));
     }
 
-    public virtual object parseTransactionWithType(object transaction, IDictionary<string, object>? currency = null, string? transactType = null)
+    public virtual Dictionary<string, object> parseTransactionWithType(IDictionary<string, object> transaction, IDictionary<string, object>? currency = null, string? transactType = null)
     {
         Dictionary<string, object> result = this.parseTransaction(transaction, currency);
         if ((transactType != null))
@@ -3040,7 +3114,7 @@ public partial class toobit : Exchange
         return result;
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         // fetchDeposits & fetchWithdrawals
@@ -3099,7 +3173,9 @@ public partial class toobit : Exchange
         string? tagFrom = this.safeString(transaction, "fromAddressTag");
         string? addressTo = this.safeString(transaction, "address");
         string? addressFrom = this.safeString(transaction, "fromAddress");
-        bool isWithdraw = ((transaction != null && ((IDictionary<string, object>)transaction).ContainsKey("arriveQuantity"))) || ((transaction != null && ((IDictionary<string, object>)transaction).ContainsKey("success")));
+        string? arriveQuantity = this.safeString(transaction, "arriveQuantity");
+        bool? success = this.safeBool(transaction, "success");
+        bool isWithdraw = ((arriveQuantity != null)) || ((success != null));
         string type = isWithdraw ? "withdrawal" : "deposit";
         return new Dictionary<string, object>() {
             { "info", transaction },
@@ -3173,9 +3249,9 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "coin", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
-        (string?, object) networkCodeparamsOmittedVariable = this.handleNetworkCodeAndParams(this.extend(request, parameters));
+        (string?, IDictionary<string, object>) networkCodeparamsOmittedVariable = this.handleNetworkCodeAndParams(this.extend(request, parameters));
         string? networkCode = networkCodeparamsOmittedVariable.Item1;
-        object paramsOmitted = networkCodeparamsOmittedVariable.Item2;
+        IDictionary<string, object> paramsOmitted = networkCodeparamsOmittedVariable.Item2;
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " fetchDepositAddress() : param[\"network\"] is required")) ;
@@ -3193,10 +3269,10 @@ public partial class toobit : Exchange
         //         "coinType":"ERC20_TOKEN"
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response, currency));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response, currency));
     }
 
-    public override Dictionary<string, object> parseDepositAddress(object depositAddress, Dictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
     {
         string? address = this.safeString(depositAddress, "address");
         this.checkAddress(address);
@@ -3229,9 +3305,9 @@ public partial class toobit : Exchange
         string? tag = (string)tagparamsWithdrawTagVariable[0];
         IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagparamsWithdrawTagVariable[1]);
         this.checkAddress(address);
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " withdraw() : param[\"network\"] is required")) ;
@@ -3244,7 +3320,7 @@ public partial class toobit : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "coin", (currency.ContainsKey("id") ? currency["id"] : null) },
             { "address", address },
-            { "quantity", this.currencyToPrecision(((string)(currency.ContainsKey("code") ? currency["code"] : null)), amount) },
+            { "quantity", this.currencyToPrecision(this.safeString(currency, "code"), amount) },
             { "chainType", this.networkCodeToId(networkCode, code) },
             { "clientOrderId", this.milliseconds() },
         };
@@ -3275,7 +3351,7 @@ public partial class toobit : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -3313,7 +3389,7 @@ public partial class toobit : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -3367,10 +3443,10 @@ public partial class toobit : Exchange
         // ]
         //
         IDictionary<string, object> data = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(data, market));
+        return new ccxt.Leverage(this.parseLeverage(data, market));
     }
 
-    public override Dictionary<string, object> parseLeverage(object leverage, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString2(leverage, "symbolId", "symbol");
         Int64? leverageValue = this.safeInteger(leverage, "leverage");
@@ -3441,13 +3517,13 @@ public partial class toobit : Exchange
         //        }
         //    ]
         //
-        return ccxt.BaseExchange.ToPositionList(this.parsePositions(response, this.toArray(symbols)));
+        return ccxt.BaseExchange.ToPositionList(this.parsePositions(response, symbols));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(position, "symbol");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         string? side = this.safeStringLower(position, "side");
         string? quantity = this.safeString(position, "position");
         Int64? leverage = this.safeInteger(position, "leverage");
@@ -3519,7 +3595,7 @@ public partial class toobit : Exchange
             if (isPost || isDelete)
             {
                 // everything else except Batch-Orders
-                if (!((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+                if (!((parameters is IList<object>) || (parameters is not null && parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
                 {
                     privateBody = this.urlencode(queryExtended);
                 } else
@@ -3536,7 +3612,7 @@ public partial class toobit : Exchange
             {
                 payload = (privateBody + queryString);
             }
-            string signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256, "hex");
+            string signature = this.hmac(payload, this.secret, sha256, "hex");
             if (queryString != "")
             {
                 queryString = queryString + ("&signature=" + signature);
@@ -3571,21 +3647,21 @@ public partial class toobit : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         string? errorCode = this.safeString(response, "code");
         string? message = this.safeString(response, "msg");
         if (((errorCode != null) && errorCode != "") && errorCode != "200" && errorCode != "0")
         {
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }

@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitstamp import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -185,6 +185,7 @@ class bitstamp(Exchange, ImplicitAPI):
                         'funding_rate_history/{pair}/': {'cost': 1},
                         'derivatives/market_hours/': {'cost': 1},
                         'derivatives/market_hours/{market_symbol}/': {'cost': 1},
+                        'margin_tiers/': {'cost': 1},  # served without authentication
                     },
                 },
                 'private': {
@@ -194,11 +195,25 @@ class bitstamp(Exchange, ImplicitAPI):
                         'travel_rule/utxo/xpub_registrations/': {'cost': 1},
                         'travel_rule/utxo/xpub_registrations/{registration_id}/': {'cost': 1},
                         'travel_rule/address_verification/': {'cost': 1},
+                        'travel_rule/contacts/{contact_uuid}/': {'cost': 1},
+                        'travel_rule/satoshi_test/': {'cost': 1},
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/': {'cost': 1},
                         'crypto-transactions/deposits/': {'cost': 1},
                         'earn/subscriptions/': {'cost': 1},
                         'earn/transactions/': {'cost': 1},
                         'trade_history/': {'cost': 1},
-                        'trade_history/{pair}': {'cost': 1},
+                        'trade_history/{pair}/': {'cost': 1},
+                        'my_markets/': {'cost': 1},
+                        'open_positions/': {'cost': 1},
+                        'open_positions/{market_symbol}/': {'cost': 1},
+                        'position_status/{position_id}/': {'cost': 1},
+                        'position_history/': {'cost': 1},
+                        'position_history/{market_symbol}/': {'cost': 1},
+                        'position_settlement_transactions/': {'cost': 1},
+                        'position_settlement_transactions/{transaction_id}/': {'cost': 1},
+                        'margin_info/': {'cost': 1},
+                        'leverage_settings/': {'cost': 1},
+                        'collateral_currencies/': {'cost': 1},
                     },
                     'post': {
                         'account_balances/': {'cost': 1},
@@ -210,8 +225,10 @@ class bitstamp(Exchange, ImplicitAPI):
                         'user_transactions/': {'cost': 1},
                         'user_transactions/{pair}/': {'cost': 1},
                         'crypto-transactions/': {'cost': 1},
+                        'crypto-transactions/deposits/{deposit_id}/': {'cost': 1},  # 204 with an empty payload, so the leaf stays permissive
                         'crypto-transactions/deposits/{deposit_id}/reject/': {'cost': 1},
                         'open_order': {'cost': 1},
+                        'open_orders/': {'cost': 1},
                         'open_orders/all/': {'cost': 1},
                         'open_orders/{pair}/': {'cost': 1},
                         'replace_order/': {'cost': 1},
@@ -229,7 +246,7 @@ class bitstamp(Exchange, ImplicitAPI):
                         'transfer-from-main/': {'cost': 1},
                         'my_trading_pairs/': {'cost': 1},
                         'fees/trading/': {'cost': 1},
-                        'fees/trading/{market_symbol}': {'cost': 1},
+                        'fees/trading/{market_symbol}/': {'cost': 1},
                         'fees/withdrawal/': {'cost': 1},
                         'fees/withdrawal/{currency}/': {'cost': 1},
                         'withdrawal-requests/': {'cost': 1},
@@ -238,12 +255,23 @@ class bitstamp(Exchange, ImplicitAPI):
                         'withdrawal/cancel/': {'cost': 1},
                         'liquidation_address/new/': {'cost': 1},
                         'liquidation_address/info/': {'cost': 1},
+                        'instant_convert_address/new/': {'cost': 1},
+                        'instant_convert_address/info/': {'cost': 1},
+                        'close_position/': {'cost': 1},
+                        'close_positions/': {'cost': 1},
+                        'adjust_position_collateral/': {'cost': 1},  # 204 with an empty payload, so the leaf stays permissive
+                        'collateral_change_impact/': {'cost': 1},
+                        'estimated_order_impact/': {'cost': 1},
+                        'leverage_settings/': {'cost': 1},
                         'btc_unconfirmed/': {'cost': 1},
                         'websockets_token/': {'cost': 1},
                         'revoke_all_api_keys/': {'cost': 1},
                         'get_max_order_amount/': {'cost': 1},
                         'order_data/': {'cost': 1},
                         'account_order_data/': {'cost': 1},
+                        # the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/': {'cost': 1},
+                        '{currency}_address/': {'cost': 1},
                         # individual coins
                         'btc_withdrawal/': {'cost': 1},
                         'btc_address/': {'cost': 1},
@@ -408,11 +436,13 @@ class bitstamp(Exchange, ImplicitAPI):
                         'ldo_withdrawal/': {'cost': 1},
                         'ldo_address/': {'cost': 1},
                         'travel_rule/contacts/': {'cost': 1},
+                        'travel_rule/addresses/': {'cost': 1},
+                        'travel_rule/satoshi_test/': {'cost': 1},
                         'travel_rule/utxo/xpub_registrations/': {'cost': 1},
                         'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/': {'cost': 1},
                         'earn/subscribe/': {'cost': 1},
                         'earn/subscriptions/setting/': {'cost': 1},
-                        'earn/unsubscribe': {'cost': 1},
+                        'earn/unsubscribe/': {'cost': 1},
                         'wecan_withdrawal/': {'cost': 1},
                         'wecan_address/': {'cost': 1},
                         'trac_withdrawal/': {'cost': 1},
@@ -1080,7 +1110,7 @@ class bitstamp(Exchange, ImplicitAPI):
         return None
 
     def get_market_from_trade(self, trade: dict) -> Market:
-        tradeOmitted = self.omit(trade, [
+        tradeOmitted = self.extend({}, self.omit(trade, [
             'fee',
             'price',
             'datetime',
@@ -1088,7 +1118,7 @@ class bitstamp(Exchange, ImplicitAPI):
             'type',
             'order_id',
             'side',
-        ])
+        ]))
         currencyIds = list(tradeOmitted.keys())
         numCurrencyIds = len(currencyIds)
         if numCurrencyIds > 2:
@@ -1149,13 +1179,13 @@ class bitstamp(Exchange, ImplicitAPI):
         side = None
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'amount')
-        type = None
         costString = self.safe_string(trade, 'cost')
         rawMarketId = None
         # resolved in the key scan below, falling back to the passed market
         marketResolved = market
         if market is None:
-            keys = list(trade.keys())
+            tradeCopy = self.extend({}, trade)
+            keys = list(tradeCopy.keys())
             for i in range(0, len(keys)):
                 currentKey = keys[i]
                 if currentKey != 'order_id' and currentKey.find('_') >= 0:
@@ -1163,7 +1193,7 @@ class bitstamp(Exchange, ImplicitAPI):
                     marketResolved = self.safe_market(rawMarketId, marketResolved, '_')
         # if the market is still not defined
         # try to deduce it from used keys
-        if marketResolved is None:
+        if self.safe_string(marketResolved, 'id') is None:
             marketResolved = self.get_market_from_trade(trade)
         feeCostString = self.safe_string(trade, 'fee')
         feeCurrency = self.safe_string(marketResolved, 'quote')
@@ -1197,7 +1227,8 @@ class bitstamp(Exchange, ImplicitAPI):
                 seconds = self.parse_to_int(datetimeString)
                 timestamp = seconds * 1000
         # if it is a private trade
-        if 'id' in trade:
+        tradeId = self.safe_string(trade, 'id')
+        if tradeId is not None:
             if amountString is not None:
                 isAmountNeg = Precise.string_lt(amountString, '0')
                 if isAmountNeg:
@@ -1228,7 +1259,7 @@ class bitstamp(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'symbol': symbol,
             'order': self.safe_string(trade, 'order_id'),
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': None,
             'price': priceString,
@@ -1468,8 +1499,9 @@ class bitstamp(Exchange, ImplicitAPI):
         result = {'info': fees}
         feesList = self.to_array(fees)
         for i in range(0, len(feesList)):
-            fee = self.parse_trading_fee(feesList[i])
-            symbol = fee['symbol']
+            feeRow = self.safe_dict(feesList, i, {})
+            fee = self.parse_trading_fee(feeRow)
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1502,7 +1534,7 @@ class bitstamp(Exchange, ImplicitAPI):
         #
         return self.parse_trading_fees(response)
 
-    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
+    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}) -> dict:
         """
  @deprecated
         please use fetchDepositWithdrawFees instead
@@ -1570,32 +1602,41 @@ class bitstamp(Exchange, ImplicitAPI):
         #     ]
         #
         responseByCurrencyId = self.group_by(response, 'currency')
-        return self.parse_deposit_withdraw_fees(responseByCurrencyId, codes)
-
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
-        result = self.deposit_withdraw_fee(fee)
-        code = self.safe_string(currency, 'code')
-        feeEntries = self.to_array(fee)
-        for j in range(0, len(feeEntries)):
-            networkEntry = self.safe_dict(feeEntries, j)
-            networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'network'), code)
-            withdrawFee = self.safe_number(networkEntry, 'fee')
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': None,
-            }
-            if networkCode is not None:
-                result['networks'][networkCode] = {
-                    'withdraw': {
+        keys = list(responseByCurrencyId.keys())
+        depositWithdrawFees = {}
+        for i in range(0, len(keys)):
+            currencyId = keys[i]
+            currency = self.safe_currency(currencyId)
+            code = self.safe_string(currency, 'code')
+            if (codes is None) or (self.in_array(code, codes)):
+                feeEntries = self.safe_list(responseByCurrencyId, currencyId, [])
+                feeEntriesLength = len(feeEntries)
+                networks = {}
+                withdrawFee = None
+                for j in range(0, feeEntriesLength):
+                    networkEntry = self.safe_dict(feeEntries, j)
+                    networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'network'), code)
+                    withdrawFee = self.safe_number(networkEntry, 'fee')
+                    if networkCode is not None:
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': None,
+                            },
+                            'deposit': {
+                                'fee': None,
+                                'percentage': None,
+                            },
+                        }
+                result = self.deposit_withdraw_fee(feeEntries)
+                if feeEntriesLength > 0:
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': None,
-                    },
-                    'deposit': {
-                        'fee': None,
-                        'percentage': None,
-                    },
-                }
-        return result
+                    }
+                result['networks'] = networks
+                depositWithdrawFees[code] = result
+        return depositWithdrawFees
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1896,7 +1937,7 @@ class bitstamp(Exchange, ImplicitAPI):
         values = self.safe_list(response, 'funding_rate_history', [])
         return self.parse_funding_rate_histories(values, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "funding_rate": "0.0024",
@@ -2054,11 +2095,12 @@ class bitstamp(Exchange, ImplicitAPI):
         feeCost = self.safe_string(transaction, 'fee')
         feeCurrency = None
         amount = None
-        if 'amount' in transaction:
-            amount = self.safe_string(transaction, 'amount')
+        transactionAmount = self.safe_string(transaction, 'amount')
+        if transactionAmount is not None:
+            amount = transactionAmount
         elif currency is not None:
             amount = self.safe_string(transaction, currency['id'])
-            feeCurrency = currency['code']
+            feeCurrency = self.safe_string(currency, 'code')
         elif (code is not None) and (currencyId is not None):
             amount = self.safe_string(transaction, currencyId)
             feeCurrency = code
@@ -2066,12 +2108,13 @@ class bitstamp(Exchange, ImplicitAPI):
             # withdrawals have a negative amount
             amount = Precise.string_abs(amount)
         status = 'ok'
-        if 'status' in transaction:
-            status = self.parse_transaction_status(self.safe_string(transaction, 'status'))
+        rawStatus = self.safe_string(transaction, 'status')
+        if rawStatus is not None:
+            status = self.parse_transaction_status(rawStatus)
         type = None
-        if 'type' in transaction:
+        rawType = self.safe_string(transaction, 'type')
+        if rawType is not None:
             # from fetchDepositsWithdrawals
-            rawType = self.safe_string(transaction, 'type')
             if rawType == '0':
                 type = 'deposit'
             elif rawType == '1':
@@ -2086,7 +2129,8 @@ class bitstamp(Exchange, ImplicitAPI):
             # dt (destination tag) is embedded into the address field
             addressParts = addressRaw.split('?dt=')
             address = self.safe_string(addressParts, 0)
-            if len(addressParts) > 1:
+            addressPartsLength = len(addressParts)
+            if addressPartsLength > 1:
                 tag = self.safe_string(addressParts, 1)
         fee = {
             'currency': None,
@@ -2277,7 +2321,8 @@ class bitstamp(Exchange, ImplicitAPI):
         if type == 'trade':
             parsedTrade = self.parse_trade(item)
             market = None
-            keys = list(item.keys())
+            itemDict = self.extend({}, item)
+            keys = list(itemDict.keys())
             for i in range(0, len(keys)):
                 currentKey = keys[i]
                 if currentKey.find('_') >= 0:
@@ -2285,7 +2330,7 @@ class bitstamp(Exchange, ImplicitAPI):
                     market = self.safe_market(marketId, market)
             # if the market is still not defined
             # try to deduce it from used keys
-            if market is None:
+            if self.safe_string(market, 'id') is None:
                 market = self.get_market_from_trade(item)
             direction = 'in' if (self.safe_string(parsedTrade, 'side') == 'buy') else 'out'
             return self.safe_ledger_entry({
@@ -2309,13 +2354,13 @@ class bitstamp(Exchange, ImplicitAPI):
             parsedTransaction = self.parse_transaction(item, currency)
             direction = None
             transactionCurrency = self.safe_string(parsedTransaction, 'currency')
-            hasTransactionCurrency = not ('amount' in item) and (transactionCurrency is not None)
+            itemAmount = self.safe_string(item, 'amount')
+            hasTransactionCurrency = (itemAmount is None) and (transactionCurrency is not None)
             currencyResolved = currency
             if hasTransactionCurrency:
                 currencyResolved = self.currency(self.safe_string(parsedTransaction, 'currency'))
-            if 'amount' in item:
-                amount = self.safe_string(item, 'amount')
-                direction = 'in' if Precise.string_gt(amount, '0') else 'out'
+            if itemAmount is not None:
+                direction = 'in' if Precise.string_gt(itemAmount, '0') else 'out'
             elif transactionCurrency is not None:
                 amount = self.safe_string(item, self.safe_string(currencyResolved, 'id'))
                 direction = 'in' if Precise.string_gt(amount, '0') else 'out'
@@ -2537,7 +2582,7 @@ class bitstamp(Exchange, ImplicitAPI):
             request['iban'] = address
             request['account_currency'] = currency['id']
             response = await self.privatePostWithdrawalOpen(self.extend(request, paramsWithdrawTag))
-        return self.parse_transaction(response, currency)
+        return self.parse_transaction(self.extend({}, response), currency)
 
     async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -2656,7 +2701,7 @@ class bitstamp(Exchange, ImplicitAPI):
         requestHeaders = None if (apiName == 'public') else privateHeaders
         return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #
@@ -2671,7 +2716,8 @@ class bitstamp(Exchange, ImplicitAPI):
             if isinstance(error, str):
                 errors.append(error)
             elif error is not None:
-                keys = list(error.keys())
+                errorDict = self.extend({}, error)
+                keys = list(errorDict.keys())
                 for i in range(0, len(keys)):
                     key = keys[i]
                     value = self.safe_value(error, key)

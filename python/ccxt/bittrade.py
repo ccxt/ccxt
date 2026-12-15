@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bittrade import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -453,13 +453,17 @@ class bittrade(Exchange, ImplicitAPI):
         #  however if you define symbols = [ 'ETH/BTC', 'LTC/BTC' ] in args it will only load those
         if self.markets is None:
             self.load_markets()
-        symbolsResolved = self.symbols if (symbols is None) else symbols
+        symbolsResolved = self.market_symbols(symbols)
+        if symbolsResolved is None:
+            symbolsResolved = self.market_symbols(self.symbols)
         if symbolsResolved is None:
             raise ExchangeError(self.id + ' markets not loaded')
         result = {}
         for i in range(0, len(symbolsResolved)):
-            symbol = symbolsResolved[i]
-            result[symbol] = self.fetch_trading_limits_by_id(self.market_id(symbol), params)
+            symbol = self.safe_string(symbolsResolved, i)
+            limits = self.fetch_trading_limits_by_id(self.market_id(symbol), params)
+            if symbol is not None:
+                result[symbol] = limits
         return result
 
     def fetch_trading_limits_by_id(self, id: Str, params: dict = {}) -> dict:
@@ -824,8 +828,8 @@ class bittrade(Exchange, ImplicitAPI):
         for i in range(0, len(tickers)):
             marketId = self.safe_string(tickers[i], 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            ticker = self.parse_ticker(tickers[i], market)
+            symbol = self.safe_string(market, 'symbol', '')
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
             ticker['timestamp'] = timestamp
             ticker['datetime'] = self.iso8601(timestamp)
             result[symbol] = ticker
@@ -1001,7 +1005,7 @@ class bittrade(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             trades = self.safe_list(data[i], 'data', [])
             for j in range(0, len(trades)):
-                trade = self.parse_trade(trades[j], market)
+                trade = self.parse_trade(self.safe_dict(trades, j, {}), market)
                 result.append(trade)
         result = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(result, self.safe_string(market, 'symbol'), since, limit)
@@ -1412,9 +1416,9 @@ class bittrade(Exchange, ImplicitAPI):
         if feeCost is not None:
             feeCurrency = None
             if side == 'sell':
-                feeCurrency = marketResolved['quote']
+                feeCurrency = self.safe_string(marketResolved, 'quote')
             else:
-                feeCurrency = marketResolved['base']
+                feeCurrency = self.safe_string(marketResolved, 'base')
             fee = {
                 'cost': feeCost,
                 'currency': feeCurrency,
@@ -1645,11 +1649,13 @@ class bittrade(Exchange, ImplicitAPI):
         #    }
         #
         successes = self.safe_string(orders, 'successes')
-        success = None
+        success = []
         if successes is not None:
             success = successes.split(',')
         else:
-            success = self.safe_list(orders, 'success', [])
+            successList = self.safe_string_list(orders, ['success'])
+            if successList is not None:
+                success = successList
         failed = self.safe_list_2(orders, 'errors', 'failed', [])
         result = []
         for i in range(0, len(success)):
@@ -1919,7 +1925,8 @@ class bittrade(Exchange, ImplicitAPI):
         if network is not None:
             # possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if network == 'erc20':
-                request['chain'] = currency['id'] + network
+                currencyId = self.safe_string(currency, 'id', '')
+                request['chain'] = currencyId + network
             else:
                 request['chain'] = network + currency['id']
         paramsNetwork = self.omit(paramsWithdrawTag, 'network') if (network is not None) else paramsWithdrawTag
@@ -1947,7 +1954,8 @@ class bittrade(Exchange, ImplicitAPI):
         query = self.omit(params, self.extract_params(path))
         if apiName == 'private' or apiName == 'v2Private':
             self.check_required_credentials()
-            timestamp = self.ymdhms(self.milliseconds(), 'T')
+            signMs = self.milliseconds()
+            timestamp = self.ymdhms(signMs, 'T')
             request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',
@@ -1985,7 +1993,7 @@ class bittrade(Exchange, ImplicitAPI):
         bodyResult = requestBody
         return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         if self.safe_string(response, 'status') is not None:

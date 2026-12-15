@@ -30,7 +30,7 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
     assert_symbol($exchange, $skipped_properties, $method, $orderbook, 'symbol', $symbol);
     $log_text = log_template($exchange, $method, $orderbook);
     // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-    $bids = $orderbook['bids'];
+    $bids = $exchange->safe_list($orderbook, 'bids', []);
     $bids_length = count($bids);
     for ($i = 0; $i < $bids_length; $i++) {
         $current_bid_string = $exchange->safe_string($bids[$i], 0);
@@ -47,7 +47,7 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
             assert_greater($exchange, $skipped_properties, $method, $bids[$i], 1, '0');
         }
     }
-    $asks = $orderbook['asks'];
+    $asks = $exchange->safe_list($orderbook, 'asks', []);
     $asks_length = count($asks);
     for ($i = 0; $i < $asks_length; $i++) {
         $current_ask_string = $exchange->safe_string($asks[$i], 0);

@@ -29,6 +29,8 @@ use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::Value;
+use crate::value::{Dict, List};
+use crate::pro::cache::OhlcvTick;
 
 /// Handle to one per-connection state. The state itself lives on the client
 /// store's owner thread; a handle carries only the key (`url`) and the wakeup
@@ -56,6 +58,12 @@ struct ClientCore {
     incoming: VecDeque<Value>,
     /// messageHash → resolved value (set by `handle_message` via `resolve`).
     resolved: HashMap<String, Value>,
+    /// messageHash → typed OHLCV value (set via `resolve_ohlcv`).
+    resolved_ohlcv: HashMap<String, OhlcvTick>,
+    /// messageHash → typed List value (set via `resolve_list`).
+    resolved_list: HashMap<String, List>,
+    /// messageHash → typed Dict value (set via `resolve_dict`).
+    resolved_dict: HashMap<String, Dict>,
     /// messageHash → error (set by `reject`; delivered before/instead of value).
     rejections: HashMap<String, Value>,
     /// subscribeHash → subscription object (TS `client.subscriptions[hash]`).
@@ -74,6 +82,7 @@ struct ClientCore {
     connected: bool,
     closed: bool,
     last_pong_ms: i64,
+    keep_alive_ms: Option<i64>,
     /// Static-WS-test mock transport. When `mock` is set, `send_text` records the
     /// (JSON-parsed) outgoing frame into `mock_sent` instead of relying on a
     /// socket, and no real connection is ever opened. `ws_test_completed` is the
@@ -84,6 +93,28 @@ struct ClientCore {
     /// Wakeup channel for this client's waiters (`next_message`,
     /// `ws_await_flight`, `ensure_client` joiners).
     gen_tx: watch::Sender<u64>,
+}
+
+/// A watch result type: picks which resolved store a drive loop reads.
+pub trait Settled: Default + Send + 'static {
+    fn take_from(values: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Self>;
+}
+impl Settled for Value {
+    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Value> {
+        values.remove(hash).or_else(|| dicts.remove(hash).map(Value::Dict))
+    }
+}
+impl Settled for OhlcvTick {
+    fn take_from(_: &mut HashMap<String, Value>, ohlcv: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, _: &mut HashMap<String, Dict>, hash: &str) -> Option<OhlcvTick> { ohlcv.remove(hash) }
+}
+impl Settled for List {
+    fn take_from(_: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, lists: &mut HashMap<String, List>, _: &mut HashMap<String, Dict>, hash: &str) -> Option<List> { lists.remove(hash) }
+}
+impl Settled for Dict {
+    fn take_from(values: &mut HashMap<String, Value>, _: &mut HashMap<String, OhlcvTick>, _: &mut HashMap<String, List>, dicts: &mut HashMap<String, Dict>, hash: &str) -> Option<Dict> {
+        if let Some(d) = dicts.remove(hash) { return Some(d); }
+        values.remove(hash).map(|v| if let Value::Dict(d) = v { d } else { Dict::default() })
+    }
 }
 
 /// One single-flight slot. `settled` stays populated after the flight closes so
@@ -179,7 +210,7 @@ where
     }
 }
 
-static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new(|| {
+fn spawn_ws_clients_owner() -> mpsc::UnboundedSender<ClientJob> {
     let (tx, mut rx) = mpsc::unbounded_channel::<ClientJob>();
     std::thread::Builder::new()
         .name("ccxt-ws-clients".to_string())
@@ -192,7 +223,9 @@ static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new
         })
         .expect("ccxt: cannot start the ws client owner");
     tx
-});
+}
+
+static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new(spawn_ws_clients_owner);
 
 /// Monotonic-ish wall clock in ms. `SystemTime` is fine here (keep-alive only).
 fn now_ms() -> i64 {
@@ -206,7 +239,7 @@ fn now_ms() -> i64 {
 /// (some venues send bare `"pong"` etc. that `handle_message` matches on).
 fn parse_text(t: &str) -> Value {
     match serde_json::from_str::<serde_json::Value>(t) {
-        Ok(j) => Value::from_json(&j),
+        Ok(j) => Value::from(j),
         Err(_) => Value::Str(t.to_string().into()),
     }
 }
@@ -247,7 +280,7 @@ fn parse_binary(b: &[u8]) -> Value {
 /// No utf-8 fallback here: a binary payload can pass for utf-8 text.
 fn parse_raw_binary(b: &[u8]) -> Value {
     match serde_json::from_slice::<serde_json::Value>(b) {
-        Ok(j) => Value::from_json(&j),
+        Ok(j) => Value::from(j),
         Err(_) => crate::exchange_stubs::bytes_to_value(b),
     }
 }
@@ -349,9 +382,32 @@ impl ClientState {
         });
     }
 
+    /// Store a typed OHLCV value for `hash`; the waiter takes it with `take_settled_as::<OhlcvTick>`.
+    pub fn resolve_ohlcv(&self, hash: &str, tick: OhlcvTick) {
+        let h = hash.to_string();
+        self.with_mut(move |c| { c.resolved_ohlcv.insert(h, tick); });
+    }
+
+    /// Store a typed List value for `hash`; the waiter takes it with `take_settled_as::<List>`.
+    pub fn resolve_list(&self, hash: &str, list: List) {
+        let h = hash.to_string();
+        self.with_mut(move |c| { c.resolved_list.insert(h, list); });
+    }
+
+    /// Store a typed Dict value for `hash`; the waiter takes it with `take_settled_as::<Dict>`.
+    pub fn resolve_dict(&self, hash: &str, dict: Dict) {
+        let h = hash.to_string();
+        self.with_mut(move |c| { c.resolved_dict.insert(h, dict); });
+    }
+
     /// If any of `hashes` has a resolved value or rejection, remove and return
     /// it (`Ok` for value, `Err` for rejection). Rejections take priority.
     pub fn take_settled(&self, hashes: &[String]) -> Option<Result<Value, Value>> {
+        self.take_settled_as::<Value>(hashes)
+    }
+
+    /// `take_settled` reading the store of result type `T` (rejections are shared by both).
+    pub fn take_settled_as<T: Settled>(&self, hashes: &[String]) -> Option<Result<T, Value>> {
         let hs = hashes.to_vec();
         self.with(move |c| {
             for h in &hs {
@@ -360,7 +416,11 @@ impl ClientState {
                 }
             }
             for h in &hs {
-                if let Some(v) = c.resolved.remove(h) {
+                if let Some(v) = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, h) {
+                    // the other hashes of this watch settled too (TS race): drop them
+                    for other in &hs {
+                        let _ = T::take_from(&mut c.resolved, &mut c.resolved_ohlcv, &mut c.resolved_list, &mut c.resolved_dict, other);
+                    }
                     return Some(Ok(v));
                 }
             }
@@ -420,14 +480,6 @@ impl ClientState {
         self.with(move |c| c.flights.get(&h).map(|s| s.open).unwrap_or(false))
     }
 
-    /// Settle an open flight and wake its waiters. Returns false (and does
-    /// nothing) when `hash` names no open flight, so `resolve`/`reject` can
-    /// fall through to their normal watch-hash behaviour.
-    pub fn flight_settle(&self, hash: &str, res: Result<Value, Value>) -> bool {
-        let h = hash.to_string();
-        self.with_mut(move |c| core_flight_settle(c, &h, res))
-    }
-
     /// Record `subscribe_hash` → `subscription`; returns true the first time
     /// (so the caller sends the subscribe frame exactly once). Mirrors TS
     /// `client.subscriptions[subscribeHash] = subscription || true`.
@@ -449,16 +501,11 @@ impl ClientState {
 
     /// Directly set a subscription entry (TS `client.subscriptions[h] = x`
     /// written from `handle_message`).
-    pub fn set_subscription(&self, subscribe_hash: &str, subscription: Value) {
+    fn set_subscription(&self, subscribe_hash: &str, subscription: Value) {
         let sh = subscribe_hash.to_string();
         self.with(move |c| {
             c.subscriptions.insert(sh, subscription);
         });
-    }
-
-    pub fn is_subscribed(&self, subscribe_hash: &str) -> bool {
-        let sh = subscribe_hash.to_string();
-        self.with(move |c| c.subscriptions.contains_key(&sh))
     }
 
     pub fn send_text(&self, s: String) -> bool {
@@ -479,37 +526,29 @@ impl ClientState {
         self.with(|c| c.outgoing.send(Message::Ping(Vec::new())).is_ok())
     }
 
-    /// Enable the mock transport: mark connected (so `ensure_client` never opens
-    /// a socket) and route `send_text` to the capture buffer.
-    pub fn mock_enable(&self) {
-        self.with_mut(|c| {
-            c.mock = true;
-            c.connected = true;
-        });
-    }
     /// Injected inbound frame → the same queue the socket reader feeds.
     pub fn mock_inject(&self, msg: Value) {
         self.with_mut(move |c| c.incoming.push_back(msg));
     }
-    pub fn is_mock(&self) -> bool { self.with(|c| c.mock) }
-    /// The captured outgoing frames as a `Value::List`.
-    pub fn mock_sent_value(&self) -> Value {
+    fn is_mock(&self) -> bool { self.with(|c| c.mock) }
+    /// The captured outgoing frames as a `Value::Arr`.
+    fn mock_sent_value(&self) -> Value {
         self.with(|c| Value::Array(c.mock_sent.clone()))
     }
     pub fn has_pending_futures(&self) -> bool {
         self.with(|c| !c.futures.is_empty())
     }
     /// Whether the mock inbound queue still holds un-consumed frames.
-    pub fn has_queued_messages(&self) -> bool {
+    fn has_queued_messages(&self) -> bool {
         self.with(|c| !c.incoming.is_empty())
     }
     /// Pop the oldest un-consumed inbound frame (static-WS harness: replay the
     /// acks an unWatch* fixture holds beyond the one that resolved the call).
-    pub fn pop_queued_message(&self) -> Option<Value> {
+    fn pop_queued_message(&self) -> Option<Value> {
         self.with(|c| c.incoming.pop_front())
     }
-    pub fn mark_ws_test_completed(&self) { self.with(|c| c.ws_test_completed = true); }
-    pub fn is_ws_test_completed(&self) -> bool { self.with(|c| c.ws_test_completed) }
+    fn mark_ws_test_completed(&self) { self.with(|c| c.ws_test_completed = true); }
+    fn is_ws_test_completed(&self) -> bool { self.with(|c| c.ws_test_completed) }
     /// Reject every pending future so a fixture whose frames don't resolve the
     /// watch fails (with a message) rather than hanging the drive loop.
     pub fn reject_pending_futures(&self, err: Value) {
@@ -522,16 +561,20 @@ impl ClientState {
         });
     }
 
-    pub fn is_closed(&self) -> bool {
+    fn is_closed(&self) -> bool {
         self.with(|c| c.closed)
-    }
-
-    pub fn is_connected(&self) -> bool {
-        self.with(|c| c.connected)
     }
 
     pub fn on_pong(&self) {
         self.with(|c| c.last_pong_ms = now_ms());
+    }
+
+    pub fn set_last_pong(&self, ts_ms: i64) {
+        self.with(move |c| c.last_pong_ms = ts_ms);
+    }
+
+    pub fn set_keep_alive(&self, ms: i64) {
+        self.with(move |c| c.keep_alive_ms = Some(ms));
     }
 
     /// Drop resolved/rejected/subscription/future state,
@@ -541,6 +584,9 @@ impl ClientState {
     pub fn reset(&self) {
         self.with(|c| {
             c.resolved.clear();
+            c.resolved_ohlcv.clear();
+            c.resolved_list.clear();
+            c.resolved_dict.clear();
             c.rejections.clear();
             c.subscriptions.clear();
             c.futures.clear();
@@ -560,7 +606,7 @@ impl ClientState {
         self.with_mut(move |c| {
             let hashes: Vec<String> = c.futures.iter().cloned().collect();
             for h in &hashes {
-                if c.resolved.contains_key(h) {
+                if c.resolved.contains_key(h) || c.resolved_ohlcv.contains_key(h) || c.resolved_list.contains_key(h) || c.resolved_dict.contains_key(h) {
                     continue;
                 }
                 core_flight_settle(c, h, Err(error.clone()));
@@ -618,6 +664,11 @@ impl ClientState {
         });
     }
 
+    /// Snapshot of `rejections` as a `Value::Map { hash: error }`.
+    fn rejections_value(&self) -> Value {
+        self.with(|c| Value::Map(c.rejections.iter().map(|(h, e)| (h.to_owned(), e.to_owned())).collect()))
+    }
+
     /// Snapshot of `futures` as a `Value::Map { hash: true }`.
     pub fn futures_value(&self) -> Value {
         let url = self.url.clone();
@@ -626,7 +677,7 @@ impl ClientState {
             for h in c.futures.iter() {
                 // Each entry is a future *handle* carrying the url + its own hash, so
                 // transpiled `client.futures[hash].resolve(x)` (bitget/cryptocom auth)
-                // routes back to this client — see value_resolve/value_reject.
+                // routes back to this client — see Flight::resolve / Flight::reject.
                 let mut fh = indexmap::IndexMap::new();
                 fh.insert("url".to_string(), Value::Str(url.clone().into()));
                 fh.insert("__ws_future_hash".to_string(), Value::Str(h.clone().into()));
@@ -734,7 +785,7 @@ fn tls_connector(validate_server_ssl: bool) -> Result<Option<tokio_tungstenite::
     if validate_server_ssl {
         return Ok(None);
     }
-    static INSECURE: LazyLock<Result<Arc<rustls::ClientConfig>, String>> = LazyLock::new(|| {
+    fn build_insecure_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
@@ -743,7 +794,8 @@ fn tls_connector(validate_server_ssl: bool) -> Result<Option<tokio_tungstenite::
             .with_custom_certificate_verifier(Arc::new(AcceptAnyServerCert(provider)))
             .with_no_client_auth();
         Ok(Arc::new(config))
-    });
+    }
+    static INSECURE: LazyLock<Result<Arc<rustls::ClientConfig>, String>> = LazyLock::new(build_insecure_tls_config);
     INSECURE.clone().map(|config| Some(tokio_tungstenite::Connector::Rustls(config)))
 }
 
@@ -937,6 +989,7 @@ pub async fn ensure_client_with_options(
 pub fn client_field_live(url: &str, field: &str) -> Value {
     match get_client(url) {
         Some(c) if field == "futures" => c.futures_value(),
+        Some(c) if field == "rejections" => c.rejections_value(),
         Some(c) => c.subscriptions_value(),
         None => Value::Map(indexmap::IndexMap::new()),
     }
@@ -962,6 +1015,9 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             connecting: false,
             incoming: VecDeque::new(),
             resolved: HashMap::new(),
+            resolved_ohlcv: HashMap::new(),
+            resolved_list: HashMap::new(),
+            resolved_dict: HashMap::new(),
             rejections: HashMap::new(),
             subscriptions: HashMap::new(),
             futures: HashSet::new(),
@@ -969,6 +1025,7 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             connected: false,
             closed: false,
             last_pong_ms: now_ms(),
+            keep_alive_ms: None,
             mock: false,
             mock_sent: Vec::new(),
             ws_test_completed: false,
@@ -1007,6 +1064,9 @@ pub fn mock_setup(url: &str) {
     let c = ensure_slot(url);
     c.with_mut(|core| {
         core.resolved.clear();
+        core.resolved_ohlcv.clear();
+        core.resolved_list.clear();
+        core.resolved_dict.clear();
         core.rejections.clear();
         core.subscriptions.clear();
         core.futures.clear();
@@ -1073,8 +1133,8 @@ pub fn client_value(url: &str) -> Value {
 pub struct ClientHandle {
     /// `client.url` — `Value::Str` when the handle names a url, else `Null`.
     pub url: Value,
-    /// `client.subscriptions`, exactly what `get_value` used to read.
-    pub subscriptions: Value,
+    /// `client.subscriptions`: the hash -> subscription map (empty for a handle without one).
+    pub subscriptions: crate::value::Dict,
     /// `client.futures` (open single-flights on this client).
     pub futures: Value,
     /// `client.rejections`.
@@ -1084,15 +1144,22 @@ pub struct ClientHandle {
 
 #[allow(dead_code)]
 impl ClientHandle {
-    pub fn from_value(value: Value) -> ClientHandle {
-        let read = |k: &str| crate::get_value(&value, &Value::Str(k.to_string().into()));
-        ClientHandle {
-            url: read("url"),
-            subscriptions: read("subscriptions"),
-            futures: read("futures"),
-            rejections: read("rejections"),
-            value,
+    pub fn from_value(value: &Value) -> ClientHandle {
+        let mut handle = ClientHandle { url: Value::Null, subscriptions: Default::default(), futures: Value::Null, rejections: Value::Null, value: value.clone() };
+        if let Value::Dict(m) = value {
+            handle.url = m.get("url").cloned().unwrap_or(Value::Null);
+            if let Some(Value::Dict(s)) = m.get("subscriptions") { handle.subscriptions = Arc::clone(s); }
+            handle.futures = m.get("futures").cloned().unwrap_or(Value::Null);
+            handle.rejections = m.get("rejections").cloned().unwrap_or(Value::Null);
+            // a client map carrying both registries serves them from the live client, not from its embedded snapshot
+            if m.contains_key("subscriptions") && m.contains_key("futures") {
+                if let Some(Value::Str(u)) = m.get("url") {
+                    if let Value::Dict(s) = client_field_live(u, "subscriptions") { handle.subscriptions = s; }
+                    handle.futures = client_field_live(u, "futures");
+                }
+            }
         }
+        handle
     }
 
     pub fn url(&self) -> Option<String> {
@@ -1101,58 +1168,186 @@ impl ClientHandle {
 
     /// The `Value` handle the untyped generated handlers take.
     pub fn as_value(&self) -> Value { self.value.clone() }
+    /// Is this handle's url still served by a registered, open client (`this.clients[client.url] === client`)?
+    pub fn is_current(&self) -> bool { self.url.as_str().is_some_and(|u| get_client(u).is_some()) }
 
-    pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_resolve(&self.value, value.into(), hash.into()) }
-    pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_reject(&self.value, err.into(), hash.into()) }
-    pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
-    pub fn reset(&self, error: Value) -> Value { value_reset(&self.value, error) }
-    pub fn on_pong(&self) -> Value { value_on_pong(&self.value) }
+    pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
+        let value = value.into();
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) {
+            if let Some(c) = get_client(u) {
+                c.resolve(h, value.clone());
+            }
+        }
+        value
+    }
+    pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
+        let err = err.into();
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                match hash.into() {
+                    Some(h) => c.reject(h, err.clone()),
+                    None => c.reject_pending_futures(err.clone()),
+                }
+            }
+        }
+        err
+    }
+    pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) {
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_ohlcv(h, tick); } }
+    }
+    pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_list(h, list); } }
+    }
+    pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) {
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_dict(h, dict); } }
+    }
+    pub fn send(&self, args: &[Value]) -> Value {
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                let payload = match args.get(0) {
+                    Some(Value::Str(s)) => s.to_string(),
+                    Some(v) => serde_json::Value::from(v).to_string(),
+                    None => String::new(),
+                };
+                c.send_text(payload);
+            }
+        }
+        Value::Null
+    }
+    pub fn reset(&self, error: impl Into<Value>) -> Value {
+        let error = error.into();
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                if matches!(error, Value::Null) {
+                    c.reset();
+                } else {
+                    c.reset_with_error(error);
+                }
+            }
+        }
+        Value::Null
+    }
+    pub fn on_pong(&self) {
+        if let Value::Str(u) = &self.url { if let Some(c) = get_client(u) { c.on_pong(); } }
+    }
+    pub fn set_last_pong(&self, ts: impl crate::value::ScalarArg) {
+        if let (Value::Str(u), Some(ms)) = (&self.url, scalar_as_i64(ts)) {
+            if let Some(c) = get_client(u) { c.set_last_pong(ms); }
+        }
+    }
+    pub fn set_keep_alive(&self, ms: impl crate::value::ScalarArg) {
+        if let (Value::Str(u), Some(ka)) = (&self.url, scalar_as_i64(ms)) {
+            if let Some(c) = get_client(u) { c.set_keep_alive(ka); }
+        }
+    }
     pub fn as_map(&self) -> Option<&indexmap::IndexMap<String, Value>> {
         self.value.as_map()
     }
 
     /// `delete client.subscriptions[key]`: drops the live client's entry and
-    /// the handle's snapshot entry (what `remove(&mut subscriptions, key)` did).
+    /// the handle's snapshot entry.
     pub fn remove_subscription<'k>(&mut self, key: impl Into<Option<&'k str>>) {
-        if let (Value::Dict(m), Some(k)) = (&mut self.subscriptions, key.into()) {
-            crate::value::try_ws_subs_remove(m, k);
-            Arc::make_mut(m).shift_remove(k);
+        if let Some(k) = key.into() {
+            crate::value::try_ws_subs_remove(&self.subscriptions, k);
+            Arc::make_mut(&mut self.subscriptions).shift_remove(k);
         }
     }
 
-    /// `client.subscriptions[key] = val`: writes the live client and the
-    /// handle's snapshot (what `add_element_to_object(&mut subscriptions, ..)` did).
+    /// `delete client.futures[key]`: drops the live client's entry and the handle's snapshot entry.
+    pub fn remove_future<'k>(&mut self, key: impl Into<Option<&'k str>>) {
+        if let Some(k) = key.into() {
+            if let Value::Str(u) = &self.url {
+                if let Some(c) = get_client(u) {
+                    let ks = k.to_string();
+                    c.with_mut(move |core| { core.futures.remove(&ks); });
+                }
+            }
+            if let Value::Dict(m) = &mut self.futures {
+                Arc::make_mut(m).shift_remove(k);
+            }
+        }
+    }
+
+    /// `delete client.rejections[key]`: drops the live client's entry and the handle's snapshot entry.
+    pub fn remove_rejection<'k>(&mut self, key: impl Into<Option<&'k str>>) {
+        if let Some(k) = key.into() {
+            if let Value::Str(u) = &self.url {
+                if let Some(c) = get_client(u) {
+                    let ks = k.to_string();
+                    c.with_mut(move |core| { core.rejections.remove(&ks); });
+                }
+            }
+            if let Value::Dict(m) = &mut self.rejections {
+                Arc::make_mut(m).shift_remove(k);
+            }
+        }
+    }
+
+    /// `client.subscriptions[key] = val`: writes the live client and the handle's snapshot.
     /// ral-51s: the key is `impl ValueKey` (a boxed `&Value`, or a typed `&str` / `Option<&str>` boxed to the same key).
     pub fn add_subscription(&mut self, key: impl crate::value::ValueKey, val: Value) {
-        key.with_key(|key| match (&mut self.subscriptions, key) {
-            (Value::Dict(m), Value::Str(k)) => {
+        let m = &mut self.subscriptions;
+        key.with_key(|key| match key {
+            Value::Str(k) => {
                 crate::value::try_ws_subs_write(m, k, &val);
+                // keep the snapshot entry what the live read serves: a dict carries its `__ws_sub_ref` back-reference
+                let val = match (val, &self.url) {
+                    (Value::Dict(mut d), Value::Str(u)) => { Arc::make_mut(&mut d).insert("__ws_sub_ref".to_string(), Value::Str(format!("{}\u{1}{}", u, k).into())); Value::Dict(d) }
+                    (v, _) => v,
+                };
                 Arc::make_mut(m).insert(k.to_string(), val);
             }
-            (other, _) => crate::runtime::add_element_to_object(other, key, val),
+            // a non-string key is stored under its text
+            other => { Arc::make_mut(m).insert(other.to_string(), val); }
         })
     }
-    /// `key in client.subscriptions`, read from the handle's snapshot.
-    pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(&self.subscriptions, key.into()) }
+    /// `sub[key] = val` on a subscription dict read from `client.subscriptions`: persists to the live client and updates `sub`.
+    pub fn set_subscription_field(&self, sub: &mut Value, key: impl crate::value::ValueKey, val: Value) {
+        key.with_key(|k| crate::value::ws_sub_field_insert(sub, k, val));
+    }
+    /// `client.subscriptions|futures` as the live registry serves it now (what `get_value(&client, ..)` reads),
+    /// so a key test after another writer touched the client sees that write; the snapshot without a url.
+    fn field(&self, k: &str) -> Option<Value> {
+        match &self.url { Value::Str(u) => Some(client_field_live(u, k)), _ => None }
+    }
+    /// `key in client.subscriptions`, read live.
+    pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { let key: Option<&str> = key.into(); key.is_some_and(|k| self.live_subscriptions().contains_key(k)) }
     /// `client.subscriptions[key]` (Null when absent).
-    pub fn get_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> Value { handle_get(&self.subscriptions, key.into()) }
+    pub fn get_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> Value { let key: Option<&str> = key.into(); key.and_then(|k| self.live_subscriptions().get(k).cloned()).unwrap_or(Value::Null) }
+    /// The live registry's subscriptions map; the handle's snapshot without a url.
+    fn live_subscriptions(&self) -> crate::value::Dict {
+        match self.field("subscriptions") { Some(Value::Dict(m)) => m, _ => Arc::clone(&self.subscriptions) }
+    }
     /// `Object.keys(client.subscriptions)` (internal tags filtered).
     pub fn subscription_keys(&self) -> Vec<Value> {
-        crate::runtime::object_keys(&self.subscriptions).as_array().cloned().unwrap_or_default()
+        self.live_subscriptions().keys().filter(|k| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref").cloned().map(Value::from).collect()
+    }
+    /// `Object.values(client.subscriptions)` (internal tags filtered), read live.
+    pub fn subscription_values(&self) -> Vec<Value> {
+        self.live_subscriptions().iter().filter(|(k, _)| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref").map(|(_, v)| v.to_owned()).collect()
     }
     /// `key in client.futures`, read from the handle's snapshot.
-    pub fn has_future<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(&self.futures, key.into()) }
+    pub fn has_future<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(self.field("futures").as_ref().unwrap_or(&self.futures), key.into()) }
     /// `client.futures[key]` (Null when absent).
-    pub fn get_future<'k>(&self, key: impl Into<Option<&'k str>>) -> Flight { Flight::from(&handle_get(&self.futures, key.into())) }
+    pub fn get_future<'k>(&self, key: impl Into<Option<&'k str>>) -> Flight { Flight::from(&handle_get(self.field("futures").as_ref().unwrap_or(&self.futures), key.into())) }
     /// `Object.keys(client.futures)`.
     pub fn future_keys(&self) -> Vec<Value> {
-        crate::runtime::object_keys(&self.futures).as_array().cloned().unwrap_or_default()
+        let live = self.field("futures");
+        live.as_ref().unwrap_or(&self.futures).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()
     }
+    /// `key in client.rejections`, read live.
+    pub fn has_rejection<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(self.field("rejections").as_ref().unwrap_or(&self.rejections), key.into()) }
     pub fn future(&self, hash: impl Into<Value>) -> Flight {
-        self.value.future(hash)
+        let hash = match hash.into() {
+            Value::Str(h) => h.to_string(),
+            _ => return Flight::default(),
+        };
+        let url = self.url();
+        let led = url.as_deref().is_some_and(|u| begin_flight(u, &hash));
+        Flight { url, hash: Some(hash), led, entry: false }
     }
     pub fn reusable_future(&self, hash: impl Into<Value>) -> Flight {
-        self.value.reusable_future(hash)
+        self.future(hash)
     }
 }
 
@@ -1160,7 +1355,7 @@ impl ClientHandle {
 /// slot if the client has not been dialed yet (venue `authenticate` parks its
 /// flights on a never-dialed pseudo-url, because the real user-data url embeds
 /// the credential the flight is fetching).
-pub fn begin_flight(url: &str, hash: &str) -> bool {
+fn begin_flight(url: &str, hash: &str) -> bool {
     ensure_slot(url).flight_begin(hash)
 }
 
@@ -1183,12 +1378,35 @@ pub struct Flight {
 }
 
 impl Flight {
-    /// Settles through the same routing as the boxed handle (an entry settles its own hash).
+    pub fn from_value(v: &Value) -> Flight { Flight::from(v) }
+    /// Settles this flight directly on its client (an entry settles its own hash).
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        value_resolve(&Value::from(self), value.into(), hash.into())
+        let value = value.into();
+        if let Some(u) = self.url.as_deref() {
+            if let Some(c) = get_client(u) {
+                let h = if self.entry { self.hash.as_deref() } else { hash.into() };
+                if let Some(h) = h {
+                    c.resolve(h, value.clone());
+                }
+            }
+        }
+        value
     }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        value_reject(&Value::from(self), err.into(), hash.into())
+        let err = err.into();
+        if let Some(u) = self.url.as_deref() {
+            if let Some(c) = get_client(u) {
+                if self.entry {
+                    if let Some(h) = self.hash.as_deref() { c.reject(h, err.clone()); }
+                } else {
+                    match hash.into() {
+                        Some(h) => c.reject(h, err.clone()),
+                        None => c.reject_pending_futures(err.clone()),
+                    }
+                }
+            }
+        }
+        err
     }
 }
 
@@ -1217,8 +1435,8 @@ impl From<Flight> for Value {
 
 impl From<&Value> for Flight {
     fn from(v: &Value) -> Flight {
-        let led = matches!(crate::get_value(v, &Value::Str("__ws_flight_led".into())), Value::Bool(true));
-        let entry = crate::get_value(v, &Value::Str("__ws_flight_hash".into())).is_null() && future_hash_of(v).is_some();
+        let led = matches!(v.at("__ws_flight_led"), Value::Bool(true));
+        let entry = matches!(v.at("__ws_flight_hash"), Value::Null) && future_hash_of(v).is_some();
         Flight { url: url_of(v), hash: flight_hash_of(v), led, entry }
     }
 }
@@ -1231,7 +1449,7 @@ impl From<&Flight> for Flight {
 /// shape too, so `client.futures[hash]` entries can be awaited as well.
 fn flight_hash_of(handle: &Value) -> Option<String> {
     for key in ["__ws_flight_hash", "__ws_future_hash"] {
-        if let Value::Str(h) = crate::get_value(handle, &Value::Str(key.to_string().into())) {
+        if let Value::Str(h) = handle.at(key) {
             return Some(h.to_string());
         }
     }
@@ -1263,13 +1481,7 @@ pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
     if led || !client.flight_is_open(&hash) {
         return match settled {
             Some(Ok(v)) => v,
-            Some(Err(e)) => panic!(
-                "{}",
-                match &e {
-                    Value::Str(s) => s.clone(),
-                    v => crate::runtime::stringify_param(v).into(),
-                }
-            ),
+            Some(Err(e)) => panic!("{e}"),
             // A flight that never opened is not an error — the value it would
             // have carried is already in the venue's own cache, which is what
             // the caller reads next.
@@ -1289,13 +1501,7 @@ pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
         if let Some(res) = client.flight_peek(&hash) {
             return match res {
                 Ok(v) => v,
-                Err(e) => panic!(
-                    "{}",
-                    match &e {
-                        Value::Str(s) => s.clone(),
-                        v => crate::runtime::stringify_param(v).into(),
-                    }
-                ),
+                Err(e) => panic!("{e}"),
             };
         }
         if !client.flight_is_open(&hash) {
@@ -1312,8 +1518,8 @@ pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
 }
 
 /// Extract the `url` from a client-handle `Value` (`Map{"url": ...}`).
-pub fn url_of(client: &Value) -> Option<String> {
-    match crate::get_value(client, &Value::Str("url".into())) {
+fn url_of(client: &Value) -> Option<String> {
+    match client.at("url") {
         Value::Str(s) => Some(s.to_string()),
         _ => None,
     }
@@ -1327,110 +1533,54 @@ fn handle_has(map: &Value, key: Option<&str>) -> bool {
 /// `client.subscriptions|futures[k]` on the handle's snapshot (Null when absent).
 fn handle_get(map: &Value, key: Option<&str>) -> Value {
     match key {
-        Some(k) => crate::get_value(map, &Value::from(k)),
+        Some(k) => map.at(k).to_owned(),
         None => Value::Null,
     }
 }
 
-/// `client.resolve(value, messageHash)` routed by URL. Returns `value`.
-pub fn value_resolve(client: &Value, value: Value, hash: Option<&str>) -> Value {
-    // `client.futures[hash].resolve(value)` — the future handle carries its own
-    // hash, so there is no second arg. Resolve that hash.
-    if let Some(hash) = future_hash_of(client) {
-        if let Some(url) = url_of(client) {
-            if let Some(c) = get_client(&url) { c.resolve(&hash, value.clone()); }
-        }
-        return value;
-    }
-    if let (Some(url), Some(hash)) = (url_of(client), hash) {
-        if let Some(c) = get_client(&url) {
-            c.resolve(hash, value.clone());
-        }
-    }
-    value
-}
-
 /// Extract the hash a future handle (`client.futures[hash]`) resolves/rejects.
 fn future_hash_of(client: &Value) -> Option<String> {
-    match crate::get_value(client, &Value::Str("__ws_future_hash".into())) {
+    match client.at("__ws_future_hash") {
         Value::Str(s) => Some(s.to_string()),
         _ => None,
     }
 }
 
-/// `client.reject(error, messageHash)` routed by URL.
-pub fn value_reject(client: &Value, err: Value, hash: Option<&str>) -> Value {
-    // `client.futures[hash].reject(error)` — future handle carries its own hash.
-    if let Some(hash) = future_hash_of(client) {
-        if let Some(url) = url_of(client) {
-            if let Some(c) = get_client(&url) { c.reject(&hash, err.clone()); }
-        }
-        return err;
+fn scalar_as_i64(arg: impl crate::value::ScalarArg) -> Option<i64> {
+    match arg.scalar() {
+        crate::value::ScalarRef::Num(Value::Int(n)) => Some(n),
+        crate::value::ScalarRef::Num(Value::Float(f)) if f.is_finite() => Some(f as i64),
+        crate::value::ScalarRef::Str(s) => s.parse::<i64>().ok()
+            .or_else(|| s.parse::<f64>().ok().filter(|f| f.is_finite()).map(|f| f as i64)),
+        _ => None,
     }
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            match hash {
-                Some(hash) => c.reject(hash, err.clone()),
-                // reject with no hash → reject every pending future.
-                None => c.reject_pending_futures(err.clone()),
-            }
-        }
-    }
-    err
-}
-
-/// `client.send(message)` routed by URL. Serialises non-string payloads to JSON.
-pub fn value_send(client: &Value, args: &[Value]) -> Value {
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            let payload = match args.get(0) {
-                Some(Value::Str(s)) => s.to_string(),
-                Some(v) => v.to_json().to_string(),
-                None => String::new().into(),
-            };
-            c.send_text(payload);
-        }
-    }
-    Value::Null
-}
-
-/// `client.reset(...)` routed by URL. An arg-less `client.reset()` reaches
-/// here with `Value::Null` — there is no error to deliver, so fall back to
-/// the internal wipe rather than rejecting every waiter with a null error.
-pub fn value_reset(client: &Value, error: Value) -> Value {
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            if matches!(error, Value::Null) {
-                c.reset();
-            } else {
-                c.reset_with_error(error);
-            }
-        }
-    }
-    Value::Null
-}
-
-/// `client.on_pong(...)` routed by URL.
-pub fn value_on_pong(client: &Value) -> Value {
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            c.on_pong();
-        }
-    }
-    Value::Null
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    // a non-map handle reads nothing; a map without both registries reads its own snapshot fields
+    #[test]
+    fn from_value_reads_the_snapshot_fields_of_a_plain_map() {
+        let none = ClientHandle::from_value(&Value::Null);
+        assert_eq!((none.url, none.futures, none.rejections), (Value::Null, Value::Null, Value::Null));
+        assert!(none.subscriptions.is_empty());
+        let subs = || { let mut s = indexmap::IndexMap::new(); s.insert("a".to_string(), Value::Int(1)); Value::Map(s) };
+        let mut m = indexmap::IndexMap::new();
+        m.insert("url".to_string(), Value::Str("wss://from-value.test".to_string().into()));
+        m.insert("subscriptions".to_string(), subs());
+        let plain = ClientHandle::from_value(&Value::Map(m));
+        assert_eq!(plain.url, Value::Str("wss://from-value.test".to_string().into()));
+        assert_eq!(Value::Dict(plain.subscriptions), subs());
+        assert_eq!((plain.futures, plain.rejections), (Value::Null, Value::Null));
+    }
+
     // ral-51s: a typed `&str` / `Option<&str>` key writes the same entry the boxed `&Value` key wrote
     #[test]
     fn add_subscription_str_key_matches_the_boxed_key() {
-        let mut boxed = ClientHandle::from_value(Value::Null);
-        boxed.subscriptions = Value::Map(Default::default());
-        let mut typed = ClientHandle::from_value(Value::Null);
-        typed.subscriptions = Value::Map(Default::default());
+        let mut boxed = ClientHandle::from_value(&Value::Null);
+        let mut typed = ClientHandle::from_value(&Value::Null);
         let key = String::from("unsubscribe:7");
         boxed.add_subscription(&Value::from(key.as_str()), Value::Bool(true));
         typed.add_subscription(key.as_str(), Value::Bool(true));
@@ -1469,22 +1619,22 @@ mod tests {
         format!("ws://{addr}")
     }
 
-    // The transpiled `client.reset(error)` path (`value_reset` →
-    // `reset_with_error`): a pending watch hash must observe the error (not
-    // hang), a delivered-but-not-taken value must survive the reset, and an
-    // arg-less `client.reset()` (error = `Value::Null`) must fall back to the
+    // The transpiled `client.reset(error)` path (`ClientHandle::reset` →
+    // `reset_with_error`) rejects pending futures while keeping already-delivered
+    // values intact so a watcher about to wake does not lose its payload.
+    // An arg-less `client.reset()` arrives with `Value::Null` and falls back to a
     // silent wipe instead of rejecting waiters with a null error.
     #[test]
-    fn value_reset_rejects_pending_futures() {
+    fn handle_reset_rejects_pending_futures() {
         let url = "ws://reset-with-error.test";
         mock_setup(url);
         let client = get_client(url).expect("mock client");
         client.note_futures(&["pending".to_string(), "delivered".to_string()]);
         client.resolve("delivered", Value::Str("payload".into()));
 
-        let handle = client_value(url);
+        let handle = ClientHandle::from_value(&client_value(url));
         let error = Value::Str("[InvalidNonce] gap detected".into());
-        value_reset(&handle, error.clone());
+        handle.reset(error.clone());
 
         // The pending waiter fails fast with the reset error…
         assert_eq!(
@@ -1500,10 +1650,180 @@ mod tests {
 
         // Arg-less reset: silent wipe, nothing settled with a null error.
         client.note_futures(&["pending2".to_string()]);
-        value_reset(&handle, Value::Null);
+        handle.reset(Value::Null);
         assert_eq!(client.take_settled(&["pending2".to_string()]), None);
         assert!(!client.has_pending_futures());
 
+        drop_client(url);
+    }
+
+    #[test]
+    fn set_last_pong_and_keep_alive_update_live_client() {
+        let url = "ws://last-pong-keep-alive.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let handle = ClientHandle::from_value(&client_value(url));
+        handle.set_last_pong(1_700_000_123_i64);
+        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_123_i64);
+        handle.set_last_pong(&Value::Str("1700000456".into()));
+        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
+        handle.set_last_pong(&Value::Null);
+        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
+        handle.set_keep_alive(&Value::Int(18_000));
+        assert_eq!(client.with(|c| c.keep_alive_ms), Some(18_000));
+        handle.set_keep_alive(25_000_i64);
+        assert_eq!(client.with(|c| c.keep_alive_ms), Some(25_000));
+        drop_client(url);
+    }
+
+    // One frame settling two hashes of a multi-hash watch: the read returns one,
+    // and the next read waits for a new frame instead of returning the other.
+    #[test]
+    fn take_settled_drops_other_hashes_of_the_same_watch() {
+        let url = "ws://multi-hash-take.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let hashes = vec!["orders:BTC".to_string(), "orders:ETH".to_string()];
+        client.note_futures(&hashes);
+        client.resolve("orders:BTC", Value::Int(1));
+        client.resolve("orders:ETH", Value::Int(1));
+        assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(1))));
+        assert_eq!(client.take_settled(&hashes), None);
+        // a hash outside the watch keeps its value
+        client.resolve("orders:XRP", Value::Int(2));
+        client.resolve("orders:BTC", Value::Int(3));
+        assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(3))));
+        assert_eq!(client.take_settled(&["orders:XRP".to_string()]), Some(Ok(Value::Int(2))));
+        drop_client(url);
+    }
+
+    fn ohlcv_tick(symbol: &str) -> OhlcvTick {
+        let mut stored = crate::pro::cache::ArrayCacheByTimestamp::new(Value::Int(10));
+        stored.append(Value::from(vec![Value::Int(1), Value::Float(2.5)]));
+        OhlcvTick { symbol: Some(symbol.into()), timeframe: Some("1m".into()), stored: Some(stored) }
+    }
+
+    // A typed OHLCV resolve reaches only a typed waiter, intact, and is consumed once.
+    #[test]
+    fn resolve_ohlcv_settles_typed_waiter_only() {
+        let url = "ws://ohlcv-resolve.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let hashes = vec!["ohlcv::BTC/USDT::1m".to_string()];
+        client.note_futures(&hashes);
+        ClientHandle::from_value(&client_value(url)).resolve_ohlcv(ohlcv_tick("BTC/USDT"), hashes[0].as_str());
+        assert_eq!(client.take_settled(&hashes), None);
+        let t = client.take_settled_as::<OhlcvTick>(&hashes).expect("settled").expect("resolved");
+        assert_eq!((t.symbol.as_deref(), t.timeframe.as_deref()), (Some("BTC/USDT"), Some("1m")));
+        assert_eq!(t.stored.map(|c| c.size()), Some(1));
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&hashes), None);
+        // and a Value resolve on the same hash is not seen by a typed waiter
+        client.resolve(&hashes[0], Value::Int(7));
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&hashes), None);
+        assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(7))));
+        drop_client(url);
+    }
+
+    // A typed List resolve reaches only a typed List waiter, intact, and is consumed once.
+    #[test]
+    fn resolve_list_settles_typed_waiter_only() {
+        let url = "ws://list-resolve.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let hashes = vec!["ticker24h".to_string()];
+        client.note_futures(&hashes);
+        let payload: List = std::sync::Arc::new(vec![Value::Int(42)]);
+        ClientHandle::from_value(&client_value(url)).resolve_list(std::sync::Arc::clone(&payload), hashes[0].as_str());
+        assert_eq!(client.take_settled(&hashes), None);
+        let got = client.take_settled_as::<List>(&hashes).expect("settled").expect("resolved");
+        assert_eq!(got, payload);
+        assert_eq!(client.take_settled_as::<List>(&hashes), None);
+        client.resolve(&hashes[0], Value::Int(9));
+        assert_eq!(client.take_settled_as::<List>(&hashes), None);
+        assert_eq!(client.take_settled(&hashes), Some(Ok(Value::Int(9))));
+        drop_client(url);
+    }
+
+    #[test]
+    fn resolve_dict_settles_typed_and_value_waiters() {
+        let url = "ws://dict-resolve.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let hashes = vec!["ticker::BTC/USDT".to_string()];
+        client.note_futures(&hashes);
+        let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        let payload: Dict = std::sync::Arc::new(m);
+        ClientHandle::from_value(&client_value(url)).resolve_dict(std::sync::Arc::clone(&payload), hashes[0].as_str());
+        let got = client.take_settled_as::<Dict>(&hashes).expect("settled").expect("resolved");
+        assert_eq!(got, payload);
+        assert_eq!(client.take_settled_as::<Dict>(&hashes), None);
+        client.resolve(&hashes[0], Value::Dict(std::sync::Arc::clone(&payload)));
+        let from_val = client.take_settled_as::<Dict>(&hashes).expect("settled").expect("resolved");
+        assert_eq!(from_val, payload);
+        drop_client(url);
+    }
+
+    // Rejections are shared: reject, reject-all and reset(error) wake a typed waiter with the error.
+    #[test]
+    fn ohlcv_waiter_observes_rejections() {
+        let url = "ws://ohlcv-reject.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let h = vec!["ohlcv::a".to_string()];
+        client.note_futures(&h);
+        let err = || Value::Str("[ExchangeError] boom".into());
+        client.resolve_ohlcv(&h[0], ohlcv_tick("A"));
+        client.reject(&h[0], err());
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&h), Some(Err(err())));
+        // as with `resolve`, the value under the rejection is still delivered next
+        let t = client.take_settled_as::<OhlcvTick>(&h).expect("kept").expect("value");
+        assert_eq!(t.symbol.as_deref(), Some("A"));
+        client.note_futures(&h);
+        client.reject_pending_futures(err());
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&h), Some(Err(err())));
+        client.note_futures(&h);
+        ClientHandle::from_value(&client_value(url)).reset(err());
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&h), Some(Err(err())));
+        drop_client(url);
+    }
+
+    // reset(error) keeps a delivered-but-not-taken typed value; reset() and mock_setup drop it.
+    #[test]
+    fn ohlcv_store_cleared_with_resolved() {
+        let url = "ws://ohlcv-reset.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let h = vec!["ohlcv::late".to_string()];
+        client.note_futures(&h);
+        client.resolve_ohlcv(&h[0], ohlcv_tick("LATE"));
+        client.reset_with_error(Value::Str("[NetworkError] gap".into()));
+        let t = client.take_settled_as::<OhlcvTick>(&h).expect("kept").expect("value");
+        assert_eq!(t.symbol.as_deref(), Some("LATE"));
+        client.resolve_ohlcv(&h[0], ohlcv_tick("X"));
+        client.reset();
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&h), None);
+        client.resolve_ohlcv(&h[0], ohlcv_tick("Y"));
+        mock_setup(url);
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&h), None);
+        drop_client(url);
+    }
+
+    // A late await (resolve before the waiter polls) still gets the value; a handle without a hash is a no-op.
+    #[test]
+    fn ohlcv_late_await_and_missing_hash() {
+        let url = "ws://ohlcv-late.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let h = vec!["ohlcv::x".to_string(), "ohlcv::y".to_string()];
+        ClientHandle::from_value(&client_value(url)).resolve_ohlcv(ohlcv_tick("Y"), "ohlcv::y");
+        ClientHandle::from_value(&client_value(url)).resolve_ohlcv(ohlcv_tick("Z"), None::<&str>);
+        ClientHandle::from_value(&Value::Null).resolve_ohlcv(ohlcv_tick("N"), "ohlcv::x");
+        client.note_futures(&h);
+        let t = client.take_settled_as::<OhlcvTick>(&h).expect("late").expect("value");
+        assert_eq!(t.symbol.as_deref(), Some("Y"));
+        assert_eq!(client.take_settled_as::<OhlcvTick>(&h), None);
+        assert_eq!(OhlcvTick::default(), OhlcvTick { symbol: None, timeframe: None, stored: None });
         drop_client(url);
     }
 
@@ -1547,7 +1867,7 @@ mod tests {
         let mut lasts = Vec::new();
         while lasts.len() < 3 {
             let msg = client.next_message().await.expect("message before close");
-            let last = crate::get_value(&msg, &Value::Str("last".into()));
+            let last = msg.at("last").to_owned();
             if let Value::Str(s) = &last {
                 client.resolve("ticker", Value::Str(s.clone()));
             }
@@ -1559,10 +1879,7 @@ mod tests {
 
         // Field snapshots the transpiled code reads off the client handle.
         let subs = client.subscriptions_value();
-        assert!(crate::runtime::is_true(&crate::get_value(
-            &subs,
-            &Value::Str("ticker:BTC/USDT".into())
-        )));
+        assert_eq!(subs.at("ticker:BTC/USDT"), &Value::Bool(true));
 
         drop_client(&url);
     }
@@ -1591,16 +1908,16 @@ mod tests {
         fn call_dynamic<'a>(
             &'a mut self,
             method: &'a str,
-            args: Vec<Value>,
+            args: &'a [Value],
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>> {
             Box::pin(async move {
                 match method {
                     "handle_message" => {
                         let client = args.get(0).cloned().unwrap_or(Value::Null);
                         let message = args.get(1).cloned().unwrap_or(Value::Null);
-                        let last = crate::get_value(&message, &Value::Str("last".into()));
+                        let last = message.at("last").to_owned();
                         // `client.resolve(value, messageHash)` — routes to the registry.
-                        client.resolve(last, "ticker");
+                        ClientHandle::from_value(&client).resolve(last, "ticker");
                         Value::Null
                     }
                     _ => self.call_dynamic_base(method, args).await,
@@ -1728,10 +2045,25 @@ mod tests {
         drop_client(url);
     }
 
+    #[tokio::test]
+    async fn client_handle_future_and_flight_resolve_direct() {
+        let url = "flight-test-handle-resolve";
+        let c = ensure_slot(url);
+        let ch = ClientHandle::from_value(&client_value(url));
+        let leader = ch.future("auth");
+        assert!(leader.led);
+        let entry = ch.get_future("auth");
+        assert!(entry.entry);
+        entry.resolve(Value::Str("ok".into()), None);
+        assert_eq!(ws_await_flight(&leader).await, Value::Str("ok".into()));
+        assert!(!in_op_futures(&c, "auth"));
+        drop_client(url);
+    }
+
     /// The transpiled follower test, `messageHash in client.futures`.
     fn in_op_futures(c: &Arc<ClientState>, hash: &str) -> bool {
         !matches!(
-            crate::get_value(&c.futures_value(), &Value::Str(hash.to_string().into())),
+            c.futures_value().at(hash),
             Value::Null
         )
     }

@@ -8,13 +8,13 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchTickers(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task testWatchTickers(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object withoutSymbol = testWatchTickersHelper(exchange, skippedProperties, null);
-        object withSymbol = testWatchTickersHelper(exchange, skippedProperties, new List<object>() {symbol});
-        await promiseAll(new List<object>() {withSymbol, withoutSymbol});
+        Task<object> withoutSymbol = testWatchTickersHelper(exchange, skippedProperties, null);
+        Task<object> withSymbol = testWatchTickersHelper(exchange, skippedProperties, new List<object>() {symbol});
+        await Task.WhenAll(new List<Task<object>>() {withSymbol, withoutSymbol});
     }
-    async static public Task<object> testWatchTickersHelper(Exchange exchange, object skippedProperties, object argSymbols, object argParams = null)
+    async static public Task<object> testWatchTickersHelper(Exchange exchange, IDictionary<string, object> skippedProperties, IList<object> argSymbols, object argParams = null)
     {
         argParams ??= new Dictionary<string, object>();
         string method = "watchTickers";
@@ -30,20 +30,20 @@ public partial class testMainClass : BaseTest
             Int64 startTime = exchange.milliseconds();
             try
             {
-                response = detypeForComparison(await exchange.WatchTickers(argSymbols, argParams));
+                response = detypeForComparison(await exchange.WatchTickers(argSymbols));
             } catch(Exception e)
             {
                 // for some exchanges, specifically watchTickers method not subscribe
                 // to "all tickers" itself, and it requires symbols to be set
                 // so, in such case, if it's arguments-required exception, we don't
                 // mark tests as failed, but just skip them
-                if ((e is ArgumentsRequired) && ((argSymbols == null) || (getArrayLength(argSymbols) == 0)))
+                if ((e is ArgumentsRequired) && ((argSymbols == null) || ((argSymbols?.Count ?? 0) == 0)))
                 {
                     // todo: provide random symbols to try
                     // return;
                     // return false;
                     shouldReturn = true;
-                } else if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                } else if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -56,25 +56,25 @@ public partial class testMainClass : BaseTest
             }
             if (success)
             {
-                assert(exchange.isDictionary(response), add(add(add(add(add(add(exchange.id, " "), method), " "), exchange.json(argSymbols)), " must return a dictionary. "), exchange.json(response)));
+                assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + exchange.json(argSymbols)) + " must return a dictionary. ") + exchange.json(response)));
                 List<object> values = new List<object>(((IDictionary<string,object>)response).Values);
                 object checkedSymbol = null;
-                if ((argSymbols != null) && (getArrayLength(argSymbols) == 1))
+                if ((argSymbols != null) && ((argSymbols?.Count ?? 0) == 1))
                 {
-                    checkedSymbol = getValue(argSymbols, 0);
+                    checkedSymbol = (argSymbols != null && 0 < argSymbols.Count ? argSymbols[0] : null);
                 }
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
                 for (int i = 0; i < values.Count; i++)
                 {
-                    object ticker = values[i];
+                    IDictionary<string, object> ticker = exchange.safeDict(values, i, new Dictionary<string, object>() {});
                     try
                     {
                         testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                     } catch(Exception ex)
                     {
                         object ohlcv = null;
-                        object tickerSymbol = getValue(ticker, "symbol");
-                        if (((tickerSymbol != null)) && isTrue(testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
+                        string? tickerSymbol = exchange.safeString(ticker, "symbol");
+                        if (((tickerSymbol != null)) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                         {
                             ohlcv = detypeForComparison(await exchange.FetchOHLCV(((string)tickerSymbol), "1d", null, 5L));
                         }

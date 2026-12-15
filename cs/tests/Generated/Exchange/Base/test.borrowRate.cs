@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testBorrowRate(BaseExchange exchange, object skippedProperties, object method, object entry, object requestedCode)
+    public static void testBorrowRate(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry, object requestedCode)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -19,7 +19,7 @@ public partial class testMainClass : BaseTest
         };
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format);
         testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, entry);
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "currency"), requestedCode);
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("currency") ? entry["currency"] : null), requestedCode);
         //
         // assert (borrowRate['period'] === 86400000 || borrowRate['period'] === 3600000) // Milliseconds in an hour or a day
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "period", "0");

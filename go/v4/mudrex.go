@@ -11,7 +11,6 @@ type Mudrex struct {
 
 func newMudrex() *Mudrex {
 	p := &Mudrex{}
-	setDefaults(p)
 	return p
 }
 
@@ -238,16 +237,16 @@ func (this *Mudrex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
-	var apiUrls map[string]any = SafeMapTyped(this.Urls, "api")
+	var apiUrls map[string]any = this.UrlsApi
 	var base *string = this.SafeString(apiUrls, apiName)
 	if base == nil {
 		panic(ExchangeError(this.Id + " unknown API namespace: " + apiName))
 	}
 	var url string = *base + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var requestHeaders map[string]any = map[string]any{}
 	var brokerId *string = this.SafeString(this.Options, "broker")
 	if brokerId != nil {
@@ -255,14 +254,14 @@ func (this *Mudrex) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var methodUpper string = strings.ToUpper(method)
 	if apiName == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		requestHeaders["X-Authentication"] = this.Secret
 		if (methodUpper == "POST") || (methodUpper == "PATCH") || (methodUpper == "DELETE") {
 			requestHeaders["Content-Type"] = "application/json"
 			// is_symbol is a query-string flag even on write requests
 			var isSymbol *string = this.SafeString(query, "is_symbol")
 			if isSymbol != nil {
-				query = this.Omit(query, "is_symbol")
+				query = this.OmitDict(query, "is_symbol")
 				url += "?" + this.Urlencode(map[string]any{
 					"is_symbol": isSymbol,
 				})
@@ -294,19 +293,25 @@ func (this *Mudrex) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": requestHeaders,
 	}
 }
-func (this *Mudrex) HandleErrors(code int64, reason string, url string, method string, headers any, body string, response any, requestHeaders any, requestBody any) any {
-	if (response == nil) || !IsObject(response) {
+func (this *Mudrex) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
+	if response == nil {
 		return nil
 	}
 	var success *bool = this.SafeBool(response, "success", true)
 	if !(success != nil && *success) {
-		var errors []any = SafeListTyped(response, "errors")
-		var first map[string]any = SafeMapTyped(errors, 0)
+		var errors []any
+		if responseMap, ok := response.(map[string]any); ok {
+			errors, _ = responseMap["errors"].([]any)
+		}
+		var first map[string]any
+		if 0 < len(errors) {
+			first, _ = errors[0].(map[string]any)
+		}
 		var text *string = this.SafeString(first, "text", this.Json(response))
 		var errCode *string = this.SafeString(first, "code")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], text, this.Id+" "+*text)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errCode, this.Id+" "+*text)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], text, this.Id+" "+*text)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, text, this.Id+" "+*text)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errCode, this.Id+" "+*text)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, text, this.Id+" "+*text)
 		var msg string = this.Id + " " + *text
 		var low string = strings.ToLower(*text)
 		if (code == 401) || (strings.Index(low, "auth") >= 0) {
@@ -349,30 +354,30 @@ func (this *Mudrex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @param {string} [params.price] "mark" to fetch mark price candles
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Mudrex) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *Mudrex) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Mudrex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Mudrex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var priceType *string = this.SafeString(params, "price")
 	// the endpoint expects the pair in "BASE/QUOTE" format (comma-separated for multiple)
 	var baseIdString string = *this.SafeString(market, "baseId", "")
@@ -393,12 +398,10 @@ func (this *Mudrex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var now int64 = this.Seconds()
 	var windowLength int64 = duration * requestLimit
 	var defaultStart int64 = now - windowLength
-	var startTime int64 = this.ParseToInt(func() any {
-		if since != nil {
-			return (float64(*since) / 1000)
-		}
-		return defaultStart
-	}())
+	var startTime int64 = this.ParseToInt(defaultStart)
+	if since != nil {
+		startTime = this.ParseToInt(float64(*since) / 1000)
+	}
 	var windowEnd int64 = this.ParseToInt(startTime + (duration * requestLimit))
 	var until *int64 = this.SafeInteger(params, "until")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"price", "until"})
@@ -408,12 +411,10 @@ func (this *Mudrex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	} else {
 		cappedEnd = windowEnd
 	}
-	var endTime int64 = this.ParseToInt(func() any {
-		if until != nil {
-			return (float64(*until) / 1000)
-		}
-		return cappedEnd
-	}())
+	var endTime int64 = this.ParseToInt(cappedEnd)
+	if until != nil {
+		endTime = this.ParseToInt(float64(*until) / 1000)
+	}
 	request["start_time"] = startTime
 	request["end_time"] = endTime
 	var response map[string]any = nil
@@ -442,11 +443,15 @@ func (this *Mudrex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	//         }
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
-	var assetTicks map[string]any = SafeMapTyped(data, "asset_ticks")
-	var ohlcvs []any = SafeListTypedDefault(assetTicks, strings.ToLower(assetPair), []any{})
+	var data, _ = response["data"].(map[string]any)
+	var assetTicks, _ = data["asset_ticks"].(map[string]any)
+	var ohlcvs []any
+	ohlcvs, _ = assetTicks[strings.ToLower(assetPair)].([]any)
+	if ohlcvs == nil {
+		ohlcvs = []any{}
+	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, limit, false))}
 	return nil
 }
 
@@ -479,17 +484,17 @@ func (this *Mudrex) fetchMarkOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol stri
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.FetchOHLCVAsync(symbol, timeframe, since, limit, this.Extend(params, map[string]any{
+	r := <-this.FetchOHLCVAsync(symbol, &timeframe, since, limit, this.Extend(params, map[string]any{
 		"price": "mark",
 	}))
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes34415 []any = OHLCVsToList(r.Value)
-	if retRes34415 == nil {
+	var retRes35015 []any = OHLCVsToList(r.Value)
+	if retRes35015 == nil {
 		ch <- AsyncResult[[]OHLCV]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes34415)}
+		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes35015)}
 	}
 	return nil
 }
@@ -513,14 +518,14 @@ func (this *Mudrex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"asset_id":  market["id"],
 		"is_symbol": 1,
@@ -531,7 +536,11 @@ func (this *Mudrex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(data, market)}
 	return nil
@@ -558,9 +567,9 @@ func (this *Mudrex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -572,39 +581,47 @@ func (this *Mudrex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data any = this.SafeValue(response, "data", []any{})
 	var rows []any = []any{}
-	if IsArray(data) {
-		rows = this.ToArray(data)
-	} else {
-		rows = ArrayTyped(this.SafeList(data, "items", []any{}))
+	rows, _ = response["data"].([]any)
+	if rows == nil {
+		rows = []any{}
+	}
+	var rowsLength int = len(rows)
+	if rowsLength == 0 {
+		dataDict, _ := response["data"].(map[string]any)
+		rows, _ = dataDict["items"].([]any)
+		if rows == nil {
+			rows = []any{}
+		}
 	}
 	var resultTickers map[string]any = map[string]any{}
 	for i := 0; i < len(rows); i++ {
-		var t any = rows[i]
+		var t, _ = rows[i].(map[string]any)
 		var sym *string = this.SafeString(t, "symbol")
 		if sym == nil {
 			continue
 		}
 		var m map[string]any = this.SafeMarket(sym)
-		var symbol *string = SafeStringPtr(m["symbol"])
+		var symbol string = *this.SafeString(m, "symbol", "")
 		if (symbols != nil) && !this.InArray(symbol, symbols) {
 			continue
 		}
-		if symbol != nil {
-			resultTickers[*symbol] = TickerToMap(this.ParseTicker(t, m))
+		rowsDict40954, _ := rows[i].(map[string]any)
+		if rowsDict40954 == nil {
+			rowsDict40954 = map[string]any{}
 		}
+		resultTickers[symbol] = TickerToMap(this.ParseTicker(rowsDict40954, m))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(resultTickers, "symbol", symbols))}
 	return nil
 }
-func (this *Mudrex) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Mudrex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var ms *string = this.SafeString(ticker, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(ms, market)
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol string = *this.SafeString(marketResolved, "symbol", "")
 	var pct *float64 = this.SafeNumber(ticker, "change_perc")
 	return this.SafeTicker(map[string]any{
 		"symbol":        symbol,
@@ -663,21 +680,30 @@ func (this *Mudrex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 			panic(r.Err)
 		}
 		var response map[string]any = r.Value
-		var data any = this.SafeValue(response, "data", []any{})
+		var dataDict, _ = response["data"].(map[string]any)
 		var items []any = []any{}
-		if IsObject(data) && !IsArray(data) {
-			items = ArrayTyped(this.SafeList(data, "items", []any{}))
+		if dataDict != nil {
+			items, _ = dataDict["items"].([]any)
+			if items == nil {
+				items = []any{}
+			}
 			// hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
 			var itemsLength int = len(items)
 			if itemsLength == 0 {
-				items = ArrayTyped(this.SafeList(data, "results", []any{}))
+				items, _ = dataDict["results"].([]any)
+				if items == nil {
+					items = []any{}
+				}
 				itemsLength = len(items)
 			}
-			if (itemsLength == 0) && (InOp(data, "symbol")) {
-				items = []any{data}
+			if _, ok := dataDict["symbol"]; (itemsLength == 0) && ok {
+				items = []any{dataDict}
 			}
 		} else {
-			items = this.ToArray(data)
+			items, _ = response["data"].([]any)
+			if items == nil {
+				items = []any{}
+			}
 		}
 		var numItems int = len(items)
 		if numItems == 0 {
@@ -706,26 +732,27 @@ func (this *Mudrex) ParseMarket(asset any) map[string]any {
 	var ms *string = this.SafeString(asset, "symbol")
 	var base *string = ms
 	if (ms != nil) && strings.HasSuffix(*ms, "USDT") {
-		base = SafeStringPtr(func() string {
-			if ms == nil {
-				return ""
-			}
+		var msPart string
+		if ms != nil {
 			str := *ms
-			return str[0 : len(str)-4]
-		}())
+			msPart = str[0 : len(str)-4]
+		}
+		baseStr := msPart
+		base = &baseStr
 	}
 	var quote string = "USDT"
 	var settle string = "USDT"
 	var symbol *string = nil
 	if base != nil {
-		symbol = SafeStringPtr(*base + "/" + quote + ":" + settle)
+		symbolStr := *base + "/" + quote + ":" + settle
+		symbol = &symbolStr
 	}
 	var priceStep string = *this.SafeString(asset, "price_step", "0.01")
 	var qtyStep string = *this.SafeString(asset, "quantity_step", "0.001")
-	return this.SafeMarketStructure(map[string]any{
+	var literal51141 map[string]any = map[string]any{
 		"id":             ms,
 		"lowercaseId":    nil,
-		"symbol":         symbol,
+		"symbol":         nil,
 		"base":           base,
 		"quote":          quote,
 		"settle":         settle,
@@ -769,7 +796,11 @@ func (this *Mudrex) ParseMarket(asset any) map[string]any {
 		},
 		"info":    asset,
 		"created": nil,
-	})
+	}
+	if symbol != nil {
+		literal51141["symbol"] = *symbol
+	}
+	return this.SafeMarketStructure(literal51141)
 }
 
 /**
@@ -792,9 +823,9 @@ func (this *Mudrex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -827,7 +858,8 @@ func (this *Mudrex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	}
 	var currency *string = requested
 	if currency == nil {
-		currency = SafeStringPtr("USDT")
+		currencyStr := "USDT"
+		currency = &currencyStr
 	}
 	if response == nil {
 		panic(NullResponse(this.Id + " fetchBalance() returned empty response"))
@@ -839,7 +871,7 @@ func (this *Mudrex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	return nil
 }
 func (this *Mudrex) ParseBalance(response map[string]any) map[string]any {
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data, _ = response["data"].(map[string]any)
 	var currency string = *this.SafeString(response, "currency", "USDT")
 	var result map[string]any = map[string]any{
 		"info": response,
@@ -868,38 +900,41 @@ func (this *Mudrex) ParseBalance(response map[string]any) map[string]any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [leverage structure](https://docs.ccxt.com/#/?id=leverage-structure)
  */
-func (this *Mudrex) FetchLeverageAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[Leverage] {
+func (this *Mudrex) FetchLeverageAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Leverage] {
 	ch := make(chan AsyncResult[Leverage], 1)
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol any, optionalArgs ...any) any {
+func (this *Mudrex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
-		"asset_id":  market["id"],
+		"asset_id":  nil,
 		"is_symbol": 1,
 	}
-
-	r1 := <-this.PrivateGetFuturesAssetIdLeverage(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	if market.Id != nil {
+		request["asset_id"] = *market.Id
 	}
-	response := r1.Raw
-	var data map[string]any = SafeMapTyped(response, "data")
+
+	responseReply := <-this.PrivateGetFuturesAssetIdLeverage(this.Extend(request, params))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
+	}
+	var response map[string]any = responseReply.Value
+	var data, _ = response["data"].(map[string]any)
 
 	ch <- AsyncResult[Leverage]{Value: LeverageFromMap(map[string]any{
-		"info":          response,
+		"info":          responseReply.Raw,
 		"symbol":        symbol,
 		"marginMode":    this.SafeStringLower(data, "margin_type"),
 		"longLeverage":  this.SafeNumber(data, "leverage"),
@@ -934,20 +969,23 @@ func (this *Mudrex) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " setLeverage() requires a symbol"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
 	var marginType *string = this.SafeString(params, "marginType", "ISOLATED")
 	var request map[string]any = map[string]any{
-		"asset_id":    market["id"],
+		"asset_id":    nil,
 		"is_symbol":   1,
 		"margin_type": marginType,
 		"leverage":    leverage,
+	}
+	if market.Id != nil {
+		request["asset_id"] = *market.Id
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"marginType"})
 
@@ -955,7 +993,7 @@ func (this *Mudrex) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 
 	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
@@ -984,26 +1022,26 @@ func (this *Mudrex) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
  * @param {string} [params.trade_currency] the settlement currency for the order
  * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *Mudrex) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Mudrex) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Mudrex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	// standalone stop-loss / take-profit orders (stopLossPrice/takeProfitPrice) are attached to
 	// an existing position through the riskorder endpoint, so a positionId is required
 	var stopLossPrice *string = this.SafeString(params, "stopLossPrice")
@@ -1019,66 +1057,72 @@ func (this *Mudrex) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		}
 		if takeProfitPrice != nil {
 			riskRequest["is_takeprofit"] = true
-			riskRequest["takeprofit_price"] = this.PriceToPrecision(symbol, takeProfitPrice)
+			riskRequest["takeprofit_price"] = this.PriceToPrecision(&symbol, takeProfitPrice)
 		}
 		if stopLossPrice != nil {
 			riskRequest["is_stoploss"] = true
-			riskRequest["stoploss_price"] = this.PriceToPrecision(symbol, stopLossPrice)
+			riskRequest["stoploss_price"] = this.PriceToPrecision(&symbol, stopLossPrice)
 		}
 
-		r1 := <-this.PrivatePostFuturesPositionsPositionIdRiskorder(this.Extend(riskRequest, paramsOmitted))
-		if r1.Err != nil {
-			panic(r1.Err)
+		riskResponseReply := <-this.PrivatePostFuturesPositionsPositionIdRiskorder(this.Extend(riskRequest, paramsOmitted))
+		if riskResponseReply.Err != nil {
+			panic(riskResponseReply.Err)
 		}
-		riskResponse := r1.Raw
-		var riskData any = this.SafeDict(riskResponse, "data", riskResponse)
+		var riskResponse map[string]any = riskResponseReply.Value
+		var riskData map[string]any
+		riskData, _ = riskResponse["data"].(map[string]any)
+		if riskData == nil {
+			riskData = riskResponse
+		}
 
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(riskData, market)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, riskData), market)}
 		return nil
 	}
 	var lev *int64 = this.SafeInteger(params, "leverage", 1)
 	if (typeVar == "market") && (price == nil) {
 		panic(ArgumentsRequired(this.Id + " createOrder() requires a price argument for market orders"))
 	}
+	var ternaryStr74526 string = "SHORT"
+	if side == "buy" {
+		ternaryStr74526 = "LONG"
+	}
+	var ternaryStr74628 string = "LIMIT"
+	if typeVar == "market" {
+		ternaryStr74628 = "MARKET"
+	}
 	var request map[string]any = map[string]any{
-		"asset_id":    market["id"],
-		"is_symbol":   1,
-		"leverage":    this.NumberToString(lev),
-		"quantity":    this.AmountToPrecision(symbol, amount),
-		"order_price": this.PriceToPrecision(symbol, price),
-		"order_type": func() string {
-			if side == "buy" {
-				return "LONG"
-			}
-			return "SHORT"
-		}(),
-		"trigger_type": func() string {
-			if typeVar == "market" {
-				return "MARKET"
-			}
-			return "LIMIT"
-		}(),
-		"reduce_only": this.SafeBool(params, "reduceOnly", false),
+		"asset_id":     market["id"],
+		"is_symbol":    1,
+		"leverage":     this.NumberToString(lev),
+		"quantity":     this.AmountToPrecision(&symbol, amount),
+		"order_price":  this.PriceToPrecision(&symbol, price),
+		"order_type":   ternaryStr74526,
+		"trigger_type": ternaryStr74628,
+		"reduce_only":  this.SafeBool(params, "reduceOnly", false),
 	}
 	// mudrex only supports take-profit / stop-loss orders attached to the position-opening order
-	var takeProfit map[string]any = SafeMapTyped(params, "takeProfit")
-	var stopLoss map[string]any = SafeMapTyped(params, "stopLoss")
+	var takeProfit, _ = params["takeProfit"].(map[string]any)
+	var stopLoss, _ = params["stopLoss"].(map[string]any)
 	if takeProfit != nil {
 		request["is_takeprofit"] = true
-		request["takeprofit_price"] = this.PriceToPrecision(symbol, this.SafeStringN(takeProfit, []any{"triggerPrice", "stopPrice", "price"}))
+		request["takeprofit_price"] = this.PriceToPrecision(&symbol, this.SafeStringN(takeProfit, []any{"triggerPrice", "stopPrice", "price"}))
 	}
 	if stopLoss != nil {
 		request["is_stoploss"] = true
-		request["stoploss_price"] = this.PriceToPrecision(symbol, this.SafeStringN(stopLoss, []any{"triggerPrice", "stopPrice", "price"}))
+		request["stoploss_price"] = this.PriceToPrecision(&symbol, this.SafeStringN(stopLoss, []any{"triggerPrice", "stopPrice", "price"}))
 	}
 	var orderParams map[string]any = this.OmitDict(params, []any{"leverage", "reduceOnly", "takeProfit", "stopLoss"})
 
-	r2 := <-this.PrivatePostFuturesAssetIdOrder(this.Extend(request, orderParams))
-	if r2.Err != nil {
-		panic(r2.Err)
+	responseReply := <-this.PrivatePostFuturesAssetIdOrder(this.Extend(request, orderParams))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r2.Raw
-	var data any = this.SafeDict(response, "data", response)
+	var response map[string]any = responseReply.Value
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = response
+	}
 	// the create response omits the order/trigger type, so parse a merged copy - the base derivations, like timeInForce, need to see them - then keep the untouched raw payload under info
 	var merged map[string]any = this.Extend(data, map[string]any{
 		"order_type":   request["order_type"],
@@ -1105,12 +1149,12 @@ func (this *Mudrex) createOrderBody(ch chan AsyncResult[Order], symbol string, t
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *Mudrex) EditOrderAsync(id string, symbol any, typeVar any, side any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Mudrex) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) editOrderBody(ch chan AsyncResult[Order], id string, symbol any, typeVar any, side any, optionalArgs ...any) any {
+func (this *Mudrex) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1119,35 +1163,39 @@ func (this *Mudrex) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var market map[string]any = nil
-	if !IsEqual(symbol, nil) {
-		market = this.Market(symbol)
+	if true {
+		market = this.Market(&symbol)
 	}
 	var request map[string]any = map[string]any{
 		"order_id": id,
 	}
 	if amount != nil {
-		request["quantity"] = this.AmountToPrecision(symbol, amount)
+		request["quantity"] = this.AmountToPrecision(&symbol, amount)
 	}
 	if price != nil {
-		request["order_price"] = this.PriceToPrecision(symbol, price)
+		request["order_price"] = this.PriceToPrecision(&symbol, price)
 	}
 
-	r1 := <-this.PrivatePatchFuturesOrdersOrderId(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.PrivatePatchFuturesOrdersOrderId(this.Extend(request, params))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Raw
-	var data any = this.SafeDict(response, "data", response)
+	var response map[string]any = responseReply.Value
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = response
+	}
 
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
 func (this *Mudrex) ParseOrderStatus(status *string) *string {
@@ -1166,7 +1214,7 @@ func (this *Mudrex) ParseOrderStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Mudrex) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Mudrex) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var oms *string = this.SafeString(order, "symbol")
@@ -1175,9 +1223,11 @@ func (this *Mudrex) ParseOrder(order any, optionalArgs ...any) Order {
 	var rawSide *string = this.SafeStringUpper(order, "order_type")
 	var side *string = nil
 	if rawSide != nil && *rawSide == "LONG" {
-		side = SafeStringPtr("buy")
+		sideStr := "buy"
+		side = &sideStr
 	} else if rawSide != nil && *rawSide == "SHORT" {
-		side = SafeStringPtr("sell")
+		sideStr2 := "sell"
+		side = &sideStr2
 	}
 	// stop-loss / take-profit rows attached to a position carry the trigger value under the "price" key
 	var isRiskOrder bool = (rawSide != nil && *rawSide == "STOPLOSS") || (rawSide != nil && *rawSide == "TAKEPROFIT")
@@ -1198,14 +1248,16 @@ func (this *Mudrex) ParseOrder(order any, optionalArgs ...any) Order {
 	var trig *string = this.SafeStringUpper(order, "trigger_type")
 	var typ *string = nil
 	if trig != nil && *trig == "MARKET" {
-		typ = SafeStringPtr("market")
+		typStr := "market"
+		typ = &typStr
 	} else if trig != nil && *trig == "LIMIT" {
-		typ = SafeStringPtr("limit")
+		typStr2 := "limit"
+		typ = &typStr2
 	}
 	var ts *int64 = this.Parse8601(this.SafeString(order, "created_at"))
 	var status *string = this.ParseOrderStatus(this.SafeStringLower(order, "status"))
-	var sym *string = SafeStringPtr(marketResolved["symbol"])
-	return this.SafeOrder(map[string]any{
+	var sym string = *this.SafeString(marketResolved, "symbol", "")
+	var literal86031 map[string]any = map[string]any{
 		"info":                order,
 		"id":                  oid,
 		"clientOrderId":       nil,
@@ -1213,14 +1265,14 @@ func (this *Mudrex) ParseOrder(order any, optionalArgs ...any) Order {
 		"datetime":            this.Iso8601(ts),
 		"lastTradeTimestamp":  nil,
 		"symbol":              sym,
-		"type":                typ,
+		"type":                nil,
 		"timeInForce":         nil,
 		"postOnly":            nil,
-		"side":                side,
+		"side":                nil,
 		"price":               orderPrice,
-		"triggerPrice":        triggerPrice,
-		"stopLossPrice":       stopLossPrice,
-		"takeProfitPrice":     takeProfitPrice,
+		"triggerPrice":        nil,
+		"stopLossPrice":       nil,
+		"takeProfitPrice":     nil,
 		"amount":              this.SafeString2(order, "quantity", "amount"),
 		"cost":                nil,
 		"average":             this.SafeString(order, "filled_price"),
@@ -1232,7 +1284,23 @@ func (this *Mudrex) ParseOrder(order any, optionalArgs ...any) Order {
 		"fees":                []any{},
 		"lastUpdateTimestamp": this.Parse8601(this.SafeString(order, "updated_at")),
 		"reduceOnly":          this.SafeBool(order, "reduce_only"),
-	}, marketResolved)
+	}
+	if typ != nil {
+		literal86031["type"] = *typ
+	}
+	if side != nil {
+		literal86031["side"] = *side
+	}
+	if triggerPrice != nil {
+		literal86031["triggerPrice"] = *triggerPrice
+	}
+	if stopLossPrice != nil {
+		literal86031["stopLossPrice"] = *stopLossPrice
+	}
+	if takeProfitPrice != nil {
+		literal86031["takeProfitPrice"] = *takeProfitPrice
+	}
+	return this.SafeOrder(literal86031, marketResolved)
 }
 
 /**
@@ -1257,9 +1325,9 @@ func (this *Mudrex) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1272,14 +1340,18 @@ func (this *Mudrex) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 		"order_id": id,
 	}
 
-	r1 := <-this.PrivateDeleteFuturesOrdersOrderId(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.PrivateDeleteFuturesOrdersOrderId(this.Extend(request, params))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Raw
-	var data any = this.SafeDict(response, "data", response)
+	var response map[string]any = responseReply.Value
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = response
+	}
 
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
 
@@ -1305,9 +1377,9 @@ func (this *Mudrex) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1320,14 +1392,18 @@ func (this *Mudrex) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 		"order_id": id,
 	}
 
-	r1 := <-this.PrivateGetFuturesOrdersOrderId(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.PrivateGetFuturesOrdersOrderId(this.Extend(request, params))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Raw
-	var data any = this.SafeDict(response, "data", response)
+	var response map[string]any = responseReply.Value
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = response
+	}
 
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
 
@@ -1359,16 +1435,16 @@ func (this *Mudrex) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], state s
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var q map[string]any = map[string]any{}
 	if limit != nil {
-		q["limit"] = limit
+		q["limit"] = *limit
 	}
 	var request map[string]any = this.Extend(q, params)
 	var response map[string]any = nil
@@ -1387,18 +1463,22 @@ func (this *Mudrex) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], state s
 		}
 		response = r2.Value
 	}
-	var data any = this.SafeValue(response, "data", []any{})
-	var rows []any = this.ToArray(data)
+	var rows []any
+	rows, _ = response["data"].([]any)
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
 	var orders []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		orders = append(orders, OrderToMap(this.ParseOrder(DerefScalar(rows[i]), market)))
+		rowsDict97642, _ := rows[i].(map[string]any)
+		if rowsDict97642 == nil {
+			rowsDict97642 = map[string]any{}
+		}
+		orders = append(orders, OrderToMap(this.ParseOrder(rowsDict97642, market)))
 	}
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -1413,32 +1493,27 @@ func (this *Mudrex) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], state s
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *Mudrex) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Mudrex) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Mudrex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Mudrex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.FetchOrdersByStateAsync("closed", symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes98915 []any = OrdersToList(r.Value)
-	if retRes98915 == nil {
+	var retRes99315 []any = OrdersToList(r.Value)
+	if retRes99315 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes98915)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes99315)}
 	}
 	return nil
 }
@@ -1454,32 +1529,27 @@ func (this *Mudrex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *Mudrex) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Mudrex) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Mudrex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Mudrex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.FetchOrdersByStateAsync("open", symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes100415 []any = OrdersToList(r.Value)
-	if retRes100415 == nil {
+	var retRes100815 []any = OrdersToList(r.Value)
+	if retRes100815 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes100415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes100815)}
 	}
 	return nil
 }
@@ -1495,32 +1565,27 @@ func (this *Mudrex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
  */
-func (this *Mudrex) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Mudrex) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Mudrex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Mudrex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.FetchOrdersByStateAsync("closed", symbol, since, limit, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes101915 []any = OrdersToList(r.Value)
-	if retRes101915 == nil {
+	var retRes102315 []any = OrdersToList(r.Value)
+	if retRes102315 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes101915)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes102315)}
 	}
 	return nil
 }
@@ -1547,9 +1612,9 @@ func (this *Mudrex) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1561,19 +1626,17 @@ func (this *Mudrex) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data any = this.SafeValue(response, "data", []any{})
-	if data == nil {
-
-		ch <- AsyncResult[[]Position]{Value: PositionsFromList([]any{})}
-		return nil
-	}
-	var rows []any = this.ToArray(data)
+	var rows []any
+	rows, _ = response["data"].([]any)
 	var outPos []any = []any{}
 	for i := 0; i < len(rows); i++ {
-		var p any = rows[i]
-		var symRaw *string = this.SafeString(p, "symbol")
+		var symRaw *string = this.SafeString(rows[i], "symbol")
 		var m map[string]any = this.SafeMarket(symRaw)
-		var pos map[string]any = PositionToMap(this.ParsePosition(p, m))
+		rowsDict104744, _ := rows[i].(map[string]any)
+		if rowsDict104744 == nil {
+			rowsDict104744 = map[string]any{}
+		}
+		var pos map[string]any = PositionToMap(this.ParsePosition(rowsDict104744, m))
 		outPos = append(outPos, pos)
 	}
 
@@ -1609,17 +1672,17 @@ func (this *Mudrex) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], o
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 
 	r1 := <-this.PrivateGetFuturesPositionsHistory(this.Extend(request, params))
@@ -1648,13 +1711,17 @@ func (this *Mudrex) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], o
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 	var positions []any = this.ParsePositions(data, symbolsNormalized)
 
-	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterBySinceLimit(positions, since, limit))}
+	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterBySinceLimit(positions, since, limit, "timestamp", false))}
 	return nil
 }
-func (this *Mudrex) ParsePosition(position any, optionalArgs ...any) Position {
+func (this *Mudrex) ParsePosition(position map[string]any, optionalArgs ...any) Position {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketResolved map[string]any = this.SafeMarket(nil, market)
@@ -1664,9 +1731,11 @@ func (this *Mudrex) ParsePosition(position any, optionalArgs ...any) Position {
 	var rawSide *string = this.SafeStringUpper2(position, "order_type", "position_type")
 	var side *string = nil
 	if rawSide != nil && *rawSide == "LONG" {
-		side = SafeStringPtr("long")
+		sideStr := "long"
+		side = &sideStr
 	} else if rawSide != nil && *rawSide == "SHORT" {
-		side = SafeStringPtr("short")
+		sideStr2 := "short"
+		side = &sideStr2
 	}
 	var ts *int64 = this.Parse8601(this.SafeString(position, "updated_at"))
 	if ts == nil {
@@ -1730,18 +1799,18 @@ func (this *Mudrex) ClosePositionAsync(symbol string, optionalArgs ...any) <-cha
 func (this *Mudrex) closePositionBody(ch chan AsyncResult[Order], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	side := GetArg(optionalArgs, 0, nil)
+	var side *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = side
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var positionId *string = this.SafeString(params, "position_id")
 	var amount *string = this.SafeString(params, "amount")
 	if positionId == nil {
@@ -1757,12 +1826,7 @@ func (this *Mudrex) closePositionBody(ch chan AsyncResult[Order], symbol string,
 		}
 		var numCandidates int = len(candidates)
 		if numCandidates > 0 {
-			var found map[string]any = MapTyped(func() any {
-				if 0 >= 0 && 0 < len(candidates) {
-					return DerefScalar(candidates[0])
-				}
-				return nil
-			}())
+			var found, _ = candidates[0].(map[string]any)
 			positionId = this.SafeString(found, "id")
 		}
 	}
@@ -1775,33 +1839,41 @@ func (this *Mudrex) closePositionBody(ch chan AsyncResult[Order], symbol string,
 	if amount != nil {
 		var orderType *string = this.SafeStringUpper(params, "order_type", "LIMIT")
 		request["order_type"] = orderType
-		request["quantity"] = this.AmountToPrecision(symbol, amount)
+		request["quantity"] = this.AmountToPrecision(&symbol, amount)
 		var lp *string = this.SafeString(params, "limit_price")
 		if (orderType != nil && *orderType == "LIMIT") && (lp != nil) {
 			request["limit_price"] = lp
 		}
 		var partialParams map[string]any = this.OmitDict(params, []any{"order_type", "limit_price", "amount", "position_id"})
 
-		r2 := <-this.PrivatePostFuturesPositionsPositionIdClosePartial(this.Extend(request, partialParams))
-		if r2.Err != nil {
-			panic(r2.Err)
+		partialResponseReply := <-this.PrivatePostFuturesPositionsPositionIdClosePartial(this.Extend(request, partialParams))
+		if partialResponseReply.Err != nil {
+			panic(partialResponseReply.Err)
 		}
-		partialResponse := r2.Raw
-		var partialData any = this.SafeDict(partialResponse, "data", partialResponse)
+		var partialResponse map[string]any = partialResponseReply.Value
+		var partialData map[string]any
+		partialData, _ = partialResponse["data"].(map[string]any)
+		if partialData == nil {
+			partialData = partialResponse
+		}
 
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(partialData, market)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, partialData), market)}
 		return nil
 	}
 	var closeParams map[string]any = this.OmitDict(params, []any{"position_id"})
 
-	r3 := <-this.PrivatePostFuturesPositionsPositionIdClose(this.Extend(request, closeParams))
-	if r3.Err != nil {
-		panic(r3.Err)
+	responseReply := <-this.PrivatePostFuturesPositionsPositionIdClose(this.Extend(request, closeParams))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r3.Raw
-	var data any = this.SafeDict(response, "data", response)
+	var response map[string]any = responseReply.Value
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = response
+	}
 
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, data), market)}
 	return nil
 }
 
@@ -1816,19 +1888,19 @@ func (this *Mudrex) closePositionBody(ch chan AsyncResult[Order], symbol string,
  * @param {string} [params.position_id] the id of the position to add margin to, resolved from the symbol if not provided
  * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=add-margin-structure)
  */
-func (this *Mudrex) AddMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+func (this *Mudrex) AddMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount any, optionalArgs ...any) any {
+func (this *Mudrex) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1844,7 +1916,7 @@ func (this *Mudrex) addMarginBody(ch chan AsyncResult[MarginModification], symbo
 		var matches []any = this.FilterBy(positions, "symbol", symbol)
 		var numMatches int = len(matches)
 		if numMatches > 0 {
-			var found map[string]any = MapTyped(DerefScalar(matches[0]))
+			var found, _ = matches[0].(map[string]any)
 			positionId = this.SafeString(found, "id")
 		}
 	}
@@ -1853,7 +1925,7 @@ func (this *Mudrex) addMarginBody(ch chan AsyncResult[MarginModification], symbo
 	}
 	var request map[string]any = map[string]any{
 		"position_id": positionId,
-		"margin":      this.CostToPrecision(symbol, amount),
+		"margin":      this.CostToPrecision(&symbol, amount),
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"position_id"})
 
@@ -1861,7 +1933,7 @@ func (this *Mudrex) addMarginBody(ch chan AsyncResult[MarginModification], symbo
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Raw
+	var response map[string]any = r2.Value
 
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(response, map[string]any{}))}
 	return nil
@@ -1877,18 +1949,18 @@ func (this *Mudrex) addMarginBody(ch chan AsyncResult[MarginModification], symbo
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=reduce-margin-structure)
  */
-func (this *Mudrex) ReduceMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+func (this *Mudrex) ReduceMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount any, optionalArgs ...any) any {
+func (this *Mudrex) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.AddMarginAsync(symbol, OpNeg(amount), params)
+	r := <-this.AddMarginAsync(symbol, -amount, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1909,25 +1981,20 @@ func (this *Mudrex) reduceMarginBody(ch chan AsyncResult[MarginModification], sy
  * @param {int} [params.paginationCalls] the maximum number of pages to request (default 10) - a symbol with few or no recent fills can exhaust the cap and return fewer than limit trades
  * @returns {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
  */
-func (this *Mudrex) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Mudrex) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1938,16 +2005,16 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 	}
 	maxCalls, paramsPaginationCalls := this.HandleOptionIntegerAndParams(params, "fetchMyTrades", "paginationCalls", 10)
 	// every fill produces a TRANSACTION row plus a REBATE row and funding rows share the page, so over-request and paginate until the unified limit is satisfied
-	var pageSize any = func() any {
-		if limit == nil {
-			return 0
-		}
-		return *limit * 2
-	}()
+	var pageSize int64
+	if limit == nil {
+		pageSize = 0
+	} else {
+		pageSize = *limit * 2
+	}
 	var allRows []any = []any{}
 	var transactionsCount int = 0
 	var calls int = 0
-	var offset any = 0
+	var offset int64 = 0
 	var paging bool = true
 	for paging {
 		var request map[string]any = map[string]any{}
@@ -1961,14 +2028,15 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 			panic(r1.Err)
 		}
 		var response map[string]any = r1.Value
-		var data []any = SafeListTyped(response, "data")
+		var data []any
+		data, _ = response["data"].([]any)
 		var dataLength int = len(data)
 		for i := 0; i < len(data); i++ {
-			var entry any = data[i]
+			var entry, _ = data[i].(map[string]any)
 			allRows = append(allRows, entry)
 			if this.SafeString(entry, "fee_type") != nil && *this.SafeString(entry, "fee_type") == "TRANSACTION" {
 				// count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
-				if (market == nil) || (IsEqual(this.SafeString(entry, "symbol"), market["id"])) {
+				if (market == nil) || (this.SafeString(entry, "symbol") == this.SafeString(market, "id") || (this.SafeString(entry, "symbol") != nil && this.SafeString(market, "id") != nil && *this.SafeString(entry, "symbol") == *this.SafeString(market, "id"))) {
 					transactionsCount = transactionsCount + 1
 				}
 			}
@@ -1976,21 +2044,21 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 		calls = calls + 1
 		paging = false
 		// the page cap bounds the walk when the requested symbol has few or no rows anywhere near the top of the history
-		if (limit != nil) && (dataLength == pageSize) {
+		if (limit != nil) && (int64(dataLength) == pageSize) {
 			if (int64(transactionsCount) < *limit) && (int64(calls) < maxCalls) {
 				// this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
-				offset = this.Sum(offset, pageSize)
+				offset = offset + pageSize
 				paging = true
 			}
 		}
 	}
 	// a REBATE row is a partial refund of one fill's TRANSACTION fee, matched by symbol, time and notional - each rebate is consumed once, so equal fills sharing a key net exactly one refund apiece
 	var rebateKeys []any = []any{}
-	var rebateAmounts []any = []any{}
+	var rebateAmounts []string = []string{}
 	var transactions []any = []any{}
 	var transactionKeys []string = []string{}
 	for i := 0; i < len(allRows); i++ {
-		var entry any = allRows[i]
+		var entry, _ = allRows[i].(map[string]any)
 		var feeType *string = this.SafeString(entry, "fee_type")
 		var pairKey string = *this.SafeString(entry, "symbol", "") + ":" + *this.SafeString(entry, "created_at", "") + ":" + *this.SafeString(entry, "transaction_amount", "")
 		if feeType != nil && *feeType == "TRANSACTION" {
@@ -1998,17 +2066,18 @@ func (this *Mudrex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 			transactionKeys = append(transactionKeys, pairKey)
 		} else if feeType != nil && *feeType == "REBATE" {
 			rebateKeys = append(rebateKeys, pairKey)
-			rebateAmounts = append(rebateAmounts, this.SafeString(entry, "fee_amount", "0"))
+			rebateAmounts = append(rebateAmounts, *this.SafeString(entry, "fee_amount", "0"))
 		}
 	}
 	var rows []any = []any{}
 	for i := 0; i < len(transactions); i++ {
 		var rebate *string = nil
+		var transactionKey *string = this.SafeString(transactionKeys, i)
 		for j := 0; j < len(rebateKeys); j++ {
-			if DerefScalar(rebateKeys[j]) == GetValue(transactionKeys, i) {
+			if this.SafeString(rebateKeys, j) == transactionKey || (this.SafeString(rebateKeys, j) != nil && transactionKey != nil && *this.SafeString(rebateKeys, j) == *transactionKey) {
 				rebate = this.SafeString(rebateAmounts, j)
 				// blank the consumed key so the next equal fill matches the next rebate, never the same one twice
-				AddElementToObject(rebateKeys, j, "")
+				rebateKeys[j] = ""
 				break
 			}
 		}
@@ -2044,21 +2113,24 @@ func (this *Mudrex) ParseTrade(trade any, optionalArgs ...any) Trade {
 	_ = market
 	var ms *string = this.SafeString(trade, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(ms, market)
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol string = *this.SafeString(marketResolved, "symbol", "")
 	var ts *int64 = this.Parse8601(this.SafeString(trade, "created_at"))
 	// exit fills carry STOPLOSS / TAKEPROFIT markers without the closing direction, so their unified direction stays undefined
 	var side *string = this.SafeStringLower(trade, "order_type")
 	var tradeSide *string = nil
 	if side != nil && *side == "long" {
-		tradeSide = SafeStringPtr("buy")
+		tradeSideStr := "buy"
+		tradeSide = &tradeSideStr
 	} else if side != nil && *side == "short" {
-		tradeSide = SafeStringPtr("sell")
+		tradeSideStr2 := "sell"
+		tradeSide = &tradeSideStr2
 	}
 	var trig *string = this.SafeStringUpper(trade, "trigger_type")
 	var takerOrMaker *string = nil
 	if trig != nil && *trig == "MARKET" {
 		// a market execution always takes liquidity, a limit execution can be either
-		takerOrMaker = SafeStringPtr("taker")
+		takerOrMakerStr := "taker"
+		takerOrMaker = &takerOrMakerStr
 	}
 	var fee map[string]any = nil
 	var feeCostString *string = this.SafeString(trade, "fee_amount")
@@ -2073,7 +2145,7 @@ func (this *Mudrex) ParseTrade(trade any, optionalArgs ...any) Trade {
 			"currency": this.SafeString(trade, "trade_currency"),
 		}
 	}
-	return this.SafeTrade(map[string]any{
+	var literal140631 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    ts,
 		"datetime":     this.Iso8601(ts),
@@ -2081,13 +2153,20 @@ func (this *Mudrex) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"id":           this.SafeString(trade, "id"),
 		"order":        nil,
 		"type":         this.SafeStringLower(trade, "trigger_type"),
-		"side":         tradeSide,
-		"takerOrMaker": takerOrMaker,
+		"side":         nil,
+		"takerOrMaker": nil,
 		"price":        nil,
 		"amount":       nil,
 		"cost":         this.SafeString(trade, "transaction_amount"),
 		"fee":          fee,
-	}, marketResolved)
+	}
+	if tradeSide != nil {
+		literal140631["side"] = *tradeSide
+	}
+	if takerOrMaker != nil {
+		literal140631["takerOrMaker"] = *takerOrMaker
+	}
+	return this.SafeTrade(literal140631, marketResolved)
 }
 
 /**
@@ -2102,12 +2181,12 @@ func (this *Mudrex) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
  */
-func (this *Mudrex) TransferAsync(code string, amount any, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
+func (this *Mudrex) TransferAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
 	ch := make(chan AsyncResult[TransferEntry], 1)
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Mudrex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount any, fromAccount string, toAccount string, optionalArgs ...any) any {
+func (this *Mudrex) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2152,7 +2231,11 @@ func (this *Mudrex) transferBody(ch chan AsyncResult[TransferEntry], code string
 		}
 		response = r1.Value
 	}
-	var data any = this.SafeDict(response, "data", response)
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = response
+	}
 
 	ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(map[string]any{
 		"info":        response,
@@ -2203,7 +2286,11 @@ func (this *Mudrex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]O
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2534,7 +2621,11 @@ func (this *Mudrex) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2560,7 +2651,11 @@ func (this *Mudrex) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2586,7 +2681,11 @@ func (this *Mudrex) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Or
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2693,7 +2792,11 @@ func (this *Mudrex) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, err
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

@@ -7,20 +7,20 @@ import "github.com/ccxt/ccxt/go/v4"
 
 import "strconv"
 
-func TestFetchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties any, symbol any) <-chan ccxt.AsyncResult[any] {
+func TestFetchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testFetchTickersBody(ch, exchange, skippedProperties, symbol)
 	return ch
 }
-func testFetchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol any) any {
+func testFetchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
 	// is impractical and the "every active market has a ticker" check doesn't apply — test
 	// fetchTickers by the outcome handle instead
-	if EvalTruthy(exchange.SafeBool(exchange.GetHas(), "prediction", false)) {
+	if *exchange.SafeBool(exchange.GetHas(), "prediction", false) {
 
-		r := <-FetchTickersHelperTestAsync(exchange, skippedProperties, []any{symbol})
+		r := <-FetchTickersHelperTestAsync(exchange, skippedProperties, []string{symbol}, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -29,29 +29,27 @@ func testFetchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 		ch <- ccxt.AsyncResult[any]{Value: []any{predictionResult}}
 		return nil
 	}
-	var withoutSymbol any = FetchTickersHelperTestAsync(exchange, skippedProperties, nil)
-	var withSymbol any = FetchTickersHelperTestAsync(exchange, skippedProperties, []any{symbol})
+	var withoutSymbol <-chan ccxt.AsyncResult[any] = FetchTickersHelperTestAsync(exchange, skippedProperties, nil, map[string]any{})
+	var withSymbol <-chan ccxt.AsyncResult[any] = FetchTickersHelperTestAsync(exchange, skippedProperties, []string{symbol}, map[string]any{})
 
-	r1 := <-promiseAll([]any{withoutSymbol, withSymbol})
+	r1 := <-ccxt.PromiseAllTyped[any, ccxt.AsyncResult[any]](withoutSymbol, withSymbol)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	results := r1.Value
-	FetchTickersAmountsTest(exchange, skippedProperties, GetValue(results, 0))
+	var results []any = r1.Value
+	FetchTickersAmountsTest(exchange, skippedProperties, results[0])
 
 	ch <- ccxt.AsyncResult[any]{Value: results}
 	return nil
 }
-func FetchTickersHelperTestAsync(exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func FetchTickersHelperTestAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, argSymbols []string, argParams map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go fetchTickersHelperTestBody(ch, exchange, skippedProperties, argSymbols, optionalArgs...)
+	go fetchTickersHelperTestBody(ch, exchange, skippedProperties, argSymbols, argParams)
 	return ch
 }
-func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, optionalArgs ...any) any {
+func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, argSymbols []string, argParams map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var argParams map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = argParams
 	var method string = "fetchTickers"
 
 	r := <-exchange.(ccxt.IFetchTickers).FetchTickersAsync(argSymbols, argParams)
@@ -63,15 +61,26 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 		response = ccxt.StructBox(r.Value, ccxt.TickerMapToMap)
 	}
 	AssertDictionaryResponse(exchange, method, response, exchange.Json(argSymbols))
-	var values []any = ObjectValues(response)
-	var checkedSymbol any = nil
-	if (argSymbols != nil) && (GetArrayLength(argSymbols) == 1) {
-		checkedSymbol = GetValue(argSymbols, 0)
+	var responseDict map[string]any = exchange.Extend(response, map[string]any{})
+	var values []any = nil
+	if responseDict != nil {
+		values = make([]any, 0, len(responseDict))
+		for _, objectValue := range responseDict {
+			values = append(values, objectValue)
+		}
 	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol)
+	var checkedSymbol *string = nil
+	if (argSymbols != nil) && (len(argSymbols) == 1) {
+		checkedSymbol = &argSymbols[0]
+	}
+	if checkedSymbol != nil {
+		AssertNonEmtpyArray(exchange, skippedProperties, method, values, *checkedSymbol)
+	} else {
+		AssertNonEmtpyArray(exchange, skippedProperties, method, values)
+	}
 	for i := 0; i < len(values); i++ {
 		// todo: symbol check here
-		var ticker any = values[i]
+		var ticker any = exchange.SafeDict(values, i, map[string]any{})
 
 		{
 			func() (ret_ any) {
@@ -82,11 +91,13 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 						}
 						ret_ = func() any {
 							// catch block:
-							var ohlcv any = nil
-							var tickerSymbol *string = SafeStringPtr(GetValue(ticker, "symbol"))
-							if (tickerSymbol != nil) && EvalTruthy(TickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
+							var ohlcv []any = nil
+							var tickerSymbol *string = exchange.SafeString(ticker, "symbol")
+							if (tickerSymbol != nil) && TickerExceptionNeedsOhlcv(ex, exchange, ticker) {
 
-								r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, "1d", nil, 5)
+								var argTimeframe string = "1d"
+								var argLimit int64 = 5
+								r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, &argTimeframe, nil, &argLimit, map[string]any{})
 								if r1.Err != nil {
 									panic(r1.Err)
 								}
@@ -102,7 +113,11 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 					}
 				}()
 				// try block:
-				TestTicker(exchange, skippedProperties, method, ticker, checkedSymbol)
+				if checkedSymbol != nil {
+					TestTicker(exchange, skippedProperties, method, ticker, *checkedSymbol)
+				} else {
+					TestTicker(exchange, skippedProperties, method, ticker, nil)
+				}
 				return nil
 			}()
 
@@ -112,26 +127,32 @@ func fetchTickersHelperTestBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 	ch <- ccxt.AsyncResult[any]{Value: response}
 	return nil
 }
-func FetchTickersAmountsTest(exchange ccxt.ICoreExchange, skippedProperties any, tickers any) {
-	var tickersValues []any = ObjectValues(tickers)
-	if !(InOp(skippedProperties, "checkActiveSymbols")) {
+func FetchTickersAmountsTest(exchange ccxt.ICoreExchange, skippedProperties map[string]any, tickers any) {
+	var tickersDict map[string]any = exchange.Extend(tickers, map[string]any{})
+	var tickersValues []any = nil
+	if tickersDict != nil {
+		tickersValues = make([]any, 0, len(tickersDict))
+		for _, objectValue := range tickersDict {
+			tickersValues = append(tickersValues, objectValue)
+		}
+	}
+	if _, ok := skippedProperties["checkActiveSymbols"]; !ok {
 		//
 		// ensure all "active" symbols have tickers
 		//
-		var nonInactiveMarkets any = GetActiveMarkets(exchange)
-		var notInactiveSymbolsLength int = GetArrayLength(nonInactiveMarkets)
+		var nonInactiveMarkets []any = GetActiveMarkets(exchange, true)
+		var notInactiveSymbolsLength int = len(nonInactiveMarkets)
 		var obtainedTickersLength int = len(tickersValues)
 		var minRatio float64 = 0.99 // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-		Assert((float64(obtainedTickersLength) >= float64(notInactiveSymbolsLength)*minRatio), Add(Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), "fetchTickers"), " must return tickers for all active markets. but returned: "), strconv.Itoa(obtainedTickersLength)), " tickers, "), strconv.Itoa(notInactiveSymbolsLength)), " active markets"))
+		Assert((float64(obtainedTickersLength) >= float64(notInactiveSymbolsLength)*minRatio), exchange.GetId()+" "+"fetchTickers"+" must return tickers for all active markets. but returned: "+strconv.Itoa(obtainedTickersLength)+" tickers, "+strconv.Itoa(notInactiveSymbolsLength)+" active markets")
 		//
 		// ensure tickers length is less than markets length
 		//
-		var allMarkets any = exchange.GetMarkets()
-		if IsEqual(allMarkets, nil) {
+		var allMarkets map[string]any = exchange.GetMarkets()
+		if allMarkets == nil {
 			return
 		}
-		allMarketsMap, _ := allMarkets.(map[string]any)
-		var allMarketsLength int = len(allMarketsMap)
-		Assert((obtainedTickersLength <= allMarketsLength), Add(Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), "fetchTickers"), " must return <= than all markets, but returned: "), strconv.Itoa(obtainedTickersLength)), " tickers, "), strconv.Itoa(allMarketsLength)), " markets"))
+		var allMarketsLength int = len(allMarkets)
+		Assert((obtainedTickersLength <= allMarketsLength), exchange.GetId()+" "+"fetchTickers"+" must return <= than all markets, but returned: "+strconv.Itoa(obtainedTickersLength)+" tickers, "+strconv.Itoa(allMarketsLength)+" markets")
 	}
 }

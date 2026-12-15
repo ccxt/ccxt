@@ -66,7 +66,7 @@ def helper_test_fetch_trades_side_sequence(exchange, skipped_properties, symbol,
     last_side = None
     last_trade = None
     for i in range(0, len(trades)):
-        trade = trades[i]
+        trade = exchange.safe_dict(trades, i, {})
         ts = trade['timestamp']
         price = exchange.safe_string(trade, 'price')
         side = trade['side']

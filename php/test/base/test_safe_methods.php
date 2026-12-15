@@ -448,7 +448,7 @@ function test_cache_safe_calls() {
     // Test cache types - ArrayCacheByTimestamp
     $array_cache_by_timestamp = new ArrayCacheByTimestamp(100);
     $array_cache_by_timestamp->append([1000, 50000, 1, 2, 3]);
-    $array_cache_by_timestamp_data = $exchange->safe_value($array_cache_by_timestamp, 'Data');
+    $array_cache_by_timestamp_data = $exchange->safe_list($array_cache_by_timestamp, 'Data');
     $cache_by_timestamp_data = $array_cache_by_timestamp_data !== null ? $array_cache_by_timestamp_data : $array_cache_by_timestamp;
     assert(count($cache_by_timestamp_data) > 0);
     // Test cache types - ArrayCacheBySymbolById
@@ -460,9 +460,10 @@ function test_cache_safe_calls() {
     ));
     // Use direct property access for object attributes
     $array_cache_by_symbol_by_id_hashmap = $array_cache_by_symbol_by_id->hashmap;
-    assert($array_cache_by_symbol_by_id_hashmap['ETH/USDT'] !== null);
-    assert($array_cache_by_symbol_by_id_hashmap['ETH/USDT']['order2'] !== null);
-    $array_cache_by_symbol_by_id_data = $exchange->safe_value($array_cache_by_symbol_by_id, 'Data');
+    $eth_order_bucket = $exchange->safe_dict($array_cache_by_symbol_by_id_hashmap, 'ETH/USDT');
+    assert($eth_order_bucket !== null);
+    assert($eth_order_bucket['order2'] !== null);
+    $array_cache_by_symbol_by_id_data = $exchange->safe_list($array_cache_by_symbol_by_id, 'Data');
     $cache_by_symbol_by_id_data = $array_cache_by_symbol_by_id_data !== null ? $array_cache_by_symbol_by_id_data : $array_cache_by_symbol_by_id;
     assert(count($cache_by_symbol_by_id_data) > 0);
     // Test cache types - ArrayCacheBySymbolBySide
@@ -475,7 +476,7 @@ function test_cache_safe_calls() {
     // Use direct property access for object attributes
     $array_cache_by_symbol_by_side_hashmap = $array_cache_by_symbol_by_side->hashmap;
     assert($array_cache_by_symbol_by_side_hashmap['BNB/USDT'] !== null);
-    $array_cache_by_symbol_by_side_data = $exchange->safe_value($array_cache_by_symbol_by_side, 'Data');
+    $array_cache_by_symbol_by_side_data = $exchange->safe_list($array_cache_by_symbol_by_side, 'Data');
     $cache_by_symbol_by_side_data = $array_cache_by_symbol_by_side_data !== null ? $array_cache_by_symbol_by_side_data : $array_cache_by_symbol_by_side;
     assert(count($cache_by_symbol_by_side_data) > 0);
     // Test map[string]map[string]interface{} (ArrayCache.hashmap)

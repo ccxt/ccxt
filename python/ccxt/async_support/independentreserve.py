@@ -471,7 +471,7 @@ class independentreserve(Exchange, ImplicitAPI):
         if (baseId is not None) and (quoteId is not None):
             defaultMarketId = baseId + '/' + quoteId
         marketResolved = self.safe_market(defaultMarketId, market, '/')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'LastPrice')
         return self.safe_ticker({
             'symbol': symbol,
@@ -723,7 +723,7 @@ class independentreserve(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'Data', [])
         return self.parse_orders(data, market, since, limitResolved)
 
-    async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = 50, params: dict = {}) -> list[Trade]:
+    async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
         :param str symbol: unified market symbol
@@ -735,9 +735,7 @@ class independentreserve(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         pageIndex = self.safe_integer(params, 'pageIndex', 1)
-        limitResolved = limit
-        if limitResolved is None:
-            limitResolved = 50
+        limitResolved = 50 if (limit is None) else limit
         request = {
             'pageIndex': pageIndex,
             'pageSize': limitResolved,
@@ -842,7 +840,8 @@ class independentreserve(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.market(symbol)
-            fee = self.safe_dict(fees, market['base'], {})
+            baseCode = self.safe_string(market, 'base', '')
+            fee = self.safe_dict(fees, baseCode, {})
             result[symbol] = {
                 'info': self.safe_dict(fee, 'info'),
                 'symbol': symbol,

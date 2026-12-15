@@ -174,6 +174,7 @@ class bitstamp extends bitstamp$1["default"] {
                         'funding_rate_history/{pair}/': { 'cost': 1 },
                         'derivatives/market_hours/': { 'cost': 1 },
                         'derivatives/market_hours/{market_symbol}/': { 'cost': 1 },
+                        'margin_tiers/': { 'cost': 1 }, // served without authentication
                     },
                 },
                 'private': {
@@ -183,11 +184,25 @@ class bitstamp extends bitstamp$1["default"] {
                         'travel_rule/utxo/xpub_registrations/': { 'cost': 1 },
                         'travel_rule/utxo/xpub_registrations/{registration_id}/': { 'cost': 1 },
                         'travel_rule/address_verification/': { 'cost': 1 },
+                        'travel_rule/contacts/{contact_uuid}/': { 'cost': 1 },
+                        'travel_rule/satoshi_test/': { 'cost': 1 },
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/': { 'cost': 1 },
                         'crypto-transactions/deposits/': { 'cost': 1 },
                         'earn/subscriptions/': { 'cost': 1 },
                         'earn/transactions/': { 'cost': 1 },
                         'trade_history/': { 'cost': 1 },
-                        'trade_history/{pair}': { 'cost': 1 },
+                        'trade_history/{pair}/': { 'cost': 1 },
+                        'my_markets/': { 'cost': 1 },
+                        'open_positions/': { 'cost': 1 },
+                        'open_positions/{market_symbol}/': { 'cost': 1 },
+                        'position_status/{position_id}/': { 'cost': 1 },
+                        'position_history/': { 'cost': 1 },
+                        'position_history/{market_symbol}/': { 'cost': 1 },
+                        'position_settlement_transactions/': { 'cost': 1 },
+                        'position_settlement_transactions/{transaction_id}/': { 'cost': 1 },
+                        'margin_info/': { 'cost': 1 },
+                        'leverage_settings/': { 'cost': 1 },
+                        'collateral_currencies/': { 'cost': 1 },
                     },
                     'post': {
                         'account_balances/': { 'cost': 1 },
@@ -199,8 +214,10 @@ class bitstamp extends bitstamp$1["default"] {
                         'user_transactions/': { 'cost': 1 },
                         'user_transactions/{pair}/': { 'cost': 1 },
                         'crypto-transactions/': { 'cost': 1 },
+                        'crypto-transactions/deposits/{deposit_id}/': { 'cost': 1 }, // 204 with an empty payload, so the leaf stays permissive
                         'crypto-transactions/deposits/{deposit_id}/reject/': { 'cost': 1 },
                         'open_order': { 'cost': 1 },
+                        'open_orders/': { 'cost': 1 },
                         'open_orders/all/': { 'cost': 1 },
                         'open_orders/{pair}/': { 'cost': 1 },
                         'replace_order/': { 'cost': 1 },
@@ -218,7 +235,7 @@ class bitstamp extends bitstamp$1["default"] {
                         'transfer-from-main/': { 'cost': 1 },
                         'my_trading_pairs/': { 'cost': 1 },
                         'fees/trading/': { 'cost': 1 },
-                        'fees/trading/{market_symbol}': { 'cost': 1 },
+                        'fees/trading/{market_symbol}/': { 'cost': 1 },
                         'fees/withdrawal/': { 'cost': 1 },
                         'fees/withdrawal/{currency}/': { 'cost': 1 },
                         'withdrawal-requests/': { 'cost': 1 },
@@ -227,12 +244,23 @@ class bitstamp extends bitstamp$1["default"] {
                         'withdrawal/cancel/': { 'cost': 1 },
                         'liquidation_address/new/': { 'cost': 1 },
                         'liquidation_address/info/': { 'cost': 1 },
+                        'instant_convert_address/new/': { 'cost': 1 },
+                        'instant_convert_address/info/': { 'cost': 1 },
+                        'close_position/': { 'cost': 1 },
+                        'close_positions/': { 'cost': 1 },
+                        'adjust_position_collateral/': { 'cost': 1 }, // 204 with an empty payload, so the leaf stays permissive
+                        'collateral_change_impact/': { 'cost': 1 },
+                        'estimated_order_impact/': { 'cost': 1 },
+                        'leverage_settings/': { 'cost': 1 },
                         'btc_unconfirmed/': { 'cost': 1 },
                         'websockets_token/': { 'cost': 1 },
                         'revoke_all_api_keys/': { 'cost': 1 },
                         'get_max_order_amount/': { 'cost': 1 },
                         'order_data/': { 'cost': 1 },
                         'account_order_data/': { 'cost': 1 },
+                        // the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/': { 'cost': 1 },
+                        '{currency}_address/': { 'cost': 1 },
                         // individual coins
                         'btc_withdrawal/': { 'cost': 1 },
                         'btc_address/': { 'cost': 1 },
@@ -397,11 +425,13 @@ class bitstamp extends bitstamp$1["default"] {
                         'ldo_withdrawal/': { 'cost': 1 },
                         'ldo_address/': { 'cost': 1 },
                         'travel_rule/contacts/': { 'cost': 1 },
+                        'travel_rule/addresses/': { 'cost': 1 },
+                        'travel_rule/satoshi_test/': { 'cost': 1 },
                         'travel_rule/utxo/xpub_registrations/': { 'cost': 1 },
                         'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/': { 'cost': 1 },
                         'earn/subscribe/': { 'cost': 1 },
                         'earn/subscriptions/setting/': { 'cost': 1 },
-                        'earn/unsubscribe': { 'cost': 1 },
+                        'earn/unsubscribe/': { 'cost': 1 },
                         'wecan_withdrawal/': { 'cost': 1 },
                         'wecan_address/': { 'cost': 1 },
                         'trac_withdrawal/': { 'cost': 1 },
@@ -1090,7 +1120,7 @@ class bitstamp extends bitstamp$1["default"] {
         return undefined;
     }
     getMarketFromTrade(trade) {
-        const tradeOmitted = this.omit(trade, [
+        const tradeOmitted = this.extend({}, this.omit(trade, [
             'fee',
             'price',
             'datetime',
@@ -1098,7 +1128,7 @@ class bitstamp extends bitstamp$1["default"] {
             'type',
             'order_id',
             'side',
-        ]);
+        ]));
         const currencyIds = Object.keys(tradeOmitted);
         const numCurrencyIds = currencyIds.length;
         if (numCurrencyIds > 2) {
@@ -1163,13 +1193,13 @@ class bitstamp extends bitstamp$1["default"] {
         let side = undefined;
         let priceString = this.safeString(trade, 'price');
         let amountString = this.safeString(trade, 'amount');
-        const type = undefined;
         let costString = this.safeString(trade, 'cost');
         let rawMarketId = undefined;
         // resolved in the key scan below, falling back to the passed market
         let marketResolved = market;
         if (market === undefined) {
-            const keys = Object.keys(trade);
+            const tradeCopy = this.extend({}, trade);
+            const keys = Object.keys(tradeCopy);
             for (let i = 0; i < keys.length; i++) {
                 const currentKey = keys[i];
                 if (currentKey !== 'order_id' && currentKey.indexOf('_') >= 0) {
@@ -1180,7 +1210,7 @@ class bitstamp extends bitstamp$1["default"] {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if (marketResolved === undefined) {
+        if (this.safeString(marketResolved, 'id') === undefined) {
             marketResolved = this.getMarketFromTrade(trade);
         }
         const feeCostString = this.safeString(trade, 'fee');
@@ -1223,7 +1253,8 @@ class bitstamp extends bitstamp$1["default"] {
             }
         }
         // if it is a private trade
-        if ('id' in trade) {
+        const tradeId = this.safeString(trade, 'id');
+        if (tradeId !== undefined) {
             if (amountString !== undefined) {
                 const isAmountNeg = Precise["default"].stringLt(amountString, '0');
                 if (isAmountNeg) {
@@ -1264,7 +1295,7 @@ class bitstamp extends bitstamp$1["default"] {
             'datetime': this.iso8601(timestamp),
             'symbol': symbol,
             'order': this.safeString(trade, 'order_id'),
-            'type': type,
+            'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
             'price': priceString,
@@ -1522,8 +1553,9 @@ class bitstamp extends bitstamp$1["default"] {
         const result = { 'info': fees };
         const feesList = this.toArray(fees);
         for (let i = 0; i < feesList.length; i++) {
-            const fee = this.parseTradingFee(feesList[i]);
-            const symbol = fee['symbol'];
+            const feeRow = this.safeDict(feesList, i, {});
+            const fee = this.parseTradingFee(feeRow);
+            const symbol = this.safeString(fee, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = fee;
             }
@@ -1632,34 +1664,46 @@ class bitstamp extends bitstamp$1["default"] {
         //     ]
         //
         const responseByCurrencyId = this.groupBy(response, 'currency');
-        return this.parseDepositWithdrawFees(responseByCurrencyId, codes);
-    }
-    parseDepositWithdrawFee(fee, currency = undefined) {
-        const result = this.depositWithdrawFee(fee);
-        const code = this.safeString(currency, 'code');
-        const feeEntries = this.toArray(fee);
-        for (let j = 0; j < feeEntries.length; j++) {
-            const networkEntry = this.safeDict(feeEntries, j);
-            const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
-            const withdrawFee = this.safeNumber(networkEntry, 'fee');
-            result['withdraw'] = {
-                'fee': withdrawFee,
-                'percentage': undefined,
-            };
-            if (networkCode !== undefined) {
-                result['networks'][networkCode] = {
-                    'withdraw': {
+        const keys = Object.keys(responseByCurrencyId);
+        const depositWithdrawFees = {};
+        for (let i = 0; i < keys.length; i++) {
+            const currencyId = keys[i];
+            const currency = this.safeCurrency(currencyId);
+            const code = this.safeString(currency, 'code');
+            if ((codes === undefined) || (this.inArray(code, codes))) {
+                const feeEntries = this.safeList(responseByCurrencyId, currencyId, []);
+                const feeEntriesLength = feeEntries.length;
+                const networks = {};
+                let withdrawFee = undefined;
+                for (let j = 0; j < feeEntriesLength; j++) {
+                    const networkEntry = this.safeDict(feeEntries, j);
+                    const networkCode = this.networkIdToCode(this.safeString(networkEntry, 'network'), code);
+                    withdrawFee = this.safeNumber(networkEntry, 'fee');
+                    if (networkCode !== undefined) {
+                        networks[networkCode] = {
+                            'withdraw': {
+                                'fee': withdrawFee,
+                                'percentage': undefined,
+                            },
+                            'deposit': {
+                                'fee': undefined,
+                                'percentage': undefined,
+                            },
+                        };
+                    }
+                }
+                const result = this.depositWithdrawFee(feeEntries);
+                if (feeEntriesLength > 0) {
+                    result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': undefined,
-                    },
-                    'deposit': {
-                        'fee': undefined,
-                        'percentage': undefined,
-                    },
-                };
+                    };
+                }
+                result['networks'] = networks;
+                depositWithdrawFees[code] = result;
             }
         }
-        return result;
+        return depositWithdrawFees;
     }
     /**
      * @method
@@ -2159,12 +2203,13 @@ class bitstamp extends bitstamp$1["default"] {
         const feeCost = this.safeString(transaction, 'fee');
         let feeCurrency = undefined;
         let amount = undefined;
-        if ('amount' in transaction) {
-            amount = this.safeString(transaction, 'amount');
+        const transactionAmount = this.safeString(transaction, 'amount');
+        if (transactionAmount !== undefined) {
+            amount = transactionAmount;
         }
         else if (currency !== undefined) {
             amount = this.safeString(transaction, currency['id']);
-            feeCurrency = currency['code'];
+            feeCurrency = this.safeString(currency, 'code');
         }
         else if ((code !== undefined) && (currencyId !== undefined)) {
             amount = this.safeString(transaction, currencyId);
@@ -2175,13 +2220,14 @@ class bitstamp extends bitstamp$1["default"] {
             amount = Precise["default"].stringAbs(amount);
         }
         let status = 'ok';
-        if ('status' in transaction) {
-            status = this.parseTransactionStatus(this.safeString(transaction, 'status'));
+        const rawStatus = this.safeString(transaction, 'status');
+        if (rawStatus !== undefined) {
+            status = this.parseTransactionStatus(rawStatus);
         }
         let type = undefined;
-        if ('type' in transaction) {
+        const rawType = this.safeString(transaction, 'type');
+        if (rawType !== undefined) {
             // from fetchDepositsWithdrawals
-            const rawType = this.safeString(transaction, 'type');
             if (rawType === '0') {
                 type = 'deposit';
             }
@@ -2200,7 +2246,8 @@ class bitstamp extends bitstamp$1["default"] {
             // dt (destination tag) is embedded into the address field
             const addressParts = addressRaw.split('?dt=');
             address = this.safeString(addressParts, 0);
-            if (addressParts.length > 1) {
+            const addressPartsLength = addressParts.length;
+            if (addressPartsLength > 1) {
                 tag = this.safeString(addressParts, 1);
             }
         }
@@ -2395,7 +2442,8 @@ class bitstamp extends bitstamp$1["default"] {
         if (type === 'trade') {
             const parsedTrade = this.parseTrade(item);
             let market = undefined;
-            const keys = Object.keys(item);
+            const itemDict = this.extend({}, item);
+            const keys = Object.keys(itemDict);
             for (let i = 0; i < keys.length; i++) {
                 const currentKey = keys[i];
                 if (currentKey.indexOf('_') >= 0) {
@@ -2405,7 +2453,7 @@ class bitstamp extends bitstamp$1["default"] {
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if (market === undefined) {
+            if (this.safeString(market, 'id') === undefined) {
                 market = this.getMarketFromTrade(item);
             }
             const direction = (this.safeString(parsedTrade, 'side') === 'buy') ? 'in' : 'out';
@@ -2431,14 +2479,14 @@ class bitstamp extends bitstamp$1["default"] {
             const parsedTransaction = this.parseTransaction(item, currency);
             let direction = undefined;
             const transactionCurrency = this.safeString(parsedTransaction, 'currency');
-            const hasTransactionCurrency = !('amount' in item) && (transactionCurrency !== undefined);
+            const itemAmount = this.safeString(item, 'amount');
+            const hasTransactionCurrency = (itemAmount === undefined) && (transactionCurrency !== undefined);
             let currencyResolved = currency;
             if (hasTransactionCurrency) {
                 currencyResolved = this.currency(this.safeString(parsedTransaction, 'currency'));
             }
-            if ('amount' in item) {
-                const amount = this.safeString(item, 'amount');
-                direction = Precise["default"].stringGt(amount, '0') ? 'in' : 'out';
+            if (itemAmount !== undefined) {
+                direction = Precise["default"].stringGt(itemAmount, '0') ? 'in' : 'out';
             }
             else if (transactionCurrency !== undefined) {
                 const amount = this.safeString(item, this.safeString(currencyResolved, 'id'));
@@ -2678,7 +2726,7 @@ class bitstamp extends bitstamp$1["default"] {
             request['account_currency'] = currency['id'];
             response = await this.privatePostWithdrawalOpen(this.extend(request, paramsWithdrawTag));
         }
-        return this.parseTransaction(response, currency);
+        return this.parseTransaction(this.extend({}, response), currency);
     }
     /**
      * @method
@@ -2827,7 +2875,8 @@ class bitstamp extends bitstamp$1["default"] {
                 errors$1.push(error);
             }
             else if (error !== undefined) {
-                const keys = Object.keys(error);
+                const errorDict = this.extend({}, error);
+                const keys = Object.keys(errorDict);
                 for (let i = 0; i < keys.length; i++) {
                     const key = keys[i];
                     const value = this.safeValue(error, key);

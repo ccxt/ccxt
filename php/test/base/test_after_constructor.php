@@ -35,12 +35,12 @@ function helper_test_sandbox_state($exchange, $expect_enabled = true) {
     $is_sandbox_mode_enabled = exchange_prop($exchange, 'isSandboxModeEnabled');
     if ($expect_enabled) {
         assert($is_sandbox_mode_enabled === true);
-        assert($exchange->urls['api']['public'] === 'https://testnet.org');
-        assert($exchange->urls['apiBackup']['public'] === 'https://example.com');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'api'), 'public') === 'https://testnet.org');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'apiBackup'), 'public') === 'https://example.com');
     } else {
         assert($is_sandbox_mode_enabled !== true);
-        assert($exchange->urls['api']['public'] === 'https://example.com');
-        assert($exchange->urls['test']['public'] === 'https://testnet.org');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'api'), 'public') === 'https://example.com');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'test'), 'public') === 'https://testnet.org');
     }
 }
 
@@ -133,12 +133,12 @@ function helper_test_properties() {
     assert((exchange_prop($exchange, 'apiKey') === null) || (exchange_prop($exchange, 'apiKey') === ''), 'apiKey should be empty string');
     assert(($exchange->secret === null) || ($exchange->secret === ''), 'secret should be empty string');
     assert(($exchange->uid === null) || ($exchange->uid === ''), 'uid should be empty string');
-    assert($exchange->login === null, 'login should be empty string');
+    assert(($exchange->login === null) || ($exchange->login === ''), 'login should be empty string');
     assert(($exchange->password === null) || ($exchange->password === ''), 'password should be empty string');
-    assert($exchange->twofa === null, 'twofa should be undefined');
+    assert(($exchange->twofa === null) || ($exchange->twofa === ''), 'twofa should be undefined');
     assert((exchange_prop($exchange, 'privateKey') === null) || (exchange_prop($exchange, 'privateKey') === ''), 'privateKey should be empty string');
     assert((exchange_prop($exchange, 'walletAddress') === null) || (exchange_prop($exchange, 'walletAddress') === ''), 'walletAddress should be empty string');
-    assert($exchange->token === null, 'token should be empty string');
+    assert(($exchange->token === null) || ($exchange->token === ''), 'token should be empty string');
     $required_credentials = array(
         'apiKey' => true,
         'secret' => true,

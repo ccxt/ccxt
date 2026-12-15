@@ -78,6 +78,8 @@ def test_market(exchange, skipped_properties, method, market):
     swap = market['swap']
     future = market['future']
     option = market['option']
+    cfd = exchange.safe_bool(market, 'cfd')  # todo mandatory
+    is_cfd = (cfd is not None) and cfd
     index = exchange.safe_bool(market, 'index')  # todo: unify
     is_index = (index is not None) and index
     linear = market['linear']
@@ -124,13 +126,15 @@ def test_market(exchange, skipped_properties, method, market):
     test_shared_methods.assert_greater(exchange, skipped_properties, method, market, 'maker', '-100')
     test_shared_methods.assert_less(exchange, skipped_properties, method, market, 'maker', '100')
     # validate type ('prediction' for prediction-market exchanges)
-    valid_types = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'other']
+    valid_types = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'cfd', 'other']
     test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'type', valid_types)
+    valid_products = ['crypto', 'forex', 'stock', 'etf', 'bond', 'commodity', 'fiat', 'other', None]
+    test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'product', valid_products)
     # validate subTypes
     valid_sub_types = ['linear', 'inverse', 'quanto', None]
     test_shared_methods.assert_in_array(exchange, skipped_properties, method, market, 'subType', valid_sub_types)
     # check if 'type' is consistent
-    checked_types = ['spot', 'swap', 'future', 'option']
+    checked_types = ['spot', 'swap', 'future', 'option']  # todo: cfd
     for i in range(0, len(checked_types)):
         type = checked_types[i]
         if market[type]:
@@ -153,12 +157,12 @@ def test_market(exchange, skipped_properties, method, market):
     is_prediction = (market['type'] == 'prediction')
     if is_prediction:
         # prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert (spot is not True) and (contract is not True) and (future is not True) and (swap is not True) and (option is not True), 'for prediction market, none of spot/contract/future/swap/option should be set' + log_text
+        assert (spot is not True) and (contract is not True) and (future is not True) and (swap is not True) and (option is not True) and (cfd is not True), 'for prediction market, none of spot/contract/future/swap/option/cfd should be set' + log_text
     elif spot:
-        assert (contract is not True) and (linear is None) and (inverse is None) and (option is not True) and (swap is not True) and (future is not True), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' + log_text
+        assert (contract is not True) and (linear is None) and (inverse is None) and (option is not True) and (swap is not True) and (future is not True) and (cfd is not True), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' + log_text
     else:
         # if not spot, any of the below should be true
-        assert (contract) and ((future) or (swap) or (option) or (is_index)), 'for non-spot markets, any of (future/swap/option/index) should be set' + log_text
+        assert (contract) and ((future) or (swap) or (option) or is_index or is_cfd), 'for non-spot markets, any of (future/swap/option/index/cfd) should be set' + log_text
     contract_size = exchange.safe_string(market, 'contractSize')
     # contract fields
     if (contract) and not is_inactive_market:
@@ -229,12 +233,13 @@ def test_market(exchange, skipped_properties, method, market):
         if not ('precision' in skipped_properties):
             test_shared_methods.check_precision_accuracy(exchange, skipped_properties, method, market['precision'], price_or_amount_key)
     # check limits
-    limits_keys = list(market['limits'].keys())
+    limits = exchange.safe_dict(market, 'limits', {})
+    limits_keys = list(limits.keys())
     limits_keys_length = len(limits_keys)
     assert limits_keys_length >= 3, 'limits should have "amount", "price" and "cost" keys at least' + log_text
     for i in range(0, len(limits_keys)):
         key = limits_keys[i]
-        limit_entry = market['limits'][key]
+        limit_entry = limits[key]
         if is_inactive_market:
             continue  # check limits
         if not ('limits' in skipped_properties):

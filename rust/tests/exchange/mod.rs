@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 
 #[path = "test.account.rs"] pub mod test_account;
 pub use test_account::testAccount;
@@ -187,40 +186,40 @@ pub async fn call_test(name: &str, exchange: Value, skipped: Value, args: Value)
         "features" => { testFeatures(exchange, skipped).await; }
         "fetchAccounts" => { testFetchAccounts(exchange, skipped).await; }
         "fetchBalance" => { testFetchBalance(exchange, skipped).await; }
-        "fetchBorrowInterest" => { testFetchBorrowInterest(exchange, skipped, get_value(&args, &Value::Int(0)), get_value(&args, &Value::Int(1))).await; }
-        "fetchClosedOrders" => { testFetchClosedOrders(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "fetchBorrowInterest" => { testFetchBorrowInterest(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null), args.as_array().and_then(|__a| __a.get(1)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchClosedOrders" => { testFetchClosedOrders(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         "fetchCurrencies" => { testFetchCurrencies(exchange, skipped).await; }
-        "fetchDepositWithdrawals" => { testFetchDepositWithdrawals(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchDeposits" => { testFetchDeposits(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchFundingRateHistory" => { testFetchFundingRateHistory(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchL2OrderBook" => { testFetchL2OrderBook(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchLastPrices" => { testFetchLastPrices(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchLedger" => { testFetchLedger(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchLedgerEntry" => { testFetchLedgerEntry(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchLeverageTiers" => { testFetchLeverageTiers(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchLiquidations" => { testFetchLiquidations(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchMarginMode" => { testFetchMarginMode(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchMarginModes" => { testFetchMarginModes(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchMarketLeverageTiers" => { testFetchMarketLeverageTiers(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "fetchDepositWithdrawals" => { testFetchDepositWithdrawals(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchDeposits" => { testFetchDeposits(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchFundingRateHistory" => { testFetchFundingRateHistory(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchL2OrderBook" => { testFetchL2OrderBook(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchLastPrices" => { testFetchLastPrices(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchLedger" => { testFetchLedger(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchLedgerEntry" => { testFetchLedgerEntry(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchLeverageTiers" => { testFetchLeverageTiers(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchLiquidations" => { testFetchLiquidations(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchMarginMode" => { testFetchMarginMode(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchMarginModes" => { testFetchMarginModes(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchMarketLeverageTiers" => { testFetchMarketLeverageTiers(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         "fetchMarkets" => { testFetchMarkets(exchange, skipped).await; }
-        "fetchMyLiquidations" => { testFetchMyLiquidations(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchMyTrades" => { testFetchMyTrades(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchOHLCV" => { testFetchOHLCV(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchOpenInterestHistory" => { testFetchOpenInterestHistory(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchOpenOrders" => { testFetchOpenOrders(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchOrderBook" => { testFetchOrderBook(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "fetchMyLiquidations" => { testFetchMyLiquidations(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchMyTrades" => { testFetchMyTrades(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchOHLCV" => { testFetchOHLCV(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchOpenInterestHistory" => { testFetchOpenInterestHistory(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchOpenOrders" => { testFetchOpenOrders(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchOrderBook" => { testFetchOrderBook(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         "fetchOrderBooks" => { testFetchOrderBooks(exchange, skipped).await; }
-        "fetchOrders" => { testFetchOrders(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchPositions" => { testFetchPositions(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "fetchOrders" => { testFetchOrders(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchPositions" => { testFetchPositions(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         "fetchStatus" => { testFetchStatus(exchange, skipped).await; }
-        "fetchTicker" => { testFetchTicker(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchTickers" => { testFetchTickers(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchTrades" => { testFetchTrades(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchTradingFee" => { testFetchTradingFee(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "fetchTicker" => { testFetchTicker(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchTickers" => { testFetchTickers(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchTrades" => { testFetchTrades(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchTradingFee" => { testFetchTradingFee(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         "fetchTradingFees" => { testFetchTradingFees(exchange, skipped).await; }
         "fetchTransactionFees" => { testFetchTransactionFees(exchange, skipped).await; }
-        "fetchTransfers" => { testFetchTransfers(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
-        "fetchWithdrawals" => { testFetchWithdrawals(exchange, skipped, get_value(&args, &Value::Int(0))).await; }
+        "fetchTransfers" => { testFetchTransfers(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
+        "fetchWithdrawals" => { testFetchWithdrawals(exchange, skipped, args.as_array().and_then(|__a| __a.get(0)).cloned().unwrap_or(Value::Null)).await; }
         "loadMarkets" => { testLoadMarkets(exchange, skipped).await; }
         "signIn" => { testSignIn(exchange, skipped).await; }
         _ => {}

@@ -99,7 +99,8 @@ class lbank(ccxt.async_support.lbank):
         # lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         # so the subscription is cleaned up as soon as the request is sent
         self.clean_cache(subscription)
-        self.clean_unsubscription(client, subHash, 'unsubscribe:' + subHash)
+        unsubHash = 'unsubscribe:' + subHash
+        self.clean_unsubscription(client, subHash, unsubHash)
         return True
 
     async def fetch_ohlcv_ws(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -204,7 +205,8 @@ class lbank(ccxt.async_support.lbank):
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [[market['symbol'], timeframe]],
         }
-        return await self.un_subscribe('ohlcv:' + market['symbol'] + ':' + timeframeId, request, subscription, params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        return await self.un_subscribe('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params)
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -516,7 +518,8 @@ class lbank(ccxt.async_support.lbank):
             'topic': 'trades',
             'symbols': [market['symbol']],
         }
-        return await self.un_subscribe('trades:' + market['symbol'], request, subscription, params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        return await self.un_subscribe('trades:' + symbolValue, request, subscription, params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -955,7 +958,7 @@ class lbank(ccxt.async_support.lbank):
         messageHash = 'fetchOrderbook:' + symbol
         client.resolve(orderbook, messageHash)
 
-    def handle_error_message(self, client: Client, message: dict):
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        SERVER: 'V2',
@@ -967,6 +970,7 @@ class lbank(ccxt.async_support.lbank):
         errMsg = self.safe_string(message, 'message', '')
         error = ExchangeError(self.id + ' ' + errMsg)
         client.reject(error)
+        return False
 
     async def handle_ping(self, client: Client, message: dict):
         #
@@ -1049,7 +1053,10 @@ class lbank(ccxt.async_support.lbank):
                     result = self.safe_string(response, 'result')
                     if result != 'true':
                         raise ExchangeError(self.id + ' failed to refresh the SubscribeKey')
-                    client.subscriptions['authenticated']['expires'] = self.sum(now, 3300000)  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': self.safe_string(authenticated, 'key'),
+                        'expires': self.sum(now, 3300000),  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    }
             # settle the flight through the client so that every write to the
             # futures map happens inside the base class
             client.resolve(self.safe_string(self.safe_dict(client.subscriptions, 'authenticated'), 'key'), messageHash)

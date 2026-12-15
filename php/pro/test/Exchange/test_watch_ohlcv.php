@@ -47,7 +47,7 @@ function test_watch_ohlcv($exchange, $skipped_properties, $symbol) {
             if (($success) && ($response !== null)) {
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $response, $symbol);
                 for ($i = 0; $i < count($response); $i++) {
-                    test_ohlcv($exchange, $skipped_properties, $method, $response[$i], $symbol, $now);
+                    test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($response, $i, []), $symbol, $now);
                 }
                 if (($now - $start_time) > $max_idle_time) {
                     $idle = true;

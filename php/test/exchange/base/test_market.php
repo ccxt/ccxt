@@ -74,6 +74,8 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     $swap = $market['swap'];
     $future = $market['future'];
     $option = $market['option'];
+    $cfd = $exchange->safe_bool($market, 'cfd'); // todo mandatory
+    $is_cfd = ($cfd !== null) && $cfd;
     $index = $exchange->safe_bool($market, 'index'); // todo: unify
     $is_index = ($index !== null) && $index;
     $linear = $market['linear'];
@@ -126,13 +128,15 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     assert_greater($exchange, $skipped_properties, $method, $market, 'maker', '-100');
     assert_less($exchange, $skipped_properties, $method, $market, 'maker', '100');
     // validate type ('prediction' for prediction-market exchanges)
-    $valid_types = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'other'];
+    $valid_types = ['spot', 'margin', 'swap', 'future', 'option', 'index', 'prediction', 'cfd', 'other'];
     assert_in_array($exchange, $skipped_properties, $method, $market, 'type', $valid_types);
+    $valid_products = ['crypto', 'forex', 'stock', 'etf', 'bond', 'commodity', 'fiat', 'other', null];
+    assert_in_array($exchange, $skipped_properties, $method, $market, 'product', $valid_products);
     // validate subTypes
     $valid_sub_types = ['linear', 'inverse', 'quanto', null];
     assert_in_array($exchange, $skipped_properties, $method, $market, 'subType', $valid_sub_types);
     // check if 'type' is consistent
-    $checked_types = ['spot', 'swap', 'future', 'option'];
+    $checked_types = ['spot', 'swap', 'future', 'option']; // todo: cfd
     for ($i = 0; $i < count($checked_types); $i++) {
         $type = $checked_types[$i];
         if ($market[$type] === true) {
@@ -161,12 +165,12 @@ function test_market($exchange, $skipped_properties, $method, $market) {
     $is_prediction = ($market['type'] === 'prediction');
     if ($is_prediction) {
         // prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert(($spot !== true) && ($contract !== true) && ($future !== true) && ($swap !== true) && ($option !== true), 'for prediction market, none of spot/contract/future/swap/option should be set' . $log_text);
+        assert(($spot !== true) && ($contract !== true) && ($future !== true) && ($swap !== true) && ($option !== true) && ($cfd !== true), 'for prediction market, none of spot/contract/future/swap/option/cfd should be set' . $log_text);
     } elseif ($spot === true) {
-        assert(($contract !== true) && ($linear === null) && ($inverse === null) && ($option !== true) && ($swap !== true) && ($future !== true), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' . $log_text);
+        assert(($contract !== true) && ($linear === null) && ($inverse === null) && ($option !== true) && ($swap !== true) && ($future !== true) && ($cfd !== true), 'for spot market, none of contract/linear/inverse/option/swap/future should be set' . $log_text);
     } else {
         // if not spot, any of the below should be true
-        assert(($contract === true) && (($future === true) || ($swap === true) || ($option === true) || ($is_index)), 'for non-spot markets, any of (future/swap/option/index) should be set' . $log_text);
+        assert(($contract === true) && (($future === true) || ($swap === true) || ($option === true) || $is_index || $is_cfd), 'for non-spot markets, any of (future/swap/option/index/cfd) should be set' . $log_text);
     }
     $contract_size = $exchange->safe_string($market, 'contractSize');
     // contract fields
@@ -246,12 +250,13 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         }
     }
     // check limits
-    $limits_keys = is_array($market['limits']) ? array_keys($market['limits']) : array();
+    $limits = $exchange->safe_dict($market, 'limits', array());
+    $limits_keys = is_array($limits) ? array_keys($limits) : array();
     $limits_keys_length = count($limits_keys);
     assert($limits_keys_length >= 3, 'limits should have "amount", "price" and "cost" keys at least' . $log_text);
     for ($i = 0; $i < count($limits_keys); $i++) {
         $key = $limits_keys[$i];
-        $limit_entry = $market['limits'][$key];
+        $limit_entry = $limits[$key];
         if ($is_inactive_market) {
             continue;
         } // check limits

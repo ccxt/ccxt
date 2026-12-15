@@ -3,31 +3,30 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchOrderBookForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbols: Value) -> Value {
-    let mut method: Value = Value::Str("watchOrderBookForSymbols".into());
+    let method: Value = Value::Str("watchOrderBookForSymbols".into());
     // as in `watchOrderBook`, a pending subscription can not be cancelled, so the
     // loop has to be bounded by the deadline alone. waiting for every requested
     // symbol to be seen would hang forever whenever one of them stays idle.
-    let mut maxIdleTime: i64 = 5000;
+    let maxIdleTime: i64 = 5000;
     let mut currentTime: i64 = exchange.milliseconds();
-    let mut deadline: i64 = (currentTime + 15000);
+    let deadline: i64 = (currentTime + 15000);
     let mut idle: bool = false;
     while (currentTime < deadline) && !idle {
         let mut response: Value = Value::Null;
         let mut succeeded: bool = true;
-        let mut startTime: i64 = exchange.milliseconds();
+        let startTime: i64 = exchange.milliseconds();
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book_for_symbols", vec![symbols.clone()]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             // interim workaround for InvalidNonce raised by the c# runtime
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) && !(is_instance(&e, &Value::Str("InvalidNonce".into()))) {
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) && !(e.is_instance_of("InvalidNonce")) {
                 panic!("{}", e);
             }
             succeeded = false;
@@ -35,8 +34,8 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         currentTime = exchange.milliseconds();
         if succeeded && (response != Value::Null) {
             testOrderBook(exchange.clone(), skippedProperties.clone(), method.clone(), response.clone(), Value::Null);
-            crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response.clone(), Value::Str("symbol".into()).clone(), symbols.clone()]);
-            let mut elapsed: i64 = (currentTime - startTime);
+            crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response, Value::Str("symbol".into()), symbols.clone()]);
+            let elapsed: i64 = (currentTime - startTime);
             if elapsed > maxIdleTime {
                 idle = true;
             }

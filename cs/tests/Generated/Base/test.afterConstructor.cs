@@ -14,34 +14,34 @@ public partial class BaseTest
                 { "rateLimit", 10.8 },
             });
             // todo: Assert (exchange.MAX_VALUE !== undefined);
-            object tokenBucket = exchangeProp(exchange, "tokenBucket"); // trick for uncamelcase transpilation
+            Dictionary<string, object> tokenBucket = exchange.tokenBucket; // trick for uncamelcase transpilation
             Assert((tokenBucket != null));
-            object rateLimit = exchangeProp(exchange, "rateLimit");
-            Assert(isEqual(rateLimit, 10.8));
-            Assert(isEqual(getValue(tokenBucket, "delay"), 0.001));
-            Assert(isEqual(getValue(tokenBucket, "refillRate"), divide(1, rateLimit)));
+            double rateLimit = exchange.rateLimit;
+            Assert((rateLimit == 10.8));
+            Assert(((tokenBucket != null && tokenBucket.ContainsKey("delay") ? tokenBucket["delay"] : null) is 0.001 or 0.001m));
+            Assert(object.Equals((tokenBucket != null && tokenBucket.ContainsKey("refillRate") ? tokenBucket["refillRate"] : null), (1 / rateLimit)));
             // fix decimal/integer issues across langs
-            Assert(exchange.inArray(getValue(tokenBucket, "capacity"), new List<object>() {1, 1}));
+            Assert(exchange.inArray((tokenBucket != null && tokenBucket.ContainsKey("capacity") ? tokenBucket["capacity"] : null), new List<object>() {1, 1}));
             object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new List<object>() {1, 1}));
-            Assert(!(inOp(tokenBucket, "maxCapacity")) || isTrue(exchange.inArray(getValue(tokenBucket, "maxCapacity"), new List<object>() {1000, 1000})));
+            Assert(!((tokenBucket != null && tokenBucket.ContainsKey("maxCapacity"))) || exchange.inArray((tokenBucket != null && tokenBucket.ContainsKey("maxCapacity") ? tokenBucket["maxCapacity"] : null), new List<object>() {1000, 1000}));
         }
-        public void helperTestSandboxState(Exchange exchange, object expectEnabled = null)
+        public void helperTestSandboxState(Exchange exchange, bool? expectEnabled = null)
         {
             expectEnabled ??= true;
-            Assert(!isEqual(exchange.urls, null));
-            Assert(inOp(exchange.urls, "test"));
-            object isSandboxModeEnabled = exchangeProp(exchange, "isSandboxModeEnabled");
-            if (isTrue(expectEnabled))
+            Assert((exchange.urls != null));
+            Assert((exchange.urls != null && exchange.urls.ContainsKey("test")));
+            bool isSandboxModeEnabled = exchange.isSandboxModeEnabled;
+            if ((expectEnabled == true))
             {
-                Assert(isEqual(isSandboxModeEnabled, true));
-                Assert(isEqual(getValue(getValue(exchange.urls, "api"), "public"), "https://testnet.org"));
-                Assert(isEqual(getValue(getValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
+                Assert((isSandboxModeEnabled == true));
+                Assert((exchange.safeString(exchange.safeValue(exchange.urls, "api"), "public") == "https://testnet.org"));
+                Assert((exchange.safeString(exchange.safeValue(exchange.urls, "apiBackup"), "public") == "https://example.com"));
             } else
             {
-                Assert(!isEqual(isSandboxModeEnabled, true));
-                Assert(isEqual(getValue(getValue(exchange.urls, "api"), "public"), "https://example.com"));
-                Assert(isEqual(getValue(getValue(exchange.urls, "test"), "public"), "https://testnet.org"));
+                Assert((isSandboxModeEnabled != true));
+                Assert((exchange.safeString(exchange.safeValue(exchange.urls, "api"), "public") == "https://example.com"));
+                Assert((exchange.safeString(exchange.safeValue(exchange.urls, "test"), "public") == "https://testnet.org"));
             }
         }
         public void helperTestInitSandbox()
@@ -106,7 +106,7 @@ public partial class BaseTest
                     { "BTC/USD", sampleMarket },
                 } },
             });
-            Assert((!isEqual(exchange2.markets, null)) && (!isEqual(getValue(exchange2.markets, "BTC/USD"), null)));
+            Assert(((exchange2.markets != null)) && (((exchange2.markets != null && exchange2.markets.ContainsKey("BTC/USD") ? exchange2.markets["BTC/USD"] : null) != null)));
         }
         public void helperTestProperties()
         {
@@ -115,29 +115,29 @@ public partial class BaseTest
             // userAgents
             //
             List<object> keys = new List<object>() {"chrome", "chrome39", "chrome100"};
-            Assert(!isEqual(exchangeProp(exchange, "userAgents"), null));
+            Assert((exchange.userAgents != null));
             for (int i = 0; i < (keys?.Count ?? 0); i++)
             {
                 string? key = ((string)keys[i]);
-                object userAgent = getValue(exchangeProp(exchange, "userAgents"), key);
+                object userAgent = (exchange.userAgents != null && key != null && exchange.userAgents.ContainsKey(key) ? exchange.userAgents[key] : null);
                 Assert((userAgent != null));
             }
             //
             // options
             //
-            Assert(!isEqual(exchange.options, null));
+            Assert((exchange.options != null));
             //
             // credentials: the Go port declares them as plain strings, so unset is '' there
             //
-            Assert((isEqual(exchangeProp(exchange, "apiKey"), null)) || (isEqual(exchangeProp(exchange, "apiKey"), "")), "apiKey should be empty string");
-            Assert((isEqual(exchange.secret, null)) || (isEqual(exchange.secret, "")), "secret should be empty string");
-            Assert((isEqual(exchange.uid, null)) || (isEqual(exchange.uid, "")), "uid should be empty string");
-            Assert(isEqual(exchange.login, null), "login should be empty string");
-            Assert((isEqual(exchange.password, null)) || (isEqual(exchange.password, "")), "password should be empty string");
-            Assert(isEqual(exchange.twofa, null), "twofa should be undefined");
-            Assert((isEqual(exchangeProp(exchange, "privateKey"), null)) || (isEqual(exchangeProp(exchange, "privateKey"), "")), "privateKey should be empty string");
-            Assert((isEqual(exchangeProp(exchange, "walletAddress"), null)) || (isEqual(exchangeProp(exchange, "walletAddress"), "")), "walletAddress should be empty string");
-            Assert(isEqual(exchange.token, null), "token should be empty string");
+            Assert(((exchange.apiKey == null)) || ((exchange.apiKey == "")), "apiKey should be empty string");
+            Assert(((exchange.secret == null)) || ((exchange.secret == "")), "secret should be empty string");
+            Assert(((exchange.uid == null)) || ((exchange.uid == "")), "uid should be empty string");
+            Assert(((exchange.login == null)) || ((exchange.login == "")), "login should be empty string");
+            Assert(((exchange.password == null)) || ((exchange.password == "")), "password should be empty string");
+            Assert(((exchange.twofa == null)) || ((exchange.twofa == "")), "twofa should be undefined");
+            Assert(((exchange.privateKey == null)) || ((exchange.privateKey == "")), "privateKey should be empty string");
+            Assert(((exchange.walletAddress == null)) || ((exchange.walletAddress == "")), "walletAddress should be empty string");
+            Assert(((exchange.token == null)) || ((exchange.token is "")), "token should be empty string");
             Dictionary<string, object> requiredCredentials = new Dictionary<string, object>() {
                 { "apiKey", true },
                 { "secret", true },
@@ -150,68 +150,68 @@ public partial class BaseTest
                 { "walletAddress", false },
                 { "token", false },
             };
-            AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "requiredCredentials", exchangeProp(exchange, "requiredCredentials"), requiredCredentials);
+            AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "requiredCredentials", exchange.requiredCredentials, requiredCredentials);
             //
             // proxies
             //
-            Assert(isEqual(exchange.proxy, null), "proxy should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "proxyUrl"), null), "proxyUrl should be undefined");
-            Assert(isEqual(exchange.proxy_url, null), "proxy_url should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "proxyUrlCallback"), null), "proxyUrlCallback should be undefined");
-            Assert(isEqual(exchange.proxy_url_callback, null), "proxy_url_callback should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "httpProxy"), null), "httpProxy should be undefined");
-            Assert(isEqual(exchange.http_proxy, null), "http_proxy should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "httpProxyCallback"), null), "httpProxyCallback should be undefined");
-            Assert(isEqual(exchange.http_proxy_callback, null), "http_proxy_callback should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "httpsProxy"), null), "httpsProxy should be undefined");
-            Assert(isEqual(exchange.https_proxy, null), "https_proxy should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "httpsProxyCallback"), null), "httpsProxyCallback should be undefined");
-            Assert(isEqual(exchange.https_proxy_callback, null), "https_proxy_callback should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "socksProxy"), null), "socksProxy should be undefined");
-            Assert(isEqual(exchange.socks_proxy, null), "socks_proxy should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "socksProxyCallback"), null), "socksProxyCallback should be undefined");
-            Assert(isEqual(exchange.socks_proxy_callback, null), "socks_proxy_callback should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "wsProxy"), null), "wsProxy should be undefined");
-            Assert(isEqual(exchange.ws_proxy, null), "ws_proxy should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "wssProxy"), null), "wssProxy should be undefined");
-            Assert(isEqual(exchange.wss_proxy, null), "wss_proxy should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "wsSocksProxy"), null), "wsSocksProxy should be undefined");
-            Assert(isEqual(exchange.ws_socks_proxy, null), "ws_socks_proxy should be undefined");
+            Assert((exchange.proxy == null), "proxy should be undefined");
+            Assert((exchange.proxyUrl == null), "proxyUrl should be undefined");
+            Assert((exchange.proxy_url == null), "proxy_url should be undefined");
+            Assert((exchange.proxyUrlCallback == null), "proxyUrlCallback should be undefined");
+            Assert((exchange.proxy_url_callback == null), "proxy_url_callback should be undefined");
+            Assert((exchange.httpProxy == null), "httpProxy should be undefined");
+            Assert((exchange.http_proxy == null), "http_proxy should be undefined");
+            Assert((exchange.httpProxyCallback == null), "httpProxyCallback should be undefined");
+            Assert((exchange.http_proxy_callback == null), "http_proxy_callback should be undefined");
+            Assert((exchange.httpsProxy == null), "httpsProxy should be undefined");
+            Assert((exchange.https_proxy == null), "https_proxy should be undefined");
+            Assert((exchange.httpsProxyCallback == null), "httpsProxyCallback should be undefined");
+            Assert((exchange.https_proxy_callback == null), "https_proxy_callback should be undefined");
+            Assert((exchange.socksProxy == null), "socksProxy should be undefined");
+            Assert((exchange.socks_proxy == null), "socks_proxy should be undefined");
+            Assert((exchange.socksProxyCallback == null), "socksProxyCallback should be undefined");
+            Assert((exchange.socks_proxy_callback == null), "socks_proxy_callback should be undefined");
+            Assert((exchange.wsProxy == null), "wsProxy should be undefined");
+            Assert((exchange.ws_proxy == null), "ws_proxy should be undefined");
+            Assert((exchange.wssProxy == null), "wssProxy should be undefined");
+            Assert((exchange.wss_proxy == null), "wss_proxy should be undefined");
+            Assert((exchange.wsSocksProxy == null), "wsSocksProxy should be undefined");
+            Assert((exchange.ws_socks_proxy == null), "ws_socks_proxy should be undefined");
             //
             // request-response
             //
-            Assert(isEqual(exchangeProp(exchange, "lastRestRequestTimestamp"), 0), "lastRestRequestTimestamp should be 0");
+            Assert((exchange.lastRestRequestTimestamp == 0), "lastRestRequestTimestamp should be 0");
             // Assert (exchange.enableLastJsonResponse === false);
             // Assert (exchange.enableLastHttpResponse === true);
             // Assert (exchange.enableLastResponseHeaders === true);
-            Assert(isEqual(exchange.last_http_response, null), "last_http_response should be undefined");
+            Assert((exchange.last_http_response == null), "last_http_response should be undefined");
             // Assert (exchange.last_json_response === undefined);
-            Assert(isEqual(exchange.last_response_headers, null), "last_response_headers should be undefined");
-            Assert(isEqual(exchange.last_request_headers, null), "last_request_headers should be undefined");
-            Assert(isEqual(exchange.last_request_body, null), "last_request_body should be undefined");
-            Assert(isEqual(exchange.last_request_url, null), "last_request_url should be undefined");
+            Assert((exchange.last_response_headers == null), "last_response_headers should be undefined");
+            Assert((exchange.last_request_headers == null), "last_request_headers should be undefined");
+            Assert((exchange.last_request_body == null), "last_request_body should be undefined");
+            Assert((exchange.last_request_url == null), "last_request_url should be undefined");
             // Assert (exchange.last_request_path === undefined);
-            Assert(isEqual(exchangeProp(exchange, "returnResponseHeaders"), false), "returnResponseHeaders should be false");
+            Assert((exchange.returnResponseHeaders == false), "returnResponseHeaders should be false");
             //
             // common props
             //
             // @SKIP_START_GO
-            Assert(isEqual(exchange.id, ("Exch" + "ange")), "id should be \"Exchange\"");
-            Assert(!isEqual(exchange.has, null), "has should not be undefined");
-            Assert(isEqual(exchange.api, null), "api should be undefined");
-            Assert(isEqual(exchange.features, null), "features should be undefined");
-            Assert(isGreaterThanOrEqual(exchangeProp(exchange, "minFundingAddressLength"), 1), "minFundingAddressLength should be >= 1");
-            Assert(isEqual(exchangeProp(exchange, "isSandboxModeEnabled"), false), "isSandboxModeEnabled should be false");
-            Assert(isEqual(exchangeProp(exchange, "enableRateLimit"), true), "enableRateLimit should be true");
-            Assert(isEqual(exchangeProp(exchange, "rateLimiterAlgorithm"), "leakyBucket"), "rateLimiterAlgorithm should be \"leakyBucket\"");
-            Assert(isEqual(exchangeProp(exchange, "rateLimit"), 2000), "rateLimit should be 2000");
-            Assert(!isTrue(exchange.certified), "certified should be false");
-            Assert(!isTrue(exchange.pro), "pro should be false");
-            Assert(!isTrue(exchange.alias), "alias should be false");
+            Assert((exchange.id == ("Exch" + "ange")), "id should be \"Exchange\"");
+            Assert((exchange.has != null), "has should not be undefined");
+            Assert((exchange.api == null), "api should be undefined");
+            Assert((exchange.features == null), "features should be undefined");
+            Assert((exchange.minFundingAddressLength >= 1), "minFundingAddressLength should be >= 1");
+            Assert((exchange.isSandboxModeEnabled == false), "isSandboxModeEnabled should be false");
+            Assert((exchange.enableRateLimit == true), "enableRateLimit should be true");
+            Assert((exchange.rateLimiterAlgorithm == "leakyBucket"), "rateLimiterAlgorithm should be \"leakyBucket\"");
+            Assert((exchange.rateLimit == 2000), "rateLimit should be 2000");
+            Assert(!exchange.certified, "certified should be false");
+            Assert(!exchange.pro, "pro should be false");
+            Assert(!exchange.alias, "alias should be false");
             List<object> httpExceptionKeys = new List<object>() {"400", "401", "403", "404", "405", "407", "408", "409", "410", "418", "422", "429", "451", "500", "501", "502", "503", "504", "511", "520", "521", "522", "525", "526", "530"};
             // php errors with below, bcz integer key cast
             // AssertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
-            Assert((((new List<object>(((IDictionary<string,object>)exchangeProp(exchange, "httpExceptions")).Keys))).Count == (httpExceptionKeys?.Count ?? 0)), (("httpExceptions should have " + ((object)((httpExceptionKeys?.Count ?? 0))).ToString()) + " keys"));
+            Assert((((new List<object>(((IDictionary<string,object>)exchange.httpExceptions).Keys))).Count == (httpExceptionKeys?.Count ?? 0)), (("httpExceptions should have " + ((object)((httpExceptionKeys?.Count ?? 0))).ToString()) + " keys"));
             Dictionary<string, object> limits = new Dictionary<string, object>() {
                 { "leverage", new Dictionary<string, object>() {
                     { "min", null },
@@ -231,8 +231,8 @@ public partial class BaseTest
                 } },
             };
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "limits", exchange.limits, limits);
-            Assert(isEqual(exchangeProp(exchange, "rollingWindowSize"), 60000), "rollingWindowSize should be 60000");
-            Assert(isEqual(exchange.countries, null), "countries should be undefined");
+            Assert((exchange.rollingWindowSize == 60000), "rollingWindowSize should be 60000");
+            Assert((exchange.countries == null), "countries should be undefined");
             Dictionary<string, object> urls = new Dictionary<string, object>() {
                 { "logo", null },
                 { "api", null },
@@ -244,16 +244,16 @@ public partial class BaseTest
                 { "referral", null },
             };
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "urls", exchange.urls, urls);
-            Assert(isEqual(exchange.precision, null), "precision should be undefined");
-            Assert(isEqual(exchange.hostname, null), "hostname should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "precisionMode"), null) || isEqual(exchangeProp(exchange, "precisionMode"), 4), "precisionMode should be undefined or 4");
-            Assert(isEqual(exchangeProp(exchange, "paddingMode"), null) || isEqual(exchangeProp(exchange, "paddingMode"), 5), "paddingMode should be undefined or 5");
+            Assert((exchange.precision == null), "precision should be undefined");
+            Assert((exchange.hostname == null), "hostname should be undefined");
+            Assert((exchange.precisionMode == null) || (exchange.precisionMode == 4), "precisionMode should be undefined or 4");
+            Assert(object.Equals(exchange.paddingMode, null) || (exchange.paddingMode == 5), "paddingMode should be undefined or 5");
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "headers", exchange.headers, new Dictionary<string, object>() {});
             // Assert (exchange.origin === '*');
-            Assert(isEqual(exchangeProp(exchange, "substituteCommonCurrencyCodes"), true), "substituteCommonCurrencyCodes should be true");
+            Assert((exchange.substituteCommonCurrencyCodes == true), "substituteCommonCurrencyCodes should be true");
             // Assert (exchangeProp (exchange, 'quoteJsonNumbers') === true);
             // Assert (exchangeProp (exchange, 'handleContentTypeApplicationZip') === false);
-            Assert(isEqual(exchangeProp(exchange, "reduceFees"), true), "reduceFees should be true");
+            Assert((exchange.reduceFees == true), "reduceFees should be true");
             Dictionary<string, object> fees = new Dictionary<string, object>() {
                 { "trading", new Dictionary<string, object>() {
                     { "tierBased", null },
@@ -277,16 +277,16 @@ public partial class BaseTest
                 { "info", null },
             };
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "status", exchange.status, status);
-            Assert(isEqual(exchange.timeout, 10000), "timeout should be 10000");
-            Assert(!isTrue(exchange.verbose), "verbose should be false");
+            Assert((exchange.timeout is 10000 or 10000L or 10000.0 or 10000m), "timeout should be 10000");
+            Assert(!exchange.verbose, "verbose should be false");
             // Assert (exchangeProp (exchange, 'newUpdates') === true, 'newUpdates should be true'); // todo WS
-            Assert(!isEqual(exchangeProp(exchange, "reloadingMarkets"), true), "reloadingMarkets should be false");
-            Assert(isEqual(exchangeProp(exchange, "marketsLoading"), null), "marketsLoading should be undefined");
+            Assert((exchange.reloadingMarkets != true), "reloadingMarkets should be false");
+            Assert((exchange.marketsLoading == null), "marketsLoading should be undefined");
             // undefined or false
-            Assert(isEqual(exchange.version, null), "version should be undefined");
-            Assert(isEqual(exchange.name, null), "name should be undefined");
-            Assert(isEqual(exchange.exceptions, null), "exceptions should be undefined");
-            Assert(isEqual(exchange.timeframes, null), "timeframes should be undefined");
+            Assert((exchange.version == null), "version should be undefined");
+            Assert((exchange.name == null), "name should be undefined");
+            Assert((exchange.exceptions == null), "exceptions should be undefined");
+            Assert((exchange.timeframes == null), "timeframes should be undefined");
             // AssertDeepEqual (exchange, {}, 'clients', exchangeProp (exchange, 'clients'), {}); // todo WS
             // AssertDeepEqual (exchange, {}, 'streaming', exchangeProp (exchange, 'streaming'), {}); // todo WS
             //
@@ -297,36 +297,36 @@ public partial class BaseTest
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "bidsasks", exchange.bidsasks, exchange.createSafeDictionary(true));
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "orderbooks", exchange.orderbooks, exchange.createSafeDictionary(true));
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "tickers", exchange.tickers, exchange.createSafeDictionary(true));
-            Assert(isEqual(exchange.liquidations, null), "liquidations should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "myLiquidations"), null));
-            Assert(isEqual(exchange.orders, null), "orders should be undefined");
+            Assert((exchange.liquidations == null), "liquidations should be undefined");
+            Assert((exchange.myLiquidations == null));
+            Assert((exchange.orders == null), "orders should be undefined");
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "trades", exchange.trades, exchange.createSafeDictionary(true));
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "transactions", exchange.transactions, exchange.createSafeDictionary());
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "ohlcvs", exchange.ohlcvs, exchange.createSafeDictionary(true));
-            Assert(isEqual(exchangeProp(exchange, "myTrades"), null));
-            Assert(isEqual(exchange.positions, null), "positions should be undefined");
+            Assert((exchange.myTrades == null));
+            Assert((exchange.positions == null), "positions should be undefined");
             //
             // common props
             //
-            Assert(isEqual(exchange.markets, null), "markets should be undefined");
-            Assert((getArrayLength(exchange.symbols) == 0), "symbols should be an empty array");
-            Assert(isEqual(exchange.markets_by_id, null), "markets_by_id should be undefined");
-            Assert(isEqual(exchange.ids, null), "ids should be undefined");
+            Assert((exchange.markets == null), "markets should be undefined");
+            Assert(((exchange.symbols?.Count ?? 0) == 0), "symbols should be an empty array");
+            Assert((exchange.markets_by_id == null), "markets_by_id should be undefined");
+            Assert((exchange.ids == null), "ids should be undefined");
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "currencies", exchange.currencies, new Dictionary<string, object>() {});
-            Assert(isEqual(exchangeProp(exchange, "baseCurrencies"), null), "baseCurrencies should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "quoteCurrencies"), null), "quoteCurrencies should be undefined");
-            Assert(isEqual(exchange.currencies_by_id, null), "currencies_by_id should be undefined");
-            Assert(isEqual(exchange.codes, null), "codes should be undefined");
-            Assert(isEqual(exchange.accounts, null), "accounts should be undefined");
-            Assert(isEqual(exchangeProp(exchange, "accountsById"), null), "accountsById should be undefined");
+            Assert((exchange.baseCurrencies == null), "baseCurrencies should be undefined");
+            Assert((exchange.quoteCurrencies == null), "quoteCurrencies should be undefined");
+            Assert((exchange.currencies_by_id == null), "currencies_by_id should be undefined");
+            Assert((exchange.codes == null), "codes should be undefined");
+            Assert((exchange.accounts == null), "accounts should be undefined");
+            Assert((exchange.accountsById == null), "accountsById should be undefined");
             // @SKIP_END_GO
-            AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "commonCurrencies", exchangeProp(exchange, "commonCurrencies"), new Dictionary<string, object>() {
+            AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "commonCurrencies", exchange.commonCurrencies, new Dictionary<string, object>() {
                 { "XBT", "BTC" },
                 { "BCHSV", "BSV" },
             });
             // fetch history
-            object fetchHistoryCache = exchange.getFetchCache();
-            Assert((getArrayLength(fetchHistoryCache) == 0), "fetchHistoryCache should be an empty array");
+            List<Dictionary<string, object>> fetchHistoryCache = exchange.getFetchCache();
+            Assert(((fetchHistoryCache?.Count ?? 0) == 0), "fetchHistoryCache should be an empty array");
         }
         public void testAfterConstructor()
         {

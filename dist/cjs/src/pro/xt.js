@@ -77,7 +77,8 @@ class xt extends xt$1["default"] {
         if (isContract) {
             tradeType = 'contract';
         }
-        const apiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const apiUrls = this.safeDict(urlsApi, 'ws', {});
         let url = this.safeString(apiUrls, tradeType);
         if (!isContract) {
             url = url + '/private';
@@ -171,15 +172,13 @@ class xt extends xt$1["default"] {
         const bids = orderbook['bids'];
         const asks = orderbook['asks'];
         for (let i = 0; i < obBids.length; i++) {
-            const bid = this.safeList(obBids, i);
-            const price = this.safeNumber(bid, 0);
-            const quantity = this.safeNumber(bid, 1);
+            const price = this.safeNumber(obBids[i], 0);
+            const quantity = this.safeNumber(obBids[i], 1);
             bids.store(price, quantity);
         }
         for (let i = 0; i < obAsks.length; i++) {
-            const ask = this.safeList(obAsks, i);
-            const price = this.safeNumber(ask, 0);
-            const quantity = this.safeNumber(ask, 1);
+            const price = this.safeNumber(obAsks[i], 0);
+            const quantity = this.safeNumber(obAsks[i], 1);
             asks.store(price, quantity);
         }
         // this.handleBidAsks (storedBids, bids);
@@ -215,6 +214,9 @@ class xt extends xt$1["default"] {
             }
             else {
                 const listenKey = await this.getListenKey(isContract);
+                if (listenKey === undefined) {
+                    throw new errors.AuthenticationError(this.id + ' subscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 subscribe['params'] = [param];
             }
@@ -238,7 +240,8 @@ class xt extends xt$1["default"] {
         const subscription = {
             'id': id,
         };
-        const apiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const apiUrls = this.safeDict(urlsApi, 'ws', {});
         const url = this.safeString(apiUrls, tradeType, '') + '/' + tail;
         return await this.watch(url, messageHash, request, messageHash, subscription);
     }
@@ -275,6 +278,9 @@ class xt extends xt$1["default"] {
             }
             else {
                 const listenKey = await this.getListenKey(isContract);
+                if (listenKey === undefined) {
+                    throw new errors.AuthenticationError(this.id + ' unSubscribe() requires a listen key');
+                }
                 const param = name + '@' + listenKey;
                 unsubscribe['params'] = [param];
             }
@@ -292,7 +298,8 @@ class xt extends xt$1["default"] {
         if (isContract) {
             tail = privateAccess ? 'user' : 'market';
         }
-        const apiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const apiUrls = this.safeDict(urlsApi, 'ws', {});
         const url = this.safeString(apiUrls, tradeType, '') + '/' + tail;
         const subscription = {
             'unsubscribe': true,
@@ -376,7 +383,7 @@ class xt extends xt$1["default"] {
         }
         let market = undefined;
         if (symbols !== undefined) {
-            market = this.market(symbols[0]);
+            market = this.market(this.safeString(symbols, 0));
         }
         if (name !== undefined) {
             const tickers = await this.subscribe(name, 'public', 'watchTickers', market, symbols, params);
@@ -649,7 +656,8 @@ class xt extends xt$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const apiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const apiUrls = this.safeDict(urlsApi, 'ws', {});
         const url = this.safeString(apiUrls, 'contract', '') + '/' + 'user';
         const client = this.client(url);
         this.setPositionsCache(client);
@@ -730,7 +738,7 @@ class xt extends xt$1["default"] {
             const timestamp = this.safeInteger(data, 't');
             fundingRate['timestamp'] = timestamp;
             fundingRate['datetime'] = this.iso8601(timestamp);
-            const symbol = fundingRate['symbol'];
+            const symbol = this.safeString(fundingRate, 'symbol', '');
             this.fundingRates[symbol] = fundingRate;
             const event = this.safeString(message, 'event');
             if (event !== undefined) {
@@ -889,7 +897,7 @@ class xt extends xt$1["default"] {
             const cv = this.safeString(data, 'cv');
             const isSpot = cv !== undefined;
             const ticker = this.parseTicker(data);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -984,7 +992,7 @@ class xt extends xt$1["default"] {
         for (let i = 0; i < data.length; i++) {
             const tickerData = data[i];
             const ticker = this.parseTicker(tickerData);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -997,7 +1005,7 @@ class xt extends xt$1["default"] {
             const parts = messageHash.split('::');
             const symbolsString = parts[2];
             const symbols = symbolsString.split(',');
-            const tickers = this.filterByArray(newTickers, 'symbol', symbols);
+            const tickers = this.indexBy(this.filterByArray(newTickers, 'symbol', symbols, false), 'symbol');
             const tickersSymbols = Object.keys(tickers);
             const numTickers = tickersSymbols.length;
             if (numTickers > 0) {
@@ -1054,7 +1062,7 @@ class xt extends xt$1["default"] {
                 tradeType = 'spot';
             }
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             const parsed = this.parseOHLCV(data, market);
             this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
             let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
@@ -1113,7 +1121,7 @@ class xt extends xt$1["default"] {
                 tradeType = 'spot';
             }
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             const event = this.safeString(message, 'event');
             let tradesArray = this.safeValue(this.trades, symbol);
             if (tradesArray === undefined) {
@@ -1189,7 +1197,7 @@ class xt extends xt$1["default"] {
         //        }
         //    }
         //
-        const data = this.safeDict(message, 'data');
+        const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 's');
         if (marketId !== undefined) {
             let event = this.safeString(message, 'event', '');
@@ -1200,7 +1208,7 @@ class xt extends xt$1["default"] {
                 tradeType = 'contract';
             }
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             const obAsks = this.safeList(data, 'a');
             const obBids = this.safeList(data, 'b');
             const messageHash = event + '::' + tradeType;
@@ -1212,8 +1220,8 @@ class xt extends xt$1["default"] {
             const orderbook = this.orderbooks[symbol];
             const nonce = this.safeInteger(orderbook, 'nonce');
             if (nonce === undefined) {
-                const cacheLength = orderbook.cache.length;
-                const snapshotDelay = this.handleOption('watchOrderBook', 'snapshotDelay', 25);
+                const cacheLength = this.parseToInt(orderbook.cache.length);
+                const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 25));
                 if (cacheLength === snapshotDelay) {
                     this.spawn(this.loadOrderBook, client, messageHash, symbol, undefined, {});
                 }
@@ -1223,18 +1231,16 @@ class xt extends xt$1["default"] {
             if (obAsks !== undefined) {
                 const asks = orderbook['asks'];
                 for (let i = 0; i < obAsks.length; i++) {
-                    const ask = this.safeList(obAsks, i);
-                    const price = this.safeNumber(ask, 0);
-                    const quantity = this.safeNumber(ask, 1);
+                    const price = this.safeNumber(obAsks[i], 0);
+                    const quantity = this.safeNumber(obAsks[i], 1);
                     asks.store(price, quantity);
                 }
             }
             if (obBids !== undefined) {
                 const bids = orderbook['bids'];
                 for (let i = 0; i < obBids.length; i++) {
-                    const bid = this.safeList(obBids, i);
-                    const price = this.safeNumber(bid, 0);
-                    const quantity = this.safeNumber(bid, 1);
+                    const price = this.safeNumber(obBids[i], 0);
+                    const quantity = this.safeNumber(obBids[i], 1);
                     bids.store(price, quantity);
                 }
             }
@@ -1281,7 +1287,7 @@ class xt extends xt$1["default"] {
         //
         const marketId = this.safeString(trade, 's');
         let tradeType = 'spot';
-        if ('symbol' in trade) {
+        if (this.safeString(trade, 'symbol') !== undefined) {
             tradeType = 'contract';
         }
         const marketResolved = this.safeMarket(marketId, market, undefined, tradeType);
@@ -1351,7 +1357,7 @@ class xt extends xt$1["default"] {
         //
         const marketId = this.safeString2(order, 's', 'symbol');
         let tradeType = 'spot';
-        if ('symbol' in order) {
+        if (this.safeString(order, 'symbol') !== undefined) {
             tradeType = 'contract';
         }
         const marketResolved = this.safeMarket(marketId, market, undefined, tradeType);
@@ -1541,7 +1547,7 @@ class xt extends xt$1["default"] {
         }
         const stored = this.myTrades;
         const parsedTrade = this.parseTrade(data);
-        const tradeSymbol = parsedTrade['symbol'];
+        const tradeSymbol = this.safeString(parsedTrade, 'symbol');
         if (tradeSymbol === undefined) {
             return;
         }
@@ -1628,12 +1634,14 @@ class xt extends xt$1["default"] {
         return message;
     }
     handleUnSubscription(client, subscription) {
-        const messageHashes = this.safeList(subscription, 'messageHashes', []);
+        const messageHashes = this.safeStringList(subscription, ['messageHashes']);
         const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-        for (let j = 0; j < messageHashes.length; j++) {
-            const unsubHash = messageHashes[j];
-            const subHash = subMessageHashes[j];
-            this.cleanUnsubscription(client, subHash, unsubHash);
+        if (messageHashes !== undefined) {
+            for (let j = 0; j < messageHashes.length; j++) {
+                const unsubHash = messageHashes[j];
+                const subHash = subMessageHashes[j];
+                this.cleanUnsubscription(client, subHash, unsubHash);
+            }
         }
         this.cleanCache(subscription);
     }
@@ -1651,10 +1659,11 @@ class xt extends xt$1["default"] {
                 delete client.subscriptions['token'];
             }
             this.getListenKey(true);
-            return;
+            return false;
         }
         const error = new errors.ExchangeError(this.id + ' ' + this.json(message));
         client.reject(error);
+        return false;
     }
 }
 

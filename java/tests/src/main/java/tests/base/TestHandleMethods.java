@@ -1,6 +1,5 @@
 package tests.base;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.types.Pair;
@@ -28,7 +27,7 @@ public class TestHandleMethods extends BaseTest
                 put( "defaultType", "valueFromParam" );
             }};
             Map<String, Object> market = exchange.safeMarket("TEST1/TEST2", (Map<String, Object>) null, (String) null, (String) null);
-            Helpers.addElementToObject(market, "type", "spot");
+            ((Map<String, Object>)market).put("type", "spot");
             //
             // ########### test different variations ###########
             //
@@ -37,7 +36,7 @@ public class TestHandleMethods extends BaseTest
             Pair<String, Map<String, Object>> marketType1params1Variable = exchange.handleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault");
             String marketType1 = marketType1params1Variable.first();
             Map<String, Object> params1 = marketType1params1Variable.second();
-            Assert(initialParams.containsKey("defaultType"));
+            Assert((initialParams != null && initialParams.containsKey("defaultType")));
             Assert(!(((Map<?, ?>)params1).containsKey("defaultType")));
             Assert(java.util.Objects.equals(marketType1, "valueFromParam"));
             //
@@ -71,7 +70,7 @@ public class TestHandleMethods extends BaseTest
             //
             // case #6, should prevail: spot (because hardcoded in base)
             //
-            Helpers.addElementToObject(exchange.options, "defaultType", null);
+            exchange.options.remove("defaultType");
             Pair<String, Map<String, Object>> marketType6params6Variable = exchange.handleMarketTypeAndParams("fetchY", (Map<String, Object>) null, new HashMap<String, Object>() {{}}, (String) null);
             String marketType6 = marketType6params6Variable.first();
             Map<String, Object> params6 = marketType6params6Variable.second();

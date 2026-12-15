@@ -17,25 +17,25 @@ public partial class BaseTest
             });
             exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>() {}); // go fix + c# uninitialized prop fix
             // unified code and its alias resolve to the same id, regardless of which one options.networks uses
-            Assert(isEqual(exchange.networkCodeToId("ERC20"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("ETH"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("ERC20", "ETH"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("ETH", "USDC"), "Ether"));
-            Assert(isEqual(exchange.networkCodeToId("TRC20"), "Tron"));
-            Assert(isEqual(exchange.networkCodeToId("TRX"), "Tron"));
-            Assert(isEqual(exchange.networkCodeToId("TRX", "TRX"), "Tron"));
-            Assert(isEqual(exchange.networkCodeToId("BEP20"), "Bsc"));
-            Assert(isEqual(exchange.networkCodeToId("BSC"), "Bsc"));
+            Assert((exchange.networkCodeToId("ERC20") == "Ether"));
+            Assert((exchange.networkCodeToId("ETH") == "Ether"));
+            Assert((exchange.networkCodeToId("ERC20", "ETH") == "Ether"));
+            Assert((exchange.networkCodeToId("ETH", "USDC") == "Ether"));
+            Assert((exchange.networkCodeToId("TRC20") == "Tron"));
+            Assert((exchange.networkCodeToId("TRX") == "Tron"));
+            Assert((exchange.networkCodeToId("TRX", "TRX") == "Tron"));
+            Assert((exchange.networkCodeToId("BEP20") == "Bsc"));
+            Assert((exchange.networkCodeToId("BSC") == "Bsc"));
             // BTC and BRC20 are distinct networks, not aliases
-            Assert(isEqual(exchange.networkCodeToId("BTC"), "Bitcoin"));
-            Assert(isEqual(exchange.networkCodeToId("BRC20"), "Brc_20"));
-            Assert(isEqual(exchange.networkCodeToId("BTC", "USDC"), "Bitcoin"));
+            Assert((exchange.networkCodeToId("BTC") == "Bitcoin"));
+            Assert((exchange.networkCodeToId("BRC20") == "Brc_20"));
+            Assert((exchange.networkCodeToId("BTC", "USDC") == "Bitcoin"));
             // backward-supported aliases
-            Assert(isEqual(exchange.networkCodeToId("ARB"), "Arb"));
-            Assert(isEqual(exchange.networkCodeToId("ARBONE"), "Arb"));
+            Assert((exchange.networkCodeToId("ARB") == "Arb"));
+            Assert((exchange.networkCodeToId("ARBONE") == "Arb"));
             // unknown network code passes through
-            Assert(isEqual(exchange.networkCodeToId("Xyz"), "Xyz"));
-            Assert(isEqual(exchange.networkCodeToId("Xyz", "SAMPLECOIN"), "Xyz"));
+            Assert((exchange.networkCodeToId("Xyz") == "Xyz"));
+            Assert((exchange.networkCodeToId("Xyz", "SAMPLECOIN") == "Xyz"));
         }
         public void helperTestNetworkIdToCode(object networksMap)
         {
@@ -47,22 +47,22 @@ public partial class BaseTest
             });
             exchange.currencies = exchange.mapToSafeMap(new Dictionary<string, object>() {}); // go fix + c# uninitialized prop fix
             // always the unified code, never an alias, regardless of currency
-            Assert(isEqual(exchange.networkIdToCode("Ether"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("Ether", "USDC"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("Ether", "ETH"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("Tron"), "TRC20"));
-            Assert(isEqual(exchange.networkIdToCode("Tron", "TRX"), "TRC20"));
-            Assert(isEqual(exchange.networkIdToCode("Bsc"), "BEP20"));
-            Assert(isEqual(exchange.networkIdToCode("Bsc", "BNB"), "BEP20"));
-            Assert(isEqual(exchange.networkIdToCode("Arb"), "ARBITRUM"));
-            Assert(isEqual(exchange.networkIdToCode("Bitcoin"), "BTC"));
-            Assert(isEqual(exchange.networkIdToCode("Bitcoin", "BTC"), "BTC"));
-            Assert(isEqual(exchange.networkIdToCode("Brc_20"), "BRC20"));
+            Assert((exchange.networkIdToCode("Ether") == "ERC20"));
+            Assert((exchange.networkIdToCode("Ether", "USDC") == "ERC20"));
+            Assert((exchange.networkIdToCode("Ether", "ETH") == "ERC20"));
+            Assert((exchange.networkIdToCode("Tron") == "TRC20"));
+            Assert((exchange.networkIdToCode("Tron", "TRX") == "TRC20"));
+            Assert((exchange.networkIdToCode("Bsc") == "BEP20"));
+            Assert((exchange.networkIdToCode("Bsc", "BNB") == "BEP20"));
+            Assert((exchange.networkIdToCode("Arb") == "ARBITRUM"));
+            Assert((exchange.networkIdToCode("Bitcoin") == "BTC"));
+            Assert((exchange.networkIdToCode("Bitcoin", "BTC") == "BTC"));
+            Assert((exchange.networkIdToCode("Brc_20") == "BRC20"));
             // ids missing from options.networks still get unified when they spell an alias
-            Assert(isEqual(exchange.networkIdToCode("ETH"), "ERC20"));
-            Assert(isEqual(exchange.networkIdToCode("CRONOS"), "CRC20"));
-            Assert(isEqual(exchange.networkIdToCode("Xyz"), "Xyz"));
-            Assert(isEqual(exchange.networkIdToCode("Xyz", "SAMPLECOIN"), "Xyz"));
+            Assert((exchange.networkIdToCode("ETH") == "ERC20"));
+            Assert((exchange.networkIdToCode("CRONOS") == "CRC20"));
+            Assert((exchange.networkIdToCode("Xyz") == "Xyz"));
+            Assert((exchange.networkIdToCode("Xyz", "SAMPLECOIN") == "Xyz"));
         }
         public void helperTestNetworkAliases()
         {
@@ -86,12 +86,12 @@ public partial class BaseTest
             List<object> keys = new List<object>(((IDictionary<string,object>)aliases).Keys);
             for (int i = 0; i < keys.Count; i++)
             {
-                Assert(isEqual(exchange.safeString(exchange.networkAliases, keys[i]), getValue(aliases, keys[i])));
+                Assert(object.Equals(exchange.safeString(exchange.networkAliases, keys[i]), (aliases != null && keys[i] is string gvKey1 && aliases.ContainsKey(gvKey1) ? aliases[gvKey1] : null)));
                 // unified codes are never aliases themselves
-                Assert(!(inOp(exchange.networkAliases, getValue(aliases, keys[i]))));
+                Assert(!((exchange.networkAliases != null && (aliases != null && keys[i] is string gvKey3 && aliases.ContainsKey(gvKey3) ? aliases[gvKey3] : null) is string inOpKey0 && exchange.networkAliases.ContainsKey(inOpKey0))));
             }
-            Assert(!(inOp(exchange.networkAliases, "BTC")));
-            Assert(isEqual(exchange.networkIdToCode("ETH"), "ERC20"));
+            Assert(!((exchange.networkAliases != null && exchange.networkAliases.ContainsKey("BTC"))));
+            Assert((exchange.networkIdToCode("ETH") == "ERC20"));
         }
         public void testNetworkMethods()
         {

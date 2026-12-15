@@ -1282,14 +1282,17 @@ class blockchaincom extends Exchange {
         $url = $apiUrl . $requestPath;
         $query = $this->omit($params, $this->extract_params($path));
         $isPrivate = ($apiName === 'private');
+        $isPrivatePost = $isPrivate && ($method !== 'GET');
         $privateHeaders = array(
             'X-API-Token' => $this->secret,
         );
+        if ($isPrivatePost) {
+            $privateHeaders['Content-Type'] = 'application/json';
+        }
         $requestHeaders = null;
         if ($isPrivate) {
             $requestHeaders = $privateHeaders;
         }
-        $isPrivatePost = $isPrivate && ($method !== 'GET');
         $requestBody = null;
         if ($isPrivatePost) {
             $requestBody = $this->json($query);
@@ -1304,14 +1307,12 @@ class blockchaincom extends Exchange {
                 if (count($query) > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
-            } else {
-                $privateHeaders['Content-Type'] = 'application/json';
             }
         }
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"
         if ($response === null) {
             return null;

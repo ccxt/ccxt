@@ -650,7 +650,7 @@ class kraken extends kraken$1["default"] {
         if (!(symbol in this.ohlcvs)) {
             this.ohlcvs[symbol] = {};
         }
-        const interval = this.safeInteger(first, 'interval');
+        const interval = this.safeString(first, 'interval');
         const timeframe = this.findTimeframe(interval);
         const messageHash = this.getMessageHash('ohlcv', undefined, symbol);
         let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
@@ -808,7 +808,7 @@ class kraken extends kraken$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, false);
         const unsubMessageHashes = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            unsubMessageHashes.push('unsubscribe:' + this.getMessageHash('trade', undefined, symbolsNormalized[i]));
+            unsubMessageHashes.push('unsubscribe:' + this.getMessageHash('trade', undefined, this.symbol(symbolsNormalized[i])));
         }
         const request = {
             'method': 'unsubscribe',
@@ -1076,15 +1076,17 @@ class kraken extends kraken$1["default"] {
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.orderbooks[symbol];
             orderbook.reset({});
-            const keys = ['asks', 'bids'];
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
-                const bookside = orderbook[key];
-                const deltas = this.safeList(first, key, []);
-                const deltasLength = deltas.length;
-                if (deltasLength > 0) {
-                    this.customHandleDeltas(bookside, deltas);
-                }
+            const snapshotStoredAsks = orderbook['asks'];
+            const snapshotStoredBids = orderbook['bids'];
+            const snapshotAsks = this.safeList(first, 'asks', []);
+            const snapshotAsksLength = snapshotAsks.length;
+            if (snapshotAsksLength > 0) {
+                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            }
+            const snapshotBids = this.safeList(first, 'bids', []);
+            const snapshotBidsLength = snapshotBids.length;
+            if (snapshotBidsLength > 0) {
+                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
             }
             orderbook['symbol'] = symbol;
         }
@@ -1103,7 +1105,7 @@ class kraken extends kraken$1["default"] {
                     const currentAskLength = currentAsk.length;
                     let formattedAsk = '';
                     if (currentAskLength > 1) {
-                        formattedAsk = this.formatNumber(currentAsk[0]) + this.formatNumber(currentAsk[1]);
+                        formattedAsk = this.formatNumber(this.safeString(currentAsk, 0, '')) + this.formatNumber(this.safeString(currentAsk, 1, ''));
                     }
                     payloadArray.push(formattedAsk);
                 }
@@ -1112,7 +1114,7 @@ class kraken extends kraken$1["default"] {
                     const currentBidLength = currentBid.length;
                     let formattedBid = '';
                     if (currentBidLength > 1) {
-                        formattedBid = this.formatNumber(currentBid[0]) + this.formatNumber(currentBid[1]);
+                        formattedBid = this.formatNumber(this.safeString(currentBid, 0, '')) + this.formatNumber(this.safeString(currentBid, 1, ''));
                     }
                     payloadArray.push(formattedBid);
                 }
@@ -1246,7 +1248,7 @@ class kraken extends kraken$1["default"] {
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             await future;
-            subscription = this.safeDict(client.subscriptions, authenticated);
+            return this.safeString(this.safeDict(client.subscriptions, authenticated), 'token');
         }
         return this.safeString(subscription, 'token');
     }
@@ -1340,8 +1342,10 @@ class kraken extends kraken$1["default"] {
                 const trade = this.safeDict(allTrades, i, {});
                 const parsed = this.parseWsTrade(trade);
                 stored.append(parsed);
-                const symbol = parsed['symbol'];
-                symbols[symbol] = true;
+                const symbol = this.safeString(parsed, 'symbol');
+                if (symbol !== undefined) {
+                    symbols[symbol] = true;
+                }
             }
             const name = 'myTrades';
             client.resolve(this.myTrades, name);
@@ -1382,8 +1386,8 @@ class kraken extends kraken$1["default"] {
             symbol = this.safeString(market, 'symbol');
         }
         let fee = undefined;
-        if ('fees' in trade) {
-            const fees = this.safeList(trade, 'fees', []);
+        const fees = this.safeList(trade, 'fees');
+        if (fees !== undefined) {
             const firstFee = this.safeDict(fees, 0, {});
             fee = {
                 'cost': this.safeNumber(firstFee, 'qty'),
@@ -1655,7 +1659,8 @@ class kraken extends kraken$1["default"] {
             this.balance = {};
         }
         this.balance[type] = this.safeDict(this.balance, type, {});
-        this.balance[type]['info'] = message;
+        const balance = this.safeDict(this.balance, type, {});
+        balance['info'] = message;
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const currencyId = this.safeString(data[i], 'asset');
@@ -1663,9 +1668,9 @@ class kraken extends kraken$1["default"] {
             const account = this.account();
             const eq = this.safeString(data[i], 'balance');
             account['total'] = eq;
-            this.balance[type][code] = account;
+            balance[code] = account;
         }
-        this.balance[type] = this.safeBalance(this.balance[type]);
+        this.balance[type] = this.safeBalance(balance);
         const channel = this.safeString(message, 'channel');
         client.resolve(this.balance[type], channel);
     }
@@ -1737,13 +1742,14 @@ class kraken extends kraken$1["default"] {
         if (channel === 'trade') {
             const subMessageHash = this.getMessageHash('trade', undefined, symbol);
             this.cleanCache({ 'topic': 'trades', 'symbols': [symbol] });
-            this.cleanUnsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash);
+            const unsubHash = 'unsubscribe:' + subMessageHash;
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         }
         else if (channel === 'ohlc') {
-            const interval = this.safeInteger(result, 'interval');
+            const interval = this.safeString(result, 'interval');
             const timeframe = this.findTimeframe(interval);
             const subMessageHash = this.getMessageHash('ohlcv', undefined, symbol);
-            const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', this.numberToString(interval), symbol);
+            const unsubMessageHash = 'unsubscribe:' + this.getMessageHash('ohlcv', interval, symbol);
             this.cleanCache({ 'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]] });
             this.cleanUnsubscription(client, subMessageHash, unsubMessageHash);
         }
@@ -1772,17 +1778,15 @@ class kraken extends kraken$1["default"] {
         const errorMessage = this.safeString2(message, 'errorMessage', 'error');
         if (errorMessage !== undefined) {
             const requestId = this.safeString2(message, 'reqid', 'req_id');
-            const broad = this.exceptions['ws']['broad'];
-            const broadKey = this.findBroadlyMatchedKey(broad, errorMessage);
-            let exception = undefined;
-            if (broadKey === undefined) {
-                exception = new errors.ExchangeError(errorMessage); // c# requirement to convert the errorMessage to string
-            }
-            else {
-                exception = new broad[broadKey](errorMessage);
-            }
             if (requestId !== undefined) {
-                client.reject(exception, requestId);
+                const broad = this.exceptions['ws']['broad'];
+                try {
+                    this.throwBroadlyMatchedException(broad, errorMessage, errorMessage);
+                    throw new errors.ExchangeError(errorMessage);
+                }
+                catch (e) {
+                    client.reject(e, requestId);
+                }
             }
             return false;
         }

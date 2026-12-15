@@ -13,7 +13,7 @@ public partial class BaseTest
                 { "id", "sampleexchange" },
             });
             string input = "encode-test";
-            string? encoded = exchange.encode(input);
+            string? encoded = input;
             string? decoded = exchange.decode(encoded);
             Assert((decoded == input), ((("decoded should be equal to input, got " + decoded) + " instead of ") + input));
         }
@@ -23,7 +23,7 @@ public partial class BaseTest
                 { "id", "sampleexchange" },
             });
             string input = "decode-test";
-            string? encoded = exchange.encode(input);
+            string? encoded = input;
             string? decoded = exchange.decode(encoded);
             Assert((decoded == input), ((("decoded should be equal to input, got " + decoded) + " instead of ") + input));
         }

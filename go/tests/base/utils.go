@@ -64,7 +64,7 @@ func InvalidNonce(v ...any) error {
 }
 
 func Error(v ...any) error {
-	return ccxt.NewError(v)
+	return ccxt.NewError("Exception", v...)
 }
 
 func NetworkError(v ...any) error {
@@ -114,13 +114,13 @@ func InjectWsMessage(exchange ccxt.ICoreExchange, url any, message any) {
 			panic(r)
 		}
 	}()
-	client.OnMessageCallback(client, message)
+	client.DispatchMessage(client, message)
 }
 
 func GetWsSentMessages(exchange ccxt.ICoreExchange, url any) []any {
 	// the frames the exchange sent over the mocked transport, already parsed
 	client := exchange.(wsClientProvider).Client(url)
-	return client.MockSentMessages
+	return client.MockSent()
 }
 
 func WsClientHasPendingFutures(exchange ccxt.ICoreExchange, url any) bool {
@@ -167,7 +167,7 @@ func GetCliArgValue(arg any) bool {
 	return false
 }
 
-func GetCliPositionalArg(index int) any {
+func GetCliPositionalArg(index int) *string {
 	index++
 	var filteredArgs []string
 	for _, arg := range os.Args {
@@ -176,66 +176,34 @@ func GetCliPositionalArg(index int) any {
 		}
 	}
 	if len(filteredArgs) > index {
-		return filteredArgs[index]
+		return &filteredArgs[index]
 	}
 	return nil
 }
 
-// func JsonParse(elem string) any {
-// 	var result any
-// 	err := json.Unmarshal([]byte(elem), &result)
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	}
-// 	return result
-// }
+func GetCliPositionalArgString(index int) *string {
+	index++
+	var filteredArgs []string
+	for _, arg := range os.Args {
+		if !strings.HasPrefix(arg, "--") {
+			filteredArgs = append(filteredArgs, arg)
+		}
+	}
+	if len(filteredArgs) > index {
+		val := filteredArgs[index]
+		return &val
+	}
+	return nil
+}
 
 func ConvertAscii(input any) any {
 	return input
-}
-
-func GetTestName(str string) string {
-	return str
 }
 
 // dump function to print passed arguments
 func Dump(args ...any) {
 	fmt.Println(args...)
 }
-
-// jsonParse function to parse a JSON string
-// func JsonParse(elem any) any {
-// 	var result any
-// 	switch e := elem.(type) {
-// 	case string:
-// 		err := json.Unmarshal([]byte(e), &result)
-// 		if err != nil {
-// 			log.Fatal(err)
-// 		}
-// 	default:
-// 		log.Fatal("jsonParse expects a string")
-// 	}
-// 	return result
-// }
-
-// // jsonStringify function to convert an object to JSON string
-// func JsonStringify(elem any) string {
-// 	bytes, err := json.Marshal(elem)
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	}
-// 	return string(bytes)
-// }
-
-// convertAscii function (stub)
-// func ConvertAscii(input any) any {
-// 	return input
-// }
-
-// // getTestName function to return the input as is
-// func GetTestName(str any) any {
-// 	return str
-// }
 
 // ioFileExists function to check if a file exists
 func IoFileExists(path any) bool {
@@ -271,9 +239,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		log.Fatal("ioFileRead expects a string for the path")
 		return nil
@@ -281,7 +249,7 @@ func IoFileRead(path any, decode ...any) any {
 }
 
 // ioDirRead function to read directory contents
-func IoDirRead(path any) any {
+func IoDirRead(path any) []string {
 	switch p := path.(type) {
 	case string:
 		files, err := ioutil.ReadDir(p)
@@ -358,8 +326,15 @@ func CallMethod(testFiles2 any, methodName2 any, exchange any, skippedProperties
 		}
 
 		// Prepare the input arguments, starting with exchange and skippedProperties
+		if skippedProperties == nil && methodVal.Type().NumIn() > 1 && methodVal.Type().In(1).Kind() == reflect.Map {
+			skippedProperties = map[string]any{}
+		}
 		in := []reflect.Value{reflect.ValueOf(exchange), reflect.ValueOf(skippedProperties)}
 		for _, arg := range args {
+			// a symbol or outcome read with a Safe* reader is a *string; a test taking `string` gets its value
+			if s, isPtr := arg.(*string); isPtr && s != nil && len(in) < methodVal.Type().NumIn() && methodVal.Type().In(len(in)).Kind() == reflect.String {
+				arg = *s
+			}
 			in = append(in, reflect.ValueOf(arg))
 		}
 
@@ -464,7 +439,7 @@ func CallExchangeMethodDynamically(exchange any, methodName2 any, args2 any) <-c
 		exchangeType := exchange.(ccxt.ICoreExchange)
 		exchangeType.WarmUpCache()
 		arg = coerceArgs(exchange, methodName2.(string), arg)
-		res := <-CallInternalMethod(exchangeType.GetCache(), exchange, methodName2.(string), arg...)
+		res := <-exchangeType.CallInternal(methodName2.(string), arg...)
 		res.Value = DetypeForComparison(res.Value)
 		ch <- res
 	}()
@@ -566,13 +541,21 @@ func DetypeForComparison(value any) any {
 		return ccxt.CurrenciesToMap(curs)
 	}
 	if ohlcvs, isOhlcvs := value.(map[string]map[string][]ccxt.OHLCV); isOhlcvs {
-		return ccxt.OHLCVForSymbolsMapToMap(ohlcvs)
+		return DetypeForComparison(ccxt.OHLCVForSymbolsMapToMap(ohlcvs))
 	}
 	rv := reflect.ValueOf(value)
 	if toList, isList := detypedLists[rv.Type()]; isList && !rv.IsNil() {
-		return toList(value)
+		return DetypeForComparison(toList(value))
 	}
 	switch rv.Kind() {
+	case reflect.Ptr:
+		if rv.IsNil() {
+			return nil
+		}
+		if rv.Elem().Kind() == reflect.Struct && !detypedStructs[rv.Elem().Type()] {
+			return value
+		}
+		return DetypeForComparison(rv.Elem().Interface())
 	case reflect.Struct:
 		if !detypedStructs[rv.Type()] {
 			return value
@@ -635,7 +618,7 @@ func DetypeForComparison(value any) any {
 		}
 		return out
 	case reflect.Slice:
-		if k := rv.Type().Elem().Kind(); rv.IsNil() || (k != reflect.Struct && k != reflect.Interface && k != reflect.Map && k != reflect.String) {
+		if k := rv.Type().Elem().Kind(); rv.IsNil() || (k != reflect.Struct && k != reflect.Interface && k != reflect.Map && k != reflect.String && k != reflect.Ptr) {
 			return value
 		}
 		out := make([]any, rv.Len())
@@ -650,7 +633,10 @@ func DetypeForComparison(value any) any {
 // coerceArgs converts fixture string args to int64 where the method's parameter is int64
 // and the string is exactly an integer, and numeric args to text where it is a string.
 func coerceArgs(exchange any, methodName string, args []any) []any {
-	name := ccxt.Capitalize(methodName)
+	name := methodName
+	if len(name) > 0 {
+		name = strings.ToUpper(name[:1]) + name[1:]
+	}
 	method := reflect.ValueOf(exchange).MethodByName(name + "Async")
 	if !method.IsValid() {
 		method = reflect.ValueOf(exchange).MethodByName(name)
@@ -690,12 +676,6 @@ func coerceArgs(exchange any, methodName string, args []any) []any {
 // callExchangeMethodDynamicallySync function that throws an error
 func CallExchangeMethodDynamicallySync(exchange any, methodName2 any, args any) error {
 	return fmt.Errorf("this function shouldn't be called, only async functions apply here")
-}
-
-// callOverridenMethod function to call an overridden method dynamically
-func CallOverridenMethod(exchange any, methodName string, args []any) any {
-	// return callExchangeMethodDynamically(exchange, methodName, args)
-	return nil
 }
 
 // exceptionMessage function to generate a formatted error message
@@ -765,18 +745,17 @@ func SetExchangeProp(exchange2 any, prop2 any, value any) {
 	exchange.SetProperty(exchange, capitalized, value)
 }
 
-// unCamelCase function (basic stub)
-func UnCamelCase(str string) string {
-	return str // Implement actual unCamelCase logic here
-}
-
 // initExchange function to initialize an exchange (stub)
 func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	var exchangeOptions any = nil
 	var ws bool = false
 	if len(options) > 0 {
 		exchangeOptions = options[0]
-		ws = SafeValue(options, 1, false).(bool)
+		if len(options) > 1 {
+			if b, ok := options[1].(bool); ok {
+				ws = b
+			}
+		}
 	}
 	if exchangeOptions == nil {
 		exchangeOptions = make(map[string]any)
@@ -813,20 +792,17 @@ func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	if !success {
 		return nil
 	}
-	globalSettings := SafeValue(options, 0, map[string]any{}).(map[string]any)
-	globalOptions := SafeValue(globalSettings, "options", map[string]any{}).(map[string]any)
+	globalSettings, _ := exchangeOptions.(map[string]any)
+	globalOptions, _ := globalSettings["options"].(map[string]any)
+	if globalOptions == nil {
+		globalOptions = map[string]any{}
+	}
 	instance.ExtendExchangeOptions(globalOptions)
 	return instance
 }
 
-// importTestFile function (stub for importing test files)
-func ImportTestFile(filePath any) any {
-	// In Go, dynamic import is not straightforward
-	return nil
-}
-
 // getTestFilesSync function (empty in JS)
-func GetTestFilesSync(properties any, ws any) any {
+func GetTestFilesSync(properties any, ws any) map[string]any {
 	// Empty in Go, just returning
 	return nil
 }
@@ -908,31 +884,17 @@ func GetRootDir() string {
 	}
 
 	res := dir + ROOT_DIR
-	// baseDir, _ := filepath.Abs(filepath.Dir(os.Args[0]))
-	// res := baseDir + ROOT_DIR
-	// Print("Base dir: " + res)
 	return res
 }
 
-func splitEnv(env string) [2]string {
-	var pair [2]string
-	for i := range env {
-		if env[i] == '=' {
-			pair[0] = env[:i]
-			pair[1] = env[i+1:]
-			break
-		}
-	}
-	return pair
-}
-
-// GetEnvVars returns the environment as map[string]any, the shape InOp/GetValue understand
-// (a map[string]string is invisible to InOp, which silently disabled --loadKeys)
+// GetEnvVars returns the environment as map[string]any, the shape map-key lookups and GetValue understand
+// (a map[string]string is invisible to map[string]any assertions, which silently disabled --loadKeys)
 func GetEnvVars() map[string]any {
 	envMap := make(map[string]any)
 	for _, env := range os.Environ() {
-		pair := splitEnv(env)
-		envMap[pair[0]] = pair[1]
+		if k, v, ok := strings.Cut(env, "="); ok {
+			envMap[k] = v
+		}
 	}
 	return envMap
 }

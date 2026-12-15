@@ -39,7 +39,7 @@ function test_watch_positions($exchange, $skipped_properties, $symbol) {
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $response, $symbol);
                 $now = $exchange->milliseconds();
                 for ($i = 0; $i < count($response); $i++) {
-                    test_position($exchange, $skipped_properties, $method, $response[$i], null, $now);
+                    test_position($exchange, $skipped_properties, $method, $exchange->safe_value($response, $i), null, $now);
                 }
                 assert_timestamp_order($exchange, $method, $symbol, $response);
             }

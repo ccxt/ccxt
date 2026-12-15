@@ -44,7 +44,7 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
     assert(gettype($ohlcvs) === 'array' && array_is_list($ohlcvs), $exchange->id . ' ' . $method . ' must return an array, returned ' . $log_text);
     $now = $exchange->milliseconds();
     for ($i = 0; $i < count($ohlcvs); $i++) {
-        test_ohlcv($exchange, $skipped_properties, $method, $ohlcvs[$i], $symbol, $now);
+        test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, []), $symbol, $now);
     }
     $duration_ms = $exchange->parse_timeframe($timeframe) * 1000;
     $bars_length = count($ohlcvs);
@@ -65,36 +65,42 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
     }
     // else we continue and check timestamps
     for ($i = 0; $i < $bars_length; $i++) {
-        $ohlcv = $ohlcvs[$i];
-        $bar_ts = $ohlcv[0];
-        // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-        if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToSince', $skipped_properties))) {
-            if ($i === 0 && $since !== null) {
-                assert($bar_ts >= $since, 'Returned bars earliest timestamp (' . ((string) $bar_ts) . ') is before than requested since (' . ((string) $since) . ')' . $log_text);
+        $ohlcv = $exchange->safe_list($ohlcvs, $i, []);
+        $bar_ts = $exchange->safe_integer($ohlcv, 0);
+        if ($bar_ts !== null) {
+            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+            if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToSince', $skipped_properties))) {
+                if ($i === 0 && $since !== null) {
+                    assert($bar_ts >= $since, 'Returned bars earliest timestamp (' . ((string) $bar_ts) . ') is before than requested since (' . ((string) $since) . ')' . $log_text);
+                }
             }
-        }
-        // if this is the last bar, then check if it's <= now
-        if ($i === $bars_length - 1) {
-            if (!(is_array($skipped_properties) && array_key_exists('compareToNow', $skipped_properties))) {
-                assert($bar_ts <= $now, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than current timestamp (' . ((string) $now) . ')' . $log_text);
-            }
-            // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-            if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToLimit', $skipped_properties))) {
-                if ($since !== null && $limit !== null) {
-                    $max_expected_ts = $since + ($limit * $duration_ms);
-                    assert($bar_ts <= $max_expected_ts, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than requested since + limit * duration (' . ((string) $max_expected_ts) . ')' . $log_text);
+            // if this is the last bar, then check if it's <= now
+            if ($i === $bars_length - 1) {
+                if (!(is_array($skipped_properties) && array_key_exists('compareToNow', $skipped_properties))) {
+                    assert($bar_ts <= $now, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than current timestamp (' . ((string) $now) . ')' . $log_text);
+                }
+                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToLimit', $skipped_properties))) {
+                    if ($since !== null && $limit !== null) {
+                        $max_expected_ts = $since + ($limit * $duration_ms);
+                        assert($bar_ts <= $max_expected_ts, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than requested since + limit * duration (' . ((string) $max_expected_ts) . ')' . $log_text);
+                    }
                 }
             }
         }
         // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
         if (!(is_array($skipped_properties) && array_key_exists('compareDuration', $skipped_properties))) {
             if ($i > 0) {
-                $previous_bar_ts = $ohlcvs[$i - 1][0];
-                $diff_between_current_and_previous = $bar_ts - $previous_bar_ts;
-                assert($diff_between_current_and_previous > 0, 'Difference between current bar timestamp (' . ((string) $bar_ts) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') should be positive' . $log_text);
-                // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                $is_round_number = $exchange->is_round_number($diff_between_current_and_previous / $duration_ms);
-                assert($is_round_number, 'Difference between current bar timestamp (' . ((string) $bar_ts) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') is not multiplier of duration (' . ((string) $duration_ms) . ')' . $log_text);
+                $bar_ts_int = $exchange->safe_integer($ohlcv, 0);
+                $previous_bar_ts = $exchange->safe_integer($exchange->safe_list($ohlcvs, $i - 1), 0);
+                assert(($bar_ts_int !== null) && ($previous_bar_ts !== null), 'Bar timestamp should be defined' . $log_text);
+                if (($bar_ts_int !== null) && ($previous_bar_ts !== null)) {
+                    $diff_between_current_and_previous = $bar_ts_int - $previous_bar_ts;
+                    assert($diff_between_current_and_previous > 0, 'Difference between current bar timestamp (' . ((string) $bar_ts_int) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') should be positive' . $log_text);
+                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                    $is_round_number = $exchange->is_round_number($diff_between_current_and_previous / $duration_ms);
+                    assert($is_round_number, 'Difference between current bar timestamp (' . ((string) $bar_ts_int) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') is not multiplier of duration (' . ((string) $duration_ms) . ')' . $log_text);
+                }
             }
         }
     }

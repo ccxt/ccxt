@@ -78,7 +78,7 @@ class polymarket extends \ccxt\async\polymarket {
         return $requestId;
     }
 
-    public function send_subscription(string $action, array $channels, array $messageHashes, array $subMessageHashes, array $context = array(), $params = array(), ?array $checkHashes = null): array {
+    public function send_subscription(string $action, array $channels, array $messageHashes, array $subMessageHashes, array $context = array(), $params = array(), array $checkHashes = array()): array {
         /**
          * @ignore
          * sends a subscribe or unsubscribe $request and records the $request $id so the ack can be matched back
@@ -96,10 +96,10 @@ class polymarket extends \ccxt\async\polymarket {
         // subscribed yet, so a pending entry is registered under the same
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
-        $hashesToCheck = ($checkHashes === null) ? $messageHashes : $checkHashes;
         $willSend = false;
-        for ($i = 0; $i < count($hashesToCheck); $i++) {
-            if (!(is_array($client->subscriptions) && array_key_exists($hashesToCheck[$i] ?? '', $client->subscriptions))) {
+        for ($i = 0; $i < count($checkHashes); $i++) {
+            $hashToCheck = $this->safe_string($checkHashes, $i, '');
+            if (!(is_array($client->subscriptions) && array_key_exists($hashToCheck ?? '', $client->subscriptions))) {
                 $willSend = true;
             }
         }
@@ -142,7 +142,7 @@ class polymarket extends \ccxt\async\polymarket {
         $market = $this->market($symbol);
         $symbolResolved = $this->safe_string($market, 'symbol', '');
         $messageHash = 'orderbook:' . $symbolResolved;
-        $request = $this->send_subscription('sub', array( 'book::' . $this->safe_string($market, 'id', '') ), array( $messageHash ), array( $messageHash ), array(), $params);
+        $request = $this->send_subscription('sub', array( 'book::' . $this->safe_string($market, 'id', '') ), array( $messageHash ), array( $messageHash ), array(), $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         $orderbook = Async\await($this->watch($url, $messageHash, $request, $messageHash));
         return $orderbook->limit();
@@ -172,7 +172,7 @@ class polymarket extends \ccxt\async\polymarket {
             'topic' => 'orderbook',
             'symbol' => $symbolResolved,
         );
-        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params);
+        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -229,7 +229,7 @@ class polymarket extends \ccxt\async\polymarket {
         $market = $this->market($symbol);
         $symbolResolved = $this->safe_string($market, 'symbol', '');
         $messageHash = 'ticker:' . $symbolResolved;
-        $request = $this->send_subscription('sub', array( 'tickers::' . $this->safe_string($market, 'id', '') ), array( $messageHash ), array( $messageHash ), array(), $params);
+        $request = $this->send_subscription('sub', array( 'tickers::' . $this->safe_string($market, 'id', '') ), array( $messageHash ), array( $messageHash ), array(), $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -258,7 +258,7 @@ class polymarket extends \ccxt\async\polymarket {
             'topic' => 'ticker',
             'symbol' => $symbolResolved,
         );
-        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params);
+        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -292,11 +292,14 @@ class polymarket extends \ccxt\async\polymarket {
                 $channels[] = 'tickers::' . $this->safe_string($market, 'id', '');
             }
         }
-        $request = $this->send_subscription('sub', $channels, $messageHashes, $messageHashes, array(), $params);
+        $request = $this->send_subscription('sub', $channels, $messageHashes, $messageHashes, array(), $params, $messageHashes);
         $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
         if ($this->newUpdates) {
             $result = array();
-            $result[$newTicker['symbol']] = $newTicker;
+            $newTickerSymbol = $this->safe_string($newTicker, 'symbol');
+            if ($newTickerSymbol !== null) {
+                $result[$newTickerSymbol] = $newTicker;
+            }
             return $result;
         }
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
@@ -365,11 +368,14 @@ class polymarket extends \ccxt\async\polymarket {
             $messageHashes[] = 'bidask:' . $this->safe_string($market, 'symbol', '');
             $channels[] = 'bbo::' . $this->safe_string($market, 'id', '');
         }
-        $request = $this->send_subscription('sub', $channels, $messageHashes, $messageHashes, array(), $params);
+        $request = $this->send_subscription('sub', $channels, $messageHashes, $messageHashes, array(), $params, $messageHashes);
         $ticker = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
         if ($this->newUpdates) {
             $result = array();
-            $result[$ticker['symbol']] = $ticker;
+            $tickerSymbol = $this->safe_string($ticker, 'symbol');
+            if ($tickerSymbol !== null) {
+                $result[$tickerSymbol] = $ticker;
+            }
             return $result;
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
@@ -430,7 +436,7 @@ class polymarket extends \ccxt\async\polymarket {
         $market = $this->market($symbol);
         $symbolResolved = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade:' . $symbolResolved;
-        $request = $this->send_subscription('sub', array( 'trades::' . $this->safe_string($market, 'id', '') ), array( $messageHash ), array( $messageHash ), array(), $params);
+        $request = $this->send_subscription('sub', array( 'trades::' . $this->safe_string($market, 'id', '') ), array( $messageHash ), array( $messageHash ), array(), $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         $trades = Async\await($this->watch($url, $messageHash, $request, $messageHash));
         $limitResolved = $limit;
@@ -464,7 +470,7 @@ class polymarket extends \ccxt\async\polymarket {
             'topic' => 'trades',
             'symbol' => $symbolResolved,
         );
-        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params);
+        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -490,12 +496,12 @@ class polymarket extends \ccxt\async\polymarket {
         // the asyncapi spec describes the data field as an array of trade objects while typing it
         // as a single object, so both shapes are handled here
         //
-        $data = $this->safe_value($message, 'data');
+        $dataList = $this->safe_list($message, 'data');
         $rows = array();
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $rows = $data;
+        if ($dataList !== null) {
+            $rows = $dataList;
         } else {
-            $rows[] = $data;
+            $rows[] = $this->safe_value($message, 'data');
         }
         $rowsLength = count($rows);
         if ($rowsLength === 0) {
@@ -585,7 +591,7 @@ class polymarket extends \ccxt\async\polymarket {
         }
         $messageHash = 'candles:' . $timeframe . ':' . $symbolResolved;
         $channel = 'klines::' . $this->safe_string($market, 'id', '') . '::' . $interval;
-        $request = $this->send_subscription('sub', array( $channel ), array( $messageHash ), array( $messageHash ), array(), $params);
+        $request = $this->send_subscription('sub', array( $channel ), array( $messageHash ), array( $messageHash ), array(), $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         $ohlcv = Async\await($this->watch($url, $messageHash, $request, $messageHash));
         $limitResolved = $limit;
@@ -623,7 +629,7 @@ class polymarket extends \ccxt\async\polymarket {
             'symbol' => $symbolResolved,
             'timeframe' => $timeframe,
         );
-        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params);
+        $request = $this->send_subscription('unsub', array( $channel ), array( $messageHash ), array( $subMessageHash ), $context, $params, array( $messageHash ));
         $url = $this->safe_string($this->urls['api'], 'ws');
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -775,11 +781,9 @@ class polymarket extends \ccxt\async\polymarket {
         //         }
         //     }
         //
-        $data = $this->safe_value($message, 'data');
+        $data = $this->safe_dict($message, 'data');
         $rows = array();
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $rows = $data;
-        } else {
+        if ($data !== null) {
             $rows[] = $data;
         }
         $rowsLength = count($rows);
@@ -873,12 +877,12 @@ class polymarket extends \ccxt\async\polymarket {
         //         ]
         //     }
         //
-        $data = $this->safe_value($message, 'data');
+        $dataList = $this->safe_list($message, 'data');
         $rows = array();
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $rows = $data;
+        if ($dataList !== null) {
+            $rows = $dataList;
         } else {
-            $rows[] = $data;
+            $rows[] = $this->safe_value($message, 'data');
         }
         $rowsLength = count($rows);
         if ($rowsLength === 0) {
@@ -1111,7 +1115,7 @@ class polymarket extends \ccxt\async\polymarket {
         $client->resolve($this->balance, 'balance');
     }
 
-    public function handle_ack(Client $client, mixed $message) {
+    public function handle_ack(Client $client, array $message) {
         //
         // subscribe or unsubscribe acknowledgement
         //
@@ -1123,8 +1127,8 @@ class polymarket extends \ccxt\async\polymarket {
         //     { "id": 99, "ts": 1788546831854, "data": { "status": "ok", "ts": 1788546831854, "sq": 35879934302 } }
         //
         $id = $this->safe_string($message, 'id');
-        $data = $this->safe_value($message, 'data');
-        if ((gettype($data) !== 'array' || array_keys($data) !== array_keys(array_keys($data)))) {
+        if ((gettype($message['data']) !== 'array' || array_keys($message['data']) !== array_keys(array_keys($message['data'])))) {
+            $data = $this->safe_dict($message, 'data', array());
             // post replies carry a data object - the auth op is matched back
             // through its pending entry, anything else counts like a pong
             if ($id !== null) {
@@ -1169,8 +1173,10 @@ class polymarket extends \ccxt\async\polymarket {
         $subMessageHashes = $this->safe_list($pending, 'subMessageHashes', array());
         $action = $this->safe_string($pending, 'method');
         $errorMessage = null;
-        for ($i = 0; $i < count($data); $i++) {
-            $entry = $this->safe_dict($data, $i, array());
+        $rows = $this->safe_list($message, 'data', array());
+        $rowsLength = count($rows);
+        for ($i = 0; $i < $rowsLength; $i++) {
+            $entry = $this->safe_dict($rows, $i, array());
             $status = $this->safe_string($entry, 'status');
             if ($status === 'err') {
                 $errorMessage = $this->safe_string($entry, 'error');
@@ -1179,12 +1185,12 @@ class polymarket extends \ccxt\async\polymarket {
         if ($errorMessage !== null) {
             $error = new ExchangeError($this->id . ' ' . $errorMessage);
             for ($i = 0; $i < count($messageHashes); $i++) {
-                $client->reject($error, $messageHashes[$i]);
+                $messageHash = $messageHashes[$i];
+                $client->reject($error, $messageHash);
                 // clearing the awaited hash lets a later call resend, and a
                 // failed subscribe must also clear the shared hash the base
                 // watch registered - a failed unsubscribe keeps the live
                 // subscription untouched instead
-                $messageHash = $messageHashes[$i];
                 if (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions)) {
                     unset($client->subscriptions[$messageHash]);
                 }
@@ -1223,7 +1229,8 @@ class polymarket extends \ccxt\async\polymarket {
                 }
             }
             for ($i = 0; $i < count($messageHashes); $i++) {
-                $this->clean_unsubscription($client, $subMessageHashes[$i], $messageHashes[$i]);
+                $unsubHash = $this->safe_string($messageHashes, $i);
+                $this->clean_unsubscription($client, $this->safe_string($subMessageHashes, $i), $unsubHash);
             }
         }
     }

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class LedgerEntry extends TypedMap {
@@ -25,22 +26,27 @@ public final class LedgerEntry extends TypedMap {
     @SuppressWarnings("unchecked")
     public LedgerEntry(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.direction = TypeHelper.safeString(data, "direction");
-        this.account = TypeHelper.safeString(data, "account");
-        this.referenceId = TypeHelper.safeString(data, "referenceId");
-        this.referenceAccount = TypeHelper.safeString(data, "referenceAccount");
-        this.type = TypeHelper.safeString(data, "type");
-        this.currency = TypeHelper.safeString(data, "currency");
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.before = TypeHelper.safeFloat(data, "before");
-        this.after = TypeHelper.safeFloat(data, "after");
-        this.status = TypeHelper.safeString(data, "status");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
-        this.info = TypeHelper.getInfo(data);
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.direction = this.raw.get("direction") instanceof String s && !s.isEmpty() ? s : null;
+        this.account = this.raw.get("account") instanceof String s && !s.isEmpty() ? s : null;
+        this.referenceId = this.raw.get("referenceId") instanceof String s && !s.isEmpty() ? s : null;
+        this.referenceAccount = this.raw.get("referenceAccount") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.currency = this.raw.get("currency") instanceof String s && !s.isEmpty() ? s : null;
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.before = TypeHelper.safeFloat(this.raw, "before");
+        this.after = TypeHelper.safeFloat(this.raw, "after");
+        this.status = this.raw.get("status") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

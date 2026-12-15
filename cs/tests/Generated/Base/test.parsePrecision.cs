@@ -12,9 +12,9 @@ public partial class BaseTest
             var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "sampleexchange" },
             });
-            Assert(isEqual(exchange.parsePrecision("15"), "0.000000000000001"));
-            Assert(isEqual(exchange.parsePrecision("1"), "0.1"));
-            Assert(isEqual(exchange.parsePrecision("0"), "1"));
-            Assert(isEqual(exchange.parsePrecision("-5"), "100000"));
+            Assert((exchange.parsePrecision("15") == "0.000000000000001"));
+            Assert((exchange.parsePrecision("1") == "0.1"));
+            Assert((exchange.parsePrecision("0") == "1"));
+            Assert((exchange.parsePrecision("-5") == "100000"));
         }
 }

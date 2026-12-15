@@ -7,11 +7,11 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testTrade(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol, object now, object isPublicTrade)
+    public static void testTrade(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol, object now, bool isPublicTrade)
     {
         // prediction-market structures are keyed by an outcome handle, not a `symbol`, and the
         // PredictionTrade type carries a single `fee` but omits the `fees` list entirely
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             skippedProperties = exchange.extend(new Dictionary<string, object>() {
                 { "symbol", true },
@@ -44,7 +44,7 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertSymbol(exchange, skippedProperties, method, entry, "symbol", symbol);
         //
         testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "side", new List<object>() {"buy", "sell"});
-        if (isTrue(isPublicTrade))
+        if (isPublicTrade)
         {
             // for public trades (fetchTrades & watchTrades), it must be either 'taker' or undefined
             testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "takerOrMaker", new List<object>() {"taker", null});
@@ -54,14 +54,15 @@ public partial class testMainClass : BaseTest
             testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "takerOrMaker", new List<object>() {"taker", "maker", null});
         }
         testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, entry, "fee");
-        if (!(inOp(skippedProperties, "fees")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("fees"))))
         {
             // todo: remove undefined check and probably non-empty array check later
-            if (!(getValue(entry, "fees") == null))
+            List<object> fees = exchange.safeList(entry, "fees");
+            if ((fees != null))
             {
-                for (int i = 0; i < getArrayLength(getValue(entry, "fees")); i++)
+                for (int i = 0; i < (fees?.Count ?? 0); i++)
                 {
-                    testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, getValue(entry, "fees"), i);
+                    testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, fees, i);
                 }
             }
         }

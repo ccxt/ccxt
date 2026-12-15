@@ -35,7 +35,7 @@ function test_fetch_currencies($exchange, $skipped_properties) {
             $skip_major_currency_check = (is_array($skipped_properties) && array_key_exists('activeMajorCurrencies', $skipped_properties));
             // loop
             for ($i = 0; $i < $currencies_length; $i++) {
-                $currency = $values[$i];
+                $currency = $exchange->safe_dict($values, $i, array());
                 test_currency($exchange, $skipped_properties, $method, $currency);
                 // detailed check for deposit/withdraw
                 $active = $exchange->safe_bool($currency, 'active');
@@ -68,7 +68,7 @@ function detect_currency_conflicts($exchange, $currency_values) {
     $keys = is_array($currency_values) ? array_keys($currency_values) : array();
     for ($i = 0; $i < count($keys); $i++) {
         $key = $keys[$i];
-        $currency = $currency_values[$key];
+        $currency = $exchange->safe_dict($currency_values, $key, array());
         $code = $currency['code'];
         if (!(is_array($ids) && array_key_exists($code, $ids))) {
             $ids[$code] = $currency['id'];

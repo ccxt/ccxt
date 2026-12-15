@@ -444,14 +444,20 @@ export default class bittrade extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbolsResolved = (symbols === undefined) ? this.symbols : symbols;
+        let symbolsResolved = this.marketSymbols(symbols);
+        if (symbolsResolved === undefined) {
+            symbolsResolved = this.marketSymbols(this.symbols);
+        }
         if (symbolsResolved === undefined) {
             throw new ExchangeError(this.id + ' markets not loaded');
         }
         const result = {};
         for (let i = 0; i < symbolsResolved.length; i++) {
-            const symbol = symbolsResolved[i];
-            result[symbol] = await this.fetchTradingLimitsById(this.marketId(symbol), params);
+            const symbol = this.safeString(symbolsResolved, i);
+            const limits = await this.fetchTradingLimitsById(this.marketId(symbol), params);
+            if (symbol !== undefined) {
+                result[symbol] = limits;
+            }
         }
         return result;
     }
@@ -843,8 +849,8 @@ export default class bittrade extends Exchange {
         for (let i = 0; i < tickers.length; i++) {
             const marketId = this.safeString(tickers[i], 'symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            const ticker = this.parseTicker(tickers[i], market);
+            const symbol = this.safeString(market, 'symbol', '');
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}), market);
             ticker['timestamp'] = timestamp;
             ticker['datetime'] = this.iso8601(timestamp);
             result[symbol] = ticker;
@@ -1038,7 +1044,7 @@ export default class bittrade extends Exchange {
         for (let i = 0; i < data.length; i++) {
             const trades = this.safeList(data[i], 'data', []);
             for (let j = 0; j < trades.length; j++) {
-                const trade = this.parseTrade(trades[j], market);
+                const trade = this.parseTrade(this.safeDict(trades, j, {}), market);
                 result.push(trade);
             }
         }
@@ -1492,10 +1498,10 @@ export default class bittrade extends Exchange {
         if (feeCost !== undefined) {
             let feeCurrency = undefined;
             if (side === 'sell') {
-                feeCurrency = marketResolved['quote'];
+                feeCurrency = this.safeString(marketResolved, 'quote');
             }
             else {
-                feeCurrency = marketResolved['base'];
+                feeCurrency = this.safeString(marketResolved, 'base');
             }
             fee = {
                 'cost': feeCost,
@@ -1754,12 +1760,15 @@ export default class bittrade extends Exchange {
         //    }
         //
         const successes = this.safeString(orders, 'successes');
-        let success = undefined;
+        let success = [];
         if (successes !== undefined) {
             success = successes.split(',');
         }
         else {
-            success = this.safeList(orders, 'success', []);
+            const successList = this.safeStringList(orders, ['success']);
+            if (successList !== undefined) {
+                success = successList;
+            }
         }
         const failed = this.safeList2(orders, 'errors', 'failed', []);
         const result = [];
@@ -2053,7 +2062,8 @@ export default class bittrade extends Exchange {
         if (network !== undefined) {
             // possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if (network === 'erc20') {
-                request['chain'] = currency['id'] + network;
+                const currencyId = this.safeString(currency, 'id', '');
+                request['chain'] = currencyId + network;
             }
             else {
                 request['chain'] = network + currency['id'];
@@ -2087,7 +2097,8 @@ export default class bittrade extends Exchange {
         const query = this.omit(params, this.extractParams(path));
         if (apiName === 'private' || apiName === 'v2Private') {
             this.checkRequiredCredentials();
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',

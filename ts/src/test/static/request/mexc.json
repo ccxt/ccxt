@@ -976,6 +976,25 @@
                 ]
             }
         ],
+        "fetchFundingRates": [
+            {
+                "description": "all swap markets",
+                "method": "fetchFundingRates",
+                "url": "https://api.mexc.com/api/v1/contract/funding_rate",
+                "input": []
+            },
+            {
+                "description": "filtered by symbols",
+                "method": "fetchFundingRates",
+                "url": "https://api.mexc.com/api/v1/contract/funding_rate",
+                "input": [
+                    [
+                        "BTC/USDT:USDT",
+                        "ETH/USDT:USDT"
+                    ]
+                ]
+            }
+        ],
         "fetchPositionsHistory": [
             {
                 "description": "with no arguments",

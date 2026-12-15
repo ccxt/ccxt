@@ -483,57 +483,55 @@ public partial class cryptomus : Exchange
         //
         List<object> coins = this.safeList(response, "result");
         Dictionary<string, object> groupedById = this.groupBy(coins, "currency_code");
-        List<object> groupedArray = new List<object>(groupedById.Values);
-        return this.parseCurrencies(groupedArray);
-    }
-
-    public override Dictionary<string, object> parseCurrency(object rawCurrency)
-    {
-        // currency here is array of networks
-        string? id = null; // all entries have same id, as they were grouped by
-        string? code = null;
-        Dictionary<string, object> networks = new Dictionary<string, object>() {};
-        for (int i = 0; i < getArrayLength(rawCurrency); i++)
+        List<object> keys = new List<object>(groupedById.Keys);
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            IDictionary<string, object> networkEntry = this.safeDict(rawCurrency, i);
-            // set ID on first loop
-            if ((id == null))
+            string? key = ((string)keys[i]);
+            List<object> chains = ((List<object>)((key != null && groupedById.ContainsKey(key) ? groupedById[key] : null)));
+            string? id = this.safeString(this.safeDict(chains, 0), "currency_code"); // all entries have same id, as they were grouped by
+            string? code = this.safeCurrencyCode(id);
+            Dictionary<string, object> networks = new Dictionary<string, object>() {};
+            for (int j = 0; j < (chains?.Count ?? 0); j++)
             {
-                id = this.safeString(networkEntry, "currency_code");
-                code = this.safeCurrencyCode(id);
+                IDictionary<string, object> networkEntry = this.safeDict(chains, j);
+                string? networkId = this.safeString(networkEntry, "network_code");
+                string? networkCode = this.networkIdToCode(networkId, code);
+                if ((networkCode != null))
+                {
+                    networks[(string)networkCode] = new Dictionary<string, object>() {
+                        { "id", networkId },
+                        { "network", networkCode },
+                        { "limits", new Dictionary<string, object>() {
+                            { "withdraw", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(networkEntry, "min_withdraw") },
+                                { "max", this.safeNumber(networkEntry, "max_withdraw") },
+                            } },
+                            { "deposit", new Dictionary<string, object>() {
+                                { "min", this.safeNumber(networkEntry, "min_deposit") },
+                                { "max", this.safeNumber(networkEntry, "max_deposit") },
+                            } },
+                        } },
+                        { "active", null },
+                        { "deposit", this.safeBool(networkEntry, "can_deposit") },
+                        { "withdraw", this.safeBool(networkEntry, "can_withdraw") },
+                        { "fee", null },
+                        { "precision", null },
+                        { "info", networkEntry },
+                    };
+                }
             }
-            string? networkId = this.safeString(networkEntry, "network_code");
-            string? networkCode = this.networkIdToCode(networkId, code);
-            if ((networkCode != null))
+            if ((code != null))
             {
-                networks[(string)networkCode] = new Dictionary<string, object>() {
-                    { "id", networkId },
-                    { "network", networkCode },
-                    { "limits", new Dictionary<string, object>() {
-                        { "withdraw", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(networkEntry, "min_withdraw") },
-                            { "max", this.safeNumber(networkEntry, "max_withdraw") },
-                        } },
-                        { "deposit", new Dictionary<string, object>() {
-                            { "min", this.safeNumber(networkEntry, "min_deposit") },
-                            { "max", this.safeNumber(networkEntry, "max_deposit") },
-                        } },
-                    } },
-                    { "active", null },
-                    { "deposit", this.safeBool(networkEntry, "can_deposit") },
-                    { "withdraw", this.safeBool(networkEntry, "can_withdraw") },
-                    { "fee", null },
-                    { "precision", null },
-                    { "info", networkEntry },
-                };
+                result[(string)code] = this.safeCurrencyStructure(new Dictionary<string, object>() {
+                    { "id", id },
+                    { "code", code },
+                    { "networks", networks },
+                    { "info", chains },
+                });
             }
         }
-        return this.safeCurrencyStructure(new Dictionary<string, object>() {
-            { "id", id },
-            { "code", code },
-            { "networks", networks },
-            { "info", rawCurrency },
-        });
+        return ((IDictionary<string, object>)((object)(result)));
     }
 
     /**
@@ -565,14 +563,14 @@ public partial class cryptomus : Exchange
         return this.parseTicker(response, market);
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
         //         "price": "78450.4"
         //     }
         //
-        Dictionary<string, object> marketResolved = this.safeMarket(null, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(((string)null), market);
         string? last = this.safeString(ticker, "price");
         return this.safeTicker(new Dictionary<string, object>() {
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
@@ -834,7 +832,7 @@ public partial class cryptomus : Exchange
         if ((type == "market"))
         {
             (bool?, IDictionary<string, object>) requiresPriceAndParams = this.handleOptionBoolAndParams(paramsCost, "createOrder", "createMarketBuyOrderRequiresPrice", true);
-            object paramsMarket = paramsCost;
+            IDictionary<string, object> paramsMarket = paramsCost;
             if (sideBuy)
             {
                 paramsMarket = requiresPriceAndParams.Item2;
@@ -988,7 +986,7 @@ public partial class cryptomus : Exchange
         List<object> orders = new List<object>() {};
         for (int i = 0; i < result.Count; i++)
         {
-            orders.Add(ccxt.BaseExchange.FromOrder(this.parseOrder(result[i], market)));
+            orders.Add(ccxt.BaseExchange.FromOrder(this.parseOrder(this.safeDict(result, i, new Dictionary<string, object>() {}), market)));
         }
         return ccxt.BaseExchange.ToOrderList(orders);
     }
@@ -1050,7 +1048,7 @@ public partial class cryptomus : Exchange
         return this.parseOrders(result, market, null, null);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // createOrder
@@ -1248,7 +1246,7 @@ public partial class cryptomus : Exchange
         List<object> symbols = this.symbols;
         if ((symbols == null))
         {
-            return ccxt.BaseExchange.ToTradingFees(result);
+            return new ccxt.TradingFees(result);
         }
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
@@ -1263,7 +1261,7 @@ public partial class cryptomus : Exchange
                 { "tiers", tiers },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public virtual Dictionary<string, object> parseFeeTiers(IList<object> feeTiers, IDictionary<string, object>? market = null)
@@ -1287,13 +1285,13 @@ public partial class cryptomus : Exchange
         };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? endpoint = this.implodeParams(path, parameters);
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
         if ((apiUrl == null))
@@ -1322,7 +1320,7 @@ public partial class cryptomus : Exchange
             }
             string jsonParamsBase64 = this.stringToBase64(jsonParams);
             string stringToSign = (jsonParamsBase64 + this.secret);
-            string signature = ((string)this.hash(this.encode(stringToSign), md5));
+            string signature = ((string)this.hash(stringToSign, md5));
             privateHeaders["sign"] = signature;
             string? privateBody = ((method != "GET")) ? jsonParams : null;
             return new Dictionary<string, object>() {
@@ -1347,30 +1345,30 @@ public partial class cryptomus : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         string? codeError = this.safeString(response, "code");
         string? message = this.safeString(response, "message");
         if ((codeError != null))
         {
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), codeError, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, codeError, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         } else if ((message != null))
         {
             //
             //      {"message":"Minimum amount 15 USDT","state":1}
             //
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }

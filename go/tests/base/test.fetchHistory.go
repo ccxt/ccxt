@@ -20,7 +20,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		"fetchHistoryCacheSize": 2,
 		"enableRateLimit":       false,
 	}, map[string]any{}, exchange)
-	assert(ccxt.IsEqual(ExchangeProp(exchange, "fetchHistoryCacheSize"), 2), "fetchHistoryCacheSize should be 2")
+	assert(IsEqual(ExchangeProp(exchange, "fetchHistoryCacheSize", nil), 2), "fetchHistoryCacheSize should be 2")
 	var trueAssertion bool = (exchange.ParseNumber(nil) == nil)
 
 	{
@@ -47,7 +47,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		}()
 
 	}
-	assert((ccxt.GetArrayLength((exchange.GetFetchCache())) == 1), "fetchHistoryCache should be an array with 1 element")
+	assert((len((exchange.GetFetchCache())) == 1), "fetchHistoryCache should be an array with 1 element")
 
 	{
 		func() (ret_ any) {
@@ -73,7 +73,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		}()
 
 	}
-	assert((ccxt.GetArrayLength((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
+	assert((len((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
 
 	{
 		func() (ret_ any) {
@@ -99,7 +99,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		}()
 
 	}
-	assert((ccxt.GetArrayLength((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
+	assert((len((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
 	assert((1+1 < 3), "sample assertion")
 	return nil
 }

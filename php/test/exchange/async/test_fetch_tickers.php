@@ -34,7 +34,8 @@ function fetch_tickers_helper_test($exchange, $skipped_properties, $arg_symbols,
         $method = 'fetchTickers';
         $response = \React\Async\await($exchange->fetch_tickers($arg_symbols, $arg_params));
         assert_dictionary_response($exchange, $method, $response, $exchange->json($arg_symbols));
-        $values = is_array($response) ? array_values($response) : array();
+        $response_dict = $exchange->extend($response, array());
+        $values = is_array($response_dict) ? array_values($response_dict) : array();
         $checked_symbol = null;
         if ($arg_symbols !== null && count($arg_symbols) === 1) {
             $checked_symbol = $arg_symbols[0];
@@ -42,12 +43,12 @@ function fetch_tickers_helper_test($exchange, $skipped_properties, $arg_symbols,
         assert_non_emtpy_array($exchange, $skipped_properties, $method, $values, $checked_symbol);
         for ($i = 0; $i < count($values); $i++) {
             // todo: symbol check here
-            $ticker = $values[$i];
+            $ticker = $exchange->safe_dict($values, $i, array());
             try {
                 test_ticker($exchange, $skipped_properties, $method, $ticker, $checked_symbol);
             } catch(\Throwable $ex) {
                 $ohlcv = null;
-                $ticker_symbol = $ticker['symbol'];
+                $ticker_symbol = $exchange->safe_string($ticker, 'symbol');
                 if (($ticker_symbol !== null) && ticker_exception_needs_ohlcv($ex, $exchange, $ticker)) {
                     $ohlcv = \React\Async\await($exchange->fetch_ohlcv($ticker_symbol, '1d', null, 5));
                 }
@@ -60,7 +61,8 @@ function fetch_tickers_helper_test($exchange, $skipped_properties, $arg_symbols,
 
 
 function fetch_tickers_amounts_test($exchange, $skipped_properties, $tickers) {
-    $tickers_values = is_array($tickers) ? array_values($tickers) : array();
+    $tickers_dict = $exchange->extend($tickers, array());
+    $tickers_values = is_array($tickers_dict) ? array_values($tickers_dict) : array();
     if (!(is_array($skipped_properties) && array_key_exists('checkActiveSymbols', $skipped_properties))) {
         //
         // ensure all "active" symbols have tickers

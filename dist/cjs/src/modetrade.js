@@ -811,11 +811,11 @@ class modetrade extends modetrade$1["default"] {
         const timestamp = this.safeInteger(trade, 'executed_timestamp');
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString(trade, 'executed_price');
         const amount = this.safeString(trade, 'executed_quantity');
         const order_id = this.safeString(trade, 'order_id');
-        const fee = this.parseTokenAndFeeTemp(trade, 'fee_asset', 'fee');
+        const fee = this.parseTokenAndFeeTemp(this.extend({}, trade), 'fee_asset', 'fee');
         const cost = Precise["default"].stringMul(price, amount);
         const side = this.safeStringLower(trade, 'side');
         let takerOrMaker = undefined;
@@ -1604,7 +1604,7 @@ class modetrade extends modetrade$1["default"] {
         const clientOrderId = this.omitZero(this.safeString2(order, 'client_order_id', 'clientOrderId')); // Somehow, this always returns 0 for limit order
         const marketId = this.safeString(order, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString2(order, 'order_price', 'price');
         const amount = this.safeString2(order, 'order_quantity', 'quantity'); // This is base amount
         const cost = this.safeString2(order, 'order_amount', 'amount'); // This is quote amount
@@ -1751,7 +1751,7 @@ class modetrade extends modetrade$1["default"] {
         const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (paramsChildOrders !== undefined);
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringLower(params, 'timeInForce');
-        const postOnly = this.isPostOnly(isMarket, undefined, params);
+        const postOnly = this.isPostOnly(isMarket, false, params);
         let orderQtyKey = 'order_quantity';
         if (isConditional) {
             orderQtyKey = 'quantity';
@@ -1797,7 +1797,7 @@ class modetrade extends modetrade$1["default"] {
             request['algo_type'] = 'STOP';
         }
         else if (hasStopLoss || hasTakeProfit) {
-            request['algo_type'] = 'TP_SL';
+            request['algo_type'] = 'BRACKET';
             const outterOrder = {
                 'symbol': market['id'],
                 'reduce_only': false,
@@ -1810,25 +1810,37 @@ class modetrade extends modetrade$1["default"] {
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeNumber2(stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossScalar = this.safeNumber(params, 'stopLoss'); // the shorthand form passes the trigger directly
+                const stopLossLimit = this.safeNumber(stopLoss, 'price');
+                const stopLossTrigger = this.safeNumber(stopLoss, 'triggerPrice', this.safeNumber(stopLoss, 'price', stopLossScalar));
                 const stopLossOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision(symbol, stopLossPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': this.priceToPrecision(symbol, stopLossTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true,
                 };
+                if (stopLossLimit !== undefined) {
+                    stopLossOrder['type'] = 'LIMIT';
+                    stopLossOrder['price'] = this.priceToPrecision(symbol, stopLossLimit);
+                }
                 childOrders.push(stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeNumber2(takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitScalar = this.safeNumber(params, 'takeProfit');
+                const takeProfitLimit = this.safeNumber(takeProfit, 'price');
+                const takeProfitTrigger = this.safeNumber(takeProfit, 'triggerPrice', this.safeNumber(takeProfit, 'price', takeProfitScalar));
                 const takeProfitOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision(symbol, takeProfitPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': this.priceToPrecision(symbol, takeProfitTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true,
                 };
+                if (takeProfitLimit !== undefined) {
+                    takeProfitOrder['type'] = 'LIMIT';
+                    takeProfitOrder['price'] = this.priceToPrecision(symbol, takeProfitLimit);
+                }
                 childOrders.push(takeProfitOrder);
             }
             outterOrder['child_orders'] = childOrders;
@@ -1908,8 +1920,15 @@ class modetrade extends modetrade$1["default"] {
             //
         }
         const data = this.safeDict(response, 'data', {});
-        data['timestamp'] = this.safeInteger(response, 'timestamp');
-        const order = this.parseOrder(data, market);
+        const rows = this.safeList(data, 'rows');
+        let orderData = data;
+        if (rows !== undefined) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict(rows, 0, {});
+        }
+        const parsedInput = this.extend(orderData, { 'timestamp': this.safeInteger(response, 'timestamp') });
+        const order = this.parseOrder(parsedInput, market);
         order['type'] = type;
         return order;
     }
@@ -1935,8 +1954,8 @@ class modetrade extends modetrade$1["default"] {
             }
             const type = this.safeString(rawOrder, 'type', '');
             const side = this.safeString(rawOrder, 'side');
-            const amount = this.safeValue(rawOrder, 'amount');
-            const price = this.safeValue(rawOrder, 'price');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const triggerPrice = this.safeString2(orderParams, 'triggerPrice', 'stopPrice');
             const stopLoss = this.safeDict(orderParams, 'stopLoss');
@@ -2033,7 +2052,7 @@ class modetrade extends modetrade$1["default"] {
             const orderType = type.toUpperCase();
             const timeInForce = this.safeStringLower(paramsOmitted, 'timeInForce');
             const isMarket = orderType === 'MARKET';
-            const postOnly = this.isPostOnly(isMarket, undefined, paramsOmitted);
+            const postOnly = this.isPostOnly(isMarket, false, paramsOmitted);
             if (postOnly) {
                 request['order_type'] = 'POST_ONLY';
             }
@@ -2319,7 +2338,7 @@ class modetrade extends modetrade$1["default"] {
         // }
         //
         const orders = this.safeDict(response, 'data', response);
-        return this.parseOrder(orders, market);
+        return this.parseOrder(this.extend({}, orders), market);
     }
     /**
      * @method

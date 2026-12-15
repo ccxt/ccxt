@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testDepositWithdrawal(BaseExchange exchange, object skippedProperties, object method, object entry, object requestedCode, object now)
+    public static void testDepositWithdrawal(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry, object requestedCode, object now)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -32,14 +32,14 @@ public partial class testMainClass : BaseTest
         List<object> emptyAllowedFor = new List<object>() {"address", "addressTo", "addressFrom", "tag", "tagTo", "tagFrom"}; // below we still do assertion for to/from
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, entry, now);
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "currency"), requestedCode);
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("currency") ? entry["currency"] : null), requestedCode);
         testSharedMethods.assertUnifiedNetworkCode(exchange, skippedProperties, method, entry, exchange.safeString(entry, "network"));
         //
         testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "status", new List<object>() {"ok", "pending", "failed", "rejected", "canceled"});
         testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "type", new List<object>() {"deposit", "withdrawal"});
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
         testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, entry, "fee");
-        if ((getValue(entry, "type") is "deposit"))
+        if (((entry != null && entry.ContainsKey("type") ? entry["type"] : null) is "deposit"))
         {
             testSharedMethods.assertType(exchange, skippedProperties, entry, "addressFrom", format);
         } else

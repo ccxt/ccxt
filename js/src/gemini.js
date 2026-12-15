@@ -567,6 +567,9 @@ export default class gemini extends Exchange {
     async fetchMarketsFromWeb(params = {}) {
         const data = await this.fetchWebEndpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
+        if (typeof data !== 'string') {
+            throw new NotSupported(error);
+        }
         const tables = data.split('tbody>');
         const numTables = tables.length;
         if (numTables < 2) {
@@ -691,7 +694,7 @@ export default class gemini extends Exchange {
         const fetchUsdtMarkets = this.safeList(this.options, 'fetchUsdtMarkets', []);
         const result = [];
         for (let i = 0; i < fetchUsdtMarkets.length; i++) {
-            const marketId = fetchUsdtMarkets[i];
+            const marketId = this.safeString(fetchUsdtMarkets, i, '');
             const request = {
                 'symbol': marketId,
             };
@@ -718,7 +721,7 @@ export default class gemini extends Exchange {
         const brokenPairs = this.safeList(this.options, 'brokenPairs', []);
         const marketIds = [];
         let allMarketIds = [];
-        if (Array.isArray(marketIdsRaw)) {
+        if (marketIdsRaw !== undefined) {
             allMarketIds = marketIdsRaw;
         }
         for (let i = 0; i < allMarketIds.length; i++) {
@@ -729,7 +732,7 @@ export default class gemini extends Exchange {
         if (this.safeBool(options, 'fetchDetailsForAllSymbols', false)) {
             const promises = [];
             for (let i = 0; i < marketIds.length; i++) {
-                const marketId = marketIds[i];
+                const marketId = this.safeString(marketIds, i, '');
                 const request = {
                     'symbol': marketId,
                 };
@@ -761,7 +764,7 @@ export default class gemini extends Exchange {
             if (tradingPairs !== undefined) {
                 const indexedTradingPairs = this.indexBy(tradingPairs, 0);
                 for (let i = 0; i < marketIds.length; i++) {
-                    const marketId = marketIds[i];
+                    const marketId = this.safeString(marketIds, i, '');
                     const pairInfo = this.safeList(indexedTradingPairs, marketId.toUpperCase());
                     if (pairInfo !== undefined && !this.inArray(marketId, brokenPairs)) {
                         const parsed = this.parseMarket(pairInfo);
@@ -843,7 +846,7 @@ export default class gemini extends Exchange {
         }
         else {
             // if no detailed API was called, then parse either string or array
-            if (isString) {
+            if (typeof response === 'string') {
                 marketId = response;
             }
             else {
@@ -851,6 +854,9 @@ export default class gemini extends Exchange {
                 tickSize = this.parseNumber(this.parsePrecision(this.safeString(response, 1))); // priceTickDecimalPlaces
                 amountPrecision = this.parseNumber(this.parsePrecision(this.safeString(response, 2))); // quantityTickDecimalPlaces
                 minSize = this.safeNumber(response, 3); // quantityMinimum
+            }
+            if (marketId === undefined) {
+                throw new ExchangeError(this.id + ' parseMarket() missing marketId');
             }
             const marketIdUpper = marketId.toUpperCase();
             const isPerp = (marketIdUpper.indexOf('PERP') >= 0);
@@ -866,7 +872,12 @@ export default class gemini extends Exchange {
                 }
             }
             else {
-                const quoteCurrencies = this.handleOption('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                const quoteCurrenciesOption = this.handleOption('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                let quoteCurrencies = [];
+                const quoteCurrenciesList = this.safeStringList([quoteCurrenciesOption], [0]);
+                if (quoteCurrenciesList !== undefined) {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
                 for (let i = 0; i < quoteCurrencies.length; i++) {
                     const quoteCurrency = this.safeString(quoteCurrencies, i, '');
                     if (marketIdWithoutPerp.endsWith(quoteCurrency)) {
@@ -1023,6 +1034,7 @@ export default class gemini extends Exchange {
         return this.parseTicker(response, market);
     }
     async fetchTickerV1AndV2(symbol, params = {}) {
+        await this.loadMarkets();
         const tickerPromiseA = this.fetchTickerV1(symbol, params);
         const tickerPromiseB = this.fetchTickerV2(symbol, params);
         const [tickerA, tickerB] = await Promise.all([tickerPromiseA, tickerPromiseB]);
@@ -1104,7 +1116,7 @@ export default class gemini extends Exchange {
         let base = undefined;
         let quote = undefined;
         if ((marketId !== undefined) && (marketResolved === undefined)) {
-            const idLength = marketId.length - 0;
+            const idLength = marketId.length;
             if (idLength === 7) {
                 baseId = marketId.slice(0, 4);
                 quoteId = marketId.slice(4, 7);
@@ -1503,7 +1515,6 @@ export default class gemini extends Exchange {
         else {
             type = this.safeString(order, 'type');
         }
-        const fee = undefined;
         const marketId = this.safeString(order, 'symbol');
         const symbol = this.safeSymbol(marketId, market);
         const id = this.safeString(order, 'order_id');
@@ -1545,7 +1556,7 @@ export default class gemini extends Exchange {
             'amount': amount,
             'filled': filled,
             'remaining': remaining,
-            'fee': fee,
+            'fee': undefined,
             'trades': undefined,
         }, market);
     }
@@ -2017,7 +2028,7 @@ export default class gemini extends Exchange {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        const codeValue = currency['code'];
+        const codeValue = this.safeString(currency, 'code', '');
         const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         if (networkCode === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchDepositAddresses() requires a network parameter');
@@ -2134,12 +2145,12 @@ export default class gemini extends Exchange {
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -2161,11 +2172,7 @@ export default class gemini extends Exchange {
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        let candles = [];
-        if (Array.isArray(response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit);
+        return this.parseOHLCVs(response, market, timeframe, since, limit);
     }
     /**
      * @method

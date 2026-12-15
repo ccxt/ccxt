@@ -5,7 +5,7 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.cryptomus import ImplicitAPI
-from ccxt.base.types import Balances, Currencies, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees
+from ccxt.base.types import Balances, Bool, Currencies, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadSymbol
@@ -427,49 +427,47 @@ class cryptomus(Exchange, ImplicitAPI):
         #
         coins = self.safe_list(response, 'result')
         groupedById = self.group_by(coins, 'currency_code')
-        groupedArray = list(groupedById.values())
-        return self.parse_currencies(groupedArray)
-
-    def parse_currency(self, rawCurrency: list) -> CurrencyInterface:
-        # currency here is array of networks
-        id = None  # all entries have same id, as they were grouped by
-        code = None
-        networks = {}
-        for i in range(0, len(rawCurrency)):
-            networkEntry = self.safe_dict(rawCurrency, i)
-            # set ID on first loop
-            if id is None:
-                id = self.safe_string(networkEntry, 'currency_code')
-                code = self.safe_currency_code(id)
-            networkId = self.safe_string(networkEntry, 'network_code')
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'limits': {
-                        'withdraw': {
-                            'min': self.safe_number(networkEntry, 'min_withdraw'),
-                            'max': self.safe_number(networkEntry, 'max_withdraw'),
+        keys = list(groupedById.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = groupedById[key]
+            id = self.safe_string(self.safe_dict(chains, 0), 'currency_code')  # all entries have same id, as they were grouped by
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(chains)):
+                networkEntry = self.safe_dict(chains, j)
+                networkId = self.safe_string(networkEntry, 'network_code')
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(networkEntry, 'min_withdraw'),
+                                'max': self.safe_number(networkEntry, 'max_withdraw'),
+                            },
+                            'deposit': {
+                                'min': self.safe_number(networkEntry, 'min_deposit'),
+                                'max': self.safe_number(networkEntry, 'max_deposit'),
+                            },
                         },
-                        'deposit': {
-                            'min': self.safe_number(networkEntry, 'min_deposit'),
-                            'max': self.safe_number(networkEntry, 'max_deposit'),
-                        },
-                    },
-                    'active': None,
-                    'deposit': self.safe_bool(networkEntry, 'can_deposit'),
-                    'withdraw': self.safe_bool(networkEntry, 'can_withdraw'),
-                    'fee': None,
-                    'precision': None,
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'networks': networks,
-            'info': rawCurrency,
-        })
+                        'active': None,
+                        'deposit': self.safe_bool(networkEntry, 'can_deposit'),
+                        'withdraw': self.safe_bool(networkEntry, 'can_withdraw'),
+                        'fee': None,
+                        'precision': None,
+                        'info': networkEntry,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'id': id,
+                    'code': code,
+                    'networks': networks,
+                    'info': chains,
+                })
+        return result
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -851,7 +849,7 @@ class cryptomus(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         orders = []
         for i in range(0, len(result)):
-            orders.append(self.parse_order(result[i], market))
+            orders.append(self.parse_order(self.safe_dict(result, i, {}), market))
         return orders
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1154,7 +1152,7 @@ class cryptomus(Exchange, ImplicitAPI):
                 url += '?' + query
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         codeError = self.safe_string(response, 'code')

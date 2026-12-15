@@ -7,15 +7,15 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchLedger(BaseExchange exchange, object skippedProperties, object code)
+    async static public Task<object> testFetchLedger(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchLedger";
-        object items = await invokeExchangeDynamically(exchange, "fetchLedger", code);
+        List<Dictionary<string, object>> items = await invokeExchangeDynamicallyDictList(exchange, "fetchLedger", code);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, items, code);
         Int64 now = exchange.milliseconds();
-        for (int i = 0; i < getArrayLength(items); i++)
+        for (int i = 0; i < (items?.Count ?? 0); i++)
         {
-            testLedgerEntry(exchange, skippedProperties, method, getValue(items, i), code, now);
+            testLedgerEntry(exchange, skippedProperties, method, (items != null && i >= 0 && i < items.Count ? items[i] : null), code, now);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, code, items);
         return true;

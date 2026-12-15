@@ -45,7 +45,7 @@ public partial class bitfinex : ccxt.bitfinex
         });
     }
 
-    public async virtual Task<object> subscribe(string channel, string? symbol, object parameters = null)
+    public async virtual Task<T> subscribe<T>(string channel, string? symbol, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -62,17 +62,19 @@ public partial class bitfinex : ccxt.bitfinex
             { "channel", channel },
             { "symbol", marketId },
         };
-        object result = await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, new Dictionary<string, object>() {
+        T result = await this.watch<T>(url, messageHash, this.deepExtend(request, parameters), messageHash, new Dictionary<string, object>() {
             { "checksum", false },
         });
         bool? checksum = this.safeBool(this.options, "checksum", true);
         if ((checksum == true) && ((channel == "book")))
         {
-            object sub = (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash) ? client.subscriptions[messageHash] : null);
+            IDictionary<string, object> sub = this.safeDict(client.subscriptions, messageHash);
             bool? subChecksum = this.safeBool(sub, "checksum", false);
             if (((sub != null)) && subChecksum != true)
             {
-                ((IDictionary<string,object>)(client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash) ? client.subscriptions[messageHash] : null))["checksum"] = true;
+                Dictionary<string, object> subUpdated = this.extend(new Dictionary<string, object>() {}, sub);
+                subUpdated["checksum"] = true;
+                ((IDictionary<string,object>)client.subscriptions)[messageHash] = subUpdated;
                 await client.send(new Dictionary<string, object>() {
                     { "event", "conf" },
                     { "flags", 131072 },
@@ -113,7 +115,7 @@ public partial class bitfinex : ccxt.bitfinex
         return await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription);
     }
 
-    public async virtual Task<object> subscribePrivate(object messageHash)
+    public async virtual Task<T> subscribePrivate<T>(string messageHash)
     {
         if ((this.markets == null))
         {
@@ -121,7 +123,7 @@ public partial class bitfinex : ccxt.bitfinex
         }
         await this.authenticate();
         string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null));
-        return await this.watch(url, messageHash, null, 1);
+        return await this.watch<T>(url, messageHash, null, 1);
     }
 
     /**
@@ -162,7 +164,7 @@ public partial class bitfinex : ccxt.bitfinex
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ohlcv.getLimit(symbolValue, limit));
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
@@ -176,7 +178,7 @@ public partial class bitfinex : ccxt.bitfinex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {bool} true if successfully unsubscribed, false otherwise
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, IDictionary<string, object> parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -212,7 +214,7 @@ public partial class bitfinex : ccxt.bitfinex
         return await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription);
     }
 
-    public virtual void handleOHLCV(WebSocketClient client, object message, object subscription)
+    public virtual void handleOHLCV(WebSocketClient client, IList<object> message, object subscription)
     {
         //
         // initial snapshot
@@ -260,17 +262,7 @@ public partial class bitfinex : ccxt.bitfinex
         //   ]
         //
         List<object> data = this.safeList(message, 1, new List<object>() {});
-        List<object> ohlcvs = new List<object>() {};
         List<object> first = this.safeList(data, 0);
-        if ((first != null))
-        {
-            // snapshot
-            ohlcvs = data;
-        } else
-        {
-            // update
-            ohlcvs = new List<object>() {data};
-        }
         string channel = this.safeString(subscription, "channel", "");
         string? key = this.safeString(subscription, "key", "");
         List<object> keyParts = key.Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
@@ -278,7 +270,7 @@ public partial class bitfinex : ccxt.bitfinex
         string? marketId = this.safeString(keyParts, 2, "");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? timeframe = this.findTimeframe(interval);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ((((channel + ":") + interval) + ":") + marketId);
         this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null), timeframe));
@@ -286,13 +278,21 @@ public partial class bitfinex : ccxt.bitfinex
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
-        int ohlcvsLength = (ohlcvs?.Count ?? 0);
-        for (Int64 i = 0; i < ohlcvsLength; i++)
+        if ((first != null))
         {
-            IList<object> parsed = this.parseOHLCV(this.safeList(ohlcvs, ((ohlcvsLength - i) - 1)), market);
-            stored.append(parsed);
+            // snapshot
+            int dataLength = data.Count;
+            for (Int64 i = 0; i < dataLength; i++)
+            {
+                IList<object> parsed = this.parseOHLCV(this.safeList(data, ((dataLength - i) - 1)), market);
+                stored.append(parsed);
+            }
+        } else
+        {
+            // update
+            stored.append(this.parseOHLCV(data, market));
         }
         client.resolve(stored, messageHash);
     }
@@ -310,13 +310,13 @@ public partial class bitfinex : ccxt.bitfinex
     public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object trades = await this.subscribe("trades", symbol, parameters);
+        ccxt.pro.ArrayCache trades = await this.subscribe<ccxt.pro.ArrayCache>("trades", symbol, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbol, limit));
+            limitResolved = trades.getLimit(symbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     /**
@@ -357,13 +357,13 @@ public partial class bitfinex : ccxt.bitfinex
             string? marketId = this.safeString(market, "id", "");
             messageHash = ("myTrade:" + marketId);
         }
-        object trades = await this.subscribePrivate(messageHash);
+        ccxt.pro.ArrayCache trades = await this.subscribePrivate<ccxt.pro.ArrayCache>(messageHash);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbol, limit));
+            limitResolved = trades.getLimit(symbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(this.toArray(trades), symbol, since, limitResolved, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true));
     }
 
     /**
@@ -377,7 +377,7 @@ public partial class bitfinex : ccxt.bitfinex
     public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToTicker(await this.subscribe("ticker", symbol, parameters));
+        return ccxt.BaseExchange.ToTicker(await this.subscribe<object>("ticker", symbol, parameters));
     }
 
     /**
@@ -394,7 +394,7 @@ public partial class bitfinex : ccxt.bitfinex
         return await this.unSubscribe("ticker", "ticker", symbol, parameters);
     }
 
-    public virtual void handleMyTrade(WebSocketClient client, object message, object subscription = null)
+    public virtual void handleMyTrade(WebSocketClient client, IList<object> message, object subscription = null)
     {
         //
         // trade execution
@@ -441,7 +441,7 @@ public partial class bitfinex : ccxt.bitfinex
         client.resolve(tradesArray, messageHash);
     }
 
-    public virtual void handleTrades(WebSocketClient client, object message, object subscription)
+    public virtual void handleTrades(WebSocketClient client, IList<object> message, object subscription)
     {
         //
         // initial snapshot
@@ -477,14 +477,14 @@ public partial class bitfinex : ccxt.bitfinex
         string? marketId = this.safeString(subscription, "symbol", "");
         Dictionary<string, object> market = this.safeMarket(marketId);
         Int64? tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((stored == null))
         {
             stored = new ArrayCache(tradesLimit);
             this.trades[(string)symbol] = stored;
         }
-        int messageLength = getArrayLength(message);
+        int messageLength = (message?.Count ?? 0);
         if ((messageLength == 2))
         {
             // initial snapshot
@@ -569,7 +569,7 @@ public partial class bitfinex : ccxt.bitfinex
         List<object> trade = this.safeList(tradeResult, "result", new List<object>() {});
         int numFields = trade.Count;
         bool isPublic = numFields <= 8;
-        object marketId = null;
+        string? marketId = null;
         if (!isPublic)
         {
             marketId = this.safeString(trade, 1);
@@ -578,7 +578,7 @@ public partial class bitfinex : ccxt.bitfinex
         int createdKey = isPublic ? 1 : 2;
         int priceKey = isPublic ? 3 : 5;
         int amountKey = isPublic ? 2 : 4;
-        marketId = (marketResolved != null && marketResolved.ContainsKey("id") ? marketResolved["id"] : null);
+        marketId = this.safeString(marketResolved, "id");
         string? type = this.safeString(trade, 6);
         if ((type != null))
         {
@@ -640,7 +640,7 @@ public partial class bitfinex : ccxt.bitfinex
         }, marketResolved);
     }
 
-    public virtual void handleTicker(WebSocketClient client, object message, object subscription)
+    public virtual void handleTicker(WebSocketClient client, IList<object> message, object subscription)
     {
         //
         // [
@@ -686,8 +686,8 @@ public partial class bitfinex : ccxt.bitfinex
         //         220.05,        // 10 LOW float Daily low
         //     ]
         //
-        Dictionary<string, object> marketResolved = this.safeMarket(null, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        Dictionary<string, object> marketResolved = this.safeMarket(((string)null), market);
+        string? symbol = this.safeString(marketResolved, "symbol", "");
         string? last = this.safeString(ticker, 6);
         string? change = this.safeString(ticker, 4);
         return this.safeTicker(new Dictionary<string, object>() {
@@ -744,11 +744,11 @@ public partial class bitfinex : ccxt.bitfinex
         {
             request["len"] = limit; // string, number of price points, '25', '100', default = '25'
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe("book", symbol, this.deepExtend(request, parameters)));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>("book", symbol, this.deepExtend(request, parameters));
         return (orderbook as IOrderBook).limit().Copy();
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object message, object subscription)
+    public virtual void handleOrderBook(WebSocketClient client, IList<object> message, object subscription)
     {
         //
         // first message (snapshot)
@@ -783,7 +783,7 @@ public partial class bitfinex : ccxt.bitfinex
         string? prec = this.safeString(subscription, "prec", "P0");
         bool isRaw = (prec == "R0");
         // if it is an initial snapshot
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             Int64? limit = this.safeInteger(subscription, "len");
             if (isRaw)
@@ -801,11 +801,11 @@ public partial class bitfinex : ccxt.bitfinex
                 List<object> deltas = this.safeList(message, 1, new List<object>() {});
                 for (int i = 0; i < deltas.Count; i++)
                 {
-                    object rawDelta = deltas[i];
+                    List<object> rawDelta = this.safeList(deltas, i);
                     double? delta2 = this.safeNumber(rawDelta, 2);
-                    object size = ((delta2 != null) && (!(delta2 >= 0))) ? (delta2 = -delta2) : delta2;
+                    double? size = ((delta2 != null) && (!(delta2 >= 0))) ? (delta2 = -delta2) : delta2;
                     string side = ((delta2 != null) && (!(delta2 >= 0))) ? "asks" : "bids";
-                    object bookside = (orderbook != null && side != null && orderbook.ContainsKey(side) ? orderbook[side] : null);
+                    ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
                     string? idString = this.safeString(rawDelta, 0);
                     double? price = this.safeFloat(rawDelta, 1);
                     (bookside as IOrderBookSide).storeArray(new List<object>() {price, size, idString});
@@ -823,9 +823,9 @@ public partial class bitfinex : ccxt.bitfinex
                     }
                     double? counter = this.safeNumber(delta, 1);
                     double? price = this.safeNumber(delta, 0);
-                    object size = ((!(deltaAmount >= 0))) ? (deltaAmount = -deltaAmount) : deltaAmount;
+                    double? size = ((!(deltaAmount >= 0))) ? (deltaAmount = -deltaAmount) : deltaAmount;
                     string side = ((!(deltaAmount >= 0))) ? "asks" : "bids";
-                    object bookside = (orderbook != null && side != null && orderbook.ContainsKey(side) ? orderbook[side] : null);
+                    ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, side);
                     (bookside as IOrderBookSide).storeArray(new List<object>() {price, size, counter});
                 }
             }
@@ -842,7 +842,7 @@ public partial class bitfinex : ccxt.bitfinex
                 double? deltas2 = this.safeNumber(deltas, 2);
                 object size = ((deltas2 != null) && (!(deltas2 >= 0))) ? (deltas2 = -deltas2) : deltas2;
                 string side = ((deltas2 != null) && (!(deltas2 >= 0))) ? "asks" : "bids";
-                object bookside = (orderbookItem != null && side != null && orderbookItem.ContainsKey(side) ? orderbookItem[side] : null);
+                ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbookItem, side);
                 // price = 0 means that you have to remove the order from your book
                 object amount = Precise.stringGt(price, "0") ? size : "0";
                 string? idString = this.safeString(deltas, 0);
@@ -854,7 +854,7 @@ public partial class bitfinex : ccxt.bitfinex
                 string? price = this.safeString(deltas, 0);
                 string? size = Precise.stringLt(amount, "0") ? Precise.stringNeg(amount) : amount;
                 string side = Precise.stringLt(amount, "0") ? "asks" : "bids";
-                object bookside = (orderbookItem != null && side != null && orderbookItem.ContainsKey(side) ? orderbookItem[side] : null);
+                ccxt.pro.IOrderBookSide bookside = this.safeValue<ccxt.pro.IOrderBookSide>(orderbookItem, side);
                 (bookside as IOrderBookSide).storeArray(new List<object> {this.parseNumber(price), this.parseNumber(size), this.parseNumber(counter)});
             }
             client.resolve(orderbook, messageHash);
@@ -877,8 +877,8 @@ public partial class bitfinex : ccxt.bitfinex
         }
         int depth = 25; // covers the first 25 bids and asks
         List<object> stringArray = new List<object>() {};
-        object bids = (book != null && book.ContainsKey("bids") ? book["bids"] : null);
-        object asks = (book != null && book.ContainsKey("asks") ? book["asks"] : null);
+        ccxt.pro.IOrderBookSide bids = this.safeValue<ccxt.pro.IOrderBookSide>(book, "bids");
+        ccxt.pro.IOrderBookSide asks = this.safeValue<ccxt.pro.IOrderBookSide>(book, "asks");
         string? prec = this.safeString(subscription, "prec", "P0");
         bool isRaw = (prec == "R0");
         int idToCheck = isRaw ? 2 : 0;
@@ -889,16 +889,32 @@ public partial class bitfinex : ccxt.bitfinex
             List<object> ask = this.safeList(asks, i);
             if ((bid != null))
             {
-                stringArray.Add(this.numberToString(this.safeNumber(bid, idToCheck)));
-                stringArray.Add(this.numberToString(this.safeNumber(bid, 1)));
+                string? bidId = this.numberToString(this.safeNumber(bid, idToCheck));
+                if ((bidId != null))
+                {
+                    stringArray.Add(bidId);
+                }
+                string? bidAmount = this.numberToString(this.safeNumber(bid, 1));
+                if ((bidAmount != null))
+                {
+                    stringArray.Add(bidAmount);
+                }
             }
             if ((ask != null))
             {
-                stringArray.Add(this.numberToString(this.safeNumber(ask, idToCheck)));
+                string? askId = this.numberToString(this.safeNumber(ask, idToCheck));
+                if ((askId != null))
+                {
+                    stringArray.Add(askId);
+                }
                 double? aski1 = this.safeNumber(ask, 1);
                 if ((aski1 != null))
                 {
-                    stringArray.Add(this.numberToString((aski1 = -aski1)));
+                    string? askAmount = this.numberToString((aski1 = -aski1));
+                    if ((askAmount != null))
+                    {
+                        stringArray.Add(askAmount);
+                    }
                 }
             }
         }
@@ -935,10 +951,10 @@ public partial class bitfinex : ccxt.bitfinex
         }
         string? balanceType = this.safeString(parameters, "wallet", "exchange"); // exchange, margin
         string messageHash = ("balance:" + balanceType);
-        return ccxt.BaseExchange.ToBalances(await this.subscribePrivate(messageHash));
+        return ccxt.BaseExchange.ToBalances(await this.subscribePrivate<object>(messageHash));
     }
 
-    public virtual void handleBalance(WebSocketClient client, object message, object subscription)
+    public virtual void handleBalance(WebSocketClient client, IList<object> message, object subscription)
     {
         //
         // snapshot (exchange + margin together)
@@ -1003,18 +1019,18 @@ public partial class bitfinex : ccxt.bitfinex
         //   ]
         //
         string? updateType = this.safeString(message, 1);
-        List<object> data = new List<object>() {};
-        if (updateType == "ws")
-        {
-            data = this.safeList(message, 2);
-        } else
-        {
-            data = new List<object> {this.safeList(message, 2)};
-        }
+        List<object> payload = this.safeList(message, 2, new List<object>() {});
+        bool isSnapshot = (updateType == "ws");
+        int snapshotLength = payload.Count;
+        int balancesLength = isSnapshot ? snapshotLength : 1;
         Dictionary<string, object> updatedTypes = new Dictionary<string, object>() {};
-        for (int i = 0; i < (data?.Count ?? 0); i++)
+        for (int i = 0; i < balancesLength; i++)
         {
-            object rawBalance = data[i];
+            List<object> rawBalance = this.safeList(message, 2, new List<object>() {});
+            if (isSnapshot)
+            {
+                rawBalance = this.safeList(payload, i, new List<object>() {});
+            }
             string? currencyId = this.safeString(rawBalance, 1);
             string? code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> balance = this.parseWsBalance(rawBalance);
@@ -1037,7 +1053,7 @@ public partial class bitfinex : ccxt.bitfinex
         }
     }
 
-    public virtual Dictionary<string, object> parseWsBalance(object balance)
+    public virtual Dictionary<string, object> parseWsBalance(IList<object> balance)
     {
         //
         //     [
@@ -1061,7 +1077,7 @@ public partial class bitfinex : ccxt.bitfinex
         return account;
     }
 
-    public virtual object handleSystemStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSystemStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -1088,19 +1104,22 @@ public partial class bitfinex : ccxt.bitfinex
         string? subMessageHash = this.safeString(client.subscriptions, unSubChannel, "");
         IDictionary<string, object> subscription = this.safeDict(client.subscriptions, ("unsubscribe:" + subMessageHash));
         ((IDictionary<string,object>)client.subscriptions).Remove(unSubChannel);
-        List<object> messageHashes = this.safeList(subscription, "messageHashes", new List<object>() {});
+        List<object> messageHashes = this.safeStringList(subscription, new List<object>() {"messageHashes"});
         List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
-        for (int i = 0; i < messageHashes.Count; i++)
+        if ((messageHashes != null))
         {
-            object messageHash = messageHashes[i];
-            string? subHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
-            this.cleanUnsubscription(client, subHash, messageHash);
+            for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
+            {
+                string? messageHash = this.safeValue<string>(messageHashes, i);
+                string? subHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
+                this.cleanUnsubscription(client, subHash, messageHash);
+            }
         }
         this.cleanCache(subscription);
         return true;
     }
 
-    public virtual object handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -1157,13 +1176,13 @@ public partial class bitfinex : ccxt.bitfinex
         var client = this.client(url);
         string messageHash = "authenticated";
         var future = client.reusableFuture(messageHash);
-        object authenticated = this.safeValue(client.subscriptions, messageHash);
-        if ((authenticated == null))
+        bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
+        if (!authenticated)
         {
             // the auth nonce shares the increasing-nonce requirement (and the counter) with REST requests signed by the same key
             Int64? nonce = this.incrementingNonce();
             string payload = ("AUTH" + ((object)nonce).ToString());
-            string signature = this.hmac(this.encode(payload), this.encode(this.secret), sha384, "hex");
+            string signature = this.hmac(payload, this.secret, sha384, "hex");
             string eventVar = "auth";
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "apiKey", this.apiKey },
@@ -1223,16 +1242,16 @@ public partial class bitfinex : ccxt.bitfinex
             string? marketId = this.safeString(market, "id", "");
             messageHash = ("orders:" + marketId);
         }
-        object orders = await this.subscribePrivate(messageHash);
+        ccxt.pro.ArrayCache orders = await this.subscribePrivate<ccxt.pro.ArrayCache>(messageHash);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, symbol, limit));
+            limitResolved = orders.getLimit(symbol, limit);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(this.toArray(orders), symbol, since, limitResolved, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true));
     }
 
-    public virtual void handleOrders(WebSocketClient client, object message, object subscription)
+    public virtual void handleOrders(WebSocketClient client, IList<object> message, object subscription)
     {
         //
         // limit order
@@ -1292,15 +1311,14 @@ public partial class bitfinex : ccxt.bitfinex
             }
             for (int i = 0; i < data.Count; i++)
             {
-                object value = data[i];
-                ccxt.Order parsed = this.parseWsOrder(value);
-                string? symbol = this.safeString(ccxt.BaseExchange.FromOrder(parsed), "symbol", "");
+                Dictionary<string, object> parsed = this.parseWsOrderRow(this.safeList(data, i, new List<object>() {}));
+                string? symbol = this.safeString(parsed, "symbol", "");
                 symbolIds[(string)symbol] = true;
-                orders.append(ccxt.BaseExchange.FromOrder(parsed));
+                orders.append(parsed);
             }
         } else
         {
-            Dictionary<string, object> parsed = ccxt.BaseExchange.FromOrder(this.parseWsOrder(data));
+            Dictionary<string, object> parsed = this.parseWsOrderRow(data);
             orders.append(parsed);
             string? symbol = this.safeString(parsed, "symbol", "");
             symbolIds[(string)symbol] = true;
@@ -1329,7 +1347,7 @@ public partial class bitfinex : ccxt.bitfinex
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseWsOrder(object order, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsOrderRow(IList<object> order, IDictionary<string, object>? market = null)
     {
         //
         //   [
@@ -1396,7 +1414,7 @@ public partial class bitfinex : ccxt.bitfinex
         Int64? timestamp = this.safeInteger2(order, 5, 4);
         string? average = this.safeString(order, 17);
         string? stopPrice = ((string)this.omitZero(this.safeString(order, 18)));
-        return this.safeOrder(new Dictionary<string, object>() {
+        return ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
             { "info", order },
             { "id", id },
             { "clientOrderId", clientOrderId },
@@ -1417,10 +1435,10 @@ public partial class bitfinex : ccxt.bitfinex
             { "fee", null },
             { "cost", null },
             { "trades", null },
-        }, marketResolved);
+        }, marketResolved));
     }
 
-    public override void handleListMessage(WebSocketClient client, object message)
+    public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
         string? channelId = this.safeString(message, 0);
         string? heartbeat = this.safeString(message, 1);
@@ -1461,7 +1479,7 @@ public partial class bitfinex : ccxt.bitfinex
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     [

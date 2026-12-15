@@ -19,7 +19,7 @@ function test_fetch_margin_modes($exchange, $skipped_properties, $symbol) {
         $margin_mode_keys = is_array($margin_modes) ? array_keys($margin_modes) : array();
         assert_non_emtpy_array($exchange, $skipped_properties, $method, $margin_modes, $symbol);
         for ($i = 0; $i < count($margin_mode_keys); $i++) {
-            $margin_mode = $margin_modes[$margin_mode_keys[$i]];
+            $margin_mode = $exchange->safe_value($margin_modes, $margin_mode_keys[$i]);
             assert_non_emtpy_array($exchange, $skipped_properties, $method, $margin_mode, $symbol);
             test_margin_mode($exchange, $skipped_properties, $method, $margin_mode);
         }

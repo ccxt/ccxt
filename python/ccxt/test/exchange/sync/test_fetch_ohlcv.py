@@ -46,7 +46,7 @@ def helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, tim
     assert isinstance(ohlcvs, list), exchange.id + ' ' + method + ' must return an array, returned ' + log_text
     now = exchange.milliseconds()
     for i in range(0, len(ohlcvs)):
-        test_ohlcv(exchange, skipped_properties, method, ohlcvs[i], symbol, now)
+        test_ohlcv(exchange, skipped_properties, method, exchange.safe_list(ohlcvs, i, []), symbol, now)
     duration_ms = exchange.parse_timeframe(timeframe) * 1000
     bars_length = len(ohlcvs)
     # check bars amounts, to be between 0 and limit
@@ -63,27 +63,31 @@ def helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, tim
         return
     # else we continue and check timestamps
     for i in range(0, bars_length):
-        ohlcv = ohlcvs[i]
-        bar_ts = ohlcv[0]
-        # if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-        if not ('compareTimestampToSince' in skipped_properties):
-            if i == 0 and since is not None:
-                assert bar_ts >= since, 'Returned bars earliest timestamp (' + str(bar_ts) + ') is before than requested since (' + str(since) + ')' + log_text
-        # if this is the last bar, then check if it's <= now
-        if i == bars_length - 1:
-            if not ('compareToNow' in skipped_properties):
-                assert bar_ts <= now, 'Returned bars latest timestamp (' + str(bar_ts) + ') is after than current timestamp (' + str(now) + ')' + log_text
-            # and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-            if not ('compareTimestampToLimit' in skipped_properties):
-                if since is not None and limit is not None:
-                    max_expected_ts = since + (limit * duration_ms)
-                    assert bar_ts <= max_expected_ts, 'Returned bars latest timestamp (' + str(bar_ts) + ') is after than requested since + limit * duration (' + str(max_expected_ts) + ')' + log_text
+        ohlcv = exchange.safe_list(ohlcvs, i, [])
+        bar_ts = exchange.safe_integer(ohlcv, 0)
+        if bar_ts is not None:
+            # if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+            if not ('compareTimestampToSince' in skipped_properties):
+                if i == 0 and since is not None:
+                    assert bar_ts >= since, 'Returned bars earliest timestamp (' + str(bar_ts) + ') is before than requested since (' + str(since) + ')' + log_text
+            # if this is the last bar, then check if it's <= now
+            if i == bars_length - 1:
+                if not ('compareToNow' in skipped_properties):
+                    assert bar_ts <= now, 'Returned bars latest timestamp (' + str(bar_ts) + ') is after than current timestamp (' + str(now) + ')' + log_text
+                # and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                if not ('compareTimestampToLimit' in skipped_properties):
+                    if since is not None and limit is not None:
+                        max_expected_ts = since + (limit * duration_ms)
+                        assert bar_ts <= max_expected_ts, 'Returned bars latest timestamp (' + str(bar_ts) + ') is after than requested since + limit * duration (' + str(max_expected_ts) + ')' + log_text
         # we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
         if not ('compareDuration' in skipped_properties):
             if i > 0:
-                previous_bar_ts = ohlcvs[i - 1][0]
-                diff_between_current_and_previous = bar_ts - previous_bar_ts
-                assert diff_between_current_and_previous > 0, 'Difference between current bar timestamp (' + str(bar_ts) + ') and previous bar timestamp (' + str(previous_bar_ts) + ') should be positive' + log_text
-                # ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                is_round_number = exchange.is_round_number(diff_between_current_and_previous / duration_ms)
-                assert is_round_number, 'Difference between current bar timestamp (' + str(bar_ts) + ') and previous bar timestamp (' + str(previous_bar_ts) + ') is not multiplier of duration (' + str(duration_ms) + ')' + log_text
+                bar_ts_int = exchange.safe_integer(ohlcv, 0)
+                previous_bar_ts = exchange.safe_integer(exchange.safe_list(ohlcvs, i - 1), 0)
+                assert (bar_ts_int is not None) and (previous_bar_ts is not None), 'Bar timestamp should be defined' + log_text
+                if (bar_ts_int is not None) and (previous_bar_ts is not None):
+                    diff_between_current_and_previous = bar_ts_int - previous_bar_ts
+                    assert diff_between_current_and_previous > 0, 'Difference between current bar timestamp (' + str(bar_ts_int) + ') and previous bar timestamp (' + str(previous_bar_ts) + ') should be positive' + log_text
+                    # ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                    is_round_number = exchange.is_round_number(diff_between_current_and_previous / duration_ms)
+                    assert is_round_number, 'Difference between current bar timestamp (' + str(bar_ts_int) + ') and previous bar timestamp (' + str(previous_bar_ts) + ') is not multiplier of duration (' + str(duration_ms) + ')' + log_text

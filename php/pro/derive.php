@@ -61,7 +61,8 @@ class derive extends \ccxt\async\derive {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
         return $newValue;
     }
 
@@ -434,7 +435,8 @@ class derive extends \ccxt\async\derive {
         if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
             unset($this->orderbooks[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_trades_un_subscription(Client $client, string $topic) {
@@ -445,7 +447,8 @@ class derive extends \ccxt\async\derive {
         if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
             unset($this->trades[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_ticker_un_subscription(Client $client, string $topic) {
@@ -465,17 +468,20 @@ class derive extends \ccxt\async\derive {
             $error = new UnsubscribeError($this->id . ' ' . $bidAskHash);
             $client->reject($error, $bidAskHash);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_orders_un_subscription(Client $client, string $topic) {
         $this->orders = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_my_trades_un_subscription(Client $client, string $topic) {
         $this->myTrades = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_un_subscribe(Client $client, array $message): array {
@@ -559,7 +565,7 @@ class derive extends \ccxt\async\derive {
         //
         //
         $params = $this->safe_dict($message, 'params');
-        $data = $this->safe_dict($params, 'data', array());
+        $data = $this->safe_list($params, 'data', array());
         $topic = $this->safe_string($params, 'channel', '');
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
@@ -571,7 +577,7 @@ class derive extends \ccxt\async\derive {
             $tradesArray = new ArrayCache($limit);
         }
         for ($i = 0; $i < count($data); $i++) {
-            $trade = $this->parse_trade($data[$i]);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()));
             $tradesArray->append($trade);
         }
         $this->trades[$symbol] = $tradesArray;
@@ -865,7 +871,7 @@ class derive extends \ccxt\async\derive {
         $topic = $this->safe_string($params, 'channel');
         $rawTrades = $this->safe_list($params, 'data', array());
         for ($i = 0; $i < count($rawTrades); $i++) {
-            $trade = $this->parse_trade($rawTrades[$i]);
+            $trade = $this->parse_trade($this->safe_dict($rawTrades, $i, array()));
             $myTrades->append($trade);
             $client->resolve($myTrades, $topic);
             if ($topic !== null) {

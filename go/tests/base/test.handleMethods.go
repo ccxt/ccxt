@@ -20,16 +20,18 @@ func HelperTestHandleMarketTypeAndParams() {
 	var initialParams map[string]any = map[string]any{
 		"defaultType": "valueFromParam",
 	}
-	var market any = exchange.SafeMarket("TEST1/TEST2")
-	ccxt.AddElementToObject(market, "type", "spot")
+	var market map[string]any = exchange.SafeMarket("TEST1/TEST2")
+	market["type"] = "spot"
 	//
 	// ########### test different variations ###########
 	//
 	// case #1, should prevail: param
 	//
 	marketType1, params1 := exchange.HandleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault")
-	Assert(func() bool { _, ok := initialParams["defaultType"]; return ok }())
-	Assert(!(ccxt.InOp(params1, "defaultType")))
+	_, hasIn1 := initialParams["defaultType"]
+	Assert(hasIn1)
+	_, hasIn2 := params1["defaultType"]
+	Assert(!hasIn2)
 	Assert((marketType1 != nil && *marketType1 == "valueFromParam"))
 	//
 	// case #2, should prevail: market.type
@@ -54,11 +56,11 @@ func HelperTestHandleMarketTypeAndParams() {
 	//
 	// case #6, should prevail: spot (because hardcoded in base)
 	//
-	ccxt.AddElementToObject(exchange.Options, "defaultType", nil)
+	exchange.Options.Store("defaultType", nil)
 	marketType6, params6 := exchange.HandleMarketTypeAndParams("fetchY", nil, map[string]any{}, nil)
 	Assert((marketType6 != nil && *marketType6 == "spot"))
 	// fake assertion to avoid unused vars
-	Assert(!ccxt.IsEqual(params1, nil) || !ccxt.IsEqual(params2, nil) || !ccxt.IsEqual(params3, nil) || !ccxt.IsEqual(params4, nil) || !ccxt.IsEqual(params5, nil) || !ccxt.IsEqual(params6, nil))
+	Assert((params1 != nil) || (params2 != nil) || (params3 != nil) || (params4 != nil) || (params5 != nil) || (params6 != nil))
 }
 func HelperTestHandleTypedOptions() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
@@ -76,31 +78,25 @@ func HelperTestHandleTypedOptions() {
 	}, map[string]any{}, exchange)
 	marginMode, params1 := exchange.HandleMarginModeAndParams("fetchX", map[string]any{}, "cross")
 	Assert((marginMode != nil && *marginMode == "isolated"))
-	utaparams2Variable := ccxt.TupleSlice(exchange.HandleOptionBoolAndParams(map[string]any{}, "fetchX", "uta", false))
-	uta := ccxt.GetValue(utaparams2Variable, 0)
-	params2 := ccxt.GetValue(utaparams2Variable, 1)
+	uta, params2 := exchange.HandleOptionBoolAndParams(map[string]any{}, "fetchX", "uta", false)
 	Assert(uta)
 	absent, params3 := exchange.HandleOptionStringAndParams(map[string]any{}, "fetchX", "absentKey", "fallback")
 	Assert((absent != nil && *absent == "fallback"))
-	fromParamsparams4Variable := ccxt.TupleSlice(exchange.HandleOptionStringAndParams(map[string]any{
+	fromParams, params4 := exchange.HandleOptionStringAndParams(map[string]any{
 		"absentKey": "p",
-	}, "fetchX", "absentKey", "fallback"))
-	var fromParams *string = ccxt.SafeStringPtr(ccxt.GetValue(fromParamsparams4Variable, 0))
-	params4 := ccxt.GetValue(fromParamsparams4Variable, 1)
+	}, "fetchX", "absentKey", "fallback")
 	Assert((fromParams != nil && *fromParams == "p"))
-	Assert(!(ccxt.InOp(params4, "absentKey")))
+	_, hasIn1 := params4["absentKey"]
+	Assert(!hasIn1)
 	// "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
-	boolStringparams5Variable := ccxt.TupleSlice(exchange.HandleOptionBoolAndParams(map[string]any{}, "fetchX", "boolString", true))
-	boolString := ccxt.GetValue(boolStringparams5Variable, 0)
-	params5 := ccxt.GetValue(boolStringparams5Variable, 1)
-	Assert(boolString == false)
-	boolNumberparams6Variable := ccxt.TupleSlice(exchange.HandleOptionBoolAndParams(map[string]any{
+	boolString, params5 := exchange.HandleOptionBoolAndParams(map[string]any{}, "fetchX", "boolString", true)
+	Assert((boolString == false))
+	boolNumber, params6 := exchange.HandleOptionBoolAndParams(map[string]any{
 		"boolNumber": 1,
-	}, "fetchX", "boolNumber", false))
-	boolNumber := ccxt.GetValue(boolNumberparams6Variable, 0)
-	params6 := ccxt.GetValue(boolNumberparams6Variable, 1)
-	Assert(boolNumber == true)
-	Assert(!(ccxt.InOp(params6, "boolNumber")))
+	}, "fetchX", "boolNumber", false)
+	Assert((boolNumber == true))
+	_, hasIn2 := params6["boolNumber"]
+	Assert(!hasIn2)
 	var caught bool = false
 
 	{
@@ -124,8 +120,8 @@ func HelperTestHandleTypedOptions() {
 
 	}
 	assert(caught, "a non-boolean option should have thrown")
-	Assert(params5 != nil)
-	Assert(!ccxt.IsEqual(params1, nil) || (params2 != nil) || !ccxt.IsEqual(params3, nil))
+	Assert((params5 != nil))
+	Assert((params1 != nil) || (params2 != nil) || (params3 != nil))
 }
 func TestHandleMethods() {
 	HelperTestHandleMarketTypeAndParams()

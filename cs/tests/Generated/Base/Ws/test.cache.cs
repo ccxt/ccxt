@@ -25,7 +25,7 @@ public partial class BaseTest
                 { "symbol", "BTC/USDT" },
                 { "data", 4 },
             });
-            Assert(equals(arrayCache, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(arrayCache), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "data", 2 },
         }, new Dictionary<string, object>() {
@@ -34,7 +34,7 @@ public partial class BaseTest
         }, new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "data", 4 },
-        }}));
+        }})));
             arrayCache.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "data", 5 },
@@ -51,7 +51,7 @@ public partial class BaseTest
                 { "symbol", "BTC/USDT" },
                 { "data", 8 },
             });
-            Assert(equals(arrayCache, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(arrayCache), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "data", 6 },
         }, new Dictionary<string, object>() {
@@ -60,16 +60,16 @@ public partial class BaseTest
         }, new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "data", 8 },
-        }}));
+        }})));
             arrayCache.clear();
             arrayCache.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "data", 1 },
             });
-            Assert(equals(arrayCache, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(arrayCache), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "data", 1 },
-        }}));
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -82,10 +82,10 @@ public partial class BaseTest
                 { "symbol", "BTC/USDT" },
                 { "data", 2 },
             });
-            Assert(equals(arraycache2, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(arraycache2), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "data", 2 },
-        }}));
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -94,10 +94,10 @@ public partial class BaseTest
             List<object> ohlcv2 = new List<object>() {200, 5, 6, 7};
             timestampCache.append(ohlcv1);
             timestampCache.append(ohlcv2);
-            Assert(equals(timestampCache, new List<object>() {ohlcv1, ohlcv2}));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(timestampCache), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {ohlcv1, ohlcv2})));
             List<object> modify2 = new List<object>() {200, 10, 11, 12};
             timestampCache.append(modify2);
-            Assert(equals(timestampCache, new List<object>() {ohlcv1, modify2}));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(timestampCache), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {ohlcv1, modify2})));
             
         // ----------------------------------------------------------------------------
         
@@ -120,7 +120,7 @@ public partial class BaseTest
             cacheSymbolId.append(object1);
             cacheSymbolId.append(object2);
             cacheSymbolId.append(object3); // should update index 0
-            Assert(equals(cacheSymbolId, new List<object>() {object2, object3}));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {object2, object3})));
             
         // ----------------------------------------------------------------------------
         
@@ -133,7 +133,7 @@ public partial class BaseTest
                     { "i", i },
                 });
             }
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "6" },
             { "i", 6 },
@@ -153,7 +153,7 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "10" },
             { "i", 10 },
-        }}));
+        }})));
             for (int i = 1; i < 11; i++)
             {
                 cacheSymbolId5.append(new Dictionary<string, object>() {
@@ -162,7 +162,7 @@ public partial class BaseTest
                     { "i", (i + 10L) },
                 });
             }
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "6" },
             { "i", 16 },
@@ -182,14 +182,14 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "10" },
             { "i", 20 },
-        }}));
+        }})));
             Dictionary<string, object> middle = new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "8" },
                 { "i", 28 },
             };
             cacheSymbolId5.append(middle);
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "6" },
             { "i", 16 },
@@ -209,14 +209,14 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "8" },
             { "i", 28 },
-        }}));
+        }})));
             Dictionary<string, object> otherMiddle = new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "7" },
                 { "i", 27 },
             };
             cacheSymbolId5.append(otherMiddle);
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "6" },
             { "i", 16 },
@@ -236,7 +236,7 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "7" },
             { "i", 27 },
-        }}));
+        }})));
             for (int i = 30; i < 33; i++)
             {
                 cacheSymbolId5.append(new Dictionary<string, object>() {
@@ -245,7 +245,7 @@ public partial class BaseTest
                     { "i", (i + 10L) },
                 });
             }
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "8" },
             { "i", 28 },
@@ -265,14 +265,14 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "32" },
             { "i", 42 },
-        }}));
+        }})));
             Dictionary<string, object> first = new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "8" },
                 { "i", 38 },
             };
             cacheSymbolId5.append(first);
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "7" },
             { "i", 27 },
@@ -292,14 +292,14 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "8" },
             { "i", 38 },
-        }}));
+        }})));
             Dictionary<string, object> another = new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "30" },
                 { "i", 50 },
             };
             cacheSymbolId5.append(another);
-            Assert(equals(cacheSymbolId5, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolId5), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "7" },
             { "i", 27 },
@@ -319,7 +319,7 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "30" },
             { "i", 50 },
-        }}));
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -335,8 +335,8 @@ public partial class BaseTest
                     { "i", i },
                 });
             }
-            object limited = cacheSymbolId2.getLimit(symbol, null);
-            Assert(isEqual(initialLength, limited));
+            Int64? limited = cacheSymbolId2.getLimit(symbol, null);
+            Assert((initialLength == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -352,10 +352,10 @@ public partial class BaseTest
             }
             int outsideLimit = 5;
             limited = cacheSymbolId3.getLimit(symbol, outsideLimit);
-            Assert(isEqual(appendItemsLength, limited));
+            Assert((appendItemsLength == limited));
             outsideLimit = 2; // if limit < newsUpdate that should be returned
             limited = cacheSymbolId3.getLimit(symbol, outsideLimit);
-            Assert(isEqual(outsideLimit, limited));
+            Assert((outsideLimit == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -372,7 +372,7 @@ public partial class BaseTest
                 });
             }
             limited = cacheSymbolId4.getLimit(null, null);
-            Assert(isEqual(initialLength, limited));
+            Assert((initialLength == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -388,10 +388,10 @@ public partial class BaseTest
             }
             outsideLimit = 5;
             limited = cacheSymbolId6.getLimit(symbol, outsideLimit);
-            Assert(isEqual(appendItemsLength, limited));
+            Assert((appendItemsLength == limited));
             outsideLimit = 2; // if limit < newsUpdate that should be returned
             limited = cacheSymbolId6.getLimit(symbol, outsideLimit);
-            Assert(isEqual(outsideLimit, limited));
+            Assert((outsideLimit == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -416,9 +416,9 @@ public partial class BaseTest
             });
             outsideLimit = 5;
             limited = cacheSymbolId7.getLimit(symbol, outsideLimit);
-            object limited2 = cacheSymbolId7.getLimit(null, outsideLimit);
-            Assert(isEqual(limited, 1));
-            Assert(isEqual(limited2, 2));
+            Int64? limited2 = cacheSymbolId7.getLimit(null, outsideLimit);
+            Assert((limited == 1));
+            Assert((limited2 == 2));
             
         // ----------------------------------------------------------------------------
         
@@ -430,7 +430,7 @@ public partial class BaseTest
                 timestampCache2.append(new List<object>() {(i * 10L), (i * 10L), (i * 10L), (i * 10L)});
             }
             limited = timestampCache2.getLimit(null, null);
-            Assert(isEqual(initialLength, limited));
+            Assert((initialLength == limited));
             appendItemsLength = 3;
             for (int i = 0; i < appendItemsLength; i++)
             {
@@ -438,10 +438,10 @@ public partial class BaseTest
             }
             outsideLimit = 5;
             limited = timestampCache2.getLimit(null, outsideLimit);
-            Assert(isEqual(appendItemsLength, limited));
+            Assert((appendItemsLength == limited));
             outsideLimit = 2; // if limit < newsUpdate that should be returned
             limited = timestampCache2.getLimit(null, outsideLimit);
-            Assert(isEqual(outsideLimit, limited));
+            Assert((outsideLimit == limited));
             
         // ----------------------------------------------------------------------------
         
@@ -473,7 +473,7 @@ public partial class BaseTest
                 { "i", 6 },
             }); // second order is closed
             limited = cacheSymbolId8.getLimit(null, outsideLimit); // watch all orders
-            Assert(isEqual(limited, 1)); // one new update
+            Assert((limited == 1)); // one new update
             
         // ----------------------------------------------------------------------------
         
@@ -492,8 +492,8 @@ public partial class BaseTest
                 { "id", "two" },
                 { "i", 1 },
             }); // create second order
-            Assert(isEqual(cacheSymbolId9.getLimit(null, outsideLimit), 2)); // watch all orders
-            Assert(isEqual(cacheSymbolId9.getLimit(symbol, outsideLimit), 1)); // watch by symbol
+            Assert((cacheSymbolId9.getLimit(null, outsideLimit) == 2)); // watch all orders
+            Assert((cacheSymbolId9.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
             cacheSymbolId9.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "id", "one" },
@@ -504,8 +504,8 @@ public partial class BaseTest
                 { "id", "two" },
                 { "i", 2 },
             }); // update second order
-            Assert(isEqual(cacheSymbolId9.getLimit(symbol, outsideLimit), 1)); // watch by symbol
-            Assert(isEqual(cacheSymbolId9.getLimit(null, outsideLimit), 2)); // watch all orders
+            Assert((cacheSymbolId9.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
+            Assert((cacheSymbolId9.getLimit(null, outsideLimit) == 2)); // watch all orders
             cacheSymbolId9.append(new Dictionary<string, object>() {
                 { "symbol", symbol2 },
                 { "id", "two" },
@@ -516,7 +516,7 @@ public partial class BaseTest
                 { "id", "three" },
                 { "i", 3 },
             }); // create third order
-            Assert(isEqual(cacheSymbolId9.getLimit(null, outsideLimit), 2)); // watch all orders
+            Assert((cacheSymbolId9.getLimit(null, outsideLimit) == 2)); // watch all orders
             
         // ----------------------------------------------------------------------------
         
@@ -534,13 +534,13 @@ public partial class BaseTest
                 { "side", "short" },
                 { "contracts", 0 },
             }); // first position is closed
-            Assert(isEqual(cacheSymbolSide.getLimit(symbol, outsideLimit), 1)); // limit position
+            Assert((cacheSymbolSide.getLimit(symbol, outsideLimit) == 1)); // limit position
             cacheSymbolSide.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "short" },
                 { "contracts", 1 },
             }); // create first position
-            Assert(isEqual(cacheSymbolSide.getLimit(symbol, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide.getLimit(symbol, outsideLimit) == 1)); // watch all positions
             
         // ----------------------------------------------------------------------------
         
@@ -553,19 +553,19 @@ public partial class BaseTest
                 { "side", "short" },
                 { "contracts", 1 },
             }); // create first position
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all positions
             cacheSymbolSide2.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "short" },
                 { "contracts", 0 },
             }); // first position is closed
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all positions
             cacheSymbolSide2.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "long" },
                 { "contracts", 3 },
             }); // create second position
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all positions
             cacheSymbolSide2.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "long" },
@@ -576,7 +576,7 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 1 },
             }); // second position is reduced
-            Assert(isEqual(cacheSymbolSide2.getLimit(null, outsideLimit), 1)); // watch all orders
+            Assert((cacheSymbolSide2.getLimit(null, outsideLimit) == 1)); // watch all orders
             
         // ----------------------------------------------------------------------------
         
@@ -594,8 +594,8 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 1 },
             }); // create second position
-            Assert(isEqual(cacheSymbolSide3.getLimit(null, outsideLimit), 2)); // watch all positions
-            Assert(isEqual(cacheSymbolSide3.getLimit(symbol, outsideLimit), 1)); // watch by symbol
+            Assert((cacheSymbolSide3.getLimit(null, outsideLimit) == 2)); // watch all positions
+            Assert((cacheSymbolSide3.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
             cacheSymbolSide3.append(new Dictionary<string, object>() {
                 { "symbol", symbol },
                 { "side", "short" },
@@ -606,14 +606,14 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 2 },
             }); // update second position
-            Assert(isEqual(cacheSymbolSide3.getLimit(symbol, outsideLimit), 1)); // watch by symbol
-            Assert(isEqual(cacheSymbolSide3.getLimit(null, outsideLimit), 2)); // watch all positions
+            Assert((cacheSymbolSide3.getLimit(symbol, outsideLimit) == 1)); // watch by symbol
+            Assert((cacheSymbolSide3.getLimit(null, outsideLimit) == 2)); // watch all positions
             cacheSymbolSide3.append(new Dictionary<string, object>() {
                 { "symbol", symbol2 },
                 { "side", "long" },
                 { "contracts", 3 },
             }); // update second position
-            Assert(isEqual(cacheSymbolSide3.getLimit(null, outsideLimit), 1)); // watch all positions
+            Assert((cacheSymbolSide3.getLimit(null, outsideLimit) == 1)); // watch all positions
             
         // ----------------------------------------------------------------------------
         
@@ -637,17 +637,38 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 3 },
             }); // create short position
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 0), "symbol"), symbol));
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 1), "symbol"), symbol2));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolSide4), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
+            { "symbol", symbol },
+            { "side", "long" },
+            { "contracts", 1 },
+        }, new Dictionary<string, object>() {
+            { "symbol", symbol2 },
+            { "side", "long" },
+            { "contracts", 2 },
+        }, new Dictionary<string, object>() {
+            { "symbol", symbol3 },
+            { "side", "long" },
+            { "contracts", 3 },
+        }})));
             cacheSymbolSide4.append(new Dictionary<string, object>() {
                 { "symbol", symbol2 },
                 { "side", "long" },
                 { "contracts", 4 },
             }); // update first position
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 0), "contracts"), 1) && isEqual(getValue(getValue(cacheSymbolSide4, 0), "symbol"), symbol));
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 1), "contracts"), 3) && isEqual(getValue(getValue(cacheSymbolSide4, 1), "symbol"), symbol3));
-            Assert(isEqual(getValue(getValue(cacheSymbolSide4, 2), "contracts"), 4) && isEqual(getValue(getValue(cacheSymbolSide4, 2), "symbol"), symbol2));
-            int arrayLength = getArrayLength(cacheSymbolSide4);
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSymbolSide4), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
+            { "symbol", symbol },
+            { "side", "long" },
+            { "contracts", 1 },
+        }, new Dictionary<string, object>() {
+            { "symbol", symbol3 },
+            { "side", "long" },
+            { "contracts", 3 },
+        }, new Dictionary<string, object>() {
+            { "symbol", symbol2 },
+            { "side", "long" },
+            { "contracts", 4 },
+        }})));
+            int arrayLength = cacheSymbolSide4.Count;
             Assert((arrayLength == 3));
             
         // ----------------------------------------------------------------------------
@@ -667,8 +688,8 @@ public partial class BaseTest
                 { "i", 2 },
             });
             cacheClearById.clear();
-            Assert((getArrayLength(cacheClearById) == 0));
-            Assert(isEqual(cacheClearById.getLimit(null, 10), 0)); // no phantom updates
+            Assert((cacheClearById.Count == 0));
+            Assert((cacheClearById.getLimit(null, 10) == 0)); // no phantom updates
             cacheClearById.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "a" },
@@ -679,7 +700,7 @@ public partial class BaseTest
                 { "id", "b" },
                 { "i", 4 },
             });
-            Assert(equals(cacheClearById, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearById), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "BTC/USDT" },
             { "id", "a" },
             { "i", 3 },
@@ -687,7 +708,7 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "b" },
             { "i", 4 },
-        }}));
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -698,10 +719,10 @@ public partial class BaseTest
             cacheClearTimestamp.append(new List<object>() {100, 1, 2, 3});
             cacheClearTimestamp.append(new List<object>() {200, 4, 5, 6});
             cacheClearTimestamp.clear();
-            Assert((getArrayLength(cacheClearTimestamp) == 0));
-            Assert(isEqual(cacheClearTimestamp.getLimit(null, 10), 0)); // no phantom updates
+            Assert((cacheClearTimestamp.Count == 0));
+            Assert((cacheClearTimestamp.getLimit(null, 10) == 0)); // no phantom updates
             cacheClearTimestamp.append(new List<object>() {100, 7, 8, 9});
-            Assert(equals(cacheClearTimestamp, new List<object>() {new List<object>() {100, 7, 8, 9}}));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearTimestamp), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new List<object>() {100, 7, 8, 9}})));
             
         // ----------------------------------------------------------------------------
         
@@ -718,7 +739,7 @@ public partial class BaseTest
                 { "contracts", 2 },
             });
             cacheClearBySide.clear();
-            int clearedBySideLength = getArrayLength(cacheClearBySide);
+            int clearedBySideLength = cacheClearBySide.Count;
             Assert((clearedBySideLength == 0));
             cacheClearBySide.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
@@ -730,10 +751,17 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 4 },
             });
-            int reappendedBySideLength = getArrayLength(cacheClearBySide);
+            int reappendedBySideLength = cacheClearBySide.Count;
             Assert((reappendedBySideLength == 2));
-            Assert(isEqual(getValue(getValue(cacheClearBySide, 0), "contracts"), 3));
-            Assert(isEqual(getValue(getValue(cacheClearBySide, 1), "contracts"), 4));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearBySide), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
+            { "symbol", "BTC/USDT" },
+            { "side", "long" },
+            { "contracts", 3 },
+        }, new Dictionary<string, object>() {
+            { "symbol", "ETH/USDT" },
+            { "side", "long" },
+            { "contracts", 4 },
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -751,7 +779,7 @@ public partial class BaseTest
                 { "symbol", "BTC/USDT" },
                 { "data", 3 },
             });
-            Assert((getArrayLength(cacheUnbounded) == 3));
+            Assert((cacheUnbounded.Count == 3));
             
         // ----------------------------------------------------------------------------
         
@@ -770,10 +798,14 @@ public partial class BaseTest
                 { "id", "a1" },
                 { "status", "closed" },
             });
-            Assert((getArrayLength(cachePartial) == 1));
-            Assert(isEqual(getValue(getValue(cachePartial, 0), "status"), "closed"));
-            Assert(isEqual(getValue(getValue(cachePartial, 0), "amount"), 5));
-            Assert(isEqual(getValue(getValue(cachePartial, 0), "fee"), 7));
+            Assert((cachePartial.Count == 1));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cachePartial), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
+            { "symbol", "BTC/USDT" },
+            { "id", "a1" },
+            { "status", "closed" },
+            { "amount", 5 },
+            { "fee", 7 },
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -790,9 +822,16 @@ public partial class BaseTest
                 { "id", "12" },
                 { "i", 2 },
             });
-            Assert((getArrayLength(cacheColliding) == 2));
-            Assert(isEqual(getValue(getValue(cacheColliding, 0), "i"), 1));
-            Assert(isEqual(getValue(getValue(cacheColliding, 1), "i"), 2));
+            Assert((cacheColliding.Count == 2));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheColliding), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
+            { "symbol", "BTC/USDT1" },
+            { "id", "2" },
+            { "i", 1 },
+        }, new Dictionary<string, object>() {
+            { "symbol", "BTC/USDT" },
+            { "id", "12" },
+            { "i", 2 },
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -814,7 +853,7 @@ public partial class BaseTest
                 { "id", "shared" },
                 { "i", 3 },
             });
-            Assert(equals(cacheSharedId, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSharedId), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "ETH/USDT" },
             { "id", "shared" },
             { "i", 2 },
@@ -822,7 +861,7 @@ public partial class BaseTest
             { "symbol", "BTC/USDT" },
             { "id", "shared" },
             { "i", 3 },
-        }}));
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -834,9 +873,9 @@ public partial class BaseTest
             {
                 cacheTimestampLimited.append(new List<object>() {(i * 100L), i, i, i});
             }
-            Assert(equals(cacheTimestampLimited, new List<object>() {new List<object>() {400, 4, 4, 4}, new List<object>() {500, 5, 5, 5}, new List<object>() {600, 6, 6, 6}}));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheTimestampLimited), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new List<object>() {400, 4, 4, 4}, new List<object>() {500, 5, 5, 5}, new List<object>() {600, 6, 6, 6}})));
             cacheTimestampLimited.append(new List<object>() {100, 9, 9, 9});
-            Assert(equals(cacheTimestampLimited, new List<object>() {new List<object>() {500, 5, 5, 5}, new List<object>() {600, 6, 6, 6}, new List<object>() {100, 9, 9, 9}}));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheTimestampLimited), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new List<object>() {500, 5, 5, 5}, new List<object>() {600, 6, 6, 6}, new List<object>() {100, 9, 9, 9}})));
             
         // ----------------------------------------------------------------------------
         
@@ -845,8 +884,8 @@ public partial class BaseTest
             var cacheShortOhlcv = new ArrayCacheByTimestamp();
             cacheShortOhlcv.append(new List<object>() {100, 1, 2, 3, 4, 5});
             cacheShortOhlcv.append(new List<object>() {100, 9, 9});
-            Assert((getArrayLength(cacheShortOhlcv) == 1));
-            Assert(equals(cacheShortOhlcv, new List<object>() {new List<object>() {100, 9, 9}}));
+            Assert((cacheShortOhlcv.Count == 1));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheShortOhlcv), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new List<object>() {100, 9, 9}})));
             
         // ----------------------------------------------------------------------------
         
@@ -873,7 +912,7 @@ public partial class BaseTest
                 { "id", "o1" },
                 { "i", 3 },
             });
-            Assert(equals(cacheByOutcome, new List<object>() {new Dictionary<string, object>() {
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheByOutcome), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
             { "symbol", "TRUMP-2024" },
             { "outcome", "no" },
             { "id", "o1" },
@@ -883,7 +922,7 @@ public partial class BaseTest
             { "outcome", "yes" },
             { "id", "o1" },
             { "i", 3 },
-        }}));
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -902,9 +941,13 @@ public partial class BaseTest
                 { "id", 1 },
                 { "status", "closed" },
             });
-            Assert((getArrayLength(cacheNumericId) == 1));
-            Assert(isEqual(getValue(getValue(cacheNumericId, 0), "status"), "closed"));
-            Assert(isEqual(getValue(getValue(cacheNumericId, 0), "amount"), 5));
+            Assert((cacheNumericId.Count == 1));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheNumericId), System.Text.Json.JsonSerializer.SerializeToNode(new List<object>() {new Dictionary<string, object>() {
+            { "symbol", "BTC/USDT" },
+            { "id", 1 },
+            { "status", "closed" },
+            { "amount", 5 },
+        }})));
             
         // ----------------------------------------------------------------------------
         
@@ -920,7 +963,7 @@ public partial class BaseTest
                     { "i", i },
                 });
             }
-            int evictedLength = getArrayLength(cacheEvictBuckets);
+            int evictedLength = cacheEvictBuckets.Count;
             Assert((evictedLength == 3));
             List<object> bucketKeys = new List<object>(((IDictionary<string,object>)cacheEvictBuckets.hashmap).Keys);
             int bucketCount = bucketKeys.Count;
@@ -942,17 +985,17 @@ public partial class BaseTest
                 { "id", "b" },
                 { "i", 2 },
             });
-            object symbolScopeFirst = cacheTwoScopes.getLimit("BTC/USDT", 100);
-            Assert(isEqual(symbolScopeFirst, 2));
+            Int64? symbolScopeFirst = cacheTwoScopes.getLimit("BTC/USDT", 100);
+            Assert((symbolScopeFirst == 2));
             cacheTwoScopes.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "a" },
                 { "i", 3 },
             });
-            object globalScope = cacheTwoScopes.getLimit(null, 100);
-            Assert(isEqual(globalScope, 2)); // distinct ids a and b since no global poll happened - id a must not double-count
-            object symbolScopeSecond = cacheTwoScopes.getLimit("BTC/USDT", 100);
-            Assert(isEqual(symbolScopeSecond, 1)); // id a since the last symbol-scoped poll
+            Int64? globalScope = cacheTwoScopes.getLimit(null, 100);
+            Assert((globalScope == 2)); // distinct ids a and b since no global poll happened - id a must not double-count
+            Int64? symbolScopeSecond = cacheTwoScopes.getLimit("BTC/USDT", 100);
+            Assert((symbolScopeSecond == 1)); // id a since the last symbol-scoped poll
             // the inverse direction: a global poll (and the append that fires its
             // deferred reset) must not erase the symbol scope's window
             cacheTwoScopes.append(new Dictionary<string, object>() {
@@ -965,15 +1008,15 @@ public partial class BaseTest
                 { "id", "e" },
                 { "i", 5 },
             });
-            object globalScopeSecond = cacheTwoScopes.getLimit(null, 100);
-            Assert(isEqual(globalScopeSecond, 2)); // ids d and e since the first global poll - id a was consumed by it
+            Int64? globalScopeSecond = cacheTwoScopes.getLimit(null, 100);
+            Assert((globalScopeSecond == 2)); // ids d and e since the first global poll - id a was consumed by it
             cacheTwoScopes.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "d" },
                 { "i", 6 },
             });
-            object symbolScopeThird = cacheTwoScopes.getLimit("BTC/USDT", 100);
-            Assert(isEqual(symbolScopeThird, 2)); // ids d, e since the last symbol poll - the global poll in between must not reset this window
+            Int64? symbolScopeThird = cacheTwoScopes.getLimit("BTC/USDT", 100);
+            Assert((symbolScopeThird == 2)); // ids d, e since the last symbol poll - the global poll in between must not reset this window
             
         // ----------------------------------------------------------------------------
         
@@ -989,22 +1032,22 @@ public partial class BaseTest
                 { "side", "short" },
                 { "contracts", 1 },
             });
-            object sideSymbolFirst = sideTwoScopes.getLimit("BTC/USDT:USDT", 100);
-            Assert(isEqual(sideSymbolFirst, 2));
+            Int64? sideSymbolFirst = sideTwoScopes.getLimit("BTC/USDT:USDT", 100);
+            Assert((sideSymbolFirst == 2));
             sideTwoScopes.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT:USDT" },
                 { "side", "long" },
                 { "contracts", 2 },
             });
-            object sideGlobal = sideTwoScopes.getLimit(null, 100);
-            Assert(isEqual(sideGlobal, 2)); // long and short distinct since no global poll - the re-updated long must not double-count
+            Int64? sideGlobal = sideTwoScopes.getLimit(null, 100);
+            Assert((sideGlobal == 2)); // long and short distinct since no global poll - the re-updated long must not double-count
             sideTwoScopes.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT:USDT" },
                 { "side", "short" },
                 { "contracts", 2 },
             });
-            object sideSymbolSecond = sideTwoScopes.getLimit("BTC/USDT:USDT", 100);
-            Assert(isEqual(sideSymbolSecond, 2)); // long and short since the last symbol poll - the global poll must not reset this window
+            Int64? sideSymbolSecond = sideTwoScopes.getLimit("BTC/USDT:USDT", 100);
+            Assert((sideSymbolSecond == 2)); // long and short since the last symbol poll - the global poll must not reset this window
             
         // ----------------------------------------------------------------------------
         
@@ -1027,14 +1070,14 @@ public partial class BaseTest
                 { "id", "c" },
                 { "i", 3 },
             }); // evicts id a
-            object evictSymbolCount = cacheEvictSeen.getLimit("BTC/USDT", 100);
-            Assert(isEqual(evictSymbolCount, 2)); // ids b and c - the evicted id a no longer counts
+            Int64? evictSymbolCount = cacheEvictSeen.getLimit("BTC/USDT", 100);
+            Assert((evictSymbolCount == 2)); // ids b and c - the evicted id a no longer counts
             cacheEvictSeen.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
                 { "id", "d" },
                 { "i", 4 },
             }); // evicts id b
-            object evictGlobalCount = cacheEvictSeen.getLimit(null, 100);
-            Assert(isEqual(evictGlobalCount, 2)); // ids c and d - the counts track distinct ids within the retained window in both scopes
+            Int64? evictGlobalCount = cacheEvictSeen.getLimit(null, 100);
+            Assert((evictGlobalCount == 2)); // ids c and d - the counts track distinct ids within the retained window in both scopes
         }
 }

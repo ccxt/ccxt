@@ -65,12 +65,21 @@ fn new_marker(kind: &str, max_size: Value) -> Value {
 pub struct Cache(Value);
 
 impl Cache {
-    pub fn append(&mut self, item: impl Into<Value>) { self.0.append(item) }
-    pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { self.0.get_limit(symbol, limit) }
-    pub fn clear(&mut self) { self.0.clear() }
-    pub fn hashmap(&self) -> Value { self.0.hashmap() }
+    pub fn append(&mut self, item: impl Into<Value>) { crate::value::cache_append(&mut self.0, item.into()) }
+    pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { crate::value::cache_get_limit(&mut self.0, symbol, limit) }
+    pub fn clear(&mut self) { crate::value::cache_clear(&mut self.0) }
+    /// The bucket index snapshot: always a map.
+    pub fn hashmap(&self) -> crate::value::Dict { crate::value::cache_hashmap(&self.0) }
+    /// `cache.hashmap[symbol][key] = item`: persist an updated row back into the shared cache store.
+    pub fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>) {
+        if let (Some(sym), Some(k)) = (symbol, key) { crate::value::cache_hashmap_put(&self.0, sym, k, item.into()); }
+    }
     /// `cache.length`: the rolling buffer's size (`Value::len` unwraps the marker).
     pub fn size(&self) -> i64 { self.0.len() as i64 }
+    /// `cache[i]`: the i-th row of the rolling buffer; a negative or out-of-range index reads `Null`.
+    pub fn row(&self, i: i64) -> Value { if i < 0 { Value::Null } else { crate::value::cache_row(&self.0, i as usize) } }
+    /// `safeDict(cache, key)`: dict entry on the cache marker by string key (`None` if absent or non-dict).
+    pub fn dict_at(&self, key: &str) -> Option<crate::value::Dict> { crate::value::cache_dict_at(&self.0, key) }
 }
 
 impl From<Cache> for Value { fn from(c: Cache) -> Value { c.0 } }
@@ -83,6 +92,14 @@ impl From<Value> for Option<Cache> {
     fn from(v: Value) -> Option<Cache> { if crate::value::cache_kind_of(&v) { Some(Cache(v)) } else { None } }
 }
 impl From<&Option<Cache>> for Value { fn from(c: &Option<Cache>) -> Value { c.as_ref().map_or(Value::Null, Value::from) } }
+
+/// What an OHLCV handler resolves: `[symbol, timeframe, stored]`, typed.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OhlcvTick {
+    pub symbol: Option<String>,
+    pub timeframe: Option<String>,
+    pub stored: Option<Cache>,
+}
 
 impl crate::value::Rows for &Cache {
     fn rows(self) -> Value { Value::from(self) }
@@ -98,8 +115,11 @@ pub trait CacheSlot {
     fn append(&mut self, item: impl Into<Value>);
     fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64>;
     fn clear(&mut self);
-    fn hashmap(&self) -> Value;
+    fn hashmap(&self) -> crate::value::Dict;
+    fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>);
     fn size(&self) -> i64;
+    fn row(&self, i: i64) -> Value;
+    fn dict_at(&self, key: &str) -> Option<crate::value::Dict>;
 }
 
 impl CacheSlot for Option<Cache> {
@@ -108,9 +128,13 @@ impl CacheSlot for Option<Cache> {
         match self { Some(c) => c.get_limit(symbol, limit), None => limit }
     }
     fn clear(&mut self) { if let Some(c) = self { c.clear() } }
-    fn hashmap(&self) -> Value { self.as_ref().map_or(Value::Null, Cache::hashmap) }
+    fn hashmap(&self) -> crate::value::Dict { self.as_ref().map(Cache::hashmap).unwrap_or_default() }
+    fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>) { if let Some(c) = self { c.put_hashmap(symbol, key, item) } }
     /// An absent cache has length 0, as `get_array_length(&Value::Null)` did.
     fn size(&self) -> i64 { self.as_ref().map_or(0, Cache::size) }
+    /// An absent cache has no rows.
+    fn row(&self, i: i64) -> Value { self.as_ref().map_or(Value::Null, |c| c.row(i)) }
+    fn dict_at(&self, key: &str) -> Option<crate::value::Dict> { self.as_ref().and_then(|c| c.dict_at(key)) }
 }
 
 /// A dictionary of caches keyed by symbol (`Exchange::trades`). Entries are only ever
@@ -127,16 +151,41 @@ pub trait CacheKey {
 impl CacheKey for Value {
     fn strict(&self) -> Option<&str> { self.as_str() }
     fn text(&self) -> std::borrow::Cow<'_, str> {
-        match self.as_str() { Some(s) => std::borrow::Cow::Borrowed(s), None => std::borrow::Cow::Owned(crate::runtime::stringify_param(self)) }
+        match self.as_str() { Some(s) => s.into(), None => self.to_string().into() }
     }
 }
 impl CacheKey for String {
     fn strict(&self) -> Option<&str> { Some(self.as_str()) }
-    fn text(&self) -> std::borrow::Cow<'_, str> { std::borrow::Cow::Borrowed(self.as_str()) }
+    fn text(&self) -> std::borrow::Cow<'_, str> { self.as_str().into() }
 }
 impl CacheKey for Option<String> {
     fn strict(&self) -> Option<&str> { self.as_deref() }
-    fn text(&self) -> std::borrow::Cow<'_, str> { std::borrow::Cow::Borrowed(self.as_deref().unwrap_or("null")) }
+    fn text(&self) -> std::borrow::Cow<'_, str> { self.as_deref().unwrap_or("null").into() }
+}
+impl CacheKey for &str {
+    fn strict(&self) -> Option<&str> { Some(self) }
+    fn text(&self) -> std::borrow::Cow<'_, str> { (*self).into() }
+}
+impl CacheKey for Option<&str> {
+    fn strict(&self) -> Option<&str> { *self }
+    fn text(&self) -> std::borrow::Cow<'_, str> { self.unwrap_or("null").into() }
+}
+
+/// Accepts owned or borrowed cache/book handles (and their `Option` slots) for `CacheStore::put` / `CacheShelves::put2`.
+pub trait IntoCacheEntry<T> {
+    fn into_cache_entry(self) -> Option<T>;
+}
+impl IntoCacheEntry<Cache> for Cache {
+    fn into_cache_entry(self) -> Option<Cache> { Some(self) }
+}
+impl IntoCacheEntry<Cache> for Option<Cache> {
+    fn into_cache_entry(self) -> Option<Cache> { self }
+}
+impl IntoCacheEntry<Cache> for &Option<Cache> {
+    fn into_cache_entry(self) -> Option<Cache> { self.as_ref().cloned() }
+}
+impl IntoCacheEntry<Cache> for &Cache {
+    fn into_cache_entry(self) -> Option<Cache> { Some(Clone::clone(self)) }
 }
 
 /// Keyed access to a map of ws handles (`CacheMap`, `BookMap`), with the semantics the untyped
@@ -146,7 +195,7 @@ pub trait CacheStore {
     fn has<K: CacheKey + ?Sized>(&self, key: &K) -> bool;
     fn at<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Self::Entry>;
     fn lookup<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Self::Entry>;
-    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, entry: impl Into<Option<Self::Entry>>);
+    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, entry: impl IntoCacheEntry<Self::Entry>);
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K);
     /// `safeValue (m, k, dflt)`: the stringified-key entry, else the (already built) default.
     fn lookup_or<K: CacheKey + ?Sized>(&self, key: &K, dflt: Self::Entry) -> Self::Entry { self.lookup(key).unwrap_or(dflt) }
@@ -158,8 +207,8 @@ impl CacheStore for CacheMap {
     fn at<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Cache> { key.strict().and_then(|k| self.get(k)).cloned() }
     fn lookup<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Cache> { self.get(key.text().as_ref()).cloned() }
     /// Writing an absent cache leaves the map as it is (the untyped dict stored a `Null` entry there).
-    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, cache: impl Into<Option<Cache>>) {
-        if let Some(c) = cache.into() { self.insert(key.text().into_owned(), c); }
+    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, cache: impl IntoCacheEntry<Cache>) {
+        if let Some(c) = cache.into_cache_entry() { self.insert(key.text().into_owned(), c); }
     }
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K) { if let Some(k) = key.strict() { self.shift_remove(k); } }
 }
@@ -183,7 +232,7 @@ pub trait CacheShelves {
     fn shelf_text<K: CacheKey + ?Sized>(&self, key: &K) -> &CacheMap;
     fn ensure<K: CacheKey + ?Sized>(&mut self, key: &K);
     fn reset<K: CacheKey + ?Sized>(&mut self, key: &K);
-    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl Into<Option<Cache>>);
+    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl IntoCacheEntry<Cache>);
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K);
     fn forget2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J);
 }
@@ -199,7 +248,7 @@ impl CacheShelves for CacheShelf {
     fn ensure<K: CacheKey + ?Sized>(&mut self, key: &K) { self.entry(key.text().into_owned()).or_default(); }
     fn reset<K: CacheKey + ?Sized>(&mut self, key: &K) { self.insert(key.text().into_owned(), CacheMap::new()); }
     /// Writing into a missing inner map is a no-op (the untyped write reached a `Null` entry).
-    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl Into<Option<Cache>>) {
+    fn put2<K: CacheKey + ?Sized, J: CacheKey + ?Sized>(&mut self, key: &K, inner: &J, cache: impl IntoCacheEntry<Cache>) {
         if let Some(m) = self.get_mut(key.text().as_ref()) { m.put(inner, cache) }
     }
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K) { if let Some(k) = key.strict() { self.shift_remove(k); } }

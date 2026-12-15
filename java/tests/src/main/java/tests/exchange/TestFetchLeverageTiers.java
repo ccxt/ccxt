@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -17,13 +16,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLeverageTiers extends BaseTest {
-    public CompletableFuture<Object> testFetchLeverageTiers(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchLeverageTiers(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchLeverageTiers";
-        Object tiers = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLeverageTiers", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+        Object tiers = (exchange.fetchLeverageTiers(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
         // const format = {
         //     'RAY/USDT': [
         //       {},
@@ -34,11 +33,11 @@ public class TestFetchLeverageTiers extends BaseTest {
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, tierKeys, symbol);
         for (var i = 0; i < tierKeys.size(); i++)
         {
-            Object tiersForSymbol = Helpers.GetValue(tiers, (tierKeys == null || i < 0 || i >= tierKeys.size() ? null : tierKeys.get(i)));
+            List<Object> tiersForSymbol = exchange.safeList(tiers, (tierKeys == null || i < 0 || i >= tierKeys.size() ? null : tierKeys.get(i)), new ArrayList<Object>(Arrays.asList()));
             TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, tiersForSymbol, symbol);
-            for (var j = 0; j < ((List<?>)tiersForSymbol).size(); j++)
+            for (var j = 0; j < tiersForSymbol.size(); j++)
             {
-                TestLeverageTier.testLeverageTier(exchange, skippedProperties, method, (tiersForSymbol == null || j < 0 || j >= ((List<?>)tiersForSymbol).size() ? null : ((List<?>)tiersForSymbol).get(j)));
+                TestLeverageTier.testLeverageTier(exchange, skippedProperties, method, (tiersForSymbol == null || j < 0 || j >= tiersForSymbol.size() ? null : tiersForSymbol.get(j)));
             }
         }
         return true;

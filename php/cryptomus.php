@@ -424,53 +424,51 @@ class cryptomus extends Exchange {
         //
         $coins = $this->safe_list($response, 'result');
         $groupedById = $this->group_by($coins, 'currency_code');
-        $groupedArray = is_array($groupedById) ? array_values($groupedById) : array();
-        return $this->parse_currencies($groupedArray);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        // currency here is array of networks
-        $id = null; // all entries have same id, as they were grouped by
-        $code = null;
-        $networks = array();
-        for ($i = 0; $i < count($rawCurrency); $i++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $i);
-            // set ID on first loop
-            if ($id === null) {
-                $id = $this->safe_string($networkEntry, 'currency_code');
-                $code = $this->safe_currency_code($id);
+        $keys = is_array($groupedById) ? array_keys($groupedById) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $groupedById[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0), 'currency_code'); // all entries have same id, as they were grouped by
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'network_code');
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($networkEntry, 'min_withdraw'),
+                                'max' => $this->safe_number($networkEntry, 'max_withdraw'),
+                            ),
+                            'deposit' => array(
+                                'min' => $this->safe_number($networkEntry, 'min_deposit'),
+                                'max' => $this->safe_number($networkEntry, 'max_deposit'),
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => $this->safe_bool($networkEntry, 'can_deposit'),
+                        'withdraw' => $this->safe_bool($networkEntry, 'can_withdraw'),
+                        'fee' => null,
+                        'precision' => null,
+                        'info' => $networkEntry,
+                    );
+                }
             }
-            $networkId = $this->safe_string($networkEntry, 'network_code');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
-                    'limits' => array(
-                        'withdraw' => array(
-                            'min' => $this->safe_number($networkEntry, 'min_withdraw'),
-                            'max' => $this->safe_number($networkEntry, 'max_withdraw'),
-                        ),
-                        'deposit' => array(
-                            'min' => $this->safe_number($networkEntry, 'min_deposit'),
-                            'max' => $this->safe_number($networkEntry, 'max_deposit'),
-                        ),
-                    ),
-                    'active' => null,
-                    'deposit' => $this->safe_bool($networkEntry, 'can_deposit'),
-                    'withdraw' => $this->safe_bool($networkEntry, 'can_withdraw'),
-                    'fee' => null,
-                    'precision' => null,
-                    'info' => $networkEntry,
-                );
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
@@ -880,7 +878,7 @@ class cryptomus extends Exchange {
         $result = $this->safe_list($response, 'result', array());
         $orders = array();
         for ($i = 0; $i < count($result); $i++) {
-            $orders[] = $this->parse_order($result[$i], $market);
+            $orders[] = $this->parse_order($this->safe_dict($result, $i, array()), $market);
         }
         return $orders;
     }
@@ -1204,7 +1202,7 @@ class cryptomus extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

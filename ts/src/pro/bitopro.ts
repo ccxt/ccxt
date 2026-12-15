@@ -50,7 +50,7 @@ export default class bitopro extends bitoproRest {
         });
     }
 
-    async watchPublic (path: string, messageHash: string, marketId: Str) {
+    async watchPublic (path: string, messageHash: string, marketId: string) {
         const wsUrl = this.safeString (this.urls['ws'], 'public');
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
@@ -79,15 +79,17 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'ORDER_BOOK' + ':' + symbolValue;
-        const marketIdValue = this.safeString (market, 'id', '');
-        let endPart: Str = undefined;
-        if (limit === undefined) {
-            endPart = marketIdValue;
-        } else {
-            endPart = marketIdValue + ':' + this.numberToString (limit);
+        const marketIdValue: string = this.safeString (market, 'id', '');
+        let limitSuffix = '';
+        if (limit !== undefined) {
+            const limitString = this.numberToString (limit);
+            if (limitString !== undefined) {
+                limitSuffix = ':' + limitString;
+            }
         }
+        const endPart: string = marketIdValue + limitSuffix;
         const orderbook: WsOrderBook = await this.watchPublic ('order-books', messageHash, endPart);
         return orderbook.limit ();
     }
@@ -116,7 +118,7 @@ export default class bitopro extends bitoproRest {
         //
         const marketId = this.safeString (message, 'pair');
         const market = this.safeMarket (marketId, undefined, '_');
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
         let orderbook = this.safeValue (this.orderbooks, symbol);
         if (orderbook === undefined) {
@@ -147,9 +149,10 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'TRADE' + ':' + symbolValue;
-        const trades = await this.watchPublic ('trades', messageHash, market['id']);
+        const marketIdValue: string = this.safeString (market, 'id', '');
+        const trades = await this.watchPublic ('trades', messageHash, marketIdValue);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolValue, limit);
@@ -179,7 +182,7 @@ export default class bitopro extends bitoproRest {
         //
         const marketId = this.safeString (message, 'pair');
         const market = this.safeMarket (marketId, undefined, '_');
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
         const rawData = this.safeList (message, 'data', []);
         const trades = this.parseTrades (rawData, market);
@@ -218,7 +221,7 @@ export default class bitopro extends bitoproRest {
         let messageHash = 'USER_TRADE';
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            const symbolValue: string = market['symbol'];
+            const symbolValue: string = this.safeString (market, 'symbol', '');
             messageHash = messageHash + ':' + symbolValue;
         }
         const wsUrl = this.safeString (this.urls['ws'], 'private');
@@ -267,7 +270,8 @@ export default class bitopro extends bitoproRest {
         if ((base === undefined) || (quote === undefined)) {
             return;
         }
-        const symbol = this.symbol (base + '/' + quote);
+        const marketSymbol = base + '/' + quote;
+        const symbol = this.symbol (marketSymbol);
         const messageHash = this.safeString (message, 'event');
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -310,7 +314,8 @@ export default class bitopro extends bitoproRest {
         const quote = this.safeCurrencyCode (quoteId);
         let symbol: Str = undefined;
         if ((base !== undefined) && (quote !== undefined)) {
-            symbol = this.symbol (base + '/' + quote);
+            const marketSymbol = base + '/' + quote;
+            symbol = this.symbol (marketSymbol);
         }
         const marketResolved: Market = this.safeMarket (symbol, market);
         const price = this.safeString (trade, 'price');
@@ -374,9 +379,10 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'TICKER' + ':' + symbolValue;
-        return await this.watchPublic ('tickers', messageHash, market['id']);
+        const marketIdValue: string = this.safeString (market, 'id', '');
+        return await this.watchPublic ('tickers', messageHash, marketIdValue);
     }
 
     handleTicker (client: Client, message: Dict) {
@@ -404,7 +410,7 @@ export default class bitopro extends bitoproRest {
         }
         // market-ids are lowercase in REST API and uppercase in WS API
         const market = this.safeMarket (marketId, undefined, '_');
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
         const result = this.parseTicker (message, market);
         result['symbol'] = this.safeString (market, 'symbol'); // symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
@@ -441,7 +447,7 @@ export default class bitopro extends bitoproRest {
         this.extendExchangeOptions (defaultOptions);
         const wsOptions = this.safeDict (this.options, 'ws', {});
         const wsInnerOptions = this.safeDict (wsOptions, 'options', {});
-        const originalHeaders = wsInnerOptions['headers'];
+        const originalHeaders = this.safeDict (wsInnerOptions, 'headers');
         const headers: Dict = {
             'X-BITOPRO-API': 'ccxt',
             'X-BITOPRO-APIKEY': this.apiKey,

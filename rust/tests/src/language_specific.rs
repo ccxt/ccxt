@@ -19,7 +19,7 @@
 #![allow(unused_must_use, unused_variables, dead_code)]
 
 use ccxt::Value;
-use ccxt::{Binance, Myokx, Binanceusdm};
+use ccxt::{Binance, Bitget, Myokx, Binanceusdm};
 use ccxt::types::*;
 // The typed unified methods an alias venue inherits (binanceusdm `fetch_ticker`) live on this trait.
 use ccxt::ExchangeBase;
@@ -103,8 +103,35 @@ pub fn test_types_rest() -> Result<(), String> {
 }
 
 
+/// A sandbox config and a call through `ExchangeBase` must both reach the venue's own
+/// `setSandboxMode`: binance sets `options.sandboxMode`, okx also sets the
+/// `x-simulated-trading` header, and myokx inherits okx's override through its parent.
+pub fn test_sandbox_mode_reaches_venue_override() -> Result<(), String> {
+    use crate::assert_eq_msg;
+    let sandbox_mode = |options: &ccxt::value::Dict| options.get("sandboxMode").cloned().unwrap_or(Value::Null);
+    let simulated = |headers: &Value| headers.as_map().and_then(|h| h.get("x-simulated-trading")).cloned().unwrap_or(Value::Null);
+
+    let binance = Binance::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&binance.options), Value::Bool(true), "binance: Config::sandbox must run binance's setSandboxMode");
+
+    // bitget's override only sets the option; running only the base body broke urls.api (#31453).
+    let bitget = Bitget::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&bitget.options), Value::Bool(true), "bitget: Config::sandbox must run bitget's setSandboxMode");
+    assert_eq_msg!(bitget.urls.get("api").map(|api| api.as_map().is_some()), Some(true), "bitget: Config::sandbox must keep urls.api a dict");
+
+    let mut myokx = Myokx::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&myokx.options), Value::Bool(true), "myokx: Config::sandbox must run okx's setSandboxMode");
+    assert_eq_msg!(simulated(&myokx.headers), Value::from("1"), "myokx: Config::sandbox must set the simulated-trading header");
+    ExchangeBase::set_sandbox_mode(&mut myokx, false).map_err(|e| e.to_string())?;
+    assert_eq_msg!(sandbox_mode(&myokx.options), Value::Bool(false), "myokx: set_sandbox_mode(false) must clear the option");
+    assert_eq_msg!(simulated(&myokx.headers), Value::Null, "myokx: set_sandbox_mode(false) must remove the header");
+    Ok(())
+}
+
+
 pub fn run() -> Result<(), String> {
     test_types_rest()?;
+    test_sandbox_mode_reaches_venue_override()?;
     Ok(())
 }
 
@@ -121,15 +148,15 @@ pub async fn test_response_mock_reset() -> Result<(), String> {
     use crate::test_helpers::{initExchange, setFetchResponse};
     use futures::FutureExt;
 
-    let config = Value::from_json(&serde_json::json!({
+    let config = Value::from(serde_json::json!({
         "httpProxy": "http://fake:8080", "httpsProxy": "http://fake:8080",
         "enableRateLimit": false,
     }));
-    let mut exchange = initExchange(Value::str("binance"), &[config]);
+    let mut exchange = initExchange(Value::from("binance"), &[config]);
     // Replacing the fixture must reach the same cached Core.
     for timestamp in [1700000000000_i64, 1700000001000_i64] {
         setFetchResponse(&mut exchange,
-            Value::from_json(&serde_json::json!({ "serverTime": timestamp })));
+            Value::from(serde_json::json!({ "serverTime": timestamp })));
         let result = crate::live_dispatch::dispatch(&mut exchange, "fetchTime", vec![]).await;
         assert_eq_msg!(result, Value::Int(timestamp), "dispatch must use the current fixture");
     }
@@ -150,11 +177,13 @@ pub async fn test_response_mock_reset() -> Result<(), String> {
 /// Exercise the same snapshot -> Core write-through used by live loadMarkets,
 /// with preloaded markets so this regression test needs no network.
 pub async fn test_ws_initialization() -> Result<(), String> {
-    use ccxt::value::{get_value, set_value};
+    use crate::test_helpers::ExchangeOps;
     use crate::{assert_eq_msg, assert_true};
 
     let at = |value: &Value, keys: &[&str]| {
-        keys.iter().fold(value.clone(), |v, key| get_value(&v, &Value::str(*key)))
+        keys.iter().fold(value.clone(), |v, key| {
+            v.as_map().and_then(|m| m.get(*key)).cloned().unwrap_or(Value::Null)
+        })
     };
     // Granular builds may omit either venue, but at least one case must run.
     let mut ws_ids = Vec::new();
@@ -173,24 +202,24 @@ pub async fn test_ws_initialization() -> Result<(), String> {
         tested_venues += 1;
         let market_id = if id == "bingx" { "BTC-USDT" } else { "BTCUSDT" };
         for ws in [false, true] {
-            let mut cfg = Value::from_json(&serde_json::json!({
+            let mut cfg = Value::from(serde_json::json!({
                 "markets": {"BTC/USDT": {
                     "id": market_id, "symbol": "BTC/USDT",
                     "base": "BTC", "quote": "USDT", "type": "spot", "spot": true
                 }},
             }));
             let pristine = crate::test_helpers::initExchange(
-                Value::str(id), &[cfg.clone(), Value::Bool(ws)],
+                Value::from(id), &[cfg.clone(), Value::Bool(ws)],
             );
-            let default_options = get_value(&pristine, &Value::str("options"));
-            set_value(&mut cfg, &Value::str("options"), Value::from_json(&options));
+            let default_options = pristine.options();
+            if let Value::Dict(m) = &mut cfg { std::sync::Arc::make_mut(m).insert("options".into(), Value::from(&options)); }
             let mut exchange = crate::test_helpers::initExchange(
-                Value::str(id), &[cfg, Value::Bool(ws)],
+                Value::from(id), &[cfg, Value::Bool(ws)],
             );
-            let expected_default = if ws { Value::str(expected) } else { Value::Null };
-            let snapshot_options = get_value(&exchange, &Value::str("options"));
+            let expected_default = if ws { Value::from(expected) } else { Value::Null };
+            let snapshot_options = exchange.options();
             assert_eq_msg!(
-                get_value(&at(&snapshot_options, timeframe_path), &Value::str("1m")),
+                at(&at(&snapshot_options, timeframe_path), &["1m"]),
                 expected_default, format!("{id} ws={ws}: initial snapshot timeframe")
             );
 
@@ -198,33 +227,33 @@ pub async fn test_ws_initialization() -> Result<(), String> {
                 &mut exchange, "load_markets", vec![Value::Bool(false)],
             ).await;
             assert_true!(
-                matches!(get_value(&markets, &Value::str("BTC/USDT")), Value::Dict(_)),
+                matches!(at(&markets, &["BTC/USDT"]), Value::Dict(_)),
                 "loadMarkets should return the preloaded market"
             );
             // dispatch syncs the Core's actual options back onto the snapshot.
-            let core_options = get_value(&exchange, &Value::str("options"));
+            let core_options = exchange.options();
             let timeframes = at(&core_options, timeframe_path);
-            assert_eq_msg!(get_value(&timeframes, &Value::str("1m")), expected_default,
+            assert_eq_msg!(at(&timeframes, &["1m"]), expected_default,
                 format!("{id} ws={ws}: loadMarkets must preserve the default timeframe"));
-            assert_eq_msg!(get_value(&timeframes, &Value::str("1h")), Value::str("custom"),
+            assert_eq_msg!(at(&timeframes, &["1h"]), Value::from("custom"),
                 format!("{id} ws={ws}: loadMarkets must preserve the configured timeframe"));
-            assert_eq_msg!(get_value(&core_options, &Value::str("fixtureOnly")), Value::Bool(true),
+            assert_eq_msg!(at(&core_options, &["fixtureOnly"]), Value::Bool(true),
                 format!("{id} ws={ws}: fixture-only option must reach the Core"));
 
             // Reset to the pristine REST/WS snapshot, not an empty map: defaults
             // must return, and a merge must not retain fixture-only options.
-            set_value(&mut exchange, &Value::str("options"), default_options.clone());
+            if let Value::Dict(m) = &mut exchange { std::sync::Arc::make_mut(m).insert("options".into(), default_options.clone()); }
             crate::live_dispatch::dispatch(
                 &mut exchange, "load_markets", vec![Value::Bool(false)],
             ).await;
-            let reset_options = get_value(&exchange, &Value::str("options"));
+            let reset_options = exchange.options();
             let reset_timeframes = at(&reset_options, timeframe_path);
-            assert_eq_msg!(get_value(&reset_timeframes, &Value::str("1m")), expected_default,
+            assert_eq_msg!(at(&reset_timeframes, &["1m"]), expected_default,
                 format!("{id} ws={ws}: reset must restore the default timeframe"));
-            assert_eq_msg!(get_value(&reset_timeframes, &Value::str("1h")),
-                get_value(&at(&default_options, timeframe_path), &Value::str("1h")),
+            assert_eq_msg!(at(&reset_timeframes, &["1h"]),
+                at(&at(&default_options, timeframe_path), &["1h"]),
                 format!("{id} ws={ws}: reset must remove the configured timeframe"));
-            assert_eq_msg!(get_value(&reset_options, &Value::str("fixtureOnly")), Value::Null,
+            assert_eq_msg!(at(&reset_options, &["fixtureOnly"]), Value::Null,
                 format!("{id} ws={ws}: fixture-only option must not leak"));
         }
     }

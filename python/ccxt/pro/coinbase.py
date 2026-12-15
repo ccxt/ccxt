@@ -78,10 +78,13 @@ class coinbase(ccxt.async_support.coinbase):
         market = None
         messageHash = name
         productIds = []
+        authIds = []
         if symbol is not None:
             market = self.market(symbol)
             messageHash = name + '::' + symbol
-            productIds = [self.safe_string(market, 'id')]
+            marketId = self.safe_string(market, 'id', '')
+            productIds = [marketId]
+            authIds.append(marketId)
         url = self.urls['api']['ws']
         subscribe = {
             'type': 'subscribe',
@@ -92,7 +95,7 @@ class coinbase(ccxt.async_support.coinbase):
             # 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         }
         if isPrivate:
-            subscribe = self.extend(subscribe, self.create_ws_auth(name, productIds))
+            subscribe = self.extend(subscribe, self.create_ws_auth(name, ','.join(authIds)))
         return await self.watch(url, messageHash, subscribe, messageHash)
 
     async def un_subscribe(self, topic: str, name: str, isPrivate: bool = False, symbol: Str = None):
@@ -117,11 +120,16 @@ class coinbase(ccxt.async_support.coinbase):
         watchMessageHash = name
         unWatchMessageHash = 'unsubscribe:' + name
         productIds = []
+        authIds = []
+        subscriptionSymbols = []
         if symbol is not None:
             market = self.market(symbol)
             watchMessageHash = name + '::' + symbol
             unWatchMessageHash = 'unsubscribe:' + name + '::' + symbol
-            productIds = [self.safe_string(market, 'id')]
+            marketId = self.safe_string(market, 'id', '')
+            productIds = [marketId]
+            authIds.append(marketId)
+            subscriptionSymbols.append(market['symbol'])
         url = self.urls['api']['ws']
         # '{"type": "unsubscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channel": "ticker"}'
         message = {
@@ -134,10 +142,10 @@ class coinbase(ccxt.async_support.coinbase):
             'subMessageHashes': [watchMessageHash],
             'topic': topic,
             'unsubscribe': True,
-            'symbols': [symbol],
+            'symbols': subscriptionSymbols,
         }
         if isPrivate:
-            message = self.extend(message, self.create_ws_auth(name, productIds))
+            message = self.extend(message, self.create_ws_auth(name, ','.join(authIds)))
         self.options['unSubscription'] = subscription
         res = await self.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription)
         self.options['unSubscriptionPending'] = False
@@ -160,13 +168,15 @@ class coinbase(ccxt.async_support.coinbase):
         if self.markets is None:
             await self.load_markets()
         productIds = []
+        authIds = []
         messageHashes = []
         symbolsNormalized = self.market_symbols(symbols, None, False)
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             productIds.append(marketId)
+            authIds.append(marketId)
             messageHashes.append(name + '::' + symbol)
         url = self.urls['api']['ws']
         subscribe = {
@@ -175,7 +185,7 @@ class coinbase(ccxt.async_support.coinbase):
             'channel': name,
         }
         if isPrivate:
-            subscribe = self.extend(subscribe, self.create_ws_auth(name, productIds))
+            subscribe = self.extend(subscribe, self.create_ws_auth(name, ','.join(authIds)))
         return await self.watch_multiple(url, messageHashes, subscribe, messageHashes)
 
     async def un_subscribe_multiple(self, topic: str, name: str, isPrivate: bool = False, symbols: Strings = None, params: dict = {}):
@@ -198,14 +208,16 @@ class coinbase(ccxt.async_support.coinbase):
         if self.markets is None:
             await self.load_markets()
         productIds = []
+        authIds = []
         watchMessageHashes = []
         unWatchMessageHashes = []
         symbolsNormalized = self.market_symbols(symbols, None, False)
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             productIds.append(marketId)
+            authIds.append(marketId)
             watchMessageHashes.append(name + '::' + symbol)
             unWatchMessageHashes.append('unsubscribe:' + name + '::' + symbol)
         url = self.urls['api']['ws']
@@ -215,7 +227,7 @@ class coinbase(ccxt.async_support.coinbase):
             'channel': name,
         }
         if isPrivate:
-            message = self.extend(message, self.create_ws_auth(name, productIds))
+            message = self.extend(message, self.create_ws_auth(name, ','.join(authIds)))
         subscription = {
             'messageHashes': unWatchMessageHashes,
             'subMessageHashes': watchMessageHashes,
@@ -229,13 +241,13 @@ class coinbase(ccxt.async_support.coinbase):
         self.options['unSubscription'] = None
         return res
 
-    def create_ws_auth(self, name: str, productIds: list[Str]) -> dict:
+    def create_ws_auth(self, name: str, productIdsJoined: str) -> dict:
         subscribe = {}
         timestamp = self.number_to_string(self.seconds())
         self.check_required_credentials()
         isCloudAPiKey = (self.apiKey.find('organizations/') >= 0) or (self.secret.startswith('-----BEGIN'))
         isV2CloudAPiKey = self.isEddsaApiKey()
-        auth = timestamp + name + ','.join(productIds)
+        auth = timestamp + name + productIdsJoined
         if not isCloudAPiKey and not isV2CloudAPiKey:
             subscribe['api_key'] = self.apiKey
             subscribe['timestamp'] = timestamp
@@ -297,9 +309,9 @@ class coinbase(ccxt.async_support.coinbase):
         """
         if self.markets is None:
             await self.load_markets()
-        symbolsResolved = symbols
+        symbolsResolved = self.market_symbols(symbols)
         if symbols is None:
-            symbolsResolved = self.symbols
+            symbolsResolved = self.market_symbols(self.symbols)
         name = 'ticker_batch'
         ticker = await self.subscribe_multiple(name, False, symbolsResolved, params)
         if self.newUpdates:
@@ -424,7 +436,7 @@ class coinbase(ccxt.async_support.coinbase):
             tickersObj = self.safe_dict(events, i)
             tickers = self.safe_list(tickersObj, 'tickers', [])
             for j in range(0, len(tickers)):
-                ticker = tickers[j]
+                ticker = self.safe_dict(tickers, j, {})
                 wsMarketId = self.safe_string(ticker, 'product_id')
                 if wsMarketId is None:
                     continue
@@ -552,7 +564,7 @@ class coinbase(ccxt.async_support.coinbase):
                     self.safe_number(candle, 'close'),
                     self.safe_number(candle, 'volume'),
                 ]
-                self.ohlcvs[symbol] = self.safe_value(self.ohlcvs, symbol, {})
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
                 stored = self.safe_value(self.ohlcvs[symbol], timeframe)
                 if stored is None:
                     limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
@@ -772,8 +784,7 @@ class coinbase(ccxt.async_support.coinbase):
             # coinbase sends trades newest-first, append them in reverse so the cache stays sorted by ascending timestamp
             tradesLength = len(currentTrades)
             for j in range(0, tradesLength):
-                item = currentTrades[tradesLength - j - 1]
-                tradesArray.append(self.parse_trade(item))
+                tradesArray.append(self.parse_trade(self.safe_dict(currentTrades, tradesLength - j - 1, {})))
         client.resolve(tradesArray, messageHash)
         self.try_resolve_usdc(client, messageHash, tradesArray)
 
@@ -810,6 +821,7 @@ class coinbase(ccxt.async_support.coinbase):
         if events is None:
             return
         marketIds = []
+        seenMarketIds = {}
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
@@ -824,7 +836,8 @@ class coinbase(ccxt.async_support.coinbase):
                 cachedOrders = self.orders
                 marketId = self.safe_string(responseOrder, 'product_id')
                 if marketId is not None:
-                    if not (marketId in marketIds):
+                    if not (marketId in seenMarketIds):
+                        seenMarketIds[marketId] = True
                         marketIds.append(marketId)
                 cachedOrders.append(parsed)
         for i in range(0, len(marketIds)):
@@ -984,16 +997,17 @@ class coinbase(ccxt.async_support.coinbase):
         events = self.safe_list(message, 'events', [])
         firstEvent = self.safe_dict(events, 0, {})
         isUnsub = ('subscriptions' in firstEvent)
-        subKeys = list(firstEvent['subscriptions'].keys())
+        subKeys = list(self.safe_dict(firstEvent, 'subscriptions', {}).keys())
         subKeysLength = len(subKeys)
         if isUnsub and subKeysLength == 0:
             unSubObject = self.safe_dict(self.options, 'unSubscription', {})
-            messageHashes = self.safe_list(unSubObject, 'messageHashes', [])
+            messageHashes = self.safe_string_list(unSubObject, ['messageHashes'])
             subMessageHashes = self.safe_list(unSubObject, 'subMessageHashes', [])
-            for i in range(0, len(messageHashes)):
-                messageHash = messageHashes[i]
-                subHash = subMessageHashes[i]
-                self.clean_unsubscription(client, subHash, messageHash)
+            if messageHashes is not None:
+                for i in range(0, len(messageHashes)):
+                    messageHash = messageHashes[i]
+                    subHash = subMessageHashes[i]
+                    self.clean_unsubscription(client, subHash, messageHash)
             self.clean_cache(unSubObject)
         return message
 

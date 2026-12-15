@@ -143,17 +143,19 @@ class krakenfutures extends \ccxt\async\krakenfutures {
             'feed' => $name,
         );
         $marketIds = array();
-        $messageHash = $name;
-        $symbolsValue = $symbols;
-        for ($i = 0; $i < count($symbolsValue); $i++) {
-            $symbol = $symbolsValue[$i];
+        $feed = $this->safe_string($subscribe, 'feed', '');
+        $messageHashSuffix = '';
+        for ($i = 0; $i < count($symbols); $i++) {
+            $symbol = $symbols[$i];
             $marketIds[] = $this->market_id($symbol);
         }
-        $length = count($symbolsValue);
+        $length = count($symbols);
         if ($length === 1) {
-            $market = $this->market($marketIds[0]);
-            $messageHash .= ':' . $market['symbol'];
+            $market = $this->market($symbols[0]);
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $messageHashSuffix = ':' . $marketSymbol;
         }
+        $messageHash = $feed . $messageHashSuffix;
         $subscribe['product_ids'] = $marketIds;
         $request = $this->extend($subscribe, $params);
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -856,11 +858,9 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                 $client->resolve($orders, $messageHash . ':' . $symbol);
             } else {
                 $trade = $this->parse_ws_trade($order);
-                if ($previousOrder['trades'] === null) {
-                    $previousOrder['trades'] = array();
-                }
+                $previousOrder['trades'] = $this->safe_list($previousOrder, 'trades', array());
                 $previousOrder['trades'][] = $trade;
-                $previousOrder['lastTradeTimestamp'] = $trade['timestamp'];
+                $previousOrder['lastTradeTimestamp'] = $this->safe_integer($trade, 'timestamp');
                 $totalCost = '0';
                 $totalAmount = '0';
                 $trades = $this->safe_list($previousOrder, 'trades', array());
@@ -873,25 +873,23 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                     $previousOrder['average'] = Precise::string_div($totalCost, $totalAmount);
                 }
                 $previousOrder['cost'] = $totalCost;
-                $filledString = $this->number_to_string($trade['amount']);
                 $stringOrderFilled = $this->safe_string($previousOrder, 'filled', '0');
-                $totalFilled = Precise::string_add($stringOrderFilled, $filledString);
+                $totalFilled = $this->safe_string($order, 'filled', $stringOrderFilled);
                 $previousOrder['filled'] = $totalFilled;
                 $prevAmountString = $this->safe_string($previousOrder, 'amount');
                 $remaining = Precise::string_sub($prevAmountString, $totalFilled);
                 $previousOrder['remaining'] = $remaining;
-                if ($previousOrder['fee'] === null) {
-                    $previousOrder['fee'] = array(
-                        'rate' => null,
-                        'cost' => '0',
-                        'currency' => $this->number_to_string($this->safe_string($trade['fee'], 'currency')),
-                    );
-                }
+                $previousOrder['fee'] = $this->safe_dict($previousOrder, 'fee', array(
+                    'rate' => null,
+                    'cost' => '0',
+                    'currency' => $this->number_to_string($this->safe_string($trade['fee'], 'currency')),
+                ));
                 $previousFee = $this->safe_dict($previousOrder, 'fee', array());
-                if (($previousFee['cost'] !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
+                if (($this->safe_string($previousFee, 'cost') !== null) && ($this->safe_number($trade['fee'], 'cost') !== null)) {
                     $stringOrderCost = $this->number_to_string($previousFee['cost']);
                     $stringTradeCost = $this->number_to_string($this->safe_number($trade['fee'], 'cost'));
-                    $previousOrder['fee']['cost'] = Precise::string_add($stringOrderCost, $stringTradeCost);
+                    $previousFee['cost'] = Precise::string_add($stringOrderCost, $stringTradeCost);
+                    $previousOrder['fee'] = $previousFee;
                 }
                 // update the newUpdates count
                 $orders->append($this->safe_order($previousOrder));
@@ -924,10 +922,10 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                         $info = $this->extend($this->safe_dict($currentOrder, 'info', array()), array(
                             'reason' => $reason,
                         ));
-                        $orders[$i] = $this->extend($currentOrder, array(
+                        $orders->append($this->extend($currentOrder, array(
                             'status' => $status,
                             'info' => $info,
-                        ));
+                        )));
                         $client->resolve($orders, $messageHash);
                         $client->resolve($orders, $messageHash . ':' . $this->safe_string($currentOrder, 'symbol', ''));
                         break;
@@ -1533,13 +1531,13 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         if ($this->balance === null) {
             $this->balance = array();
         }
-        $updatedBalance = null;
         if ($holding !== null) {
             $holdingKeys = is_array($holding) ? array_keys($holding) : array();                  // cashAccount
             $this->balance['cash'] = $this->safe_dict($this->balance, 'cash', array());
-            $this->balance['cash']['info'] = $message;
-            $this->balance['cash']['timestamp'] = $timestamp;
-            $this->balance['cash']['datetime'] = $this->iso8601($timestamp);
+            $cashBalance = $this->safe_dict($this->balance, 'cash', array());
+            $cashBalance['info'] = $message;
+            $cashBalance['timestamp'] = $timestamp;
+            $cashBalance['datetime'] = $this->iso8601($timestamp);
             $holdingCodes = array();
             for ($i = 0; $i < count($holdingKeys); $i++) {
                 $key = $holdingKeys[$i];
@@ -1548,19 +1546,18 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                 $newAccount['total'] = $this->safe_string($holding, $key);
                 if ($code !== null) {
                     $holdingCodes[$code] = true;
-                    $this->balance['cash'][$code] = $newAccount;
+                    $cashBalance[$code] = $newAccount;
                 }
             }
-            $this->balance['cash'] = $this->prune_stale_balance_keys($this->balance['cash'], $holdingCodes);
-            $this->balance['cash'] = $this->safe_balance($this->balance['cash']);
-            $updatedBalance = $this->balance['cash'];
+            $this->balance['cash'] = $this->safe_balance($this->prune_stale_balance_keys($cashBalance, $holdingCodes));
         }
         if ($futures !== null) {
             $futuresKeys = is_array($futures) ? array_keys($futures) : array();                  // marginAccount
             $this->balance['margin'] = $this->safe_dict($this->balance, 'margin', array());
-            $this->balance['margin']['info'] = $message;
-            $this->balance['margin']['timestamp'] = $timestamp;
-            $this->balance['margin']['datetime'] = $this->iso8601($timestamp);
+            $marginBalance = $this->safe_dict($this->balance, 'margin', array());
+            $marginBalance['info'] = $message;
+            $marginBalance['timestamp'] = $timestamp;
+            $marginBalance['datetime'] = $this->iso8601($timestamp);
             $futuresSymbols = array();
             for ($i = 0; $i < count($futuresKeys); $i++) {
                 $key = $futuresKeys[$i];
@@ -1577,22 +1574,19 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                     $futuresSymbols[$symbol] = true;
                     $symbolAccounts[$code] = $newAccount;
                 }
-                $this->balance['margin'][$symbol] = $symbolAccounts;
+                $marginBalance[$symbol] = $symbolAccounts;
             }
-            $this->balance['margin'] = $this->prune_stale_balance_keys($this->balance['margin'], $futuresSymbols);
-            $this->balance['margin'] = $this->safe_balance($this->balance['margin']);
+            $this->balance['margin'] = $this->safe_balance($this->prune_stale_balance_keys($marginBalance, $futuresSymbols));
             $client->resolve($this->balance['margin'], $messageHash . ':futures');
-            if ($updatedBalance === null) {
-                $updatedBalance = $this->balance['margin'];
-            }
         }
         if ($flexFutures !== null) {
             $flexFutureCurrencies = $this->safe_dict($flexFutures, 'currencies', array());
             $flexFuturesKeys = is_array($flexFutureCurrencies) ? array_keys($flexFutureCurrencies) : array(); // multi-collateral margin account
             $this->balance['flex'] = $this->safe_dict($this->balance, 'flex', array());
-            $this->balance['flex']['info'] = $message;
-            $this->balance['flex']['timestamp'] = $timestamp;
-            $this->balance['flex']['datetime'] = $this->iso8601($timestamp);
+            $flexBalance = $this->safe_dict($this->balance, 'flex', array());
+            $flexBalance['info'] = $message;
+            $flexBalance['timestamp'] = $timestamp;
+            $flexBalance['datetime'] = $this->iso8601($timestamp);
             $flexCodes = array();
             for ($i = 0; $i < count($flexFuturesKeys); $i++) {
                 $key = $flexFuturesKeys[$i];
@@ -1604,22 +1598,22 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                 $newAccount['total'] = $this->safe_string($flexFuture, 'quantity');
                 if ($code !== null) {
                     $flexCodes[$code] = true;
-                    $this->balance['flex'][$code] = $newAccount;
+                    $flexBalance[$code] = $newAccount;
                 }
             }
-            $this->balance['flex'] = $this->prune_stale_balance_keys($this->balance['flex'], $flexCodes);
-            $this->balance['flex'] = $this->safe_balance($this->balance['flex']);
+            $this->balance['flex'] = $this->safe_balance($this->prune_stale_balance_keys($flexBalance, $flexCodes));
             $client->resolve($this->balance['flex'], $messageHash . ':flex_futures');
-            if ($updatedBalance === null) {
-                $updatedBalance = $this->balance['flex'];
-            }
         }
         // resolve the plain hash exactly once per message, with the unified
         // balance of the account the message updated (cash first, matching the
         // legacy behaviour): a second resolve on the same hash is not portable
         // (the rust client hands the consumer the LAST resolved value)
-        if ($updatedBalance !== null) {
-            $client->resolve($updatedBalance, $messageHash);
+        if ($holding !== null) {
+            $client->resolve($this->balance['cash'], $messageHash);
+        } elseif ($futures !== null) {
+            $client->resolve($this->balance['margin'], $messageHash);
+        } elseif ($flexFutures !== null) {
+            $client->resolve($this->balance['flex'], $messageHash);
         }
     }
 
@@ -1739,11 +1733,11 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         ));
     }
 
-    public function watch_multi_helper(string $unifiedName, string $channelName, mixed $symbols = null, ?array $subscriptionArgs = null, $params = array()) {
+    public function watch_multi_helper(string $unifiedName, string $channelName, ?array $symbols = null, ?array $subscriptionArgs = null, $params = array()) {
         return Async\async(self::do_watch_multi_helper(...))($unifiedName, $channelName, $symbols, $subscriptionArgs, $params);
     }
 
-    private function do_watch_multi_helper(string $unifiedName, string $channelName, mixed $symbols = null, ?array $subscriptionArgs = null, $params = array()) {
+    private function do_watch_multi_helper(string $unifiedName, string $channelName, ?array $symbols = null, ?array $subscriptionArgs = null, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1793,7 +1787,7 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         return $messageHash;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        event: 'alert',
@@ -1856,7 +1850,7 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         }
     }
 
-    public function handle_authenticate(Client $client, array $message): array {
+    public function handle_authenticate(Client $client, array $message) {
         /**
          * @ignore
          * @see https://docs.kraken.com/exchange/api-reference/futures-websocket/challenge
@@ -1870,7 +1864,7 @@ class krakenfutures extends \ccxt\async\krakenfutures {
         $event = $this->safe_string($message, 'event');
         $messageHash = 'challenge';
         if ($event !== 'error') {
-            $challenge = $this->safe_value($message, 'message');
+            $challenge = $this->safe_string($message, 'message', '');
             $hashedChallenge = $this->hash($this->encode($challenge), 'sha256', 'binary');
             $base64Secret = base64_decode($this->secret);
             $signature = $this->hmac($hashedChallenge, $base64Secret, 'sha512', 'base64');
@@ -1885,6 +1879,5 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                 unset($client->subscriptions[$messageHash]);
             }
         }
-        return $message;
     }
 }

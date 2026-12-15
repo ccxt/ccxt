@@ -196,7 +196,7 @@ func (this *Binance) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var queries []any = this.ParseSearchQueries(params)
+	var queries []string = this.ParseSearchQueries(params)
 	var queriesLength int = len(queries)
 	if queriesLength > 0 {
 		var eventParams map[string]any = this.OmitDict(params, []any{"limit"})
@@ -209,7 +209,10 @@ func (this *Binance) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 		var eventsLength int = len(events)
 		var queryMarkets []any = []any{}
 		for ei := 0; ei < eventsLength; ei++ {
-			var eventMarkets []any = ccxt.SafeListTyped(events[ei], "markets")
+			var eventMarkets []any
+			if eventMarketsDict, ok := events[ei].(map[string]any); ok {
+				eventMarkets, _ = eventMarketsDict["markets"].([]any)
+			}
 			var eventMarketsLength int = len(eventMarkets)
 			for mi := 0; mi < eventMarketsLength; mi++ {
 				queryMarkets = append(queryMarkets, eventMarkets[mi])
@@ -231,9 +234,9 @@ func (this *Binance) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
 	var flatMarkets []any = []any{}
 	var rawTopicsLength int = len(rawTopics)
 	for i := 0; i < rawTopicsLength; i++ {
-		var parsedEvent map[string]any = this.ParseEvent(rawTopics[i])
+		var parsedEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawTopics[i]))
 		parsedEvents = append(parsedEvents, parsedEvent)
-		var eventMarkets []any = ccxt.SafeListTyped(parsedEvent, "markets")
+		var eventMarkets, _ = parsedEvent["markets"].([]any)
 		var eventMarketsLength int = len(eventMarkets)
 		for mi := 0; mi < eventMarketsLength; mi++ {
 			flatMarkets = append(flatMarkets, eventMarkets[mi])
@@ -255,19 +258,19 @@ func (this *Binance) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketInte
  * @param {object} [rest] extra params forwarded verbatim to the listing endpoint (l1Category, l2Category, sortBy, orderBy)
  * @returns {object[]} raw market topic objects
  */
-func (this *Binance) FetchRawTopicsAsync(maxTopics any, optionalArgs ...any) <-chan ccxt.AsyncResult[[]map[string]any] {
+func (this *Binance) FetchRawTopicsAsync(maxTopics *int64, optionalArgs ...any) <-chan ccxt.AsyncResult[[]map[string]any] {
 	ch := make(chan ccxt.AsyncResult[[]map[string]any], 1)
 	go this.fetchRawTopicsBody(ch, maxTopics, optionalArgs...)
 	return ch
 }
-func (this *Binance) fetchRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]any], maxTopics any, optionalArgs ...any) any {
+func (this *Binance) fetchRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]any], maxTopics *int64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var rest map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = rest
 	var maxTopicsOption *int64 = this.SafeInteger(this.Options, "maxFetchMarketsLimit", 200)
 	var maxTopicsResolved int64 = this.ParseToInt(maxTopicsOption)
-	if !ccxt.IsEqual(maxTopics, nil) {
+	if maxTopics != nil {
 		maxTopicsResolved = this.ParseToInt(maxTopics)
 	}
 	var pageLimitOption *int64 = this.SafeInteger(this.Options, "marketsPageLimit", 100)
@@ -279,7 +282,7 @@ func (this *Binance) fetchRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]an
 	var offset int = 0
 	for true {
 		var collectedLength int = len(collected)
-		var remaining int64 = maxTopicsResolved - int64(collectedLength)
+		var remaining int64 = this.ParseToInt(maxTopicsResolved - int64(collectedLength))
 		var reqLimit int64
 		if remaining < pageLimit {
 			reqLimit = remaining
@@ -331,7 +334,7 @@ func (this *Binance) fetchRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]an
 		//         "hasMore": true
 		//     }
 		//
-		var pageTopics []any = ccxt.SafeListTyped(response, "marketTopics")
+		var pageTopics, _ = response["marketTopics"].([]any)
 		var pageTopicsLength int = len(pageTopics)
 		for i := 0; i < pageTopicsLength; i++ {
 			collected = append(collected, pageTopics[i])
@@ -386,24 +389,27 @@ func (this *Binance) fetchRawTopicDetailBody(ch chan ccxt.AsyncResult[map[string
  * @param {object[]} rawTopics raw market topic objects
  * @returns {object[]} raw market topic objects with usable nested markets
  */
-func (this *Binance) CompleteRawTopicsAsync(rawTopics any) <-chan ccxt.AsyncResult[[]map[string]any] {
+func (this *Binance) CompleteRawTopicsAsync(rawTopics []any) <-chan ccxt.AsyncResult[[]map[string]any] {
 	ch := make(chan ccxt.AsyncResult[[]map[string]any], 1)
 	go this.completeRawTopicsBody(ch, rawTopics)
 	return ch
 }
-func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]any], rawTopics any) any {
+func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string]any], rawTopics []any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var result []any = []any{}
-	var rawTopicsLength int = ccxt.GetArrayLength(rawTopics)
+	var rawTopicsLength int = len(rawTopics)
 	for i := 0; i < rawTopicsLength; i++ {
-		var rawTopic any = ccxt.GetValue(rawTopics, i)
-		var rawMarkets []any = ccxt.SafeListTyped(rawTopic, "markets")
+		var rawTopic any = rawTopics[i]
+		var rawMarkets []any
+		if rawTopicMap, ok := rawTopic.(map[string]any); ok {
+			rawMarkets, _ = rawTopicMap["markets"].([]any)
+		}
 		var rawMarketsLength int = len(rawMarkets)
 		var hasOutcomes bool = false
 		if rawMarketsLength > 0 {
-			var firstMarket map[string]any = ccxt.SafeMapTyped(rawMarkets, 0)
-			var firstOutcomes []any = ccxt.SafeListTyped(firstMarket, "outcomes")
+			var firstMarket, _ = rawMarkets[0].(map[string]any)
+			var firstOutcomes, _ = firstMarket["outcomes"].([]any)
 			var firstOutcomesLength int = len(firstOutcomes)
 			hasOutcomes = (firstOutcomesLength > 0)
 		}
@@ -417,10 +423,7 @@ func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				var detail any = nil
-				if r.Value != nil {
-					detail = r.Value
-				}
+				var detail map[string]any = r.Value
 				result = append(result, detail)
 			}
 		}
@@ -463,9 +466,9 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 	if !(allowUnscopedFetchEvents != nil && *allowUnscopedFetchEvents) {
 		this.RequireEventQuery(params)
 	}
-	var queries []any = ccxt.ArrayTyped(this.ParseSearchQueries(params))
+	var queries []string = this.ParseSearchQueries(params)
 	// binance has no tag taxonomy — resolve requested tags through the semantic search too
-	var tags []any = ccxt.SafeListTyped(params, "tags")
+	var tags, _ = params["tags"].([]any)
 	var tagsLength int = len(tags)
 	var allQueries []any = []any{}
 	for i := 0; i < len(queries); i++ {
@@ -487,10 +490,10 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 	var eventId *string = this.SafeString(paramsOmitted, "eventId")
 	var l1Category *string = this.SafeString(paramsOmitted, "l1Category")
 	var l2Category *string = this.SafeString(paramsOmitted, "l2Category")
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
-	var rawTopics any = []any{}
+	var rawTopics []any = []any{}
 	if allQueriesLength > 0 {
 
 		r := <-this.FetchEventsByQueryAsync(allQueries, fetchCap, rest)
@@ -508,10 +511,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var detail any = nil
-		if r1.Value != nil {
-			detail = r1.Value
-		}
+		var detail map[string]any = r1.Value
 		rawTopics = []any{detail}
 	} else {
 		var listingRequest map[string]any = map[string]any{}
@@ -528,7 +528,8 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 			// server-side equivalent and stays in params so the base
 			// applyEventFetchParams sorts it client-side instead
 			if sortBy != nil && *sortBy == "NEWEST" {
-				sortBy = ccxt.SafeStringPtr("CREATED_TIME")
+				sortByStr := "CREATED_TIME"
+				sortBy = &sortByStr
 			} else if sortBy != nil && *sortBy == "LIQUIDITY" {
 				sortBy = nil
 			}
@@ -543,10 +544,7 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var listed any = nil
-		if r2.Value != nil {
-			listed = ccxt.MapSliceToList(r2.Value)
-		}
+		var listed []any = ccxt.MapSliceToList(r2.Value)
 
 		r3 := <-this.CompleteRawTopicsAsync(listed)
 		if r3.Err != nil {
@@ -558,15 +556,15 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 			rawTopics = ccxt.MapSliceToList(r3.Value)
 		}
 	}
-	var rawTopicsLength int = ccxt.GetArrayLength(rawTopics)
+	var rawTopicsLength int = len(rawTopics)
 	var result []any = []any{}
 	for i := 0; i < rawTopicsLength; i++ {
-		var parsedEvent map[string]any = this.ParseEvent(ccxt.GetValue(rawTopics, i))
+		var parsedEvent map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawTopics[i]))
 		result = append(result, parsedEvent)
-		var parsedMarkets []any = ccxt.SafeListTyped(parsedEvent, "markets")
+		var parsedMarkets, _ = parsedEvent["markets"].([]any)
 		var parsedMarketsLength int = len(parsedMarkets)
 		for mi := 0; mi < parsedMarketsLength; mi++ {
-			var m any = parsedMarkets[mi]
+			var m, _ = parsedMarkets[mi].(map[string]any)
 			// prediction market rows are keyed by the unified 'market' handle
 			var handle *string = this.SafeString(m, "market")
 			if handle != nil {
@@ -595,21 +593,21 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
  * @param {object} [rest] extra params forwarded verbatim to the search endpoint
  * @returns {object[]} raw market topic objects with usable nested markets
  */
-func (this *Binance) FetchEventsByQueryAsync(queries any, limit any, optionalArgs ...any) <-chan ccxt.AsyncResult[[]map[string]any] {
+func (this *Binance) FetchEventsByQueryAsync(queries []any, limit *int64, optionalArgs ...any) <-chan ccxt.AsyncResult[[]map[string]any] {
 	ch := make(chan ccxt.AsyncResult[[]map[string]any], 1)
 	go this.fetchEventsByQueryBody(ch, queries, limit, optionalArgs...)
 	return ch
 }
-func (this *Binance) fetchEventsByQueryBody(ch chan ccxt.AsyncResult[[]map[string]any], queries any, limit any, optionalArgs ...any) any {
+func (this *Binance) fetchEventsByQueryBody(ch chan ccxt.AsyncResult[[]map[string]any], queries []any, limit *int64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var rest map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = rest
 	var seen map[string]any = map[string]any{}
 	var collected []any = []any{}
-	var queriesLength int = ccxt.GetArrayLength(queries)
+	var queriesLength int = len(queries)
 	var limitValue int64 = 20
-	if !ccxt.IsEqual(limit, nil) {
+	if limit != nil {
 		limitValue = this.ParseToInt(limit)
 	}
 	var limitResolved int64 = limitValue
@@ -618,7 +616,7 @@ func (this *Binance) fetchEventsByQueryBody(ch chan ccxt.AsyncResult[[]map[strin
 	}
 	for qi := 0; qi < queriesLength; qi++ {
 		var request map[string]any = map[string]any{
-			"query": ccxt.GetValue(queries, qi),
+			"query": this.SafeString(queries, qi),
 		}
 		request["topK"] = limitResolved
 
@@ -641,7 +639,7 @@ func (this *Binance) fetchEventsByQueryBody(ch chan ccxt.AsyncResult[[]map[strin
 		//
 		var responseLength int = len(response)
 		for i := 0; i < responseLength; i++ {
-			var rawTopic map[string]any = ccxt.SafeMapTyped(response, i)
+			var rawTopic, _ = response[i].(map[string]any)
 			var topicId *string = this.SafeString(rawTopic, "marketTopicId")
 			if topicId != nil {
 				var already *string = this.SafeString(seen, topicId)
@@ -680,12 +678,12 @@ func (this *Binance) fetchEventsByQueryBody(ch chan ccxt.AsyncResult[[]map[strin
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
  */
-func (this *Binance) FetchEventAsync(id any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionEvent] {
+func (this *Binance) FetchEventAsync(id string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionEvent] {
 	ch := make(chan ccxt.AsyncResult[ccxt.PredictionEvent], 1)
 	go this.fetchEventBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Binance) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent], id any, optionalArgs ...any) any {
+func (this *Binance) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEvent], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -697,9 +695,13 @@ func (this *Binance) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEven
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var events []any = ccxt.PredictionEventsToList(r.Value)
+	var events []ccxt.PredictionEvent = r.Value
+	var eventsRow ccxt.PredictionEvent
+	if len(events) > 0 {
+		eventsRow = events[0]
+	}
 
-	ch <- ccxt.AsyncResult[ccxt.PredictionEvent]{Value: ccxt.PredictionEventFromMap(this.SafeDictMap(events, 0))}
+	ch <- ccxt.AsyncResult[ccxt.PredictionEvent]{Value: eventsRow}
 	return nil
 }
 
@@ -711,7 +713,7 @@ func (this *Binance) fetchEventBody(ch chan ccxt.AsyncResult[ccxt.PredictionEven
  * @param {object} rawTopic the raw market topic object
  * @returns {object} an event structure
  */
-func (this *Binance) ParseEvent(rawTopic any) map[string]any {
+func (this *Binance) ParseEvent(rawTopic map[string]any) map[string]any {
 	//
 	//     {
 	//         "marketTopicId": 4229564,
@@ -740,12 +742,12 @@ func (this *Binance) ParseEvent(rawTopic any) map[string]any {
 	//         "markets": [ { "marketId": 5567895, "title": "UP", "outcomes": [ ... ] } ]
 	//     }
 	//
-	var rawMarkets []any = ccxt.SafeListTyped(rawTopic, "markets")
+	var rawMarkets, _ = rawTopic["markets"].([]any)
 	var marketsList []any = []any{}
 	var anyActive bool = false
 	var rawMarketsLength int = len(rawMarkets)
 	for i := 0; i < rawMarketsLength; i++ {
-		var parsed any = this.ParseTopicMarket(rawMarkets[i], rawTopic)
+		var parsed map[string]any = this.ParseTopicMarket(rawMarkets[i], rawTopic)
 		marketsList = append(marketsList, parsed)
 		if *this.SafeBool(parsed, "active", false) {
 			anyActive = true
@@ -765,15 +767,9 @@ func (this *Binance) ParseEvent(rawTopic any) map[string]any {
 	if status != nil {
 		resolved = (status != nil && *status == "RESOLVED") || (status != nil && *status == "SETTLED")
 	}
-	return map[string]any{
-		"id":   topicId,
-		"slug": slug,
-		"event": func() any {
-			if slug != nil {
-				return this.ShortenSlug(slug)
-			}
-			return nil
-		}(),
+	var literal57015 map[string]any = map[string]any{
+		"id":              topicId,
+		"slug":            slug,
 		"title":           title,
 		"description":     this.SafeString(rawTopic, "description"),
 		"markets":         marketsList,
@@ -790,6 +786,12 @@ func (this *Binance) ParseEvent(rawTopic any) map[string]any {
 		"resolved":        resolved,
 		"info":            rawTopic,
 	}
+	if slug != nil {
+		literal57015["event"] = this.ShortenSlug(slug)
+	} else {
+		literal57015["event"] = nil
+	}
+	return literal57015
 }
 
 /**
@@ -801,7 +803,7 @@ func (this *Binance) ParseEvent(rawTopic any) map[string]any {
  * @param {object} rawTopic the enclosing raw market topic (carries slug/vendor/fees/dates)
  * @returns {object} a market structure
  */
-func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic any) map[string]any {
+func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic map[string]any) map[string]any {
 	//
 	//     {
 	//         "marketId": 5567895,
@@ -826,7 +828,7 @@ func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic any) map[string]an
 	var vendor *string = this.SafeString(rawTopic, "vendor")
 	var collateral *string = this.SafeString(rawTopic, "collateral", "USDT")
 	var title *string = this.SafeString(rawMarket, "title", marketId)
-	var marketSymbol any = this.SlugToMarketSymbol(topicSlug, title)
+	var marketSymbol string = this.SlugToMarketSymbol(topicSlug, title)
 	var tradingStatus *string = this.SafeString(rawMarket, "tradingStatus")
 	var status *string = this.SafeString(rawMarket, "status")
 	var active bool = (tradingStatus != nil && *tradingStatus == "OPEN")
@@ -845,32 +847,40 @@ func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic any) map[string]an
 	}
 	var volume *float64 = this.SafeNumber(rawMarket, "tradeVolume")
 	var liquidity *float64 = this.SafeNumber(rawMarket, "liquidity")
-	var rawOutcomes []any = ccxt.SafeListTyped(rawMarket, "outcomes")
+	var rawOutcomes []any
+	if rawMarketMap, ok := rawMarket.(map[string]any); ok {
+		rawOutcomes, _ = rawMarketMap["outcomes"].([]any)
+	}
 	var outcomes []any = []any{}
 	var resolvedOutcomeRaw any = nil
 	var rawOutcomesLength int = len(rawOutcomes)
 	for oi := 0; oi < rawOutcomesLength; oi++ {
-		var rawOutcome map[string]any = ccxt.SafeMapTyped(rawOutcomes, oi)
+		var rawOutcome, _ = rawOutcomes[oi].(map[string]any)
 		var label *string = this.SafeStringUpper(rawOutcome, "name")
 		var tokenId *string = this.SafeString(rawOutcome, "tokenId")
-		var outcomeHandle any = ccxt.Add(ccxt.Add(marketSymbol, ":"), label)
+		var outcomeHandle any = nil
+		if label != nil {
+			outcomeHandle = marketSymbol + ":" + *label
+		}
 		var price *string = this.SafeString(rawOutcome, "price")
-		var winnerRaw any = nil
-		var settleFractionRaw any = nil
+		var winnerRaw *bool = nil
+		var settleFractionRaw *int = nil
 		if resolved && (price != nil) {
-			winnerRaw = ccxt.Precise.StringEq(price, "1")
-			settleFractionRaw = func() int {
-				if winnerRaw == true {
+			winnerRawBool := ccxt.Precise.StringEq(price, "1")
+			winnerRaw = &winnerRawBool
+			settleFractionRawVal := func() int {
+				if winnerRaw != nil && *winnerRaw {
 					return 1
 				}
 				return 0
 			}()
-			if winnerRaw == true {
+			settleFractionRaw = &settleFractionRawVal
+			if winnerRaw != nil && *winnerRaw {
 				resolvedOutcomeRaw = outcomeHandle
 			}
 		}
-		var winner any = winnerRaw
-		var settleFraction any = settleFractionRaw
+		var winner *bool = winnerRaw
+		var settleFraction *int = settleFractionRaw
 		outcomes = append(outcomes, map[string]any{
 			"id":             tokenId,
 			"outcomeId":      tokenId,
@@ -989,12 +999,12 @@ func (this *Binance) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
-	var info map[string]any = ccxt.SafeMapTyped(outcomeObj, "info")
+	var outcomeObj map[string]any = this.Outcome(&outcome)
+	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"marketId": this.SafeString(info, "marketId"),
 	}
@@ -1021,7 +1031,7 @@ func (this *Binance) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
  * @param {object} [market] the outcome object the ticker belongs to
  * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
  */
-func (this *Binance) ParsePredictionTicker(raw any, optionalArgs ...any) map[string]any {
+func (this *Binance) ParsePredictionTicker(raw map[string]any, optionalArgs ...any) map[string]any {
 	//
 	//     { "marketId": 5567895, "lastTradePrice": "0.52" }
 	//
@@ -1030,7 +1040,7 @@ func (this *Binance) ParsePredictionTicker(raw any, optionalArgs ...any) map[str
 	var outcomeObj map[string]any = this.SafeOutcome(this.SafeString(market, "outcome"), market)
 	// the venue quotes the market's primary token (outcome index 0, e.g. YES or UP),
 	// any other outcome of a binary market mirrors as 1 - price
-	var outcomeInfo map[string]any = ccxt.SafeMapTyped(outcomeObj, "info")
+	var outcomeInfo, _ = outcomeObj["info"].(map[string]any)
 	var outcomeIndex *string = this.SafeString(outcomeInfo, "index")
 	var isMirrored bool = false
 	if outcomeIndex != nil {
@@ -1100,7 +1110,7 @@ func (this *Binance) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())"))
 	}
 
-	r := <-this.LoadOutcomesAsync(outcomes)
+	r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1108,8 +1118,8 @@ func (this *Binance) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 	var result map[string]any = map[string]any{}
 	var outcomesLength int = len(outcomes)
 	for i := 0; i < outcomesLength; i++ {
-		var outcomeObj map[string]any = this.Outcome(outcomes[i])
-		var info map[string]any = ccxt.SafeMapTyped(outcomeObj, "info")
+		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
+		var info, _ = outcomeObj["info"].(map[string]any)
 		var marketId *string = this.SafeString(info, "marketId")
 		if marketId == nil {
 			continue
@@ -1125,9 +1135,9 @@ func (this *Binance) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 				panic(r1.Err)
 			}
 			response = r1.Raw
-			ccxt.AddElementToObject(responsesByMarketId, marketId, response)
+			responsesByMarketId[*marketId] = response
 		}
-		var ticker map[string]any = this.ParsePredictionTicker(response, outcomeObj)
+		var ticker map[string]any = this.ParsePredictionTicker(this.Extend(map[string]any{}, response), outcomeObj)
 		var symbolKey *string = this.SafeString(ticker, "outcome", outcomes[i])
 		if symbolKey != nil {
 			result[*symbolKey] = ticker
@@ -1161,12 +1171,12 @@ func (this *Binance) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
-	var info map[string]any = ccxt.SafeMapTyped(outcomeObj, "info")
+	var outcomeObj map[string]any = this.Outcome(&outcome)
+	var info, _ = outcomeObj["info"].(map[string]any)
 	var request map[string]any = map[string]any{
 		"vendor":   this.SafeString(info, "vendor", this.SafeString(this.Options, "defaultVendor")),
 		"marketId": this.SafeString(info, "marketId"),
@@ -1188,7 +1198,7 @@ func (this *Binance) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	//     }
 	//
 	var timestamp *int64 = this.SafeInteger(response, "timestamp")
-	var orderbook map[string]any = this.ParseOrderBook(response, this.SafeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size")
+	var orderbook map[string]any = this.ParseOrderBook(response, this.SafeOutcomeSymbol(&outcome, outcomeObj), timestamp, "bids", "asks", "price", "size")
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrderBook]{Value: ccxt.PredictionOrderBookFromMap(this.SafePredictionOrderBook(orderbook, outcomeObj))}
 	return nil
@@ -1215,11 +1225,11 @@ func (this *Binance) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	_ = params
 	typeVar, paramsType := this.HandleOptionStringAndParams(params, "fetchBalance", "type", "SPOT")
 
-	r := <-this.SapiPrivateGetBalancePaymentOptions(paramsType)
-	if r.Err != nil {
-		panic(r.Err)
+	responseReply := <-this.SapiPrivateGetBalancePaymentOptions(paramsType)
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r.Raw
+	var response map[string]any = responseReply.Value
 	//
 	// {
 	//     "items": [
@@ -1232,13 +1242,13 @@ func (this *Binance) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	// }
 	//
 	var result map[string]any = map[string]any{
-		"info": response,
+		"info": responseReply.Raw,
 	}
-	var balances []any = ccxt.SafeListTyped(response, "items")
+	var balances, _ = response["items"].([]any)
 	for i := 0; i < len(balances); i++ {
-		var balance map[string]any = ccxt.SafeMapTyped(balances, i)
+		var balance, _ = balances[i].(map[string]any)
 		var accountType *string = this.SafeString(balance, "accountType")
-		if ccxt.IsEqual(accountType, typeVar) {
+		if accountType == typeVar || (accountType != nil && typeVar != nil && *accountType == *typeVar) {
 			var free *string = this.SafeString(balance, "availableBalanceDisplay")
 			var account map[string]any = this.Account()
 			account["free"] = free
@@ -1259,7 +1269,7 @@ func (this *Binance) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
  * @param {object} [outcomeObj] the ourtome the order belongs to
  * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) ParsePredictionOrder(order any, optionalArgs ...any) map[string]any {
+func (this *Binance) ParsePredictionOrder(order map[string]any, optionalArgs ...any) map[string]any {
 	//
 	// {
 	//     "orderId": "54124",
@@ -1289,21 +1299,19 @@ func (this *Binance) ParsePredictionOrder(order any, optionalArgs ...any) map[st
 	//
 	var outcomeObj map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = outcomeObj
-	var status any = this.ParseOrderStatus(this.SafeString(order, "status"))
+	var status *string = this.ParseOrderStatus(this.SafeString(order, "status"))
 	var outcomeObjResolved map[string]any = outcomeObj
 	if outcomeObjResolved == nil {
 		var marketId *string = this.SafeString(order, "marketId")
 		var outcome *string = this.SafeStringUpper(order, "outcome")
 		var market map[string]any = this.SafeMarket(marketId)
-		var outcomeName any
-		if derefPtr := this.SafeString(market, "market"); derefPtr != nil {
-			outcomeName = *derefPtr
+		var marketName *string = this.SafeString(market, "market", marketId)
+		var outcomeKey *string = nil
+		if marketName != nil && outcome != nil {
+			outcomeKeyValue := *marketName + ":" + *outcome
+			outcomeKey = &outcomeKeyValue
 		}
-		if ccxt.IsEqual(outcomeName, nil) {
-			outcomeName = marketId
-		}
-		outcomeName = ccxt.Add(outcomeName, ccxt.Add(":", outcome))
-		outcomeObjResolved = this.SafeOutcome(outcomeName)
+		outcomeObjResolved = this.SafeOutcome(outcomeKey)
 	}
 	var side *string = this.SafeStringLower(order, "side")
 	var timestamp *int64 = this.SafeInteger(order, "createTime")
@@ -1335,7 +1343,7 @@ func (this *Binance) ParsePredictionOrder(order any, optionalArgs ...any) map[st
 		"trades":             []any{},
 	}, outcomeObjResolved)
 }
-func (this *Binance) ParseOrderStatus(status *string) any {
+func (this *Binance) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
 		"OPENING": "open",
 		"FILLED":  "closed",
@@ -1344,10 +1352,12 @@ func (this *Binance) ParseOrderStatus(status *string) any {
 		return nil
 	}
 	if strings.HasSuffix(*status, "Rejected") {
-		return "rejected"
+		retStrVal := "rejected"
+		return &retStrVal
 	}
 	if strings.HasSuffix(*status, "Canceled") {
-		return "canceled"
+		retStrVal := "canceled"
+		return &retStrVal
 	}
 	return this.SafeString(statuses, status, status)
 }
@@ -1366,22 +1376,17 @@ func (this *Binance) ParseOrderStatus(status *string) any {
  * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) FetchOpenOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Binance) FetchOpenOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var paginate bool = false
 	var paramsPaginate map[string]any = map[string]any{}
 	paginate, paramsPaginate = this.HandleOptionBoolAndParams(params, "fetchOpenOrders", "paginate", false)
@@ -1393,11 +1398,11 @@ func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes107119 []any = r.Value
-		if retRes107119 == nil {
+		var retRes106819 []any = r.Value
+		if retRes106819 == nil {
 			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 		} else {
-			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes107119)}
+			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes106819)}
 		}
 		return nil
 	}
@@ -1410,26 +1415,23 @@ func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		outcomeObj = this.Outcome(outcome)
-		var market map[string]any = this.Market(ccxt.GetValue(outcomeObj, "market"))
+		var market map[string]any = this.Market(this.SafeString(outcomeObj, "market"))
 		request["marketId"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 
 	r2 := <-this.FetchWalletAsync("fetchOpenOrders", paramsMaxEntriesPerRequest)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var wallet any = nil
-	if r2.Value != nil {
-		wallet = r2.Value
-	}
+	var wallet map[string]any = r2.Value
 	request["walletAddress"] = this.SafeString(wallet, "walletAddress")
 
 	r3 := <-this.SapiPrivateGetOrderList(this.Extend(request, paramsMaxEntriesPerRequest))
@@ -1471,10 +1473,14 @@ func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	//     ]
 	// }
 	//
-	var orders []any = ccxt.SafeListTypedDefault(response, "orders", []any{})
+	var orders []any
+	orders, _ = response["orders"].([]any)
+	if orders == nil {
+		orders = []any{}
+	}
 	var parsedOrders []any = this.ParsePredictionOrders(orders, outcomeObj, since)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsedOrders, outcome, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsedOrders, outcome, since, limit, false))}
 	return nil
 }
 
@@ -1494,22 +1500,17 @@ func (this *Binance) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
  * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) FetchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
+func (this *Binance) FetchOrdersAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionOrder], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], optionalArgs ...any) any {
+func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrder], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	since := ccxt.GetArg(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var paginate bool = false
 	var paramsPaginate map[string]any = map[string]any{}
 	paginate, paramsPaginate = this.HandleOptionBoolAndParams(params, "fetchOrders", "paginate", false)
@@ -1521,11 +1522,11 @@ func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes115419 []any = r.Value
-		if retRes115419 == nil {
+		var retRes115119 []any = r.Value
+		if retRes115119 == nil {
 			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: nil}
 		} else {
-			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes115419)}
+			ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(retRes115119)}
 		}
 		return nil
 	}
@@ -1538,20 +1539,20 @@ func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		outcomeObj = this.Outcome(outcome)
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	if since != nil {
 		request["startDate"] = this.Yyyymmdd(since)
 	}
 	var until *int64 = this.SafeInteger(paramsMaxEntriesPerRequest, "until")
-	var paramsOmitted any = this.Omit(paramsMaxEntriesPerRequest, "until")
+	var paramsOmitted map[string]any = this.OmitDict(paramsMaxEntriesPerRequest, "until")
 	if until != nil {
 		request["endDate"] = this.Yyyymmdd(until)
 	}
@@ -1560,10 +1561,7 @@ func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var wallet any = nil
-	if r2.Value != nil {
-		wallet = r2.Value
-	}
+	var wallet map[string]any = r2.Value
 	request["walletAddress"] = this.SafeString(wallet, "walletAddress")
 
 	r3 := <-this.SapiPrivateGetOrderHistory(this.Extend(request, paramsOmitted))
@@ -1606,10 +1604,14 @@ func (this *Binance) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	//     ]
 	// }
 	//
-	var orders []any = ccxt.SafeListTypedDefault(response, "orders", []any{})
+	var orders []any
+	orders, _ = response["orders"].([]any)
+	if orders == nil {
+		orders = []any{}
+	}
 	var parsedOrders []any = this.ParsePredictionOrders(orders, outcomeObj, since)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsedOrders, outcome, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsedOrders, outcome, since, limit, false))}
 	return nil
 }
 
@@ -1636,15 +1638,15 @@ func (this *Binance) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomesAsync()
+	r := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var requestedOutcomeSymbols map[string]any = map[string]any{}
 	if outcomes != nil {
 		for i := 0; i < len(outcomes); i++ {
-			var requested *string = ccxt.SafeStringPtr(outcomes[i])
-			var requestedOutcomeObj map[string]any = this.SafeOutcome(requested)
+			var requested string = outcomes[i]
+			var requestedOutcomeObj map[string]any = this.SafeOutcome(&requested)
 			var requestedOutcome *string = this.SafeString(requestedOutcomeObj, "outcome", requested)
 			if requestedOutcome != nil {
 				requestedOutcomeSymbols[*requestedOutcome] = true
@@ -1656,10 +1658,7 @@ func (this *Binance) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var wallet any = nil
-	if r1.Value != nil {
-		wallet = r1.Value
-	}
+	var wallet map[string]any = r1.Value
 	var request map[string]any = map[string]any{
 		"walletAddress": this.SafeString(wallet, "walletAddress"),
 	}
@@ -1718,17 +1717,21 @@ func (this *Binance) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	//     ]
 	// }
 	//
-	var data []any = ccxt.SafeListTypedDefault(response, "positions", []any{})
+	var data []any
+	data, _ = response["positions"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 	if outcomes == nil {
 
 		ch <- ccxt.AsyncResult[[]ccxt.PredictionPosition]{Value: ccxt.PredictionPositionsFromList(this.ParsePredictionPositions(data))}
 		return nil
 	}
-	var positions []any = ccxt.ArrayTyped(this.ParsePredictionPositions(data))
+	var positions []any = this.ParsePredictionPositions(data)
 	var filtered []any = []any{}
 	var positionsLength int = len(positions)
 	for i := 0; i < positionsLength; i++ {
-		var position any = positions[i]
+		var position, _ = positions[i].(map[string]any)
 		var positionOutcome *string = this.SafeString(position, "outcome")
 		if positionOutcome != nil {
 			if _, ok := requestedOutcomeSymbols[*positionOutcome]; ok {
@@ -1750,37 +1753,34 @@ func (this *Binance) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
  */
-func (this *Binance) FetchPositionAsync(outcome any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionPosition] {
+func (this *Binance) FetchPositionAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionPosition] {
 	ch := make(chan ccxt.AsyncResult[ccxt.PredictionPosition], 1)
 	go this.fetchPositionBody(ch, outcome, optionalArgs...)
 	return ch
 }
-func (this *Binance) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.PredictionPosition], outcome any, optionalArgs ...any) any {
+func (this *Binance) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.PredictionPosition], outcome string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var request map[string]any = map[string]any{}
 	var outcomeObj map[string]any = nil
-	if !ccxt.IsEqual(outcome, nil) {
+	if true {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(&outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		outcomeObj = this.Outcome(outcome)
-		var market map[string]any = this.Market(ccxt.GetValue(outcomeObj, "market"))
-		request["marketTopicId"] = ccxt.GetValue(market["info"], "marketTopicId")
+		outcomeObj = this.Outcome(&outcome)
+		var market map[string]any = this.Market(this.SafeString(outcomeObj, "market"))
+		request["marketTopicId"] = this.SafeString(market["info"], "marketTopicId")
 	}
 
 	r1 := <-this.FetchWalletAsync("fetchOrders", params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var wallet any = nil
-	if r1.Value != nil {
-		wallet = r1.Value
-	}
+	var wallet map[string]any = r1.Value
 	request["walletAddress"] = this.SafeString(wallet, "walletAddress")
 
 	r2 := <-this.SapiPrivateGetPositionFilter(this.Extend(request, params))
@@ -1790,11 +1790,19 @@ func (this *Binance) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.PredictionP
 	var response map[string]any = r2.Value
 	//
 	//
-	var positions []any = ccxt.SafeListTypedDefault(response, "positions", []any{})
+	var positions []any
+	positions, _ = response["positions"].([]any)
+	if positions == nil {
+		positions = []any{}
+	}
 	var parsedPositions []any = this.ParsePredictionPositions(positions)
-	var filteredPositions []any = ccxt.ArrayTyped(this.FilterByOutcomeSinceLimit(parsedPositions, outcome, nil, nil))
+	var filteredPositions []any = this.FilterByOutcomeSinceLimit(parsedPositions, &outcome, nil, nil, false)
 
-	ch <- ccxt.AsyncResult[ccxt.PredictionPosition]{Value: ccxt.PredictionPositionFromMap(this.SafeDictMap(filteredPositions, 0))}
+	var filteredPositionsRow map[string]any
+	if len(filteredPositions) > 0 {
+		filteredPositionsRow, _ = filteredPositions[0].(map[string]any)
+	}
+	ch <- ccxt.AsyncResult[ccxt.PredictionPosition]{Value: ccxt.PredictionPositionFromMap(filteredPositionsRow)}
 	return nil
 }
 
@@ -1807,7 +1815,7 @@ func (this *Binance) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.PredictionP
  * @param {object} [outcomeObj] the ourtome the position belongs to
  * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
  */
-func (this *Binance) ParsePredictionPosition(position any, optionalArgs ...any) any {
+func (this *Binance) ParsePredictionPosition(position map[string]any, optionalArgs ...any) map[string]any {
 	var outcomeObj map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = outcomeObj
 	var outcomeObjResolved map[string]any = outcomeObj
@@ -1815,15 +1823,13 @@ func (this *Binance) ParsePredictionPosition(position any, optionalArgs ...any) 
 		var marketId *string = this.SafeString(position, "marketId")
 		var outcome *string = this.SafeStringUpper(position, "outcomeName")
 		var market map[string]any = this.SafeMarket(marketId)
-		var outcomeName any
-		if derefPtr := this.SafeString(market, "market"); derefPtr != nil {
-			outcomeName = *derefPtr
+		var marketName *string = this.SafeString(market, "market", marketId)
+		var outcomeKey *string = nil
+		if marketName != nil && outcome != nil {
+			outcomeKeyValue := *marketName + ":" + *outcome
+			outcomeKey = &outcomeKeyValue
 		}
-		if ccxt.IsEqual(outcomeName, nil) {
-			outcomeName = marketId
-		}
-		outcomeName = ccxt.Add(outcomeName, ccxt.Add(":", outcome))
-		outcomeObjResolved = this.SafeOutcome(outcomeName)
+		outcomeObjResolved = this.SafeOutcome(outcomeKey)
 	}
 	var timestamp *int64 = this.SafeInteger(position, "createdTime")
 	var totalCost *float64 = this.ParseNumber(this.SafeString(position, "totalCost"))
@@ -1874,22 +1880,17 @@ func (this *Binance) ParsePredictionPosition(position any, optionalArgs ...any) 
  * @param {boolean} [params.paginate] *spot only* default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) FetchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
+func (this *Binance) FetchMyTradesAsync(outcome *string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade] {
 	ch := make(chan ccxt.AsyncResult[[]ccxt.PredictionTrade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, outcome, since, limit, params)
 	return ch
 }
-func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], optionalArgs ...any) any {
+func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTrade], outcome *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var outcome *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	since := ccxt.GetArg(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = ccxt.GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var paginate bool = false
 	var paramsPaginate map[string]any = map[string]any{}
 	paginate, paramsPaginate = this.HandleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false)
@@ -1901,11 +1902,11 @@ func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes142019 []any = r.Value
-		if retRes142019 == nil {
+		var retRes141419 []any = r.Value
+		if retRes141419 == nil {
 			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: nil}
 		} else {
-			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(retRes142019)}
+			ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(retRes141419)}
 		}
 		return nil
 	}
@@ -1920,20 +1921,20 @@ func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		outcomeObj = this.Outcome(outcome)
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	if since != nil {
 		request["startDate"] = this.Yyyymmdd(since)
 	}
 	var until *int64 = this.SafeInteger(paramsMaxEntriesPerRequest, "until")
-	var paramsOmitted any = this.Omit(paramsMaxEntriesPerRequest, "until")
+	var paramsOmitted map[string]any = this.OmitDict(paramsMaxEntriesPerRequest, "until")
 	if until != nil {
 		request["endDate"] = this.Yyyymmdd(until)
 	}
@@ -1942,10 +1943,7 @@ func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var wallet any = nil
-	if r2.Value != nil {
-		wallet = r2.Value
-	}
+	var wallet map[string]any = r2.Value
 	request["walletAddress"] = this.SafeString(wallet, "walletAddress")
 
 	r3 := <-this.SapiPrivateGetOrderHistory(this.Extend(request, paramsOmitted))
@@ -1988,10 +1986,14 @@ func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	//     ]
 	// }
 	//
-	var trades []any = ccxt.SafeListTypedDefault(response, "orders", []any{})
+	var trades []any
+	trades, _ = response["orders"].([]any)
+	if trades == nil {
+		trades = []any{}
+	}
 	var parsedTrades []any = this.ParsePredictionTrades(trades, outcomeObj)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByOutcomeSinceLimit(parsedTrades, outcome, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByOutcomeSinceLimit(parsedTrades, outcome, since, limit, false))}
 	return nil
 }
 
@@ -2004,7 +2006,7 @@ func (this *Binance) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
  * @param {object} [outcomeObj] the outcome the trade belongs to
  * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
  */
-func (this *Binance) ParsePredictionTrade(trade any, optionalArgs ...any) any {
+func (this *Binance) ParsePredictionTrade(trade map[string]any, optionalArgs ...any) map[string]any {
 	//
 	// {
 	//     "orderId": "54124",
@@ -2039,15 +2041,13 @@ func (this *Binance) ParsePredictionTrade(trade any, optionalArgs ...any) any {
 		var marketId *string = this.SafeString(trade, "marketId")
 		var outcome *string = this.SafeStringUpper(trade, "outcome")
 		var market map[string]any = this.SafeMarket(marketId)
-		var outcomeName any
-		if derefPtr := this.SafeString(market, "market"); derefPtr != nil {
-			outcomeName = *derefPtr
+		var marketName *string = this.SafeString(market, "market", marketId)
+		var outcomeKey *string = nil
+		if marketName != nil && outcome != nil {
+			outcomeKeyValue := *marketName + ":" + *outcome
+			outcomeKey = &outcomeKeyValue
 		}
-		if ccxt.IsEqual(outcomeName, nil) {
-			outcomeName = marketId
-		}
-		outcomeName = ccxt.Add(outcomeName, ccxt.Add(":", outcome))
-		outcomeObjResolved = this.SafeOutcome(outcomeName)
+		outcomeObjResolved = this.SafeOutcome(outcomeKey)
 	}
 	var timestamp *int64 = this.SafeInteger(trade, "createTime")
 	var filled *string = this.SafeString(trade, "filledShareQty")
@@ -2103,9 +2103,10 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if !ccxt.IsEqual(this.SafeDict(this.Options, "wallet"), nil) {
+	var cachedWallet, _ = ccxt.SafeMapGet(this.Options, "wallet").(map[string]any)
+	if cachedWallet != nil {
 
-		ch <- ccxt.AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "wallet")}
+		ch <- ccxt.AsyncResult[map[string]any]{Value: cachedWallet}
 		return nil
 	}
 	walletAddress, _ := this.HandleOptionStringAndParams(params, methodName, "walletAddress", this.WalletAddress)
@@ -2126,20 +2127,22 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	//     ]
 	// }
 	//
-	var wallets []any = ccxt.SafeListTyped(response, "wallets")
+	var wallets, _ = response["wallets"].([]any)
 	if walletAddress == nil {
-		this.Options["wallet"] = this.SafeDict(wallets, 0)
+		this.Options.Store("wallet", this.SafeDict(wallets, 0))
 
-		ch <- ccxt.AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "wallet")}
+		optionsDict, _ := ccxt.SafeMapGet(this.Options, "wallet").(map[string]any)
+		ch <- ccxt.AsyncResult[map[string]any]{Value: optionsDict}
 		return nil
 	}
 	var walletLength int = len(wallets)
 	for i := 0; i < walletLength; i++ {
 		var w *string = this.SafeString(wallets[i], "walletAddress", "")
-		if w == walletAddress || (w != nil && walletAddress != nil && *w == *walletAddress) {
-			this.Options["wallet"] = wallets[i]
+		if w != nil && *w == *walletAddress {
+			this.Options.Store("wallet", wallets[i])
 
-			ch <- ccxt.AsyncResult[map[string]any]{Value: this.SafeDictMap(this.Options, "wallet")}
+			optionsDict0, _ := ccxt.SafeMapGet(this.Options, "wallet").(map[string]any)
+			ch <- ccxt.AsyncResult[map[string]any]{Value: optionsDict0}
 			return nil
 		}
 	}
@@ -2174,7 +2177,7 @@ func (this *Binance) fetchQuoteBody(ch chan ccxt.AsyncResult[map[string]any], re
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	response := r.Value
+	var response map[string]any = r.Value
 
 	//
 	// {
@@ -2208,16 +2211,17 @@ func (this *Binance) fetchQuoteBody(ch chan ccxt.AsyncResult[map[string]any], re
 	ch <- ccxt.AsyncResult[map[string]any]{Value: response}
 	return nil
 }
-func (this *Binance) PriceToPrecision(outcome any, price any) *string {
+func (this *Binance) PriceToPrecision(outcome *string, price any) *string {
 	var market map[string]any = this.Market(outcome)
 	var prec *float64 = this.SafeNumber(this.SafeDict(market, "precision", map[string]any{}), "price", 0.0001)
 	var decimals int = 4
 	if (prec != nil) && (*prec > 0) {
 		decimals = this.PrecisionFromString(this.NumberToString(prec))
 	}
-	return ccxt.SafeStringPtr(this.DecimalToPrecision(price, ccxt.ROUND, decimals, ccxt.DECIMAL_PLACES, this.PaddingMode))
+	retStrVal := this.DecimalToPrecision(price, ccxt.ROUND, decimals, ccxt.DECIMAL_PLACES, this.PaddingMode)
+	return &retStrVal
 }
-func (this *Binance) AmountToPrecision(outcome any, amount any) *string {
+func (this *Binance) AmountToPrecision(outcome *string, amount any) *string {
 	var market map[string]any = this.Market(outcome)
 	var prec *float64 = this.SafeNumber(this.SafeDict(market, "precision", map[string]any{}), "amount", 0.01)
 	var decimals int = 2
@@ -2225,7 +2229,8 @@ func (this *Binance) AmountToPrecision(outcome any, amount any) *string {
 		decimals = this.PrecisionFromString(this.NumberToString(prec))
 	}
 	// amounts truncate so a rounded-up value can never exceed the caller's balance
-	return ccxt.SafeStringPtr(this.DecimalToPrecision(amount, ccxt.TRUNCATE, decimals, ccxt.DECIMAL_PLACES, this.PaddingMode))
+	retStrVal := this.DecimalToPrecision(amount, ccxt.TRUNCATE, decimals, ccxt.DECIMAL_PLACES, this.PaddingMode)
+	return &retStrVal
 }
 
 /**
@@ -2248,12 +2253,12 @@ func (this *Binance) AmountToPrecision(outcome any, amount any) *string {
  * @param {string} [params.cost] Buy prediction market with USDT cost, only for buy side
  * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Binance) CreateOrderAsync(outcome string, typeVar string, side string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionOrder] {
+func (this *Binance) CreateOrderAsync(outcome string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[ccxt.PredictionOrder], 1)
 	go this.createOrderBody(ch, outcome, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], outcome string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var price *float64 = ccxt.GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2261,11 +2266,11 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj map[string]any = this.Outcome(outcome)
+	var outcomeObj map[string]any = this.Outcome(&outcome)
 	// markets are keyed by the parent market outcome; the outcome handle ("MARKET:LABEL")
 	// is not a market id, so resolve the market and price/amount precision via outcomeObj['market']
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
@@ -2277,10 +2282,7 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var wallet any = nil
-	if r1.Value != nil {
-		wallet = r1.Value
-	}
+	var wallet map[string]any = r1.Value
 	var defaultSlippage *string = this.SafeString(this.Options, "defaultSlippage", "0.05")
 	var slippage *string = this.SafeString(params, "slippage", defaultSlippage)
 	var cost *string = this.SafeString(params, "cost")
@@ -2307,7 +2309,8 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 			// the amountIn represents USDT for buy order
 			var feeRateBps *string = this.SafeString(params, "feeRateBps", "200")
 			if typeUpper == "LIMIT" {
-				feeRateBps = ccxt.SafeStringPtr("0")
+				feeRateBpsStr := "0"
+				feeRateBps = &feeRateBpsStr
 			} else {
 				if price == nil {
 					panic(ccxt.ArgumentsRequired(this.Id + " createOrder requires price for " + side + " order"))
@@ -2335,10 +2338,7 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var quote any = nil
-	if r2.Value != nil {
-		quote = r2.Value
-	}
+	var quote map[string]any = r2.Value
 	var quoteId *string = this.SafeString(quote, "quoteId")
 	var orderRequest map[string]any = this.Extend(commonRequest, map[string]any{
 		"walletId":    this.SafeString(wallet, "walletId"),
@@ -2347,16 +2347,16 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 		"accountType": accountType,
 	})
 
-	r3 := <-this.SapiPrivatePostTradePlaceOrderBundle(this.Extend(orderRequest, paramsOmitted))
-	if r3.Err != nil {
-		panic(r3.Err)
+	responseReply := <-this.SapiPrivatePostTradePlaceOrderBundle(this.Extend(orderRequest, paramsOmitted))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r3.Raw
+	var response map[string]any = responseReply.Value
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(this.SafePredictionOrder(map[string]any{
 		"id":            this.SafeString(response, "orderId"),
 		"clientOrderId": nil,
-		"info":          response,
+		"info":          responseReply.Raw,
 		"timestamp":     nil,
 		"datetime":      nil,
 		"status":        nil,
@@ -2388,12 +2388,12 @@ func (this *Binance) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Binance) CreateMarketOrderWithCostAsync(symbol string, side string, cost any, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionOrder] {
+func (this *Binance) CreateMarketOrderWithCostAsync(symbol string, side string, cost float64, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionOrder] {
 	ch := make(chan ccxt.AsyncResult[ccxt.PredictionOrder], 1)
 	go this.createMarketOrderWithCostBody(ch, symbol, side, cost, optionalArgs...)
 	return ch
 }
-func (this *Binance) createMarketOrderWithCostBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], symbol string, side string, cost any, optionalArgs ...any) any {
+func (this *Binance) createMarketOrderWithCostBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder], symbol string, side string, cost float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
@@ -2438,7 +2438,13 @@ func (this *Binance) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 		panic(r.Err)
 	}
 	var orders []any = ccxt.PredictionOrdersToList(r.Value)
-	var first map[string]any = this.SafeDictMap(orders, 0, map[string]any{})
+	var first map[string]any
+	if 0 < len(orders) {
+		first, _ = orders[0].(map[string]any)
+	}
+	if first == nil {
+		first = map[string]any{}
+	}
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(first)}
 	return nil
@@ -2469,7 +2475,7 @@ func (this *Binance) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2480,18 +2486,15 @@ func (this *Binance) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var wallet any = nil
-	if r1.Value != nil {
-		wallet = r1.Value
-	}
+	var wallet map[string]any = r1.Value
 	var request map[string]any = map[string]any{
 		"walletAddress": this.SafeString(wallet, "walletAddress"),
 		"walletId":      this.SafeString(wallet, "walletId"),
 	}
 	// flatten cancelInfoList to dot list, eg. cancelInfoList[o].orderId=1234
 	for i := 0; i < len(ids); i++ {
-		var key any = ccxt.Add(ccxt.Add("cancelInfoList[", this.NumberToString(i)), "].orderId")
-		ccxt.AddElementToObject(request, key, ids[i])
+		var key string = "cancelInfoList[" + *this.NumberToString(i) + "].orderId"
+		request[key] = ids[i]
 	}
 
 	r2 := <-this.SapiPrivatePostTradeBatchCancel(this.Extend(request, params))
@@ -2512,14 +2515,14 @@ func (this *Binance) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	//     ]
 	// }
 	//
-	var canceledOrders []any = ccxt.SafeListTyped(response, "canceled")
+	var canceledOrders, _ = response["canceled"].([]any)
 	var outcomeSymbol *string = this.SafeString(outcomeObj, "outcome", outcome)
-	var failedOrders []any = ccxt.SafeListTyped(response, "failed")
+	var failedOrders, _ = response["failed"].([]any)
 	var failedOrdersLength int = len(failedOrders)
 	if failedOrdersLength > 0 {
 		var failedDetails []string = []string{}
 		for i := 0; i < failedOrdersLength; i++ {
-			var failedOrder map[string]any = ccxt.SafeMapTyped(failedOrders, i)
+			var failedOrder, _ = failedOrders[i].(map[string]any)
 			var failedOrderId string = *this.SafeString(failedOrder, "orderId", "")
 			var failedReason string = *this.SafeString(failedOrder, "reason", "")
 			failedDetails = append(failedDetails, failedOrderId+": "+failedReason)
@@ -2548,7 +2551,7 @@ func (this *Binance) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(orders)}
 	return nil
 }
-func (this *Binance) HandleErrors(code int64, reason string, url string, method string, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Binance) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil
 	}
@@ -2556,8 +2559,8 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 	if (errorCode != nil) && ccxt.Precise.StringLt(errorCode, "0") {
 		var message *string = this.SafeString(response, "msg", "")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		panic(ccxt.ExchangeError(feedback))
 	}
 	return nil
@@ -2579,14 +2582,17 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = ccxt.GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := ccxt.GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiGroup string = api[0]
-	var baseUrls any = this.Urls["api"]
-	var baseUrl *string = this.SafeString(baseUrls, apiGroup, ccxt.GetValue(baseUrls, "sapi"))
-	var url string = *baseUrl + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
-	this.CheckRequiredCredentials()
+	var baseUrls map[string]any = this.UrlsApi
+	var baseUrl string = *this.SafeString(baseUrls, apiGroup, "")
+	if baseUrl == "" {
+		baseUrl = *this.SafeString(baseUrls, "sapi", "")
+	}
+	var url string = baseUrl + "/" + this.ImplodeParams(path, params)
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
+	this.CheckRequiredCredentials(true)
 	var extendedParams map[string]any = this.Extend(map[string]any{
 		"timestamp": this.Nonce(),
 	}, query)
@@ -2594,11 +2600,11 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 	if defaultRecvWindow != nil {
 		extendedParams["recvWindow"] = defaultRecvWindow
 	}
-	var querystring string = this.UrlencodeNested(extendedParams)
-	querystring = strings.ReplaceAll(querystring, "%5B", "[")
-	querystring = strings.ReplaceAll(querystring, "%5D", "]")
-	var signature string = this.Hmac(this.Encode(querystring), this.Encode(this.Secret), ccxt.Sha256)
-	querystring = querystring + "&signature=" + signature
+	var rawQuery string = this.UrlencodeNested(extendedParams)
+	var bracketedQuery string = strings.ReplaceAll(rawQuery, "%5B", "[")
+	var cleanQuery string = strings.ReplaceAll(bracketedQuery, "%5D", "]")
+	var signature string = this.Hmac(this.Encode(cleanQuery), this.Encode(this.Secret), ccxt.Sha256)
+	var querystring string = cleanQuery + "&signature=" + signature
 	var headersValue map[string]any = map[string]any{
 		"X-MBX-APIKEY": this.ApiKey,
 	}
@@ -2606,7 +2612,8 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 	if (method == "GET") || (method == "DELETE") {
 		url = url + "?" + querystring
 	} else {
-		bodyValue = ccxt.SafeStringPtr(querystring)
+		bodyValueStr := querystring
+		bodyValue = &bodyValueStr
 		headersValue["Content-Type"] = "application/x-www-form-urlencoded"
 	}
 	return map[string]any{
@@ -2663,7 +2670,7 @@ func (this *Binance) FetchMarkets(params ...any) ([]ccxt.MarketInterface, error)
  * @param {object} [rest] extra params forwarded verbatim to the listing endpoint (l1Category, l2Category, sortBy, orderBy)
  * @returns {object[]} raw market topic objects
  */
-func (this *Binance) FetchRawTopics(maxTopics int64, rest map[string]any) ([]map[string]any, error) {
+func (this *Binance) FetchRawTopics(maxTopics *int64, rest map[string]any) ([]map[string]any, error) {
 	r := <-this.FetchRawTopicsAsync(maxTopics, rest)
 	if r.Err != nil {
 		return nil, r.Err
@@ -2735,7 +2742,7 @@ func (this *Binance) FetchEvents(params map[string]interface{}) ([]ccxt.Predicti
  * @param {object} [rest] extra params forwarded verbatim to the search endpoint
  * @returns {object[]} raw market topic objects with usable nested markets
  */
-func (this *Binance) FetchEventsByQuery(queries []string, limit int64, rest map[string]any) ([]map[string]any, error) {
+func (this *Binance) FetchEventsByQuery(queries []any, limit *int64, rest map[string]any) ([]map[string]any, error) {
 	r := <-this.FetchEventsByQueryAsync(queries, limit, rest)
 	if r.Err != nil {
 		return nil, r.Err
@@ -2880,7 +2887,11 @@ func (this *Binance) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]ccxt.
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2911,7 +2922,11 @@ func (this *Binance) FetchOrders(options ...FetchOrdersOptions) ([]ccxt.Predicti
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2991,7 +3006,11 @@ func (this *Binance) FetchMyTrades(options ...FetchMyTradesOptions) ([]ccxt.Pred
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Outcome, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3214,7 +3233,7 @@ func (this *Binance) CreateMarketSellOrderWithCost(outcome string, cost float64,
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) CreateOrders(orders []ccxt.PredictionOrderRequest, params map[string]any) ([]ccxt.PredictionOrder, error) {
-	r := <-this.CreateOrdersAsync(ccxt.ConvertPredictionOrderRequestListToArray(orders), params)
+	r := <-this.CreateOrdersAsync(ccxt.ConvertPredictionOrderRequestListToMapRows(orders), params)
 	if r.Err != nil {
 		return nil, r.Err
 	}

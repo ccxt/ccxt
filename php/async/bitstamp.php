@@ -177,6 +177,7 @@ class bitstamp extends Exchange {
                         'funding_rate_history/{pair}/' => array( 'cost' => 1 ),
                         'derivatives/market_hours/' => array( 'cost' => 1 ),
                         'derivatives/market_hours/{market_symbol}/' => array( 'cost' => 1 ),
+                        'margin_tiers/' => array( 'cost' => 1 ), // served without authentication
                     ),
                 ),
                 'private' => array(
@@ -186,11 +187,25 @@ class bitstamp extends Exchange {
                         'travel_rule/utxo/xpub_registrations/' => array( 'cost' => 1 ),
                         'travel_rule/utxo/xpub_registrations/{registration_id}/' => array( 'cost' => 1 ),
                         'travel_rule/address_verification/' => array( 'cost' => 1 ),
+                        'travel_rule/contacts/{contact_uuid}/' => array( 'cost' => 1 ),
+                        'travel_rule/satoshi_test/' => array( 'cost' => 1 ),
+                        'travel_rule/satoshi_test/{satoshi_test_uid}/' => array( 'cost' => 1 ),
                         'crypto-transactions/deposits/' => array( 'cost' => 1 ),
                         'earn/subscriptions/' => array( 'cost' => 1 ),
                         'earn/transactions/' => array( 'cost' => 1 ),
                         'trade_history/' => array( 'cost' => 1 ),
-                        'trade_history/{pair}' => array( 'cost' => 1 ),
+                        'trade_history/{pair}/' => array( 'cost' => 1 ),
+                        'my_markets/' => array( 'cost' => 1 ),
+                        'open_positions/' => array( 'cost' => 1 ),
+                        'open_positions/{market_symbol}/' => array( 'cost' => 1 ),
+                        'position_status/{position_id}/' => array( 'cost' => 1 ),
+                        'position_history/' => array( 'cost' => 1 ),
+                        'position_history/{market_symbol}/' => array( 'cost' => 1 ),
+                        'position_settlement_transactions/' => array( 'cost' => 1 ),
+                        'position_settlement_transactions/{transaction_id}/' => array( 'cost' => 1 ),
+                        'margin_info/' => array( 'cost' => 1 ),
+                        'leverage_settings/' => array( 'cost' => 1 ),
+                        'collateral_currencies/' => array( 'cost' => 1 ),
                     ),
                     'post' => array(
                         'account_balances/' => array( 'cost' => 1 ),
@@ -202,8 +217,10 @@ class bitstamp extends Exchange {
                         'user_transactions/' => array( 'cost' => 1 ),
                         'user_transactions/{pair}/' => array( 'cost' => 1 ),
                         'crypto-transactions/' => array( 'cost' => 1 ),
+                        'crypto-transactions/deposits/{deposit_id}/' => array( 'cost' => 1 ), // 204 with an empty payload, so the leaf stays permissive
                         'crypto-transactions/deposits/{deposit_id}/reject/' => array( 'cost' => 1 ),
                         'open_order' => array( 'cost' => 1 ),
+                        'open_orders/' => array( 'cost' => 1 ),
                         'open_orders/all/' => array( 'cost' => 1 ),
                         'open_orders/{pair}/' => array( 'cost' => 1 ),
                         'replace_order/' => array( 'cost' => 1 ),
@@ -221,7 +238,7 @@ class bitstamp extends Exchange {
                         'transfer-from-main/' => array( 'cost' => 1 ),
                         'my_trading_pairs/' => array( 'cost' => 1 ),
                         'fees/trading/' => array( 'cost' => 1 ),
-                        'fees/trading/{market_symbol}' => array( 'cost' => 1 ),
+                        'fees/trading/{market_symbol}/' => array( 'cost' => 1 ),
                         'fees/withdrawal/' => array( 'cost' => 1 ),
                         'fees/withdrawal/{currency}/' => array( 'cost' => 1 ),
                         'withdrawal-requests/' => array( 'cost' => 1 ),
@@ -230,12 +247,23 @@ class bitstamp extends Exchange {
                         'withdrawal/cancel/' => array( 'cost' => 1 ),
                         'liquidation_address/new/' => array( 'cost' => 1 ),
                         'liquidation_address/info/' => array( 'cost' => 1 ),
+                        'instant_convert_address/new/' => array( 'cost' => 1 ),
+                        'instant_convert_address/info/' => array( 'cost' => 1 ),
+                        'close_position/' => array( 'cost' => 1 ),
+                        'close_positions/' => array( 'cost' => 1 ),
+                        'adjust_position_collateral/' => array( 'cost' => 1 ), // 204 with an empty payload, so the leaf stays permissive
+                        'collateral_change_impact/' => array( 'cost' => 1 ),
+                        'estimated_order_impact/' => array( 'cost' => 1 ),
+                        'leverage_settings/' => array( 'cost' => 1 ),
                         'btc_unconfirmed/' => array( 'cost' => 1 ),
                         'websockets_token/' => array( 'cost' => 1 ),
                         'revoke_all_api_keys/' => array( 'cost' => 1 ),
                         'get_max_order_amount/' => array( 'cost' => 1 ),
                         'order_data/' => array( 'cost' => 1 ),
                         'account_order_data/' => array( 'cost' => 1 ),
+                        // the documented generic routes, they cover every listed currency
+                        '{currency}_withdrawal/' => array( 'cost' => 1 ),
+                        '{currency}_address/' => array( 'cost' => 1 ),
                         // individual coins
                         'btc_withdrawal/' => array( 'cost' => 1 ),
                         'btc_address/' => array( 'cost' => 1 ),
@@ -400,11 +428,13 @@ class bitstamp extends Exchange {
                         'ldo_withdrawal/' => array( 'cost' => 1 ),
                         'ldo_address/' => array( 'cost' => 1 ),
                         'travel_rule/contacts/' => array( 'cost' => 1 ),
+                        'travel_rule/addresses/' => array( 'cost' => 1 ),
+                        'travel_rule/satoshi_test/' => array( 'cost' => 1 ),
                         'travel_rule/utxo/xpub_registrations/' => array( 'cost' => 1 ),
                         'travel_rule/utxo/xpub_registrations/{registration_id}/revoke/' => array( 'cost' => 1 ),
                         'earn/subscribe/' => array( 'cost' => 1 ),
                         'earn/subscriptions/setting/' => array( 'cost' => 1 ),
-                        'earn/unsubscribe' => array( 'cost' => 1 ),
+                        'earn/unsubscribe/' => array( 'cost' => 1 ),
                         'wecan_withdrawal/' => array( 'cost' => 1 ),
                         'wecan_address/' => array( 'cost' => 1 ),
                         'trac_withdrawal/' => array( 'cost' => 1 ),
@@ -1126,7 +1156,7 @@ class bitstamp extends Exchange {
     }
 
     public function get_market_from_trade(array $trade): array {
-        $tradeOmitted = $this->omit($trade, array(
+        $tradeOmitted = $this->extend(array(), $this->omit($trade, array(
             'fee',
             'price',
             'datetime',
@@ -1134,7 +1164,7 @@ class bitstamp extends Exchange {
             'type',
             'order_id',
             'side',
-        ));
+        )));
         $currencyIds = is_array($tradeOmitted) ? array_keys($tradeOmitted) : array();
         $numCurrencyIds = count($currencyIds);
         if ($numCurrencyIds > 2) {
@@ -1200,13 +1230,13 @@ class bitstamp extends Exchange {
         $side = null;
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
-        $type = null;
         $costString = $this->safe_string($trade, 'cost');
         $rawMarketId = null;
         // resolved in the key scan below, falling back to the passed market
         $marketResolved = $market;
         if ($market === null) {
-            $keys = is_array($trade) ? array_keys($trade) : array();
+            $tradeCopy = $this->extend(array(), $trade);
+            $keys = is_array($tradeCopy) ? array_keys($tradeCopy) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $currentKey = $keys[$i];
                 if ($currentKey !== 'order_id' && mb_strpos($currentKey, '_') !== false) {
@@ -1217,7 +1247,7 @@ class bitstamp extends Exchange {
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ($marketResolved === null) {
+        if ($this->safe_string($marketResolved, 'id') === null) {
             $marketResolved = $this->get_market_from_trade($trade);
         }
         $feeCostString = $this->safe_string($trade, 'fee');
@@ -1258,7 +1288,8 @@ class bitstamp extends Exchange {
             }
         }
         // if it is a private trade
-        if (is_array($trade) && array_key_exists('id' ?? '', $trade)) {
+        $tradeId = $this->safe_string($trade, 'id');
+        if ($tradeId !== null) {
             if ($amountString !== null) {
                 $isAmountNeg = Precise::string_lt($amountString, '0');
                 if ($isAmountNeg) {
@@ -1295,7 +1326,7 @@ class bitstamp extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $symbol,
             'order' => $this->safe_string($trade, 'order_id'),
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
@@ -1572,8 +1603,9 @@ class bitstamp extends Exchange {
         $result = array( 'info' => $fees );
         $feesList = $this->to_array($fees);
         for ($i = 0; $i < count($feesList); $i++) {
-            $fee = $this->parse_trading_fee($feesList[$i]);
-            $symbol = $fee['symbol'];
+            $feeRow = $this->safe_dict($feesList, $i, array());
+            $fee = $this->parse_trading_fee($feeRow);
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -1615,7 +1647,7 @@ class bitstamp extends Exchange {
         return $this->parse_trading_fees($response);
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_transaction_fees(...))($codes, $params);
     }
 
@@ -1679,7 +1711,7 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllWithdrawalFees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|null} $codes list of unified $currency $codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
          */
@@ -1698,35 +1730,46 @@ class bitstamp extends Exchange {
         //     ]
         //
         $responseByCurrencyId = $this->group_by($response, 'currency');
-        return $this->parse_deposit_withdraw_fees($responseByCurrencyId, $codes);
-    }
-
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
-        $result = $this->deposit_withdraw_fee($fee);
-        $code = $this->safe_string($currency, 'code');
-        $feeEntries = $this->to_array($fee);
-        for ($j = 0; $j < count($feeEntries); $j++) {
-            $networkEntry = $this->safe_dict($feeEntries, $j);
-            $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
-            $withdrawFee = $this->safe_number($networkEntry, 'fee');
-            $result['withdraw'] = array(
-                'fee' => $withdrawFee,
-                'percentage' => null,
-            );
-            if ($networkCode !== null) {
-                $result['networks'][$networkCode] = array(
-                    'withdraw' => array(
+        $keys = is_array($responseByCurrencyId) ? array_keys($responseByCurrencyId) : array();
+        $depositWithdrawFees = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
+            $currency = $this->safe_currency($currencyId);
+            $code = $this->safe_string($currency, 'code');
+            if (($codes === null) || ($this->in_array($code, $codes))) {
+                $feeEntries = $this->safe_list($responseByCurrencyId, $currencyId, array());
+                $feeEntriesLength = count($feeEntries);
+                $networks = array();
+                $withdrawFee = null;
+                for ($j = 0; $j < $feeEntriesLength; $j++) {
+                    $networkEntry = $this->safe_dict($feeEntries, $j);
+                    $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
+                    $withdrawFee = $this->safe_number($networkEntry, 'fee');
+                    if ($networkCode !== null) {
+                        $networks[$networkCode] = array(
+                            'withdraw' => array(
+                                'fee' => $withdrawFee,
+                                'percentage' => null,
+                            ),
+                            'deposit' => array(
+                                'fee' => null,
+                                'percentage' => null,
+                            ),
+                        );
+                    }
+                }
+                $result = $this->deposit_withdraw_fee($feeEntries);
+                if ($feeEntriesLength > 0) {
+                    $result['withdraw'] = array(
                         'fee' => $withdrawFee,
                         'percentage' => null,
-                    ),
-                    'deposit' => array(
-                        'fee' => null,
-                        'percentage' => null,
-                    ),
-                );
+                    );
+                }
+                $result['networks'] = $networks;
+                $depositWithdrawFees[$code] = $result;
             }
         }
-        return $result;
+        return $depositWithdrawFees;
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -2094,7 +2137,7 @@ class bitstamp extends Exchange {
         return $this->parse_funding_rate_histories($values, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "funding_rate": "0.0024",
@@ -2268,11 +2311,12 @@ class bitstamp extends Exchange {
         $feeCost = $this->safe_string($transaction, 'fee');
         $feeCurrency = null;
         $amount = null;
-        if (is_array($transaction) && array_key_exists('amount' ?? '', $transaction)) {
-            $amount = $this->safe_string($transaction, 'amount');
+        $transactionAmount = $this->safe_string($transaction, 'amount');
+        if ($transactionAmount !== null) {
+            $amount = $transactionAmount;
         } elseif ($currency !== null) {
             $amount = $this->safe_string($transaction, $currency['id']);
-            $feeCurrency = $currency['code'];
+            $feeCurrency = $this->safe_string($currency, 'code');
         } elseif (($code !== null) && ($currencyId !== null)) {
             $amount = $this->safe_string($transaction, $currencyId);
             $feeCurrency = $code;
@@ -2282,13 +2326,14 @@ class bitstamp extends Exchange {
             $amount = Precise::string_abs($amount);
         }
         $status = 'ok';
-        if (is_array($transaction) && array_key_exists('status' ?? '', $transaction)) {
-            $status = $this->parse_transaction_status($this->safe_string($transaction, 'status'));
+        $rawStatus = $this->safe_string($transaction, 'status');
+        if ($rawStatus !== null) {
+            $status = $this->parse_transaction_status($rawStatus);
         }
         $type = null;
-        if (is_array($transaction) && array_key_exists('type' ?? '', $transaction)) {
+        $rawType = $this->safe_string($transaction, 'type');
+        if ($rawType !== null) {
             // from fetchDepositsWithdrawals
-            $rawType = $this->safe_string($transaction, 'type');
             if ($rawType === '0') {
                 $type = 'deposit';
             } elseif ($rawType === '1') {
@@ -2305,7 +2350,8 @@ class bitstamp extends Exchange {
             // dt (destination tag) is embedded into the address field
             $addressParts = explode('?dt=', $addressRaw);
             $address = $this->safe_string($addressParts, 0);
-            if (strlen($addressParts) > 1) {
+            $addressPartsLength = count($addressParts);
+            if ($addressPartsLength > 1) {
                 $tag = $this->safe_string($addressParts, 1);
             }
         }
@@ -2504,7 +2550,8 @@ class bitstamp extends Exchange {
         if ($type === 'trade') {
             $parsedTrade = $this->parse_trade($item);
             $market = null;
-            $keys = is_array($item) ? array_keys($item) : array();
+            $itemDict = $this->extend(array(), $item);
+            $keys = is_array($itemDict) ? array_keys($itemDict) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $currentKey = $keys[$i];
                 if (mb_strpos($currentKey, '_') !== false) {
@@ -2514,7 +2561,7 @@ class bitstamp extends Exchange {
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ($market === null) {
+            if ($this->safe_string($market, 'id') === null) {
                 $market = $this->get_market_from_trade($item);
             }
             $direction = ($this->safe_string($parsedTrade, 'side') === 'buy') ? 'in' : 'out';
@@ -2539,14 +2586,14 @@ class bitstamp extends Exchange {
             $parsedTransaction = $this->parse_transaction($item, $currency);
             $direction = null;
             $transactionCurrency = $this->safe_string($parsedTransaction, 'currency');
-            $hasTransactionCurrency = !(is_array($item) && array_key_exists('amount' ?? '', $item)) && ($transactionCurrency !== null);
+            $itemAmount = $this->safe_string($item, 'amount');
+            $hasTransactionCurrency = ($itemAmount === null) && ($transactionCurrency !== null);
             $currencyResolved = $currency;
             if ($hasTransactionCurrency) {
                 $currencyResolved = $this->currency($this->safe_string($parsedTransaction, 'currency'));
             }
-            if (is_array($item) && array_key_exists('amount' ?? '', $item)) {
-                $amount = $this->safe_string($item, 'amount');
-                $direction = Precise::string_gt($amount, '0') ? 'in' : 'out';
+            if ($itemAmount !== null) {
+                $direction = Precise::string_gt($itemAmount, '0') ? 'in' : 'out';
             } elseif ($transactionCurrency !== null) {
                 $amount = $this->safe_string($item, $this->safe_string($currencyResolved, 'id'));
                 $direction = Precise::string_gt($amount, '0') ? 'in' : 'out';
@@ -2810,7 +2857,7 @@ class bitstamp extends Exchange {
             $request['account_currency'] = $currency['id'];
             $response = Async\await($this->privatePostWithdrawalOpen($this->extend($request, $paramsWithdrawTag)));
         }
-        return $this->parse_transaction($response, $currency);
+        return $this->parse_transaction($this->extend(array(), $response), $currency);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): PromiseInterface {
@@ -2949,7 +2996,7 @@ class bitstamp extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -2965,7 +3012,8 @@ class bitstamp extends Exchange {
             if (gettype($error) === 'string') {
                 $errors[] = $error;
             } elseif ($error !== null) {
-                $keys = is_array($error) ? array_keys($error) : array();
+                $errorDict = $this->extend(array(), $error);
+                $keys = is_array($errorDict) ? array_keys($errorDict) : array();
                 for ($i = 0; $i < count($keys); $i++) {
                     $key = $keys[$i];
                     $value = $this->safe_value($error, $key);

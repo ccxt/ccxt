@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -611,7 +611,7 @@ class kraken(ccxt.async_support.kraken):
         symbol = self.safe_symbol(marketId)
         if not (symbol in self.ohlcvs):
             self.ohlcvs[symbol] = {}
-        interval = self.safe_integer(first, 'interval')
+        interval = self.safe_string(first, 'interval')
         timeframe = self.find_timeframe(interval)
         messageHash = self.get_message_hash('ohlcv', None, symbol)
         stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
@@ -762,7 +762,7 @@ class kraken(ccxt.async_support.kraken):
         symbolsNormalized = self.market_symbols(symbols, None, False, True, False)
         unsubMessageHashes = []
         for i in range(0, len(symbolsNormalized)):
-            unsubMessageHashes.append('unsubscribe:' + self.get_message_hash('trade', None, symbolsNormalized[i]))
+            unsubMessageHashes.append('unsubscribe:' + self.get_message_hash('trade', None, self.symbol(symbolsNormalized[i])))
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -1016,14 +1016,16 @@ class kraken(ccxt.async_support.kraken):
             # updates after a reconnect snapshot (a new object would orphan them)
             orderbook = self.orderbooks[symbol]
             orderbook.reset({})
-            keys = ['asks', 'bids']
-            for i in range(0, len(keys)):
-                key = keys[i]
-                bookside = orderbook[key]
-                deltas = self.safe_list(first, key, [])
-                deltasLength = len(deltas)
-                if deltasLength > 0:
-                    self.custom_handle_deltas(bookside, deltas)
+            snapshotStoredAsks = orderbook['asks']
+            snapshotStoredBids = orderbook['bids']
+            snapshotAsks = self.safe_list(first, 'asks', [])
+            snapshotAsksLength = len(snapshotAsks)
+            if snapshotAsksLength > 0:
+                self.custom_handle_deltas(snapshotStoredAsks, snapshotAsks)
+            snapshotBids = self.safe_list(first, 'bids', [])
+            snapshotBidsLength = len(snapshotBids)
+            if snapshotBidsLength > 0:
+                self.custom_handle_deltas(snapshotStoredBids, snapshotBids)
             orderbook['symbol'] = symbol
         orderbook.limit()
         # checksum temporarily disabled because the exchange checksum was not reliable
@@ -1040,14 +1042,14 @@ class kraken(ccxt.async_support.kraken):
                     currentAskLength = len(currentAsk)
                     formattedAsk = ''
                     if currentAskLength > 1:
-                        formattedAsk = self.format_number(currentAsk[0]) + self.format_number(currentAsk[1])
+                        formattedAsk = self.format_number(self.safe_string(currentAsk, 0, '')) + self.format_number(self.safe_string(currentAsk, 1, ''))
                     payloadArray.append(formattedAsk)
                 for i in range(0, 10):
                     currentBid = self.safe_list(checkBids, i, [])
                     currentBidLength = len(currentBid)
                     formattedBid = ''
                     if currentBidLength > 1:
-                        formattedBid = self.format_number(currentBid[0]) + self.format_number(currentBid[1])
+                        formattedBid = self.format_number(self.safe_string(currentBid, 0, '')) + self.format_number(self.safe_string(currentBid, 1, ''))
                     payloadArray.append(formattedBid)
             payload = ''.join(payloadArray)
             localChecksum = self.crc32(payload, False)
@@ -1170,7 +1172,7 @@ class kraken(ccxt.async_support.kraken):
             # rethrows the leader's own failure and attaches the handler that
             # keeps an alone leader's rejection from killing the process
             await future
-            subscription = self.safe_dict(client.subscriptions, authenticated)
+            return self.safe_string(self.safe_dict(client.subscriptions, authenticated), 'token')
         return self.safe_string(subscription, 'token')
 
     async def watch_private(self, name: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
@@ -1259,8 +1261,9 @@ class kraken(ccxt.async_support.kraken):
                 trade = self.safe_dict(allTrades, i, {})
                 parsed = self.parse_ws_trade(trade)
                 stored.append(parsed)
-                symbol = parsed['symbol']
-                symbols[symbol] = True
+                symbol = self.safe_string(parsed, 'symbol')
+                if symbol is not None:
+                    symbols[symbol] = True
             name = 'myTrades'
             client.resolve(self.myTrades, name)
             keys = list(symbols.keys())
@@ -1297,8 +1300,8 @@ class kraken(ccxt.async_support.kraken):
         if market is not None:
             symbol = self.safe_string(market, 'symbol')
         fee = None
-        if 'fees' in trade:
-            fees = self.safe_list(trade, 'fees', [])
+        fees = self.safe_list(trade, 'fees')
+        if fees is not None:
             firstFee = self.safe_dict(fees, 0, {})
             fee = {
                 'cost': self.safe_number(firstFee, 'qty'),
@@ -1555,7 +1558,8 @@ class kraken(ccxt.async_support.kraken):
         if self.balance is None:
             self.balance = {}
         self.balance[type] = self.safe_dict(self.balance, type, {})
-        self.balance[type]['info'] = message
+        balance = self.safe_dict(self.balance, type, {})
+        balance['info'] = message
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             currencyId = self.safe_string(data[i], 'asset')
@@ -1563,8 +1567,8 @@ class kraken(ccxt.async_support.kraken):
             account = self.account()
             eq = self.safe_string(data[i], 'balance')
             account['total'] = eq
-            self.balance[type][code] = account
-        self.balance[type] = self.safe_balance(self.balance[type])
+            balance[code] = account
+        self.balance[type] = self.safe_balance(balance)
         channel = self.safe_string(message, 'channel')
         client.resolve(self.balance[type], channel)
 
@@ -1632,17 +1636,18 @@ class kraken(ccxt.async_support.kraken):
         if channel == 'trade':
             subMessageHash = self.get_message_hash('trade', None, symbol)
             self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-            self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+            unsubHash = 'unsubscribe:' + subMessageHash
+            self.clean_unsubscription(client, subMessageHash, unsubHash)
         elif channel == 'ohlc':
-            interval = self.safe_integer(result, 'interval')
+            interval = self.safe_string(result, 'interval')
             timeframe = self.find_timeframe(interval)
             subMessageHash = self.get_message_hash('ohlcv', None, symbol)
-            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', self.number_to_string(interval), symbol)
+            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', interval, symbol)
             self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
             self.clean_unsubscription(client, subMessageHash, unsubMessageHash)
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "errorMessage": "Currency pair not in ISO 4217-A3 format foobar",
@@ -1665,15 +1670,13 @@ class kraken(ccxt.async_support.kraken):
         errorMessage = self.safe_string_2(message, 'errorMessage', 'error')
         if errorMessage is not None:
             requestId = self.safe_string_2(message, 'reqid', 'req_id')
-            broad = self.exceptions['ws']['broad']
-            broadKey = self.find_broadly_matched_key(broad, errorMessage)
-            exception = None
-            if broadKey is None:
-                exception = ExchangeError(errorMessage)  # c# requirement to convert the errorMessage to string
-            else:
-                exception = broad[broadKey](errorMessage)
             if requestId is not None:
-                client.reject(exception, requestId)
+                broad = self.exceptions['ws']['broad']
+                try:
+                    self.throw_broadly_matched_exception(broad, errorMessage, errorMessage)
+                    raise ExchangeError(errorMessage)
+                except Exception as e:
+                    client.reject(e, requestId)
             return False
         return True
 

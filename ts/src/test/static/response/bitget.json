@@ -2634,12 +2634,12 @@
                         "datetime": "2025-06-27T10:35:03.187Z",
                         "fee": {
                             "currency": "USDT",
-                            "cost": -0.00642022
+                            "cost": 0.00642022
                         },
                         "fees": [
                             {
                                 "currency": "USDT",
-                                "cost": -0.00642022
+                                "cost": 0.00642022
                             }
                         ]
                     },
@@ -2678,12 +2678,12 @@
                         "datetime": "2025-06-27T10:35:20.451Z",
                         "fee": {
                             "currency": "USDT",
-                            "cost": -0.00642032
+                            "cost": 0.00642032
                         },
                         "fees": [
                             {
                                 "currency": "USDT",
-                                "cost": -0.00642032
+                                "cost": 0.00642032
                             }
                         ]
                     }
@@ -3210,13 +3210,13 @@
                         "stopLossPrice": null,
                         "status": "closed",
                         "fee": {
-                            "cost": -0.06444618,
+                            "cost": 0.06444618,
                             "currency": "USDT"
                         },
                         "trades": [],
                         "fees": [
                             {
-                                "cost": -0.06444618,
+                                "cost": 0.06444618,
                                 "currency": "USDT"
                             }
                         ],
@@ -3284,13 +3284,13 @@
                         "stopLossPrice": null,
                         "status": "closed",
                         "fee": {
-                            "cost": -0.00641773,
+                            "cost": 0.00641773,
                             "currency": "USDT"
                         },
                         "trades": [],
                         "fees": [
                             {
-                                "cost": -0.00641773,
+                                "cost": 0.00641773,
                                 "currency": "USDT"
                             }
                         ],
@@ -3358,13 +3358,13 @@
                         "stopLossPrice": null,
                         "status": "closed",
                         "fee": {
-                            "cost": -0.07062475,
+                            "cost": 0.07062475,
                             "currency": "USDT"
                         },
                         "trades": [],
                         "fees": [
                             {
-                                "cost": -0.07062475,
+                                "cost": 0.07062475,
                                 "currency": "USDT"
                             }
                         ],
@@ -3432,13 +3432,13 @@
                         "stopLossPrice": null,
                         "status": "closed",
                         "fee": {
-                            "cost": -0.00642022,
+                            "cost": 0.00642022,
                             "currency": "USDT"
                         },
                         "trades": [],
                         "fees": [
                             {
-                                "cost": -0.00642022,
+                                "cost": 0.00642022,
                                 "currency": "USDT"
                             }
                         ],
@@ -3506,13 +3506,13 @@
                         "stopLossPrice": null,
                         "status": "closed",
                         "fee": {
-                            "cost": -0.00642032,
+                            "cost": 0.00642032,
                             "currency": "USDT"
                         },
                         "trades": [],
                         "fees": [
                             {
-                                "cost": -0.00642032,
+                                "cost": 0.00642032,
                                 "currency": "USDT"
                             }
                         ],

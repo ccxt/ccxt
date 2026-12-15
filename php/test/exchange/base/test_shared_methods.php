@@ -89,15 +89,17 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
         }
     } else {
         assert($exchange->is_dictionary($entry), 'entry is not a dict' . $log_text);
-        $keys = is_array($format) ? array_keys($format) : array();
+        $entry_dict = $exchange->extend($entry, array());
+        $format_dict = $exchange->extend($format, array());
+        $keys = is_array($format_dict) ? array_keys($format_dict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
                 continue;
             }
-            assert(is_array($entry) && array_key_exists($key, $entry), '"' . string_value($key) . '" key is missing from structure' . $log_text);
+            assert(is_array($entry_dict) && array_key_exists($key, $entry_dict), '"' . string_value($key) . '" key is missing from structure' . $log_text);
             $empty_allowed_for_this_key = ($empty_allowed_for === null) || $exchange->in_array($key, $empty_allowed_for);
-            $value = $entry[$key];
+            $value = $entry_dict[$key];
             // check when:
             // - it's not inside "allowed empty values" list
             // - it's not undefined
@@ -112,7 +114,7 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
                 assert($type_assertion === true, '"' . string_value($key) . '" key is neither undefined, neither of expected type' . $log_text);
                 if ($deep) {
                     if ($exchange->is_dictionary($value) || gettype($value) === 'array' && array_is_list($value)) {
-                        assert_structure($exchange, $skipped_properties, $method, $value, $format[$key], $empty_allowed_for, $deep);
+                        assert_structure($exchange, $skipped_properties, $method, $value, $format_dict[$key], $empty_allowed_for, $deep);
                     }
                 }
             }
@@ -129,23 +131,26 @@ function assert_timestamp($exchange, $skipped_properties, $method, $entry, $now_
     }
     $is_date_time_object = is_string($key_name_or_index);
     if ($is_date_time_object) {
-        assert((is_array($entry) && array_key_exists($key_name_or_index, $entry)), 'timestamp key "' . $key_name_or_index . '" is missing from structure' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists($key_name_or_index, $entry_dict)), 'timestamp key "' . $key_name_or_index . '" is missing from structure' . $log_text);
     } else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert(!($entry[$key_name_or_index] === null), 'timestamp index ' . string_value($key_name_or_index) . ' is undefined' . $log_text);
+        assert(!($exchange->safe_value($entry, $key_name_or_index) === null), 'timestamp index ' . string_value($key_name_or_index) . ' is undefined' . $log_text);
     }
-    $ts = $entry[$key_name_or_index];
+    $ts = $exchange->safe_value($entry, $key_name_or_index);
     assert($ts !== null || $allow_null, 'timestamp is null' . $log_text);
     if ($ts !== null) {
         assert((is_int($ts) || is_float($ts)), 'timestamp is not numeric' . $log_text);
         assert(is_int($ts), 'timestamp should be an integer' . $log_text);
+        $ts_int = $exchange->parse_to_int($ts);
         $min_ts = 1230940800000; // 03 Jan 2009 - first block
         $max_ts = 2147483648000; // 19 Jan 2038 - max int
-        assert($ts > $min_ts, 'timestamp is impossible to be before ' . ((string) $min_ts) . ' (03.01.2009)' . $log_text); // 03 Jan 2009 - first block
-        assert($ts < $max_ts, 'timestamp more than ' . ((string) $max_ts) . ' (19.01.2038)' . $log_text); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+        assert($ts_int > $min_ts, 'timestamp is impossible to be before ' . ((string) $min_ts) . ' (03.01.2009)' . $log_text); // 03 Jan 2009 - first block
+        assert($ts_int < $max_ts, 'timestamp more than ' . ((string) $max_ts) . ' (19.01.2038)' . $log_text); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
         if ($now_to_check !== null) {
             $max_ms_offset = 60000; // 1 min
-            assert($ts < $now_to_check + $max_ms_offset, 'returned item timestamp (' . $exchange->iso8601($ts) . ') is ahead of the current time (' . $exchange->iso8601($now_to_check) . ')' . $log_text);
+            $now_int = $exchange->parse_to_int($now_to_check);
+            assert($ts_int < $now_int + $max_ms_offset, 'returned item timestamp (' . $exchange->iso8601($ts) . ') is ahead of the current time (' . $exchange->iso8601($now_to_check) . ')' . $log_text);
         }
     }
 }
@@ -162,8 +167,9 @@ function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, 
     // only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if ($is_date_time_object) {
         // we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert((is_array($entry) && array_key_exists('datetime', $entry)), '"datetime" key is missing from structure' . $log_text);
-        $dt = $entry['datetime'];
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists('datetime', $entry_dict)), '"datetime" key is missing from structure' . $log_text);
+        $dt = $entry_dict['datetime'];
         assert($dt !== null || $allow_null, 'timestamp is null' . $log_text);
         if ($dt !== null) {
             assert(is_string($dt), '"datetime" key does not have a string value' . $log_text);
@@ -171,15 +177,17 @@ function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, 
             //    assert (dt === exchange.iso8601 (entry['timestamp']))
             // so, we have to compare with millisecond accururacy
             $dt_parsed = $exchange->parse8601($dt);
-            $ts_ms = $entry['timestamp'];
+            $ts_ms = $exchange->safe_integer($entry, 'timestamp');
             if ($dt_parsed === null) {
                 assert(false, 'datetime is not parseable: ' . $dt . $log_text);
             }
-            $diff = abs($dt_parsed - $ts_ms);
-            if ($diff >= 500) {
-                $dt_parsed_string = $exchange->iso8601($dt_parsed);
-                $dt_entry_string = $exchange->iso8601($ts_ms);
-                assert(false, 'datetime is not iso8601 of timestamp:' . $dt_parsed_string . '(string) != ' . $dt_entry_string . '(from ts)' . $log_text);
+            if ($ts_ms !== null) {
+                $diff = abs($dt_parsed - $ts_ms);
+                if ($diff >= 500) {
+                    $dt_parsed_string = $exchange->iso8601($dt_parsed);
+                    $dt_entry_string = $exchange->iso8601($ts_ms);
+                    assert(false, 'datetime is not iso8601 of timestamp:' . $dt_parsed_string . '(string) != ' . $dt_entry_string . '(from ts)' . $log_text);
+                }
             }
         }
     }
@@ -355,15 +363,17 @@ function assert_fee_structure($exchange, $skipped_properties, $method, $entry, $
     $key_string = string_value($key);
     if (is_int($key)) {
         assert(gettype($entry) === 'array' && array_is_list($entry), 'fee container is expected to be an array' . $log_text);
-        assert($key < count($entry), 'fee key ' . $key_string . ' was expected to be present in entry' . $log_text);
+        assert($exchange->parse_to_int($key) < count($entry), 'fee key ' . $key_string . ' was expected to be present in entry' . $log_text);
     } else {
         assert($exchange->is_dictionary($entry), 'fee container is expected to be a dict' . $log_text);
-        assert(is_array($entry) && array_key_exists($key, $entry), 'fee key "' . $key . '" was expected to be present in entry' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
+        assert(is_array($entry_dict) && array_key_exists($key, $entry_dict), 'fee key "' . $key . '" was expected to be present in entry' . $log_text);
     }
-    $fee_object = $exchange->safe_value($entry, $key);
-    assert($fee_object !== null || $allow_null, 'fee object is null' . $log_text);
+    $fee_value = $exchange->safe_value($entry, $key);
+    assert($fee_value !== null || $allow_null, 'fee object is null' . $log_text);
     // todo: remove undefined check to make stricter
-    if ($fee_object !== null) {
+    if ($fee_value !== null) {
+        $fee_object = $exchange->safe_dict($entry, $key, array());
         assert(is_array($fee_object) && array_key_exists('cost', $fee_object), $key_string . ' fee object should contain "cost" key' . $log_text);
         if ($fee_object['cost'] === null) {
             return;  // todo: remove undefined check to make stricter
@@ -379,8 +389,10 @@ function assert_fee_structure($exchange, $skipped_properties, $method, $entry, $
 function assert_timestamp_order($exchange, $method, $code_or_symbol, $items, $ascending = true) {
     for ($i = 0; $i < count($items); $i++) {
         if ($i > 0) {
-            $current_ts = $items[$i - 1]['timestamp'];
-            $next_ts = $items[$i]['timestamp'];
+            $current_item = $exchange->safe_dict($items, $i - 1, array());
+            $next_item = $exchange->safe_dict($items, $i, array());
+            $current_ts = $exchange->safe_integer($current_item, 'timestamp');
+            $next_ts = $exchange->safe_integer($next_item, 'timestamp');
             if ($current_ts !== null && $next_ts !== null) {
                 $ascending_or_descending = $ascending ? 'ascending' : 'descending';
                 $comparison = $ascending ? ($current_ts <= $next_ts) : ($current_ts >= $next_ts);
@@ -484,7 +496,7 @@ function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
         if (($exchange->has[$singular_fetch_name] !== null) && ($exchange->has[$singular_fetch_name] !== false)) {
             $current_order = $exchange[$singular_fetch_name]($original_id, $symbol);
             // if there is an id inside the order, it means the order was fetched successfully
-            if ($current_order['id'] === $original_id) {
+            if ($exchange->safe_string($current_order, 'id') === $original_id) {
                 $fetched_order = $current_order;
                 break;
             }
@@ -497,11 +509,14 @@ function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
         for ($i = 0; $i < count($methods_plural); $i++) {
             $plural_fetch_name = $methods_plural[$i];
             if (($exchange->has[$plural_fetch_name] !== null) && ($exchange->has[$plural_fetch_name] !== false)) {
-                $orders = $exchange[$plural_fetch_name]($symbol, $since_time);
+                $orders_raw = $exchange[$plural_fetch_name]($symbol, $since_time);
+                $orders = $exchange->safe_list(array(
+                    'orders' => $orders_raw,
+                ), 'orders', []);
                 $found = false;
                 for ($j = 0; $j < count($orders); $j++) {
-                    $current_order = $orders[$j];
-                    if ($current_order['id'] === $original_id) {
+                    $current_order = $exchange->safe_dict($orders, $j);
+                    if ($exchange->safe_string($current_order, 'id') === $original_id) {
                         $fetched_order = $current_order;
                         $found = true;
                         break;
@@ -524,10 +539,11 @@ function assert_order_state($exchange, $skipped_properties, $method, $order, $as
     $filled = $exchange->safe_string($order, 'filled');
     $amount = $exchange->safe_string($order, 'amount');
     // shorthand variables
-    $status_undefined = ($order['status'] === null);
-    $status_open = ($order['status'] === 'open');
-    $status_closed = ($order['status'] === 'closed');
-    $status_clanceled = ($order['status'] === 'canceled');
+    $status = $exchange->safe_string($order, 'status');
+    $status_undefined = ($status === null);
+    $status_open = ($status === 'open');
+    $status_closed = ($status === 'closed');
+    $status_clanceled = ($status === 'canceled');
     $filled_defined = ($filled !== null);
     $amount_defined = ($amount !== null);
     $condition = null;
@@ -702,7 +718,7 @@ function ticker_exception_needs_ohlcv($ex, $exchange, $ticker) {
     // in the per-lane callers - this tells them whether the probe is needed
     $e_message = $exchange->exception_message($ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (mb_strpos($e_message, 'percentage should be above') !== false || mb_strpos($e_message, 'percentage should be below') !== false) {
-        $symbol = $ticker['symbol'];
+        $symbol = $exchange->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
             if (($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol, $exchange->markets))) {
                 if ($exchange->feature_value($symbol, 'fetchOHLCV') !== null) {
@@ -721,14 +737,17 @@ function validate_ticker_exception_for_percentage($ex, $exchange, $ticker, $ohlc
     // per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
     $e_message = $exchange->exception_message($ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (mb_strpos($e_message, 'percentage should be above') !== false || mb_strpos($e_message, 'percentage should be below') !== false) {
-        $symbol = $ticker['symbol'];
+        $symbol = $exchange->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
             // if it's not in markets, then maybe newly added symbol, so can can compromise there
             if (($exchange->markets === null) || !(is_array($exchange->markets) && array_key_exists($symbol, $exchange->markets))) {
                 return;
             }
             if ($ohlcv !== null) {
-                $ohlcv_length = count($ohlcv);
+                $ohlcv_list = $exchange->safe_list(array(
+                    'ohlcv' => $ohlcv,
+                ), 'ohlcv', []);
+                $ohlcv_length = count($ohlcv_list);
                 if ($ohlcv_length <= 1) {
                     // if only 1 day of listing, then allow it
                     return;

@@ -11,9 +11,9 @@ import type { OrderSide, OrderType, Int, int, Str, Num, Dict,
     PredictionOrderRequest, Balances,
     Strings, PredictionOpenInterest, PredictionTradingFee,
     PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition,
-    fetchEventsParams,Bool, NullableDict, Endpoint, List } from '../base/types.js';
+    fetchEventsParams,Bool, NullableDict, Endpoint, List, Transaction, TransferEntry } from '../base/types.js';
 import type Client from '../base/ws/Client.js';
-import { ArgumentsRequired, BadRequest, AuthenticationError, BadSymbol, InvalidOrder, InsufficientFunds, PermissionDenied, OrderNotFillable, ExchangeError } from '../base/errors.js';
+import { ArgumentsRequired, BadRequest, AuthenticationError, BadSymbol, InvalidOrder, InsufficientFunds, PermissionDenied, OrderNotFillable, ExchangeError, NotSupported, RateLimitExceeded } from '../base/errors.js';
 
 // ---------------------------------------------------------------------------
 
@@ -49,6 +49,7 @@ export default class polymarket extends Exchange {
                 'createMarketBuyOrderWithCost': true,
                 'createOrder': true,
                 'createOrders': true,
+                'deposit': true,            // Custom: move collateral from the polymarket wallet into the perps account (gasless relayer)
                 'fetchBalance': true,
                 'fetchCurrencies': false,
                 'fetchDeposits': false,
@@ -73,6 +74,9 @@ export default class polymarket extends Exchange {
                 'fetchTradingFee': true,
                 'fetchWithdrawals': false,
                 'prediction': true,         // Prediction market support
+                'redeemPosition': true,     // Custom: claim a resolved position through the gasless relayer
+                'redeemPositions': true,    // Custom: claim every redeemable position in one batch
+                'transfer': true,           // collateral transfer between perps accounts
                 'watchMyTrades': true,
                 'watchOrderBook': true,
                 'watchOrders': true,
@@ -92,6 +96,9 @@ export default class polymarket extends Exchange {
                     'gamma': 'https://gamma-api.polymarket.com',
                     'clob': 'https://clob.polymarket.com',
                     'data': 'https://data-api.polymarket.com',
+                    'relayer': 'https://relayer-v2.polymarket.com',
+                    'perps': 'https://api.perpetuals.polymarket.com/v1', // only used by transfer, the perps venue itself is ccxt.polymarket
+                    'rpc': 'https://polygon.drpc.org', // Polygon JSON-RPC node, read-only balance lookups for protocol v2 redemptions
                     'ws': 'wss://ws-subscriptions-clob.polymarket.com/ws/market',
                     'wsUser': 'wss://ws-subscriptions-clob.polymarket.com/ws/user',
                 },
@@ -250,7 +257,40 @@ export default class polymarket extends Exchange {
                             'v1/leaderboard': { 'cost': 1 } as Endpoint<List>,
                             'v1/market-positions': { 'cost': 1 } as Endpoint<List>,
                             'v1/positions/combos': { 'cost': 1 } as Endpoint<Dict>,
+                            'v2/positions': { 'cost': 1 } as Endpoint<Dict>,
                             'value': { 'cost': 1 } as Endpoint<List>,
+                        },
+                    },
+                },
+                'perps': {
+                    'public': {
+                        'post': {
+                            // authenticated by the signature inside the body, no headers
+                            'account/internal-transfer': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                    },
+                },
+                'rpc': {
+                    'public': {
+                        'post': {
+                            // a JSON-RPC node has a single url: the path is a label only (see sign)
+                            'call': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                    },
+                },
+                'relayer': {
+                    'public': {
+                        'get': {
+                            'deployed': { 'cost': 1 } as Endpoint<Dict>,
+                            'v1/account/transactions/params': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                    },
+                    'private': {
+                        'get': {
+                            'v1/account/transactions/{id}': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                        'post': {
+                            'submit': { 'cost': 1 } as Endpoint<Dict>,
                         },
                     },
                 },
@@ -274,6 +314,8 @@ export default class polymarket extends Exchange {
                     'not enough balance / allowance': InsufficientFunds,
                     'invalid signature': AuthenticationError,
                     'api key not found': AuthenticationError,
+                    'invalid authorization': AuthenticationError,
+                    'quota exceeded': RateLimitExceeded,
                 },
                 'broad': {
                     'No orderbook exists': BadSymbol,
@@ -334,6 +376,25 @@ export default class polymarket extends Exchange {
                 'builder': '0xea409de8b037bb6ac664b6d12d6831b03cb04a37',
                 'builderFee': true, // when true, feeRate below is packed into the builder code's upper bytes
                 'feeRate': 0, // builder fee in bps, applied only when builderFee is true
+                // redemption (claiming resolved positions) goes through the gasless relayer, which
+                // needs its own credentials: either a relayer api key (polymarket.com > Settings >
+                // API Keys > Relayer API Keys) or a builder api key (Settings > Builders)
+                'relayerApiKey': undefined,
+                'relayerApiKeyAddress': undefined, // the address that owns the relayer api key, defaults to the privateKey's address
+                'builderApiKey': undefined,
+                'builderSecret': undefined,
+                'builderPassphrase': undefined,
+                // contracts used by redeemPosition/redeemPositions (Polygon)
+                'collateralAddress': '0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB', // pUSD
+                'conditionalTokensAddress': '0x4D97DCd97eC945f40cF65F87097ACe5EA0476045',
+                'ctfCollateralAdapter': '0xAdA100Db00Ca00073811820692005400218FcE1f',
+                'negRiskCtfCollateralAdapter': '0xadA2005600Dec949baf300f4C6120000bDB6eAab',
+                'depositWalletFactory': '0x00000000000Fb5C9ADea0298D729A0CB3823Cc07',
+                'safeMultiSend': '0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761',
+                'protocolV2Router': '0x12121212006e4CD160D18e3f00711DA5c3372600',
+                'positionManager': '0x006F54F7f9A22e0000CC2AB60031000000ae9fEF',
+                'perpsDepositContract': '0xDCa4af75705dbB50f62437045afF9921947917d2',
+                'redeemBatchSize': 20, // the most markets redeemed in one relayer transaction
             },
         });
     }
@@ -353,7 +414,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const queries = this.parseSearchQueries (params) as any[];
+        const queries = this.parseSearchQueries (params);
         const rest = this.omit (params, [ 'query', 'queries' ]);
         const queriesLength = queries.length;
         let rawEvents: Dict[] = [];
@@ -370,7 +431,7 @@ export default class polymarket extends Exchange {
             for (let mi = 0; mi < ccxtMarkets.length; mi++) {
                 flatMarkets.push (ccxtMarkets[mi]);
             }
-            const parsedEvent = this.parseEvent (rawEvent);
+            const parsedEvent = this.parseEvent (this.extend ({}, rawEvent));
             const eventSlug = this.safeString (rawEvent, 'slug');
             if ((eventSlug !== undefined) && (eventSlug !== '')) {
                 const eventKey = this.shortenSlug (eventSlug);
@@ -440,7 +501,7 @@ export default class polymarket extends Exchange {
                 }
             } else {
                 const optionMaxPages = this.safeInteger (this.options, 'maxSearchPages', 5);
-                const maxSearchPages = this.safeInteger (params, 'maxSearchPages', optionMaxPages);
+                const maxSearchPages = this.parseToInt (this.safeInteger (params, 'maxSearchPages', optionMaxPages));
                 if (maxSearchPages < totalPages) {
                     totalPages = maxSearchPages;
                 }
@@ -582,8 +643,10 @@ export default class polymarket extends Exchange {
         let firstPageRequest: Dict = { 'offset': 0 };
         firstPageRequest = this.extend (firstPageRequest, baseRequest);
         const firstPageResponse = await this.gammaPublicGetEvents (firstPageRequest);
-        const firstPageIsArray = Array.isArray (firstPageResponse);
-        const firstPage = (firstPageIsArray) ? firstPageResponse : [];
+        let firstPage: List = [];
+        if (Array.isArray (firstPageResponse)) {
+            firstPage = firstPageResponse;
+        }
         const firstPageLength = firstPage.length;
         const allRawEvents: Dict[] = [];
         for (let fi = 0; fi < firstPageLength; fi++) {
@@ -730,25 +793,13 @@ export default class polymarket extends Exchange {
             const parsedOutcomes = this.parseJson (this.safeString (market, 'outcomes', '[]'));
             const parsedTokenIds = this.parseJson (this.safeString (market, 'clobTokenIds', '[]'));
             const parsedPrices = this.parseJson (this.safeString (market, 'outcomePrices', '[]'));
-            let parsedOutcomesLength: Int = undefined;
             if (parsedOutcomes !== undefined) {
-                parsedOutcomesLength = (parsedOutcomes as any[]).length;
-            }
-            let parsedTokenIdsLength: Int = undefined;
-            if (parsedTokenIds !== undefined) {
-                parsedTokenIdsLength = (parsedTokenIds as any[]).length;
-            }
-            let parsedPricesLength: Int = undefined;
-            if (parsedPrices !== undefined) {
-                parsedPricesLength = (parsedPrices as any[]).length;
-            }
-            if ((parsedOutcomes !== undefined) && (parsedOutcomesLength !== undefined)) {
                 outcomeLabels = parsedOutcomes as any[];
             }
-            if ((parsedTokenIds !== undefined) && (parsedTokenIdsLength !== undefined)) {
+            if (parsedTokenIds !== undefined) {
                 clobTokenIds = parsedTokenIds as any[];
             }
-            if ((parsedPrices !== undefined) && (parsedPricesLength !== undefined)) {
+            if (parsedPrices !== undefined) {
                 outcomePrices = parsedPrices;
             }
             const outcomeLabelsLength = outcomeLabels.length;
@@ -761,8 +812,8 @@ export default class polymarket extends Exchange {
             // Build outcomes array
             const outcomes: any[] = [];
             for (let oi = 0; oi < outcomeLabels.length; oi++) {
-                const outcomeLabel = outcomeLabels[oi];
-                const clobTokenId = clobTokenIds[oi];
+                const outcomeLabel = this.safeString (outcomeLabels, oi);
+                const clobTokenId = this.safeString (clobTokenIds, oi);
                 const outcomePrice = this.safeNumber (outcomePrices, oi);
                 if ((clobTokenId === undefined) || (clobTokenId === '')) {
                     continue;
@@ -883,7 +934,10 @@ export default class polymarket extends Exchange {
         // `=== -1` passes through and never matches mb_strpos's false return
         if ((outcomeSymbol.indexOf (':') < 0) && (this.outcomeSearchQuery (outcomeSymbol) === undefined)) {
             const response = await this.gammaPublicGetMarkets ({ 'clob_token_ids': outcomeSymbol });
-            const rawMarkets = (response !== undefined) ? response : [];
+            let rawMarkets: List = [];
+            if (response !== undefined) {
+                rawMarkets = response;
+            }
             const rawMarketsLength = rawMarkets.length;
             if (rawMarketsLength > 0) {
                 if (this.markets === undefined) {
@@ -892,7 +946,7 @@ export default class polymarket extends Exchange {
                 const ccxtMarkets = this.parseEventToMarkets ({ 'markets': rawMarkets });
                 const ccxtMarketsLength = ccxtMarkets.length;
                 for (let i = 0; i < ccxtMarketsLength; i++) {
-                    const mkt = ccxtMarkets[i];
+                    const mkt = this.safeDict (ccxtMarkets, i);
                     if (mkt === undefined) {
                         throw new ExchangeError (this.id + ' fetchOutcome() could not resolve mkt');
                     }
@@ -919,7 +973,7 @@ export default class polymarket extends Exchange {
     override async fetchOutcomes (outcomeSymbols: string[]): Promise<any> {
         const tokenIds: string[] = [];
         for (let i = 0; i < outcomeSymbols.length; i++) {
-            const outcomeSymbol = outcomeSymbols[i];
+            const outcomeSymbol: string = this.safeString (outcomeSymbols, i, '');
             // only id-like symbols (no ':', no searchable words) belong in the by-id batch —
             // see the same gate in fetchOutcome. absence must be `< 0` — the php transpiler
             // maps that to `=== false`, while a literal `=== -1` passes through and never
@@ -937,13 +991,14 @@ export default class polymarket extends Exchange {
             const chunkSize = this.safeInteger (this.options, 'fetchOutcomesBatchSize', 50);
             let startIndex = 0;
             while (startIndex < tokenIdsLength) {
-                let endIndex = this.sum (startIndex, chunkSize);
+                let endIndex = this.parseToInt (this.sum (startIndex, chunkSize));
                 if (endIndex > tokenIdsLength) {
                     endIndex = tokenIdsLength;
                 }
                 const chunk: string[] = [];
                 for (let i = startIndex; i < endIndex; i++) {
-                    chunk.push (tokenIds[i]);
+                    const chunkId: string = this.safeString (tokenIds, i, '');
+                    chunk.push (chunkId);
                 }
                 // gamma matches repeated clob_token_ids params — comma-joined ids are rejected
                 // with a validation error, so the list rides through urlencodeWithArrayRepeat
@@ -951,7 +1006,7 @@ export default class polymarket extends Exchange {
                 const rawMarkets = (response !== undefined) ? response : [];
                 const ccxtMarkets = this.parseEventToMarkets ({ 'markets': rawMarkets });
                 for (let i = 0; i < ccxtMarkets.length; i++) {
-                    const mkt = ccxtMarkets[i];
+                    const mkt = this.safeDict (ccxtMarkets, i);
                     if (mkt === undefined) {
                         throw new ExchangeError (this.id + ' fetchOutcomes() could not resolve mkt');
                     }
@@ -962,8 +1017,9 @@ export default class polymarket extends Exchange {
             this.populateOutcomes ();
         }
         for (let i = 0; i < outcomeSymbols.length; i++) {
-            if (!this.hasOutcome (outcomeSymbols[i])) {
-                await this.fetchOutcome (outcomeSymbols[i]);
+            const pendingSymbol: string = this.safeString (outcomeSymbols, i, '');
+            if (!this.hasOutcome (pendingSymbol)) {
+                await this.fetchOutcome (pendingSymbol);
             }
         }
         return this.outcomes;
@@ -1046,14 +1102,10 @@ export default class polymarket extends Exchange {
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         await this.loadOutcomes (outcomes);
-        const targets: any[] = [];
-        for (let oi = 0; oi < outcomes.length; oi++) {
-            targets.push (outcomes[oi]);
-        }
         const outcomesByTokenId: Dict = {};
         const tokenIds: any[] = [];
-        for (let i = 0; i < targets.length; i++) {
-            const outcomeObj = this.outcome (targets[i]);
+        for (let i = 0; i < outcomes.length; i++) {
+            const outcomeObj = this.outcome (outcomes[i]);
             const tokenId = this.safeString (outcomeObj, 'outcomeId');
             if ((tokenId !== undefined) && !(tokenId in outcomesByTokenId)) {
                 outcomesByTokenId[tokenId] = outcomeObj;
@@ -1065,13 +1117,13 @@ export default class polymarket extends Exchange {
         const tokenIdsLength = tokenIds.length;
         let startIndex = 0;
         while (startIndex < tokenIdsLength) {
-            let endIndex = this.sum (startIndex, chunkSize);
+            let endIndex = this.parseToInt (this.sum (startIndex, chunkSize));
             if (endIndex > tokenIdsLength) {
                 endIndex = tokenIdsLength;
             }
             const bookParams: any[] = [];
             for (let i = startIndex; i < endIndex; i++) {
-                bookParams.push ({ 'token_id': tokenIds[i] });
+                bookParams.push ({ 'token_id': this.safeString (tokenIds, i) });
             }
             const promises = [
                 this.clobPublicPostBooks (bookParams),
@@ -1079,22 +1131,9 @@ export default class polymarket extends Exchange {
                 this.clobPublicPostLastTradesPrices (bookParams),
             ];
             const responses = await Promise.all (promises);
-            const booksResponse = responses[0];
             const midpoints = responses[1];
-            const lastTradesResponse = responses[2];
-            const booksIsArray = Array.isArray (booksResponse);
-            const books: Dict[] = (booksIsArray) ? booksResponse : [];
-            const lastTradesIsArray = Array.isArray (lastTradesResponse);
-            const lastTrades: Dict[] = (lastTradesIsArray) ? lastTradesResponse : [];
-            const lastTradesByTokenId: Dict = {};
-            const lastTradesLength = lastTrades.length;
-            for (let li = 0; li < lastTradesLength; li++) {
-                const lastTradeEntry = lastTrades[li];
-                const lastTradeTokenId = this.safeString (lastTradeEntry, 'token_id');
-                if (lastTradeTokenId !== undefined) {
-                    lastTradesByTokenId[lastTradeTokenId] = lastTradeEntry;
-                }
-            }
+            const books: Dict[] = this.safeList (responses, 0, []);
+            const lastTradesByTokenId = this.indexBy (this.safeList (responses, 2, []), 'token_id');
             const booksLength = books.length;
             for (let i = 0; i < booksLength; i++) {
                 const book = books[i];
@@ -1180,7 +1219,7 @@ export default class polymarket extends Exchange {
         const timestamp = this.safeInteger (bookData, 'timestamp');
         let quoteVolume: Num = undefined;
         if (market !== undefined) {
-            quoteVolume = this.safeNumber2 (market['info'], 'volume24hr', 'volume');
+            quoteVolume = this.safeNumber2 (this.safeDict (market, 'info'), 'volume24hr', 'volume');
         }
         return this.safePredictionTicker ({
             'outcome': outcome,
@@ -1276,17 +1315,20 @@ export default class polymarket extends Exchange {
         const tokenId = this.safeString (outcomeObj, 'outcomeId');
         const fidelityMin = this.safeInteger (this.timeframes, timeframe, 1); // fidelity in minutes
         const nowS = this.seconds ();
-        let startS: number;
-        let endS: number = nowS;
+        let startS = this.parseToInt (0);
+        let endS = this.parseToInt (nowS);
         if (since !== undefined) {
             startS = this.parseToInt (since / 1000);
             if (limit !== undefined) {
-                const endBound = this.sum (startS, limit * fidelityMin * 60);
+                const endBound = this.parseToInt (this.sum (startS, limit * fidelityMin * 60));
                 endS = (endBound < nowS) ? endBound : nowS;
             }
         } else {
-            const barCount = (limit !== undefined) ? limit : 100;
-            startS = nowS - (barCount * fidelityMin * 60);
+            if (limit !== undefined) {
+                startS = this.parseToInt (nowS - (limit * fidelityMin * 60));
+            } else {
+                startS = this.parseToInt (nowS - (100 * fidelityMin * 60));
+            }
         }
         // the venue rejects startTs/endTs spans over 15 days ("interval is too long")
         // regardless of fidelity, so clamp the window to the cap: keep the requested
@@ -1295,9 +1337,9 @@ export default class polymarket extends Exchange {
         const maxWindow = this.safeInteger (this.options, 'maxPricesHistoryWindow', 1296000);
         if ((endS - startS) > maxWindow) {
             if (since !== undefined) {
-                endS = this.sum (startS, maxWindow);
+                endS = this.parseToInt (this.sum (startS, maxWindow));
             } else {
-                startS = endS - maxWindow;
+                startS = this.parseToInt (endS - maxWindow);
             }
         }
         const request: Dict = {
@@ -1318,6 +1360,9 @@ export default class polymarket extends Exchange {
         // Client-side bucket aggregation: snap each tick to its candle boundary and
         // build open/high/low/close/volume. Assumes history is sorted ascending by time.
         const resolutionMs = fidelityMin * 60 * 1000;
+        if (resolutionMs <= 0) {
+            throw new BadRequest (this.id + ' fetchOHLCV() invalid timeframe resolution');
+        }
         const buckets: Dict = {};
         for (let i = 0; i < history.length; i++) {
             const item = this.safeDict (history, i);
@@ -1338,15 +1383,28 @@ export default class polymarket extends Exchange {
             if (!(bucketKey in buckets)) {
                 buckets[bucketKey] = [ snappedMs, price, price, price, price, vol ];
             } else {
-                const candle = this.safeList (buckets, bucketKey, []);
-                candle[2] = Math.max (candle[2], price); // high
-                candle[3] = Math.min (candle[3], price); // low
-                candle[4] = price;                                  // close (last tick wins)
+                const prevVol = this.safeNumber (buckets[bucketKey], 5);
+                let candleVol: Num = prevVol;
                 if (vol !== undefined) {
-                    const prevVol = candle[5];
-                    candle[5] = (prevVol === undefined) ? vol : this.sum (prevVol, vol); // volume
+                    if (prevVol === undefined) {
+                        candleVol = vol;
+                    } else {
+                        candleVol = this.sum (prevVol, vol);
+                    }
                 }
-                buckets[bucketKey] = candle; // reassign after mutation, php arrays are value types
+                const open = this.safeNumber (buckets[bucketKey], 1);
+                let high: Num = price;
+                const prevHigh = this.safeNumber (buckets[bucketKey], 2);
+                if ((prevHigh !== undefined) && (price !== undefined) && (prevHigh > price)) {
+                    high = prevHigh;
+                }
+                let low: Num = price;
+                const prevLow = this.safeNumber (buckets[bucketKey], 3);
+                if ((prevLow !== undefined) && (price !== undefined) && (price > prevLow)) {
+                    low = prevLow;
+                }
+                // close is the last tick
+                buckets[bucketKey] = [ snappedMs, open, high, low, price, candleVol ];
             }
         }
         const bucketKeys = Object.keys (buckets);
@@ -1552,7 +1610,7 @@ export default class polymarket extends Exchange {
             request['asset_id'] = this.safeString (outcomeObj, 'outcomeId');
         }
         const response = await this.clobPrivateGetDataTrades (this.extend (request, params));
-        const rawTrades = Array.isArray (response) ? response : this.safeList (response, 'data', []);
+        const rawTrades: Dict[] = Array.isArray (response) ? response : this.safeList (response, 'data', []);
         return this.parsePredictionTrades (rawTrades, outcomeObj, since, limit);
     }
 
@@ -1739,7 +1797,8 @@ export default class polymarket extends Exchange {
         }
         for (let i = 0; i < outcomes.length; i++) {
             const outcomeObj = this.outcome (outcomes[i]);
-            wantedIds[outcomeObj['outcomeId']] = true;
+            const outcomeId: string = this.safeString (outcomeObj, 'outcomeId', '');
+            wantedIds[outcomeId] = true;
         }
         const result: PredictionPosition[] = [];
         for (let i = 0; i < parsed.length; i++) {
@@ -1819,6 +1878,731 @@ export default class polymarket extends Exchange {
             'percentage': undefined,
             'info': position,
         });
+    }
+
+    /**
+     * @method
+     * @name polymarket#redeemPosition
+     * @description claims a resolved position back to collateral (pUSD) through the gasless relayer
+     * @see https://docs.polymarket.com/trading/positions/manage
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string} [outcome] the outcome token id (or an already-loaded unified outcome) of the resolved position
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.conditionId] the market condition id (bytes32 hex) to redeem directly, instead of looking the position up
+     * @param {boolean} [params.negRisk] whether params.conditionId is a negative-risk market, default false
+     * @param {string} [params.version] the protocol of params.conditionId, 'v1' (default) or 'v2'
+     * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+     * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+     */
+    async redeemPosition (outcome: Str = undefined, params: Dict = {}): Promise<Dict> {
+        const conditionId = this.safeString2 (params, 'conditionId', 'condition_id');
+        if (conditionId !== undefined) {
+            const rest = this.omit (params, [ 'conditionId', 'condition_id' ]);
+            return await this.redeemPositions (undefined, this.extend (rest, { 'conditionIds': [ conditionId ] }));
+        }
+        if (outcome === undefined) {
+            throw new ArgumentsRequired (this.id + ' redeemPosition() requires an outcome or a params.conditionId');
+        }
+        const result = await this.redeemPositions ([ outcome ], params);
+        if (this.safeString (result, 'id') === undefined) {
+            throw new BadRequest (this.id + ' redeemPosition() found nothing to claim for this outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped): ' + this.json (result));
+        }
+        return result;
+    }
+
+    /**
+     * @method
+     * @name polymarket#redeemPositions
+     * @description claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
+     * @see https://docs.polymarket.com/trading/positions/manage
+     * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string[]} [params.conditionIds] market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up
+     * @param {boolean} [params.negRisk] whether params.conditionIds are negative-risk markets, default false
+     * @param {string} [params.version] the protocol of params.conditionIds, 'v1' (default) or 'v2'
+     * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+     * @param {int} [params.maxConditions] the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+     * @param {string} [params.metadata] a note stored with the relayer transaction
+     * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+     */
+    async redeemPositions (outcomes: Strings = undefined, params: Dict = {}): Promise<Dict> {
+        if (this.privateKey === undefined) {
+            throw new ArgumentsRequired (this.id + ' redeemPositions() requires a privateKey');
+        }
+        // the wallet that holds the positions: the deposit wallet or safe, not the signing key's address
+        const holder = this.safeString2 (params, 'funder', 'maker', this.safeString (this.options, 'funder', this.walletAddress));
+        if (holder === undefined) {
+            throw new ArgumentsRequired (this.id + ' redeemPositions() requires a walletAddress');
+        }
+        const walletAddr = this.ethChecksumAddress (holder);
+        const signatureType = this.safeInteger2 (params, 'signatureType', 'signature_type', this.safeInteger (this.options, 'signatureType', 3));
+        // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        const sigType = this.parseToInt (signatureType);
+        if ((sigType !== 3) && (sigType !== 2)) {
+            throw new NotSupported (this.id + ' redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain');
+        }
+        const approve = this.safeBool (params, 'approve', false);
+        const maxConditions = this.safeInteger (params, 'maxConditions', this.safeInteger (this.options, 'redeemBatchSize', 20));
+        // typed lists filled by push: the typed transpilers lose the element type on a reassignment
+        const directIds: string[] = this.safeList (params, 'conditionIds', []);
+        const directIdsLength = directIds.length;
+        const targets: Dict[] = [];
+        const skipped: Dict[] = [];
+        if (directIdsLength > 0) {
+            const directNegRisk = this.safeBool (params, 'negRisk', false);
+            const directVersion = this.safeString (params, 'version', 'v1');
+            for (let i = 0; i < directIdsLength; i++) {
+                targets.push ({ 'conditionId': directIds[i], 'negRisk': directNegRisk, 'version': directVersion });
+            }
+        } else {
+            const found = await this.fetchRedeemableConditions (holder, outcomes);
+            const foundTargets: Dict[] = this.safeList (found, 'targets', []);
+            for (let i = 0; i < foundTargets.length; i++) {
+                targets.push (foundTargets[i]);
+            }
+            const foundSkipped: Dict[] = this.safeList (found, 'skipped', []);
+            for (let i = 0; i < foundSkipped.length; i++) {
+                skipped.push (foundSkipped[i]);
+            }
+        }
+        const targetsLength = targets.length;
+        const calls: List = [];
+        const submitted: string[] = [];
+        // the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
+        // examined is how many targets were looked at, so the rest is what a later call still has to do
+        let examined = 0;
+        for (let i = 0; i < targetsLength; i++) {
+            const submittedCount = submitted.length;
+            if (submittedCount >= maxConditions) {
+                break;
+            }
+            examined = this.sum (examined, 1);
+            const target = targets[i];
+            const targetId: string = this.safeString (target, 'conditionId', '');
+            if (this.safeString (target, 'version') === 'v2') {
+                // a protocol v2 redemption names the exact token amount, read from the chain
+                const v2Calls: List = await this.buildRedeemCallsV2 (targetId, walletAddr);
+                const v2CallsLength = v2Calls.length;
+                if (v2CallsLength === 0) {
+                    skipped.push ({ 'conditionId': targetId, 'reason': 'the wallet holds no tokens of this market' });
+                    continue;
+                }
+                if (approve) {
+                    // the router moves the wallet's positions out of the position manager
+                    const v2Approval = this.buildApprovalCall (this.safeString (this.options, 'positionManager', ''), this.safeString (this.options, 'protocolV2Router', ''));
+                    calls.push (v2Approval);
+                }
+                for (let j = 0; j < v2CallsLength; j++) {
+                    const v2Call = this.safeDict (v2Calls, j, {});
+                    calls.push (v2Call);
+                }
+            } else {
+                let adapterKey = 'ctfCollateralAdapter';
+                if (this.safeBool (target, 'negRisk', false)) {
+                    adapterKey = 'negRiskCtfCollateralAdapter';
+                }
+                const adapterAddr: string = this.safeString (this.options, adapterKey, '');
+                if (approve) {
+                    // the adapter moves the wallet's outcome tokens out of the conditional tokens contract
+                    const v1Approval = this.buildApprovalCall (this.safeString (this.options, 'conditionalTokensAddress', ''), adapterAddr);
+                    calls.push (v1Approval);
+                }
+                const v1Call = this.buildRedeemCall (targetId, adapterAddr);
+                calls.push (v1Call);
+            }
+            submitted.push (targetId);
+        }
+        const submittedLength = submitted.length;
+        const remaining = targetsLength - examined;
+        if (submittedLength === 0) {
+            return {
+                'info': undefined,
+                'id': undefined,
+                'status': undefined,
+                'conditionIds': submitted,
+                'skipped': skipped,
+                'remaining': remaining,
+            };
+        }
+        const response = await this.submitRelayerCalls (calls, walletAddr, sigType, 'Redeem positions', params);
+        //
+        //     { "transactionID": "0190b317-a1d3-7bec-9b91-eeb6dcd3a620", "state": "STATE_NEW" }
+        //
+        return {
+            'info': response,
+            'id': this.safeString (response, 'transactionID'),
+            'status': this.safeString (response, 'state'),
+            'conditionIds': submitted,
+            'skipped': skipped,
+            'remaining': remaining,
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#submitRelayerCalls
+     * @description signs a batch of contract calls for the wallet and submits it to the gasless relayer
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {object[]} calls a list of { target, value, data } calls
+     * @param {string} walletAddr the wallet (deposit wallet or safe) that executes the calls
+     * @param {int} sigType 3 for a deposit wallet, 2 for a safe
+     * @param {string} defaultMetadata the note stored with the relayer transaction unless params.metadata is set
+     * @param {object} [params] extra parameters: nonce, deadline, metadata
+     * @returns {object} the raw relayer response
+     */
+    async submitRelayerCalls (calls: List, walletAddr: string, sigType: Int, defaultMetadata: string, params: Dict = {}): Promise<Dict> {
+        const signerAddr = this.ethChecksumAddress (this.ethGetAddressFromPrivateKey (this.privateKey));
+        const relayerType = (sigType === 3) ? 'WALLET' : 'SAFE';
+        let nonceValue = this.safeInteger (params, 'nonce');
+        if (nonceValue === undefined) {
+            const executeParams = await this.relayerPublicGetV1AccountTransactionsParams ({ 'address': signerAddr, 'type': relayerType });
+            nonceValue = this.safeInteger (executeParams, 'nonce');
+        }
+        if (nonceValue === undefined) {
+            throw new ExchangeError (this.id + ' could not read the wallet nonce from the relayer');
+        }
+        const metadata = this.safeString (params, 'metadata', defaultMetadata);
+        const zeroAddress = '0x0000000000000000000000000000000000000000';
+        let request: Dict = {};
+        if (sigType === 3) {
+            const deadlineValue = this.safeInteger (params, 'deadline', this.sum (this.seconds (), 600));
+            request = {
+                'type': relayerType,
+                'from': signerAddr,
+                'to': this.safeString (this.options, 'depositWalletFactory'),
+                'nonce': nonceValue.toString (),
+                'signature': this.signDepositWalletBatch (walletAddr, calls, nonceValue, deadlineValue),
+                'metadata': metadata,
+                'depositWalletParams': {
+                    'depositWallet': walletAddr,
+                    'deadline': deadlineValue.toString (),
+                    'calls': calls,
+                },
+            };
+        } else {
+            // a safe runs one call directly, several through a MultiSend delegatecall
+            const callsLength = calls.length;
+            const firstCall = this.safeDict (calls, 0, {});
+            let safeTo = this.safeString (firstCall, 'target') as string;
+            let safeData = this.safeString (firstCall, 'data') as string;
+            let safeOperation = 0;
+            if (callsLength > 1) {
+                safeTo = this.safeString (this.options, 'safeMultiSend') as string;
+                safeData = this.encodeSafeMultiSend (calls);
+                safeOperation = 1;
+            }
+            request = {
+                'type': relayerType,
+                'from': signerAddr,
+                'to': safeTo,
+                'proxyWallet': walletAddr,
+                'data': safeData,
+                'nonce': nonceValue.toString (),
+                'signature': this.signSafeTransaction (walletAddr, safeTo, safeData, safeOperation, nonceValue),
+                'signatureParams': {
+                    'gasPrice': '0',
+                    'operation': safeOperation.toString (),
+                    'safeTxnGas': '0',
+                    'baseGas': '0',
+                    'gasToken': zeroAddress,
+                    'refundReceiver': zeroAddress,
+                },
+                'metadata': metadata,
+            };
+        }
+        const response = await this.relayerPrivatePostSubmit (request);
+        return response;
+    }
+
+    /**
+     * @method
+     * @name polymarket#deposit
+     * @description deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+     * @see https://docs.polymarket.com/perps/fund-your-account
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string} code the collateral currency code, polymarket only moves pUSD
+     * @param {float} amount the amount to deposit
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.approve] also approve the deposit contract for exactly this amount of collateral in the same transaction, default false
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the collateral; defaults to options.funder or walletAddress
+     * @param {string} [params.metadata] a note stored with the relayer transaction
+     * @returns {object} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+     */
+    async deposit (code: string, amount: number, params: Dict = {}): Promise<Transaction> {
+        if (this.privateKey === undefined) {
+            throw new ArgumentsRequired (this.id + ' deposit() requires a privateKey');
+        }
+        const holder = this.safeString2 (params, 'funder', 'maker', this.safeString (this.options, 'funder', this.walletAddress));
+        if (holder === undefined) {
+            throw new ArgumentsRequired (this.id + ' deposit() requires a walletAddress');
+        }
+        const walletAddr = this.ethChecksumAddress (holder);
+        const signatureType = this.safeInteger2 (params, 'signatureType', 'signature_type', this.safeInteger (this.options, 'signatureType', 3));
+        // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        const sigType = this.parseToInt (signatureType);
+        if ((sigType !== 3) && (sigType !== 2)) {
+            throw new NotSupported (this.id + ' deposit() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to deposit on-chain');
+        }
+        // the contract takes raw base units of the collateral token (6 decimals)
+        const precised = this.decimalToPrecision (this.numberToString (amount), TRUNCATE, 6, DECIMAL_PLACES);
+        const baseUnits = this.parseToInt (Precise.stringMul (precised, '1000000'));
+        if (baseUnits <= 0) {
+            throw new BadRequest (this.id + ' deposit() amount must be greater than zero');
+        }
+        const amountWord = this.intToAbiWord (baseUnits);
+        const signerAddr = this.ethChecksumAddress (this.ethGetAddressFromPrivateKey (this.privateKey));
+        const tokenAddr = this.safeString (this.options, 'collateralAddress') as string;
+        const depositContract = this.safeString (this.options, 'perpsDepositContract') as string;
+        const calls: List = [];
+        if (this.safeBool (params, 'approve', false)) {
+            // approve(address spender, uint256 amount) on the collateral token
+            calls.push ({
+                'target': tokenAddr,
+                'value': '0',
+                'data': '0x095ea7b3' + this.hexToAbiWord (depositContract) + amountWord,
+            });
+        }
+        // deposit(address token, uint256 amount, address to): credits the perps account of the signing key
+        calls.push ({
+            'target': depositContract,
+            'value': '0',
+            'data': '0xf45346dc' + this.hexToAbiWord (tokenAddr) + amountWord + this.hexToAbiWord (signerAddr),
+        });
+        const response = await this.submitRelayerCalls (calls, walletAddr, sigType, 'Deposit to perps', params);
+        //
+        //     { "transactionID": "01a24f34-216d-77a7-b731-4cc03bd9f27a", "transactionHash": "0xf427...", "state": "STATE_EXECUTED" }
+        //
+        const timestamp = this.milliseconds ();
+        return {
+            'info': response,
+            'id': this.safeString (response, 'transactionID'),
+            'txid': this.safeString (response, 'transactionHash'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'network': undefined,
+            'address': undefined,
+            'addressTo': signerAddr,
+            'addressFrom': walletAddr,
+            'tag': undefined,
+            'tagTo': undefined,
+            'tagFrom': undefined,
+            'type': 'deposit',
+            'amount': this.parseNumber (precised),
+            'currency': code,
+            'status': 'pending',
+            'updated': undefined,
+            'comment': undefined,
+            'internal': false,
+            'fee': undefined,
+        } as Transaction;
+    }
+
+    /**
+     * @method
+     * @name polymarket#transfer
+     * @description transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+     * @see https://docs.polymarket.com/perps/fund-your-account
+     * @param {string} code the collateral currency code, polymarket only moves pUSD
+     * @param {float} amount the amount to transfer
+     * @param {string} fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+     * @param {string} toAccount the main address of the receiving perps account
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.label] a reconciliation label, up to 64 bytes
+     * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+     */
+    override async transfer (code: string, amount: number, fromAccount: string, toAccount: string, params: Dict = {}): Promise<TransferEntry> {
+        if (this.privateKey === undefined) {
+            throw new ArgumentsRequired (this.id + ' transfer() requires a privateKey');
+        }
+        if (toAccount === undefined) {
+            throw new ArgumentsRequired (this.id + ' transfer() requires the address of the receiving account as toAccount');
+        }
+        const ownerAddr = this.ethGetAddressFromPrivateKey (this.privateKey);
+        if (toAccount.toLowerCase () === ownerAddr.toLowerCase ()) {
+            throw new BadRequest (this.id + ' transfer() cannot send collateral to the account it comes from');
+        }
+        const tokenAddr = this.safeString (this.options, 'collateralAddress');
+        // the amount travels decimalized, truncated to the token precision
+        const precised = this.decimalToPrecision (this.numberToString (amount), TRUNCATE, 6, DECIMAL_PLACES);
+        // the perps api signs operations as an EIP-712 Op over the keccak hash of the msgpack-encoded
+        // positional operation; the label is not part of the signed operation
+        const signable = [ 'internalTransfer', [ ownerAddr, tokenAddr, precised, toAccount ] ];
+        const dataHash = this.hashMessage (this.packb (signable));
+        const opTimestamp = this.safeInteger (params, 'ts', this.milliseconds ());
+        const opSalt = this.safeInteger (params, 'salt', this.randNumber (9));
+        const opDomain: Dict = {
+            'name': 'Polymarket',
+            'version': '1',
+            'chainId': this.safeInteger (this.options, 'chainId', 137),
+        };
+        const opTypes: Dict = {
+            'Op': [
+                { 'name': 'data', 'type': 'bytes32' },
+                { 'name': 'salt', 'type': 'uint64' },
+                { 'name': 'ts', 'type': 'uint64' },
+            ],
+        };
+        const opMessage: Dict = {
+            'data': dataHash,
+            'salt': opSalt,
+            'ts': opTimestamp,
+        };
+        const encoded = this.ethEncodeStructuredData (opDomain, opTypes, opMessage);
+        const sig = this.signMessage (encoded, this.privateKey);
+        const opSignature = '0x' + this.remove0xPrefix (sig['r']) + this.remove0xPrefix (sig['s']) + this.intToBase16 (sig['v']);
+        const request: Dict = {
+            'op': {
+                'type': 'internalTransfer',
+                'args': {
+                    'account': ownerAddr,
+                    'token': tokenAddr,
+                    'amount': precised,
+                    'to': toAccount,
+                },
+            },
+            'sig': opSignature.toLowerCase (),
+            'salt': opSalt,
+            'ts': opTimestamp,
+        };
+        const label = this.safeString (params, 'label');
+        if (label !== undefined) {
+            request['label'] = label;
+        }
+        const response = await this.perpsPublicPostAccountInternalTransfer (request);
+        //
+        //     { "status": "ok", "transfer_id": 123 }
+        //
+        return {
+            'info': response,
+            'id': this.safeString (response, 'transfer_id'),
+            'timestamp': opTimestamp,
+            'datetime': this.iso8601 (opTimestamp),
+            'currency': code,
+            'amount': this.parseNumber (precised),
+            'fromAccount': ownerAddr,
+            'toAccount': toAccount,
+            'status': 'ok',
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#fetchRedeemableConditions
+     * @description lists the resolved markets where the wallet holds a position that pays out
+     * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+     * @param {string} holder the wallet that holds the positions
+     * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the list to
+     * @returns {object} { targets: [ { conditionId, negRisk } ], skipped: [ { conditionId, reason } ] }
+     */
+    async fetchRedeemableConditions (holder: string, outcomes: Strings = undefined): Promise<Dict> {
+        const wantedIds: Dict = {};
+        let outcomesLength = 0;
+        if (outcomes !== undefined) {
+            outcomesLength = outcomes.length;
+            for (let i = 0; i < outcomesLength; i++) {
+                const wanted = outcomes[i];
+                // gamma only lists closed markets on request, so a resolved outcome that is not in the
+                // cache cannot be loaded by its unified name: a bare token id is taken as it is
+                if (!this.hasOutcome (wanted) && (wanted.indexOf (':') < 0)) {
+                    wantedIds[wanted] = true;
+                } else {
+                    const outcomeObj = await this.loadOutcome (wanted);
+                    const wantedId = this.safeString (outcomeObj, 'outcomeId', '') as string;
+                    wantedIds[wantedId] = true;
+                }
+            }
+        }
+        const request: Dict = {
+            'user': holder,
+            'status': 'REDEEMABLE',
+            'limit': 500,
+        };
+        const negRiskById: Dict = {};
+        const conditionIds: string[] = [];
+        const maxPages = this.safeInteger (this.options, 'redeemMaxPages', 10);
+        for (let i = 0; i < maxPages; i++) {
+            const response = await this.dataPublicGetV2Positions (request);
+            //
+            //     {
+            //         "data": [
+            //             {
+            //                 "proxy_wallet": "0x0346afae2603313d2bbee96b628536c8cbe352a5",
+            //                 "token_id": "82817987717838060565598545003612915467411907641028160465593544124037866683611",
+            //                 "condition_id": "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8",
+            //                 "current_size": 99.954,
+            //                 "current_price": 0.0,
+            //                 "current_value": 0.0,
+            //                 "status": "REDEEMABLE",
+            //                 "redeemable": true,
+            //                 "negative_risk": true,
+            //                 "outcome": "No",
+            //                 "outcome_index": 1
+            //             }
+            //         ],
+            //         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
+            //     }
+            //
+            const rows = this.safeList (response, 'data', []);
+            for (let j = 0; j < rows.length; j++) {
+                const row = this.safeDict (rows, j, {});
+                const tokenId = this.safeString (row, 'token_id', '') as string;
+                if ((outcomesLength > 0) && !(tokenId in wantedIds)) {
+                    continue;
+                }
+                // the losing side of a resolved market is listed as redeemable too, but pays nothing
+                const payout = this.safeNumber (row, 'current_value', 0) as number;
+                const rowConditionId = this.safeString (row, 'condition_id');
+                if ((payout <= 0) || (rowConditionId === undefined) || (rowConditionId in negRiskById)) {
+                    continue;
+                }
+                negRiskById[rowConditionId] = this.safeBool (row, 'negative_risk', false);
+                conditionIds.push (rowConditionId);
+            }
+            const pagination = this.safeDict (response, 'pagination', {});
+            const nextCursor = this.safeString (pagination, 'next_cursor');
+            if ((nextCursor === undefined) || (nextCursor === '')) {
+                break;
+            }
+            request['cursor'] = nextCursor;
+        }
+        // the position rows do not say which protocol a market lives on, gamma does
+        const versions: Dict = {};
+        const conditionIdsLength = conditionIds.length;
+        const chunkSize = this.safeInteger (this.options, 'redeemLookupBatchSize', 20);
+        let startIndex = 0;
+        while (startIndex < conditionIdsLength) {
+            let endIndex = this.parseToInt (this.sum (startIndex, chunkSize));
+            if (endIndex > conditionIdsLength) {
+                endIndex = conditionIdsLength;
+            }
+            const chunk: string[] = [];
+            for (let i = startIndex; i < endIndex; i++) {
+                const chunkId: string = this.safeString (conditionIds, i, '');
+                chunk.push (chunkId);
+            }
+            // 'true' as a string: the repeat encoder capitalizes booleans under the C# base
+            const rawMarkets = await this.gammaPublicGetMarkets ({ 'condition_ids': chunk, 'closed': 'true', 'limit': chunkSize });
+            const marketsWrap: Dict = { 'markets': rawMarkets };
+            const marketsList: Dict[] = this.safeList (marketsWrap, 'markets', []);
+            for (let i = 0; i < marketsList.length; i++) {
+                const rawMarket = marketsList[i];
+                const rawConditionId: string = this.safeString (rawMarket, 'conditionId', '');
+                versions[rawConditionId] = this.safeString (rawMarket, 'version');
+            }
+            startIndex = this.sum (startIndex, chunkSize);
+        }
+        const targets: Dict[] = [];
+        const skipped: Dict[] = [];
+        for (let i = 0; i < conditionIdsLength; i++) {
+            const foundId = conditionIds[i];
+            const version = this.safeString (versions, foundId);
+            if ((version === 'v1') || (version === 'v2')) {
+                targets.push ({ 'conditionId': foundId, 'negRisk': negRiskById[foundId], 'version': version });
+            } else {
+                skipped.push ({ 'conditionId': foundId, 'reason': 'unknown market version' });
+            }
+        }
+        return {
+            'targets': targets,
+            'skipped': skipped,
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildApprovalCall
+     * @description builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+     * @param {string} tokenContract the ERC-1155 contract that holds the tokens
+     * @param {string} operatorAddr the contract to approve
+     * @returns {object} a { target, value, data } call
+     */
+    buildApprovalCall (tokenContract: string, operatorAddr: string): Dict {
+        return {
+            'target': tokenContract,
+            'value': '0',
+            'data': '0xa22cb465' + this.hexToAbiWord (operatorAddr) + this.intToAbiWord (1),
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCall
+     * @description builds the contract call that redeems one resolved CTF market through its collateral adapter
+     * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+     * @param {string} conditionId the market condition id (bytes32 hex)
+     * @param {string} adapterAddr the collateral adapter of the market, the negative-risk one for a negative-risk market
+     * @returns {object} a { target, value, data } call
+     */
+    buildRedeemCall (conditionId: string, adapterAddr: string): Dict {
+        const conditionWord: string = this.remove0xPrefix (conditionId).toLowerCase ();
+        if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64)) {
+            throw new BadRequest (this.id + ' redeemPositions() expects a bytes32 hex condition id, got ' + conditionId);
+        }
+        // redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
+        // with indexSets [1, 2]; the adapter redeems the wallet's whole balance and pays pUSD
+        return {
+            'target': adapterAddr,
+            'value': '0',
+            'data': '0x01b7037c' + this.hexToAbiWord (this.safeString (this.options, 'collateralAddress', '')) + this.intToAbiWord (0) + conditionWord + this.intToAbiWord (128) + this.intToAbiWord (2) + this.intToAbiWord (1) + this.intToAbiWord (2),
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCallsV2
+     * @description builds the contract calls that redeem one resolved protocol v2 market through the router, one call per outcome the wallet holds
+     * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+     * @param {string} conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
+     * @param {string} holder the wallet that holds the positions
+     * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
+     */
+    async buildRedeemCallsV2 (conditionId: string, holder: string): Promise<List> {
+        const conditionWord: string = this.remove0xPrefix (conditionId).toLowerCase ();
+        if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64) || (conditionWord.slice (62) !== '00')) {
+            throw new BadRequest (this.id + ' redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ' + conditionId);
+        }
+        // a position id is the condition id with the outcome index (0 = yes, 1 = no) in its last byte
+        const idPrefix = conditionWord.slice (0, 62);
+        const holderWord = this.hexToAbiWord (holder);
+        const manager = this.safeString (this.options, 'positionManager') as string;
+        const router = this.safeString (this.options, 'protocolV2Router') as string;
+        // balanceOfBatch(address[] accounts, uint256[] ids) for both outcomes of the market
+        const balanceCall = '0x4e1273f4' + this.intToAbiWord (64) + this.intToAbiWord (160) + this.intToAbiWord (2) + holderWord + holderWord + this.intToAbiWord (2) + idPrefix + '00' + idPrefix + '01';
+        const response = await this.rpcPublicPostCall ({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'eth_call',
+            'params': [ { 'to': manager, 'data': balanceCall }, 'latest' ],
+        });
+        //
+        //     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
+        //
+        const resultHex: string = this.remove0xPrefix (this.safeString (response, 'result', '') as string);
+        if (resultHex.length !== 256) {
+            throw new ExchangeError (this.id + ' redeemPositions() could not read the position balances from the Polygon node: ' + this.json (response));
+        }
+        const zeroWord = this.intToAbiWord (0);
+        // the last two words are the balances; slices start at 0 or run to the end, the only
+        // forms that mean the same in every target language
+        const balancesHex = resultHex.slice (128);
+        const yesBalanceWord: string = balancesHex.slice (0, 64);
+        const noBalanceWord: string = balancesHex.slice (64);
+        const redeemCalls: List = [];
+        // redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount), one call per outcome held
+        if (yesBalanceWord !== zeroWord) {
+            redeemCalls.push ({
+                'target': router,
+                'value': '0',
+                'data': '0xd217a3cc' + conditionWord + this.intToAbiWord (0) + yesBalanceWord,
+            });
+        }
+        if (noBalanceWord !== zeroWord) {
+            redeemCalls.push ({
+                'target': router,
+                'value': '0',
+                'data': '0xd217a3cc' + conditionWord + this.intToAbiWord (1) + noBalanceWord,
+            });
+        }
+        return redeemCalls;
+    }
+
+    hexToAbiWord (hexValue: string): string {
+        // left-pads a hex value (an address or a number already in hex) to one 32-byte abi word
+        const cleaned = this.remove0xPrefix (hexValue).toLowerCase ();
+        return cleaned.padStart (64, '0');
+    }
+
+    intToAbiWord (value: Int): string {
+        const hexValue: string = this.intToBase16 (value);
+        return this.hexToAbiWord (hexValue);
+    }
+
+    keccakHex (hexData: string): string {
+        return this.hash (this.base16ToBinary (hexData), keccak, 'hex');
+    }
+
+    signDigest (digestHex: string, vOffset: Int): string {
+        const sig = this.signHash ('0x' + digestHex, this.privateKey);
+        const signature = '0x' + this.remove0xPrefix (sig['r']) + this.remove0xPrefix (sig['s']) + this.intToBase16 (this.sum (sig['v'], vOffset));
+        return signature.toLowerCase ();
+    }
+
+    signDepositWalletBatch (walletAddr: string, calls: List, nonceValue: Int, deadlineValue: Int): string {
+        // EIP-712 signature of the deposit wallet owner over a batch of calls. the struct is hashed
+        // by hand from hex words, a nested struct array is not portable across the language codecs.
+        // the type hashes are keccak256 of these type strings, precomputed:
+        //   Call(address target,uint256 value,bytes data)
+        //   Batch(address wallet,uint256 nonce,uint256 deadline,Call[] calls)Call(address target,uint256 value,bytes data)
+        //   EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)
+        // and the domain is { name: "DepositWallet", version: "1", chainId, verifyingContract: the wallet }
+        const callTypeHash = '84fa2cf05cd88e992eae77e851af68a4ee278dcff6ef504e487a55b3baadfbe5';
+        const batchTypeHash = '712ef66e8362c387e862cabf0923c209db0fa24cfc97d25eccba7c86f3ee1dd3';
+        const domainTypeHash = '8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f';
+        const nameHash = 'd682b529a17cda19aa275f3a050608f9e9401fadd1b0d233d81519972295828b';
+        const versionHash = 'c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6';
+        let callHashes = '';
+        for (let i = 0; i < calls.length; i++) {
+            const call = this.safeDict (calls, i, {});
+            const callDataHash = this.keccakHex (this.remove0xPrefix (this.safeString (call, 'data') as string));
+            callHashes = callHashes + this.keccakHex (callTypeHash + this.hexToAbiWord (this.safeString (call, 'target') as string) + this.intToAbiWord (0) + callDataHash);
+        }
+        const structHash = this.keccakHex (batchTypeHash + this.hexToAbiWord (walletAddr) + this.intToAbiWord (nonceValue) + this.intToAbiWord (deadlineValue) + this.keccakHex (callHashes));
+        const chainIdValue = this.safeInteger (this.options, 'chainId', 137);
+        const domainSeparator = this.keccakHex (domainTypeHash + nameHash + versionHash + this.intToAbiWord (chainIdValue) + this.hexToAbiWord (walletAddr));
+        return this.signDigest (this.keccakHex ('1901' + domainSeparator + structHash), 0);
+    }
+
+    signSafeTransaction (safeAddr: string, toAddr: string, callData: string, operationValue: Int, nonceValue: Int): string {
+        // Safe transaction signature of the safe owner: the EIP-712 SafeTx digest is signed as an
+        // eth_sign message (prefixed), which the safe marks by a v of 31/32 instead of 27/28.
+        // the type hashes are keccak256 of these type strings, precomputed:
+        //   EIP712Domain(uint256 chainId,address verifyingContract)
+        //   SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)
+        const domainTypeHash = '47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218';
+        const safeTxTypeHash = 'bb8310d486368db6bd6f849402fdd73ad53d316b5a4b2644ad6efe0f941286d8';
+        const zeroWord = this.intToAbiWord (0);
+        // value, safeTxGas, baseGas, gasPrice, gasToken and refundReceiver are all zero
+        const structHash = this.keccakHex (safeTxTypeHash + this.hexToAbiWord (toAddr) + zeroWord + this.keccakHex (this.remove0xPrefix (callData)) + this.intToAbiWord (operationValue) + zeroWord + zeroWord + zeroWord + zeroWord + zeroWord + this.intToAbiWord (nonceValue));
+        const chainIdValue = this.safeInteger (this.options, 'chainId', 137);
+        const domainSeparator = this.keccakHex (domainTypeHash + this.intToAbiWord (chainIdValue) + this.hexToAbiWord (safeAddr));
+        const digest = this.keccakHex ('1901' + domainSeparator + structHash);
+        // 0x19 + "Ethereum Signed Message:\n32" in hex
+        const messagePrefix = '19457468657265756d205369676e6564204d6573736167653a0a3332';
+        return this.signDigest (this.keccakHex (messagePrefix + digest), 4);
+    }
+
+    encodeSafeMultiSend (calls: List): string {
+        // multiSend(bytes transactions): each transaction is packed as
+        // uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
+        let packed: string = '';
+        for (let i = 0; i < calls.length; i++) {
+            const call = this.safeDict (calls, i, {});
+            const callData: string = this.remove0xPrefix (this.safeString (call, 'data') as string);
+            const callTarget = this.remove0xPrefix (this.safeString (call, 'target') as string).toLowerCase ();
+            const callDataBytes = this.parseToInt (callData.length / 2);
+            packed = packed + '00' + callTarget + this.intToAbiWord (0) + this.intToAbiWord (callDataBytes) + callData;
+        }
+        const packedBytes = this.parseToInt (packed.length / 2);
+        // the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
+        const wordCount = this.parseToInt ((packedBytes + 31) / 32);
+        const missingBytes = (wordCount * 32) - packedBytes;
+        // appended one zero byte at a time: padEnd / a computed padStart are not available in every target language
+        for (let i = 0; i < missingBytes; i++) {
+            packed = packed + '00';
+        }
+        return '0x8d80ff0a' + this.intToAbiWord (32) + this.intToAbiWord (packedBytes) + packed;
     }
 
     /**
@@ -1977,7 +2761,7 @@ export default class polymarket extends Exchange {
         const response = await this.clobPrivatePostOrder (this.safeDict (built, 'body'));
         // request echo first so the response's real orderID/status/success win on overlap
         const enriched = this.extend (this.safeDict (built, 'request'), response);
-        const order = this.parsePredictionOrder (enriched, this.safeDict (built, 'outcome') as any);
+        const order = this.parsePredictionOrder (enriched, this.safeDict (built, 'outcome') as Market);
         order['info'] = response;   // keep info the raw exchange response, not the request echo
         return order;
     }
@@ -2026,13 +2810,13 @@ export default class polymarket extends Exchange {
             for (let i = 0; i < response.length; i++) {
                 // request echo first so the response's real orderID/status win on overlap
                 const rawItem = response[i];
-                const enriched = this.extend (requests[i], rawItem);
-                const parsedItem = this.parsePredictionOrder (enriched, outcomes[i] as any);
+                const enriched = this.extend (this.safeDict (requests, i), rawItem);
+                const parsedItem = this.parsePredictionOrder (enriched, this.safeDict (outcomes, i) as Market);
                 parsedItem['info'] = rawItem;   // keep info the raw exchange response
                 result.push (parsedItem);
             }
         } else {
-            result.push (this.parsePredictionOrder (response));
+            result.push (this.parsePredictionOrder (this.safeDict (response, 0, {})));
         }
         return result as PredictionOrder[];
     }
@@ -2094,7 +2878,8 @@ export default class polymarket extends Exchange {
         const signatureType = this.safeInteger2 (params, 'signatureType', 'signature_type', this.safeInteger (this.options, 'signatureType', 3));
         // the signer/owner is the EOA behind the privateKey; the funder/maker is the proxy or deposit wallet (walletAddress)
         const eoa = this.ethChecksumAddress (this.ethGetAddressFromPrivateKey (this.privateKey));
-        const funder = this.ethChecksumAddress (this.safeString2 (params, 'funder', 'maker', this.safeString (this.options, 'funder', this.walletAddress)));
+        const funderAddress: string = this.safeString2 (params, 'funder', 'maker', this.safeString (this.options, 'funder', this.walletAddress));
+        const funder = this.ethChecksumAddress (funderAddress);
         // the salt defaults to a strictly-increasing millisecond value and the timestamp to the current time; both can be pinned via params for idempotency
         const defaultSalt = this.incrementingNonce (); // hoisted to a named local: nesting the &mut self call inside numberToString breaks the Rust borrow checker
         const salt = this.safeString (params, 'salt', this.numberToString (defaultSalt));
@@ -2296,7 +3081,7 @@ export default class polymarket extends Exchange {
             const eoaSig = this.signMessage (encoded, this.privateKey);
             // lowercase: intToBase16 emits uppercase hex in some target languages, but the
             // signature is case-insensitive bytes and the rest of the hex is lowercase
-            const eoaSignature = '0x' + this.remove0xPrefix (eoaSig['r']) + this.remove0xPrefix (eoaSig['s']) + this.intToBase16 (eoaSig['v']);
+            const eoaSignature = '0x' + this.remove0xPrefix (this.safeString (eoaSig, 'r')) + this.remove0xPrefix (this.safeString (eoaSig, 's')) + this.intToBase16 (eoaSig['v']);
             return eoaSignature.toLowerCase ();
         }
         // POLY_1271 — ERC-7739 wrapped signature validated on-chain by the deposit wallet.
@@ -2468,8 +3253,11 @@ export default class polymarket extends Exchange {
                 lookup['slug'] = requestedSlug;
             }
             const response = await this.gammaPublicGetEvents (lookup);
-            const responseIsArray = Array.isArray (response);
-            rawEvents = (responseIsArray) ? response : [];
+            let lookupPage: List = [];
+            if (Array.isArray (response)) {
+                lookupPage = response;
+            }
+            rawEvents = this.arrayConcat (rawEvents, lookupPage);
         } else if (queriesLength > 0) {
             rawEvents = await this.fetchRawEventsBySearch (queries, rest);
         } else {
@@ -2504,13 +3292,13 @@ export default class polymarket extends Exchange {
                 }
             }
             for (let mi = 0; mi < ccxtMarkets.length; mi++) {
-                const m = ccxtMarkets[mi];
+                const m = this.safeDict (ccxtMarkets, mi);
                 if (m === undefined) {
                     throw new ExchangeError (this.id + ' fetchEvents() missing m');
                 }
                 this.markets[(m as Dict)['market']] = m;
             }
-            const parsedEvent = this.parseEvent (eventForParsing);
+            const parsedEvent = this.parseEvent (this.extend ({}, eventForParsing));
             result.push (parsedEvent);
         }
         // populateOutcomes rebuilds the outcome cache from the markets registered above; the
@@ -2523,9 +3311,11 @@ export default class polymarket extends Exchange {
             // title match (the caller can override); the other venues search exactly and need no
             // such default. inject the defaults as explicit params so the shared pipeline stays
             // the single behaviour definition
-            effectiveParams = this.extend ({}, params);
-            effectiveParams['status'] = this.safeString (params, 'status', 'active');
-            effectiveParams['searchIn'] = this.safeString (params, 'searchIn', 'title');
+            const defaults: Dict = {
+                'status': this.safeString (params, 'status', 'active'),
+                'searchIn': this.safeString (params, 'searchIn', 'title'),
+            };
+            effectiveParams = this.extend (params, defaults);
         }
         return this.applyEventFetchParams (result, effectiveParams, queries);
     }
@@ -2551,7 +3341,7 @@ export default class polymarket extends Exchange {
         if (eventForParsing === undefined) {
             eventForParsing = {};
         }
-        const event: any = this.parseEvent (eventForParsing);
+        const event: any = this.parseEvent (this.extend ({}, eventForParsing));
         this.indexEventOutcomes (event);
         return event;
     }
@@ -2676,13 +3466,12 @@ export default class polymarket extends Exchange {
     parseEvents (rawEvents: any[]): Dict[] {
         const result: Dict[] = [];
         for (let i = 0; i < rawEvents.length; i++) {
-            const rawEvent = rawEvents[i];
-            result.push (this.parseEvent (rawEvent));
+            result.push (this.parseEvent (this.extend ({}, rawEvents[i])));
         }
         return result;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         // the CLOB api returns { "error": "..." } (and createOrder variants use "errorMsg");
         // map the known messages so callers can distinguish a dead book or a rejected order
         // from a transport outage (the base otherwise maps a bare 404 to a retryable error)
@@ -2720,7 +3509,12 @@ export default class polymarket extends Exchange {
         const access = api[1];
         const baseUrls = this.urls['api'] as Dict;
         const baseUrl = this.safeString (baseUrls, apiGroup, baseUrls['gamma']);
-        let url = baseUrl + '/' + this.implodeParams (path, params);
+        // a JSON-RPC node has a single url, without a path
+        let pathPart = '/' + this.implodeParams (path, params);
+        if (apiGroup === 'rpc') {
+            pathPart = '';
+        }
+        let url = baseUrl + pathPart;
         // an empty params container must not become a body: in PHP an empty array is
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         let isArrayBody = false;
@@ -2731,7 +3525,7 @@ export default class polymarket extends Exchange {
         }
         let query: Dict = {};
         if (!isArrayBody) {
-            query = this.omit (params, this.extractParams (path));
+            query = this.extend ({}, this.omit (params, this.extractParams (path)));
         }
         let bodyValue: Str = undefined;
         if (method === 'GET') {
@@ -2775,7 +3569,48 @@ export default class polymarket extends Exchange {
             // would corrupt the literal to 'auth/derive-$api-key' and break this check
             const deriveApiKeyPath = 'auth/derive-' + 'api-key';
             const isL1Auth = (path === 'auth/api-key') || (path === deriveApiKeyPath) || (path === 'auth/api-keys');
-            if (isL1Auth) {
+            if (apiGroup === 'relayer') {
+                // the relayer takes a static relayer api key, or a builder api key with an HMAC
+                const relayerKey = this.safeString (this.options, 'relayerApiKey');
+                const builderKey = this.safeString (this.options, 'builderApiKey');
+                if (relayerKey !== undefined) {
+                    let keyOwner = this.safeString (this.options, 'relayerApiKeyAddress');
+                    if (keyOwner === undefined) {
+                        if (this.privateKey === undefined) {
+                            throw new ArgumentsRequired (this.id + ' ' + path + ' requires a privateKey or options["relayerApiKeyAddress"]');
+                        }
+                        keyOwner = this.ethChecksumAddress (this.ethGetAddressFromPrivateKey (this.privateKey));
+                    }
+                    headersValue = this.extend (headersValue, {
+                        'RELAYER_API_KEY': relayerKey,
+                        'RELAYER_API_KEY_ADDRESS': keyOwner,
+                    });
+                } else if (builderKey !== undefined) {
+                    const builderSecretValue = this.safeString (this.options, 'builderSecret');
+                    const builderPassValue = this.safeString (this.options, 'builderPassphrase');
+                    if ((builderSecretValue === undefined) || (builderPassValue === undefined)) {
+                        throw new ArgumentsRequired (this.id + ' ' + path + ' requires options["builderSecret"] and options["builderPassphrase"] next to options["builderApiKey"]');
+                    }
+                    const builderTimestamp = this.seconds ().toString ();
+                    let builderAuth = builderTimestamp + method + '/' + this.implodeParams (path, params);
+                    if (bodyValue !== undefined) {
+                        builderAuth = builderAuth + bodyValue;
+                    }
+                    const builderPlusSecret = builderSecretValue.replaceAll ('-', '+');
+                    const builderNormalizedSecret = builderPlusSecret.replaceAll ('_', '/');
+                    let builderSignature = this.hmac (this.encode (builderAuth), this.base64ToBinary (builderNormalizedSecret), sha256, 'base64');
+                    builderSignature = builderSignature.replaceAll ('+', '-');
+                    builderSignature = builderSignature.replaceAll ('/', '_');
+                    headersValue = this.extend (headersValue, {
+                        'POLY_BUILDER_API_KEY': builderKey,
+                        'POLY_BUILDER_PASSPHRASE': builderPassValue,
+                        'POLY_BUILDER_SIGNATURE': builderSignature,
+                        'POLY_BUILDER_TIMESTAMP': builderTimestamp,
+                    });
+                } else {
+                    throw new AuthenticationError (this.id + ' redeeming a position is an on-chain contract call that the Polymarket REST API (CLOB) cannot make, so it is sent through the Polymarket relayer, which does not accept the trading credentials (apiKey, secret, password) and needs credentials of its own. Set options["relayerApiKey"] to a Relayer API Key created at polymarket.com > Settings > API Keys > Relayer API Keys by the same account as the privateKey, or set options["builderApiKey"], options["builderSecret"] and options["builderPassphrase"] to a Builder API Key (Settings > Builders)');
+                }
+            } else if (isL1Auth) {
                 // L1 (private-key / EIP-712) auth used to create or derive the L2 api credentials
                 if (this.privateKey === undefined) {
                     throw new ArgumentsRequired (this.id + ' ' + path + ' requires a privateKey');
@@ -2863,8 +3698,8 @@ export default class polymarket extends Exchange {
     signHash (hash: string, privateKey: string): Dict {
         const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         // assign before padStart so the PHP str_pad regex matches (it only handles a bare identifier)
-        const rRaw = signature['r'];
-        const sRaw = signature['s'];
+        const rRaw = this.safeString (signature, 'r', '');
+        const sRaw = this.safeString (signature, 's', '');
         const r = rRaw.padStart (64, '0');
         const s = sRaw.padStart (64, '0');
         return {
@@ -2901,7 +3736,7 @@ export default class polymarket extends Exchange {
         };
         const encoded = this.ethEncodeStructuredData (domain, messageTypes, messageData);
         const sig = this.signMessage (encoded, this.privateKey);
-        return '0x' + this.remove0xPrefix (sig['r']) + this.remove0xPrefix (sig['s']) + this.intToBase16 (sig['v']);
+        return '0x' + this.remove0xPrefix (this.safeString (sig, 'r')) + this.remove0xPrefix (this.safeString (sig, 's')) + this.intToBase16 (sig['v']);
     }
 
     /**
@@ -2988,12 +3823,7 @@ export default class polymarket extends Exchange {
             return;
         }
         const apiKey = (this.apiKey !== undefined) ? this.apiKey : this.safeString (this.options, 'l2ApiKey');
-        let secret: Str = undefined;
-        if (this.secret !== undefined) {
-            secret = this.secret;
-        } else {
-            secret = this.safeString (this.options, 'l2Secret');
-        }
+        const secret = (this.secret !== undefined) ? this.secret : this.safeString (this.options, 'l2Secret');
         const passphrase = (this.password !== undefined) ? this.password : this.safeString (this.options, 'l2Passphrase');
         const hasL2 = (apiKey !== undefined) && (secret !== undefined) && (passphrase !== undefined);
         if (hasL2) {
@@ -3021,11 +3851,8 @@ export default class polymarket extends Exchange {
 
     override handleListMessage (client: Client, message: List) {
         for (let i = 0; i < message.length; i++) {
-            const event = message[i];
-            if ((event === undefined) || (event === null) || (typeof event !== 'object')) {
-                continue;
-            }
-            this.handleMessageEvent (client, event);
+            // a non-object element reads as {}, which carries no event_type and is ignored
+            this.handleMessageEvent (client, this.safeDict (message, i, {}));
         }
     }
 
@@ -3069,7 +3896,7 @@ export default class polymarket extends Exchange {
             const a = this.safeDict (rawAsks, j);
             asks.push ([ this.safeNumber (a, 'price'), this.safeNumber (a, 'size') ]);
         }
-        const outcomeObj = this.safeOutcome (outcome);
+        const outcomeObj = this.safeOutcome (tokenId);
         orderbook.reset ({
             'bids': bids,
             'asks': asks,
@@ -3224,26 +4051,22 @@ export default class polymarket extends Exchange {
             }
         }
         const url = this.urls['api']['ws'];
-        const orderbook = await this.watch (url, messageHash, subscribeMsg, subscribeHash);
-        const bids = orderbook['bids'] as any;
-        const asks = orderbook['asks'] as any;
+        await this.watch (url, messageHash, subscribeMsg, subscribeHash);
+        // the watch resolves with the book cached under this outcome
+        const orderbook = this.orderbooks[outcomeValue];
+        const bids = orderbook['bids'];
+        const asks = orderbook['asks'];
         let bestBid: Num = undefined;
         let bestBidVolume: Num = undefined;
-        let bidsLength = 0;
-        if (bids !== undefined) {
-            bidsLength = bids.length;
-        }
-        if ((bids !== undefined) && (bidsLength > 0)) {
+        const bidsLength = bids.length;
+        if (bidsLength > 0) {
             bestBid = this.safeNumber (bids[0], 0);
             bestBidVolume = this.safeNumber (bids[0], 1);
         }
         let bestAsk: Num = undefined;
         let bestAskVolume: Num = undefined;
-        let asksLength = 0;
-        if (asks !== undefined) {
-            asksLength = asks.length;
-        }
-        if ((asks !== undefined) && (asksLength > 0)) {
+        const asksLength = asks.length;
+        if (asksLength > 0) {
             bestAsk = this.safeNumber (asks[0], 0);
             bestAskVolume = this.safeNumber (asks[0], 1);
         }
@@ -3262,8 +4085,8 @@ export default class polymarket extends Exchange {
             'outcomeId': this.safeString (market, 'outcomeId'),
             'label': this.safeString (market, 'label'),
             'market': this.safeString (market, 'market'),
-            'timestamp': orderbook['timestamp'],
-            'datetime': orderbook['datetime'],
+            'timestamp': this.safeInteger (orderbook, 'timestamp'),
+            'datetime': this.safeString (orderbook, 'datetime'),
             'high': undefined,
             'low': undefined,
             'bid': bestBid,
@@ -3366,7 +4189,7 @@ export default class polymarket extends Exchange {
             this.orders = new ArrayCacheByOutcomeById (limit);
         }
         const stored = this.orders;
-        const parsed = this.parsePredictionOrder (event);
+        const parsed = this.parsePredictionOrder (this.extend ({}, event));
         stored.append (parsed);
         client.resolve (stored, 'orders');
         const outcome = this.safeString (parsed, 'outcome');
@@ -3381,7 +4204,7 @@ export default class polymarket extends Exchange {
             this.myTrades = new ArrayCacheByOutcomeById (limit);
         }
         const stored = this.myTrades;
-        const parsed = this.parsePredictionTrade (event);
+        const parsed = this.parsePredictionTrade (this.extend ({}, event));
         stored.append (parsed);
         client.resolve (stored, 'myTrades');
         const outcome = this.safeString (parsed, 'outcome');

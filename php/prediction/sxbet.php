@@ -276,7 +276,8 @@ class sxbet extends Exchange {
             }
             $paginationKey = $this->safe_string($result, 'nextKey');
             $page = $page + 1;
-            $collectedLength = $this->parse_to_int(strlen($rawMarkets));
+            $rawMarketsCount = count($rawMarkets);
+            $collectedLength = $this->parse_to_int($rawMarketsCount);
             if (($pageMarketsLength < $pageSize) || ($page >= $maxPages) || ($paginationKey === null) || (($collectCap !== null) && ($collectedLength >= $collectCap))) {
                 break;
             }
@@ -333,11 +334,12 @@ class sxbet extends Exchange {
         //     }
         //
         $marketHash = $this->safe_string($raw, 'marketHash', '');
-        $teamOneName = $this->safe_string($raw, 'teamOneName');
-        $teamTwoName = $this->safe_string($raw, 'teamTwoName');
+        $teamOneName = $this->safe_string($raw, 'teamOneName', '');
+        $teamTwoName = $this->safe_string($raw, 'teamTwoName', '');
         $outcomeOneName = $this->safe_string($raw, 'outcomeOneName');
         $outcomeTwoName = $this->safe_string($raw, 'outcomeTwoName');
-        $eventSlug = $this->shorten_slug($teamOneName . ' ' . $teamTwoName);
+        $matchTitle = $teamOneName . ' ' . $teamTwoName;
+        $eventSlug = $this->shorten_slug($matchTitle);
         // one fixture carries many markets (moneyline, several spread/total lines, quarter/half
         // variants) whose outcomeOneName text can coincide or nearly coincide, so a text-only
         // slug isn't guaranteed unique. suffix with the market hash instead (always unique,
@@ -354,14 +356,17 @@ class sxbet extends Exchange {
             $gameTime = $this->safe_timestamp($raw, 'gameTime');
         }
         $outcomeLabels = array( $outcomeOneName, $outcomeTwoName );
-        $outcomeIds = array( $marketHash, $marketHash . '-2' );
         $outcomes = array();
         for ($oi = 0; $oi < count($outcomeLabels); $oi++) {
-            $label = $outcomeLabels[$oi];
+            $label = $this->safe_string($outcomeLabels, $oi);
             $outcomeHandle = $this->slug_to_outcome_symbol($eventSlug, $marketSlug, $label);
+            $outcomeSuffix = '';
+            if ($oi > 0) {
+                $outcomeSuffix = '-2';
+            }
             $outcomes[] = array(
-                'id' => $outcomeIds[$oi],
-                'outcomeId' => $outcomeIds[$oi],
+                'id' => $marketHash . $outcomeSuffix,
+                'outcomeId' => $marketHash . $outcomeSuffix,
                 'outcome' => $outcomeHandle,
                 'market' => $marketSymbol,
                 'label' => $label,
@@ -456,9 +461,10 @@ class sxbet extends Exchange {
         $tags = $this->safe_list($params, 'tags', array());
         $tagsLength = count($tags);
         for ($i = 0; $i < $tagsLength; $i++) {
-            $queries[] = $tags[$i];
+            $queries[] = $this->safe_string($tags, $i, '');
         }
         $rest = $this->omit($params, array( 'eventId', 'slug', 'leagueId', 'sportId', 'query', 'queries', 'tags', 'status', 'sort', 'searchIn', 'limit' ));
+        $rawMarkets = array();
         if ($eventId !== null) {
             $rawMarkets = Async\await($this->fetch_raw_markets_paged($this->extend(array( 'sportXeventId' => $eventId ), $rest), null));
             // the venue's sportXeventId filter on /markets/active is unreliable (observed live
@@ -511,7 +517,8 @@ class sxbet extends Exchange {
             $evMarketsLength = count($evMarkets);
             for ($j = 0; $j < $evMarketsLength; $j++) {
                 $m = $evMarkets[$j];
-                $this->markets[$m['market']] = $m;
+                $marketKey = $this->safe_string($m, 'market', '');
+                $this->markets[$marketKey] = $m;
             }
             $result[] = $event;
         }
@@ -535,6 +542,7 @@ class sxbet extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction $event structure](https://docs.ccxt.com/#/?$id=prediction-$event-structure)
          */
+        $rawMarkets = array();
         $rawMarkets = Async\await($this->fetch_raw_markets_paged($this->extend(array( 'sportXeventId' => $id ), $params), null));
         // enforce the fixture scope client-side — see filterRawMarketsByFixture
         $rawMarkets = $this->filter_raw_markets_by_fixture($rawMarkets, $id);
@@ -571,8 +579,8 @@ class sxbet extends Exchange {
                 continue;
             }
             for ($fi = 0; $fi < count($fields); $fi++) {
-                $field = $fields[$fi];
-                if ($field === null) {
+                $field = $this->safe_string($fields, $fi, '');
+                if ($field === '') {
                     continue;
                 }
                 $fieldLower = strtolower($field);
@@ -627,7 +635,8 @@ class sxbet extends Exchange {
         $eventSlug = null;
         if (($teamOneName !== null) && ($teamTwoName !== null)) {
             $title = $teamOneName . ' vs ' . $teamTwoName;
-            $eventSlug = $this->shorten_slug($teamOneName . ' ' . $teamTwoName);
+            $matchTitle = $teamOneName . ' ' . $teamTwoName;
+            $eventSlug = $this->shorten_slug($matchTitle);
         } else {
             $eventSlug = $this->shorten_slug($fixtureId);
         }
@@ -711,8 +720,8 @@ class sxbet extends Exchange {
         $signature = $this->ecdsa(mb_substr($digest, -64), mb_substr($privateKey, -64), 'secp256k1', null);
         // assign to bare locals before padStart — the php transpiler's str_pad regex only
         // matches a simple identifier, an expression form leaks a raw padStart() call
-        $rRaw = $signature['r'];
-        $sRaw = $signature['s'];
+        $rRaw = $this->safe_string($signature, 'r', '');
+        $sRaw = $this->safe_string($signature, 's', '');
         $r = str_pad($rRaw, 64, '0', STR_PAD_LEFT);
         $s = str_pad($sRaw, 64, '0', STR_PAD_LEFT);
         $v = $this->int_to_base16($this->sum(27, $signature['v']));
@@ -773,10 +782,11 @@ class sxbet extends Exchange {
          *
          * @see https://docs.sx.bet/api-reference/get-user-proxy
          *
-         * @return {array} the raw proxy data (array(obv3ProxyWalletAddress, deployed, multisigSafeAddress))
+         * @return {array} the raw proxy $data (array(obv3ProxyWalletAddress, deployed, multisigSafeAddress))
          */
         $response = Async\await($this->sxbetPrivateGetUserProxy());
-        return $this->safe_dict($response, 'data', array());
+        $data = $this->safe_dict($response, 'data', array());
+        return $data;
     }
 
     public function approve($params = array()): PromiseInterface {
@@ -839,7 +849,8 @@ class sxbet extends Exchange {
         $owner = $this->walletAddress;
         $nonceCallData = '0x7ecebe00' . $this->pad_hex_address($owner); // nonces(address)
         $nonceResult = Async\await($this->eth_rpc($rpcUrl, 'eth_call', array( array( 'to' => $tokenAddress, 'data' => $nonceCallData ), 'latest' )));
-        $nonceHex = $this->hex_to_rlp_bytes($nonceResult);
+        $nonceResultHex = $this->safe_string(array( $nonceResult ), 0);
+        $nonceHex = $this->hex_to_rlp_bytes($nonceResultHex);
         $nonce = ($nonceHex === '') ? '0' : $this->number_to_string($this->hex_to_int($nonceHex));
         $tokenName = Async\await($this->fetch_erc20_name($rpcUrl, $tokenAddress));
         $defaultDeadlineSeconds = $this->safe_integer($this->options, 'approveDeadlineSeconds', 7200);
@@ -1274,12 +1285,11 @@ class sxbet extends Exchange {
         $orderId = $this->safe_string_2($order, 'id', 'orderId');
         $marketHash = $this->safe_string($order, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($order, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId, $market);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -1540,12 +1550,11 @@ class sxbet extends Exchange {
         //
         $marketHash = $this->safe_string($fill, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($fill, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId, $market);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -1697,12 +1706,11 @@ class sxbet extends Exchange {
         //
         $marketHash = $this->safe_string($raw, 'marketHash', '');
         $isOutcomeOneMaxWin = $this->safe_bool($raw, 'isOutcomeOneMaxWin', true);
-        $outcomeId = null;
-        if ($isOutcomeOneMaxWin) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isOutcomeOneMaxWin) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -1774,7 +1782,7 @@ class sxbet extends Exchange {
         $result = array();
         $rawTradesLength = count($rawTrades);
         for ($i = 0; $i < $rawTradesLength; $i++) {
-            $settlement = $this->parse_settlement($rawTrades[$i]);
+            $settlement = $this->parse_settlement($this->safe_dict($rawTrades, $i, array()));
             if (($wantedOutcomeId === null) || ($this->safe_string($settlement, 'outcomeId') === $wantedOutcomeId)) {
                 $result[] = $settlement;
             }
@@ -1804,12 +1812,11 @@ class sxbet extends Exchange {
         //
         $marketHash = $this->safe_string($trade, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($trade, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId, $market);
         $settlement = $this->safe_dict($trade, 'settlement', array());
         $winner = $this->safe_integer($settlement, 'outcome');
@@ -1868,11 +1875,12 @@ class sxbet extends Exchange {
          * @see https://docs.sx.bet/api-reference/get-orderbook-snapshot
          *
          * @param {string} $marketHash the market hash
-         * @return {array} the raw snapshot data
+         * @return {array} the raw snapshot $data
          */
         $request = array( 'marketHash' => $marketHash );
         $response = Async\await($this->sxbetPublicGetOrderbookV3Snapshot($request));
-        return $this->safe_dict($response, 'data', array());
+        $data = $this->safe_dict($response, 'data', array());
+        return $data;
     }
 
     public function fetch_ticker(string $outcome, $params = array()): PromiseInterface {
@@ -1956,18 +1964,20 @@ class sxbet extends Exchange {
         if ($outcomes === null) {
             throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list');
         }
-        $outcomesList = $outcomes;
-        $outcomesLength = count($outcomesList);
+        $outcomesList = array();
+        $outcomesLength = count($outcomes);
         $hashesOrder = array();
         $seenHashes = array();
         for ($i = 0; $i < $outcomesLength; $i++) {
-            Async\await($this->load_outcome($outcomesList[$i]));
-            $outcomeObj = $this->outcome($outcomesList[$i]);
+            $outcomeItem = $this->safe_string($outcomes, $i, '');
+            Async\await($this->load_outcome($outcomeItem));
+            $outcomeObj = $this->outcome($outcomeItem);
             $marketHash = $this->safe_string($outcomeObj['info'], 'marketHash', '');
             if ($this->safe_bool($seenHashes, $marketHash) === null) {
                 $seenHashes[$marketHash] = true;
                 $hashesOrder[] = $marketHash;
             }
+            $outcomesList[] = $outcomeItem;
         }
         // both outcomes of a market share one row, and the venue takes at most 100 hashes per call.
         // the batched route is apiKey-authenticated, so fall back to the public per-market
@@ -1977,7 +1987,7 @@ class sxbet extends Exchange {
         $hasApiKey = !$this->is_empty_string($this->apiKey);
         if (!$hasApiKey) {
             for ($i = 0; $i < $hashesLength; $i++) {
-                $marketHash = $hashesOrder[$i];
+                $marketHash = $this->safe_string($hashesOrder, $i, '');
                 $snapshot = Async\await($this->fetch_sxbet_book_snapshot($marketHash));
                 $rowsByHash[$marketHash] = $this->parse_sxbet_snapshot_best_odds($snapshot);
             }
@@ -2204,11 +2214,12 @@ class sxbet extends Exchange {
         if ($existing === null) {
             $this->options['requestId'] = $this->create_safe_dictionary();
         }
-        $options = $this->options['requestId'];
+        $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
         if ($url !== null) {
-            $this->options['requestId'][$url] = $newValue;
+            $options[$url] = $newValue;
+            $this->options['requestId'] = $options;
         }
         return $newValue;
     }
@@ -2272,11 +2283,11 @@ class sxbet extends Exchange {
         return Async\await($client->future('centrifugoConnected'));
     }
 
-    public function pong(Client $client, mixed $message = null) {
-        return Async\async(self::do_pong(...))($client, $message);
+    public function pong(Client $client) {
+        return Async\async(self::do_pong(...))($client);
     }
 
-    private function do_pong(Client $client, mixed $message = null) {
+    private function do_pong(Client $client) {
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         Async\await($client->send('{}'));
     }
@@ -2301,8 +2312,7 @@ class sxbet extends Exchange {
         for ($i = 0; $i < $linesLength; $i++) {
             $line = $lines[$i];
             if (strlen($line) > 0) {
-                $parsed = json_decode($line, $as_associative_array = true);
-                $this->handle_centrifugo_frame($client, $parsed);
+                $this->handle_centrifugo_frame($client, $this->extend(array(), json_decode($line, $as_associative_array = true)));
             }
         }
     }
@@ -2317,7 +2327,7 @@ class sxbet extends Exchange {
         $keys = is_array($msg) ? array_keys($msg) : array();
         $keysLength = count($keys);
         if ($keysLength === 0) {
-            $this->spawn(array($this, 'pong'), $client, $msg);
+            $this->spawn(array($this, 'pong'), $client);
             return;
         }
         $requestIdString = $this->safe_string($msg, 'id');
@@ -2458,7 +2468,7 @@ class sxbet extends Exchange {
         }
         $held = $this->safe_string($this->safe_dict($this->options, 'wsBookVersions', array()), $marketHash, '');
         // versions are fixed-width numeric strings - replace only on a strictly newer publication
-        if (($held !== '') && ($version <= $held)) {
+        if (($held !== '') && (($version === '') || Precise::string_le($version, $held))) {
             return $refreshed;
         }
         $this->set_ws_option('wsBookVersions', $marketHash, $version);
@@ -2507,7 +2517,7 @@ class sxbet extends Exchange {
             $refreshed = $this->apply_sxbet_ws_snapshot($rows[$i]);
             $refreshedLength = count($refreshed);
             for ($j = 0; $j < $refreshedLength; $j++) {
-                $sym = $refreshed[$j];
+                $sym = $this->safe_string($refreshed, $j, '');
                 $client->resolve($this->safe_value($this->orderbooks, $sym), 'orderbook::' . $sym);
             }
         }
@@ -2538,7 +2548,9 @@ class sxbet extends Exchange {
         $client = $this->client($url);
         $channel = 'best_odds_v3:global';
         $hydrated = false;
-        if ($this->safe_dict($this->safe_dict($this->options, 'wsTickers', array()), $sym) === null) {
+        $cachedTickers = $this->safe_dict($this->options, 'wsTickers', array());
+        $cachedTicker = $this->safe_dict($cachedTickers, $sym);
+        if ($cachedTicker === null) {
             // hydrate from the REST snapshot so the first call does not hang until the
             // market's next top-of-book change - the channel is global, so the seed must fire
             // for every newly watched market, not only on a fresh subscription
@@ -2632,12 +2644,11 @@ class sxbet extends Exchange {
          */
         $marketHash = $this->safe_string($trade, 'marketHash', '');
         $isBettingOutcomeOne = $this->safe_bool($trade, 'isBettingOutcomeOne', true);
-        $outcomeId = null;
-        if ($isBettingOutcomeOne) {
-            $outcomeId = $marketHash;
-        } else {
-            $outcomeId = ($marketHash . '-2');
+        $outcomeSuffix = '';
+        if (!$isBettingOutcomeOne) {
+            $outcomeSuffix = '-2';
         }
+        $outcomeId = $marketHash . $outcomeSuffix;
         $outcomeObj = $this->safe_outcome($outcomeId);
         $oneDenom = '100000000000000000000';
         $usdcDecimals = '1000000';
@@ -2789,7 +2800,7 @@ class sxbet extends Exchange {
         for ($i = 0; $i < $rowsLength; $i++) {
             $rawRow = $rows[$i];
             $row = $this->safe_dict($rawRow, 'order', $rawRow);
-            $order = $this->parse_prediction_order($row);
+            $order = $this->parse_prediction_order($this->extend(array(), $row));
             if ($this->orders === null) {
                 $cacheLimit = $this->safe_integer($this->options, 'ordersLimit', 1000);
                 $this->orders = new ArrayCacheByOutcomeById($cacheLimit);
@@ -2804,7 +2815,7 @@ class sxbet extends Exchange {
         }
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // sx.bet returns { "error": "Bad Request", "message": <code or [strings]>, "statusCode": 4xx };
         // map the known codes to ccxt errors so callers can distinguish a rejected order or a
         // validation problem from a transport outage (the base otherwise maps a bare 4xx to the
@@ -2812,16 +2823,17 @@ class sxbet extends Exchange {
         if ($response === null) {
             return null;
         }
-        $message = $this->safe_value($response, 'message');
-        if ($message === null) {
-            return null;
-        }
         // validation failures arrive in string-array form, business errors in single-code-string form
-        $messageString = null;
-        if ((gettype($message) === 'array' && array_keys($message) === array_keys(array_keys($message)))) {
-            $messageString = implode(', ', $message);
-        } else {
-            $messageString = $message;
+        $messageList = $this->safe_string_list($response, array( 'message' ));
+        $messageString = $this->safe_string($response, 'message');
+        if ($messageList !== null) {
+            $messageJoined = implode(', ', $messageList);
+            if ($messageJoined !== '') {
+                $messageString = $messageJoined;
+            }
+        }
+        if ($messageString === null) {
+            return null;
         }
         $feedback = $this->id . ' ' . $body;
         $this->throw_exactly_matched_exception($this->exceptions['exact'], $messageString, $feedback);
@@ -2849,10 +2861,13 @@ class sxbet extends Exchange {
         if (($accessLevel === 'private') && ($this->apiKey === null)) {
             throw new AuthenticationError($this->id . ' ' . $path . ' is a private endpoint and requires the apiKey credential (the x-sx-api-key header)');
         }
-        $baseUrls = $this->urls['api'];
-        $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['sxbet']);
+        $baseUrl = $this->safe_string($this->urls['api'], 'sxbet', '');
+        $groupUrl = $this->safe_string($this->urls['api'], $apiGroup);
+        if ($groupUrl !== null) {
+            $baseUrl = $groupUrl;
+        }
         $url = $baseUrl . '/' . $this->implode_params($path, $params);
-        $query = $this->omit($params, $this->extract_params($path));
+        $query = $this->extend(array(), $this->omit($params, $this->extract_params($path)));
         $existingHeaders = array();
         $headersExtended = $this->extend(array(
             'Accept' => 'application/json',
@@ -2865,7 +2880,11 @@ class sxbet extends Exchange {
         // /orders-v3/all and /orders-v3/event - take query parameters, like every GET
         $sendAsQuery = ($method === 'GET');
         if ($method === 'DELETE') {
-            $sendAsQuery = !(is_array($query) && array_key_exists('orders' ?? '', $query));
+            if (is_array($query) && array_key_exists('orders' ?? '', $query)) {
+                $sendAsQuery = false;
+            } else {
+                $sendAsQuery = true;
+            }
         }
         $bodyValue = null;
         if ($sendAsQuery) {
