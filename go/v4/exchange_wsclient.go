@@ -157,36 +157,76 @@ func (this *WSClient) handleOpen() {
 	this.OnOpen()
 }
 
-// Handle incoming WebSocket messages; conn is this loop's own reference to the
-// handle the conn owner adopted, the owner performs the close.
+const (
+	wsInboundBufferSize = 1024
+	wsMaxDrainBatch     = 1024
+)
+
+type wsInboundFrame struct {
+	messageType int
+	data        []byte
+}
+
+func (this *WSClient) dispatchInboundFrame(frame wsInboundFrame) {
+	switch frame.messageType {
+	case websocket.TextMessage:
+		this.OnMessage(string(frame.data))
+	case websocket.BinaryMessage:
+		this.OnMessage(frame.data)
+	}
+}
+
+// A single reader buffers frames while this loop dispatches them in wire order.
 func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	defer func() {
 		this.OnClose(nil)
 		this.ReleaseConnection(conn)
 	}()
 
-	for {
-		messageType, data, err := conn.ReadMessage()
-		if err != nil {
-			this.OnError(NetworkError(err))
-			return
+	inbound := make(chan wsInboundFrame, wsInboundBufferSize)
+	done := make(chan struct{})
+	defer close(done)
+	errCh := make(chan error, 1)
+	go func() {
+		defer close(inbound)
+		defer close(errCh)
+		for {
+			messageType, data, err := conn.ReadMessage()
+			if err != nil {
+				errCh <- err
+				return
+			}
+			select {
+			case inbound <- wsInboundFrame{messageType: messageType, data: data}:
+			case <-done:
+				return
+			}
 		}
+	}()
 
-		// gorilla routes control frames to the Ping/Pong/Close handlers during
-		// the read, ReadMessage only ever returns Text or Binary, so the former
-		// Ping, Pong and Close arms here were unreachable dead code; the Ping
-		// arm also replied with an unsynchronized WriteMessage that would have
-		// raced Send's writes had it ever run, gorilla's default ping handler
-		// already answers with a concurrency safe WriteControl pong
-		switch messageType {
-		case websocket.TextMessage:
-			// the frame type travels with the payload, a text frame as a string and
-			// a binary frame as []byte, so OnMessage never has to guess it from the
-			// bytes, which a binary payload (protobuf, SBE) can pass for utf-8 text
-			this.OnMessage(string(data))
-		case websocket.BinaryMessage:
-			this.OnMessage(data)
-		}
+	for frame := range inbound {
+		this.DispatchBatch(func() {
+			this.dispatchInboundFrame(frame)
+			// Bound the snapshot so continuous traffic cannot starve waiters.
+			pending := len(inbound)
+			if pending > wsMaxDrainBatch-1 {
+				pending = wsMaxDrainBatch - 1
+			}
+			for i := 0; i < pending; i++ {
+				select {
+				case queued, ok := <-inbound:
+					if !ok {
+						return
+					}
+					this.dispatchInboundFrame(queued)
+				default:
+					return
+				}
+			}
+		})
+	}
+	if err, ok := <-errCh; ok && err != nil {
+		this.OnError(NetworkError(err))
 	}
 }
 

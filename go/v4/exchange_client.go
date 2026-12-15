@@ -824,12 +824,15 @@ func (this *Client) PendingFutureCount() int {
 	return this.storeCall(storePending, "", nil).count
 }
 
-// DispatchMessage runs the frame handler; futures it settles complete after it returns
-// (js resolves on a microtask), so a waiter woken by one hash cannot re-watch and take
-// a sibling future the same frame is about to settle.
+// DispatchMessage runs the frame handler without waking waiters partway through it.
 func (this *Client) DispatchMessage(client any, message any) {
+	this.DispatchBatch(func() { this.OnMessageCallback(client, message) })
+}
+
+// DispatchBatch defers future settlements until the outermost dispatch returns.
+func (this *Client) DispatchBatch(fn func()) {
 	if !this.storeCall(storeDispatchBegin, "", nil).ok {
-		this.OnMessageCallback(client, message)
+		fn()
 		return
 	}
 	defer func() {
@@ -837,7 +840,7 @@ func (this *Client) DispatchMessage(client any, message any) {
 			settle()
 		}
 	}()
-	this.OnMessageCallback(client, message)
+	fn()
 }
 
 type wsMessageHandler interface {
