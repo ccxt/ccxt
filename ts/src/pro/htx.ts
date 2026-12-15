@@ -2075,18 +2075,22 @@ export default class htx extends htxRest {
         //     }
         //
         const channel = this.safeString (message, 'ch');
+        const topic = this.safeString (message, 'topic');
+        // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        const objectData = this.safeDict (message, 'data', {});
         const data = this.safeList (message, 'data', []);
-        const timestamp = this.safeInteger (data, 'changeTime', this.safeInteger (message, 'ts'));
+        const isObjectData = (channel !== undefined) || (topic === 'account');
+        const timestamp = this.safeInteger (objectData, 'changeTime', this.safeInteger (message, 'ts'));
         this.balance['timestamp'] = timestamp;
         this.balance['datetime'] = this.iso8601 (timestamp);
-        this.balance['info'] = this.safeList (message, 'data', []);
+        this.balance['info'] = (isObjectData) ? objectData : data;
         if (channel !== undefined) {
             // spot balance
-            const currencyId = this.safeString (data, 'currency');
+            const currencyId = this.safeString (objectData, 'currency');
             const code = this.safeCurrencyCode (currencyId);
             const account = this.account ();
-            account['free'] = this.safeString (data, 'available');
-            account['total'] = this.safeString (data, 'balance');
+            account['free'] = this.safeString (objectData, 'available');
+            account['total'] = this.safeString (objectData, 'balance');
             if (code !== undefined) {
                 this.balance[code] = account;
             }
@@ -2094,13 +2098,11 @@ export default class htx extends htxRest {
             client.resolve (this.balance, channel);
         } else {
             // contract balance
-            const topic = this.safeString (message, 'topic');
             if (topic === undefined) {
                 return;
             }
             if (topic === 'account') {
-                const accountData = this.safeDict (message, 'data', {});
-                const details: Dict[] = this.safeList (accountData, 'details', []);
+                const details: Dict[] = this.safeList (objectData, 'details', []);
                 const detailsLength = details.length;
                 for (let i = 0; i < detailsLength; i++) {
                     const detail = this.safeDict (details, i);
