@@ -2553,20 +2553,24 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         //     }
         //
         let channel: Option<String> = (match message.get("ch") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
-        let data: crate::value::List = message.key_list("data");
-        let timestamp: Value = self.safe_integer_k(&data, "changeTime", &[(match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
+        let mut topic: Option<String> = (match message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
+        // "data" is an object on the spot channel and on the "account" topic, and a list on the other contract topics
+        let objectData: crate::value::Dict = message.get("data").and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None }).unwrap_or_default();
+        let data: crate::value::List = message.get("data").and_then(|__v| if let Value::Arr(__a) = __v { Some(std::sync::Arc::clone(__a)) } else { None }).unwrap_or_default();
+        let isObjectData: bool = (channel.is_some()) || (topic.as_deref() == Some("account"));
+        let timestamp: Value = self.safe_integer_k(&objectData, "changeTime", &[(match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
             Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null })]);
         let __dt = self.iso8601(&timestamp);
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }
         { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __dt); }
-        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), (match message.get("data") { Some(Value::Arr(__a)) => Value::from(__a), _ => Value::from(vec![]) })); }
+        { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), (if (isObjectData) { Value::from(&objectData) } else { Value::from(&data) })); }
         if (channel.is_some()) {
             // spot balance
-            let currencyId: Option<String> = self.safe_string_k_opt(&data, "currency", &[]);
+            let currencyId: Option<String> = self.safe_string_k_opt(&objectData, "currency", &[]);
             let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
             let mut account: crate::value::Dict = self.account();
-            std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&data, "available", &[]));
-            std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&data, "balance", &[]));
+            std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&objectData, "available", &[]));
+            std::sync::Arc::make_mut(&mut account).insert("total".into(), self.safe_string_k(&objectData, "balance", &[]));
             if (code.is_some()) {
                 { let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert(code.as_deref().unwrap_or("null").to_string(), Value::Dict(account)); }
             }
@@ -2574,13 +2578,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             __ch.resolve(Value::from(&self.balance), channel.as_deref());
         }  else {
             // contract balance
-            let mut topic: Option<String> = (match message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
             if (topic.is_none()) {
                 return;
             }
             if (topic.as_deref() == Some("account")) {
-                let accountData: crate::value::Dict = message.key_dict("data");
-                let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&accountData, "details"));
+                let details: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_k_t(&objectData, "details"));
                 let detailsLength: i64 = details.len() as i64;
                 {
                                         let mut i: i64 = 0;
@@ -2606,7 +2608,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if (dataLength == 0) {
                 return;
             }
-            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+            let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(data.as_ref()).map(Vec::as_slice).unwrap_or_default().get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
             let splitTopic: crate::value::List = crate::value::List::new(if let Some(__s) = topic.as_deref() { __s.split(".").map(Value::from).collect() } else { Vec::new() });
             let mut messageHash: String = self.safe_string(&splitTopic, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             let mut subscription: Option<crate::value::Dict> = self.safe_dict2_o(&__ch.subscriptions, Value::from(messageHash.as_str()), Value::Str(format!("{}{}", messageHash, ".*").into()));
@@ -2668,7 +2670,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                                 let mut i: i64 = 0;
                         let mut __for_first_8: bool = true;
                         while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (data.len() as i64) } {
-                        let isolatedBalance: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                        let isolatedBalance: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(data.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                         let mut account: crate::value::Dict = self.account();
                         std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string_k(&isolatedBalance, "margin_balance", &[Value::Str("margin_available".into())]));
                         std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string_k(&isolatedBalance, "margin_frozen", &[]));
@@ -2686,7 +2688,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                         let mut i: i64 = 0;
                     let mut __for_first_9: bool = true;
                     while { if !__for_first_9 { i += 1; } __for_first_9 = false; i < (data.len() as i64) } {
-                    let mut balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = data.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
+                    let mut balance: crate::value::Dict = (if let Some(Value::Dict(__m)) = Some(data.as_ref()).map(Vec::as_slice).unwrap_or_default().get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let currencyId: Option<String> = self.safe_string_k_opt(&balance, "symbol", &[]);
                     let code: Option<String> = self.safe_currency_code(currencyId.as_deref(), None);
                     let mut account: crate::value::Dict = self.account();
