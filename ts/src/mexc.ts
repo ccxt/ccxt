@@ -1876,7 +1876,7 @@ export default class mexc extends Exchange {
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit) as OHLCV[];
         }
-        const options = this.safeDict (this.options, 'timeframes', {});
+        const options: Dict = this.options['timeframes'];
         const timeframes = this.safeDict (options, market['type'], {});
         const timeframeValue = this.safeString (timeframes, timeframe);
         const duration = this.parseTimeframe (timeframe) * 1000;
@@ -5105,7 +5105,7 @@ export default class mexc extends Exchange {
         if (network !== undefined) {
             key = this.networkIdToCode (network, code);
         } else {
-            const options = this.safeDict (this.options, 'defaultNetworks');
+            const options: Dict = this.options['defaultNetworks'];
             const defaultNetworkForCurrency = this.safeString (options, code);
             if (defaultNetworkForCurrency !== undefined) {
                 key = defaultNetworkForCurrency;
@@ -5950,7 +5950,7 @@ export default class mexc extends Exchange {
             //
             return this.parseTransaction (responseForInternal, currency);
         }
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         const networkRaw = this.safeString2 (paramsWithdrawTag, 'network', 'netWork'); // this line allows the user to specify either ERC20 or ETH
         const network = this.networkCodeToId (this.safeString (networks, networkRaw, networkRaw), currency['code']); // handle ETH > ERC-20 alias
         this.checkAddress (address, code, tagResolved);

@@ -3095,7 +3095,7 @@ export default class deribit extends Exchange {
         let method = this.safeString (params, 'method');
         const paramsOmitted: Dict = this.omit (params, 'method');
         if (method === undefined) {
-            const transferOptions: Dict = this.safeDict (this.options, 'transfer', {});
+            const transferOptions: Dict = this.options['transfer'];
             method = this.safeString (transferOptions, 'method', 'privateGetSubmitTransferToSubaccount');
         }
         const query: Dict = this.extend (request, paramsOmitted);
@@ -4025,14 +4025,14 @@ export default class deribit extends Exchange {
             const signedHeaders: Dict = {
                 'Authorization': 'deri-hmac-sha256 id=' + this.apiKey + ',ts=' + timestamp + ',sig=' + signature + ',' + 'nonce=' + nonce,
             };
-            const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+            const baseApiUrl: Str = this.urls['api']['rest'];
             if (baseApiUrl === undefined) {
                 throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
             }
             const signedUrl = baseApiUrl + request;
             return { 'url': signedUrl, 'method': method, 'body': undefined, 'headers': signedHeaders };
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

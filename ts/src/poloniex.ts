@@ -3152,7 +3152,7 @@ export default class poloniex extends Exchange {
     override async transfer (code: string, amount: number, fromAccount: string, toAccount:string, params: Dict = {}): Promise<TransferEntry> {
         await this.loadMarkets ();
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const amountToPrecision = this.currencyToPrecision (code, amount);
@@ -3282,7 +3282,7 @@ export default class poloniex extends Exchange {
         const timestamp = this.safeInteger (transfer, 'createTime');
         const fromAccountId = this.safeString (transfer, 'fromAccount');
         const toAccountId = this.safeString (transfer, 'toAccount');
-        const accountIds = this.safeDict (this.options, 'accountsById', {});
+        const accountIds: Dict = this.options['accountsById'];
         return {
             'info': transfer,
             'id': this.safeString2 (transfer, 'id', 'transferId'),
@@ -4153,7 +4153,7 @@ export default class poloniex extends Exchange {
         }
         const query: Dict = this.omit (params, this.extractParams (path));
         const implodedPath = this.implodeParams (path, params);
-        let url: string = this.safeString (this.urls['api'], 'spot', '') + '/' + implodedPath;
+        let url: string = (this.urls['api']['spot'] as string) + '/' + implodedPath;
         if (this.inArray (apiName, [ 'swapPublic', 'swapPrivate' ])) {
             url = this.safeString (this.urls['api'], 'swap', '') + '/' + implodedPath;
         }

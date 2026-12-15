@@ -990,7 +990,7 @@ export default class aster extends Exchange {
             return undefined;
         }
         const active = this.safeString (market, 'status') === 'TRADING';
-        const tradingFees = this.safeDict (this.fees, 'trading', {});
+        const tradingFees: Dict = this.fees['trading'];
         let spot: Bool = undefined;
         let symbol: Str = undefined;
         let settle: Str = undefined;
@@ -4132,14 +4132,14 @@ export default class aster extends Exchange {
         };
         let chainId = this.safeInteger (paramsWithdrawTag, 'chainId');
         // TODO: check how ARBI signature would work
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper (paramsWithdrawTag, 'network');
         if (network !== undefined) {
             network = this.safeString (this.networkAliases, network, network); // accepts aliases like ETH for ERC20
         }
         network = this.safeString (networks, network, network);
         if ((chainId === undefined) && (network !== undefined)) {
-            const chainIds = this.safeDict (this.options, 'networksToChainId', {});
+            const chainIds: Dict = this.options['networksToChainId'];
             chainId = this.safeInteger (chainIds, network);
         }
         if (chainId === undefined) {

@@ -2213,7 +2213,7 @@ export default class blofin extends Exchange {
             if (suffixCode !== undefined) {
                 return suffixCode;
             }
-            const prefixes = this.safeDict (this.options, 'networkPrefixes', {});
+            const prefixes: Dict = this.options['networkPrefixes'];
             if ((suffix !== undefined) && (suffix in prefixes)) {
                 return suffix;
             }
@@ -3783,7 +3783,7 @@ export default class blofin extends Exchange {
         const apiName = api[0];
         let request = '/api/' + this.version + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

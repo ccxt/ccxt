@@ -79,7 +79,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             productIds.push (marketId);
         }
         const messageHash = messageHashStart + messageHashEnd;
-        let url = this.safeString (this.urls['api'], 'ws');
+        let url: Str = this.urls['api']['ws'];
         if (url === undefined) {
             throw new ExchangeError (this.id + ' urls.api.ws is not set');
         }
@@ -116,7 +116,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             productIds.push (marketId);
             messageHashes.push (messageHashStart + ':' + market['symbol']);
         }
-        let url = this.safeString (this.urls['api'], 'ws');
+        let url: Str = this.urls['api']['ws'];
         if (url === undefined) {
             throw new ExchangeError (this.id + ' urls.api.ws is not set');
         }
@@ -370,7 +370,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         for (let i = 0; i < symbolsLength; i++) {
             messageHashes.push (name + ':' + this.safeString (marketIds, i, ''));
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const subscribe: Dict = {
             'type': 'subscribe',
             'product_ids': marketIds,
@@ -405,7 +405,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         }
         const market = this.market (symbol);
         const messageHash = name + ':' + this.safeString (market, 'id', '');
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const subscribe: Dict = {
             'type': 'subscribe',
             'product_ids': [

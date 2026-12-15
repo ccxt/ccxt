@@ -536,7 +536,7 @@ export default class bitfinex extends Exchange {
     }
 
     isFiat (code: string): boolean {
-        const fiat: Dict = this.safeDict (this.options, 'fiat', {});
+        const fiat: Dict = this.options['fiat'];
         return this.safeString (fiat, code) !== undefined;
     }
 
@@ -675,8 +675,8 @@ export default class bitfinex extends Exchange {
         const margin = spot && this.inArray (id, marginIds);
         const linear = swap ? true : undefined;
         const inverse = swap ? false : undefined;
-        const maker = this.safeNumber (this.fees['trading'], 'maker');
-        const taker = this.safeNumber (this.fees['trading'], 'taker');
+        const maker = this.fees['trading']['maker'];
+        const taker = this.fees['trading']['taker'];
         const contractSize = swap ? this.parseNumber ('1') : undefined;
         return {
             'id': 't' + id,
@@ -973,7 +973,7 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const accountsByType = this.safeDict (this.options, 'v2AccountsByType', {});
+        const accountsByType: Dict = this.options['v2AccountsByType'];
         const requestedType = this.safeString (params, 'type', 'exchange');
         const accountType = this.safeString (accountsByType, requestedType, requestedType);
         if (accountType === undefined) {
@@ -1027,7 +1027,7 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const accountsByType = this.safeDict (this.options, 'v2AccountsByType', {});
+        const accountsByType: Dict = this.options['v2AccountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount);
         if (fromId === undefined) {
             const keys = Object.keys (accountsByType);
@@ -1700,7 +1700,7 @@ export default class bitfinex extends Exchange {
             side = 'sell';
         }
         const orderType = this.safeString (orderList, 8);
-        const type = this.safeString (this.safeDict (this.options, 'exchangeTypes'), orderType);
+        const type = this.safeString (this.options['exchangeTypes'], orderType);
         const timeInForce = this.parseTimeInForce (orderType);
         const flags: string[] = this.parseOrderFlags (this.safeString (orderList, 12));
         let postOnly = false;
@@ -2752,7 +2752,7 @@ export default class bitfinex extends Exchange {
         //     ]
         //
         const result: Dict = {};
-        const fiat: Dict = this.safeDict (this.options, 'fiat', {});
+        const fiat: Dict = this.options['fiat'];
         const feeData = this.safeList (response, 4, []);
         const makerData = this.safeList (feeData, 0, []);
         const takerData = this.safeList (feeData, 1, []);
@@ -2898,7 +2898,7 @@ export default class bitfinex extends Exchange {
         if (tag !== undefined) {
             request['payment_id'] = tag;
         }
-        const withdrawOptions = this.safeDict (this.options, 'withdraw', {});
+        const withdrawOptions: Dict = this.options['withdraw'];
         const includeFee = this.safeBool (withdrawOptions, 'includeFee', false);
         if (includeFee) {
             request['fee_deduct'] = 1;

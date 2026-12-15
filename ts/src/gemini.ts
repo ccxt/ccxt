@@ -725,7 +725,7 @@ export default class gemini extends Exchange {
         //     ]
         //
         const result: List = [];
-        const options = this.safeDict (this.options, 'fetchMarketsFromAPI', {});
+        const options: Dict = this.options['fetchMarketsFromAPI'];
         const brokenPairs = this.safeList (this.options, 'brokenPairs', []);
         const marketIds: string[] = [];
         let allMarketIds: string[] = [];
@@ -866,7 +866,7 @@ export default class gemini extends Exchange {
             const marketIdUpper = marketId.toUpperCase ();
             const isPerp = (marketIdUpper.indexOf ('PERP') >= 0);
             const marketIdWithoutPerp = marketIdUpper.replace ('PERP', '');
-            const conflictingMarkets: Dictionary<Dict> = this.safeDict (this.options, 'conflictingMarkets', {});
+            const conflictingMarkets: Dictionary<Dict> = this.options['conflictingMarkets'];
             const lowerCaseId = marketIdWithoutPerp.toLowerCase ();
             if (lowerCaseId in conflictingMarkets) {
                 const conflictingMarket = conflictingMarkets[lowerCaseId];

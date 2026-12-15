@@ -51,7 +51,8 @@ export default class bitopro extends bitoproRest {
     }
 
     async watchPublic (path: string, messageHash: string, marketId: string): Promise<unknown> {
-        const wsUrl = this.safeString (this.urls['ws'], 'public');
+        const wsUrls: Dict = this.urls['ws'];
+        const wsUrl: Str = wsUrls['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
         }
@@ -220,7 +221,8 @@ export default class bitopro extends bitoproRest {
             const symbolValue: string = market['symbol'];
             messageHash = messageHash + ':' + symbolValue;
         }
-        const wsUrl = this.safeString (this.urls['ws'], 'private');
+        const wsUrls: Dict = this.urls['ws'];
+        const wsUrl: Str = wsUrls['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchMyTrades() has no private websocket url');
         }
@@ -441,7 +443,7 @@ export default class bitopro extends bitoproRest {
         };
         // this.options = this.extend (defaultOptions, this.options);
         this.extendExchangeOptions (defaultOptions);
-        const wsOptions = this.safeDict (this.options, 'ws', {});
+        const wsOptions: Dict = this.options['ws'];
         const wsInnerOptions: Dict = this.safeDict (wsOptions, 'options', {});
         const originalHeaders = this.safeDict (wsInnerOptions, 'headers');
         const headers: Dict = {
@@ -470,7 +472,8 @@ export default class bitopro extends bitoproRest {
             await this.loadMarkets ();
         }
         const messageHash = 'ACCOUNT_BALANCE';
-        const wsUrl = this.safeString (this.urls['ws'], 'private');
+        const wsUrls: Dict = this.urls['ws'];
+        const wsUrl: Str = wsUrls['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchBalance() has no private websocket url');
         }

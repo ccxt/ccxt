@@ -10980,7 +10980,9 @@ export default class binance extends Exchange {
             const symbols = Object.keys (markets);
             const linearFees: Dict = {};
             const feeTier = this.safeInteger (response, 'feeTier');
-            const feeTiers = this.safeDict (this.safeDict (this.safeDict (this.fees, 'linear'), 'trading'), 'tiers');
+            const linearFeeSection: Dict = this.fees['linear'];
+            const linearTradingFees: Dict = linearFeeSection['trading'];
+            const feeTiers: Dict = linearTradingFees['tiers'];
             const maker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'maker'), feeTier), 1);
             const taker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'taker'), feeTier), 1);
             for (let i = 0; i < symbols.length; i++) {
@@ -11016,7 +11018,9 @@ export default class binance extends Exchange {
             const symbols = Object.keys (markets);
             const inverseFees: Dict = {};
             const feeTier = this.safeInteger (response, 'feeTier');
-            const feeTiers = this.safeDict (this.safeDict (this.safeDict (this.fees, 'inverse'), 'trading'), 'tiers');
+            const inverseFeeSection: Dict = this.fees['inverse'];
+            const inverseTradingFees: Dict = inverseFeeSection['trading'];
+            const feeTiers: Dict = inverseTradingFees['tiers'];
             const maker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'maker'), feeTier), 1);
             const taker = this.safeNumber (this.safeList (this.safeList (feeTiers, 'taker'), feeTier), 1);
             for (let i = 0; i < symbols.length; i++) {
@@ -13307,7 +13311,7 @@ export default class binance extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const apiUrls = this.safeDict (this.urls, 'api', {});
+        const apiUrls: Dict = this.urls['api'];
         if (!(apiName in apiUrls)) {
             throw new NotSupported (this.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints');
         }

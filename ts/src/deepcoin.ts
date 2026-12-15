@@ -393,7 +393,7 @@ export default class deepcoin extends Exchange {
     }
 
     convertToInstrumentType (type: Str): Str {
-        const exchangeTypes = this.safeDict (this.options, 'exchangeType', {});
+        const exchangeTypes: Dict = this.options['exchangeType'];
         return this.safeString (exchangeTypes, (type as string), type);
     }
 
@@ -407,7 +407,7 @@ export default class deepcoin extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         let types: string[] = [ 'spot', 'swap' ];
-        const fetchMarketsOption = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOption: Dict = this.options['fetchMarkets'];
         if (fetchMarketsOption !== undefined) {
             types = this.safeList (fetchMarketsOption, 'types', types) as List;
         } else {
@@ -1244,7 +1244,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         let network = this.safeString (params, 'network');
-        const defaultNetwork = this.safeString (this.safeDict (this.options, 'defaultNetworks', {}), code);
+        const defaultNetwork = this.safeString (this.options['defaultNetworks'], code);
         if ((network === undefined) || (network === '')) {
             network = defaultNetwork;
         }
@@ -1447,7 +1447,7 @@ export default class deepcoin extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {

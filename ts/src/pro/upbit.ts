@@ -49,7 +49,7 @@ export default class upbit extends upbitRest {
             symbolsNormalized = requestedSymbols;
         }
         const marketIds = this.marketIds (symbolsNormalized);
-        const url = this.implodeParams (this.safeString (this.urls['api'], 'ws'), {
+        const url = this.implodeParams (this.urls['api']['ws'], {
             'hostname': this.hostname,
         });
         const client = this.client (url);
@@ -379,7 +379,7 @@ export default class upbit extends upbitRest {
             messageHashResolved = messageHash + ':' + symbolResolved;
             channelKey = channel + ':' + symbolResolved;
         }
-        const url = this.implodeParams (this.safeString (this.urls['api'], 'ws'), {
+        const url = this.implodeParams (this.urls['api']['ws'], {
             'hostname': this.hostname,
         }) + '/private';
         const client = this.client (url);

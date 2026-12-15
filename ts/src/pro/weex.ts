@@ -143,7 +143,7 @@ export default class weex extends weexRest {
         const timestamp = this.nonce ().toString ();
         const payload = timestamp + '/v3/ws/private';
         const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256, 'base64');
-        const wsOptions = this.safeDict (this.options, 'ws', {});
+        const wsOptions: Dict = this.options['ws'];
         const wsInnerOptions = this.safeDict (wsOptions, 'options', {});
         const originalHeaders = this.safeDict (wsInnerOptions, 'headers', {});
         const userAgent = this.safeString (originalHeaders, 'User-Agent', 'ccxt');
@@ -1656,7 +1656,7 @@ export default class weex extends weexRest {
         this.authenticate (url);
         const client = this.client (url);
         this.setBalanceCache (client, type);
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -1669,7 +1669,7 @@ export default class weex extends weexRest {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -1798,7 +1798,7 @@ export default class weex extends weexRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api']['ws'], 'contract', '') + '/private';
+        const url = (this.urls['api']['ws']['contract'] as string) + '/private';
         this.authenticate (url);
         const client = this.client (url);
         const symbolsNormalized: Strings = this.marketSymbols (symbols, 'swap', true);

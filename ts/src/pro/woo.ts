@@ -93,7 +93,7 @@ export default class woo extends wooRest {
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
         }
-        const apiUrl = this.safeString (this.urls['api']['ws'], 'public', '');
+        const apiUrl: string = this.urls['api']['ws']['public'];
         const url = apiUrl + urlUid;
         const requestId = this.requestId (url);
         const subscribe: Dict = {
@@ -108,7 +108,7 @@ export default class woo extends wooRest {
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
         }
-        const apiUrl = this.safeString (this.urls['api']['ws'], 'public', '');
+        const apiUrl: string = this.urls['api']['ws']['public'];
         const url = apiUrl + urlUid;
         const requestId = this.requestId (url);
         const unsubHash = 'unsubscribe::' + subHash;
@@ -157,7 +157,7 @@ export default class woo extends wooRest {
         if ((this.uid !== undefined) && (this.uid !== '')) {
             urlUid = '/' + this.uid;
         }
-        const apiUrl = this.safeString (this.urls['api']['ws'], 'public', '');
+        const apiUrl: string = this.urls['api']['ws']['public'];
         const url = apiUrl + urlUid;
         const requestId = this.requestId (url);
         const request: Dict = {
@@ -942,7 +942,7 @@ export default class woo extends wooRest {
 
     async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
-        const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const apiUrl: string = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const client = this.client (url);
         const messageHash = 'authenticated';
@@ -969,7 +969,7 @@ export default class woo extends wooRest {
 
     async watchPrivate (messageHash: string, message: Dict, params: Dict = {}): Promise<unknown> {
         await this.authenticate (params);
-        const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const apiUrl: string = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const requestId = this.requestId (url);
         const subscribe: Dict = {
@@ -981,7 +981,7 @@ export default class woo extends wooRest {
 
     async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}): Promise<Position[]> {
         await this.authenticate (params);
-        const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const apiUrl: string = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const requestId = this.requestId (url);
         const subscribe: Dict = {
@@ -1354,7 +1354,7 @@ export default class woo extends wooRest {
         } else {
             messageHashes.push ('positions');
         }
-        const apiUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const apiUrl: string = this.urls['api']['ws']['private'];
         const url = apiUrl + '/' + this.uid;
         const client = this.client (url);
         this.setPositionsCache (client, symbolsNormalized);

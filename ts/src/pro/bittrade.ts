@@ -70,9 +70,7 @@ export default class bittrade extends bittradeRest {
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'market.' + marketId + '.detail';
         const api = this.safeString (this.options, 'api', 'api');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict (wsUrls, api, {});
+        const apiWsUrls = this.safeDict (this.urls['api']['ws'], api, {});
         const hostname: Dict = { 'hostname': this.hostname };
         const url = this.implodeParams (apiWsUrls['public'], hostname);
         const requestId: int = this.requestId ();
@@ -145,9 +143,7 @@ export default class bittrade extends bittradeRest {
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'market.' + marketId + '.trade.detail';
         const api = this.safeString (this.options, 'api', 'api');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict (wsUrls, api, {});
+        const apiWsUrls = this.safeDict (this.urls['api']['ws'], api, {});
         const hostname: Dict = { 'hostname': this.hostname };
         const url = this.implodeParams (apiWsUrls['public'], hostname);
         const requestId: int = this.requestId ();
@@ -234,9 +230,7 @@ export default class bittrade extends bittradeRest {
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'market.' + marketId + '.kline.' + interval;
         const api = this.safeString (this.options, 'api', 'api');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict (wsUrls, api, {});
+        const apiWsUrls = this.safeDict (this.urls['api']['ws'], api, {});
         const hostname: Dict = { 'hostname': this.hostname };
         const url = this.implodeParams (apiWsUrls['public'], hostname);
         const requestId: int = this.requestId ();
@@ -325,9 +319,7 @@ export default class bittrade extends bittradeRest {
         const marketId = this.safeString (market, 'id', '');
         const messageHash = 'market.' + marketId + '.mbp.150';
         const api = this.safeString (this.options, 'api', 'api');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const apiWsUrls = this.safeDict (wsUrls, api, {});
+        const apiWsUrls = this.safeDict (this.urls['api']['ws'], api, {});
         const hostname: Dict = { 'hostname': this.hostname };
         const url = this.implodeParams (apiWsUrls['public'], hostname);
         const requestId: int = this.requestId ();
@@ -403,9 +395,7 @@ export default class bittrade extends bittradeRest {
             const limit = this.safeInteger (subscription, 'limit');
             const params = this.safeDict (subscription, 'params');
             const api = this.safeString (this.options, 'api', 'api');
-            const apiUrls = this.safeDict (this.urls, 'api', {});
-            const wsUrls = this.safeDict (apiUrls, 'ws', {});
-            const apiWsUrls = this.safeDict (wsUrls, api, {});
+            const apiWsUrls = this.safeDict (this.urls['api']['ws'], api, {});
             const hostname: Dict = { 'hostname': this.hostname };
             const url = this.implodeParams (apiWsUrls['public'], hostname);
             const requestId: int = this.requestId ();

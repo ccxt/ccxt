@@ -572,7 +572,7 @@ export default class bingx extends bingxRest {
         if (marketType === 'swap') {
             url = this.safeString (this.urls['api']['ws'], subType);
         }
-        const options = this.safeDict (this.options, 'watchOrderBook', {});
+        const options: Dict = this.options['watchOrderBook'];
         const depth = this.safeString (options, 'depth', '100');
         const subscriptionHash = this.safeString (market, 'id', '') + '@depth' + depth;
         const messageHash = this.getMessageHash ('orderbook', market['symbol']);
@@ -610,7 +610,7 @@ export default class bingx extends bingxRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const options = this.safeDict (this.options, 'watchOrderBook', {});
+        const options: Dict = this.options['watchOrderBook'];
         const depth = this.safeString (options, 'depth', '100');
         const subMessageHash = this.safeString (market, 'id', '') + '@depth' + depth;
         const messageHash = 'unsubscribe::' + subMessageHash;

@@ -1523,7 +1523,7 @@ export default class okx extends Exchange {
     }
 
     convertToInstrumentType (type: Str): Str {
-        const exchangeTypes = this.safeDict (this.options, 'exchangeType', {});
+        const exchangeTypes: Dict = this.options['exchangeType'];
         return this.safeString (exchangeTypes, (type as string), type);
     }
 
@@ -1776,7 +1776,7 @@ export default class okx extends Exchange {
             await this.loadTimeDifference ();
         }
         let types: string[] = [ 'spot', 'future', 'swap', 'option' ];
-        const fetchMarketsOption = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOption: Dict = this.options['fetchMarkets'];
         if (fetchMarketsOption !== undefined) {
             types = this.safeList (fetchMarketsOption, 'types', types);
         } else {
@@ -2748,7 +2748,7 @@ export default class okx extends Exchange {
             return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxEntriesPerRequest) as OHLCV[];
         }
         const paramsPrice: Dict = this.omit (paramsPaginate, 'price');
-        const options = this.safeDict (this.options, 'fetchOHLCV', {});
+        const options: Dict = this.options['fetchOHLCV'];
         const timezone = this.safeString (options, 'timezone', 'UTC');
         const limitIsUndefined = (limit === undefined);
         // default 100, max 300, only 100 if 'mark' or 'index'
@@ -3540,7 +3540,7 @@ export default class okx extends Exchange {
                 throw new NotSupported (this.id + ' createOrder() does not support NONE for selfTradePrevention, okx enforces self trade prevention at the account level and it cannot be turned off per order');
             }
             const stpMode = this.safeString (stpModes, selfTradePreventionUpper, selfTradePrevention.toLowerCase ());
-            const algoOrderTypes = this.safeDict (this.options, 'algoOrderTypes', {});
+            const algoOrderTypes: Dict = this.options['algoOrderTypes'];
             const requestOrdType = this.safeString (request, 'ordType');
             if ((requestOrdType !== undefined) && (requestOrdType in algoOrderTypes)) {
                 throw new NotSupported (this.id + ' createOrder() selfTradePrevention is not supported for algo orders, the venue silently ignores stpMode on that endpoint');
@@ -4001,7 +4001,7 @@ export default class okx extends Exchange {
         }
         const market = this.market (symbol);
         const request: List = [];
-        const options = this.safeDict (this.options, 'cancelOrders', {});
+        const options: Dict = this.options['cancelOrders'];
         const defaultMethod = this.safeString (options, 'method', 'privatePostTradeCancelBatchOrders');
         let method = this.safeString (params, 'method', defaultMethod);
         let clientOrderIds: Strings = this.safeListN (params, [ 'clOrdId', 'clientOrderId' ]);
@@ -4113,7 +4113,7 @@ export default class okx extends Exchange {
             await this.loadMarkets ();
         }
         const request: List = [];
-        const options = this.safeDict (this.options, 'cancelOrders', {});
+        const options: Dict = this.options['cancelOrders'];
         const defaultMethod = this.safeString (options, 'method', 'privatePostTradeCancelBatchOrders');
         let method = this.safeString (params, 'method', defaultMethod);
         const trigger = this.safeBool2 (params, 'stop', 'trigger');
@@ -4555,7 +4555,7 @@ export default class okx extends Exchange {
             // 'instType': // spot, swap, futures, margin
         };
         const clientOrderId = this.safeString2 (params, 'clOrdId', 'clientOrderId');
-        const options = this.safeDict (this.options, 'fetchOrder', {});
+        const options: Dict = this.options['fetchOrder'];
         const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrder');
         let method = this.safeString (params, 'method', defaultMethod);
         const trigger = this.safeBool2 (params, 'stop', 'trigger', false);
@@ -4721,8 +4721,8 @@ export default class okx extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, maxLimit); // default 100, max 100
         }
-        const options = this.safeDict (this.options, 'fetchOpenOrders', {});
-        const algoOrderTypes = this.safeDict (this.options, 'algoOrderTypes', {});
+        const options: Dict = this.options['fetchOpenOrders'];
+        const algoOrderTypes: Dict = this.options['algoOrderTypes'];
         const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrdersPending');
         let method = this.safeString (paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString (paramsPaginate, 'ordType');
@@ -4884,8 +4884,8 @@ export default class okx extends Exchange {
             request['limit'] = limit; // default 100, max 100
         }
         request['state'] = 'canceled';
-        const options = this.safeDict (this.options, 'fetchCanceledOrders', {});
-        const algoOrderTypes = this.safeDict (this.options, 'algoOrderTypes', {});
+        const options: Dict = this.options['fetchCanceledOrders'];
+        const algoOrderTypes: Dict = this.options['algoOrderTypes'];
         const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrdersHistory');
         let method = this.safeString (params, 'method', defaultMethod);
         const ordType = this.safeString (params, 'ordType');
@@ -5073,8 +5073,8 @@ export default class okx extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, maxLimit); // default 100, max 100
         }
-        const options = this.safeDict (this.options, 'fetchClosedOrders', {});
-        const algoOrderTypes = this.safeDict (this.options, 'algoOrderTypes', {});
+        const options: Dict = this.options['fetchClosedOrders'];
+        const algoOrderTypes: Dict = this.options['algoOrderTypes'];
         const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrdersHistory');
         let method = this.safeString (paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString (paramsPaginate, 'ordType');
@@ -5333,7 +5333,7 @@ export default class okx extends Exchange {
         if (paginate) {
             return await this.fetchPaginatedCallDynamic ('fetchLedger', code, since, limit, paramsPaginate) as LedgerEntry[];
         }
-        const options = this.safeDict (this.options, 'fetchLedger', {});
+        const options: Dict = this.options['fetchLedger'];
         let method = this.safeString (options, 'method');
         method = this.safeString (paramsPaginate, 'method', method);
         const paramsOmitted: Dict = this.omit (paramsPaginate, 'method');
@@ -5736,7 +5736,7 @@ export default class okx extends Exchange {
         };
         let network = this.safeString (paramsWithdrawTag, 'network'); // this line allows the user to specify either ERC20 or ETH
         if (network !== undefined) {
-            const networks = this.safeDict (this.options, 'networks', {});
+            const networks: Dict = this.options['networks'];
             const networkUpper = network.toUpperCase ();
             const networkKey = this.safeString (this.networkAliases, networkUpper, networkUpper);
             network = this.safeString (networks, networkKey, network); // resolve aliases to the unified key
@@ -6369,7 +6369,7 @@ export default class okx extends Exchange {
                 request['instId'] = marketIds.join (',');
             }
         }
-        const fetchPositionsOptions = this.safeDict (this.options, 'fetchPositions', {});
+        const fetchPositionsOptions: Dict = this.options['fetchPositions'];
         const method = this.safeString (fetchPositionsOptions, 'method', 'privateGetAccountPositions');
         const query: Dict = this.extend (request, params);
         const response: Dict = (method === 'privateGetAccountPositionsHistory') ? await this.privateGetAccountPositionsHistory (query) : await this.privateGetAccountPositions (query);
@@ -6641,7 +6641,7 @@ export default class okx extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {
@@ -6746,7 +6746,7 @@ export default class okx extends Exchange {
         let amount = this.safeNumber (transfer, 'amt');
         const fromAccountId = this.safeString (transfer, 'from');
         const toAccountId = this.safeString (transfer, 'to');
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         const timestamp = this.safeInteger (transfer, 'ts');
         const balanceChange = this.safeString (transfer, 'sz');
         if (balanceChange !== undefined) {
@@ -6893,7 +6893,7 @@ export default class okx extends Exchange {
         const isArray = Array.isArray (params);
         const request = '/api/' + this.version + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
-        const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+        const baseApiUrl: Str = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -8306,7 +8306,7 @@ export default class okx extends Exchange {
      * @returns An array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     override async fetchOpenInterestHistory (symbol: string, timeframe: string = '1d', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
-        const options = this.safeDict (this.options, 'fetchOpenInterestHistory', {});
+        const options: Dict = this.options['fetchOpenInterestHistory'];
         const timeframeValue: string = this.safeString (this.safeDict (options, 'timeframes', {}), timeframe, timeframe);
         if (timeframeValue !== '5m' && timeframeValue !== '1H' && timeframeValue !== '1D') {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory cannot only use the 5m, 1h, and 1d timeframe');

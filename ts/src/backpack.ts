@@ -3428,7 +3428,7 @@ export default class backpack extends Exchange {
             this.checkRequiredCredentials ();
             const ts = this.numberToString (this.nonce ());
             const recvWindow = this.safeString2 (this.options, 'recvWindow', 'X-Window', '5000');
-            const optionInstructions = this.safeDict (this.options, 'instructions', {});
+            const optionInstructions: Dict = this.options['instructions'];
             const instruction = this.safeString (this.safeDict (optionInstructions, path, {}), method, '');
             let payload = '';
             if ((path === 'api/v1/orders') && (method === 'POST')) { // for createOrders

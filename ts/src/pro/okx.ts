@@ -117,7 +117,7 @@ export default class okx extends okxRest {
         }
         const isBusiness = (access === 'business');
         const isPublic = (access === 'public');
-        const url: string = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         if (isBusiness || (channel.indexOf ('candle') > -1) || (channel === 'orders-algo')) {
             return url + '/business' + sandboxSuffix;
         } else if (isPublic) {

@@ -4,7 +4,7 @@ import independentreserveRest from '../independentreserve.js';
 import { NotSupported, ChecksumError, ExchangeError } from '../base/errors.js';
 import { ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from '../base/functions/number.js';
 import { ArrayCache } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Dict, Market, Num, Bool, List } from '../base/types.js';
+import type { Int, OrderBook, Trade, Dict, Market, Num, Bool, List, Str } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -59,7 +59,7 @@ export default class independentreserve extends independentreserveRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
         }
@@ -153,7 +153,7 @@ export default class independentreserve extends independentreserveRest {
         const symbolValue: string = market['symbol'];
         const limitResolved: Int = (limit === undefined) ? 100 : limit;
         const limitString = this.numberToString (limitResolved);
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
         }

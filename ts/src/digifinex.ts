@@ -3271,7 +3271,7 @@ export default class digifinex extends Exchange {
         }
         const currency = this.currency (code);
         const currencyId = this.safeString (currency, 'id');
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {};
@@ -4681,7 +4681,7 @@ export default class digifinex extends Exchange {
         }
         const request = '/' + this.implodeParams (path, params);
         const payload = pathPart + request;
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

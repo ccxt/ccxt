@@ -79,9 +79,7 @@ export default class bithumb extends bithumbRest {
         }
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'watchTicker', 'generation', 2);
         const isGenerationTwo = (generation === 2);
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = isGenerationTwo ? this.safeString (wsUrls, 'publicGen2', '') : this.safeString (wsUrls, 'public', '');
+        const url: string = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
         const market = this.market (symbol);
         const messageHash = 'ticker:' + market['symbol'];
         const tickTypes = this.safeString (paramsGeneration, 'tickTypes', '24H');
@@ -137,9 +135,7 @@ export default class bithumb extends bithumbRest {
             symbolsResolved = symbolsNormalized;
         }
         const symbolsLengthDefined = symbolsResolved.length;
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = isGenerationTwo ? this.safeString (wsUrls, 'publicGen2', '') : this.safeString (wsUrls, 'public', '');
+        const url: string = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
         const streamMarketIds: string[] = [];
         const messageHashes: string[] = [];
         for (let i = 0; i < symbolsLengthDefined; i++) {
@@ -383,9 +379,7 @@ export default class bithumb extends bithumbRest {
         }
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'watchOrderBook', 'generation', 2);
         const isGenerationTwo = (generation === 2);
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = isGenerationTwo ? this.safeString (wsUrls, 'publicGen2', '') : this.safeString (wsUrls, 'public', '');
+        const url: string = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook' + ':' + symbolValue;
@@ -553,9 +547,7 @@ export default class bithumb extends bithumbRest {
         }
         const [ generation, paramsGeneration ] = this.handleOptionIntegerAndParams (params, 'watchTrades', 'generation', 2);
         const isGenerationTwo = (generation === 2);
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = isGenerationTwo ? this.safeString (wsUrls, 'publicGen2', '') : this.safeString (wsUrls, 'public', '');
+        const url: string = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
@@ -775,9 +767,7 @@ export default class bithumb extends bithumbRest {
             throw new BadRequest (this.id + ' watchBalance() is only supported for the generation 2 API');
         }
         await this.authenticate ();
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = this.safeString (wsUrls, 'privateGen2', '');
+        const url: string = this.urls['api']['ws']['privateGen2'];
         const messageHash = 'myAsset';
         const request = this.buildGen2SubscriptionRequest (messageHash, { 'type': messageHash });
         const balance = await this.watch (url, messageHash, request, messageHash);
@@ -871,9 +861,7 @@ export default class bithumb extends bithumbRest {
             };
             this.options['ws'] = wsOptions;
         }
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = this.safeString (wsUrls, 'privateGen2', '');
+        const url: string = this.urls['api']['ws']['privateGen2'];
         const client = this.client (url);
         return client;
     }
@@ -900,9 +888,7 @@ export default class bithumb extends bithumbRest {
             throw new BadRequest (this.id + ' watchOrders() is only supported for the generation 2 API');
         }
         await this.authenticate ();
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
-        const url = this.safeString (wsUrls, 'privateGen2', '');
+        const url: string = this.urls['api']['ws']['privateGen2'];
         let messageHash = 'myOrder';
         const codes = this.safeList (params, 'codes', []);
         const request = this.buildGen2SubscriptionRequest (messageHash, { 'type': messageHash, 'codes': codes });

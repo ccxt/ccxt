@@ -566,7 +566,7 @@ export default class extended extends Exchange {
         const category = this.safeStringLower (market, 'category');
         let takerFees: Dict = this.fees;
         if (category === 'rwa') {
-            takerFees = this.safeDict (this.fees, 'rwa', {});
+            takerFees = this.fees['rwa'];
         }
         let settleId: Str = undefined;
         let settle: Str = undefined;
@@ -3469,7 +3469,7 @@ export default class extended extends Exchange {
         const domainTypeHash = this.convertToBigInt (this.extendedStarknetGetSelectorFromName (
             '"StarknetDomain"("name":"shortstring","version":"shortstring","chainId":"shortstring","revision":"shortstring")'
         ));
-        const restUrl = this.safeString (this.urls['api'], 'rest', '');
+        const restUrl: string = this.urls['api']['rest'];
         const isTestnet = restUrl.indexOf ('sepolia') >= 0;
         let defaultChainId: Str = 'SN_MAIN';
         if (isTestnet) {
@@ -3595,7 +3595,7 @@ export default class extended extends Exchange {
         const endpoint = '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
         const queryPost = (path === 'user/deadmanswitch');
-        const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+        const baseApiUrl: Str = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

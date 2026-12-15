@@ -56,7 +56,7 @@ export default class bitfinex extends bitfinexRest {
         }
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const client = this.client (url);
         const messageHash = channel + ':' + marketId;
         const request: Dict = {
@@ -88,7 +88,7 @@ export default class bitfinex extends bitfinexRest {
         }
         const market = this.market (symbol);
         const marketId = this.safeString (market, 'id', '');
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const client = this.client (url);
         const subMessageHash = channel + ':' + marketId;
         const messageHash = 'unsubscribe:' + channel + ':' + marketId;
@@ -146,7 +146,7 @@ export default class bitfinex extends bitfinexRest {
             'channel': channel,
             'key': key,
         };
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         // not using subscribe here because this message has a different format
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
         let limitResolved = limit;
@@ -176,7 +176,7 @@ export default class bitfinex extends bitfinexRest {
         const marketId = this.safeString (market, 'id', '');
         const subMessageHash = channel + ':' + interval + ':' + marketId;
         const messageHash = 'unsubscribe:' + subMessageHash;
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const client = this.client (url);
         const subId = 'unsubscribe:trade:' + interval + ':' + marketId; // trade here because we use the key
         const channelId = this.safeString (client.subscriptions, subId, '');
@@ -667,7 +667,7 @@ export default class bitfinex extends bitfinexRest {
                 throw new ExchangeError (this.id + ' watchOrderBook limit argument must be undefined, 25 or 100');
             }
         }
-        const options = this.safeDict (this.options, 'watchOrderBook', {});
+        const options: Dict = this.options['watchOrderBook'];
         const prec = this.safeString (options, 'prec', 'P0');
         const freq = this.safeString (options, 'freq', 'F0');
         const request: Dict = {

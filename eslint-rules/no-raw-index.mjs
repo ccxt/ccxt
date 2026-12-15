@@ -178,7 +178,9 @@ function kindOfInit (e, awaited = false) {
             if (!e.computed && e.object.type === 'ThisExpression' && THIS_LIST_FIELDS.has (e.property.name)) {
                 return 'list';
             }
-            if (e.computed && (isThisProp (e.object, 'orderbooks') || isThisProp (e.object, 'ohlcvs'))) {
+            if (e.computed && (isThisProp (e.object, 'orderbooks') || isThisProp (e.object, 'ohlcvs')
+                || (isThisProp (e.object, 'urls') && isStringLit (e.property, 'api'))
+                || (isThisProp (e.object, 'fees') && isStringLit (e.property, 'trading')))) {
                 return 'dict';
             }
             return undefined;
@@ -371,6 +373,9 @@ export default {
                     return;
                 }
                 if (obj.type === 'MemberExpression' && obj.computed && isThisProp (obj.object, 'exceptions') && isStringLit (obj.property, 'ws')) {
+                    return;
+                }
+                if (obj.type === 'MemberExpression' && obj.computed && isThisProp (obj.object, 'fees') && isStringLit (obj.property, 'trading')) {
                     return;
                 }
                 // `this.handleUntilOption (..)[0]`: typed tuple readers are destructured natively

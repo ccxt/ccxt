@@ -879,7 +879,7 @@ export default class kraken extends krakenRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'publicV2', '');
+        const url: string = this.urls['api']['ws']['publicV2'];
         const requestId = this.requestId ();
         const messageHash = this.getMessageHash ('ohlcv', undefined, symbolValue);
         const interval = this.safeInteger (this.timeframes, timeframe);
@@ -935,7 +935,7 @@ export default class kraken extends krakenRest {
             'req_id': this.requestId (),
         };
         const request = this.deepExtend (unsubscribe, params);
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'publicV2', '');
+        const url: string = this.urls['api']['ws']['publicV2'];
         return await this.watch (url, unsubMessageHash, request, unsubMessageHash);
     }
 

@@ -3670,9 +3670,9 @@ export default class phemex extends Exchange {
         const request: Dict = {
             'currency': currency['id'],
         };
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks');
+        const defaultNetworks: Dict = this.options['defaultNetworks'];
         const defaultNetwork = this.safeStringUpper (defaultNetworks, code);
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper2 (params, 'network', 'chainName', defaultNetwork);
         const paramsOmitted: Dict = this.omit (params, 'network');
         if (network !== undefined) {
@@ -4938,7 +4938,7 @@ export default class phemex extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const scaledAmmount = this.toEn (amount, this.safeInteger (currency, 'valueScale'));
@@ -4990,7 +4990,7 @@ export default class phemex extends Exchange {
             //
             transfer = this.parseTransfer (response);
         }
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             const transferOverrides: Dict = {};

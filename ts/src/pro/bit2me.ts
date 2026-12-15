@@ -750,7 +750,7 @@ export default class bit2me extends bit2meRest {
      * @returns {object} the authentication message
      */
     async authenticate (params: Dict = {}): Promise<Dict> {
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);

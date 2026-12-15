@@ -191,8 +191,7 @@ export default class bybit extends bybitRest {
         let isSpot: Bool = undefined;
         let type: Str = undefined;
         let market: Market = undefined;
-        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
-        const accessibilityUrls: Dict = this.safeDict (wsUrls, accessibility, {});
+        const accessibilityUrls: Dict = this.safeDict (this.urls['api']['ws'], accessibility, {});
         let url = this.urls['api']['ws'];
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -271,7 +270,7 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params, true);
-        const url = this.implodeHostname (this.safeString (this.urls['api']['ws']['private'], 'trade', ''));
+        const url = this.implodeHostname (this.urls['api']['ws']['private']['trade']);
         await this.authenticate (url);
         const requestId = this.requestId ().toString ();
         const request: Dict = {
@@ -318,7 +317,7 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const orderRequest = this.editOrderRequest (id, symbol, type, side, amount, price, params);
-        const url = this.implodeHostname (this.safeString (this.urls['api']['ws']['private'], 'trade', ''));
+        const url = this.implodeHostname (this.urls['api']['ws']['private']['trade']);
         await this.authenticate (url);
         const requestId = this.requestId ().toString ();
         const request: Dict = {
@@ -356,7 +355,7 @@ export default class bybit extends bybitRest {
             throw new ArgumentsRequired (this.id + ' cancelOrderWs() requires a symbol argument');
         }
         const orderRequest = this.cancelOrderRequest (id, symbol, params);
-        const url = this.implodeHostname (this.safeString (this.urls['api']['ws']['private'], 'trade', ''));
+        const url = this.implodeHostname (this.urls['api']['ws']['private']['trade']);
         await this.authenticate (url);
         const requestId = this.requestId ().toString ();
         const request: Dict = {
@@ -392,7 +391,7 @@ export default class bybit extends bybitRest {
         const messageHash = 'ticker:' + symbolValue;
         const url = await this.getUrlByMarketType (symbolValue, false, 'watchTicker', params);
         const paramsValue: Dict = this.cleanParams (params);
-        const options = this.safeDict (this.options, 'watchTicker', {});
+        const options: Dict = this.options['watchTicker'];
         const topic = this.safeString (options, 'name', 'tickers');
         if ((!market['spot']) && topic !== 'tickers') {
             throw new BadRequest (this.id + ' watchTicker() only supports name tickers for contract markets');

@@ -695,7 +695,7 @@ export default class nado extends Exchange {
         if (side === 'sell') {
             amountX18 = Precise.stringMul (amountX18, '-1');
         }
-        const editOrderOptions = this.safeDict (this.options, 'editOrder', {});
+        const editOrderOptions: Dict = this.options['editOrder'];
         const [ subaccount, paramsSubaccount ] = this.handleOptionStringAndParams (params, 'editOrder', 'subaccount', 'default');
         const [ expiration, paramsExpiration ] = this.handleOptionStringAndParams (paramsSubaccount, 'editOrder', 'expiration', '4294967295');
         const [ recvWindow, paramsRecvWindow ] = this.handleOptionIntegerAndParams (paramsExpiration, 'editOrder', 'recvWindow', 5000);

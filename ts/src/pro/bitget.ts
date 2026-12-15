@@ -540,7 +540,7 @@ export default class bitget extends bitgetRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const timeframes = this.safeDict (this.options, 'timeframes');
+        const timeframes: Dict = this.options['timeframes'];
         const interval = this.safeString (timeframes, timeframe);
         let messageHash: Str = undefined;
         const [ uta, paramsUta ] = this.handleOptionBoolAndParams (params, 'watchOHLCV', 'uta', false);
@@ -592,7 +592,7 @@ export default class bitget extends bitgetRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const timeframes = this.safeDict (this.options, 'timeframes');
+        const timeframes: Dict = this.options['timeframes'];
         const interval = this.safeString (timeframes, timeframe);
         let channel: string = '';
         const market = this.market (symbol);
@@ -703,7 +703,7 @@ export default class bitget extends bitgetRest {
         } else {
             isUta = true;
         }
-        const timeframes = this.safeDict (this.options, 'timeframes');
+        const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframe (interval, timeframes);
         if (timeframe === undefined) {
             return;
@@ -2662,14 +2662,13 @@ export default class bitget extends bitgetRest {
     }
 
     async watchPublic (uta: boolean, messageHash: string, args: Dict, params: Dict = {}): Promise<unknown> {
-        const ws = this.safeDict (this.urls['api'], 'ws', {});
         const urlKey = (uta === true) ? 'utaPublic' : 'public';
-        let url = this.safeString (ws, urlKey, '');
+        let url = this.safeString (this.urls['api']['ws'], urlKey, '');
         const sandboxMode = this.safeBool2 (this.options, 'sandboxMode', 'sandbox', false);
         if (sandboxMode) {
             const instType = this.safeString (args, 'instType');
             if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
-                url = this.safeString (this.safeDict (this.urls['api'], 'demo'), urlKey, '');
+                url = this.safeString (this.urls['api']['demo'], urlKey, '');
             }
         }
         const request: Dict = {
@@ -3110,7 +3109,7 @@ export default class bitget extends bitgetRest {
         } else {
             isUta = true;
         }
-        const timeframes = this.safeDict (this.options, 'timeframes');
+        const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframe (interval, timeframes);
         const market = this.safeMarket (instId, undefined, undefined, type);
         const symbol = this.safeString (market, 'symbol', '');

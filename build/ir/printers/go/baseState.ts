@@ -317,8 +317,8 @@ function requestOption(ctx: GoEmitCtx, stmt: Extract<IRStmt, { kind: 'arrayDestr
         `${indent}${value}, _ := ${pair}[0].(*int64)`, `${indent}${remaining} := ${pair}[1]`];
 }
 
-// Subscription pairs are JSON rows, not native []string. Keep the two
-// SafeString reads on the same row, including their missing-cell behavior.
+// Subscription pairs may be JSON []any rows or typed []string pairs; widen via
+// listValueToTypedSlice so SafeString reads preserve missing-cell behavior for both.
 function subscriptionPair(ctx: GoEmitCtx, stmt: Decl, read: Extract<IRExpr, { kind: 'arrGet' }>, indent: string): string[] | undefined {
     if (read.target.kind !== 'varRef' || read.index.kind !== 'varRef' || ctx.lookupVarType(read.target.name) !== '[]any') return;
     const list = read.target.name;
@@ -332,7 +332,7 @@ function subscriptionPair(ctx: GoEmitCtx, stmt: Decl, read: Extract<IRExpr, { ki
         const row = emitExpr(ctx, read);
         if (row.goType !== 'any') return;
         const name = ctx.declareVar(stmt.name, '[]any');
-        return [...ctx.drainPending(indent), `${indent}${name}, _ := ${row.code}.([]any)`];
+        return [...ctx.drainPending(indent), `${indent}${name} := listValueToTypedSlice(${row.code})`];
     }
 }
 
@@ -383,7 +383,7 @@ function stateLocal(ctx: GoEmitCtx, stmt: Decl, indent: string): string[] | unde
         const source = safeGoName(target.name);
         const map = ctx.nextTmp('subscriptionMap');
         const name = ctx.declareVar(stmt.name, '[]any');
-        return [`${indent}${map}, _ := ${source}.(map[string]any)`, `${indent}${name}, _ := ${map}[${emitExpr(ctx, key).code}].([]any)`];
+        return [`${indent}${map}, _ := ${source}.(map[string]any)`, `${indent}${name} := listValueToTypedSlice(${map}[${emitExpr(ctx, key).code}])`];
     }
 }
 

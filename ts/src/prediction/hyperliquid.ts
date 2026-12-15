@@ -2256,11 +2256,10 @@ export default class hyperliquid extends Exchange {
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         let baseUrl: string;
         if (sandboxMode) {
-            const testUrls = this.safeDict (this.urls, 'test', {});
-            baseUrl = this.safeString (testUrls, apiGroup, this.safeString (testUrls, 'public', ''));
+            const testUrls: Dict = this.urls['test'];
+            baseUrl = this.safeString (testUrls, apiGroup, testUrls['public']);
         } else {
-            const apiUrls = this.safeDict (this.urls, 'api', {});
-            baseUrl = this.safeString (apiUrls, apiGroup, this.safeString (apiUrls, 'public', ''));
+            baseUrl = this.safeString (this.urls['api'], apiGroup, this.urls['api']['public']);
         }
         const url = baseUrl + '/' + path;
         let headersValue: NullableDict = undefined;

@@ -2719,7 +2719,7 @@ export default class predictfun extends Exchange {
      */
     exchangeAddress (isNegRisk: boolean, isYieldBearing: boolean): Str {
         const chainIdValue = this.safeInteger (this.options, 'chainId', 56);
-        const exchanges: Dict = this.safeDict (this.options, 'exchanges', {});
+        const exchanges: Dict = this.options['exchanges'];
         const byChain: Dict = this.safeDict (exchanges, this.numberToString (chainIdValue), {});
         let identifier = 'CTF_EXCHANGE';
         if (isNegRisk && isYieldBearing) {
@@ -2743,7 +2743,7 @@ export default class predictfun extends Exchange {
      */
     conditionalTokensAddress (isNegRisk: boolean, isYieldBearing: boolean): Str {
         const chainIdValue = this.safeInteger (this.options, 'chainId', 56);
-        const tokens: Dict = this.safeDict (this.options, 'conditionalTokens', {});
+        const tokens: Dict = this.options['conditionalTokens'];
         const byChain: Dict = this.safeDict (tokens, this.numberToString (chainIdValue), {});
         let identifier = 'CONDITIONAL_TOKENS';
         if (isNegRisk && isYieldBearing) {
@@ -2766,7 +2766,7 @@ export default class predictfun extends Exchange {
      */
     adapterAddress (isYieldBearing: boolean): Str {
         const chainIdValue = this.safeInteger (this.options, 'chainId', 56);
-        const adapters: Dict = this.safeDict (this.options, 'adapters', {});
+        const adapters: Dict = this.options['adapters'];
         const byChain: Dict = this.safeDict (adapters, this.numberToString (chainIdValue), {});
         let identifier = 'NEG_RISK_ADAPTER';
         if (isYieldBearing) {
@@ -2831,7 +2831,7 @@ export default class predictfun extends Exchange {
         const side = this.safeStringLower (params, 'side', 'buy');
         const chainId = this.safeInteger (this.options, 'chainId', 56);
         const chainKey = this.numberToString (chainId);
-        const rpcUrls: Dict = this.safeDict (this.options, 'rpcUrls', {});
+        const rpcUrls: Dict = this.options['rpcUrls'];
         const rpcUrl = this.safeString (params, 'rpcUrl', this.safeString (rpcUrls, chainKey));
         let owner = this.safeString (params, 'owner', this.walletAddress);
         if (owner === undefined) {
@@ -2892,7 +2892,7 @@ export default class predictfun extends Exchange {
             }
             return receipts;
         }
-        const collaterals: Dict = this.safeDict (this.options, 'collateral', {});
+        const collaterals: Dict = this.options['collateral'];
         const token = this.safeString (params, 'token', this.safeString (collaterals, chainKey));
         let spender = this.safeString (params, 'spender');
         if (spender === undefined) {

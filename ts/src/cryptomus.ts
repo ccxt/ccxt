@@ -342,7 +342,7 @@ export default class cryptomus extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const fees = this.safeDict (this.fees, 'trading');
+        const fees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': base + '/' + quote,

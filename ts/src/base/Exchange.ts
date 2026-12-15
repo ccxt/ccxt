@@ -448,6 +448,7 @@ export class BaseExchange {
             withdraw: {},
             deposit: {},
         },
+        [key: string]: Dict;
     };
 
     markets_by_id!: Dictionary<List> | undefined;

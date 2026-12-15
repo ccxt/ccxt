@@ -1504,7 +1504,7 @@ export default class apex extends Exchange {
         if (price !== undefined) {
             orderPrice = this.priceToPrecision (symbol, price);
         }
-        const fees = this.safeDict (this.fees, 'swap', {});
+        const fees: Dict = this.fees['swap'];
         const taker = this.safeString (fees, 'taker', '0.0005');
         const maker = this.safeString (fees, 'maker', '0.0002');
         const pricePrecision = this.safeNumber (market['precision'], 'price');

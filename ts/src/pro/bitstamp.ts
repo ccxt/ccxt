@@ -73,7 +73,7 @@ export default class bitstamp extends bitstampRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'event': 'bts:subscribe',
             'data': {
@@ -117,7 +117,7 @@ export default class bitstamp extends bitstampRest {
      * @returns {any} status of the unwatch request
      */
     async unWatchChannel (channel: string, subHash: string, topic: string, symbols: string[], params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const unsubHash = 'unsubscribe:' + channel;
         const request: Dict = {
             'event': 'bts:unsubscribe',
@@ -250,7 +250,7 @@ export default class bitstamp extends bitstampRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'event': 'bts:subscribe',
             'data': {
@@ -387,7 +387,7 @@ export default class bitstamp extends bitstampRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'event': 'bts:subscribe',
             'data': {
@@ -1061,7 +1061,7 @@ export default class bitstamp extends bitstampRest {
     }
 
     async subscribePrivate (subscription: Dict, messageHash: string, params: Dict = {}): Promise<ArrayCacheBySymbolById> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         await this.authenticate ();
         const userId = this.safeString (this.options, 'userId');
         if (userId === undefined) {

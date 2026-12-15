@@ -1015,13 +1015,13 @@ export default class nado extends nadoRest {
         // the v2 gateway dispatches requests concurrently, so responses arrive
         // in completion order, not send order — every execute carries a unique
         // request id and its response is correlated by the echoed id
-        const url = this.safeString (this.urls['api']['ws'], 'gateway');
+        const url: string = this.urls['api']['ws']['gateway'];
         const messageHash = 'execute:' + requestIdString;
         return await this.watch (url, messageHash, request, messageHash);
     }
 
     async watchPublic (streamType: Str, market: Market, messageHash: string, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const stream: Dict = {
             'type': streamType,
         };
@@ -1050,7 +1050,7 @@ export default class nado extends nadoRest {
     }
 
     async watchPrivate (streamType: Str, stream: Dict, messageHash: string, params: Dict = {}): Promise<ArrayCache> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const client = this.client (url);
         const clientSubscription = this.safeDict (client.subscriptions, messageHash);
         if (clientSubscription !== undefined) {
@@ -1074,7 +1074,7 @@ export default class nado extends nadoRest {
     }
 
     async unWatchPrivate (stream: Dict, messageHash: string, params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const id = this.requestId ();
         const unsubscribeHash = 'unsubscribe:' + messageHash;
         const request: Dict = {
@@ -1096,7 +1096,7 @@ export default class nado extends nadoRest {
 
     async authenticate (params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const subscriptions: Dict = client.subscriptions;
@@ -1165,7 +1165,7 @@ export default class nado extends nadoRest {
     }
 
     async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = this.safeString (messageHashes, i, '');
@@ -1193,7 +1193,7 @@ export default class nado extends nadoRest {
     }
 
     async unWatchPublic (streamType: Str, market: Market, messageHash: string, params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const id = this.requestId ();
         const request = this.createPublicSubscriptionRequest ('unsubscribe', streamType, market, id, params);
         const subscription: Dict = {
@@ -1210,7 +1210,7 @@ export default class nado extends nadoRest {
     }
 
     async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'subscriptions');
+        const url: string = this.urls['api']['ws']['subscriptions'];
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = this.safeString (messageHashes, i, '');
@@ -1864,7 +1864,7 @@ export default class nado extends nadoRest {
     }
 
     override ping (client: Client): NullableDict {
-        const gatewayUrl: Str = this.safeString (this.urls['api']['ws'], 'gateway');
+        const gatewayUrl: Str = this.urls['api']['ws']['gateway'];
         if (client.url === gatewayUrl) {
             // the v2 gateway is kept alive with protocol-level ping frames,
             // returning undefined makes the client send one instead of a message

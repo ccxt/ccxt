@@ -662,7 +662,7 @@ export default class onetrading extends Exchange {
         let method = this.safeString (params, 'method');
         const paramsOmitted: Dict = this.omit (params, 'method');
         if (method === undefined) {
-            const options = this.safeDict (this.options, 'fetchTradingFees', {});
+            const options: Dict = this.options['fetchTradingFees'];
             method = this.safeString (options, 'method', 'fetchPrivateTradingFees');
         }
         if (method === 'fetchPrivateTradingFees') {

@@ -4066,7 +4066,7 @@ export default class polymarket extends Exchange {
         const messageHash = 'trades::' + outcomeValue;
         const subscribeHash = 'subscribe::' + tokenId;
         const subscribeMsg = { 'assets_ids': [ tokenId ], 'type': 'market' };
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const trades = await this.watch (url, messageHash, subscribeMsg, subscribeHash);
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }

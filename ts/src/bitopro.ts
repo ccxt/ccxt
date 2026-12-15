@@ -1835,7 +1835,7 @@ export default class bitopro extends Exchange {
             paramsOmitted = this.omit (paramsWithdrawTag, [ 'network' ]);
         }
         if (hasNetwork) {
-            const networks = this.safeDict (this.options, 'networks', {});
+            const networks: Dict = this.options['networks'];
             const requestedNetwork = this.safeStringUpper (paramsWithdrawTag, 'network');
             const networkId = (requestedNetwork === undefined) ? undefined : this.safeString (networks, this.safeString (this.networkAliases, requestedNetwork, requestedNetwork));
             if (networkId === undefined) {
@@ -1967,7 +1967,7 @@ export default class bitopro extends Exchange {
                 url += '?' + this.urlencode (query);
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

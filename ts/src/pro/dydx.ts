@@ -52,7 +52,7 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
         const request: Dict = {
@@ -81,7 +81,7 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
         const request: Dict = {
@@ -183,7 +183,7 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
         const request: Dict = {
@@ -208,7 +208,7 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
         const request: Dict = {
@@ -295,7 +295,7 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const market = this.market (symbol);
         const messageHash = 'ohlcv:' + market['symbol'];
         const resolution = this.safeString (this.timeframes, timeframe, timeframe);
@@ -327,7 +327,7 @@ export default class dydx extends dydxRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const market = this.market (symbol);
         const messageHash = 'ohlcv:' + market['symbol'];
         const resolution = this.safeString (this.timeframes, timeframe, timeframe);

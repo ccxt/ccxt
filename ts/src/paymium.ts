@@ -637,7 +637,7 @@ export default class paymium extends Exchange {
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
-        const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+        const baseApiUrl: Str = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

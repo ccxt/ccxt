@@ -1964,7 +1964,7 @@ export default class bybit extends Exchange {
         const promisesUnresolved: List = [];
         let types: Strings = undefined;
         const defaultTypes = [ 'spot', 'linear', 'inverse', 'option' ];
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         if (fetchMarketsOptions !== undefined) {
             types = this.safeList (fetchMarketsOptions, 'types', defaultTypes);
         } else {
@@ -3795,7 +3795,7 @@ export default class bybit extends Exchange {
                 type = 'contract';
             }
         }
-        const accountTypes = this.safeDict (this.options, 'accountsByType', {});
+        const accountTypes: Dict = this.options['accountsByType'];
         const unifiedType = this.safeStringUpper (accountTypes, type, type);
         const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchBalance', paramsSubType);
         if (isSpot && (marginMode !== undefined)) {
@@ -7403,7 +7403,7 @@ export default class bybit extends Exchange {
             subType = 'linear';
         }
         const category = this.safeString (params, 'category', subType);
-        const intervals = this.safeDict (this.options, 'intervals');
+        const intervals: Dict = this.options['intervals'];
         const interval = this.safeString (intervals, timeframe); // 5min,15min,30min,1h,4h,1d
         if (interval === undefined) {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory() cannot use the ' + timeframe + ' timeframe');
@@ -7483,7 +7483,7 @@ export default class bybit extends Exchange {
             throw new BadRequest (this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const timeframe = this.safeString (params, 'interval', '1h');
-        const intervals = this.safeDict (this.options, 'intervals');
+        const intervals: Dict = this.options['intervals'];
         const interval = this.safeString (intervals, timeframe); // 5min,15min,30min,1h,4h,1d
         if (interval === undefined) {
             throw new BadRequest (this.id + ' fetchOpenInterest() cannot use the ' + timeframe + ' timeframe');
@@ -7833,7 +7833,7 @@ export default class bybit extends Exchange {
             await this.loadMarkets ();
         }
         const transferId = this.safeString (params, 'transferId', this.uuid ());
-        const accountTypes = this.safeDict (this.options, 'accountsByType', {});
+        const accountTypes: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountTypes, fromAccount, fromAccount);
         const toId = this.safeString (accountTypes, toAccount, toAccount);
         const currency = this.currency (code);
@@ -8066,7 +8066,7 @@ export default class bybit extends Exchange {
         const timestamp = this.safeInteger (transfer, 'timestamp');
         const fromAccountId = this.safeString (transfer, 'fromAccountType');
         const toAccountId = this.safeString (transfer, 'toAccountType');
-        const accountIds = this.safeDict (this.options, 'accountsById', {});
+        const accountIds: Dict = this.options['accountsById'];
         const fromAccount = this.safeString (accountIds, fromAccountId, fromAccountId);
         const toAccount = this.safeString (accountIds, toAccountId, toAccountId);
         return {

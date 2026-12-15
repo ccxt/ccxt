@@ -3499,7 +3499,7 @@ export default class lighter extends Exchange {
         const apiName = api[0];
         let url: Str = undefined;
         if (apiName === 'root') {
-            const baseApiUrl = this.safeString (this.urls['api'], 'public');
+            const baseApiUrl: Str = this.urls['api']['public'];
             if (baseApiUrl === undefined) {
                 throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
             }

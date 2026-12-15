@@ -842,7 +842,7 @@ export default class bitrue extends Exchange {
         const contractPromises: Promise<List>[] = [];
         let types: Strings = undefined;
         const defaultTypes = [ 'spot', 'linear', 'inverse' ];
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         if (fetchMarketsOptions !== undefined) {
             types = this.safeList (fetchMarketsOptions, 'types', defaultTypes);
         } else {
@@ -1471,7 +1471,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         if (market['swap']) {
             const timeframesFuture = this.safeDict (timeframes, 'future', {});
             const swapRequest: Dict = {
@@ -3139,7 +3139,7 @@ export default class bitrue extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountTypes = this.safeDict (this.options, 'accountsByType', {});
+        const accountTypes: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountTypes, fromAccount, fromAccount);
         const toId = this.safeString (accountTypes, toAccount, toAccount);
         const request: Dict = {

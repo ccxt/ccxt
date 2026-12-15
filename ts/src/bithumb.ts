@@ -524,7 +524,7 @@ export default class bithumb extends Exchange {
                 });
             }
         } else {
-            const quoteCurrencies = this.safeDict (this.options, 'quoteCurrencies', {});
+            const quoteCurrencies: Dict = this.options['quoteCurrencies'];
             const quotes = Object.keys (quoteCurrencies);
             const promises: Promise<Dict>[] = [];
             for (let i = 0; i < quotes.length; i++) {
@@ -1101,7 +1101,7 @@ export default class bithumb extends Exchange {
                 }
             }
         } else {
-            const quoteCurrencies = this.safeDict (this.options, 'quoteCurrencies', {});
+            const quoteCurrencies: Dict = this.options['quoteCurrencies'];
             let quotes: string[] = Object.keys (quoteCurrencies);
             if (symbols !== undefined) {
                 const requiredQuotes: Dict = {};

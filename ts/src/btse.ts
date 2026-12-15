@@ -747,9 +747,9 @@ export default class btse extends Exchange {
                 type = 'swap';
             }
         }
-        let fees: Dict = this.safeDict (this.fees, 'contract', {});
+        let fees: Dict = this.fees['contract'];
         if (isSpot) {
-            fees = this.safeDict (this.fees, 'spot', {});
+            fees = this.fees['spot'];
         }
         const settle = isSpot ? undefined : quote;
         const settleId = isSpot ? undefined : quoteId;

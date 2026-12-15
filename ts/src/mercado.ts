@@ -310,7 +310,7 @@ export default class mercado extends Exchange {
         //     ]
         //
         const result: Market[] = [];
-        const amountLimits = this.safeDict (this.options, 'limits', {});
+        const amountLimits: Dict = this.options['limits'];
         const coins = this.toArray (response);
         for (let i = 0; i < coins.length; i++) {
             const coin = this.safeString (coins, i, '');

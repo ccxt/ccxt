@@ -1917,7 +1917,7 @@ export default class dydx extends Exchange {
         }
         const defaultFeeDenom = this.safeString (this.options, 'defaultFeeDenom');
         const defaultFeeMultiplier = this.safeString (this.options, 'defaultFeeMultiplier');
-        const feeDenom = this.safeDict (this.options, 'feeDenom', {});
+        const feeDenom: Dict = this.options['feeDenom'];
         let gasPrice: Str = undefined;
         let denom: Str = undefined;
         if (defaultFeeDenom === 'uusdc') {

@@ -61,7 +61,7 @@ export default class luno extends lunoRest {
         const marketId = this.safeString (market, 'id', '');
         const subscriptionHash = '/stream/' + marketId;
         const subscription: Dict = { 'symbol': symbolValue };
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
         }
@@ -170,7 +170,7 @@ export default class luno extends lunoRest {
         const marketId = this.safeString (market, 'id', '');
         const subscriptionHash = '/stream/' + marketId;
         const subscription: Dict = { 'symbol': symbolValue };
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
         }

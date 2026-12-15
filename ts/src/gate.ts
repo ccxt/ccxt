@@ -1384,7 +1384,7 @@ export default class gate extends Exchange {
             await this.loadUnifiedStatus ();
         }
         const rawPromises: Promise<Dict>[] = [];
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         const types = this.safeList (fetchMarketsOptions, 'types', [ 'spot', 'swap', 'future', 'option' ]);
         for (let i = 0; i < types.length; i++) {
             const marketType = this.safeString (types, i);
@@ -4920,7 +4920,7 @@ export default class gate extends Exchange {
                 }
             } else {
                 // spot conditional order
-                const options = this.safeDict (this.options, 'createOrder', {});
+                const options: Dict = this.options['createOrder'];
                 let marginMode: Str = undefined;
                 [ marginMode, query ] = this.getMarginMode (true, query);
                 if (timeInForce === undefined) {
@@ -6227,7 +6227,7 @@ export default class gate extends Exchange {
             'currency': currency['id'], // todo: currencies have network-junctions
             'amount': truncated,
         };
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         if (!(fromId in accountsByType)) {
             request['from'] = 'margin';
             request['currency_pair'] = fromId;

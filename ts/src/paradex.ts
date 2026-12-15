@@ -565,7 +565,7 @@ export default class paradex extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets', {});
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         const typesSource = ('types' in params) ? params : fetchMarketsOptions;
         let types: string[] = [ 'swap', 'spot', 'option' ];

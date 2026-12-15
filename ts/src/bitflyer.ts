@@ -355,8 +355,8 @@ export default class bitflyer extends Exchange {
                 continue;
             }
             let symbol = base + '/' + quote;
-            let taker = this.safeNumber (this.fees['trading'], 'taker');
-            let maker = this.safeNumber (this.fees['trading'], 'maker');
+            let taker = this.fees['trading']['taker'];
+            let maker = this.fees['trading']['maker'];
             const contract = swap || future;
             if (contract) {
                 maker = 0.0;
@@ -1261,7 +1261,7 @@ export default class bitflyer extends Exchange {
                 request += '?' + query;
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

@@ -1652,7 +1652,7 @@ export default class kucoin extends Exchange {
             return await this.fetchUTAMarkets (paramsRequest);
         }
         const defaultTypes = [ 'spot', 'swap', 'future', 'contract' ];
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         const types = this.safeList (fetchMarketsOptions, 'types', defaultTypes);
         const credentialsSet = this.checkRequiredCredentials (false);
         const requestMarginables = credentialsSet && this.safeBool (paramsRequest, 'marginables', true);
@@ -2671,7 +2671,7 @@ export default class kucoin extends Exchange {
         //
         const defaultType = this.safeString2 (this.options, methodName, 'defaultType', 'trade');
         const requestedType = this.safeString (params, 'type', defaultType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const type = this.safeString (accountsByType, requestedType);
         if (type === undefined) {
             const keys = Object.keys (accountsByType);
@@ -3543,7 +3543,7 @@ export default class kucoin extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        const timeframeOptions = this.safeDict (this.options, 'timeframes', {});
+        const timeframeOptions: Dict = this.options['timeframes'];
         const swapTimeframes = this.safeDict (timeframeOptions, 'swap', {});
         const parsedTimeframe = this.safeInteger (swapTimeframes, timeframe);
         if (parsedTimeframe !== undefined) {
@@ -3646,7 +3646,7 @@ export default class kucoin extends Exchange {
         let accountType = 'main';
         let paramsRequest: Dict;
         [ accountType, paramsRequest ] = this.handleOptionStringAndParams (params, 'fetchDepositAddress', 'accountType', accountType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountId = this.safeString (accountsByType, accountType, accountType);
         let uta = await this.isUTAEnabled ();
         [ uta, paramsRequest ] = this.handleOptionBoolAndParams (paramsRequest, 'fetchDepositAddress', 'uta', uta);
@@ -4211,7 +4211,7 @@ export default class kucoin extends Exchange {
             if (marginMode === 'isolated') {
                 throw new BadRequest (this.id + ' createOrder does not support isolated margin for stop orders');
             } else if (marginMode === 'cross') {
-                const marginModes: Dict = this.safeDict (this.options, 'marginModes', {});
+                const marginModes: Dict = this.options['marginModes'];
                 request['tradeType'] = this.safeString (marginModes, marginMode);
             }
         } else if (isMarginOrder) {
@@ -5358,7 +5358,7 @@ export default class kucoin extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument for margin non-trigger orders');
         }
         if (marginMode !== undefined) {
-            const marginModes: Dict = this.safeDict (this.options, 'marginModes', {});
+            const marginModes: Dict = this.options['marginModes'];
             request['tradeType'] = this.safeString (marginModes, marginMode);
             if (marginMode === 'isolated' && (trigger)) {
                 throw new BadRequest (this.id + ' cancelAllOrders does not support isolated margin for stop orders');
@@ -7923,7 +7923,7 @@ export default class kucoin extends Exchange {
         let accountType = 'main';
         let paramsRequest: Dict;
         [ accountType, paramsRequest ] = this.handleOptionStringAndParams (params, 'fetchDeposits', 'accountType', accountType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountId = this.safeString (accountsByType, accountType, accountType);
         if (accountId === 'contract') {
             return await this.fetchContractDeposits (code, since, limit, paramsRequest);
@@ -8080,7 +8080,7 @@ export default class kucoin extends Exchange {
         let accountType = 'main';
         let paramsRequest: Dict;
         [ accountType, paramsRequest ] = this.handleOptionStringAndParams (params, 'fetchWithdrawals', 'accountType', accountType);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountId = this.safeString (accountsByType, accountType, accountType);
         if (accountId === 'contract') {
             return await this.fetchContractWithdrawals (code, since, limit, paramsRequest);
@@ -8261,7 +8261,7 @@ export default class kucoin extends Exchange {
             currency = this.currency (code);
         }
         const [ requestedType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, paramsUta);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         let type = this.safeString (accountsByType, requestedType, requestedType);
         const paramsOmitted: Dict = this.omit (paramsMarketType, 'type');
         if (type === 'contract') {
@@ -8440,7 +8440,7 @@ export default class kucoin extends Exchange {
         }
         // only fetches one balance at a time
         let defaultCode = this.safeString (this.options, 'code');
-        const fetchBalanceOptions = this.safeDict (this.options, 'fetchBalance', {});
+        const fetchBalanceOptions: Dict = this.options['fetchBalance'];
         defaultCode = this.safeString (fetchBalanceOptions, 'code', defaultCode);
         const code = this.safeString (params, 'code', defaultCode);
         if (code === undefined) {
@@ -8507,7 +8507,7 @@ export default class kucoin extends Exchange {
             [ marginMode, paramsRequest ] = this.handleOptionStringAndParams (paramsRequest, 'fetchUtaBalance', 'marginMode', marginMode);
             requestedType = marginMode;
         }
-        const utaAccountsByType = this.safeDict (this.options, 'utaAccountsByType', {});
+        const utaAccountsByType: Dict = this.options['utaAccountsByType'];
         let type: Str = undefined;
         type = this.safeString (utaAccountsByType, requestedType, requestedType);
         const isIsolated = (type === 'ISOLATED');
@@ -8705,7 +8705,7 @@ export default class kucoin extends Exchange {
             request['toAccountSymbol'] = toId;
             toId = 'ISOLATED';
         }
-        const utaAccountsByType = this.safeDict (this.options, 'utaAccountsByType', {});
+        const utaAccountsByType: Dict = this.options['utaAccountsByType'];
         fromId = this.safeString (utaAccountsByType, fromId, fromId);
         toId = this.safeString (utaAccountsByType, toId, toId);
         request['fromAccountType'] = fromId.toUpperCase ();
@@ -8722,7 +8722,7 @@ export default class kucoin extends Exchange {
         //
         const data = this.safeDict (response, 'data', {});
         const transfer = this.parseTransfer (data, currency);
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             transfer['amount'] = amount;
@@ -8808,7 +8808,7 @@ export default class kucoin extends Exchange {
         const response: Dict = (hfOrMining) ? await this.privatePostAccountsInnerTransfer (transferRequest) : await this.privatePostAccountsUniversalTransfer (transferRequest);
         const data = this.safeDict (response, 'data', {});
         const transfer = this.parseTransfer (data, currency);
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             transfer['amount'] = amount;
@@ -8906,7 +8906,7 @@ export default class kucoin extends Exchange {
             accountFromRaw = this.safeStringLower (transfer, 'payAccountType');
             accountToRaw = this.safeStringLower (transfer, 'recAccountType');
         }
-        const accountsByType = this.safeDict (this.options, 'accountsByType');
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountFrom = (accountFromRaw === undefined) ? undefined : this.safeString (accountsByType, accountFromRaw, accountFromRaw);
         const accountTo = (accountToRaw === undefined) ? undefined : this.safeString (accountsByType, accountToRaw, accountToRaw);
         return {
@@ -9182,7 +9182,7 @@ export default class kucoin extends Exchange {
         }
         let accountsByType = this.safeDict (this.options, 'accountsByType');
         if (uta) {
-            accountsByType = this.safeDict (this.options, 'utaAccountsByType');
+            accountsByType = this.options['utaAccountsByType'];
         }
         let type: Str = undefined;
         type = this.safeString (accountsByType, requestedType, requestedType);

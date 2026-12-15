@@ -3031,7 +3031,7 @@ export default class kraken extends Exchange {
     }
 
     parseNetwork (network: Str): Str {
-        const withdrawMethods = this.safeDict (this.options, 'withdrawMethods', {});
+        const withdrawMethods: Dict = this.options['withdrawMethods'];
         return this.safeString (withdrawMethods, network, network);
     }
 
@@ -3412,7 +3412,7 @@ export default class kraken extends Exchange {
         if ((code === 'USDT') && (network === 'TRC20')) {
             codeResolved = code + '-' + network;
         }
-        const defaultDepositMethods = this.safeDict (this.options, 'depositMethods', {});
+        const defaultDepositMethods: Dict = this.options['depositMethods'];
         const defaultDepositMethod = this.safeString (defaultDepositMethods, codeResolved);
         let depositMethod = this.safeString (paramsOmitted, 'method', defaultDepositMethod);
         // if the user has specified an exchange-specific method in params

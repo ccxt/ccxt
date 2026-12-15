@@ -543,8 +543,8 @@ export default class upbit extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const tradingFeesByQuoteCurrency: Dict = this.safeDict (this.options, 'tradingFeesByQuoteCurrency', {});
-        const tradingFees: Dict = this.safeDict (this.fees, 'trading', {});
+        const tradingFeesByQuoteCurrency: Dict = this.options['tradingFeesByQuoteCurrency'];
+        const tradingFees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': id,
             'symbol': base + '/' + quote,

@@ -86,7 +86,7 @@ export default class lbank extends lbankRest {
      * @returns {boolean} true
      */
     async unSubscribe (subHash: string, request: Dict, subscription: Dict, params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         if (subHash in client.subscriptions) {
             try {
@@ -124,7 +124,7 @@ export default class lbank extends lbankRest {
         const market = this.market (symbol);
         this.checkContractMarket (market, 'fetchOHLCVWs');
         const url = this.urls['api']['ws'];
-        const watchOHLCVOptions = this.safeDict (this.options, 'watchOHLCV', {});
+        const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
         const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'fetchOHLCV:' + market['symbol'] + ':' + timeframeId;
@@ -164,7 +164,7 @@ export default class lbank extends lbankRest {
         }
         const market = this.market (symbol);
         this.checkContractMarket (market, 'watchOHLCV');
-        const watchOHLCVOptions = this.safeDict (this.options, 'watchOHLCV', {});
+        const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
         const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframeId;
@@ -200,7 +200,7 @@ export default class lbank extends lbankRest {
         }
         const market = this.market (symbol);
         this.checkContractMarket (market, 'unWatchOHLCV');
-        const watchOHLCVOptions = this.safeDict (this.options, 'watchOHLCV', {});
+        const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
         const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
         const timeframeId = this.safeString (timeframes, timeframe);
         if (timeframeId === undefined) {
@@ -274,7 +274,7 @@ export default class lbank extends lbankRest {
         //
         const marketId = this.safeString (message, 'pair');
         const symbol = this.safeSymbol (marketId, undefined, '_');
-        const watchOHLCVOptions = this.safeDict (this.options, 'watchOHLCV', {});
+        const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
         const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
         const records = this.safeList (message, 'records');
         let timeframeId = '';

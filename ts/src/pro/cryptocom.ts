@@ -1275,7 +1275,7 @@ export default class cryptocom extends cryptocomRest {
     }
 
     async watchPublic (messageHash: Str, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const id = this.incrementingNonce ();
         const request: Dict = {
             'method': 'subscribe',
@@ -1289,7 +1289,7 @@ export default class cryptocom extends cryptocomRest {
     }
 
     async watchPublicMultiple (messageHashes: string[], topics: string[], params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const id = this.incrementingNonce ();
         const request: Dict = {
             'method': 'subscribe',

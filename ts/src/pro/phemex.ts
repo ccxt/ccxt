@@ -539,8 +539,7 @@ export default class phemex extends phemexRest {
         if (isSwap === true) {
             name = settleIsUSDT ? 'perp_market24h_pack_p' : 'market24h';
         }
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const subscriptionHash = name + '.subscribe';
         const messageHash = 'ticker:' + symbolValue;
@@ -578,8 +577,7 @@ export default class phemex extends phemexRest {
         if (isSwap === true) {
             name = settleIsUSDT ? 'perp_market24h_pack_p' : 'market24h';
         }
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const subscriptionHash = name + '.subscribe';
         const messageHashes: List = [];
@@ -624,8 +622,7 @@ export default class phemex extends phemexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
@@ -672,8 +669,7 @@ export default class phemex extends phemexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
@@ -717,8 +713,7 @@ export default class phemex extends phemexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const isSwap = market['swap'];
         const settleIsUSDT = market['settle'] === 'USDT';
@@ -747,8 +742,7 @@ export default class phemex extends phemexRest {
     }
 
     async unSubscribePublic (method: string, subMessageHash: string, marketParams: List, subscription: Dict, params: Dict = {}): Promise<unknown> {
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const messageHash = 'unsubscribe:' + subMessageHash;
         const request: Dict = {
@@ -1753,8 +1747,7 @@ export default class phemex extends phemexRest {
             await this.loadMarkets ();
         }
         await this.authenticate ();
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.seconds ();
         const settleIsUSDT = (this.safeString (params, 'settle', '') === 'USDT');
         const paramsOmitted: Dict = this.omit (params, 'settle');
@@ -1776,8 +1769,7 @@ export default class phemex extends phemexRest {
 
     async authenticate (params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const url = this.safeString (apiUrls, 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const requestId = this.requestId ();
         const messageHash = 'authenticated';

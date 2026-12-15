@@ -95,8 +95,7 @@ export default class hitbtc extends hitbtcRest {
      */
     async authenticate (): Promise<boolean> {
         this.checkRequiredCredentials ();
-        const wsUrls = this.safeDict (this.urls['api'], 'ws');
-        const url = this.safeString (wsUrls, 'private');
+        const url: string = this.urls['api']['ws']['private'];
         const messageHash = 'authenticated';
         const client = this.client (url);
         const future = client.reusableFuture (messageHash);
@@ -155,8 +154,7 @@ export default class hitbtc extends hitbtcRest {
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const isBatch = name.indexOf ('batch') >= 0;
         const resolvedPerSymbol = !isBatch || (messageHashPrefix === 'orderbooks'); // handleOrderBook resolves only per-symbol hashes, also on the batch channels
-        const wsUrls = this.safeDict (this.urls['api'], 'ws');
-        const url = this.safeString (wsUrls, 'public');
+        const url: string = this.urls['api']['ws']['public'];
         const messageHashes: string[] = [];
         if (symbolsNormalized !== undefined && resolvedPerSymbol) {
             for (let i = 0; i < symbolsNormalized.length; i++) {
@@ -191,7 +189,7 @@ export default class hitbtc extends hitbtcRest {
      * @returns {boolean} true once the exchange acknowledges the unsubscribe
      */
     async unSubscribePublic (name: string, messageHashPrefix: string, symbols: string[], subscription: Dict, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const subMessageHashes: string[] = [];
         const messageHashes: string[] = [];
         for (let i = 0; i < symbols.length; i++) {
@@ -229,8 +227,7 @@ export default class hitbtc extends hitbtcRest {
             await this.loadMarkets ();
         }
         await this.authenticate ();
-        const wsUrls = this.safeDict (this.urls['api'], 'ws');
-        const url = this.safeString (wsUrls, 'private');
+        const url: string = this.urls['api']['ws']['private'];
         const splitName = name.split ('_subscribe');
         const messageHashBase = this.safeString (splitName, 0, '');
         let messageHash = messageHashBase;
@@ -260,8 +257,7 @@ export default class hitbtc extends hitbtcRest {
             await this.loadMarkets ();
         }
         await this.authenticate ();
-        const wsUrls = this.safeDict (this.urls['api'], 'ws');
-        const url = this.safeString (wsUrls, 'private');
+        const url: string = this.urls['api']['ws']['private'];
         const requestId = this.incrementingNonce ();
         const messageHash = this.numberToString (requestId);
         const subscribe: Dict = {
@@ -290,7 +286,7 @@ export default class hitbtc extends hitbtcRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        const options = this.safeDict (this.options, 'watchOrderBook');
+        const options: Dict = this.options['watchOrderBook'];
         const defaultMethod = this.safeString (options, 'method', 'orderbook/full');
         let name = this.safeString2 (params, 'method', 'defaultMethod', defaultMethod);
         const depthValue = this.safeString (params, 'depth', '20'); // not named depth: the php transpiler would turn the '{depth}' literals into '{$depth}'
@@ -603,7 +599,7 @@ export default class hitbtc extends hitbtcRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
-        const options = this.safeDict (this.options, 'watchBidsAsks');
+        const options: Dict = this.options['watchBidsAsks'];
         const defaultMethod = this.safeString (options, 'method', 'orderbook/top/{speed}/batch');
         const method = this.safeString2 (params, 'method', 'defaultMethod', defaultMethod);
         const speedValue = this.safeString (params, 'speed', '100ms'); // not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'

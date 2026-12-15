@@ -483,8 +483,8 @@ export default class bitvavo extends Exchange {
 
     override parseMarkets (markets: List): Market[] {
         const result: Market[] = [];
-        const defaultFees = this.safeDict (this.fees, 'trading', {});
-        const feesByCategory = this.safeDict (this.fees, 'byCategory', {});
+        const defaultFees: Dict = this.fees['trading'];
+        const feesByCategory: Dict = this.fees['byCategory'];
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict (markets, i);
             const id = this.safeString (market, 'market');

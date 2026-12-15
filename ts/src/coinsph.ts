@@ -912,7 +912,7 @@ export default class coinsph extends Exchange {
             request['symbols'] = ids;
         }
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        const options = this.safeDict (this.options, 'fetchTickers', {});
+        const options: Dict = this.options['fetchTickers'];
         const method = this.safeString (options, 'method', defaultMethod);
         const tickers: Dict | List = await this.fetchTickerByMethod (method, this.extend (request, params));
         return this.parseTickers (tickers, symbols, params);
@@ -938,7 +938,7 @@ export default class coinsph extends Exchange {
             'symbol': market['id'],
         };
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        const options = this.safeDict (this.options, 'fetchTicker', {});
+        const options: Dict = this.options['fetchTicker'];
         const method = this.safeString (options, 'method', defaultMethod);
         const ticker: Dict | List = await this.fetchTickerByMethod (method, this.extend (request, params));
         return this.parseTicker (this.extend ({}, ticker), market);
@@ -1423,7 +1423,7 @@ export default class coinsph extends Exchange {
             'type': orderType,
             'side': orderSide,
         };
-        const options = this.safeDict (this.options, 'createOrder', {});
+        const options: Dict = this.options['createOrder'];
         const newOrderRespTypes = this.safeDict (options, 'newOrderRespType', {});
         let newOrderRespType = 'FULL';
         // if limit order
@@ -1927,7 +1927,7 @@ export default class coinsph extends Exchange {
      */
     override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
         const [ tag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
-        const options = this.safeDict (this.options, 'withdraw');
+        const options: Dict = this.options['withdraw'];
         const warning = this.safeBool (options, 'warning', true);
         if (warning) {
             throw new InvalidAddress (this.id + " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = false to make a withdrawal to your coins_ph account");

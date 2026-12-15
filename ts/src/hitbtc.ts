@@ -1058,7 +1058,7 @@ export default class hitbtc extends Exchange {
         const networkInput = this.safeStringUpper (params, 'network');
         const network = (networkInput !== undefined) ? this.safeString (this.networkAliases, networkInput, networkInput) : undefined;
         if ((network !== undefined) && (code === 'USDT')) {
-            const networks = this.safeDict (this.options, 'networks');
+            const networks: Dict = this.options['networks'];
             const parsedNetwork = this.safeString (networks, network);
             if (parsedNetwork !== undefined) {
                 request['currency'] = parsedNetwork;
@@ -1102,7 +1102,7 @@ export default class hitbtc extends Exchange {
         const networkInput = this.safeStringUpper (params, 'network');
         const network = (networkInput !== undefined) ? this.safeString (this.networkAliases, networkInput, networkInput) : undefined;
         if ((network !== undefined) && (code === 'USDT')) {
-            const networks = this.safeDict (this.options, 'networks');
+            const networks: Dict = this.options['networks'];
             const parsedNetwork = this.safeString (networks, network);
             if (parsedNetwork !== undefined) {
                 request['currency'] = parsedNetwork;
@@ -1159,7 +1159,7 @@ export default class hitbtc extends Exchange {
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         const type = this.safeStringLower (params, 'type', 'spot');
         const paramsOmitted: Dict = this.omit (params, [ 'type' ]);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const account = (type === undefined) ? undefined : this.safeString (accountsByType, type, type);
         if (account === 'wallet') {
             const balances: List = await this.privateGetWalletBalance (paramsOmitted);
@@ -2673,7 +2673,7 @@ export default class hitbtc extends Exchange {
         }
         const currency = this.currency (code);
         const requestAmount = this.currencyToPrecision (code, amount);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromAccountValue: string = fromAccount.toLowerCase ();
         const toAccountValue: string = toAccount.toLowerCase ();
         const fromId = this.safeString (accountsByType, fromAccountValue, fromAccountValue);
@@ -2727,7 +2727,7 @@ export default class hitbtc extends Exchange {
         if (code !== 'USDT') {
             throw new ExchangeError (this.id + ' convertCurrencyNetwork() only supports USDT currently');
         }
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         const fromNetworkUpper = fromNetwork.toUpperCase ();
         const toNetworkUpper = toNetwork.toUpperCase ();
         const fromNetworkValue = this.safeString (this.networkAliases, fromNetworkUpper, fromNetworkUpper);
@@ -2780,7 +2780,7 @@ export default class hitbtc extends Exchange {
         if (tagWithdrawTag !== undefined) {
             request['payment_id'] = tagWithdrawTag;
         }
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         const networkInput = this.safeStringUpper (paramsWithdrawTag, 'network');
         const network = (networkInput !== undefined) ? this.safeString (this.networkAliases, networkInput, networkInput) : undefined;
         if ((network !== undefined) && (code === 'USDT')) {
@@ -2793,7 +2793,7 @@ export default class hitbtc extends Exchange {
         if ((network !== undefined) && (code === 'USDT')) {
             paramsOmitted = this.omit (paramsWithdrawTag, 'network');
         }
-        const withdrawOptions = this.safeDict (this.options, 'withdraw', {});
+        const withdrawOptions: Dict = this.options['withdraw'];
         const includeFee = this.safeBool (withdrawOptions, 'includeFee', false);
         if (includeFee) {
             request['include_fee'] = true;

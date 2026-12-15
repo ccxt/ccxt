@@ -1133,7 +1133,7 @@ export default class lbank extends Exchange {
         } else {
             request['size'] = 600; // max
         }
-        const options = this.safeDict (this.options, 'fetchTrades', {});
+        const options: Dict = this.options['fetchTrades'];
         const defaultMethod = this.safeString (options, 'method', 'spotPublicGetTrades');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
@@ -1491,7 +1491,7 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'fetchBalance', {});
+        const options: Dict = this.options['fetchBalance'];
         const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementUserInfo');
         const method = this.safeString (params, 'method', defaultMethod);
         const response: Dict = await this.fetchBalanceByMethod (method);
@@ -1703,7 +1703,7 @@ export default class lbank extends Exchange {
         if (clientOrderId !== undefined) {
             request['custom_id'] = clientOrderId;
         }
-        const options = this.safeDict (this.options, 'createOrder', {});
+        const options: Dict = this.options['createOrder'];
         const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementCreateOrder');
         const method = this.safeString (paramsRequest, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (paramsRequest, 'method');
@@ -1902,7 +1902,7 @@ export default class lbank extends Exchange {
         }
         let method = this.safeString (params, 'method');
         if (method === undefined) {
-            const options = this.safeDict (this.options, 'fetchOrder', {});
+            const options: Dict = this.options['fetchOrder'];
             method = this.safeString (options, 'method', 'fetchOrderSupplement');
         }
         if (method === 'fetchOrderSupplement') {
@@ -2262,9 +2262,9 @@ export default class lbank extends Exchange {
     }
 
     getNetworkCodeForCurrency (currencyCode: Str, params: Dict): Str {
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks');
+        const defaultNetworks: Dict = this.options['defaultNetworks'];
         const defaultNetwork = this.safeStringUpper (defaultNetworks, currencyCode);
-        const networks = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         const networkParam = this.safeStringUpper (params, 'network', defaultNetwork); // accepts unified codes and aliases
         const networkCode = (networkParam !== undefined) ? this.safeString (this.networkAliases, networkParam, networkParam) : undefined;
         return this.safeString (networks, networkCode, networkCode);
@@ -2284,7 +2284,7 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'fetchDepositAddress', {});
+        const options: Dict = this.options['fetchDepositAddress'];
         const defaultMethod = this.safeString (options, 'method', 'fetchDepositAddressDefault');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
@@ -2342,7 +2342,7 @@ export default class lbank extends Exchange {
         const request: Dict = {
             'coin': currency['id'],
         };
-        const networks = this.safeDict (this.options, 'networks');
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper (params, 'network');
         if (network !== undefined) {
             network = this.safeString (this.networkAliases, network, network);
@@ -2420,7 +2420,7 @@ export default class lbank extends Exchange {
             network = this.safeString (this.networkAliases, network, network);
         }
         const paramsOmitted2: Dict = this.omit (paramsOmitted, [ 'network', 'networkName' ]);
-        const networks = this.safeDict (this.options, 'networks');
+        const networks: Dict = this.options['networks'];
         const networkId = this.safeString (networks, network, network);
         if (networkId !== undefined) {
             request['networkName'] = networkId;
@@ -2678,7 +2678,7 @@ export default class lbank extends Exchange {
         }
         const isAuthorized = this.checkRequiredCredentials (false);
         if (isAuthorized) {
-            const options = this.safeDict (this.options, 'fetchTransactionFees', {});
+            const options: Dict = this.options['fetchTransactionFees'];
             const defaultMethod = this.safeString (options, 'method', 'fetchPrivateTransactionFees');
             const method = this.safeString (params, 'method', defaultMethod);
             const paramsOmitted: Dict = this.omit (params, 'method');
@@ -2835,7 +2835,7 @@ export default class lbank extends Exchange {
         }
         const isAuthorized = this.checkRequiredCredentials (false);
         if (isAuthorized) {
-            const options = this.safeDict (this.options, 'fetchDepositWithdrawFees', {});
+            const options: Dict = this.options['fetchDepositWithdrawFees'];
             const defaultMethod = this.safeString (options, 'method', 'fetchPrivateDepositWithdrawFees');
             const method = this.safeString (params, 'method', defaultMethod);
             const paramsOmitted: Dict = this.omit (params, 'method');
@@ -3047,7 +3047,7 @@ export default class lbank extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const paramsOmitted: Dict = this.omit (params, this.extractParams (path));
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -3056,7 +3056,7 @@ export default class lbank extends Exchange {
         if (api[0] === 'spot') {
             url += '.do';
         } else {
-            const contractUrl = this.safeString (this.urls['api'], 'contract');
+            const contractUrl: Str = this.urls['api']['contract'];
             if (contractUrl === undefined) {
                 throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
             }

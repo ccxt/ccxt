@@ -73,7 +73,7 @@ export default class p2b extends p2bRest {
      * @returns {object} data from the websocket stream
      */
     async subscribe (name: string, messageHash: string, request: List, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const subscribe: Dict = {
             'method': name,
             'params': request,
@@ -99,7 +99,7 @@ export default class p2b extends p2bRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const channel = this.safeInteger (timeframes, timeframe);
         if (channel === undefined) {
             throw new BadRequest (this.id + ' watchOHLCV cannot take a timeframe of ' + timeframe);
@@ -133,7 +133,7 @@ export default class p2b extends p2bRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const watchTickerOptions = this.safeDict (this.options, 'watchTicker');
+        const watchTickerOptions: Dict = this.options['watchTicker'];
         const name = this.safeString (watchTickerOptions, 'name', 'state');  // or price
         const [ nameOption, paramsName ] = this.handleOptionStringAndParams (params, 'watchTicker', 'name', name);
         const market = this.market (symbol);
@@ -161,7 +161,7 @@ export default class p2b extends p2bRest {
             await this.loadMarkets ();
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
-        const watchTickerOptions = this.safeDict (this.options, 'watchTicker');
+        const watchTickerOptions: Dict = this.options['watchTicker'];
         const name = this.safeString (watchTickerOptions, 'name', 'state');  // or price
         const [ nameOption, paramsName ] = this.handleOptionStringAndParams (params, 'watchTickers', 'name', name);
         const messageHashes: string[] = [];
@@ -171,7 +171,7 @@ export default class p2b extends p2bRest {
             messageHashes.push (nameOption + '::' + market['symbol']);
             args.push (market['id']);
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'method': nameOption + '.subscribe',
             'params': args,
@@ -291,7 +291,7 @@ export default class p2b extends p2bRest {
         const channel = this.safeString (splitMethod, 0);
         const marketId = this.safeString (data, 7);
         const market = this.safeMarket (marketId);
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframeId = this.findTimeframe (channel, timeframes);
         const symbol = this.safeString (market, 'symbol');
         const parsed = this.parseOHLCV (data, market);

@@ -3246,7 +3246,7 @@ export default class woo extends Exchange {
         data['token'] = currency['id'];
         data['status'] = 'ok';
         const transfer = this.parseTransfer (data, currency);
-        const transferOptions = this.safeDict (this.options, 'transfer', {});
+        const transferOptions: Dict = this.options['transfer'];
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             transfer['amount'] = amount;

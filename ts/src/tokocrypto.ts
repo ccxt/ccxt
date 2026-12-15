@@ -2337,7 +2337,7 @@ export default class tokocrypto extends Exchange {
             'asset': currency['id'],
             // 'network': 'ETH', // 'BSC', 'XMR', you can get network and isDefault in networkList in the response of sapiGetCapitalConfigDetail
         };
-        const networks: Dict = this.safeDict (this.options, 'networks', {});
+        const networks: Dict = this.options['networks'];
         let network = this.safeStringUpper (params, 'network'); // this line allows the user to specify either ERC20 or ETH
         network = this.safeString (networks, network, network); // handle ERC20>ETH alias
         const paramsOmitted: Dict = (network !== undefined) ? this.omit (params, 'network') : params;
@@ -2687,7 +2687,7 @@ export default class tokocrypto extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const restUrls = this.extend ({}, this.safeDict (this.urls['api'], 'rest', {}));
+        const restUrls = this.extend ({}, this.urls['api']['rest']);
         if (!(apiName in restUrls)) {
             throw new NotSupported (this.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints');
         }

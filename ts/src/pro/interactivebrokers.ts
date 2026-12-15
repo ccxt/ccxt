@@ -99,7 +99,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         await this.authenticate ();
         const useGateway = this.safeBool (this.options, 'useGateway', false);
         let url: string = '';
-        const wsUrl: string = this.safeString (this.urls['api'], 'ws', '');
+        const wsUrl: string = this.urls['api']['ws'];
         if (useGateway) {
             // wss://api.ibkr.com/v1/api/ws -> wss://localhost:5000/v1/api/ws
             const gatewayUrl = this.safeString (this.options, 'gatewayUrl') as string;
@@ -306,7 +306,7 @@ export default class interactivebrokers extends interactivebrokersRest {
      * @returns {Array} the raw message and the params without fields
      */
     ibkrMarketDataRequest (marketId: string, params: Dict = {}): [ string, Dict ] {
-        const options = this.safeDict (this.options, 'watchTickers', {});
+        const options: Dict = this.options['watchTickers'];
         const defaultFields = this.safeList (options, 'fields', []);
         const fields = this.safeList (params, 'fields', defaultFields);
         const query: Dict = this.extend ({}, this.omit (params, 'fields'));
@@ -540,7 +540,7 @@ export default class interactivebrokers extends interactivebrokersRest {
             if (!(timeframe in this.ohlcvs[unifiedSymbol])) {
                 this.ohlcvs[unifiedSymbol][timeframe] = new ArrayCacheByTimestamp (ohlcvLimit);
             }
-            const options = this.safeDict (this.options, 'watchOHLCV', {});
+            const options: Dict = this.options['watchOHLCV'];
             const duration = this.parseTimeframe (timeframe);
             let historyLimit = 100;
             if (limit !== undefined) {
@@ -952,7 +952,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the first filled ladders carry only the best bid and ask, the deeper sizes arrive a few seconds later,
         // the top-of-book-only ladders are skipped until a deeper level arrives or skipFirstItemTimeout elapses
         if (!emitted) {
-            const options = this.safeDict (this.options, 'watchOrderBook', {});
+            const options: Dict = this.options['watchOrderBook'];
             const skipFirstItem = this.safeBool (options, 'skipFirstItem', true);
             const isTopOfBookOnly = (bidsLength <= 1) && (asksLength <= 1);
             if (skipFirstItem && isTopOfBookOnly) {
@@ -996,7 +996,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         let messageHash = 'orders';
         let unifiedSymbol: Str = undefined;
         if (symbol !== undefined) {
-            const watchOrdersOptions = this.safeDict (this.options, 'watchOrders', {});
+            const watchOrdersOptions: Dict = this.options['watchOrders'];
             const warnIfWithoutSymbol = this.safeBool (watchOrdersOptions, 'warnIfWithoutSymbol', true);
             if (warnIfWithoutSymbol) {
                 throw new ExchangeError (this.id + ' watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options["watchOrders"]["warnIfWithoutSymbol"] = false');
@@ -1010,7 +1010,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         // the full raw orders are seeded from the rest snapshot, the updates are merged into them by orderId
         const rawOrders: Dict = {};
         if (!('sor' in client.subscriptions)) {
-            const options = this.safeDict (this.options, 'watchOrders', {});
+            const options: Dict = this.options['watchOrders'];
             const fetchOrdersSnapshot = this.safeBool (options, 'fetchOrdersSnapshot', true);
             if (fetchOrdersSnapshot) {
                 const snapshot: Dict[] = await this.fetchLiveOrdersRaw ();
@@ -1149,7 +1149,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const client = this.client (url);
         // reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
         const future = client.reusableFuture (messageHash);
-        const options = this.safeDict (this.options, 'watchMyTrades', {});
+        const options: Dict = this.options['watchMyTrades'];
         const realtimeUpdatesOnly = this.safeBool (params, 'realtimeUpdatesOnly', this.safeBool (options, 'realtimeUpdatesOnly', true));
         // the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
         // sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
@@ -1231,7 +1231,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         }
         // the same execution can be sent several times, first without the commission, then with it, then again unchanged,
         // an execution identical to the cached one with the same id is not emitted again
-        const options = this.safeDict (this.options, 'watchMyTrades', {});
+        const options: Dict = this.options['watchMyTrades'];
         const skipDuplicates = this.safeBool (options, 'skipDuplicates', true);
         const symbols: Dict = {};
         for (let i = 0; i < args.length; i++) {
@@ -1283,7 +1283,7 @@ export default class interactivebrokers extends interactivebrokersRest {
         const messageHash = 'balance';
         const subscribeHash = 'sld::' + accountId;
         if (!(subscribeHash in client.subscriptions)) {
-            const options = this.safeDict (this.options, 'watchBalance', {});
+            const options: Dict = this.options['watchBalance'];
             const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', true);
             if (fetchBalanceSnapshot) {
                 const snapshotRequest: Dict = {

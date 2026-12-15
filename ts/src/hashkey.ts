@@ -1091,7 +1091,7 @@ export default class hashkey extends Exchange {
                 maxLeverage = this.parseToInt (Precise.stringDiv ('1', minInitialMargin));
             }
         }
-        const tradingFees = this.safeDict (this.fees, 'trading');
+        const tradingFees: Dict = this.fees['trading'];
         let feeKey = 'swap';
         if (isSpot) {
             feeKey = 'spot';

@@ -181,8 +181,7 @@ export default class mudrex extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const base = this.safeString (apiUrls, apiName);
+        const base = this.safeString (this.urls['api'], apiName);
         if (base === undefined) {
             throw new ExchangeError (this.id + ' unknown API namespace: ' + apiName);
         }
@@ -525,8 +524,8 @@ export default class mudrex extends Exchange {
             'contract': true,
             'linear': true,
             'inverse': false,
-            'taker': this.safeNumber (this.fees['trading'], 'taker'),
-            'maker': this.safeNumber (this.fees['trading'], 'maker'),
+            'taker': this.fees['trading']['taker'],
+            'maker': this.fees['trading']['maker'],
             'contractSize': this.safeNumber (asset, 'contract_size', 1),
             'expiry': undefined,
             'expiryDatetime': undefined,

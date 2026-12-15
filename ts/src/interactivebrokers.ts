@@ -679,7 +679,7 @@ export default class interactivebrokers extends Exchange {
         this.options['liveSessionToken'] = liveSessionToken;
         this.options['liveSessionTokenExpiration'] = this.safeInteger (response, 'live_session_token_expiration');
         // open the brokerage session
-        const initRequest = this.safeDict (this.options, 'signInInitRequest', {});
+        const initRequest: Dict = this.options['signInInitRequest'];
         await this.webapiPostV1ApiIserverAuthSsodhInit (initRequest);
         await this.fetchServiceAccounts ();
         return response;
@@ -825,7 +825,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object} the last iserver/auth/status response
      */
     async ibkrGatewayRegainSession (params: Dict = {}): Promise<Dict> {
-        const initRequest = this.safeDict (this.options, 'signInInitRequest', {});
+        const initRequest: Dict = this.options['signInInitRequest'];
         await this.webapiPostV1ApiIserverAuthSsodhInit (initRequest);
         const retries = this.safeInteger (this.options, 'gatewayReauthenticateRetries', 5);
         const retryDelay = this.safeInteger (this.options, 'gatewayReauthenticateDelay', 1000);
@@ -1178,7 +1178,7 @@ export default class interactivebrokers extends Exchange {
             result[code] = account;
         }
         // holdings, from the positions
-        const balanceOptions = this.safeDict (this.options, 'fetchBalance', {});
+        const balanceOptions: Dict = this.options['fetchBalance'];
         const positionAssetClasses = this.safeList (balanceOptions, 'positionAssetClasses', [ 'CRYPTO' ]);
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
@@ -1324,7 +1324,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const types = this.safeList (options, 'types', []);
         const promises = [];
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
@@ -1451,7 +1451,7 @@ export default class interactivebrokers extends Exchange {
 
     async fetchForexMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const forexCurrencies = this.safeList (options, 'forexCurrencies', []);
         const promises = [];
         for (let i = 0; i < forexCurrencies.length; i++) {
@@ -1483,7 +1483,7 @@ export default class interactivebrokers extends Exchange {
 
     async fetchCryptoMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const cryptoSpotSymbols = this.safeList (options, 'cryptoSpotSymbols', []);
         const promises = [];
         for (let i = 0; i < cryptoSpotSymbols.length; i++) {
@@ -1592,7 +1592,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     async fetchFuturesAndSwapMarkets (params: Dict = {}): Promise<Market[]> {
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const types = this.safeList (options, 'types', []);
         const cryptoCmeFutureSymbols = this.safeDict (options, 'cryptoCmeFutureSymbols', {});
         const cryptoCboeFutureSymbols = this.safeDict (options, 'cryptoCboeFutureSymbols', {});
@@ -1679,7 +1679,7 @@ export default class interactivebrokers extends Exchange {
      */
     async fetchCfdMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const cfdExchanges = this.safeList (options, 'cfdExchanges', []);
         const promises = [];
         for (let i = 0; i < cfdExchanges.length; i++) {
@@ -1730,7 +1730,7 @@ export default class interactivebrokers extends Exchange {
      */
     async fetchBondMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const bondSymbols = this.safeList (options, 'bondSymbols', []);
         const bondFilters = this.safeDict (options, 'bondFilters', {});
         const searchPromises = [];
@@ -2074,7 +2074,7 @@ export default class interactivebrokers extends Exchange {
 
     async fetchStockMarkets (params: Dict = {}): Promise<Market[]> {
         const entries: Dict = {};
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const exchangesDict = this.safeDict (options, 'exchanges', {});
         const stockExchanges = this.safeList (exchangesDict, 'STK', []);
         for (let j = 0; j < stockExchanges.length; j++) {
@@ -2100,7 +2100,7 @@ export default class interactivebrokers extends Exchange {
     }
 
     async marketsEndpointCall (request: Dict, ep: string, defaultValue: Dict | List | undefined = undefined): Promise<Dict | List | undefined> {
-        const opts = this.safeDict (this.options, 'fetchMarkets', {});
+        const opts: Dict = this.options['fetchMarkets'];
         const retries = this.safeInteger (opts, 'endpointRetries', 3);
         let retryDelay = this.safeInteger (opts, 'retryDelay', 1000);
         for (let i = 0; i < retries; i++) {
@@ -2463,7 +2463,7 @@ export default class interactivebrokers extends Exchange {
         const isForex = (assetClass === 'CASH');
         const isStock = (assetClass === 'STK');
         const isBond = (assetClass === 'BOND');
-        const options = this.safeDict (this.options, 'fetchMarkets', {});
+        const options: Dict = this.options['fetchMarkets'];
         const baseTickerId = this.safeString2 (market, 'ticker', 'symbol') as string;
         let listingExchange = this.safeString2 (market, 'listingExchange', 'exchange', 'default');
         if (isBond) {
@@ -2702,7 +2702,7 @@ export default class interactivebrokers extends Exchange {
             const market = this.market (symbols[i]);
             conids.push (this.safeString (market, 'id', ''));
         }
-        const options = this.safeDict (this.options, 'fetchTickers', {});
+        const options: Dict = this.options['fetchTickers'];
         const retries = this.safeInteger (options, 'retries', 5);
         const retryDelay = this.safeInteger (options, 'retryDelay', 500);
         const request: Dict = {
@@ -3008,7 +3008,7 @@ export default class interactivebrokers extends Exchange {
         }
         const market = this.market (symbol);
         let maxLimit: int = 1000;
-        const configuredLimit = this.safeInteger (this.safeDict (this.options, 'fetchOHLCV', {}), 'limit');
+        const configuredLimit = this.safeInteger (this.options['fetchOHLCV'], 'limit');
         if (configuredLimit !== undefined) {
             maxLimit = configuredLimit;
         }
@@ -3486,7 +3486,7 @@ export default class interactivebrokers extends Exchange {
      * @returns {object} the accepted order entry
      */
     async ibkrHandleOrderReplies (response: Dict | List, methodName: string): Promise<Dict> {
-        const options = this.safeDict (this.options, 'createOrder', {});
+        const options: Dict = this.options['createOrder'];
         const autoConfirm = this.safeBool (options, 'autoConfirmOrderReplies', true);
         const maxReplies = this.safeInteger (options, 'maxReplies', 10);
         const errorPrefix: string = this.id + ' ' + methodName + '() ';
@@ -3825,7 +3825,7 @@ export default class interactivebrokers extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'fetchOrders', {});
+        const options: Dict = this.options['fetchOrders'];
         const retryDelay = this.safeInteger (options, 'retryDelay', 500);
         const force = this.safeBool (params, 'force', this.safeBool (options, 'force', true));
         const query = this.omit (params, 'force');
@@ -4031,7 +4031,7 @@ export default class interactivebrokers extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        const options = this.safeDict (this.options, 'fetchMyTrades', {});
+        const options: Dict = this.options['fetchMyTrades'];
         let defaultMethod = 'privateGetIserverAccountTrades';
         if (symbol !== undefined) {
             const symbolMarket = this.market (symbol);
@@ -4100,7 +4100,7 @@ export default class interactivebrokers extends Exchange {
         if (market === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions');
         }
-        const options = this.safeDict (this.options, 'fetchMyTrades', {});
+        const options: Dict = this.options['fetchMyTrades'];
         const [ accountId, accountQuery ] = await this.loadAccountId (params);
         const [ currency, query ] = this.handleOptionAndParams (accountQuery, 'fetchMyTrades', 'currency', this.safeString (options, 'transactionsCurrency', 'USD'));
         let days = this.safeInteger (options, 'transactionsDays', 90);
@@ -4669,7 +4669,7 @@ export default class interactivebrokers extends Exchange {
             this.setValidateServerSsl (false);
         }
         const isAccountsPath = (path === 'iserver/accounts') || (path === 'v1/api/iserver/accounts');
-        const options = this.safeDict (this.options, 'queryAccountsFirst', {});
+        const options: Dict = this.options['queryAccountsFirst'];
         const retries = this.safeInteger (options, 'retries', 3);
         const retryDelay = this.safeInteger (options, 'retryDelay', 1000);
         for (let i = 0; i <= retries; i++) {

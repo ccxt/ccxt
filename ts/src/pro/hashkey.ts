@@ -64,8 +64,7 @@ export default class hashkey extends hashkeyRest {
             'topic': topic,
             'event': 'sub',
         };
-        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
-        const url = wsUrls['public'];
+        const url: string = this.urls['api']['ws']['public'];
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
     }
 
@@ -76,7 +75,7 @@ export default class hashkey extends hashkeyRest {
     }
 
     getPrivateUrl (listenKey: Str): string {
-        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private');
+        const wsUrl: Str = this.urls['api']['ws']['private'];
         if ((wsUrl === undefined) || (listenKey === undefined)) {
             throw new ExchangeError (this.id + ' getPrivateUrl() requires a private websocket url and a listen key');
         }
@@ -777,7 +776,7 @@ export default class hashkey extends hashkeyRest {
         if (subscribeHash in client.subscriptions) {
             return;
         }
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const snapshot = this.safeBool (options, 'fetchBalanceSnapshot', true);
         if (snapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';

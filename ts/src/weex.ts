@@ -1607,7 +1607,7 @@ export default class weex extends Exchange {
         }
         const until = this.safeInteger (paramsPaginate, 'until');
         const [ historical, paramsHistorical ] = this.handleOptionBoolAndParams (paramsPaginate, 'fetchOHLCV', 'historical', false);
-        const timeframeOption = this.safeDict (this.options, 'timeframes', {});
+        const timeframeOption: Dict = this.options['timeframes'];
         const contractTimeframes = this.safeDict (timeframeOption, 'contract', {});
         const market = this.market (symbol);
         const request: Dict = {
@@ -3439,7 +3439,7 @@ export default class weex extends Exchange {
             return await this.fetchPaginatedCallDynamic ('fetchLedger', code, since, limit, paramsPaginate, maxLimit);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchLedger', undefined, paramsPaginate);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const accountType = this.safeString (accountsByType, marketType, marketType);
         const request: Dict = {};
         let currency: Currency = undefined;

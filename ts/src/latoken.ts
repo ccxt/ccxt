@@ -723,7 +723,7 @@ export default class latoken extends Exchange {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const types = this.safeDict (this.options, 'types', {});
+        const types: Dict = this.options['types'];
         const accountType = this.safeString (types, type, type);
         const balancesByType = this.groupBy (response, 'type');
         const balances: Dict[] = this.safeList (balancesByType, accountType, []);
@@ -1112,7 +1112,7 @@ export default class latoken extends Exchange {
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     override async fetchTradingFee (symbol: string, params: Dict = {}): Promise<TradingFeeInterface> {
-        const options = this.safeDict (this.options, 'fetchTradingFee', {});
+        const options: Dict = this.options['fetchTradingFee'];
         const defaultMethod = this.safeString (options, 'method', 'fetchPrivateTradingFee');
         const method = this.safeString (params, 'method', defaultMethod);
         const paramsOmitted: Dict = this.omit (params, 'method');
@@ -2002,7 +2002,7 @@ export default class latoken extends Exchange {
                 requestBody = this.json (query);
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

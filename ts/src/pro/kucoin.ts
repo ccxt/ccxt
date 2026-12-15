@@ -226,7 +226,7 @@ export default class kucoin extends kucoinRest {
             'symbol': market['id'],
         };
         const message = this.extend (request, params);
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), urlType);
+        const url = this.safeString (this.urls['api']['ws'], urlType);
         const client = this.client (url);
         if (!(messageHash in client.subscriptions)) {
             client.subscriptions[requestId] = messageHash;
@@ -262,7 +262,7 @@ export default class kucoin extends kucoinRest {
 
     async getUtaUrl (): Promise<string> {
         const utaToken = await this.authenticateUta ();
-        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private');
+        const wsUrl: Str = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' getUtaUrl() has no private websocket url');
         }
@@ -280,7 +280,7 @@ export default class kucoin extends kucoinRest {
         const now = this.milliseconds ();
         const expired = (now - lastUpdate) >= refreshInterval;
         const messageHash = 'utaToken';
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const url: string = this.urls['api']['ws']['private'];
         const client = this.client (url);
         if ((utaToken === undefined) || expired) {
             if (messageHash in client.futures) {
@@ -532,7 +532,7 @@ export default class kucoin extends kucoinRest {
             'symbols': this.marketIds (symbols),
         };
         const message = this.extend (request, params);
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), urlType);
+        const url = this.safeString (this.urls['api']['ws'], urlType);
         const client = this.client (url);
         const messageHashWithSymbols = channel + ':' + symbols.join (',');
         if (!(messageHashWithSymbols in client.subscriptions)) {
@@ -2689,7 +2689,7 @@ export default class kucoin extends kucoinRest {
             type = this.safeString (paramsUta, 'type', defaultType);
         }
         const paramsOmitted: Dict = this.omit (paramsUta, 'type');
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const uniformType = this.safeString (accountsByType, type, type);
         const isClassicFuturesMethod = (uniformType === 'contract');
         const url: string = (utaOption === true) ? await this.getUtaUrl () : await this.negotiate (true, isClassicFuturesMethod);
@@ -2727,7 +2727,7 @@ export default class kucoin extends kucoinRest {
     }
 
     shouldAwaitBalanceSnapshot (): boolean {
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
         return fetchBalanceSnapshot && awaitBalanceSnapshot;
@@ -2737,7 +2737,7 @@ export default class kucoin extends kucoinRest {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -2846,7 +2846,7 @@ export default class kucoin extends kucoinRest {
         if (topic === '/contractAccount/wallet') {
             requestAccountType = 'contract';
         }
-        const accountsByType = this.safeDict (this.options, 'accountsByType');
+        const accountsByType: Dict = this.options['accountsByType'];
         const uniformType = this.safeString (accountsByType, requestAccountType, 'trade');
         if (uniformType !== undefined) {
             if (!(uniformType in this.balance)) {

@@ -530,7 +530,7 @@ export default class mexc extends mexcRest {
     async watchSpotPublic (channel: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         const unsubscribed = this.safeBool (params, 'unsubscribed', false);
         const paramsOmitted: Dict = this.omit (params, [ 'unsubscribed' ]);
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'spot', '');
+        const url: string = this.urls['api']['ws']['spot'];
         let method: Str = 'SUBSCRIPTION';
         if (unsubscribed) {
             method = 'UNSUBSCRIPTION';
@@ -548,7 +548,7 @@ export default class mexc extends mexcRest {
     async watchSpotPrivate (channel: string, messageHash: string, params: Dict = {}): Promise<unknown> {
         this.checkRequiredCredentials ();
         const listenKey = await this.authenticate (channel);
-        const wsUrl = this.safeString (this.urls['api']['ws'], 'spot');
+        const wsUrl: Str = this.urls['api']['ws']['spot'];
         if ((wsUrl === undefined) || (listenKey === undefined)) {
             throw new ExchangeError (this.id + ' watchSpotPrivate() requires a spot websocket url and a listen key');
         }
@@ -561,7 +561,7 @@ export default class mexc extends mexcRest {
     }
 
     async watchSwapPublic (channel: string, messageHash: string, requestParams: Dict, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'swap', '');
+        const url: string = this.urls['api']['ws']['swap'];
         const request: Dict = {
             'method': channel,
             'param': requestParams,
@@ -609,7 +609,7 @@ export default class mexc extends mexcRest {
         const market = this.market (symbol);
         const symbolValue = market['symbol'];
         const messageHash = 'candles:' + symbolValue + ':' + timeframe;
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframeId = this.safeString (timeframes, timeframe);
         const ohlcv: ArrayCacheByTimestamp = await this.subscribeOHLCV (market, messageHash, timeframeId, params);
         this.requireValue (ohlcv, 'watchOHLCV() ohlcv is required');
@@ -716,7 +716,7 @@ export default class mexc extends mexcRest {
             market = this.safeMarket (marketId);
             parsed = this.parseWsOHLCV (rawOhlcv, market);
         }
-        const timeframe = this.findTimeframe (timeframeId, this.safeDict (this.options, 'timeframes', {}));
+        const timeframe = this.findTimeframe (timeframeId, this.options['timeframes']);
         if (timeframe === undefined) {
             return;
         }
@@ -1803,7 +1803,7 @@ export default class mexc extends mexcRest {
         let channel: Str = undefined;
         if (market['spot']) {
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
-            url = this.safeString (this.urls['api']['ws'], 'spot');
+            url = this.urls['api']['ws']['spot'];
             params['unsubscribed'] = true;
             this.spawn (this.watchSpotPublic, channel, messageHash, params);
         } else {
@@ -1811,7 +1811,7 @@ export default class mexc extends mexcRest {
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            url = this.safeString (this.urls['api']['ws'], 'swap');
+            url = this.urls['api']['ws']['swap'];
             this.spawn (this.watchSwapPublic, channel, messageHash, requestParams, params);
         }
         const client = this.client (url);
@@ -1942,18 +1942,18 @@ export default class mexc extends mexcRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframeId = this.safeString (timeframes, timeframe);
         const messageHash = 'unsubscribe:candles:' + market['symbol'] + ':' + timeframe;
         let url: Str = undefined;
         if (market['spot']) {
-            url = this.safeString (this.urls['api']['ws'], 'spot');
+            url = this.urls['api']['ws']['spot'];
             const spotTimeframeId: string = this.safeString (timeframes, timeframe, '');
             const channel = 'spot@public.kline.v3.api.pb@' + this.safeString (market, 'id', '') + '@' + spotTimeframeId;
             params['unsubscribed'] = true;
             this.spawn (this.watchSpotPublic, channel, messageHash, params);
         } else {
-            url = this.safeString (this.urls['api']['ws'], 'swap');
+            url = this.urls['api']['ws']['swap'];
             const channel = 'unsub.kline';
             const requestParams: Dict = {
                 'symbol': market['id'],
@@ -1983,13 +1983,13 @@ export default class mexc extends mexcRest {
         const messageHash = 'unsubscribe:orderbook:' + market['symbol'];
         let url: Str = undefined;
         if (market['spot']) {
-            url = this.safeString (this.urls['api']['ws'], 'spot');
+            url = this.urls['api']['ws']['spot'];
             const [ frequency, paramsFrequency ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'frequency', '100ms');
             const channel = 'spot@public.aggre.depth.v3.api.pb@' + frequency + '@' + this.safeString (market, 'id', '');
             paramsFrequency['unsubscribed'] = true;
             this.spawn (this.watchSpotPublic, channel, messageHash, paramsFrequency);
         } else {
-            url = this.safeString (this.urls['api']['ws'], 'swap');
+            url = this.urls['api']['ws']['swap'];
             const channel = 'unsub.depth';
             const requestParams: Dict = {
                 'symbol': market['id'],
@@ -2018,12 +2018,12 @@ export default class mexc extends mexcRest {
         const messageHash = 'unsubscribe:trades:' + market['symbol'];
         let url: Str = undefined;
         if (market['spot']) {
-            url = this.safeString (this.urls['api']['ws'], 'spot');
+            url = this.urls['api']['ws']['spot'];
             const channel = 'spot@public.aggre.deals.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
             params['unsubscribed'] = true;
             this.spawn (this.watchSpotPublic, channel, messageHash, params);
         } else {
-            url = this.safeString (this.urls['api']['ws'], 'swap');
+            url = this.urls['api']['ws']['swap'];
             const channel = 'unsub.deal';
             const requestParams: Dict = {
                 'symbol': market['id'],
@@ -2139,7 +2139,7 @@ export default class mexc extends mexcRest {
             const listenKeyRefreshRate = this.safeInteger (this.options, 'listenKeyRefreshRate', 1200000);
             this.delay (listenKeyRefreshRate, this.keepAliveListenKey, listenKey, params);
         } catch (error) {
-            const wsUrl = this.safeString (this.urls['api']['ws'], 'spot');
+            const wsUrl: Str = this.urls['api']['ws']['spot'];
             if (wsUrl === undefined) {
                 throw new ExchangeError (this.id + ' keepAliveListenKey() has no spot websocket url');
             }

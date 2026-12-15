@@ -100,7 +100,7 @@ export default class bullish extends bullishRest {
             'params': request,
             'id': id,
         };
-        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
+        const wsUrl: Str = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
         }
@@ -121,7 +121,7 @@ export default class bullish extends bullishRest {
      * @returns {any} status of the unwatch request
      */
     async unsubscribePublic (url: string, topic: string, messageHash: string, symbol: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
-        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
+        const wsUrl: Str = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' unsubscribePublic() has no public websocket url');
         }
@@ -171,8 +171,7 @@ export default class bullish extends bullishRest {
     }
 
     async watchPrivate (messageHash: string, subscribeHash: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
-        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
-        const url = wsUrls['private'];
+        const url: string = this.urls['api']['ws']['private'];
         const token = await this.handleToken ();
         const cookies: Dict = {
             'JWT_COOKIE': token,
@@ -205,8 +204,7 @@ export default class bullish extends bullishRest {
      * @returns {any} status of the unwatch request
      */
     async unsubscribePrivate (topic: string, subscribeHash: string, request: Dict = {}, params: Dict = {}): Promise<unknown> {
-        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
-        const url = wsUrls['private'];
+        const url: string = this.urls['api']['ws']['private'];
         const token = await this.handleToken ();
         const cookies: Dict = {
             'JWT_COOKIE': token,
@@ -365,7 +363,7 @@ export default class bullish extends bullishRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const wsUrl = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public');
+        const wsUrl: Str = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTicker() has no public websocket url');
         }

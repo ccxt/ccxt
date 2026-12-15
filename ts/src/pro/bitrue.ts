@@ -330,7 +330,6 @@ export default class bitrue extends bitrueRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + symbol;
-        const wsUrls = this.safeDict (this.urls['api'], 'ws', {});
         let url: Str = undefined;
         let channel: Str = undefined;
         let cbId: Str = undefined;
@@ -340,12 +339,12 @@ export default class bitrue extends bitrueRest {
             const wsId = 'e_' + baseIdLower + quoteIdLower;
             channel = 'market_' + wsId + '_depth_step0';
             cbId = wsId;
-            url = wsUrls['futurePublic'];
+            url = this.urls['api']['ws']['futurePublic'];
         } else {
             const marketIdLowercase = this.safeStringLower (market, 'id', '');
             channel = 'market_' + marketIdLowercase + '_simple_depth_step0';
             cbId = marketIdLowercase;
-            url = wsUrls['public'];
+            url = this.urls['api']['ws']['public'];
         }
         const message: Dict = {
             'event': 'sub',
@@ -491,7 +490,7 @@ export default class bitrue extends bitrueRest {
      * @returns {boolean} true
      */
     async unSubscribe (subHash: string, channel: string, cbId: string, subscription: Dict, params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'futurePublic', '');
+        const url: string = this.urls['api']['ws']['futurePublic'];
         const client = this.client (url);
         if (subHash in client.subscriptions) {
             const request: Dict = {
@@ -542,8 +541,7 @@ export default class bitrue extends bitrueRest {
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_trade_ticker';
         const messageHash = 'trades:' + symbolValue;
-        const wsUrls = this.safeDict (this.urls['api'], 'ws', {});
-        const url = wsUrls['futurePublic'];
+        const url: string = this.urls['api']['ws']['futurePublic'];
         const message: Dict = {
             'event': 'sub',
             'params': {
@@ -686,7 +684,7 @@ export default class bitrue extends bitrueRest {
         if (!market['swap']) {
             throw new NotSupported (this.id + ' watchOHLCV is only supported for swap markets');
         }
-        const futuresTimeframes = this.safeDict (this.options, 'futuresTimeframes', {});
+        const futuresTimeframes: Dict = this.options['futuresTimeframes'];
         const interval = this.safeString (futuresTimeframes, timeframe);
         if (interval === undefined) {
             throw new NotSupported (this.id + ' watchOHLCV does not support timeframe ' + timeframe);
@@ -696,8 +694,7 @@ export default class bitrue extends bitrueRest {
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_kline_' + interval;
         const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
-        const wsUrls = this.safeDict (this.urls['api'], 'ws', {});
-        const url = wsUrls['futurePublic'];
+        const url: string = this.urls['api']['ws']['futurePublic'];
         const message: Dict = {
             'event': 'sub',
             'params': {
@@ -733,7 +730,7 @@ export default class bitrue extends bitrueRest {
         if (market['swap'] !== true) {
             throw new NotSupported (this.id + ' unWatchOHLCV is only supported for swap markets');
         }
-        const futuresTimeframes = this.safeDict (this.options, 'futuresTimeframes', {});
+        const futuresTimeframes: Dict = this.options['futuresTimeframes'];
         const interval = this.safeString (futuresTimeframes, timeframe);
         if (interval === undefined) {
             throw new NotSupported (this.id + ' unWatchOHLCV does not support timeframe ' + timeframe);
@@ -777,7 +774,7 @@ export default class bitrue extends bitrueRest {
             return;
         }
         const wsInterval = this.safeString (parts, 4);
-        const futuresTimeframes = this.safeDict (this.options, 'futuresTimeframes', {});
+        const futuresTimeframes: Dict = this.options['futuresTimeframes'];
         const timeframe = this.findTimeframe (wsInterval, futuresTimeframes);
         if (timeframe === undefined) {
             return;
@@ -838,8 +835,7 @@ export default class bitrue extends bitrueRest {
         const wsId = 'e_' + baseIdLower + quoteIdLower;
         const channel = 'market_' + wsId + '_ticker';
         const messageHash = 'ticker:' + symbol;
-        const wsUrls = this.safeDict (this.urls['api'], 'ws', {});
-        const url = wsUrls['futurePublic'];
+        const url: string = this.urls['api']['ws']['futurePublic'];
         const message: Dict = {
             'event': 'sub',
             'params': {
@@ -1023,8 +1019,7 @@ export default class bitrue extends bitrueRest {
                     throw new AuthenticationError (this.id + ' authenticate() received an empty listenKey');
                 }
                 this.options['listenKey'] = key;
-                const wsUrls = this.safeDict (this.urls['api'], 'ws', {});
-                const wsUrl = this.safeString (wsUrls, 'private');
+                const wsUrl: Str = this.urls['api']['ws']['private'];
                 if (wsUrl === undefined) {
                     throw new ExchangeError (this.id + ' authenticate() has no private websocket url');
                 }

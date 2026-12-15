@@ -2161,7 +2161,7 @@ export default class bitget extends Exchange {
 
     async fetchDefaultMarkets (params: Dict = {}): Promise<Market[]> {
         let types: NullableList = undefined;
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         const defaultMarkets = [ 'spot', 'swap' ];
         if (fetchMarketsOptions !== undefined) {
             types = this.safeList (fetchMarketsOptions, 'types', defaultMarkets);
@@ -3298,7 +3298,7 @@ export default class bitget extends Exchange {
         const data = this.safeDict (response, 'data', {});
         const result = this.parseTransaction (data, currency);
         result['type'] = 'withdrawal';
-        const withdrawOptions = this.safeDict (this.options, 'withdraw', {});
+        const withdrawOptions: Dict = this.options['withdraw'];
         const fillResponseFromRequest = this.safeBool (withdrawOptions, 'fillResponseFromRequest', true);
         if (fillResponseFromRequest) {
             result['currency'] = code;
@@ -4457,7 +4457,7 @@ export default class bitget extends Exchange {
                 request['limit'] = limit;
             }
         }
-        const options = this.safeDict (this.options, 'fetchTrades', {});
+        const options: Dict = this.options['fetchTrades'];
         let data: Dict[] = [];
         let productType: Str = undefined;
         [ productType, paramsPaginate ] = this.handleProductTypeAndParams (market, paramsPaginate);
@@ -10506,7 +10506,7 @@ export default class bitget extends Exchange {
         [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTransfers', undefined, params);
         const fromAccount = this.safeString (paramsMarketType, 'fromAccount', type);
         paramsMarketType = this.omit (paramsMarketType, 'fromAccount');
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         type = this.safeString (accountsByType, fromAccount);
         const currency = this.currency (code);
         let request: Dict = {
@@ -10568,7 +10568,7 @@ export default class bitget extends Exchange {
         }
         const [ uta, paramsUTA ] = await this.handleUTAAndParams (params, 'transfer', false);
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromType = this.safeString (accountsByType, fromAccount);
         const toType = this.safeString (accountsByType, toAccount);
         const request: Dict = {
@@ -10631,7 +10631,7 @@ export default class bitget extends Exchange {
         const status = this.safeStringLower (transfer, 'status');
         const currencyId = this.safeString (transfer, 'coin');
         const fromAccountRaw = this.safeString (transfer, 'fromType');
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         const fromAccount = this.safeString (accountsById, fromAccountRaw, fromAccountRaw);
         const toAccountRaw = this.safeString (transfer, 'toType');
         const toAccount = this.safeString (accountsById, toAccountRaw, toAccountRaw);

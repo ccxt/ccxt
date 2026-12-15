@@ -3221,7 +3221,7 @@ export default class htx extends Exchange {
         //     }
         //
         const typeId = this.safeString (account, 'type');
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         const type = this.safeString (accountsById, typeId, typeId);
         return {
             'info': account,
@@ -5217,7 +5217,7 @@ export default class htx extends Exchange {
         request['type'] = sideStr + '-' + orderType;
         const clientOrderId = this.safeString2 (paramsPostOnly, 'clientOrderId', 'client-order-id'); // must be 64 chars max and unique within 24 hours
         if (clientOrderId === undefined) {
-            const broker = this.safeDict (this.options, 'broker', {});
+            const broker: Dict = this.options['broker'];
             const brokerId = this.safeString (broker, 'id', '');
             request['client-order-id'] = brokerId + this.uuid ();
         } else {
@@ -5459,7 +5459,7 @@ export default class htx extends Exchange {
                 request['lever_rate'] = this.safeIntegerN (query, [ 'leverRate', 'lever_rate', 'leverage' ], 1);
             }
         }
-        const broker = this.safeDict (this.options, 'broker', {});
+        const broker: Dict = this.options['broker'];
         const brokerId = this.safeString (broker, 'id');
         request['channel_code'] = brokerId;
         const paramsOmitted: Dict = this.omit (query, [ 'reduceOnly', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'triggerType', 'leverRate', 'timeInForce', 'leverage', 'trailingPercent', 'trailingTriggerPrice', 'hedged' ]);
@@ -6847,7 +6847,7 @@ export default class htx extends Exchange {
             amountPrecision = '0';
         }
         let amountValue = this.parseNumber (amountPrecision);
-        const withdrawOptions = this.safeDict (this.options, 'withdraw', {});
+        const withdrawOptions: Dict = this.options['withdraw'];
         const includeFee = this.safeBool (withdrawOptions, 'includeFee', false);
         let paramsFee: Dict = paramsNetwork;
         if (includeFee) {
@@ -6918,7 +6918,7 @@ export default class htx extends Exchange {
         //         "transfer_time": 1770357494000
         //     }
         //
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         const id = this.safeString2 (transfer, 'transfer_id', 'data');
         const currencyId = this.safeString (transfer, 'currency');
         const code = this.safeCurrencyCode (currencyId, currency);
@@ -7644,10 +7644,9 @@ export default class htx extends Exchange {
     }
 
     resolveHostname (type: Str, levelOneNestedPath: Str, levelTwoNestedPath: Str): string {
-        const hostnames = this.safeDict (this.urls, 'hostnames', {});
-        const typeHosts = this.safeDict (hostnames, type);
+        const typeHosts = this.safeDict (this.urls['hostnames'], type);
         if (typeHosts === undefined) {
-            return this.safeString (hostnames, type, '');
+            return this.safeString (this.urls['hostnames'], type, '');
         }
         const nestedHosts = this.safeDict (typeHosts, levelOneNestedPath);
         if (nestedHosts === undefined) {
@@ -7741,7 +7740,7 @@ export default class htx extends Exchange {
             } else if (access === 'private') {
                 this.checkRequiredCredentials ();
                 if (method === 'POST') {
-                    const options = this.safeDict (this.options, 'broker', {});
+                    const options: Dict = this.options['broker'];
                     const id = this.safeString (options, 'id', 'AA03022abc');
                     if (!isArrayParams) {
                         if ((pathString.indexOf ('cancel') < 0) && (pathString.indexOf ('batch') < 0) && pathString.endsWith ('order')) {

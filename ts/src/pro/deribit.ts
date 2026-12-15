@@ -879,7 +879,7 @@ export default class deribit extends deribitRest {
         const rawTimeframe = this.safeString (parts, 3);
         const market = this.safeMarket (marketId);
         const symbol: string = this.safeString (market, 'symbol', '');
-        const wsOptions: Dict = this.safeDict (this.options, 'ws', {});
+        const wsOptions: Dict = this.options['ws'];
         const timeframes: Dict = this.safeDict (wsOptions, 'timeframes', {});
         const unifiedTimeframe = this.findTimeframe (rawTimeframe, timeframes);
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});

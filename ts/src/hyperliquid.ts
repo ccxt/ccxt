@@ -917,7 +917,7 @@ export default class hyperliquid extends Exchange {
             // const marketParts = marketName.split ('/');
             // const baseName = this.safeString (marketParts, 0);
             // const quoteId = this.safeString (marketParts, 1);
-            const fees = this.safeDict (this.fees, 'spot', {});
+            const fees: Dict = this.fees['spot'];
             const taker = this.safeNumber (fees, 'taker');
             const maker = this.safeNumber (fees, 'maker');
             const tokensPos = this.safeList (market, 'tokens', []);
@@ -1076,7 +1076,7 @@ export default class hyperliquid extends Exchange {
                 symbol = symbolBase + ':' + settle;
             }
         }
-        const fees = this.safeDict (this.fees, 'swap', {});
+        const fees: Dict = this.fees['swap'];
         const taker = this.safeNumber (fees, 'taker');
         const maker = this.safeNumber (fees, 'maker');
         const amountPrecisionStr = this.safeString (market, 'szDecimals');

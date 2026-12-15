@@ -818,7 +818,7 @@ export default class btcbox extends Exchange {
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiName = api[0];
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -828,7 +828,7 @@ export default class btcbox extends Exchange {
                 url = apiUrl + '/' + this.version + '/' + path + '?' + this.urlencode (params);
             }
         } else if (apiName === 'webApi') {
-            url = this.safeString (this.urls, 'www', '') + '/' + path;
+            url = (this.urls['www'] as string) + '/' + path;
         } else {
             this.checkRequiredCredentials ();
             const nonce = this.numberToString (this.nonce ());

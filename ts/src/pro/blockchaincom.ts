@@ -66,7 +66,7 @@ export default class blockchaincom extends blockchaincomRest {
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.authenticate (params);
         const messageHash = 'balance';
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const subscribe: Dict = {
             'action': 'subscribe',
             'channel': 'balances',
@@ -160,7 +160,7 @@ export default class blockchaincom extends blockchaincomRest {
             'granularity': this.parseNumber (interval),
         };
         const request = this.deepExtend (subscribe, params);
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash, request);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -232,7 +232,7 @@ export default class blockchaincom extends blockchaincomRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const messageHash = 'ticker:' + symbolValue;
         const subscribe: Dict = {
             'action': 'subscribe',
@@ -344,7 +344,7 @@ export default class blockchaincom extends blockchaincomRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const messageHash = 'trades:' + symbolValue;
         const subscribe: Dict = {
             'action': 'subscribe',
@@ -450,7 +450,7 @@ export default class blockchaincom extends blockchaincomRest {
             const market = this.market (symbol);
             symbolResolved = market['symbol'];
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const message: Dict = {
             'action': 'subscribe',
             'channel': 'trading',
@@ -664,7 +664,7 @@ export default class blockchaincom extends blockchaincomRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const type = this.safeString (params, 'type', 'l2');
         const paramsOmitted: Dict = this.omit (params, 'type');
         const messageHash = 'orderbook:' + symbol + ':' + type;
@@ -794,7 +794,7 @@ export default class blockchaincom extends blockchaincomRest {
     }
 
     async authenticate (params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);

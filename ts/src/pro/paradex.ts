@@ -84,7 +84,7 @@ export default class paradex extends paradexRest {
     }
 
     getWsUrl (): string {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         if (!this.safeBool (this.options, 'sbe', true)) {
             return url;
         } else {

@@ -1935,10 +1935,9 @@ export default class binance extends Exchange {
      */
     override sign (path: string, api: string[] = [ 'sapi' ], method: string = 'GET', params: Dict = {}): Dict {
         const apiGroup: string = api[0];
-        const baseUrls: Dict = this.safeDict (this.urls, 'api', {});
-        let baseUrl: string = this.safeString (baseUrls, apiGroup, '');
+        let baseUrl: string = this.safeString (this.urls['api'], apiGroup, '');
         if (baseUrl === '') {
-            baseUrl = this.safeString (baseUrls, 'sapi', '');
+            baseUrl = this.urls['api']['sapi'];
         }
         let url = baseUrl + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));

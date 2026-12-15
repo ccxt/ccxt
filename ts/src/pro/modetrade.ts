@@ -81,9 +81,7 @@ export default class modetrade extends modetradeRest {
     }
 
     async watchPublic (messageHash: string, message: Dict): Promise<unknown> {
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const wsUrl = this.safeString (wsUrls, 'public');
+        const wsUrl: Str = this.urls['api']['ws']['public'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPublic() has no public websocket url');
         }
@@ -636,9 +634,7 @@ export default class modetrade extends modetradeRest {
 
     async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const wsUrl = this.safeString (wsUrls, 'private');
+        const wsUrl: Str = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' authenticate() has no private websocket url');
         }
@@ -672,9 +668,7 @@ export default class modetrade extends modetradeRest {
 
     async watchPrivate (messageHash: string, message: Dict, params: Dict = {}): Promise<unknown> {
         await this.authenticate (params);
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const wsUrl = this.safeString (wsUrls, 'private');
+        const wsUrl: Str = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPrivate() has no private websocket url');
         }
@@ -689,9 +683,7 @@ export default class modetrade extends modetradeRest {
 
     async watchPrivateMultiple (messageHashes: string[], message: Dict, params: Dict = {}): Promise<Position[]> {
         await this.authenticate (params);
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const wsUrl = this.safeString (wsUrls, 'private');
+        const wsUrl: Str = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPrivateMultiple() has no private websocket url');
         }
@@ -1071,9 +1063,7 @@ export default class modetrade extends modetradeRest {
         } else {
             messageHashes.push ('positions');
         }
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const wsUrl = this.safeString (wsUrls, 'private');
+        const wsUrl: Str = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchPositions() has no private websocket url');
         }

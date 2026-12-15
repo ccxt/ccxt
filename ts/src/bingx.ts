@@ -5442,7 +5442,7 @@ export default class bingx extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('transfer', undefined, params);
         const fromIdMapped = this.safeString (accountsByType, fromAccount, fromAccount);
         const toIdMapped = this.safeString (accountsByType, toAccount, toAccount);
@@ -5506,7 +5506,7 @@ export default class bingx extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromAccount = this.safeString (params, 'fromAccount');
         const toAccount = this.safeString (params, 'toAccount');
         const transferId = this.safeString (params, 'transferId');
@@ -5561,7 +5561,7 @@ export default class bingx extends Exchange {
         const currencyId = this.safeString (transfer, 'asset');
         const currencyCode = this.safeCurrencyCode (currencyId, currency);
         const status = this.safeString (transfer, 'status');
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         const fromId = this.safeString (transfer, 'fromAccount');
         const toId = this.safeString (transfer, 'toAccount');
         const fromAccount = this.safeString (accountsById, fromId, fromId);
@@ -5649,7 +5649,7 @@ export default class bingx extends Exchange {
         if (network !== undefined) {
             return this.safeDict (addressStructures, network) as DepositAddress;
         } else {
-            const options = this.safeDict (this.options, 'defaultNetworks');
+            const options: Dict = this.options['defaultNetworks'];
             const defaultNetworkForCurrency = this.safeString (options, code);
             if (defaultNetworkForCurrency !== undefined) {
                 return this.safeDict (addressStructures, defaultNetworkForCurrency) as DepositAddress;

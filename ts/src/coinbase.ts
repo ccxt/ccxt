@@ -1675,8 +1675,8 @@ export default class coinbase extends Exchange {
         const marketType = this.safeStringLower (market, 'product_type');
         const tradingDisabled = this.safeBool (market, 'trading_disabled', false);
         const stablePairs = this.safeList (this.options, 'stablePairs', []);
-        const defaultTakerFee = this.safeNumber (this.fees['trading'], 'taker');
-        const defaultMakerFee = this.safeNumber (this.fees['trading'], 'maker');
+        const defaultTakerFee = this.fees['trading']['taker'];
+        const defaultMakerFee = this.fees['trading']['maker'];
         const takerFee = this.inArray (id, stablePairs) ? 0.00001 : this.safeNumber (feeTier, 'taker_fee_rate', defaultTakerFee);
         const makerFee = this.inArray (id, stablePairs) ? 0.0 : this.safeNumber (feeTier, 'maker_fee_rate', defaultMakerFee);
         return this.safeMarketStructure ({
@@ -5345,7 +5345,7 @@ export default class coinbase extends Exchange {
                 fullPath += '?' + this.urlencodeWithArrayRepeat (query);
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }

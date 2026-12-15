@@ -533,7 +533,7 @@ export default class btcmarkets extends Exchange {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        const fees = this.safeDict (this.safeDict (this.options, 'fees', {}), quote, this.fees);
+        const fees = this.safeDict (this.options['fees'], quote, this.fees);
         const pricePrecision = this.parseNumber (this.parsePrecision (this.safeString (market, 'priceDecimals')));
         const minAmount = this.safeNumber (market, 'minOrderAmount');
         const maxAmount = this.safeNumber (market, 'maxOrderAmount');

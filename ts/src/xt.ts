@@ -4403,7 +4403,7 @@ export default class xt extends Exchange {
         const [ tagWithdrawTag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
         this.checkAddress (address, code, tagWithdrawTag);
         const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
-        const networkIdsByCodes = this.safeDict (this.options, 'networks', {});
+        const networkIdsByCodes: Dict = this.options['networks'];
         const networkId = this.safeString2 (networkIdsByCodes, networkCode, code, code);
         const request: Dict = {
             'currency': currency['id'],
@@ -5616,7 +5616,7 @@ export default class xt extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsById');
+        const accountsByType: Dict = this.options['accountsById'];
         const fromAccountId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toAccountId = this.safeString (accountsByType, toAccount, toAccount);
         const amountString = this.currencyToPrecision (code, amount);

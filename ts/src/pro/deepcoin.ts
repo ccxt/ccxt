@@ -137,8 +137,7 @@ export default class deepcoin extends deepcoinRest {
 
     async watchPublic (market: Market, messageHash: string, topicID: string, params: Dict = {}, suffix: string = ''): Promise<unknown> {
         const marketType = this.safeString (market, 'type', '');
-        const wsUrls = this.safeDict (this.urls['api'], 'ws');
-        const url = this.safeString (this.safeDict (wsUrls, 'public'), marketType, '');
+        const url = this.safeString (this.urls['api']['ws']['public'], marketType, '');
         const requestId = this.requestId ();
         const request = this.createPublicRequest (market, requestId, topicID, suffix);
         const subscription = {
@@ -150,8 +149,7 @@ export default class deepcoin extends deepcoinRest {
 
     async unWatchPublic (market: MarketInterface, messageHash: string, topicID: string, params: Dict = {}, subscription: Dict = {}, suffix: string = ''): Promise<unknown> {
         const marketType = this.safeString (market, 'type', '');
-        const wsUrls = this.safeDict (this.urls['api'], 'ws');
-        const url = this.safeString (this.safeDict (wsUrls, 'public'), marketType, '');
+        const url = this.safeString (this.urls['api']['ws']['public'], marketType, '');
         const requestId = this.requestId ();
         const client = this.client (url);
         const existingSubscription = this.safeDict (client.subscriptions, messageHash);
@@ -173,7 +171,7 @@ export default class deepcoin extends deepcoinRest {
     async watchPrivate (messageHash: string, params: Dict = {}): Promise<ArrayCacheBySymbolById> {
         await this.authenticate ();
         const listenKey: string = this.safeString (this.options, 'listenKey', '');
-        return await this.watch (this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '') + '?listenKey=' + listenKey, messageHash, undefined, 'private', params);
+        return await this.watch ((this.urls['api']['ws']['private'] as string) + '?listenKey=' + listenKey, messageHash, undefined, 'private', params);
     }
 
     async authenticate (params: Dict = {}): Promise<Str> {
@@ -573,7 +571,7 @@ export default class deepcoin extends deepcoinRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const interval = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
         const suffix = '_' + interval;
@@ -601,7 +599,7 @@ export default class deepcoin extends deepcoinRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const interval = this.safeString (timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
         const suffix = '_' + interval;
@@ -1142,7 +1140,7 @@ export default class deepcoin extends deepcoinRest {
         } else {
             messageHashes.push (messageHash);
         }
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '') + '?listenKey=' + listenKey;
+        const url = (this.urls['api']['ws']['private'] as string) + '?listenKey=' + listenKey;
         const positions = await this.watchMultiple (url, messageHashes, params, [ 'private' ]);
         if (this.newUpdates) {
             return positions;

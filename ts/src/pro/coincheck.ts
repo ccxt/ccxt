@@ -63,7 +63,7 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
             'channel': this.safeString (market, 'id', '') + '-orderbook',
@@ -121,7 +121,7 @@ export default class coincheck extends coincheckRest {
         }
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'type': 'subscribe',
             'channel': this.safeString (market, 'id', '') + '-trades',

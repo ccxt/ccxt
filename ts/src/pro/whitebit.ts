@@ -283,7 +283,7 @@ export default class whitebit extends whitebitRest {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
         const method = 'market_subscribe';
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const id = this.incrementingNonce ();
         const messageHashes: string[] = [];
         const args: List = [];
@@ -777,7 +777,7 @@ export default class whitebit extends whitebitRest {
         } else {
             messageHash += 'margin';
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         this.setBalanceCache (client, type, messageHash);
         const [ fetchBalanceSnapshot, paramsFetchBalanceSnapshot ] = this.handleOptionBoolAndParams (paramsMarketType, 'watchBalance', 'fetchBalanceSnapshot', true);
@@ -897,7 +897,7 @@ export default class whitebit extends whitebitRest {
     }
 
     async watchPublic (messageHash: string, method: string, reqParams: List, params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const id = this.incrementingNonce ();
         const request: Dict = {
             'id': id,
@@ -912,7 +912,7 @@ export default class whitebit extends whitebitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: Str = this.urls['api']['ws'];
         const id = this.incrementingNonce ();
         let request: NullableDict = undefined;
         let marketIds: List = [];
@@ -975,7 +975,7 @@ export default class whitebit extends whitebitRest {
     async watchPrivate (messageHash: string, method: string, reqParams: List, params: Dict = {}): Promise<Balances> {
         this.checkRequiredCredentials ();
         await this.authenticate ();
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const id = this.incrementingNonce ();
         const request: Dict = {
             'id': id,
@@ -988,7 +988,7 @@ export default class whitebit extends whitebitRest {
 
     async authenticate (params: Dict = {}): Promise<number> {
         this.checkRequiredCredentials ();
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const subscribeHash = 'authenticated';
         // handleAuthenticate () resolves the handshake future with 1, so 1 is

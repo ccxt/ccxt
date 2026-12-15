@@ -89,7 +89,7 @@ export default class onetrading extends onetradingRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.authenticate (params);
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const messageHash = 'balance';
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
@@ -312,7 +312,7 @@ export default class onetrading extends onetradingRest {
             messageHash = 'myTrades:' + symbolValue;
         }
         await this.authenticate (params);
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
         const subscribe: Dict = {
@@ -483,7 +483,7 @@ export default class onetrading extends onetradingRest {
             messageHash = 'orders:' + symbolValue;
         }
         await this.authenticate (params);
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const subscribeHash = this.safeString (params, 'channel', 'ACCOUNT_HISTORY');
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
         const subscribe: Dict = {
@@ -1114,8 +1114,8 @@ export default class onetrading extends onetradingRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const marketId: string = this.safeString (market, 'id', '');
-        const url = this.safeString (this.urls['api'], 'ws');
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const url: Str = this.urls['api']['ws'];
+        const timeframes: Dict = this.options['timeframes'];
         const timeframeId = this.safeDict (timeframes, timeframe);
         if (timeframeId === undefined) {
             throw new NotSupported (this.id + ' this interval is not supported, please provide one of the supported timeframes');
@@ -1213,7 +1213,7 @@ export default class onetrading extends onetradingRest {
         const symbol = this.safeSymbol (marketId);
         const dateTime = this.safeString (message, 'time');
         const timeframeId = this.safeDict (message, 'granularity', {});
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframeByGranularity (timeframeId, timeframes);
         const parsed = [
             this.parse8601 (dateTime),
@@ -1384,7 +1384,7 @@ export default class onetrading extends onetradingRest {
         } else {
             marketIds = this.marketIds (symbols);
         }
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: Str = this.urls['api']['ws'];
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
         if ((url !== undefined) && (url in this.clients)) {
@@ -1417,7 +1417,7 @@ export default class onetrading extends onetradingRest {
     }
 
     async authenticate (params: Dict = {}): Promise<boolean> {
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture ('authenticated');

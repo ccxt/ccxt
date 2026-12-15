@@ -433,7 +433,7 @@ export default class bit2me extends Exchange {
             return undefined;
         }
         const status = this.safeString (market, 'marketEnabled');
-        const tradingFees = this.safeDict (this.fees, 'trading');
+        const tradingFees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': id,
             'symbol': base + '/' + quote,
@@ -1691,7 +1691,7 @@ export default class bit2me extends Exchange {
     override async transfer (code: string, amount: number, fromAccount: string, toAccount: string, params: Dict = {}): Promise<TransferEntry> {
         await this.loadMarkets ();
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {
@@ -1803,7 +1803,7 @@ export default class bit2me extends Exchange {
         //
         const currencyId = this.safeString (transfer, 'currency');
         const movementType = this.safeString (transfer, 'movementType');
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         let fromAccount: Str = undefined;
         let toAccount: Str = undefined;
         let id: Str = undefined;

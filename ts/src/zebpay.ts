@@ -309,7 +309,7 @@ export default class zebpay extends Exchange {
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const promisesUnresolved: List = [];
-        const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
+        const fetchMarketsOptions: Dict = this.options['fetchMarkets'];
         const defaultMarkets = [ 'spot', 'swap' ];
         const types = this.safeList (fetchMarketsOptions, 'types', defaultMarkets);
         for (let i = 0; i < types.length; i++) {

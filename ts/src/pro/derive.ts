@@ -61,7 +61,7 @@ export default class derive extends deriveRest {
     }
 
     async watchPublic (messageHash: string, message: Dict, subscription: Dict): Promise<WsOrderBook | Ticker | ArrayCache> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -230,7 +230,7 @@ export default class derive extends deriveRest {
             topics.push ('ticker_slim.' + marketId + '.100');
             messageHashes.push ('bidask:' + marketSymbol);
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request: Dict = {
             'method': 'subscribe',
@@ -381,7 +381,7 @@ export default class derive extends deriveRest {
     }
 
     async unWatchPublic (messageHash: string, message: Dict, subscription: Dict): Promise<unknown> {
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,
@@ -547,7 +547,7 @@ export default class derive extends deriveRest {
 
     async authenticate (params: Dict = {}): Promise<boolean> {
         this.checkRequiredCredentials ();
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
@@ -581,7 +581,7 @@ export default class derive extends deriveRest {
 
     async watchPrivate (messageHash: string, message: Dict, subscription: Dict): Promise<ArrayCacheBySymbolById | Balances | Position[]> {
         await this.authenticate ();
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId (url);
         const request = this.extend (message, {
             'id': requestId,

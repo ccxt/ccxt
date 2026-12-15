@@ -83,7 +83,7 @@ export default class coinbase extends coinbaseRest {
             productIds = [ marketId ];
             authIds.push (marketId);
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         let subscribe = {
             'type': 'subscribe',
             'product_ids': productIds,
@@ -132,7 +132,7 @@ export default class coinbase extends coinbaseRest {
             authIds.push (marketId);
             subscriptionSymbols.push (market['symbol']);
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         // '{"type": "unsubscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channel": "ticker"}'
         let message = {
             'type': 'unsubscribe',
@@ -183,7 +183,7 @@ export default class coinbase extends coinbaseRest {
             authIds.push (marketId);
             messageHashes.push (name + '::' + symbol);
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         let subscribe = {
             'type': 'subscribe',
             'product_ids': productIds,
@@ -229,7 +229,7 @@ export default class coinbase extends coinbaseRest {
             watchMessageHashes.push (name + '::' + symbol);
             unWatchMessageHashes.push ('unsubscribe:' + name + '::' + symbol);
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         let message = {
             'type': 'unsubscribe',
             'product_ids': productIds,

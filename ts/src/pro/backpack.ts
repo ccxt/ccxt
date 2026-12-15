@@ -129,9 +129,7 @@ export default class backpack extends backpackRest {
         const topics: string[] = [];
         const topicNames: string[] = [];
         const messageHashes: string[] = [];
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const url = this.safeString (wsUrls, 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const client = this.client (url);
         const kind = (bidAsk) ? 'bidask' : 'ticker';
         for (let i = 0; i < normalized.length; i++) {
@@ -235,9 +233,7 @@ export default class backpack extends backpackRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const url = this.safeString (wsUrls, 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         let method: Str = 'SUBSCRIBE';
         if (unwatch) {
             method = 'UNSUBSCRIBE';
@@ -256,9 +252,7 @@ export default class backpack extends backpackRest {
 
     async watchPrivate (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false): Promise<unknown> {
         this.checkRequiredCredentials ();
-        const apiUrls = this.safeDict (this.urls, 'api', {});
-        const wsUrls = this.safeDict (apiUrls, 'ws', {});
-        const url = this.safeString (wsUrls, 'private', '');
+        const url: string = this.urls['api']['ws']['private'];
         const instruction = 'subscribe';
         const ts = this.numberToString (this.nonce ());
         let method: Str = 'SUBSCRIBE';

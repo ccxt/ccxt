@@ -522,8 +522,8 @@ export default class krakenfutures extends Exchange {
                 'linear': linear,
                 'inverse': inverse,
                 'contractSize': this.safeNumber (market, 'contractSize'),
-                'taker': this.safeNumber (this.fees['trading'], 'taker'),
-                'maker': this.safeNumber (this.fees['trading'], 'maker'),
+                'taker': this.fees['trading']['taker'],
+                'maker': this.fees['trading']['maker'],
                 'maintenanceMarginRate': undefined,
                 'expiry': expiry,
                 'expiryDatetime': this.iso8601 (expiry),
@@ -555,7 +555,7 @@ export default class krakenfutures extends Exchange {
                 'info': market,
             });
         }
-        const settlementCurrencies = this.safeList (this.safeDict (this.options, 'settlementCurrencies', {}), 'flex', []);
+        const settlementCurrencies = this.safeList (this.options['settlementCurrencies'], 'flex', []);
         const currencies: Dict[] = [];
         for (let i = 0; i < settlementCurrencies.length; i++) {
             const code = this.safeString (settlementCurrencies, i, '');

@@ -71,7 +71,7 @@ export default class gemini extends geminiRest {
             ],
         };
         const subscribeHash = 'l2:' + market['symbol'];
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
         }
@@ -306,7 +306,7 @@ export default class gemini extends geminiRest {
             ],
         };
         const messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframeId;
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOHLCV() has no websocket url');
         }
@@ -406,7 +406,7 @@ export default class gemini extends geminiRest {
             ],
         };
         const subscribeHash = 'l2:' + market['symbol'];
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
         }
@@ -581,7 +581,7 @@ export default class gemini extends geminiRest {
             marketIds.push (marketId);
         }
         const queryStr = marketIds.join (',');
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' helperForWatchMultipleConstruct() has no websocket url');
         }
@@ -697,7 +697,7 @@ export default class gemini extends geminiRest {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        const wsUrl: Str = this.urls['api']['ws'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' watchOrders() has no websocket url');
         }
@@ -991,7 +991,7 @@ export default class gemini extends geminiRest {
             return;
         }
         this.checkRequiredCredentials ();
-        const wsBaseUrl = this.safeString (this.urls['api'], 'ws', '');
+        const wsBaseUrl: string = this.urls['api']['ws'];
         const startIndex = wsBaseUrl.length - 0;
         const urlParamsIndex = url.indexOf ('?');
         const urlLength = url.length - 0;

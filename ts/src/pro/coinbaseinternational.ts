@@ -111,9 +111,9 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
             return 'wss://www.deribit.com/ws/api/v2';
         }
         if (isPrivate) {
-            return this.safeString (this.urls['api'], 'wsPrivate', '');
+            return this.urls['api']['wsPrivate'];
         } else {
-            return this.safeString (this.urls['api'], 'ws', '');
+            return this.urls['api']['ws'];
         }
     }
 
@@ -1014,7 +1014,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
         const resolution = this.safeString (parts, 3);
-        const wsOptions = this.safeDict (this.options, 'ws', {});
+        const wsOptions: Dict = this.options['ws'];
         const timeframes = this.safeDict (wsOptions, 'timeframes', {});
         const timeframe = this.findTimeframe (resolution, timeframes);
         this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});

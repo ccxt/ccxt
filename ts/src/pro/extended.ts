@@ -65,7 +65,7 @@ export default class extended extends extendedRest {
         const symbolValue: string = market['symbol'];
         const messageHash = 'orderbook:' + symbolValue;
         const query = this.urlencode (params);
-        let url = this.safeString (this.urls['api'], 'ws', '') + '/orderbooks/' + this.safeString (market, 'id', '');
+        let url = (this.urls['api']['ws'] as string) + '/orderbooks/' + this.safeString (market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -145,7 +145,7 @@ export default class extended extends extendedRest {
 
     async watchPrivate (messageHash: string, subscription: NullableDict = undefined): Promise<unknown> {
         this.checkRequiredCredentials ();
-        const url = this.safeString (this.urls['api'], 'ws', '') + '/account';
+        const url = (this.urls['api']['ws'] as string) + '/account';
         if ((this.clients === undefined) || !(url in this.clients)) {
             const defaultOptions = {
                 'ws': {
@@ -554,7 +554,7 @@ export default class extended extends extendedRest {
         const symbolValue: string = market['symbol'];
         const messageHash = 'fundingRate:' + symbolValue;
         const query = this.urlencode (params);
-        let url = this.safeString (this.urls['api'], 'ws', '') + '/funding/' + this.safeString (market, 'id', '');
+        let url = (this.urls['api']['ws'] as string) + '/funding/' + this.safeString (market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -628,7 +628,7 @@ export default class extended extends extendedRest {
         const symbolValue: string = market['symbol'];
         const messageHash = 'markPrice:' + symbolValue;
         const query = this.urlencode (params);
-        let url = this.safeString (this.urls['api'], 'ws', '') + '/prices/mark/' + this.safeString (market, 'id', '');
+        let url = (this.urls['api']['ws'] as string) + '/prices/mark/' + this.safeString (market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -691,7 +691,7 @@ export default class extended extends extendedRest {
         const symbolValue: string = market['symbol'];
         const messageHash = 'trades:' + symbolValue;
         const query = this.urlencode (params);
-        let url = this.safeString (this.urls['api'], 'ws', '') + '/publicTrades/' + this.safeString (market, 'id', '');
+        let url = (this.urls['api']['ws'] as string) + '/publicTrades/' + this.safeString (market, 'id', '');
         if (query.length > 0) {
             url += '?' + query;
         }
@@ -792,7 +792,7 @@ export default class extended extends extendedRest {
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const messageHash = 'ohlcv:' + symbolValue + ':' + timeframe + ':' + candleType;
         const query = this.urlencode (this.extend ({ 'interval': interval }, paramsOmitted));
-        const url = this.safeString (this.urls['api'], 'ws', '') + '/candles/' + this.safeString (market, 'id', '') + '/' + candleType + '?' + query;
+        const url = (this.urls['api']['ws'] as string) + '/candles/' + this.safeString (market, 'id', '') + '/' + candleType + '?' + query;
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, undefined, messageHash, {
             'name': 'ohlcv',
             'symbol': symbolValue,

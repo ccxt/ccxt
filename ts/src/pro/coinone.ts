@@ -68,7 +68,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'orderbook:' + market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'ORDERBOOK',
@@ -151,7 +151,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'ticker:' + market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'TICKER',
@@ -283,7 +283,7 @@ export default class coinone extends coinoneRest {
         }
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         const request: Dict = {
             'request_type': 'SUBSCRIBE',
             'channel': 'TRADE',

@@ -543,6 +543,13 @@ export function printStmt(ctx: RustMethodContext, lines: string[], stmt: IRStmt,
                 lines.push(`${pad}return (${rows}).iter().filter_map(|v| if let Value::Dict(d) = v { Some(d.clone()) } else { None }).collect();`);
                 return;
             }
+            if (ctx.method.name === 'safeSymbol') {
+                const sym = coerce(printExpr(ctx, stmt.value), 'String');
+                const body = `if __sym.is_empty() { Value::Null } else { Value::from(__sym) }`;
+                lines.push(`${pad}let __sym = ${sym};`);
+                lines.push(`${pad}return ${ctx.base?.fallible ? `Ok(${body})` : body};`);
+                return;
+            }
         }
         const val = stmt.value ? coerce(printExpr(ctx, stmt.value), ctx.retTy) : defaultInitForTy(ctx.retTy);
         lines.push(`${pad}return ${ctx.base?.fallible ? `Ok(${val})` : val};`);

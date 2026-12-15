@@ -95,7 +95,7 @@ export default class poloniex extends poloniexRest {
     async authenticate (params: Dict = {}): Promise<NullableDict> {
         this.checkRequiredCredentials ();
         const timestamp = this.numberToString (this.milliseconds ());
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const url: string = this.urls['api']['ws']['private'];
         const messageHash = 'authenticated';
         const client = this.client (url);
         const subscribed = (messageHash in client.subscriptions);
@@ -200,7 +200,7 @@ export default class poloniex extends poloniexRest {
      * @returns {object} true once the exchange acknowledges the unsubscribe
      */
     async unSubscribe (name: string, symbols: string[], messageHashes: string[], params: Dict = {}): Promise<unknown> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const request: Dict = {
             'event': 'unsubscribe',
             'channel': [
@@ -220,7 +220,7 @@ export default class poloniex extends poloniexRest {
      * @returns {object} data from the websocket stream
      */
     async tradeRequest (name: string, params: Dict = {}): Promise<Order[]> {
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const url: string = this.urls['api']['ws']['private'];
         const messageHash = this.numberToString (this.nonce ());
         const subscribe: Dict = {
             'id': messageHash,
@@ -406,7 +406,7 @@ export default class poloniex extends poloniexRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const channel = this.safeString (timeframes, timeframe, timeframe);
         if (channel === undefined) {
             throw new BadRequest (this.id + ' watchOHLCV cannot take a timeframe of ' + timeframe);
@@ -433,7 +433,7 @@ export default class poloniex extends poloniexRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const channel = this.safeString (timeframes, timeframe, timeframe);
         if (channel === undefined) {
             throw new BadRequest (this.id + ' unWatchOHLCV cannot take a timeframe of ' + timeframe);
@@ -515,7 +515,7 @@ export default class poloniex extends poloniexRest {
         }
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true, true);
         const name = 'trades';
-        const url = this.safeString (this.urls['api']['ws'], 'public', '');
+        const url: string = this.urls['api']['ws']['public'];
         const marketIds = this.marketIds (symbolsNormalized);
         const subscribe: Dict = {
             'event': 'subscribe',
@@ -590,7 +590,7 @@ export default class poloniex extends poloniexRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const watchOrderBookOptions = this.safeDict (this.options, 'watchOrderBook');
+        const watchOrderBookOptions: Dict = this.options['watchOrderBook'];
         const name = this.safeString (watchOrderBookOptions, 'name', 'book_lv2');
         const [ nameOption, paramsName ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'name', name);
         const orderbook: WsOrderBook = await this.subscribe (nameOption, nameOption, false, [ symbol ], paramsName) as WsOrderBook;
@@ -670,10 +670,10 @@ export default class poloniex extends poloniexRest {
         // balance from a rest snapshot once per subscription - otherwise the
         // first resolves would only list the currencies that changed since
         // subscribing
-        const url = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+        const url: string = this.urls['api']['ws']['private'];
         const client = this.client (url);
         this.setBalanceCache (client, name);
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool (options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -686,7 +686,7 @@ export default class poloniex extends poloniexRest {
         if (type in client.subscriptions) {
             return;
         }
-        const options = this.safeDict (this.options, 'watchBalance');
+        const options: Dict = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool (options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -787,7 +787,7 @@ export default class poloniex extends poloniexRest {
         const marketId = this.safeString (data, 'symbol');
         const symbol = this.safeSymbol (marketId);
         const market = this.safeMarket (symbol);
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframe (channel, timeframes);
         const parsed = this.parseWsOHLCV (data, market);
         if ((symbol !== undefined) && (timeframe !== undefined)) {
@@ -1473,7 +1473,7 @@ export default class poloniex extends poloniexRest {
         //
         const channel = this.safeString (message, 'channel', '');
         const marketIds = this.safeList (message, 'symbols', []);
-        const timeframes = this.safeDict (this.options, 'timeframes', {});
+        const timeframes: Dict = this.options['timeframes'];
         const timeframe = this.findTimeframe (channel, timeframes);
         for (let i = 0; i < marketIds.length; i++) {
             const symbol = this.safeSymbol (this.safeString (marketIds, i));

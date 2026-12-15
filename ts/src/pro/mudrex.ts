@@ -72,7 +72,7 @@ export default class mudrex extends mudrexRest {
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
         const messageHash = 'ticker:' + symbolValue;
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         this.setBrokerHeaders ();
         const baseIdString = this.safeString (market, 'baseId', '');
         const quoteIdString = this.safeString (market, 'quoteId', '');
@@ -106,7 +106,7 @@ export default class mudrex extends mudrexRest {
                 assets.push (assetId);
             }
         }
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         this.setBrokerHeaders ();
         const subscribe: Dict = {
             'id': this.requestId (),
@@ -147,7 +147,7 @@ export default class mudrex extends mudrexRest {
         const streamQuoteId = this.safeString (market, 'quoteId', '');
         const stream = prefix + '@' + interval + '@' + streamBaseId.toLowerCase () + streamQuoteId.toLowerCase ();
         const messageHash = stream;
-        const url = this.safeString (this.urls['api'], 'ws', '');
+        const url: string = this.urls['api']['ws'];
         this.setBrokerHeaders ();
         const subscribe: Dict = {
             'id': this.requestId (),

@@ -4,6 +4,7 @@ import { lowerSourceFile } from '../ir/lower.js';
 import { createInMemoryIRProgram, createIRProgram } from '../ir/program.js';
 import { GoPrinter } from '../ir/printers/go.js';
 import { JavaPrinter } from '../ir/printers/java.js';
+import { CSharpPrinter } from '../ir/printers/csharp.js';
 import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
 
 function declaration(body: readonly IRStmt[], name: string) {
@@ -82,4 +83,21 @@ test('direct boolean dictGet on MarketInterface emits fast-path checks in Go and
     const javaOut = new JavaPrinter().printModule(mod);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("spot"\)/);
     assert.match(javaOut, /Boolean\.TRUE\.equals\(.*\.get\("linear"\)/);
+});
+
+test('C# printCompare coerces string/bool dictGet operands against typed or dictGet peers', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type Str = string | undefined;
+        type Bool = boolean | undefined;
+        interface MarketInterface { id: Str; type: string; linear: Bool; }
+        class Exchange {
+            demo(market: MarketInterface, other: MarketInterface, rowId: Str, flag: Bool): boolean {
+                return (rowId === market['id']) && (market['type'] !== other['type']) && (market['linear'] === flag);
+            }
+        }`);
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const csOut = new CSharpPrinter().printModule(mod);
+    assert.match(csOut, /rowId == \(\(string\)/);
+    assert.match(csOut, /\(\(string\).* != \(\(string\)/);
+    assert.match(csOut, /\(\(bool\?\).* == flag/);
 });

@@ -4094,6 +4094,20 @@ export class CSharpPrinter implements IRPrinter {
             if ((lt === 'bool' || lt === 'bool?') && (rt === 'bool' || rt === 'bool?')) {
                 return `(${this.printExpr(expr.left)} ${csOp} ${this.printExpr(expr.right)})`;
             }
+            if (lt === 'object' || rt === 'object') {
+                const lStr = lt === 'string' || (lt === 'object' && unwrapNullable(expr.left.type).kind === 'string');
+                const rStr = rt === 'string' || (rt === 'object' && unwrapNullable(expr.right.type).kind === 'string');
+                if (lStr && rStr) {
+                    return `(${this.coerceExpr(expr.left, 'string', lt)} ${csOp} ${this.coerceExpr(expr.right, 'string', rt)})`;
+                }
+                const lBool = lt === 'bool' || lt === 'bool?' || (lt === 'object' && unwrapNullable(expr.left.type).kind === 'bool');
+                const rBool = rt === 'bool' || rt === 'bool?' || (rt === 'object' && unwrapNullable(expr.right.type).kind === 'bool');
+                if (lBool && rBool) {
+                    const lCode = lt === 'object' ? this.coerceExpr(expr.left, 'bool?', lt) : this.printExpr(expr.left);
+                    const rCode = rt === 'object' ? this.coerceExpr(expr.right, 'bool?', rt) : this.printExpr(expr.right);
+                    return `(${lCode} ${csOp} ${rCode})`;
+                }
+            }
             if (this.isNumericCsType(lt) && this.isNumericCsType(rt)) {
                 const numT = (lt.startsWith('double') || rt.startsWith('double')) ? 'double?' : 'Int64?';
                 if (!isNullableValueCsType(lt) && !isNullableValueCsType(rt)) {
@@ -6288,6 +6302,9 @@ export class CSharpPrinter implements IRPrinter {
         if (targetCsType === 'IDictionary<string, object>') {
             const view = this.dictionaryView(expr);
             if (view) return view;
+            if (expr.kind === 'dictGet' && this.isUrlsApi(expr.target)) {
+                return this.tableRead('this.urlsApiSections', expr.key);
+            }
         }
         if (expr.kind === 'intLit' && (targetCsType === 'double' || targetCsType === 'double?') && Number.isSafeInteger(expr.value)) {
             return `${expr.value}.0`;

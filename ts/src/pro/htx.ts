@@ -161,7 +161,7 @@ export default class htx extends htxRest {
         }
         const market = this.market (symbol);
         const symbolValue: Str = market['symbol'];
-        const options = this.safeDict (this.options, 'watchTicker', {});
+        const options: Dict = this.options['watchTicker'];
         const topic = this.safeString (options, 'name', 'market.{marketId}.detail');
         if (topic === 'market.{marketId}.ticker' && market['type'] !== 'spot') {
             throw new BadRequest (this.id + ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead');
@@ -188,7 +188,7 @@ export default class htx extends htxRest {
         }
         const market = this.market (symbol);
         const topic = 'ticker';
-        const options = this.safeDict (this.options, 'watchTicker', {});
+        const options: Dict = this.options['watchTicker'];
         const channel = this.safeString (options, 'name', 'market.{marketId}.detail');
         if (channel === 'market.{marketId}.ticker' && market['type'] !== 'spot') {
             throw new BadRequest (this.id + ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead');
@@ -474,7 +474,7 @@ export default class htx extends htxRest {
         // which means whenever there is an order book change at that level, it pushes an update;
         // 150-levels/400-level incremental MBP feed is based on the gap
         // between two snapshots at 100ms interval.
-        const options = this.safeDict (this.options, 'watchOrderBook', {});
+        const options: Dict = this.options['watchOrderBook'];
         let limitValue: Int = limit;
         if (limit === undefined) {
             limitValue = this.safeInteger (options, 'depth', 150);
@@ -522,7 +522,7 @@ export default class htx extends htxRest {
         }
         const market = this.market (symbol);
         const topic = 'orderbook';
-        const options = this.safeDict (this.options, 'watchOrderBook', {});
+        const options: Dict = this.options['watchOrderBook'];
         const depth = this.parseToInt (this.safeInteger (options, 'depth', 150));
         const marketId: Str = this.safeString (market, 'id', '');
         let subMessageHash = '';
@@ -2898,9 +2898,7 @@ export default class htx extends htxRest {
     getUrlByMarketType (type: Str, isLinear: boolean = true, isPrivate: boolean = false, isFeed: boolean = false, isV5: boolean = false): Str {
         const api = this.safeString (this.options, 'api', 'api');
         const hostname: Dict = { 'hostname': this.hostname };
-        const apiUrls: Dict = this.safeDict (this.urls, 'api', {});
-        const wsUrls: Dict = this.safeDict (apiUrls, 'ws', {});
-        const typeUrlsByApi: Dict = this.safeDict (wsUrls, api, {});
+        const typeUrlsByApi: Dict = this.safeDict (this.urls['api']['ws'], api, {});
         let hostnameURL: Str = undefined;
         let url: Str = undefined;
         if (type === 'spot') {
@@ -3007,12 +3005,12 @@ export default class htx extends htxRest {
         const isLinear = subtype === 'linear';
         const isV5 = this.safeBool (subscriptionParams, 'isV5', false);
         const url = this.getUrlByMarketType (type, isLinear, true, false, isV5);
-        const hostnames: Dict = this.safeDict (this.urls, 'hostnames', {});
+        const hostnames: Dict = this.urls['hostnames'];
         let hostname: Str = undefined;
         if (type === 'spot') {
-            hostname = this.safeString (hostnames, 'spot');
+            hostname = hostnames['spot'];
         } else {
-            hostname = this.safeString (hostnames, 'contract');
+            hostname = hostnames['contract'];
         }
         const authParams: Dict = {
             'type': type,

@@ -79,9 +79,7 @@ export default class xt extends xtRest {
         if (isContract) {
             tradeType = 'contract';
         }
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const apiUrls = this.safeDict (urlsApi, 'ws', {});
-        let url = this.safeString (apiUrls, tradeType, '');
+        let url = this.safeString (this.urls['api']['ws'], tradeType, '');
         if (!isContract) {
             url = url + '/private';
         }
@@ -251,9 +249,7 @@ export default class xt extends xtRest {
         const subscription: Dict = {
             'id': id,
         };
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const apiUrls = this.safeDict (urlsApi, 'ws', {});
-        const url = this.safeString (apiUrls, tradeType, '') + '/' + tail;
+        const url = this.safeString (this.urls['api']['ws'], tradeType, '') + '/' + tail;
         return await this.watch (url, messageHash, request, messageHash, subscription);
     }
 
@@ -309,9 +305,7 @@ export default class xt extends xtRest {
         if (isContract) {
             tail = privateAccess ? 'user' : 'market';
         }
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const apiUrls = this.safeDict (urlsApi, 'ws', {});
-        const url = this.safeString (apiUrls, tradeType, '') + '/' + tail;
+        const url = this.safeString (this.urls['api']['ws'], tradeType, '') + '/' + tail;
         const subscription: Dict = {
             'unsubscribe': true,
             'id': id,
@@ -344,7 +338,7 @@ export default class xt extends xtRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const options = this.safeDict (this.options, 'watchTicker');
+        const options: Dict = this.options['watchTicker'];
         const defaultMethod = this.safeString (options, 'method', 'ticker');
         const method = this.safeString (params, 'method', defaultMethod);
         return await this.subscribe (method + '@' + this.safeString (market, 'id', ''), 'public', 'watchTicker', market, undefined, params);
@@ -389,7 +383,7 @@ export default class xt extends xtRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'watchTickers');
+        const options: Dict = this.options['watchTickers'];
         const defaultMethod = this.safeString (options, 'method', 'tickers');
         const name = this.safeString (params, 'method', defaultMethod);
         if (name === undefined) {
@@ -681,9 +675,7 @@ export default class xt extends xtRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const urlsApi = this.safeDict (this.urls, 'api', {});
-        const apiUrls = this.safeDict (urlsApi, 'ws', {});
-        const url = this.safeString (apiUrls, 'contract', '') + '/' + 'user';
+        const url = (this.urls['api']['ws']['contract'] as string) + '/' + 'user';
         const client = this.client (url);
         this.setPositionsCache (client);
         const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);

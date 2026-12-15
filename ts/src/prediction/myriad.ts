@@ -1064,7 +1064,7 @@ export default class myriad extends Exchange {
         const outcomeObj = this.outcome (outcome);
         const info = this.safeDict (outcomeObj, 'info', {});
         const networkId = this.safeString (info, 'networkId');
-        const chains = this.safeDict (this.options, 'chains', {});
+        const chains: Dict = this.options['chains'];
         const chainConfig = this.safeDict (chains, networkId);
         if (chainConfig === undefined) {
             const networkIdStr = this.safeString (info, 'networkId', '');
@@ -1130,7 +1130,7 @@ export default class myriad extends Exchange {
      * @returns {string} the hex signature
      */
     signOrderbookTypedData (types: Dict, message: Dict, networkId: string): string {
-        const chains = this.safeDict (this.options, 'chains', {});
+        const chains: Dict = this.options['chains'];
         const chainConfig = this.safeDict (chains, networkId, {});
         const exchangeAddress = this.safeString (chainConfig, 'obExchangeAddress');
         if (exchangeAddress === undefined) {
@@ -1958,7 +1958,7 @@ export default class myriad extends Exchange {
      */
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         const networkId = this.safeString2 (params, 'network_id', 'network', this.safeString (this.options, 'defaultNetworkId', '56'));
-        const chains = this.safeDict (this.options, 'chains', {});
+        const chains: Dict = this.options['chains'];
         const chainConfig = this.safeDict (chains, networkId, {});
         const rpcUrl = this.safeString2 (params, 'rpcUrl', 'rpc', this.safeString (chainConfig, 'rpcUrl'));
         const token = this.safeString2 (params, 'token', 'tokenAddress', this.safeString (chainConfig, 'collateralToken'));
@@ -3267,7 +3267,7 @@ export default class myriad extends Exchange {
     }
 
     async subscribeMyriadChannel (messageHash: string, channel: string, params: Dict = {}): Promise<ArrayCache | PredictionTicker> {
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         // finish the connect handshake first so the subscribe frame is sent after the connect reply
         await this.connectCentrifugo (url);
         const requestId = this.requestId (url);
@@ -3350,7 +3350,7 @@ export default class myriad extends Exchange {
         const symStr = (sym !== undefined) ? sym : '';
         const channel = 'orderbook:' + networkId + ':' + marketId;
         const messageHash = 'orderbook::' + symStr;
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         // finish the connect handshake first so the client exists and the subscribe follows the connect reply
         await this.connectCentrifugo (url);
         const client = this.client (url);
@@ -3619,7 +3619,7 @@ export default class myriad extends Exchange {
             throw new ArgumentsRequired (this.id + ' watchTickers() requires a list of outcomes (the prices channel is per-market)');
         }
         const symbolsLength = outcomes.length;
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         await this.connectCentrifugo (url);
         await this.loadOutcomes (outcomes);
         const client = this.client (url);
@@ -3812,7 +3812,7 @@ export default class myriad extends Exchange {
         const networkId = this.safeString (this.options, 'defaultNetworkId', '56');
         const channel = 'positions:' + networkId + ':' + trader;
         const messageHash = 'positions';
-        const url = this.safeString (this.urls['api'], 'ws');
+        const url: string = this.urls['api']['ws'];
         await this.connectCentrifugo (url);
         const client = this.client (url);
         const isNewSubscription = !(channel in client.subscriptions);

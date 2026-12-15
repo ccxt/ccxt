@@ -658,7 +658,7 @@ export default class grvt extends grvtRest {
                 },
             };
             this.extendExchangeOptions (defaultOptions);
-            this.client (this.safeString (this.urls['api']['ws'], 'privateTrading'));
+            this.client (this.urls['api']['ws']['privateTrading']);
         }
     }
 

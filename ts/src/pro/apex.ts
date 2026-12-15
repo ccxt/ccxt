@@ -277,7 +277,7 @@ export default class apex extends apexRest {
         let url = this.safeString (this.options, 'wsPublicUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds ().toString ();
-            const wsEndpoint: Str = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'public', '');
+            const wsEndpoint: string = this.urls['api']['ws']['public'];
             this.options['wsPublicUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
             url = this.safeString (this.options, 'wsPublicUrl', '');
         }
@@ -288,7 +288,7 @@ export default class apex extends apexRest {
         let url = this.safeString (this.options, 'wsPrivateUrl');
         if (url === undefined) {
             const timeStamp = this.milliseconds ().toString ();
-            const wsEndpoint: Str = this.safeString (this.safeDict (this.urls['api'], 'ws'), 'private', '');
+            const wsEndpoint: string = this.urls['api']['ws']['private'];
             this.options['wsPrivateUrl'] = wsEndpoint + '&timestamp=' + timeStamp;
             url = this.safeString (this.options, 'wsPrivateUrl', '');
         }

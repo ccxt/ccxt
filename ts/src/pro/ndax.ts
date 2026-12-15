@@ -60,7 +60,7 @@ export default class ndax extends ndaxRest {
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeLevel1';
         const messageHash = name + ':' + marketId;
-        const url = this.safeString (this.safeDict (this.urls, 'api', {}), 'ws');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const payload: Dict = {
             'OMSId': omsId,
@@ -137,7 +137,7 @@ export default class ndax extends ndaxRest {
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeTrades';
         const messageHash = name + ':' + marketId;
-        const url = this.safeString (this.safeDict (this.urls, 'api', {}), 'ws');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const payload: Dict = {
             'OMSId': omsId,
@@ -238,7 +238,7 @@ export default class ndax extends ndaxRest {
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeTicker';
         const messageHash = name + ':' + timeframe + ':' + marketId;
-        const url = this.safeString (this.safeDict (this.urls, 'api', {}), 'ws');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const payload: Dict = {
             'OMSId': omsId,
@@ -388,7 +388,7 @@ export default class ndax extends ndaxRest {
         const marketId = this.safeString (market, 'id', '');
         const name = 'SubscribeLevel2';
         const messageHash = name + ':' + marketId;
-        const url = this.safeString (this.safeDict (this.urls, 'api', {}), 'ws');
+        const url: string = this.urls['api']['ws'];
         const requestId = this.requestId ();
         const limitValue: Int = (limit === undefined) ? 100 : limit;
         const payload: Dict = {
